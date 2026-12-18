@@ -32,4 +32,29 @@ function textoSobre(hex) {
 const mezclar = (a, b, t) => "#" + [1, 3, 5].map((i) =>
   Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
 
-if (typeof module !== "undefined") module.exports = { formatearDireccion, leerPuntos, textoSobre, mezclar };
+// Número escrito a la argentina: "150.000", "1.500,50", "75,5" o "75.5". NaN si no es un número positivo.
+// Un punto seguido de grupos de 3 cifras es separador de miles; si no, el punto es decimal
+function leerNumero(texto) {
+  const s = String(texto).replace(/\s|usd|u\$s|\$|m²|m2/gi, "");
+  if (!/^\d[\d.,]*$/.test(s)) return NaN;
+  const limpio = s.includes(",")
+    ? s.replace(/\./g, "").replace(",", ".")
+    : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, "") : s;
+  const n = Number(limpio);
+  return n > 0 ? n : NaN;
+}
+
+// Puntos de miles mientras se escribe: "150000" → "150.000". La coma es el decimal (hasta 2 cifras)
+function conMiles(texto) {
+  const [entero, ...resto] = texto.replace(/[^\d,]/g, "").split(",");
+  const miles = entero.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return resto.length ? (miles || "0") + "," + resto.join("").slice(0, 2) : miles;
+}
+
+// USD por m² de una propiedad y cuánto se aparta del promedio del barrio (0.1 = 10 % por encima)
+function comparar(valor, metros, promedio) {
+  const porM2 = valor / metros;
+  return { porM2, dif: porM2 / promedio - 1 };
+}
+
+if (typeof module !== "undefined") module.exports = { formatearDireccion, leerPuntos, textoSobre, mezclar, leerNumero, conMiles, comparar };

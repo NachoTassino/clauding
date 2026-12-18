@@ -3,13 +3,24 @@ const assert = require("assert");
 const { distancia, cercanos, simplificar, barrioDe, mitades, recortar } = require("./geo.js");
 const DATOS = require("./datos.js");
 const PRECIOS = require("./precios.js");
-const { formatearDireccion, leerPuntos, textoSobre, mezclar } = require("./puntos.js");
+const { formatearDireccion, leerPuntos, textoSobre, mezclar, leerNumero, conMiles, comparar } = require("./puntos.js");
 const { elegir } = require("./colores-osm.js");
 const COLORES = require("./colores.js");
 
 assert.strictEqual(textoSobre("#f2c200"), "#000000");
 assert.strictEqual(textoSobre("#1f4fa3"), "#ffffff");
 assert.strictEqual(mezclar("#000000", "#ffffff", 0.5), "#808080");
+for (const [texto, n] of [["150.000", 150000], ["1.500.000", 1500000], ["1.500,50", 1500.5], ["75,5", 75.5], ["75.5", 75.5],
+  ["60", 60], ["USD 120.000", 120000], ["45 m²", 45]])
+  assert.strictEqual(leerNumero(texto), n, texto);
+for (const texto of ["", "abc", "0", "-5", "1,2,3", "12a"]) assert(Number.isNaN(leerNumero(texto)), texto);
+for (const [entra, sale] of [["150000", "150.000"], ["1500000", "1.500.000"], ["150.0000", "1.500.000"], ["999", "999"],
+  ["62,5", "62,5"], ["1500,567", "1.500,56"], [",5", "0,5"], ["007", "7"], ["12a3", "123"], ["", ""], ["1,2,3", "1,23"]])
+  assert.strictEqual(conMiles(entra), sale, entra);
+for (const t of ["150.000", "1.500,56", "62,5"]) assert.strictEqual(conMiles(t), t); // ya formateado no cambia
+assert.strictEqual(leerNumero(conMiles("1500000")), 1500000);
+assert.deepStrictEqual(comparar(150000, 60, 2500), { porM2: 2500, dif: 0 });
+assert(Math.abs(comparar(120000, 60, 2500).dif + 0.2) < 1e-12);
 assert.strictEqual(mezclar("#00804a", "#2ecc71", 0), "#00804a");
 const rel = (ref, colour) => ({ tags: { ref, colour } });
 assert.deepStrictEqual(elegir([rel("39-1", "brown"), rel("41", "yellow"), rel("41A", "red"), rel("7", "no-es-color")]),

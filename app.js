@@ -35,6 +35,8 @@ let vistos = new Set(); // recorridos ya dibujados: solo los nuevos crecen desde
 let lineasVistas = new Set(); // ídem para las chapitas
 let pararRutas = () => {}, pararCirculo = () => {}, pararBarrios = () => {}, pararPrecio = () => {};
 let precioMostrado = 0;
+let barrioPunto = null; // la calculadora sigue al barrio del punto hasta que se elija otro
+let rango = 400; // metros; lo cambian el deslizador o el campo numérico
 try { guardados = leerPuntos(localStorage.getItem("puntos")); } catch {}
 
 const precio = (nombre, t = tipo) => {
@@ -122,10 +124,65 @@ function pintarValor(lonlat) {
     : "El punto está fuera de los barrios de CABA";
   if (barrio && tipo === 2 && PRECIOS[barrio][2] != null) detalle.textContent = `por m² de PH en ${barrio}`;
   $("valor").replaceChildren(fuerte, detalle);
+  if (barrio && barrio !== barrioPunto) $("calc-barrio").value = barrioPunto = barrio;
+  calcular();
 }
 
+// Calculadora: ¿la propiedad está por encima o por debajo del promedio del barrio?
+$("calc-barrio").replaceChildren(...Object.keys(PRECIOS).sort((a, b) => a.localeCompare(b, "es")).map((n) => new Option(n, n)));
+function calcular() {
+  const barrio = $("calc-barrio").value;
+  const promedio = precio(barrio);
+  const textoValor = $("calc-valor").value.trim(), textoM2 = $("calc-m2").value.trim();
+  const valor = leerNumero(textoValor), m2 = leerNumero(textoM2);
+  const listo = textoValor && textoM2 && !Number.isNaN(valor) && !Number.isNaN(m2);
+  $("calc-error").textContent = (textoValor && Number.isNaN(valor)) || (textoM2 && Number.isNaN(m2))
+    ? "Escribí solo números, por ejemplo 150.000 o 62,5" : "";
+  $("calc-resultado").hidden = !listo;
+  if (!listo) return;
+
+  const { porM2, dif } = comparar(valor, m2, promedio);
+  const pct = Math.round(Math.abs(dif) * 100) + " %";
+  $("calc-por-m2").textContent = usd(porM2) + " por m²";
+  $("calc-veredicto").textContent = Math.abs(dif) < 0.01 ? "En el promedio del barrio"
+    : `${pct} ${dif < 0 ? "por debajo" : "por encima"} del promedio de ${NOMBRES[tipo]} en ${barrio}`;
+  $("calc-base").textContent = `Promedio${tipo === 2 && PRECIOS[barrio][2] == null ? " estimado" : ""}: ${usd(promedio)}`;
+  const tope = Math.max(porM2, promedio);
+  $("barra-propia").style.transform = `scaleX(${porM2 / tope})`;
+  $("barra-prom").style.transform = `scaleX(${promedio / tope})`;
+}
+function calculadora(abrir) {
+  $("calculadora").hidden = !abrir;
+  $("abrir-calc").setAttribute("aria-expanded", abrir);
+  if (!abrir) return $("abrir-calc").focus();
+  moverEl($("calculadora"), [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }]);
+  $("calc-valor").focus();
+}
+$("abrir-calc").onclick = () => calculadora($("calculadora").hidden);
+$("cerrar-calc").onclick = () => calculadora(false);
+$("calculadora").onkeydown = (e) => { if (e.key === "Escape") calculadora(false); };
+// Los campos se formatean al escribir (150.000; 62,5) sin que el cursor salte
+for (const campo of [$("calc-valor"), $("calc-m2")]) {
+  campo.addEventListener("input", (e) => {
+    // el punto ya separa miles: escribirlo se toma como la coma decimal (si no hay otra)
+    if (e.data === ".") {
+      const i = campo.selectionStart - 1, coma = campo.value.includes(",") ? "" : ",";
+      campo.value = campo.value.slice(0, i) + coma + campo.value.slice(i + 1);
+      campo.setSelectionRange(i + coma.length, i + coma.length);
+    }
+    const pegado = e.inputType === "insertFromPaste" ? leerNumero(campo.value) : NaN; // "62.5" pegado es decimal
+    const cifrasAntes = campo.value.slice(0, campo.selectionStart).replace(/[^\d,]/g, "").length;
+    campo.value = conMiles(Number.isNaN(pegado) ? campo.value : String(pegado).replace(".", ","));
+    let pos = 0;
+    for (let vistas = 0; pos < campo.value.length && vistas < cifrasAntes; pos++) if (/[\d,]/.test(campo.value[pos])) vistas++;
+    campo.setSelectionRange(pos, pos);
+  });
+}
+$("calc").oninput = calcular;
+$("calc").onsubmit = (e) => e.preventDefault();
+
 function pintarRutas() {
-  const metros = +$("rango").value;
+  const metros = rango;
   const lonlat = [punto[1], punto[0]];
   pararRutas();
   rutas.clearLayers();
@@ -133,7 +190,6 @@ function pintarRutas() {
   const r0 = circulo.getRadius();
   pararCirculo();
   pararCirculo = animar(r0 === metros ? 0 : 350, (t) => circulo.setRadius(r0 + (metros - r0) * t));
-  $("rango-valor").textContent = metros + " m";
 
   pintarValor(lonlat);
   $("lineas").replaceChildren();
@@ -368,7 +424,21 @@ tabs.forEach((b, i) => {
   };
 });
 $("resaltar").onchange = (e) => { resaltar[tipo] = e.target.checked; pintarRutas(); };
-$("rango").oninput = pintarRutas;
+// El campo acepta cualquier metro entre 100 y 1500; mientras se escribe solo aplica valores válidos
+const fijarRango = (n) => {
+  rango = n;
+  $("rango").value = $("rango-num").value = n;
+  pintarRutas();
+};
+$("rango").oninput = (e) => fijarRango(+e.target.value);
+$("rango-num").oninput = (e) => {
+  const n = Math.round(+e.target.value);
+  if (e.target.value !== "" && n >= 100 && n <= 1500 && n !== rango) fijarRango(n);
+};
+$("rango-num").onchange = (e) => {
+  const n = Math.round(+e.target.value);
+  fijarRango(e.target.value === "" || !Number.isFinite(n) ? rango : Math.min(1500, Math.max(100, n)));
+};
 $("tema").onclick = () => aplicarTema(document.documentElement.dataset.tema === "claro" ? "oscuro" : "claro");
 mapa.on("click", (e) => mover(e.latlng));
 marcador.on("dragend", () => mover(marcador.getLatLng()));

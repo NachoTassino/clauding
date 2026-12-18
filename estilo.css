@@ -52,7 +52,7 @@ p { margin: var(--e2) 0; }
 a { color: inherit; }
 .secundario { color: var(--secundario); font-size: var(--t-s); }
 
-button, input:not([type="checkbox"], [type="range"]) {
+button, select, input:not([type="checkbox"], [type="range"]) {
   font: inherit; font-size: var(--t-m); color: inherit; background: var(--superficie);
   border: 1px solid var(--regla); border-radius: var(--radio); min-height: 36px; padding: var(--e1) var(--e3);
 }
@@ -115,7 +115,8 @@ input { accent-color: var(--foco); } /* el mismo tono visible que el foco en cad
 .fila { display: flex; gap: var(--e2); align-items: start; margin-bottom: var(--e3); }
 .fila input { margin: 3px 0 0; width: 16px; height: 16px; }
 input[type="range"] { width: 100%; }
-output { font-family: var(--cifras); font-weight: 600; }
+.rango { display: flex; align-items: center; justify-content: space-between; gap: var(--e2); }
+#rango-num { width: 88px; min-height: 32px; text-align: right; font-family: var(--cifras); font-weight: 600; }
 #guardar div, #guardados li { display: flex; gap: var(--e2); margin-top: var(--e1); }
 #guardar input, #guardados button:first-child { flex: 1; min-width: 0; }
 #guardados button:first-child { text-align: left; }
@@ -174,6 +175,30 @@ output { font-family: var(--cifras); font-weight: 600; }
 #resultados button { width: 100%; text-align: left; background: transparent; border: 0; }
 #resultados button:hover { background: var(--hundido); }
 
+#abrir-calc { width: 100%; margin-top: var(--e3); }
+/* calculadora: otra tarjeta flotante, a la derecha de la principal y debajo del buscador */
+#calculadora {
+  position: absolute; z-index: 1100; top: 76px; left: 372px; width: 320px; max-height: calc(100% - 92px);
+  overflow-y: auto; padding: var(--e5); background: var(--fondo); border: 1px solid var(--regla);
+  border-radius: var(--radio); box-shadow: var(--sombra);
+}
+h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
+#cerrar-calc { font-size: var(--t-s); min-height: 32px; }
+#calc { display: grid; gap: var(--e1); }
+#calc label:not(:first-child) { margin-top: var(--e2); }
+#calc-valor, #calc-m2 { font-family: var(--cifras); }
+#calc-error:empty { display: none; }
+#calc-resultado { margin-top: var(--e4); padding-top: var(--e4); border-top: 1px solid var(--regla); }
+#calc-por-m2 { display: block; font: 600 var(--t-2xl)/1.1 var(--cifras); }
+#calc-veredicto { margin: var(--e1) 0 var(--e4); }
+/* dos barras en la misma escala: la propiedad en lima, el promedio en gris */
+.barra { font-size: var(--t-s); margin-top: var(--e2); }
+.barra i {
+  display: block; height: 12px; margin-top: var(--e1); background: var(--secundario);
+  transform-origin: left; transition: transform var(--transicion-larga);
+}
+.barra.propia i { background: var(--accion); border: 1px solid var(--borde-accion); }
+
 /* pantallas medianas: el buscador se centra en el espacio libre a la derecha de la tarjeta */
 @media (max-width: 1180px) {
   #buscador { left: calc(372px + (100% - 372px) / 2); width: min(560px, 100% - 372px - 88px); }
@@ -182,6 +207,7 @@ output { font-family: var(--cifras); font-weight: 600; }
 @media (max-width: 760px) {
   aside { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 48dvh; max-height: none; border-width: 1px 0 0; }
   #buscador { left: 50%; width: calc(100% - 24px); top: var(--e3); }
+  #calculadora { top: 68px; left: var(--e3); right: var(--e3); width: auto; max-height: calc(52dvh - 80px); }
   .leaflet-control-zoom { display: none; }
   .leaflet-bottom { bottom: 48dvh; }
 }

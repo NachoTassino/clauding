@@ -36,12 +36,16 @@
         </form>
       </div>
     </div>
+    <button type="button" id="abrir-calc" aria-expanded="false" aria-controls="calculadora">Calcular el valor de una propiedad</button>
     <p id="nota" class="secundario"></p>
 
     <details open>
       <summary>Colectivos cerca del punto</summary>
       <label class="fila"><input type="checkbox" id="resaltar"> Resaltar líneas con ida y vuelta en el rango</label>
-      <label for="rango">Rango <output id="rango-valor"></output></label>
+      <div class="rango">
+        <label for="rango">Rango</label>
+        <span><input type="number" id="rango-num" min="100" max="1500" step="10" value="400" inputmode="numeric" aria-label="Rango en metros"> m</span>
+      </div>
       <input type="range" id="rango" min="100" max="1500" step="50" value="400">
       <p id="resumen" role="status"></p>
       <ul id="lineas"></ul>
@@ -70,6 +74,28 @@
   <p id="estado" role="status"></p>
   <ul id="resultados"></ul>
 </form>
+<section id="calculadora" aria-labelledby="calc-titulo" hidden>
+  <header>
+    <h2 id="calc-titulo">Calculadora de valor</h2>
+    <button type="button" id="cerrar-calc">Cerrar</button>
+  </header>
+  <p class="secundario">Compara el USD por m² de una propiedad con el promedio del barrio, para el tipo de la pestaña elegida</p>
+  <form id="calc">
+    <label for="calc-barrio">Barrio</label>
+    <select id="calc-barrio"></select>
+    <label for="calc-valor">Valor de la propiedad, en USD</label>
+    <input id="calc-valor" inputmode="decimal" autocomplete="off" maxlength="16" placeholder="150.000">
+    <label for="calc-m2">Superficie, en m²</label>
+    <input id="calc-m2" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="62,5">
+  </form>
+  <p id="calc-error" class="secundario" role="status"></p>
+  <div id="calc-resultado" hidden>
+    <b id="calc-por-m2"></b>
+    <p id="calc-veredicto" aria-live="polite"></p>
+    <div class="barra propia"><span>Esta propiedad</span><i id="barra-propia"></i></div>
+    <div class="barra"><span id="calc-base"></span><i id="barra-prom"></i></div>
+  </div>
+</section>
 <details id="escala" open>
   <summary>Escala de precios</summary>
   <ul id="leyenda" aria-label="Escala en USD por m²"></ul>
