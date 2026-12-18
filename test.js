@@ -55,13 +55,16 @@ assert.strictEqual(DATOS.barrios.length, 48);
 assert.strictEqual(barrioDe([-58.40197, -34.59182], DATOS.barrios), "Recoleta");
 assert.strictEqual(barrioDe([0, 0], DATOS.barrios), undefined);
 for (const b of DATOS.barrios) assert(PRECIOS[b.properties.nombre], "sin precio: " + b.properties.nombre);
-// alquileres: cada nombre es un barrio del mapa y cada cifra es un alquiler mensual en pesos creíble
+// alquileres: cada nombre es un barrio del mapa, con [1, 2, 3 ambientes] en pesos por m² por mes creíbles o null
 const ALQUILERES = require("./alquileres.js");
 for (const [n, v] of Object.entries(ALQUILERES)) {
   assert(PRECIOS[n], "alquiler de un barrio que no existe: " + n);
-  assert(v > 100000 && v < 5000000, "alquiler raro en " + n + ": " + v);
+  assert.strictEqual(v.length, 3, "faltan columnas en " + n);
+  for (const x of v) assert(x === null || (x > 5000 && x < 60000), "alquiler raro en " + n + ": " + x);
 }
-assert.strictEqual(Object.keys(ALQUILERES).length, 37);
+assert.strictEqual(Object.keys(ALQUILERES).length, 36);
+// Palermo, 2 ambientes: 871.765 por unidad de 43 m² en el cuadro
+assert.strictEqual(ALQUILERES.Palermo[1], Math.round(871765 / 43));
 const hosp = cercanos(DATOS.recorridos, [-58.40197, -34.59182], 400);
 assert(hosp.length > 0);
 console.log("ok. Líneas a 400 m del Hospital Alemán:",

@@ -2,6 +2,7 @@ const HOSPITAL = [-34.59182, -58.40197]; // Av. Pueyrredón 1640
 const NOMBRES = ["departamentos", "casas", "PH"];
 const $ = (id) => document.getElementById(id);
 const tabs = [...document.querySelectorAll('[role="tab"]')];
+const TIPOS = tabs.map((b) => b.textContent); // en alquiler las pestañas cambian de nombre y vuelven a estos
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const usd = (n) => "USD " + Math.round(n).toLocaleString("es-AR");
 
@@ -43,9 +44,10 @@ const precio = (nombre, t = tipo) => {
   const [depto, casa, ph] = PRECIOS[nombre];
   return [depto, casa, ph ?? (depto + casa) / 2][t];
 };
-// modo alquiler: pesos por mes de un 2 ambientes, sin pestañas; null donde la fuente no tiene datos
+// modo alquiler: pesos por m² por mes; las pestañas pasan a ser 1, 2 y 3 ambientes. null: la fuente no tiene dato
 let alquiler = false;
-const cifra = (nombre) => (alquiler ? ALQUILERES[nombre] ?? null : precio(nombre));
+const AMBIENTES = ["1 ambiente", "2 ambientes", "3 ambientes"];
+const cifra = (nombre) => (alquiler ? ALQUILERES[nombre]?.[tipo] ?? null : precio(nombre));
 const plata = (v) => (alquiler ? "$ " + Math.round(v).toLocaleString("es-AR") : usd(v));
 
 const mapa = L.map("mapa", { preferCanvas: true, zoomControl: false });
@@ -100,7 +102,7 @@ function pintarPrecios() {
       ? { fillOpacity: 0, color: css("--secundario"), weight: 1, dashArray: "4 4" }
       : { fillOpacity: 0.7, color: css("--borde-barrio"), weight: 1, dashArray: null });
     capa.setTooltipContent(v == null ? `${n}<br>Sin datos de alquiler`
-      : alquiler ? `${n}<br><b>${plata(v)}</b> por mes, 2 ambientes`
+      : alquiler ? `${n}<br><b>${plata(v)}</b> por m² por mes, ${AMBIENTES[tipo]}`
       : `${n}<br><b>${usd(v)}</b> por m²${tipo === 2 && PRECIOS[n][2] == null ? " (estimado)" : ""}`);
     cambios.push([capa, desde, destino]);
   });
@@ -112,11 +114,11 @@ function pintarPrecios() {
     `<li><span class="muestra" style="background:var(--q${i + 1})"></span>${plata(limites[i])} a ${plata(limites[i + 1])}</li>`).join("");
   const sinDatos = Object.keys(PRECIOS).length - orden.length;
   if (sinDatos) $("leyenda").innerHTML += '<li><span class="muestra" style="background:none;border:1px dashed var(--secundario)"></span>Sin datos</li>';
-  $("leyenda").setAttribute("aria-label", alquiler ? "Escala en pesos por mes" : "Escala en USD por m²");
+  $("leyenda").setAttribute("aria-label", alquiler ? "Escala en pesos por m² por mes" : "Escala en USD por m²");
   $("ranking").innerHTML = orden.map(([n, v]) =>
     `<li><span class="muestra" style="background:${color(v)}"></span>${n}<b>${plata(v)}</b></li>`).join("");
   $("nota").textContent = alquiler
-    ? `Pesos por mes publicados, departamentos de 2 ambientes. Sin datos en ${sinDatos} barrios con poca oferta`
+    ? `Pesos por m² por mes publicados, departamentos usados de ${AMBIENTES[tipo]}. Sin datos en ${sinDatos} barrios con poca oferta`
     : tipo === 2
     ? "PH es una estimación: promedio entre departamento y casa de cada barrio. No es un dato de mercado"
     : `USD por m² publicado, ${NOMBRES[tipo]}`;
@@ -135,7 +137,7 @@ function pintarValor(lonlat) {
     pararPrecio = animar(desde === hasta ? 0 : 500, (t) => (fuerte.textContent = plata(desde + (hasta - desde) * t)));
   } else fuerte.textContent = barrio ? "Sin datos" : "Sin precio";
   detalle.textContent = !barrio ? "El punto está fuera de los barrios de CABA"
-    : alquiler ? (v == null ? `No hay suficientes avisos de alquiler en ${barrio}` : `por mes, 2 ambientes en ${barrio}`)
+    : alquiler ? (v == null ? `No hay suficientes avisos de ${AMBIENTES[tipo]} en ${barrio}` : `por m² por mes, ${AMBIENTES[tipo]} en ${barrio}`)
     : `por m² de ${["departamento", "casa", "PH (estimado)"][tipo]} en ${barrio}`;
   if (barrio && !alquiler && tipo === 2 && PRECIOS[barrio][2] != null) detalle.textContent = `por m² de PH en ${barrio}`;
   $("valor").replaceChildren(fuerte, detalle);
@@ -148,22 +150,21 @@ $("calc-barrio").replaceChildren(...Object.keys(PRECIOS).sort((a, b) => a.locale
 function calcular() {
   const barrio = $("calc-barrio").value;
   const promedio = cifra(barrio);
-  const textoValor = $("calc-valor").value.trim(), textoM2 = alquiler ? "1" : $("calc-m2").value.trim();
+  const textoValor = $("calc-valor").value.trim(), textoM2 = $("calc-m2").value.trim();
   const valor = leerNumero(textoValor), m2 = leerNumero(textoM2);
   const malo = (textoValor && Number.isNaN(valor)) || (textoM2 && Number.isNaN(m2));
   const listo = textoValor && textoM2 && !malo && promedio != null;
   $("calc-error").textContent = malo ? "Escribí solo números, por ejemplo 150.000 o 62,5"
-    : promedio == null ? `Sin datos de alquiler en ${barrio}` : "";
+    : promedio == null ? `Sin datos de alquiler de ${AMBIENTES[tipo]} en ${barrio}` : "";
   $("calc-resultado").hidden = !listo;
   if (!listo) return;
 
-  // en alquiler se compara el total por mes: es como dividir por 1 m²
   const { porM2, dif } = comparar(valor, m2, promedio);
   const pct = Math.round(Math.abs(dif) * 100) + " %";
-  $("calc-por-m2").textContent = plata(porM2) + (alquiler ? " por mes" : " por m²");
+  $("calc-por-m2").textContent = plata(porM2) + (alquiler ? " por m² por mes" : " por m²");
   $("calc-veredicto").textContent = Math.abs(dif) < 0.01 ? "En el promedio del barrio"
-    : `${pct} ${dif < 0 ? "por debajo" : "por encima"} ${alquiler ? "del alquiler típico de un 2 ambientes" : "del promedio de " + NOMBRES[tipo]} en ${barrio}`;
-  $("calc-base").textContent = alquiler ? `2 ambientes, mediana: ${plata(promedio)}`
+    : `${pct} ${dif < 0 ? "por debajo" : "por encima"} del promedio de ${alquiler ? AMBIENTES[tipo] : NOMBRES[tipo]} en ${barrio}`;
+  $("calc-base").textContent = alquiler ? `Promedio: ${plata(promedio)} por m²`
     : `Promedio${tipo === 2 && PRECIOS[barrio][2] == null ? " estimado" : ""}: ${usd(promedio)}`;
   const tope = Math.max(porM2, promedio);
   $("barra-propia").style.transform = `scaleX(${porM2 / tope})`;
@@ -494,14 +495,17 @@ async function verTarjeta(ver) {
 $("ocultar").onclick = () => verTarjeta(false);
 $("mostrar").onclick = () => verTarjeta(true);
 $("tema").onclick = () => aplicarTema(document.documentElement.dataset.tema === "claro" ? "oscuro" : "claro");
-// modo alquiler: acento naranja, pesos por mes de un 2 ambientes, sin pestañas ni superficie en la calculadora
+// modo alquiler: acento naranja, pesos por m² por mes, pestañas por cantidad de ambientes
 let giro = 0; // cada clic invalida el barrido anterior si todavía no terminó
+const pestaña = [0, 1]; // la pestaña de cada modo; alquiler arranca en 2 ambientes, la columna más completa
 $("modo").onclick = async () => {
   const boton = $("modo"), barrido = $("modo-barrido"), n = ++giro;
   boton.getAnimations({ subtree: true }).forEach((a) => a.cancel());
   $("modo-texto").textContent = alquiler ? "Alquiler" : "Venta"; // por si se cortó un barrido a mitad
   const antes = { backgroundColor: css("--accion"), borderColor: css("--borde-accion") };
+  pestaña[+alquiler] = tipo;
   alquiler = !alquiler;
+  tipo = pestaña[+alquiler];
   const palabra = alquiler ? "Alquiler" : "Venta";
   boton.setAttribute("aria-checked", alquiler);
   document.documentElement.dataset.modo = alquiler ? "alquiler" : "venta";
@@ -524,15 +528,15 @@ $("modo").onclick = async () => {
   boton.getAnimations({ subtree: true }).forEach((a) => a.cancel());
 };
 function pintarModo() {
-  document.querySelector("h1").textContent = alquiler ? "Alquiler en CABA" : "Precio del m² en CABA";
-  document.querySelector('[role="tablist"]').hidden = alquiler;
+  document.querySelector("h1").textContent = alquiler ? "Alquiler del m² en CABA" : "Precio del m² en CABA";
+  tabs.forEach((b, i) => (b.textContent = alquiler ? AMBIENTES[i] : TIPOS[i]));
+  document.querySelector('[role="tablist"]').setAttribute("aria-label", alquiler ? "Cantidad de ambientes" : "Tipo de inmueble");
   $("calc-intro").textContent = alquiler
-    ? "Compara el alquiler por mes de una propiedad con la mediana de un 2 ambientes en el barrio"
+    ? "Compara el alquiler por m² de una propiedad con el promedio del barrio, para los ambientes de la pestaña elegida"
     : "Compara el USD por m² de una propiedad con el promedio del barrio, para el tipo de la pestaña elegida";
   $("calc-valor").labels[0].textContent = alquiler ? "Alquiler por mes, en pesos" : "Valor de la propiedad, en USD";
   $("calc-valor").placeholder = alquiler ? "850.000" : "150.000";
   $("calc-valor").value = ""; // el número escrito era en la otra moneda
-  $("calc-m2").hidden = $("calc-m2").labels[0].hidden = alquiler;
   elegirTab(tipo); // repinta barrios, cartel, calculadora y recorridos (con el acento nuevo)
 }
 mapa.on("click", (e) => mover(e.latlng));
