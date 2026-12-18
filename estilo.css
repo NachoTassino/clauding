@@ -1,11 +1,13 @@
 /* Mapa a pantalla completa con tarjeta flotante. Estilo suizo: blanco y negro, reglas finas, sin radios ni
-   sombras, un solo acento verde. El color queda para los datos: precios en grises y la línea elegida con el suyo */
+   sombras, un solo acento verde lima. El color queda para los datos: precios en grises y la línea elegida con el suyo */
 :root {
   /* color */
   --fondo: #ffffff; --superficie: #ffffff; --hundido: #f2f2f2; --texto: #0a0a0a; --secundario: #525252;
   --linea: #e0e0e0; --regla: #0a0a0a; --marca: #0a0a0a; --sobre-marca: #ffffff;
-  --accion: #00804a; --accion-hover: #006b3f; --sobre-accion: #ffffff; --foco: #00804a;
-  --recorrido: var(--accion); --sin-color: #9a9a9a; --borde-barrio: #ffffff;
+  /* el lima casi no contrasta con el blanco (1.2:1): en claro el foco, los controles, los bordes de los botones
+     y el casco de los recorridos van en negro, y el lima queda como relleno con texto negro */
+  --accion: #c2fe0b; --accion-hover: #a8e000; --sobre-accion: #0a0a0a; --borde-accion: #0a0a0a; --foco: #0a0a0a;
+  --recorrido: var(--accion); --casco-recorrido: #0a0a0a; --sin-color: #9a9a9a; --borde-barrio: #ffffff;
   --q1: #f0f0f0; --q2: #c8c8c8; --q3: #9a9a9a; --q4: #636363; --q5: #2b2b2b;
   /* forma y profundidad */
   --radio: 0; --sombra: none;
@@ -15,18 +17,20 @@
   /* espacio */
   --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 20px; --e6: 24px;
   /* movimiento */
-  --transicion: 150ms ease-out;
+  --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --transicion: 150ms var(--curva); --transicion-larga: 300ms var(--curva);
   color-scheme: light;
 }
 [data-tema="oscuro"] {
   --fondo: #0a0a0a; --superficie: #0a0a0a; --hundido: #1a1a1a; --texto: #f5f5f5; --secundario: #a3a3a3;
   --linea: #2e2e2e; --regla: #f5f5f5; --marca: #f5f5f5; --sobre-marca: #0a0a0a;
-  --accion: #2ecc71; --accion-hover: #3ddc84; --sobre-accion: #0a0a0a; --foco: #2ecc71;
+  --accion: #c2fe0b; --accion-hover: #d4ff4d; --sobre-accion: #0a0a0a; --borde-accion: #c2fe0b; --foco: #c2fe0b;
+  --casco-recorrido: none;
   --sin-color: #6b6b6b; --borde-barrio: #0a0a0a;
   --q1: #e0e0e0; --q2: #a3a3a3; --q3: #6b6b6b; --q4: #404040; --q5: #262626;
   color-scheme: dark;
 }
-@media (prefers-reduced-motion: reduce) { :root { --transicion: 0s; } }
+@media (prefers-reduced-motion: reduce) { :root { --transicion: 0s; --transicion-larga: 0s; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
@@ -52,10 +56,11 @@ button, input:not([type="checkbox"], [type="range"]) {
   font: inherit; font-size: var(--t-m); color: inherit; background: var(--superficie);
   border: 1px solid var(--regla); border-radius: var(--radio); min-height: 36px; padding: var(--e1) var(--e3);
 }
-button { cursor: pointer; font-weight: 500; transition: background-color var(--transicion), color var(--transicion); }
+button { cursor: pointer; font-weight: 500; transition: background-color var(--transicion), color var(--transicion), transform var(--transicion); }
+button:active:not(:disabled) { transform: scale(0.97); }
 button:hover { background: var(--hundido); }
-button[type="submit"] { background: var(--accion); border-color: var(--accion); color: var(--sobre-accion); }
-button[type="submit"]:hover { background: var(--accion-hover); border-color: var(--accion-hover); }
+button[type="submit"] { background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
+button[type="submit"]:hover { background: var(--accion-hover); }
 :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
 #tema { white-space: nowrap; font-size: var(--t-s); min-height: 32px; }
 
@@ -91,11 +96,22 @@ summary::-webkit-details-marker { display: none; }
 summary::after {
   content: ""; width: 7px; height: 7px; margin-right: var(--e1); flex: none;
   border: solid var(--secundario); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  transition: transform var(--transicion-larga);
 }
 details[open] > summary::after { transform: rotate(225deg); }
+/* abrir y cerrar secciones desliza el contenido, donde el navegador sabe animar hasta "auto" */
+@supports (interpolate-size: allow-keywords) {
+  :root { interpolate-size: allow-keywords; }
+  details::details-content {
+    height: 0; overflow: clip;
+    transition: height var(--transicion-larga), content-visibility var(--transicion-larga) allow-discrete;
+  }
+  details[open]::details-content { height: auto; }
+}
+@keyframes entrar { from { opacity: 0; transform: translateY(-4px); } }
 
 ul, ol { list-style: none; margin: 0; padding: 0; }
-input { accent-color: var(--accion); }
+input { accent-color: var(--foco); } /* el mismo tono visible que el foco en cada tema */
 .fila { display: flex; gap: var(--e2); align-items: start; margin-bottom: var(--e3); }
 .fila input { margin: 3px 0 0; width: 16px; height: 16px; }
 input[type="range"] { width: 100%; }
@@ -120,7 +136,7 @@ output { font-family: var(--cifras); font-weight: 600; }
 #ranking li { min-height: 32px; border-top: 1px solid var(--linea); }
 #ranking b { margin-left: auto; font: 500 var(--t-s) var(--cifras); }
 
-/* el punto elegido: la única marca verde sobre el mapa */
+/* el punto elegido: la única marca lima sobre el mapa */
 .marca-punto {
   width: 20px; height: 20px; border-radius: 50%; background: var(--accion);
   border: 4px solid var(--fondo); box-shadow: 0 0 0 1px var(--texto);
@@ -150,6 +166,11 @@ output { font-family: var(--cifras); font-weight: 600; }
 #estado:not(:empty), #resultados:not(:empty) {
   margin: -1px 0 0; padding: var(--e1) var(--e2); background: var(--superficie); border: 1px solid var(--regla); border-radius: var(--radio); box-shadow: var(--sombra);
 }
+#resultados li, #estado:not(:empty) { animation: entrar var(--transicion-larga) backwards; }
+#resultados li:nth-child(2) { animation-delay: 40ms; }
+#resultados li:nth-child(3) { animation-delay: 80ms; }
+#resultados li:nth-child(4) { animation-delay: 120ms; }
+#resultados li:nth-child(5) { animation-delay: 160ms; }
 #resultados button { width: 100%; text-align: left; background: transparent; border: 0; }
 #resultados button:hover { background: var(--hundido); }
 

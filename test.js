@@ -1,14 +1,16 @@
 // node test.js
 const assert = require("assert");
-const { distancia, cercanos, simplificar, barrioDe } = require("./geo.js");
+const { distancia, cercanos, simplificar, barrioDe, mitades, recortar } = require("./geo.js");
 const DATOS = require("./datos.js");
 const PRECIOS = require("./precios.js");
-const { formatearDireccion, leerPuntos, textoSobre } = require("./puntos.js");
+const { formatearDireccion, leerPuntos, textoSobre, mezclar } = require("./puntos.js");
 const { elegir } = require("./colores-osm.js");
 const COLORES = require("./colores.js");
 
 assert.strictEqual(textoSobre("#f2c200"), "#000000");
 assert.strictEqual(textoSobre("#1f4fa3"), "#ffffff");
+assert.strictEqual(mezclar("#000000", "#ffffff", 0.5), "#808080");
+assert.strictEqual(mezclar("#00804a", "#2ecc71", 0), "#00804a");
 const rel = (ref, colour) => ({ tags: { ref, colour } });
 assert.deepStrictEqual(elegir([rel("39-1", "brown"), rel("41", "yellow"), rel("41A", "red"), rel("7", "no-es-color")]),
   { 39: "#7a4a24", 41: "#f2c200" });
@@ -28,6 +30,15 @@ assert.strictEqual(cercanos([{ s: { IDA: ida, VUELTA: ida } }], p, 400).length, 
 assert.strictEqual(cercanos([{ s: { IDA: ida, VUELTA: lejos } }], p, 400).length, 0);
 assert.strictEqual(cercanos([{ s: { IDA: ida } }], p, 400).length, 0);
 assert.strictEqual(simplificar([[0, 0], [0.001, 0], [0.002, 0]], 5).length, 2);
+// un tramo recto que cruza el punto: dos mitades que salen de él, recortables por distancia
+const cruce = mitades([[[-58.41, -34.6], [-58.4, -34.6], [-58.39, -34.6]]], p);
+assert.strictEqual(cruce.length, 2);
+assert(cruce.every((m) => m[0].d === 0 && Math.abs(m[1].d - 917) < 2));
+const medio = recortar(cruce[0], cruce[0][1].d / 2);
+assert.strictEqual(medio.length, 2);
+assert(Math.abs(medio[1][0] + 58.395) < 1e-9);
+assert.deepStrictEqual(recortar(cruce[0], -1), []);
+assert.strictEqual(recortar(cruce[0], Infinity).length, 2);
 
 assert.strictEqual(DATOS.barrios.length, 48);
 assert.strictEqual(barrioDe([-58.40197, -34.59182], DATOS.barrios), "Recoleta");

@@ -51,4 +51,27 @@ function simplificar(l, tol) {
   return simplificar(l.slice(0, idx + 1), tol).slice(0, -1).concat(simplificar(l.slice(idx), tol));
 }
 
-if (typeof module !== "undefined") module.exports = { distancia, cercanos, simplificar, barrioDe };
+// Para que un recorrido crezca desde el punto: cada tramo se parte en dos mitades que salen de su vértice
+// más cercano, y cada vértice lleva la distancia [m] que hay que recorrer desde el punto para llegar a él
+function mitades(tramos, centro) {
+  const metros = ([ax, ay], [bx, by]) => Math.hypot((bx - ax) * KX, (by - ay) * KY);
+  return tramos.flatMap((t) => {
+    const d = t.map((p) => metros(centro, p));
+    const k = d.indexOf(Math.min(...d));
+    return [t.slice(k), t.slice(0, k + 1).reverse()].filter((m) => m.length > 1).map((m) => {
+      let acum = d[k];
+      return m.map((p, i) => ({ p, d: i ? (acum += metros(m[i - 1], p)) : acum }));
+    });
+  });
+}
+
+// Los puntos de una mitad hasta `alcance` metros, cortando el último segmento donde corresponde
+function recortar(mitad, alcance) {
+  const fuera = mitad.findIndex((v) => v.d > alcance);
+  if (fuera === -1) return mitad.map((v) => v.p);
+  if (fuera === 0) return [];
+  const a = mitad[fuera - 1], b = mitad[fuera], f = (alcance - a.d) / (b.d - a.d);
+  return [...mitad.slice(0, fuera).map((v) => v.p), a.p.map((c, i) => c + (b.p[i] - c) * f)];
+}
+
+if (typeof module !== "undefined") module.exports = { distancia, cercanos, simplificar, barrioDe, mitades, recortar };

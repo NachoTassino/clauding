@@ -28,4 +28,8 @@ function textoSobre(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000000" : "#ffffff";
 }
 
-if (typeof module !== "undefined") module.exports = { formatearDireccion, leerPuntos, textoSobre };
+// Color intermedio entre dos "#rrggbb", t de 0 a 1
+const mezclar = (a, b, t) => "#" + [1, 3, 5].map((i) =>
+  Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
+
+if (typeof module !== "undefined") module.exports = { formatearDireccion, leerPuntos, textoSobre, mezclar };

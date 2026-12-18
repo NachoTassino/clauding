@@ -5,11 +5,36 @@ const tabs = [...document.querySelectorAll('[role="tab"]')];
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const usd = (n) => "USD " + Math.round(n).toLocaleString("es-AR");
 
+// Movimiento: una sola curva (la de estilo.css) y nada si el sistema pide reducirlo
+const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+const CURVA = css("--curva");
+const suave = (t) => 1 - (1 - t) ** 3; // la misma curva, aproximada, para lo que se anima cuadro a cuadro
+// Llama paso(0..1) en cada cuadro durante `ms`; devuelve con qué cortarla
+function animar(ms, paso) {
+  if (quieto.matches || ms <= 0) { paso(1); return () => {}; }
+  const inicio = performance.now();
+  let id;
+  const cuadro = (ahora) => {
+    const t = Math.min(1, Math.max(0, (ahora - inicio) / ms)); // el cuadro puede llevar una hora previa
+    paso(suave(t));
+    if (t < 1) id = requestAnimationFrame(cuadro);
+  };
+  paso(0);
+  id = requestAnimationFrame(cuadro);
+  return () => cancelAnimationFrame(id);
+}
+const moverEl = (el, cuadros, opciones) =>
+  quieto.matches || !el ? null : el.animate(cuadros, { duration: 250, easing: CURVA, fill: "backwards", ...opciones });
+
 let tipo = 0;
 const resaltar = [false, false, false]; // una opción por pestaña
 let punto = HOSPITAL;
 let elegida = null; // línea destacada
 let guardados = [];
+let vistos = new Set(); // recorridos ya dibujados: solo los nuevos crecen desde el punto
+let lineasVistas = new Set(); // ídem para las chapitas
+let pararRutas = () => {}, pararCirculo = () => {}, pararBarrios = () => {}, pararPrecio = () => {};
+let precioMostrado = 0;
 try { guardados = leerPuntos(localStorage.getItem("puntos")); } catch {}
 
 const precio = (nombre, t = tipo) => {
@@ -58,11 +83,18 @@ function pintarPrecios() {
   const asc = orden.map((x) => x[1]).reverse();
   cortes = [1, 2, 3, 4].map((i) => asc[Math.floor((i * asc.length) / 5) - 1]);
 
+  // Al cambiar de pestaña o de tema los barrios pasan de su color al nuevo
+  const cambios = [];
   barrios.eachLayer((capa) => {
     const n = capa.feature.properties.nombre;
-    capa.setStyle({ fillColor: color(precio(n)), fillOpacity: 0.7, color: css("--borde-barrio"), weight: 1 });
+    const destino = color(precio(n));
+    const desde = /^#[0-9a-f]{6}$/i.test(capa.options.fillColor ?? "") ? capa.options.fillColor : destino;
+    capa.setStyle({ fillOpacity: 0.7, color: css("--borde-barrio"), weight: 1 });
     capa.setTooltipContent(`${n}<br><b>${usd(precio(n))}</b> por m²${tipo === 2 && PRECIOS[n][2] == null ? " (estimado)" : ""}`);
+    cambios.push([capa, desde, destino]);
   });
+  pararBarrios();
+  pararBarrios = animar(400, (t) => cambios.forEach(([capa, a, b]) => capa.setStyle({ fillColor: mezclar(a, b, t) })));
 
   const limites = [asc[0], ...cortes, asc.at(-1)];
   $("leyenda").innerHTML = [0, 1, 2, 3, 4].map((i) =>
@@ -79,7 +111,12 @@ function pintarValor(lonlat) {
   const barrio = barrioDe(lonlat, DATOS.barrios);
   const fuerte = document.createElement("b");
   const detalle = document.createElement("span");
-  fuerte.textContent = barrio ? usd(precio(barrio)) : "Sin precio";
+  pararPrecio();
+  if (barrio) {
+    // la cifra cuenta desde la anterior hasta la nueva
+    const desde = precioMostrado, hasta = (precioMostrado = precio(barrio));
+    pararPrecio = animar(desde === hasta ? 0 : 500, (t) => (fuerte.textContent = usd(desde + (hasta - desde) * t)));
+  } else fuerte.textContent = "Sin precio";
   detalle.textContent = barrio
     ? `por m² de ${["departamento", "casa", "PH (estimado)"][tipo]} en ${barrio}`
     : "El punto está fuera de los barrios de CABA";
@@ -90,14 +127,22 @@ function pintarValor(lonlat) {
 function pintarRutas() {
   const metros = +$("rango").value;
   const lonlat = [punto[1], punto[0]];
+  pararRutas();
   rutas.clearLayers();
-  circulo.setLatLng(punto).setRadius(metros).setStyle({ color: css("--texto"), weight: 1.5, fillOpacity: 0.08 });
+  circulo.setLatLng(punto).setStyle({ color: css("--texto"), weight: 1.5, fillOpacity: 0.08 });
+  const r0 = circulo.getRadius();
+  pararCirculo();
+  pararCirculo = animar(r0 === metros ? 0 : 350, (t) => circulo.setRadius(r0 + (metros - r0) * t));
   $("rango-valor").textContent = metros + " m";
 
   pintarValor(lonlat);
   $("lineas").replaceChildren();
   $("resumen").textContent = "";
-  if (!resaltar[tipo]) return;
+  if (!resaltar[tipo]) {
+    vistos = new Set();
+    lineasVistas = new Set();
+    return;
+  }
 
   const cerca = cercanos(DATOS.recorridos, lonlat, metros);
   const lineas = [...new Set(cerca.map((r) => r.l))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
@@ -107,14 +152,37 @@ function pintarRutas() {
     : "Ninguna línea tiene ida y vuelta en este rango. Probá ampliarlo";
 
   // La línea elegida se dibuja al final para quedar arriba
+  const nuevas = [];
+  const casco = css("--casco-recorrido");
   for (const r of [...cerca].sort((a) => (a.l === elegida ? 1 : -1))) {
-    const tramos = Object.values(r.s).flat().map((t) => t.map(([x, y]) => [y, x]));
+    const crudos = Object.values(r.s).flat();
+    const tramos = crudos.map((t) => t.map(([x, y]) => [y, x]));
     const activa = r.l === elegida;
+    const nueva = !vistos.has(r);
     const opacidad = elegida && !activa ? 0.25 : 1;
+    const capas = [];
     // Borde debajo de la elegida: los amarillos y grises no se pierden en el mapa
-    if (activa) L.polyline(tramos, { color: css("--texto"), weight: 8, interactive: false }).addTo(rutas);
-    L.polyline(tramos, { color: activa ? COLORES[r.l] ?? css("--sin-color") : css("--recorrido"), weight: activa ? 5 : 2.5, opacity: opacidad }).bindTooltip(`Línea ${r.l}, ramal ${r.r}`, { sticky: true }).addTo(rutas);
+    if (activa) capas.push(L.polyline(nueva ? [] : tramos, { color: css("--texto"), weight: 8, interactive: false }).addTo(rutas));
+    // en claro el lima necesita un casco oscuro para verse sobre los barrios claros
+    else if (casco !== "none") capas.push(L.polyline(nueva ? [] : tramos, { color: casco, weight: 4.5, opacity: opacidad, interactive: false }).addTo(rutas));
+    capas.push(L.polyline(nueva ? [] : tramos, { color: activa ? COLORES[r.l] ?? css("--sin-color") : css("--recorrido"), weight: activa ? 5 : 2.5, opacity: opacidad }).bindTooltip(`Línea ${r.l}, ramal ${r.r}`, { sticky: true }).addTo(rutas));
+    if (nueva) nuevas.push({ capas, mitades: mitades(crudos, lonlat) });
   }
+  vistos = new Set(cerca);
+  // Los recorridos nuevos salen del punto y avanzan a lo largo de su trazado
+  if (nuevas.length) {
+    const lejos = Math.max(...nuevas.flatMap((n) => n.mitades.map((m) => m.at(-1).d)));
+    pararRutas = animar(1400, (t) => {
+      for (const n of nuevas) {
+        const visibles = n.mitades.map((m) => recortar(m, t * lejos).map(([x, y]) => [y, x]));
+        n.capas.forEach((c) => c.setLatLngs(visibles));
+      }
+    });
+  }
+
+  const previas = lineasVistas;
+  lineasVistas = new Set(lineas);
+  let orden = 0;
 
   for (const l of lineas) {
     const b = document.createElement("button");
@@ -134,6 +202,8 @@ function pintarRutas() {
     const li = document.createElement("li");
     li.append(b);
     $("lineas").append(li);
+    if (!previas.has(l))
+      moverEl(li, [{ opacity: 0, transform: "scale(0.8)" }, { opacity: 1, transform: "none" }], { delay: 40 * orden++ });
   }
 }
 
@@ -189,6 +259,10 @@ function ubicar() {
 function mover(latlng, nombre) {
   punto = latlng ? [latlng.lat, latlng.lng] : HOSPITAL;
   marcador.setLatLng(punto);
+  moverEl(marcador.getElement()?.firstChild, [{ transform: "scale(0.3)" }, { transform: "scale(1.15)", offset: 0.6 }, { transform: "none" }], { duration: 350 });
+  circulo.setRadius(0); // el rango se abre desde el punto
+  vistos = new Set();
+  lineasVistas = new Set();
   const titulo = nombre ?? (latlng ? "Punto elegido" : "Hospital Alemán");
   $("punto").textContent = titulo;
   $("nombre").value = "";
@@ -207,7 +281,7 @@ function persistir() {
 }
 
 function pintarGuardados() {
-  $("guardados").replaceChildren(...guardados.map((g, i) => {
+  $("guardados").replaceChildren(...guardados.map((g) => {
     const ir = document.createElement("button");
     ir.type = "button";
     ir.textContent = g.nombre;
@@ -216,9 +290,10 @@ function pintarGuardados() {
     borrar.type = "button";
     borrar.textContent = "Borrar";
     borrar.setAttribute("aria-label", "Borrar " + g.nombre);
-    borrar.onclick = () => {
+    borrar.onclick = async () => {
       if (!confirm(`¿Borrar "${g.nombre}"?`)) return;
-      guardados.splice(i, 1);
+      await moverEl(li, [{ opacity: 1 }, { opacity: 0, transform: "translateX(16px)" }], { duration: 200, fill: "forwards" })?.finished;
+      guardados.splice(guardados.indexOf(g), 1);
       persistir();
     };
     const li = document.createElement("li");
@@ -235,6 +310,12 @@ $("guardar").onsubmit = (e) => {
   guardados.push({ nombre, lat: punto[0], lon: punto[1] });
   $("nombre").value = "";
   persistir();
+  // la fila nueva entra desde arriba con un fondo del acento que se apaga
+  moverEl($("guardados").lastElementChild, [
+    { opacity: 0, transform: "translateY(-8px)", backgroundColor: css("--accion") + "80" },
+    { opacity: 1, transform: "none", backgroundColor: css("--accion") + "80", offset: 0.4 },
+    { backgroundColor: css("--accion") + "00" },
+  ], { duration: 900 });
 };
 
 // Solo al enviar: Nominatim no permite autocompletar mientras se escribe
