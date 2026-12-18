@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Rango">
+  <!-- placa negra con una esquina cortada -->
+  <path d="M0 0H432L512 80V512H0Z" fill="#0a0a0a"/>
+  <path d="M28 28H420L484 92V484H28Z" fill="none" stroke="#c2fe0b" stroke-width="6"/>
+  <!-- dos recorridos que cruzan el punto -->
+  <path d="M28 340H172L340 172H484" fill="none" stroke="#f5f5f5" stroke-width="18"/>
+  <path d="M256 484V28" fill="none" stroke="#c2fe0b" stroke-width="18"/>
+  <!-- el rango alrededor del punto, cortado donde lo cruzan las líneas -->
+  <circle cx="256" cy="256" r="124" fill="none" stroke="#c2fe0b" stroke-width="10" stroke-dasharray="150 45" stroke-dashoffset="-20"/>
+  <!-- el punto: igual que el marcador del mapa -->
+  <circle cx="256" cy="256" r="50" fill="#0a0a0a"/>
+  <circle cx="256" cy="256" r="34" fill="#c2fe0b"/>
+  <!-- marcas de registro -->
+  <path d="M60 456h48M60 440h24" stroke="#c2fe0b" stroke-width="6"/>
+  <rect x="444" y="436" width="20" height="20" fill="#c2fe0b"/>
+</svg>

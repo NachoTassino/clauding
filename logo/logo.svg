@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" role="img" aria-label="Rango, precio del m² y transporte en CABA">
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800;100,500&amp;display=swap");
+    .nombre { font: 800 158px/1 Archivo, "Arial Black", sans-serif; font-stretch: 125%; letter-spacing: -4px; }
+    .dato { font: 500 22px/1 Archivo, Arial, sans-serif; letter-spacing: 3px; }
+  </style>
+  <rect width="1280" height="400" fill="#0a0a0a"/>
+  <!-- la marca, a escala -->
+  <g transform="translate(40 40) scale(0.625)">
+    <path d="M28 28H420L484 92V484H28Z" fill="none" stroke="#c2fe0b" stroke-width="6"/>
+    <path d="M28 340H172L340 172H484" fill="none" stroke="#f5f5f5" stroke-width="18"/>
+    <path d="M256 484V28" fill="none" stroke="#c2fe0b" stroke-width="18"/>
+    <circle cx="256" cy="256" r="124" fill="none" stroke="#c2fe0b" stroke-width="10" stroke-dasharray="150 45" stroke-dashoffset="-20"/>
+    <circle cx="256" cy="256" r="50" fill="#0a0a0a"/>
+    <circle cx="256" cy="256" r="34" fill="#c2fe0b"/>
+    <path d="M60 456h48M60 440h24" stroke="#c2fe0b" stroke-width="6"/>
+    <rect x="444" y="436" width="20" height="20" fill="#c2fe0b"/>
+  </g>
+  <!-- nombre y datos técnicos -->
+  <text class="nombre" x="384" y="248" textLength="852" lengthAdjust="spacingAndGlyphs" fill="#f5f5f5">RANGO</text>
+  <rect x="392" y="284" width="848" height="44" fill="#c2fe0b"/>
+  <text class="dato" x="408" y="314" fill="#0a0a0a">PRECIO M² · COLECTIVOS · CABA</text>
+  <text class="dato" x="1224" y="314" fill="#0a0a0a" text-anchor="end">34.60°S 58.38°O</text>
+  <text class="dato" x="392" y="80" fill="#c2fe0b">01 / MAPA</text>
+  <path d="M1190 44h50v50" fill="none" stroke="#c2fe0b" stroke-width="4"/>
+</svg>
