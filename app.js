@@ -28,7 +28,7 @@ const moverEl = (el, cuadros, opciones) =>
   quieto.matches || !el ? null : el.animate(cuadros, { duration: 250, easing: CURVA, fill: "backwards", ...opciones });
 
 let tipo = 0;
-const resaltar = [false, false, false]; // una opción por pestaña
+let resaltar = false; // el botón del colectivo: recorridos y rango a la vista
 let punto = HOSPITAL;
 let elegida = null; // línea destacada
 let guardados = [];
@@ -115,6 +115,7 @@ function pintarPrecios() {
   const sinDatos = Object.keys(PRECIOS).length - orden.length;
   if (sinDatos) $("leyenda").innerHTML += '<li><span class="muestra" style="background:none;border:1px dashed var(--secundario)"></span>Sin datos</li>';
   $("leyenda").setAttribute("aria-label", alquiler ? "Escala en pesos por m² por mes" : "Escala en USD por m²");
+  $("rank-nota").textContent = alquiler ? `Pesos por m² por mes, ${AMBIENTES[tipo]}` : `USD por m², ${NOMBRES[tipo]}`;
   $("ranking").innerHTML = orden.map(([n, v]) =>
     `<li><span class="muestra" style="background:${color(v)}"></span>${n}<b>${plata(v)}</b></li>`).join("");
   $("nota").textContent = alquiler
@@ -170,16 +171,28 @@ function calcular() {
   $("barra-propia").style.transform = `scaleX(${porM2 / tope})`;
   $("barra-prom").style.transform = `scaleX(${promedio / tope})`;
 }
-function calculadora(abrir) {
-  $("calculadora").hidden = !abrir;
-  $("calc-icono").setAttribute("aria-expanded", abrir);
-  if (!abrir) return $("calc-icono").focus();
-  moverEl($("calculadora"), [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }]);
-  $("calc-valor").focus();
+// Calculadora, ranking y guardados comparten lugar: abrir una cierra la que estaba
+const VENTANAS = { "calc-icono": "calculadora", "rank-icono": "ventana-ranking", "guard-icono": "ventana-guardados" };
+let abierta = null; // el botón cuya ventana está a la vista
+function ventana(boton, enfocar = true) {
+  const previa = abierta;
+  if (previa) {
+    $(VENTANAS[previa]).hidden = true;
+    $(previa).setAttribute("aria-expanded", false);
+  }
+  abierta = boton === previa ? null : boton;
+  if (!abierta) return enfocar && $(previa).focus();
+  const v = $(VENTANAS[abierta]);
+  v.hidden = false;
+  $(abierta).setAttribute("aria-expanded", true);
+  moverEl(v, [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }]);
+  (abierta === "calc-icono" ? $("calc-valor") : v.querySelector(".cerrar")).focus();
 }
-$("calc-icono").onclick =() => calculadora($("calculadora").hidden);
-$("cerrar-calc").onclick = () => calculadora(false);
-$("calculadora").onkeydown = (e) => { if (e.key === "Escape") calculadora(false); };
+for (const [boton, id] of Object.entries(VENTANAS)) {
+  $(boton).onclick = () => ventana(boton);
+  $(id).querySelector(".cerrar").onclick = () => ventana(boton);
+  $(id).onkeydown = (e) => { if (e.key === "Escape") ventana(boton); };
+}
 // Los campos se formatean al escribir (150.000; 62,5) sin que el cursor salte
 for (const campo of [$("calc-valor"), $("calc-m2")]) {
   campo.addEventListener("input", (e) => {
@@ -205,7 +218,8 @@ function pintarRutas() {
   const lonlat = [punto[1], punto[0]];
   pararRutas();
   rutas.clearLayers();
-  circulo.setLatLng(punto).setStyle({ color: css("--texto"), weight: 1.5, fillOpacity: 0.08 });
+  // el rango solo se dibuja con los colectivos encendidos
+  circulo.setLatLng(punto).setStyle({ color: css("--texto"), weight: 1.5, opacity: +resaltar, fillOpacity: resaltar ? 0.08 : 0 });
   const r0 = circulo.getRadius();
   pararCirculo();
   pararCirculo = animar(r0 === metros ? 0 : 350, (t) => circulo.setRadius(r0 + (metros - r0) * t));
@@ -213,7 +227,7 @@ function pintarRutas() {
   pintarValor(lonlat);
   $("lineas").replaceChildren();
   $("resumen").textContent = "";
-  if (!resaltar[tipo]) {
+  if (!resaltar) {
     vistos = new Set();
     lineasVistas = new Set();
     return;
@@ -289,7 +303,6 @@ function elegirTab(t) {
     b.tabIndex = i === t ? 0 : -1;
   });
   $("panel").setAttribute("aria-labelledby", "tab-" + t);
-  $("resaltar").checked = resaltar[t];
   pintarPrecios();
   pintarRutas();
 }
@@ -362,7 +375,11 @@ function pintarGuardados() {
     const ir = document.createElement("button");
     ir.type = "button";
     ir.textContent = g.nombre;
-    ir.onclick = () => { mover({ lat: g.lat, lng: g.lon }, g.nombre); mapa.panTo(punto); };
+    ir.onclick = () => {
+      mover({ lat: g.lat, lng: g.lon }, g.nombre);
+      mapa.panTo(punto);
+      if (celular) ventana(abierta, false); // en el celular la ventana tapa el mapa
+    };
     const borrar = document.createElement("button");
     borrar.type = "button";
     borrar.textContent = "Borrar";
@@ -377,7 +394,7 @@ function pintarGuardados() {
     li.append(ir, borrar);
     return li;
   }));
-  if (!guardados.length) $("guardados").innerHTML = '<li class="secundario">Todavía no guardaste ningún punto</li>';
+  if (!guardados.length) $("guardados").innerHTML = '<li class="secundario">Todavía no guardaste ningún punto. Elegí uno en el mapa y guardalo desde el panel</li>';
 }
 
 $("guardar").onsubmit = (e) => {
@@ -393,6 +410,8 @@ $("guardar").onsubmit = (e) => {
     { opacity: 1, transform: "none", backgroundColor: css("--accion") + "80", offset: 0.4 },
     { backgroundColor: css("--accion") + "00" },
   ], { duration: 900 });
+  // el ícono de guardados salta para mostrar adónde fue
+  moverEl($("guard-icono"), [{ transform: "none" }, { transform: "translateY(-6px)", offset: 0.4 }, { transform: "none" }], { duration: 400 });
 };
 
 // Solo al enviar: Nominatim no permite autocompletar mientras se escribe
@@ -444,7 +463,16 @@ tabs.forEach((b, i) => {
     tabs[sig].focus();
   };
 });
-$("resaltar").onchange = (e) => { resaltar[tipo] = e.target.checked; pintarRutas(); };
+$("bus-icono").onclick = () => {
+  resaltar = !resaltar;
+  $("bus-icono").setAttribute("aria-pressed", resaltar);
+  $("colectivos").hidden = !resaltar;
+  if (resaltar) {
+    circulo.setRadius(0); // el rango se abre desde el punto
+    moverEl($("colectivos"), [{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }]);
+  }
+  pintarRutas();
+};
 // El campo acepta cualquier metro entre 100 y 1500; mientras se escribe solo aplica valores válidos
 const fijarRango = (n) => {
   rango = n;
@@ -477,15 +505,18 @@ async function verTarjeta(ver) {
     t.hidden = false;
     $("mostrar").hidden = true;
     moverEl(t, [fuera, { opacity: 1, transform: "none" }], { duration: 300 });
-    if (!celular) moverEl($("calc-icono"), [{ opacity: 0, transform: "translateX(-24px)" }, { opacity: 1, transform: "none" }], { duration: 200, delay: 200 });
+    if (!celular) moverEl($("herramientas"), [{ opacity: 0, transform: "translateX(-24px)" }, { opacity: 1, transform: "none" }], { duration: 200, delay: 200 });
     $("ocultar").focus();
   } else {
-    // en la compu el ícono de la calculadora se va con la tarjeta; en el celular queda junto al buscador
-    if (!celular) moverEl($("calc-icono"), [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(-24px)" }], { duration: 150, fill: "forwards" });
+    // en la compu las herramientas (y su ventana) se van con la tarjeta; en el celular quedan junto al buscador
+    if (!celular) {
+      if (abierta) ventana(abierta, false);
+      moverEl($("herramientas"), [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(-24px)" }], { duration: 150, fill: "forwards" });
+    }
     await moverEl(t, [{ opacity: 1, transform: "none" }, fuera], { duration: 250, fill: "forwards" })?.finished;
     t.hidden = true;
     t.getAnimations().forEach((a) => a.cancel());
-    $("calc-icono").getAnimations().forEach((a) => a.cancel());
+    $("herramientas").getAnimations().forEach((a) => a.cancel());
     $("mostrar").hidden = false;
     // aparece con el mismo rebote que el punto
     moverEl($("mostrar"), [{ opacity: 0, transform: circuloFuera }, { opacity: 1, transform: circuloRebote, offset: 0.6 }, { transform: "none" }], { duration: 350 });

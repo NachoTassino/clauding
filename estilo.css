@@ -79,8 +79,8 @@ header div { display: flex; gap: var(--e2); }
 /* un chevrón que apunta hacia donde se va la tarjeta: a la izquierda, o abajo en el celular */
 #ocultar { width: 32px; padding: 0; display: grid; place-items: center; }
 /* los botones que cierran algo van en lima */
-#ocultar, #cerrar-calc { background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
-#ocultar:hover, #cerrar-calc:hover { background: var(--accion-hover); }
+#ocultar, .cerrar { background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
+#ocultar:hover, .cerrar:hover { background: var(--accion-hover); }
 #ocultar::before { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: translateX(2px) rotate(45deg); }
 /* el botón que vuelve a abrir la tarjeta: un círculo como el del punto, en el borde por donde se fue la tarjeta */
 #mostrar {
@@ -146,8 +146,7 @@ details[open] > summary::after { transform: rotate(225deg); }
 
 ul, ol { list-style: none; margin: 0; padding: 0; }
 input { accent-color: var(--foco); } /* el mismo tono visible que el foco en cada tema */
-.fila { display: flex; gap: var(--e2); align-items: start; margin-bottom: var(--e3); }
-.fila input { margin: 3px 0 0; width: 16px; height: 16px; }
+#colectivos { border-top: 1px solid var(--regla); padding-top: var(--e2); }
 input[type="range"] { width: 100%; }
 .rango { display: flex; align-items: center; justify-content: space-between; gap: var(--e2); }
 #rango-num { width: 88px; min-height: 32px; text-align: right; font-family: var(--cifras); font-weight: 600; }
@@ -192,8 +191,8 @@ input[type="range"] { width: 100%; }
 #escala summary { font-size: var(--t-m); min-height: 32px; }
 
 #buscador {
-  position: absolute; z-index: 1100; top: var(--e4); left: 50%; transform: translateX(-50%);
-  width: min(560px, 100% - 2 * 440px); /* libre de la tarjeta y del ícono de la calculadora */
+  /* centrado en la pantalla, pero nunca antes del fin de las herramientas (588px) ni sobre el botón de tema */
+  position: absolute; z-index: 1100; top: var(--e4); left: max(604px, 50% - 280px); width: min(560px, 100% - 684px);
 }
 #buscador div { display: flex; background: var(--superficie); border: 1px solid var(--regla); border-radius: var(--radio); box-shadow: var(--sombra); }
 #buscador input { flex: 1; min-width: 0; min-height: 44px; font-size: var(--t-l); border-color: transparent; }
@@ -209,14 +208,24 @@ input[type="range"] { width: 100%; }
 #resultados button { width: 100%; text-align: left; background: transparent; border: 0; }
 #resultados button:hover { background: var(--hundido); }
 
-/* la calculadora se abre con este ícono: al lado de la tarjeta en la compu, a la izquierda del buscador en el celular */
-#calc-icono {
-  position: absolute; z-index: 1100; top: var(--e4); left: calc(2 * var(--e4) + 340px);
-  width: 48px; height: 48px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none;
+/* herramientas: calculadora, colectivos, ranking y guardados, en fila al lado de la tarjeta;
+   en columna a la izquierda del buscador en el celular */
+#herramientas { position: absolute; z-index: 1100; top: var(--e4); left: calc(2 * var(--e4) + 340px); display: flex; gap: var(--e2); }
+.icono { position: relative; width: 48px; height: 48px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.icono svg { display: block; width: 100%; height: 100%; }
+.icono:hover { background: none; transform: translateY(-2px); }
+.icono:active { transform: scale(0.94); }
+.trazo-acento { stroke: var(--accion); transition: stroke var(--transicion); }
+.relleno-acento { fill: var(--accion); transition: fill var(--transicion); }
+/* el colectivo apagado pierde el acento */
+.icono[aria-pressed="false"] .trazo-acento { stroke: #5c5c5c; }
+.icono[aria-pressed="false"] .relleno-acento { fill: #5c5c5c; }
+/* encendido o con su ventana abierta: una regla debajo */
+.icono::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 2px; background: var(--texto);
+  transform: scaleX(0); transition: transform var(--transicion-larga);
 }
-#calc-icono svg { display: block; width: 100%; height: 100%; }
-.trazo-acento { stroke: var(--accion); }
-.relleno-acento { fill: var(--accion); }
+.icono[aria-expanded="true"]::after, .icono[aria-pressed="true"]::after { transform: none; }
 /* tema: un cuadrado en el acento del modo, arriba a la derecha; muestra el tema al que pasa */
 #tema {
   position: absolute; z-index: 1100; top: var(--e4); right: var(--e4); width: 48px; height: 48px; min-height: 0; padding: 0;
@@ -229,17 +238,16 @@ input[type="range"] { width: 100%; }
 /* el zoom de Leaflet baja para dejarle la esquina */
 .leaflet-top.leaflet-right { top: calc(var(--e4) + 48px); }
 .leaflet-top.leaflet-right .leaflet-control { margin: var(--e2) var(--e4) 0 0; }
-#calc-icono:hover { background: none; transform: translateY(-2px); }
-#calc-icono:active { transform: scale(0.94); }
-@media (min-width: 761px) { :root:has(#tarjeta[hidden]) #calc-icono { display: none; } }
-/* calculadora: otra tarjeta flotante, a la derecha de la principal y debajo del buscador */
-#calculadora {
+@media (min-width: 761px) { :root:has(#tarjeta[hidden]) #herramientas { display: none; } }
+/* ventanas de las herramientas: otra tarjeta flotante, a la derecha de la principal y debajo del buscador */
+.ventana {
   position: absolute; z-index: 1100; top: 76px; left: 372px; width: 320px; max-height: calc(100% - 92px);
   overflow-y: auto; padding: var(--e5); background: var(--fondo); border: 1px solid var(--regla);
   border-radius: var(--radio); box-shadow: var(--sombra);
 }
 h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
-#cerrar-calc { font-size: var(--t-s); min-height: 32px; }
+.cerrar { font-size: var(--t-s); min-height: 32px; }
+#rank-nota { margin: var(--e1) 0 var(--e2); }
 #calc { display: grid; gap: var(--e1); }
 #calc label:not(:first-child) { margin-top: var(--e2); }
 #calc-valor, #calc-m2 { font-family: var(--cifras); }
@@ -255,10 +263,12 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
 }
 .barra.propia i { background: var(--accion); border: 1px solid var(--borde-accion); }
 
-/* pantallas medianas: el buscador se centra en el espacio libre a la derecha de la tarjeta */
-@media (max-width: 1180px) {
-  /* entre el ícono de la calculadora (hasta 432px) y el botón de tema (72px desde la derecha) */
-  #buscador { left: calc(432px + (100% - 504px) / 2); width: min(560px, 100% - 520px); }
+/* pantallas medianas: sin lugar para la fila, las herramientas bajan en columna junto a la tarjeta
+   y el buscador se centra entre ellas (hasta 432px) y el botón de tema (72px desde la derecha) */
+@media (max-width: 980px) {
+  #herramientas { flex-direction: column; }
+  #buscador { left: calc(432px + (100% - 504px) / 2); width: min(560px, 100% - 520px); transform: translateX(-50%); }
+  .ventana { left: 436px; }
 }
 /* celular: la tarjeta pasa a ser una hoja fija abajo */
 @media (max-width: 760px) {
@@ -275,10 +285,10 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
   /* el ícono de la calculadora a la izquierda, con el alto del buscador (40px + su borde) */
   #buscador { left: calc(2 * var(--e2) + 42px); right: calc(2 * var(--e2) + 42px); width: auto; transform: none; top: var(--e2); }
   #buscador input, #buscador button { min-height: 40px; }
-  #calc-icono, #tema { top: var(--e2); width: 42px; height: 42px; }
-  #calc-icono { left: var(--e2); }
-  #tema { right: var(--e2); }
-  #calculadora { top: 56px; left: var(--e2); right: var(--e2); width: auto; padding: var(--e3); max-height: calc(58dvh - 64px); }
+  #herramientas { top: var(--e2); left: var(--e2); flex-direction: column; }
+  .icono, #tema { width: 42px; height: 42px; }
+  #tema { top: var(--e2); right: var(--e2); }
+  .ventana { top: 58px; left: calc(2 * var(--e2) + 42px); right: var(--e2); width: auto; padding: var(--e3); max-height: calc(58dvh - 66px); }
   .leaflet-control-zoom { display: none; }
   .leaflet-bottom { bottom: 42dvh; transition: transform var(--transicion-larga); }
   /* sin la hoja, la escala y la atribución bajan al borde, debajo del círculo */

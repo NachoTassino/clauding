@@ -41,35 +41,24 @@
     </div>
     <p id="nota" class="secundario"></p>
 
-    <details open>
-      <summary>Colectivos cerca del punto</summary>
-      <label class="fila"><input type="checkbox" id="resaltar"> Resaltar líneas con ida y vuelta en el rango</label>
+    <!-- se ve solo con el botón del colectivo encendido -->
+    <div id="colectivos" hidden>
       <div class="rango">
-        <label for="rango">Rango</label>
+        <label for="rango">Rango de colectivos</label>
         <span><input type="number" id="rango-num" min="100" max="1500" step="10" value="400" inputmode="numeric" aria-label="Rango en metros"> m</span>
       </div>
       <input type="range" id="rango" min="100" max="1500" step="50" value="400">
       <p id="resumen" role="status"></p>
       <ul id="lineas"></ul>
-    </details>
-
-    <details open>
-      <summary>Puntos guardados</summary>
-      <p id="aviso" class="secundario" role="status"></p>
-      <ul id="guardados"></ul>
-    </details>
-
-    <details>
-      <summary>Ranking de barrios</summary>
-      <ol id="ranking"></ol>
-    </details>
+    </div>
 
     <p class="secundario">Precios: medianas de avisos publicados, <a href="https://mudafy.com.ar/d/valor-metro-cuadrado-en-caba-por-barrio">Mudafy</a>, diciembre 2026. Alquileres: promedios de avisos de departamentos usados, <a href="https://www.estadisticaciudad.gob.ar/eyc/publicaciones/dinamica-del-mercado-de-alquiler-de-departamentos-ciudad-de-buenos-aires-3er-trimestre-de-2026/">Instituto de Estadística y Censos de la Ciudad</a> sobre datos de Argenprop, 3er. trimestre de 2026. Recorridos y barrios: archivos GeoJSON provistos. Direcciones y colores de líneas: OpenStreetMap.</p>
   </div>
 </aside>
 <button id="mostrar" type="button" aria-controls="tarjeta" aria-expanded="false" aria-label="Mostrar panel" title="Mostrar panel" hidden></button>
-<button id="calc-icono" type="button" aria-expanded="false" aria-controls="calculadora" aria-label="Calcular el valor de una propiedad" title="Calcular el valor de una propiedad">
-  <!-- el mismo dibujo que logo/calculadora.svg, en línea para que el acento siga al modo -->
+<!-- herramientas: los mismos dibujos que logo/*.svg, en línea para que el acento siga al modo -->
+<div id="herramientas">
+<button id="calc-icono" class="icono" type="button" aria-expanded="false" aria-controls="calculadora" aria-label="Calcular el valor de una propiedad" title="Calcular el valor de una propiedad">
   <svg viewBox="0 0 48 48" aria-hidden="true">
     <path d="M0 0H40L48 8V48H0Z" fill="#0a0a0a"/>
     <path class="trazo-acento" d="M3 3H39L45 9V45H3Z" fill="none" stroke-width="1.5"/>
@@ -83,6 +72,34 @@
     <rect class="relleno-acento" x="32" y="27" width="5" height="12"/>
   </svg>
 </button>
+<button id="bus-icono" class="icono" type="button" aria-pressed="false" aria-label="Resaltar colectivos cerca del punto" title="Resaltar colectivos cerca del punto">
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <path d="M0 0H40L48 8V48H0Z" fill="#0a0a0a"/>
+    <path class="trazo-acento" d="M3 3H39L45 9V45H3Z" fill="none" stroke-width="1.5"/>
+    <rect x="13" y="9" width="22" height="27" fill="#f5f5f5"/>
+    <rect class="relleno-acento" x="17" y="12" width="14" height="3"/>
+    <path d="M16 18h16v9H16zM16 30h3v3h-3zM29 30h3v3h-3z" fill="#0a0a0a"/>
+    <path d="M15 36h4v3h-4zM29 36h4v3h-4z" fill="#f5f5f5"/>
+  </svg>
+</button>
+<button id="rank-icono" class="icono" type="button" aria-expanded="false" aria-controls="ventana-ranking" aria-label="Ranking de barrios" title="Ranking de barrios">
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <path d="M0 0H40L48 8V48H0Z" fill="#0a0a0a"/>
+    <path class="trazo-acento" d="M3 3H39L45 9V45H3Z" fill="none" stroke-width="1.5"/>
+    <rect class="relleno-acento" x="11" y="12" width="26" height="5"/>
+    <path d="M11 19h20v5H11zM11 26h14v5H11zM11 33h8v5H11z" fill="#f5f5f5"/>
+  </svg>
+</button>
+<button id="guard-icono" class="icono" type="button" aria-expanded="false" aria-controls="ventana-guardados" aria-label="Lugares guardados" title="Lugares guardados">
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <path d="M0 0H40L48 8V48H0Z" fill="#0a0a0a"/>
+    <path class="trazo-acento" d="M3 3H39L45 9V45H3Z" fill="none" stroke-width="1.5"/>
+    <path d="M15 9H33V39L24 32L15 39Z" fill="#f5f5f5"/>
+    <path d="M24 27L19.84 20.78A5 5 0 1 1 28.16 20.78Z" fill="#0a0a0a"/>
+    <circle class="relleno-acento" cx="24" cy="18" r="2"/>
+  </svg>
+</button>
+</div>
 <button id="tema" type="button" aria-label="Modo oscuro" title="Modo oscuro">
   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
     <g class="sol"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></g>
@@ -98,10 +115,26 @@
   <p id="estado" role="status"></p>
   <ul id="resultados"></ul>
 </form>
-<section id="calculadora" aria-labelledby="calc-titulo" hidden>
+<section id="ventana-ranking" class="ventana" aria-labelledby="rank-titulo" hidden>
+  <header>
+    <h2 id="rank-titulo">Ranking de barrios</h2>
+    <button type="button" class="cerrar">Cerrar</button>
+  </header>
+  <p id="rank-nota" class="secundario"></p>
+  <ol id="ranking"></ol>
+</section>
+<section id="ventana-guardados" class="ventana" aria-labelledby="guard-titulo" hidden>
+  <header>
+    <h2 id="guard-titulo">Lugares guardados</h2>
+    <button type="button" class="cerrar">Cerrar</button>
+  </header>
+  <p id="aviso" class="secundario" role="status"></p>
+  <ul id="guardados"></ul>
+</section>
+<section id="calculadora" class="ventana" aria-labelledby="calc-titulo" hidden>
   <header>
     <h2 id="calc-titulo">Calculadora de valor</h2>
-    <button type="button" id="cerrar-calc">Cerrar</button>
+    <button type="button" class="cerrar">Cerrar</button>
   </header>
   <p id="calc-intro" class="secundario">Compara el USD por m² de una propiedad con el promedio del barrio, para el tipo de la pestaña elegida</p>
   <form id="calc">
