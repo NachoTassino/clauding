@@ -62,7 +62,26 @@ button:hover { background: var(--hundido); }
 button[type="submit"] { background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
 button[type="submit"]:hover { background: var(--accion-hover); }
 :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
-#tema { white-space: nowrap; font-size: var(--t-s); min-height: 32px; }
+header div { display: flex; gap: var(--e2); }
+#tema, #ocultar { white-space: nowrap; font-size: var(--t-s); min-height: 32px; }
+/* un chevrón que apunta hacia donde se va la tarjeta: a la izquierda, o abajo en el celular */
+#ocultar { width: 32px; padding: 0; display: grid; place-items: center; }
+#ocultar::before { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: translateX(2px) rotate(45deg); }
+/* el botón que vuelve a abrir la tarjeta: un círculo como el del punto, abajo al centro */
+#mostrar {
+  position: absolute; z-index: 1100; left: 50%; bottom: calc(var(--e5) + env(safe-area-inset-bottom));
+  width: 56px; height: 56px; min-height: 0; margin-left: -28px; padding: 0; display: grid; place-items: center;
+  border-radius: 50%; background: var(--accion); color: var(--sobre-accion);
+  border: 4px solid var(--fondo); box-shadow: 0 0 0 1px var(--texto);
+  transition: transform var(--transicion), background-color var(--transicion);
+}
+#mostrar::before {
+  content: ""; width: 12px; height: 12px; border: solid currentColor; border-width: 2.5px 0 0 2.5px;
+  transform: translateY(3px) rotate(45deg); transition: transform var(--transicion);
+}
+#mostrar:hover { background: var(--accion-hover); transform: scale(1.08); }
+#mostrar:hover::before { transform: translateY(0) rotate(45deg); }
+#mostrar:active { transform: scale(0.94); }
 
 /* pestañas: una barra segmentada con reglas, la elegida invertida */
 [role="tablist"] {
@@ -220,5 +239,7 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
   #calculadora { top: 56px; left: var(--e2); right: var(--e2); width: auto; padding: var(--e3); max-height: calc(58dvh - 64px); }
   .leaflet-control-zoom { display: none; }
   .leaflet-bottom { bottom: 42dvh; }
+  :root:has(#tarjeta[hidden]) .leaflet-bottom { bottom: 80px; }
+  #ocultar::before { transform: translateY(-2px) rotate(-45deg); }
   .leaflet-control-attribution { font-size: 10px; }
 }

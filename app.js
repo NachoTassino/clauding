@@ -439,6 +439,33 @@ $("rango-num").onchange = (e) => {
   const n = Math.round(+e.target.value);
   fijarRango(e.target.value === "" || !Number.isFinite(n) ? rango : Math.min(1500, Math.max(100, n)));
 };
+// ocultar la tarjeta deja todo el mapa libre; un botón grande la vuelve a abrir
+async function verTarjeta(ver) {
+  const t = $("tarjeta");
+  $("ocultar").setAttribute("aria-expanded", ver);
+  $("mostrar").setAttribute("aria-expanded", ver);
+  // en el celular la hoja baja entera; en la compu la tarjeta se corre a la izquierda
+  const fuera = celular ? { transform: "translateY(100%)" } : { opacity: 0, transform: "translateX(-24px)" };
+  if (ver) {
+    // el círculo se achica mientras la tarjeta vuelve
+    await moverEl($("mostrar"), [{ transform: "none" }, { opacity: 0, transform: "scale(0.3)" }], { duration: 150, fill: "forwards" })?.finished;
+    $("mostrar").getAnimations().forEach((a) => a.cancel());
+    t.hidden = false;
+    $("mostrar").hidden = true;
+    moverEl(t, [fuera, { opacity: 1, transform: "none" }], { duration: 300 });
+    $("ocultar").focus();
+  } else {
+    await moverEl(t, [{ opacity: 1, transform: "none" }, fuera], { duration: 250, fill: "forwards" })?.finished;
+    t.hidden = true;
+    t.getAnimations().forEach((a) => a.cancel());
+    $("mostrar").hidden = false;
+    // aparece con el mismo rebote que el punto
+    moverEl($("mostrar"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1.15)", offset: 0.6 }, { transform: "none" }], { duration: 350 });
+    $("mostrar").focus();
+  }
+}
+$("ocultar").onclick = () => verTarjeta(false);
+$("mostrar").onclick = () => verTarjeta(true);
 $("tema").onclick = () => aplicarTema(document.documentElement.dataset.tema === "claro" ? "oscuro" : "claro");
 mapa.on("click", (e) => mover(e.latlng));
 marcador.on("dragend", () => mover(marcador.getLatLng()));

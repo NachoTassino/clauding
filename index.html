@@ -9,10 +9,13 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-<aside>
+<aside id="tarjeta">
   <header>
     <h1>Precio del m² en CABA</h1>
-    <button id="tema" type="button">Modo oscuro</button>
+    <div>
+      <button id="tema" type="button">Modo oscuro</button>
+      <button id="ocultar" type="button" aria-controls="tarjeta" aria-expanded="true" aria-label="Ocultar panel" title="Ocultar panel"></button>
+    </div>
   </header>
 
   <div role="tablist" aria-label="Tipo de inmueble">
@@ -65,6 +68,7 @@
     <p class="secundario">Precios: medianas de avisos publicados, <a href="https://mudafy.com.ar/d/valor-metro-cuadrado-en-caba-por-barrio">Mudafy</a>, diciembre 2026. Recorridos y barrios: archivos GeoJSON provistos. Direcciones y colores de líneas: OpenStreetMap.</p>
   </div>
 </aside>
+<button id="mostrar" type="button" aria-controls="tarjeta" aria-expanded="false" aria-label="Mostrar panel" title="Mostrar panel" hidden></button>
 <main id="mapa" aria-label="Mapa de CABA"></main>
 <form id="buscador" role="search">
   <div>
