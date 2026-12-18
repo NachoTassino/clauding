@@ -1,9 +1,18 @@
 // node test.js
 const assert = require("assert");
-const { distancia, cercanos, simplificar } = require("./geo.js");
+const { distancia, cercanos, simplificar, barrioDe } = require("./geo.js");
 const DATOS = require("./datos.js");
 const PRECIOS = require("./precios.js");
-const { formatearDireccion, leerPuntos } = require("./puntos.js");
+const { formatearDireccion, leerPuntos, textoSobre } = require("./puntos.js");
+const { elegir } = require("./colores-osm.js");
+const COLORES = require("./colores.js");
+
+assert.strictEqual(textoSobre("#f2c200"), "#000000");
+assert.strictEqual(textoSobre("#1f4fa3"), "#ffffff");
+const rel = (ref, colour) => ({ tags: { ref, colour } });
+assert.deepStrictEqual(elegir([rel("39-1", "brown"), rel("41", "yellow"), rel("41A", "red"), rel("7", "no-es-color")]),
+  { 39: "#7a4a24", 41: "#f2c200" });
+assert(Object.values(COLORES).every((c) => /^#[0-9a-f]{6}$/.test(c)));
 
 assert.deepStrictEqual(formatearDireccion({ road: "Juncal", house_number: "2300", suburb: "Recoleta" }), ["Juncal 2300", "Recoleta"]);
 assert.deepStrictEqual(formatearDireccion(), ["Sin calle en este punto"]);
@@ -21,6 +30,8 @@ assert.strictEqual(cercanos([{ s: { IDA: ida } }], p, 400).length, 0);
 assert.strictEqual(simplificar([[0, 0], [0.001, 0], [0.002, 0]], 5).length, 2);
 
 assert.strictEqual(DATOS.barrios.length, 48);
+assert.strictEqual(barrioDe([-58.40197, -34.59182], DATOS.barrios), "Recoleta");
+assert.strictEqual(barrioDe([0, 0], DATOS.barrios), undefined);
 for (const b of DATOS.barrios) assert(PRECIOS[b.properties.nombre], "sin precio: " + b.properties.nombre);
 const hosp = cercanos(DATOS.recorridos, [-58.40197, -34.59182], 400);
 assert(hosp.length > 0);

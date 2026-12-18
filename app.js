@@ -26,13 +26,22 @@ const barrios = L.geoJSON(DATOS.barrios, {
   onEachFeature: (f, capa) => capa.bindTooltip("", { sticky: true }),
 }).addTo(mapa);
 mapa.fitBounds(barrios.getBounds()); // antes del círculo: su radio necesita una vista
+new ResizeObserver(() => mapa.invalidateSize()).observe($("mapa"));
 const rutas = L.layerGroup().addTo(mapa);
 const circulo = L.circle(punto, { radius: 400, interactive: false }).addTo(mapa);
 const marcador = L.marker(punto, {
   draggable: true,
   title: "Punto de interés",
-  icon: L.divIcon({ className: "", iconSize: [20, 20], html: '<div style="width:20px;height:20px;border-radius:50%;background:var(--texto);border:4px solid var(--fondo)"></div>' }),
+  icon: L.divIcon({ className: "", iconSize: [20, 20], html: '<div style="width:20px;height:20px;border-radius:50%;background:var(--cuero);border:4px solid #fff;box-shadow:0 0 0 1px var(--cuero)"></div>' }),
 }).addTo(mapa);
+
+// Como control de Leaflet queda apilada sobre la atribución y no propaga clics al mapa
+const escala = L.control({ position: "bottomright" });
+escala.onAdd = () => {
+  L.DomEvent.disableClickPropagation($("escala"));
+  return $("escala");
+};
+escala.addTo(mapa);
 
 // Quintiles: cada color agrupa la misma cantidad de barrios
 let cortes = [];
@@ -59,6 +68,19 @@ function pintarPrecios() {
     : `USD por m² publicado, ${NOMBRES[tipo]}`;
 }
 
+// Precio del barrio donde cae el punto, grande en el cartel
+function pintarValor(lonlat) {
+  const barrio = barrioDe(lonlat, DATOS.barrios);
+  const fuerte = document.createElement("b");
+  const detalle = document.createElement("span");
+  fuerte.textContent = barrio ? usd(precio(barrio)) : "Sin precio";
+  detalle.textContent = barrio
+    ? `por m² de ${["departamento", "casa", "PH (estimado)"][tipo]} en ${barrio}`
+    : "El punto está fuera de los barrios de CABA";
+  if (barrio && tipo === 2 && PRECIOS[barrio][2] != null) detalle.textContent = `por m² de PH en ${barrio}`;
+  $("valor").replaceChildren(fuerte, detalle);
+}
+
 function pintarRutas() {
   const metros = +$("rango").value;
   const lonlat = [punto[1], punto[0]];
@@ -66,6 +88,7 @@ function pintarRutas() {
   circulo.setLatLng(punto).setRadius(metros).setStyle({ color: css("--texto"), weight: 1.5, fillOpacity: 0.08 });
   $("rango-valor").textContent = metros + " m";
 
+  pintarValor(lonlat);
   $("lineas").replaceChildren();
   $("resumen").textContent = "";
   if (!resaltar[tipo]) return;
@@ -81,17 +104,20 @@ function pintarRutas() {
   for (const r of [...cerca].sort((a) => (a.l === elegida ? 1 : -1))) {
     const tramos = Object.values(r.s).flat().map((t) => t.map(([x, y]) => [y, x]));
     const activa = r.l === elegida;
-    L.polyline(tramos, {
-      color: css(activa ? "--texto" : "--ruta"),
-      weight: activa ? 5 : 2.5,
-      opacity: elegida && !activa ? 0.25 : 0.9,
-    }).bindTooltip(`Línea ${r.l}, ramal ${r.r}`, { sticky: true }).addTo(rutas);
+    const opacidad = elegida && !activa ? 0.25 : 1;
+    // Borde debajo de la elegida: los amarillos y grises no se pierden en el mapa
+    if (activa) L.polyline(tramos, { color: css("--texto"), weight: 8, interactive: false }).addTo(rutas);
+    L.polyline(tramos, { color: activa ? COLORES[r.l] ?? css("--sin-color") : css("--recorrido"), weight: activa ? 5 : 2.5, opacity: opacidad }).bindTooltip(`Línea ${r.l}, ramal ${r.r}`, { sticky: true }).addTo(rutas);
   }
 
   for (const l of lineas) {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = l;
+    if (COLORES[l]) {
+      b.style.setProperty("--chapa", COLORES[l]);
+      b.style.setProperty("--sobre-chapa", textoSobre(COLORES[l]));
+    } else b.title = "Sin color cargado";
     b.setAttribute("aria-pressed", l === elegida);
     b.setAttribute("aria-label", "Destacar línea " + l);
     b.onclick = () => {
@@ -158,8 +184,8 @@ function mover(latlng, nombre) {
   punto = latlng ? [latlng.lat, latlng.lng] : HOSPITAL;
   marcador.setLatLng(punto);
   const titulo = nombre ?? (latlng ? "Punto elegido" : "Hospital Alemán");
-  $("punto").textContent = `${titulo} (${punto[0].toFixed(5)}, ${punto[1].toFixed(5)})`;
-  $("volver").hidden = !latlng;
+  $("punto").textContent = titulo;
+  $("coords").textContent = `Coordenadas ${punto[0].toFixed(5)}, ${punto[1].toFixed(5)}`;
   $("nombre").value = "";
   pintarRutas();
   ubicar();
@@ -206,6 +232,45 @@ $("guardar").onsubmit = (e) => {
   persistir();
 };
 
+// Solo al enviar: Nominatim no permite autocompletar mientras se escribe
+$("buscador").onsubmit = async (e) => {
+  e.preventDefault();
+  const q = $("consulta").value.trim();
+  if (!q) return;
+  const boton = e.target.querySelector("button");
+  boton.disabled = true;
+  $("resultados").replaceChildren();
+  $("estado").textContent = "Buscando…";
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=es&countrycodes=ar&bounded=1&viewbox=-58.532,-34.526,-58.335,-34.706&q=" + encodeURIComponent(q));
+    if (!r.ok) throw new Error(r.status);
+    const lugares = await r.json();
+    $("estado").textContent = lugares.length ? "" : "Sin resultados. Probá con calle y altura";
+    $("resultados").replaceChildren(...lugares.map((l) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = [...new Set([l.name, ...formatearDireccion(l.address)].filter(Boolean))].join(", ");
+      b.onclick = () => {
+        mover({ lat: +l.lat, lng: +l.lon }, b.textContent);
+        mapa.setView(punto, 16);
+        cerrarBusqueda();
+      };
+      const li = document.createElement("li");
+      li.append(b);
+      return li;
+    }));
+  } catch {
+    $("estado").textContent = "No se pudo buscar. Revisá la conexión y probá de nuevo";
+  } finally {
+    boton.disabled = false;
+  }
+};
+function cerrarBusqueda() {
+  $("resultados").replaceChildren();
+  $("estado").textContent = "";
+}
+$("buscador").onkeydown = (e) => { if (e.key === "Escape") cerrarBusqueda(); };
+
 tabs.forEach((b, i) => {
   b.onclick = () => elegirTab(i);
   b.onkeydown = (e) => {
@@ -219,7 +284,6 @@ tabs.forEach((b, i) => {
 $("resaltar").onchange = (e) => { resaltar[tipo] = e.target.checked; pintarRutas(); };
 $("rango").oninput = pintarRutas;
 $("tema").onclick = () => aplicarTema(document.documentElement.dataset.tema === "claro" ? "oscuro" : "claro");
-$("volver").onclick = () => { mover(); mapa.panTo(punto); };
 mapa.on("click", (e) => mover(e.latlng));
 marcador.on("dragend", () => mover(marcador.getLatLng()));
 

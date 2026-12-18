@@ -26,6 +26,19 @@ function cercanos(recorridos, punto, metros) {
   });
 }
 
+// Nombre del barrio que contiene [lon, lat] (regla par-impar, respeta huecos), o undefined
+function barrioDe([x, y], barrios) {
+  return barrios.find(({ geometry: g }) => {
+    let dentro = false;
+    for (const anillo of (g.type === "Polygon" ? g.coordinates : g.coordinates.flat()))
+      for (let i = 0, j = anillo.length - 1; i < anillo.length; j = i++) {
+        const [ax, ay] = anillo[i], [bx, by] = anillo[j];
+        if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) dentro = !dentro;
+      }
+    return dentro;
+  })?.properties.nombre;
+}
+
 // Douglas-Peucker con tolerancia en metros
 function simplificar(l, tol) {
   if (l.length < 3) return l;
@@ -38,4 +51,4 @@ function simplificar(l, tol) {
   return simplificar(l.slice(0, idx + 1), tol).slice(0, -1).concat(simplificar(l.slice(idx), tol));
 }
 
-if (typeof module !== "undefined") module.exports = { distancia, cercanos, simplificar };
+if (typeof module !== "undefined") module.exports = { distancia, cercanos, simplificar, barrioDe };

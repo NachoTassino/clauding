@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Precio del m² por barrio en CABA</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
 <aside>
   <header>
-    <h1>Precio del m² por barrio en CABA</h1>
+    <h1>Precio del m² en CABA</h1>
     <button id="tema" type="button">Modo oscuro</button>
   </header>
 
@@ -22,32 +22,21 @@
   </div>
 
   <div id="panel" role="tabpanel">
+    <div id="cartel">
+      <div>
+        <p id="punto"></p>
+        <div id="direccion" role="status"></div>
+        <p id="valor"></p>
+        <form id="guardar">
+          <label for="nombre">Nombre para guardarlo</label>
+          <div>
+            <input id="nombre" maxlength="60" autocomplete="off">
+            <button type="submit">Guardar</button>
+          </div>
+        </form>
+      </div>
+    </div>
     <p id="nota" class="secundario"></p>
-    <details open>
-      <summary>Escala de precios</summary>
-      <ul id="leyenda" aria-label="Escala en USD por m²"></ul>
-    </details>
-
-    <details open>
-      <summary>Punto de interés</summary>
-      <p id="punto"></p>
-      <div id="direccion" role="status"></div>
-      <p class="secundario">Para moverlo, hacé clic en el mapa o arrastrá el marcador</p>
-      <button type="button" id="volver">Volver al Hospital Alemán</button>
-      <form id="guardar">
-        <label for="nombre">Nombre para guardarlo</label>
-        <div>
-          <input id="nombre" maxlength="60" autocomplete="off">
-          <button type="submit">Guardar</button>
-        </div>
-      </form>
-    </details>
-
-    <details open>
-      <summary>Puntos guardados</summary>
-      <p id="aviso" class="secundario" role="status"></p>
-      <ul id="guardados"></ul>
-    </details>
 
     <details open>
       <summary>Colectivos cerca del punto</summary>
@@ -58,20 +47,45 @@
       <ul id="lineas"></ul>
     </details>
 
+    <details open>
+      <summary>Cambiar el punto</summary>
+      <p id="coords" class="secundario"></p>
+      <p class="secundario">Para moverlo, hacé clic en el mapa o arrastrá el marcador</p>
+    </details>
+
+    <details open>
+      <summary>Puntos guardados</summary>
+      <p id="aviso" class="secundario" role="status"></p>
+      <ul id="guardados"></ul>
+    </details>
+
     <details>
-      <summary>Barrios, del más caro al más barato</summary>
+      <summary>Ranking de barrios</summary>
       <ol id="ranking"></ol>
     </details>
 
-    <p class="secundario">Precios: medianas de avisos publicados, <a href="https://mudafy.com.ar/d/valor-metro-cuadrado-en-caba-por-barrio">Mudafy</a>, diciembre 2026. Recorridos y barrios: archivos GeoJSON provistos. Direcciones: Nominatim, OpenStreetMap.</p>
+    <p class="secundario">Precios: medianas de avisos publicados, <a href="https://mudafy.com.ar/d/valor-metro-cuadrado-en-caba-por-barrio">Mudafy</a>, diciembre 2026. Recorridos y barrios: archivos GeoJSON provistos. Direcciones y colores de líneas: OpenStreetMap.</p>
   </div>
 </aside>
 <main id="mapa" aria-label="Mapa de CABA"></main>
+<form id="buscador" role="search">
+  <div>
+    <input id="consulta" type="search" aria-label="Buscar una dirección en CABA" placeholder="Buscar dirección en CABA" maxlength="120" autocomplete="off" required>
+    <button type="submit">Buscar</button>
+  </div>
+  <p id="estado" role="status"></p>
+  <ul id="resultados"></ul>
+</form>
+<details id="escala" open>
+  <summary>Escala de precios</summary>
+  <ul id="leyenda" aria-label="Escala en USD por m²"></ul>
+</details>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="datos.js"></script>
 <script src="precios.js"></script>
 <script src="geo.js"></script>
+<script src="colores.js"></script>
 <script src="puntos.js"></script>
 <script src="app.js"></script>
 </body>
