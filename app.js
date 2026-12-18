@@ -17,7 +17,8 @@ const precio = (nombre, t = tipo) => {
   return [depto, casa, ph ?? (depto + casa) / 2][t];
 };
 
-const mapa = L.map("mapa", { preferCanvas: true });
+const mapa = L.map("mapa", { preferCanvas: true, zoomControl: false });
+L.control.zoom({ position: "topright" }).addTo(mapa);
 const fondo = L.tileLayer("", {
   attribution: "Mapa base &copy; Esri, OpenStreetMap",
   maxNativeZoom: 16, maxZoom: 19,
@@ -25,14 +26,19 @@ const fondo = L.tileLayer("", {
 const barrios = L.geoJSON(DATOS.barrios, {
   onEachFeature: (f, capa) => capa.bindTooltip("", { sticky: true }),
 }).addTo(mapa);
-mapa.fitBounds(barrios.getBounds()); // antes del círculo: su radio necesita una vista
+// deja libre lo que tapan la tarjeta (a la izquierda) o la hoja (abajo, en celular)
+const celular = innerWidth <= 760;
+mapa.fitBounds(barrios.getBounds(), {
+  paddingTopLeft: [celular ? 0 : 372, 72],
+  paddingBottomRight: [0, celular ? innerHeight * 0.48 : 0],
+}); // antes del círculo: su radio necesita una vista
 new ResizeObserver(() => mapa.invalidateSize()).observe($("mapa"));
 const rutas = L.layerGroup().addTo(mapa);
 const circulo = L.circle(punto, { radius: 400, interactive: false }).addTo(mapa);
 const marcador = L.marker(punto, {
   draggable: true,
   title: "Punto de interés",
-  icon: L.divIcon({ className: "", iconSize: [20, 20], html: '<div style="width:20px;height:20px;border-radius:50%;background:var(--cuero);border:4px solid #fff;box-shadow:0 0 0 1px var(--cuero)"></div>' }),
+  icon: L.divIcon({ className: "", iconSize: [20, 20], html: '<div class="marca-punto"></div>' }),
 }).addTo(mapa);
 
 // Como control de Leaflet queda apilada sobre la atribución y no propaga clics al mapa
@@ -185,7 +191,6 @@ function mover(latlng, nombre) {
   marcador.setLatLng(punto);
   const titulo = nombre ?? (latlng ? "Punto elegido" : "Hospital Alemán");
   $("punto").textContent = titulo;
-  $("coords").textContent = `Coordenadas ${punto[0].toFixed(5)}, ${punto[1].toFixed(5)}`;
   $("nombre").value = "";
   pintarRutas();
   ubicar();
