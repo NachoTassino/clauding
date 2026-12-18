@@ -1,0 +1,154 @@
+const HOSPITAL = [-34.59182, -58.40197]; // Av. Pueyrredón 1640
+const NOMBRES = ["departamentos", "casas", "PH"];
+const $ = (id) => document.getElementById(id);
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const usd = (n) => "USD " + Math.round(n).toLocaleString("es-AR");
+
+let tipo = 0;
+const resaltar = [false, false, false]; // una opción por pestaña
+let punto = HOSPITAL;
+let elegida = null; // línea destacada
+
+const precio = (nombre, t = tipo) => {
+  const [depto, casa, ph] = PRECIOS[nombre];
+  return [depto, casa, ph ?? (depto + casa) / 2][t];
+};
+
+const mapa = L.map("mapa", { preferCanvas: true });
+const fondo = L.tileLayer("", {
+  attribution: "Mapa base &copy; Esri, OpenStreetMap",
+  maxNativeZoom: 16, maxZoom: 19,
+}).addTo(mapa);
+const barrios = L.geoJSON(DATOS.barrios, {
+  onEachFeature: (f, capa) => capa.bindTooltip("", { sticky: true }),
+}).addTo(mapa);
+mapa.fitBounds(barrios.getBounds()); // antes del círculo: su radio necesita una vista
+const rutas = L.layerGroup().addTo(mapa);
+const circulo = L.circle(punto, { radius: 400, interactive: false }).addTo(mapa);
+const marcador = L.marker(punto, {
+  draggable: true,
+  title: "Punto de interés",
+  icon: L.divIcon({ className: "", iconSize: [20, 20], html: '<div style="width:20px;height:20px;border-radius:50%;background:var(--texto);border:4px solid var(--fondo)"></div>' }),
+}).addTo(mapa);
+
+// Quintiles: cada color agrupa la misma cantidad de barrios
+let cortes = [];
+const color = (v) => css("--q" + (1 + cortes.filter((c) => v > c).length));
+
+function pintarPrecios() {
+  const orden = Object.keys(PRECIOS).map((n) => [n, precio(n)]).sort((a, b) => b[1] - a[1]);
+  const asc = orden.map((x) => x[1]).reverse();
+  cortes = [1, 2, 3, 4].map((i) => asc[Math.floor((i * asc.length) / 5) - 1]);
+
+  barrios.eachLayer((capa) => {
+    const n = capa.feature.properties.nombre;
+    capa.setStyle({ fillColor: color(precio(n)), fillOpacity: 0.7, color: css("--borde-barrio"), weight: 1 });
+    capa.setTooltipContent(`${n}<br><b>${usd(precio(n))}</b> por m²${tipo === 2 && PRECIOS[n][2] == null ? " (estimado)" : ""}`);
+  });
+
+  const limites = [asc[0], ...cortes, asc.at(-1)];
+  $("leyenda").innerHTML = [0, 1, 2, 3, 4].map((i) =>
+    `<li><span class="muestra" style="background:var(--q${i + 1})"></span>${usd(limites[i])} a ${usd(limites[i + 1])}</li>`).join("");
+  $("ranking").innerHTML = orden.map(([n, v]) =>
+    `<li><span class="muestra" style="background:${color(v)}"></span>${n}<b>${usd(v)}</b></li>`).join("");
+  $("nota").textContent = tipo === 2
+    ? "PH es una estimación: promedio entre departamento y casa de cada barrio. No es un dato de mercado"
+    : `USD por m² publicado, ${NOMBRES[tipo]}`;
+}
+
+function pintarRutas() {
+  const metros = +$("rango").value;
+  const lonlat = [punto[1], punto[0]];
+  rutas.clearLayers();
+  circulo.setLatLng(punto).setRadius(metros).setStyle({ color: css("--texto"), weight: 1.5, fillOpacity: 0.08 });
+  $("rango-valor").textContent = metros + " m";
+  const enHospital = punto === HOSPITAL;
+  $("punto").textContent = "Punto: " + (enHospital ? "Hospital Alemán, Av. Pueyrredón 1640" : `${punto[0].toFixed(5)}, ${punto[1].toFixed(5)}`);
+  $("volver").hidden = enHospital;
+
+  $("lineas").replaceChildren();
+  $("resumen").textContent = "";
+  if (!resaltar[tipo]) return;
+
+  const cerca = cercanos(DATOS.recorridos, lonlat, metros);
+  const lineas = [...new Set(cerca.map((r) => r.l))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  if (!lineas.includes(elegida)) elegida = null;
+  $("resumen").textContent = lineas.length
+    ? `${lineas.length} ${lineas.length === 1 ? "línea" : "líneas"} a ${metros} m o menos, ida y vuelta`
+    : "Ninguna línea tiene ida y vuelta en este rango. Probá ampliarlo";
+
+  // La línea elegida se dibuja al final para quedar arriba
+  for (const r of [...cerca].sort((a) => (a.l === elegida ? 1 : -1))) {
+    const tramos = Object.values(r.s).flat().map((t) => t.map(([x, y]) => [y, x]));
+    const activa = r.l === elegida;
+    L.polyline(tramos, {
+      color: css(activa ? "--texto" : "--ruta"),
+      weight: activa ? 5 : 2.5,
+      opacity: elegida && !activa ? 0.25 : 0.9,
+    }).bindTooltip(`Línea ${r.l}, ramal ${r.r}`, { sticky: true }).addTo(rutas);
+  }
+
+  for (const l of lineas) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = l;
+    b.setAttribute("aria-pressed", l === elegida);
+    b.setAttribute("aria-label", "Destacar línea " + l);
+    b.onclick = () => {
+      elegida = elegida === l ? null : l;
+      pintarRutas();
+      [...$("lineas").children].find((x) => x.textContent === l).focus();
+    };
+    const li = document.createElement("li");
+    li.append(b);
+    $("lineas").append(li);
+  }
+}
+
+function elegirTab(t) {
+  tipo = t;
+  tabs.forEach((b, i) => {
+    b.setAttribute("aria-selected", i === t);
+    b.tabIndex = i === t ? 0 : -1;
+  });
+  $("panel").setAttribute("aria-labelledby", "tab-" + t);
+  $("resaltar").checked = resaltar[t];
+  pintarPrecios();
+  pintarRutas();
+}
+
+function aplicarTema(tema) {
+  document.documentElement.dataset.tema = tema;
+  $("tema").textContent = tema === "claro" ? "Modo oscuro" : "Modo claro";
+  fondo.setUrl(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${tema === "claro" ? "Light" : "Dark"}_Gray_Base/MapServer/tile/{z}/{y}/{x}`);
+  try { localStorage.setItem("tema", tema); } catch {}
+  elegirTab(tipo);
+}
+
+function mover(latlng) {
+  punto = [latlng.lat, latlng.lng];
+  marcador.setLatLng(latlng);
+  pintarRutas();
+}
+
+tabs.forEach((b, i) => {
+  b.onclick = () => elegirTab(i);
+  b.onkeydown = (e) => {
+    const paso = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!paso) return;
+    const sig = (i + paso + tabs.length) % tabs.length;
+    elegirTab(sig);
+    tabs[sig].focus();
+  };
+});
+$("resaltar").onchange = (e) => { resaltar[tipo] = e.target.checked; pintarRutas(); };
+$("rango").oninput = pintarRutas;
+$("tema").onclick = () => aplicarTema(document.documentElement.dataset.tema === "claro" ? "oscuro" : "claro");
+$("volver").onclick = () => { punto = HOSPITAL; marcador.setLatLng(punto); mapa.panTo(punto); pintarRutas(); };
+mapa.on("click", (e) => mover(e.latlng));
+marcador.on("dragend", () => mover(marcador.getLatLng()));
+
+let guardado = "claro";
+try { guardado = localStorage.getItem("tema") === "oscuro" ? "oscuro" : "claro"; } catch {}
+aplicarTema(guardado);

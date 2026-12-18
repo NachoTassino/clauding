@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es" data-tema="claro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precio del m² por barrio en CABA</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<aside>
+  <header>
+    <h1>Precio del m² por barrio en CABA</h1>
+    <button id="tema" type="button">Modo oscuro</button>
+  </header>
+
+  <div role="tablist" aria-label="Tipo de inmueble">
+    <button role="tab" id="tab-0" data-tipo="0" aria-controls="panel">Departamento</button>
+    <button role="tab" id="tab-1" data-tipo="1" aria-controls="panel">Casa</button>
+    <button role="tab" id="tab-2" data-tipo="2" aria-controls="panel">PH</button>
+  </div>
+
+  <div id="panel" role="tabpanel">
+    <p id="nota" class="secundario"></p>
+    <ul id="leyenda" aria-label="Escala en USD por m²"></ul>
+
+    <section aria-labelledby="t-colectivos">
+      <h2 id="t-colectivos">Colectivos cerca de un punto</h2>
+      <label class="fila"><input type="checkbox" id="resaltar"> Resaltar líneas con ida y vuelta en el rango</label>
+      <label for="rango">Rango <output id="rango-valor"></output></label>
+      <input type="range" id="rango" min="100" max="1500" step="50" value="400">
+      <p id="punto" class="secundario"></p>
+      <p class="secundario">Para moverlo, hacé clic en el mapa o arrastrá el marcador</p>
+      <button type="button" id="volver">Volver al Hospital Alemán</button>
+      <p id="resumen" role="status"></p>
+      <ul id="lineas"></ul>
+    </section>
+
+    <section aria-labelledby="t-barrios">
+      <h2 id="t-barrios">Barrios, del más caro al más barato</h2>
+      <ol id="ranking"></ol>
+    </section>
+
+    <p class="secundario">Precios: medianas de avisos publicados, <a href="https://mudafy.com.ar/d/valor-metro-cuadrado-en-caba-por-barrio">Mudafy</a>, diciembre 2026. Recorridos y barrios: archivos GeoJSON provistos.</p>
+  </div>
+</aside>
+<main id="mapa" aria-label="Mapa de CABA"></main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="datos.js"></script>
+<script src="precios.js"></script>
+<script src="geo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
