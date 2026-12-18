@@ -57,7 +57,7 @@ const barrios = L.geoJSON(DATOS.barrios, {
 const celular = innerWidth <= 760;
 mapa.fitBounds(barrios.getBounds(), {
   paddingTopLeft: [celular ? 0 : 372, 72],
-  paddingBottomRight: [0, celular ? innerHeight * 0.48 : 0],
+  paddingBottomRight: [0, celular ? innerHeight * 0.42 : 0],
 }); // antes del círculo: su radio necesita una vista
 new ResizeObserver(() => mapa.invalidateSize()).observe($("mapa"));
 const rutas = L.layerGroup().addTo(mapa);
@@ -448,3 +448,4 @@ try { guardado = localStorage.getItem("tema") === "oscuro" ? "oscuro" : "claro";
 aplicarTema(guardado);
 pintarGuardados();
 mover();
+if (celular) $("escala").open = false; // en el celular la escala tapa demasiado mapa

@@ -205,9 +205,20 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
 }
 /* celular: la tarjeta pasa a ser una hoja fija abajo */
 @media (max-width: 760px) {
-  aside { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 48dvh; max-height: none; border-width: 1px 0 0; }
-  #buscador { left: 50%; width: calc(100% - 24px); top: var(--e3); }
-  #calculadora { top: 68px; left: var(--e3); right: var(--e3); width: auto; max-height: calc(52dvh - 80px); }
+  /* escala más compacta: más mapa a la vista y menos desplazamiento en la hoja */
+  :root { --t-l: 15px; --t-xl: 17px; --t-2xl: 22px; --e4: 12px; --e5: 12px; }
+  aside { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 42dvh; max-height: none; padding: var(--e3); border-width: 1px 0 0; }
+  [role="tablist"] { margin: var(--e2) 0; }
+  [role="tab"] { min-height: 32px; }
+  #cartel { padding: var(--e3); }
+  #valor { margin-top: var(--e2); padding-top: var(--e2); }
+  summary { min-height: 40px; }
+  /* 16px en los campos: con menos, iOS hace zoom al tocarlos */
+  input:not([type="checkbox"], [type="range"]), select { font-size: 16px; }
+  #buscador { left: 50%; width: calc(100% - 16px); top: var(--e2); }
+  #buscador input, #buscador button { min-height: 40px; }
+  #calculadora { top: 56px; left: var(--e2); right: var(--e2); width: auto; padding: var(--e3); max-height: calc(58dvh - 64px); }
   .leaflet-control-zoom { display: none; }
-  .leaflet-bottom { bottom: 48dvh; }
+  .leaflet-bottom { bottom: 42dvh; }
+  .leaflet-control-attribution { font-size: 10px; }
 }
