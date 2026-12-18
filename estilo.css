@@ -164,11 +164,17 @@ input[type="range"] { width: 100%; }
 #lineas button:hover { background: var(--chapa, var(--sin-color)); }
 #lineas button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--texto); }
 
-#leyenda li, #ranking li { display: flex; align-items: center; gap: var(--e2); }
+#leyenda li, #ranking li, #estaciones li { display: flex; align-items: center; gap: var(--e2); }
 #leyenda li { font: 500 var(--t-xs) var(--cifras); }
 .muestra { width: 12px; height: 12px; border-radius: var(--radio); flex: none; border: 1px solid var(--linea); }
-#ranking li { min-height: 32px; border-top: 1px solid var(--linea); }
-#ranking b { margin-left: auto; font: 500 var(--t-s) var(--cifras); }
+#ranking li, #estaciones li { min-height: 32px; border-top: 1px solid var(--linea); }
+#ranking b, #estaciones b { margin-left: auto; font: 500 var(--t-s) var(--cifras); }
+#subte-resumen { margin-top: var(--e4); }
+/* la letra de la línea en un círculo de su color oficial, como en las estaciones */
+.letra-subte {
+  width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  font: 600 var(--t-xs) var(--cifras); background: var(--chapa); color: var(--sobre-chapa); box-shadow: 0 0 0 1px var(--texto);
+}
 
 /* el punto elegido: la única marca lima sobre el mapa */
 .marca-punto {

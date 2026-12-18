@@ -67,6 +67,24 @@ mapa.fitBounds(barrios.getBounds(), {
 }); // antes del círculo: su radio necesita una vista
 new ResizeObserver(() => mapa.invalidateSize()).observe($("mapa"));
 const rutas = L.layerGroup().addTo(mapa);
+// Subte: en su propio panel, encima de los colectivos y debajo del punto. Se ve con el botón de transporte
+mapa.createPane("subte").style.zIndex = 450;
+const lienzoSubte = L.canvas({ pane: "subte" });
+const subte = L.layerGroup();
+const cascosSubte = [], estacionesSubte = [];
+for (const { color, tramos } of Object.values(SUBTE.lineas)) {
+  const latlngs = tramos.map((t) => t.map(([x, y]) => [y, x]));
+  // un casco del color del texto separa el celeste de la A y el amarillo de la H de los barrios
+  cascosSubte.push(L.polyline(latlngs, { pane: "subte", renderer: lienzoSubte, weight: 6, interactive: false }).addTo(subte));
+  L.polyline(latlngs, { pane: "subte", renderer: lienzoSubte, color, weight: 4, opacity: 1, interactive: false }).addTo(subte);
+}
+for (const [n, l, x, y] of SUBTE.estaciones)
+  estacionesSubte.push(L.circleMarker([y, x], { pane: "subte", renderer: lienzoSubte, radius: 4, weight: 1.5, fillOpacity: 1 })
+    .bindTooltip(`Estación ${n}, línea ${l}`).addTo(subte));
+function estiloSubte() {
+  cascosSubte.forEach((c) => c.setStyle({ color: css("--texto"), opacity: 1 }));
+  estacionesSubte.forEach((e) => e.setStyle({ color: css("--texto"), fillColor: css("--fondo") }));
+}
 const circulo = L.circle(punto, { radius: 400, interactive: false }).addTo(mapa);
 const marcador = L.marker(punto, {
   draggable: true,
@@ -227,6 +245,9 @@ function pintarRutas() {
   pintarValor(lonlat);
   $("lineas").replaceChildren();
   $("resumen").textContent = "";
+  if (resaltar) subte.addTo(mapa);
+  else subte.remove();
+  pintarEstaciones(lonlat, metros);
   if (!resaltar) {
     vistos = new Set();
     lineasVistas = new Set();
@@ -237,7 +258,7 @@ function pintarRutas() {
   const lineas = [...new Set(cerca.map((r) => r.l))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
   if (!lineas.includes(elegida)) elegida = null;
   $("resumen").textContent = lineas.length
-    ? `${lineas.length} ${lineas.length === 1 ? "línea" : "líneas"} a ${metros} m o menos, ida y vuelta`
+    ? `${lineas.length} ${lineas.length === 1 ? "línea" : "líneas"} de colectivo a ${metros} m o menos, ida y vuelta`
     : "Ninguna línea tiene ida y vuelta en este rango. Probá ampliarlo";
 
   // La línea elegida se dibuja al final para quedar arriba
@@ -296,6 +317,30 @@ function pintarRutas() {
   }
 }
 
+// Estaciones de subte en el rango, con la letra de su línea y la distancia
+function pintarEstaciones(lonlat, metros) {
+  $("subte-resumen").textContent = "";
+  $("estaciones").replaceChildren();
+  if (!resaltar) return;
+  const cerca = estacionesCerca(SUBTE.estaciones, lonlat, metros);
+  $("subte-resumen").textContent = cerca.length
+    ? `${cerca.length} ${cerca.length === 1 ? "estación" : "estaciones"} de subte a ${metros} m o menos`
+    : "Ninguna estación de subte en este rango";
+  $("estaciones").replaceChildren(...cerca.map(([n, l, d]) => {
+    const li = document.createElement("li");
+    const letra = document.createElement("span");
+    letra.className = "letra-subte";
+    letra.textContent = l;
+    letra.setAttribute("aria-label", "Línea " + l);
+    letra.style.setProperty("--chapa", SUBTE.lineas[l].color);
+    letra.style.setProperty("--sobre-chapa", textoSobre(SUBTE.lineas[l].color));
+    const metrosTxt = document.createElement("b");
+    metrosTxt.textContent = Math.round(d / 10) * 10 + " m";
+    li.append(letra, n, metrosTxt);
+    return li;
+  }));
+}
+
 function elegirTab(t) {
   tipo = t;
   tabs.forEach((b, i) => {
@@ -312,6 +357,7 @@ function aplicarTema(tema) {
   const otro = tema === "claro" ? "Modo oscuro" : "Modo claro";
   $("tema").setAttribute("aria-label", otro);
   $("tema").title = otro;
+  estiloSubte();
   fondo.setUrl(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${tema === "claro" ? "Light" : "Dark"}_Gray_Base/MapServer/tile/{z}/{y}/{x}`);
   try { localStorage.setItem("tema", tema); } catch {}
   elegirTab(tipo);

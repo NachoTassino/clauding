@@ -50,9 +50,11 @@
       <input type="range" id="rango" min="100" max="1500" step="50" value="400">
       <p id="resumen" role="status"></p>
       <ul id="lineas"></ul>
+      <p id="subte-resumen" role="status"></p>
+      <ul id="estaciones"></ul>
     </div>
 
-    <p class="secundario">Precios: medianas de avisos publicados, <a href="https://mudafy.com.ar/d/valor-metro-cuadrado-en-caba-por-barrio">Mudafy</a>, diciembre 2026. Alquileres: promedios de avisos de departamentos usados, <a href="https://www.estadisticaciudad.gob.ar/eyc/publicaciones/dinamica-del-mercado-de-alquiler-de-departamentos-ciudad-de-buenos-aires-3er-trimestre-de-2026/">Instituto de Estadística y Censos de la Ciudad</a> sobre datos de Argenprop, 3er. trimestre de 2026. Recorridos y barrios: archivos GeoJSON provistos. Direcciones y colores de líneas: OpenStreetMap.</p>
+    <p class="secundario">Precios: medianas de avisos publicados, <a href="https://mudafy.com.ar/d/valor-metro-cuadrado-en-caba-por-barrio">Mudafy</a>, diciembre 2026. Alquileres: promedios de avisos de departamentos usados, <a href="https://www.estadisticaciudad.gob.ar/eyc/publicaciones/dinamica-del-mercado-de-alquiler-de-departamentos-ciudad-de-buenos-aires-3er-trimestre-de-2026/">Instituto de Estadística y Censos de la Ciudad</a> sobre datos de Argenprop, 3er. trimestre de 2026. Recorridos y barrios: archivos GeoJSON provistos. Subte: red, estaciones y colores de líneas, <a href="https://data.buenosaires.gob.ar/dataset/subte-estaciones">Subterráneos de Buenos Aires</a> (CC BY 2.5 AR). Direcciones y colores de líneas: OpenStreetMap.</p>
   </div>
 </aside>
 <button id="mostrar" type="button" aria-controls="tarjeta" aria-expanded="false" aria-label="Mostrar panel" title="Mostrar panel" hidden></button>
@@ -164,6 +166,7 @@
 <script src="alquileres.js"></script>
 <script src="geo.js"></script>
 <script src="colores.js"></script>
+<script src="subte.js"></script>
 <script src="puntos.js"></script>
 <script src="app.js"></script>
 </body>

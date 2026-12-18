@@ -1,6 +1,7 @@
 // node test.js
 const assert = require("assert");
-const { distancia, cercanos, simplificar, barrioDe, mitades, recortar } = require("./geo.js");
+const { distancia, cercanos, estacionesCerca, simplificar, barrioDe, mitades, recortar } = require("./geo.js");
+const SUBTE = require("./subte.js");
 const DATOS = require("./datos.js");
 const PRECIOS = require("./precios.js");
 const { formatearDireccion, leerPuntos, textoSobre, mezclar, leerNumero, conMiles, comparar } = require("./puntos.js");
@@ -40,6 +41,15 @@ const ida = calle(0.001), lejos = calle(0.01);
 assert.strictEqual(cercanos([{ s: { IDA: ida, VUELTA: ida } }], p, 400).length, 1);
 assert.strictEqual(cercanos([{ s: { IDA: ida, VUELTA: lejos } }], p, 400).length, 0);
 assert.strictEqual(cercanos([{ s: { IDA: ida } }], p, 400).length, 0);
+// estaciones: solo las del rango, ordenadas por distancia
+const cerca = estacionesCerca([["Lejos", "A", p[0], p[1] + 0.005], ["Cerca", "B", p[0], p[1] + 0.001], ["Medio", "C", p[0] + 0.002, p[1]]], p, 400);
+assert.deepStrictEqual(cerca.map((e) => e[0]), ["Cerca", "Medio"]);
+assert(Math.abs(cerca[0][2] - 111) < 1);
+// subte.js: seis líneas con color y tramos; cada estación es de una línea conocida
+assert.deepStrictEqual(Object.keys(SUBTE.lineas), ["A", "B", "C", "D", "E", "H"]);
+for (const { color, tramos } of Object.values(SUBTE.lineas)) assert(/^#[0-9a-f]{6}$/.test(color) && tramos.length);
+assert.strictEqual(SUBTE.estaciones.length, 90);
+for (const [n, l, x, y] of SUBTE.estaciones) assert(n && SUBTE.lineas[l] && x < -58.3 && x > -58.6 && y < -34.5 && y > -34.7, n);
 assert.strictEqual(simplificar([[0, 0], [0.001, 0], [0.002, 0]], 5).length, 2);
 // un tramo recto que cruza el punto: dos mitades que salen de él, recortables por distancia
 const cruce = mitades([[[-58.41, -34.6], [-58.4, -34.6], [-58.39, -34.6]]], p);
