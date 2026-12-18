@@ -3,6 +3,13 @@ const assert = require("assert");
 const { distancia, cercanos, simplificar } = require("./geo.js");
 const DATOS = require("./datos.js");
 const PRECIOS = require("./precios.js");
+const { formatearDireccion, leerPuntos } = require("./puntos.js");
+
+assert.deepStrictEqual(formatearDireccion({ road: "Juncal", house_number: "2300", suburb: "Recoleta" }), ["Juncal 2300", "Recoleta"]);
+assert.deepStrictEqual(formatearDireccion(), ["Sin calle en este punto"]);
+assert.deepStrictEqual(leerPuntos("no es json"), []);
+assert.deepStrictEqual(leerPuntos(null), []);
+assert.strictEqual(leerPuntos('[{"nombre":"a","lat":1,"lon":2},{"nombre":"b"},null]').length, 1);
 
 const p = [-58.4, -34.6];
 const calle = (dLat) => [[[-58.41, -34.6 + dLat], [-58.39, -34.6 + dLat]]];

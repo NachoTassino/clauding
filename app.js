@@ -9,6 +9,8 @@ let tipo = 0;
 const resaltar = [false, false, false]; // una opción por pestaña
 let punto = HOSPITAL;
 let elegida = null; // línea destacada
+let guardados = [];
+try { guardados = leerPuntos(localStorage.getItem("puntos")); } catch {}
 
 const precio = (nombre, t = tipo) => {
   const [depto, casa, ph] = PRECIOS[nombre];
@@ -63,9 +65,6 @@ function pintarRutas() {
   rutas.clearLayers();
   circulo.setLatLng(punto).setRadius(metros).setStyle({ color: css("--texto"), weight: 1.5, fillOpacity: 0.08 });
   $("rango-valor").textContent = metros + " m";
-  const enHospital = punto === HOSPITAL;
-  $("punto").textContent = "Punto: " + (enHospital ? "Hospital Alemán, Av. Pueyrredón 1640" : `${punto[0].toFixed(5)}, ${punto[1].toFixed(5)}`);
-  $("volver").hidden = enHospital;
 
   $("lineas").replaceChildren();
   $("resumen").textContent = "";
@@ -126,11 +125,86 @@ function aplicarTema(tema) {
   elegirTab(tipo);
 }
 
-function mover(latlng) {
-  punto = [latlng.lat, latlng.lng];
-  marcador.setLatLng(latlng);
-  pintarRutas();
+const direcciones = new Map(); // caché: el mismo punto no se consulta dos veces
+let espera;
+
+// Nominatim admite como mucho 1 consulta por segundo
+function ubicar() {
+  clearTimeout(espera);
+  const [lat, lon] = punto.map((v) => v.toFixed(5));
+  const clave = lat + "," + lon;
+  const mostrar = (lineas) => $("direccion").replaceChildren(...lineas.map((t) => {
+    const p = document.createElement("p");
+    p.textContent = t;
+    return p;
+  }));
+  if (direcciones.has(clave)) return mostrar(direcciones.get(clave));
+  mostrar(["Buscando la dirección…"]);
+  espera = setTimeout(async () => {
+    const vigente = () => clave === punto.map((v) => v.toFixed(5)).join(",");
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=es&lat=${lat}&lon=${lon}`);
+      if (!r.ok) throw new Error(r.status);
+      const lineas = formatearDireccion((await r.json()).address);
+      direcciones.set(clave, lineas);
+      if (vigente()) mostrar(lineas);
+    } catch {
+      if (vigente()) mostrar(["No se pudo obtener la dirección"]);
+    }
+  }, 1000);
 }
+
+function mover(latlng, nombre) {
+  punto = latlng ? [latlng.lat, latlng.lng] : HOSPITAL;
+  marcador.setLatLng(punto);
+  const titulo = nombre ?? (latlng ? "Punto elegido" : "Hospital Alemán");
+  $("punto").textContent = `${titulo} (${punto[0].toFixed(5)}, ${punto[1].toFixed(5)})`;
+  $("volver").hidden = !latlng;
+  $("nombre").value = "";
+  pintarRutas();
+  ubicar();
+}
+
+function persistir() {
+  try {
+    localStorage.setItem("puntos", JSON.stringify(guardados));
+    $("aviso").textContent = "";
+  } catch {
+    $("aviso").textContent = "El navegador no deja guardar: los puntos se pierden al cerrar la página";
+  }
+  pintarGuardados();
+}
+
+function pintarGuardados() {
+  $("guardados").replaceChildren(...guardados.map((g, i) => {
+    const ir = document.createElement("button");
+    ir.type = "button";
+    ir.textContent = g.nombre;
+    ir.onclick = () => { mover({ lat: g.lat, lng: g.lon }, g.nombre); mapa.panTo(punto); };
+    const borrar = document.createElement("button");
+    borrar.type = "button";
+    borrar.textContent = "Borrar";
+    borrar.setAttribute("aria-label", "Borrar " + g.nombre);
+    borrar.onclick = () => {
+      if (!confirm(`¿Borrar "${g.nombre}"?`)) return;
+      guardados.splice(i, 1);
+      persistir();
+    };
+    const li = document.createElement("li");
+    li.append(ir, borrar);
+    return li;
+  }));
+  if (!guardados.length) $("guardados").innerHTML = '<li class="secundario">Todavía no guardaste ningún punto</li>';
+}
+
+$("guardar").onsubmit = (e) => {
+  e.preventDefault();
+  const calle = direcciones.get(punto.map((v) => v.toFixed(5)).join(","))?.[0];
+  const nombre = $("nombre").value.trim() || calle || $("punto").textContent;
+  guardados.push({ nombre, lat: punto[0], lon: punto[1] });
+  $("nombre").value = "";
+  persistir();
+};
 
 tabs.forEach((b, i) => {
   b.onclick = () => elegirTab(i);
@@ -145,10 +219,12 @@ tabs.forEach((b, i) => {
 $("resaltar").onchange = (e) => { resaltar[tipo] = e.target.checked; pintarRutas(); };
 $("rango").oninput = pintarRutas;
 $("tema").onclick = () => aplicarTema(document.documentElement.dataset.tema === "claro" ? "oscuro" : "claro");
-$("volver").onclick = () => { punto = HOSPITAL; marcador.setLatLng(punto); mapa.panTo(punto); pintarRutas(); };
+$("volver").onclick = () => { mover(); mapa.panTo(punto); };
 mapa.on("click", (e) => mover(e.latlng));
 marcador.on("dragend", () => mover(marcador.getLatLng()));
 
 let guardado = "claro";
 try { guardado = localStorage.getItem("tema") === "oscuro" ? "oscuro" : "claro"; } catch {}
 aplicarTema(guardado);
+pintarGuardados();
+mover();

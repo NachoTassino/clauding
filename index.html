@@ -23,26 +23,47 @@
 
   <div id="panel" role="tabpanel">
     <p id="nota" class="secundario"></p>
-    <ul id="leyenda" aria-label="Escala en USD por m²"></ul>
+    <details open>
+      <summary>Escala de precios</summary>
+      <ul id="leyenda" aria-label="Escala en USD por m²"></ul>
+    </details>
 
-    <section aria-labelledby="t-colectivos">
-      <h2 id="t-colectivos">Colectivos cerca de un punto</h2>
+    <details open>
+      <summary>Punto de interés</summary>
+      <p id="punto"></p>
+      <div id="direccion" role="status"></div>
+      <p class="secundario">Para moverlo, hacé clic en el mapa o arrastrá el marcador</p>
+      <button type="button" id="volver">Volver al Hospital Alemán</button>
+      <form id="guardar">
+        <label for="nombre">Nombre para guardarlo</label>
+        <div>
+          <input id="nombre" maxlength="60" autocomplete="off">
+          <button type="submit">Guardar</button>
+        </div>
+      </form>
+    </details>
+
+    <details open>
+      <summary>Puntos guardados</summary>
+      <p id="aviso" class="secundario" role="status"></p>
+      <ul id="guardados"></ul>
+    </details>
+
+    <details open>
+      <summary>Colectivos cerca del punto</summary>
       <label class="fila"><input type="checkbox" id="resaltar"> Resaltar líneas con ida y vuelta en el rango</label>
       <label for="rango">Rango <output id="rango-valor"></output></label>
       <input type="range" id="rango" min="100" max="1500" step="50" value="400">
-      <p id="punto" class="secundario"></p>
-      <p class="secundario">Para moverlo, hacé clic en el mapa o arrastrá el marcador</p>
-      <button type="button" id="volver">Volver al Hospital Alemán</button>
       <p id="resumen" role="status"></p>
       <ul id="lineas"></ul>
-    </section>
+    </details>
 
-    <section aria-labelledby="t-barrios">
-      <h2 id="t-barrios">Barrios, del más caro al más barato</h2>
+    <details>
+      <summary>Barrios, del más caro al más barato</summary>
       <ol id="ranking"></ol>
-    </section>
+    </details>
 
-    <p class="secundario">Precios: medianas de avisos publicados, <a href="https://mudafy.com.ar/d/valor-metro-cuadrado-en-caba-por-barrio">Mudafy</a>, diciembre 2026. Recorridos y barrios: archivos GeoJSON provistos.</p>
+    <p class="secundario">Precios: medianas de avisos publicados, <a href="https://mudafy.com.ar/d/valor-metro-cuadrado-en-caba-por-barrio">Mudafy</a>, diciembre 2026. Recorridos y barrios: archivos GeoJSON provistos. Direcciones: Nominatim, OpenStreetMap.</p>
   </div>
 </aside>
 <main id="mapa" aria-label="Mapa de CABA"></main>
@@ -51,6 +72,7 @@
 <script src="datos.js"></script>
 <script src="precios.js"></script>
 <script src="geo.js"></script>
+<script src="puntos.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
