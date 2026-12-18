@@ -71,19 +71,35 @@ const rutas = L.layerGroup().addTo(mapa);
 mapa.createPane("subte").style.zIndex = 450;
 const lienzoSubte = L.canvas({ pane: "subte" });
 const subte = L.layerGroup();
-const cascosSubte = [], estacionesSubte = [];
-for (const { color, tramos } of Object.values(SUBTE.lineas)) {
+// todas las líneas en cian; la elegida (con un clic en el mapa o en su chapita) toma su color oficial
+const CIAN_SUBTE = "#01ffff";
+// solo se ven las líneas con estaciones en el rango y, con el interruptor, las que combinan con ellas
+let combinaciones = false;
+const trazosSubte = {}, estacionesSubte = []; // trazosSubte: letra -> [casco, línea]
+const gruposSubte = {}; // letra -> sus trazos y estaciones, para mostrarla u ocultarla entera
+for (const [l, { tramos }] of Object.entries(SUBTE.lineas)) {
+  gruposSubte[l] = L.layerGroup();
   const latlngs = tramos.map((t) => t.map(([x, y]) => [y, x]));
-  // un casco del color del texto separa el celeste de la A y el amarillo de la H de los barrios
-  cascosSubte.push(L.polyline(latlngs, { pane: "subte", renderer: lienzoSubte, weight: 6, interactive: false }).addTo(subte));
-  L.polyline(latlngs, { pane: "subte", renderer: lienzoSubte, color, weight: 4, opacity: 1, interactive: false }).addTo(subte);
+  // sin burbujear: el clic en la línea no mueve el punto
+  const opciones = { pane: "subte", renderer: lienzoSubte, bubblingMouseEvents: false };
+  const elegir = () => { elegida = elegida === l ? null : l; pintarRutas(); };
+  // un casco del color del texto separa el cian de los barrios claros
+  trazosSubte[l] = [L.polyline(latlngs, opciones), L.polyline(latlngs, opciones).bindTooltip(`Línea ${l} de subte`, { sticky: true })];
+  trazosSubte[l].forEach((t) => t.on("click", elegir).addTo(gruposSubte[l]));
 }
 for (const [n, l, x, y] of SUBTE.estaciones)
   estacionesSubte.push(L.circleMarker([y, x], { pane: "subte", renderer: lienzoSubte, radius: 4, weight: 1.5, fillOpacity: 1 })
-    .bindTooltip(`Estación ${n}, línea ${l}`).addTo(subte));
-function estiloSubte() {
-  cascosSubte.forEach((c) => c.setStyle({ color: css("--texto"), opacity: 1 }));
-  estacionesSubte.forEach((e) => e.setStyle({ color: css("--texto"), fillColor: css("--fondo") }));
+    .bindTooltip(`Estación ${n}, línea ${l}`).addTo(gruposSubte[l]));
+function estiloSubte(visibles) {
+  for (const [l, grupo] of Object.entries(gruposSubte)) visibles.includes(l) ? subte.addLayer(grupo) : subte.removeLayer(grupo);
+  for (const [l, [casco, linea]] of Object.entries(trazosSubte)) {
+    const activa = l === elegida, opacidad = elegida && !activa ? 0.35 : 1;
+    casco.setStyle({ color: css("--texto"), weight: activa ? 8 : 6, opacity: opacidad });
+    linea.setStyle({ color: activa ? SUBTE.lineas[l].color : CIAN_SUBTE, weight: activa ? 5 : 4, opacity: opacidad });
+    if (activa) { casco.bringToFront(); linea.bringToFront(); }
+  }
+  // las estaciones siempre arriba de las líneas
+  estacionesSubte.forEach((e) => e.setStyle({ color: css("--texto"), fillColor: css("--fondo") }).bringToFront());
 }
 const circulo = L.circle(punto, { radius: 400, interactive: false }).addTo(mapa);
 const marcador = L.marker(punto, {
@@ -247,7 +263,7 @@ function pintarRutas() {
   $("resumen").textContent = "";
   if (resaltar) subte.addTo(mapa);
   else subte.remove();
-  pintarEstaciones(lonlat, metros);
+  const estaciones = pintarEstaciones(lonlat, metros);
   if (!resaltar) {
     vistos = new Set();
     lineasVistas = new Set();
@@ -256,10 +272,20 @@ function pintarRutas() {
 
   const cerca = cercanos(DATOS.recorridos, lonlat, metros);
   const lineas = [...new Set(cerca.map((r) => r.l))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
-  if (!lineas.includes(elegida)) elegida = null;
-  $("resumen").textContent = lineas.length
-    ? `${lineas.length} ${lineas.length === 1 ? "línea" : "líneas"} de colectivo a ${metros} m o menos, ida y vuelta`
-    : "Ninguna línea tiene ida y vuelta en este rango. Probá ampliarlo";
+  // líneas de subte con alguna estación en el rango y, con el interruptor, las que combinan con ellas:
+  // van primero en las chapitas
+  const subteCerca = [...new Set(estaciones.map((e) => e[1]))].sort();
+  const subteCombina = combinaciones ? combinan(subteCerca, SUBTE.combinaciones) : [];
+  const subteVisible = [...subteCerca, ...subteCombina];
+  if (!lineas.includes(elegida) && !subteVisible.includes(elegida)) elegida = null;
+  estiloSubte(subteVisible);
+  const cuenta = (n, que) => `${n} ${n === 1 ? "línea" : "líneas"} de ${que}`;
+  const partes = [
+    subteCerca.length && cuenta(subteCerca.length, "subte") + (subteCombina.length ? ` (${subteCombina.length} más por combinación)` : ""),
+    lineas.length && cuenta(lineas.length, "colectivo") + " con ida y vuelta",
+  ].filter(Boolean);
+  $("resumen").textContent = partes.length ? `${partes.join(" y ")} a ${metros} m o menos`
+    : "Ninguna línea de subte ni de colectivo en este rango. Probá ampliarlo";
 
   // La línea elegida se dibuja al final para quedar arriba
   const nuevas = [];
@@ -291,37 +317,45 @@ function pintarRutas() {
   }
 
   const previas = lineasVistas;
-  lineasVistas = new Set(lineas);
+  const chapas = [...subteVisible, ...lineas];
+  lineasVistas = new Set(chapas);
   let orden = 0;
 
-  for (const l of lineas) {
+  chapas.forEach((l, i) => {
+    const esSubte = i < subteVisible.length, porCombinacion = esSubte && i >= subteCerca.length;
+    const color = esSubte ? SUBTE.lineas[l].color : COLORES[l];
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = l;
-    if (COLORES[l]) {
-      b.style.setProperty("--chapa", COLORES[l]);
-      b.style.setProperty("--sobre-chapa", textoSobre(COLORES[l]));
+    b.dataset.linea = l;
+    if (esSubte) b.className = porCombinacion ? "subte combina" : "subte";
+    // dónde se combina: la estación de la línea cercana en cada transbordo
+    if (porCombinacion) b.title = "Combina en " + SUBTE.combinaciones.flatMap(([ea, a, eb, bb]) =>
+      a === l && subteCerca.includes(bb) ? [`${eb} (${bb})`] : bb === l && subteCerca.includes(a) ? [`${ea} (${a})`] : []).join(" y ");
+    if (color) {
+      b.style.setProperty("--chapa", color);
+      b.style.setProperty("--sobre-chapa", textoSobre(color));
     } else b.title = "Sin color cargado";
     b.setAttribute("aria-pressed", l === elegida);
-    b.setAttribute("aria-label", "Destacar línea " + l);
+    b.setAttribute("aria-label", `Destacar línea ${l}${esSubte ? " de subte" : ""}${porCombinacion ? ", " + b.title.toLowerCase() : ""}`);
     b.onclick = () => {
       elegida = elegida === l ? null : l;
       pintarRutas();
-      [...$("lineas").children].find((x) => x.textContent === l).focus();
+      $("lineas").querySelector(`[data-linea="${l}"]`)?.focus();
     };
     const li = document.createElement("li");
     li.append(b);
     $("lineas").append(li);
     if (!previas.has(l))
       moverEl(li, [{ opacity: 0, transform: "scale(0.8)" }, { opacity: 1, transform: "none" }], { delay: 40 * orden++ });
-  }
+  });
 }
 
 // Estaciones de subte en el rango, con la letra de su línea y la distancia
 function pintarEstaciones(lonlat, metros) {
   $("subte-resumen").textContent = "";
   $("estaciones").replaceChildren();
-  if (!resaltar) return;
+  if (!resaltar) return [];
   const cerca = estacionesCerca(SUBTE.estaciones, lonlat, metros);
   $("subte-resumen").textContent = cerca.length
     ? `${cerca.length} ${cerca.length === 1 ? "estación" : "estaciones"} de subte a ${metros} m o menos`
@@ -339,6 +373,7 @@ function pintarEstaciones(lonlat, metros) {
     li.append(letra, n, metrosTxt);
     return li;
   }));
+  return cerca;
 }
 
 function elegirTab(t) {
@@ -357,7 +392,6 @@ function aplicarTema(tema) {
   const otro = tema === "claro" ? "Modo oscuro" : "Modo claro";
   $("tema").setAttribute("aria-label", otro);
   $("tema").title = otro;
-  estiloSubte();
   fondo.setUrl(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${tema === "claro" ? "Light" : "Dark"}_Gray_Base/MapServer/tile/{z}/{y}/{x}`);
   try { localStorage.setItem("tema", tema); } catch {}
   elegirTab(tipo);
@@ -509,6 +543,11 @@ tabs.forEach((b, i) => {
     tabs[sig].focus();
   };
 });
+$("combinaciones").onclick = () => {
+  combinaciones = !combinaciones;
+  $("combinaciones").setAttribute("aria-checked", combinaciones);
+  pintarRutas();
+};
 $("bus-icono").onclick = () => {
   resaltar = !resaltar;
   $("bus-icono").setAttribute("aria-pressed", resaltar);

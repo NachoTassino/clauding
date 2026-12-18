@@ -57,4 +57,15 @@ function comparar(valor, metros, promedio) {
   return { porM2, dif: porM2 / promedio - 1 };
 }
 
-if (typeof module !== "undefined") module.exports = { formatearDireccion, leerPuntos, textoSobre, mezclar, leerNumero, conMiles, comparar };
+// Líneas de subte que combinan (un transbordo) con alguna de `lineas` y no están entre ellas, por orden alfabético.
+// combinaciones: [estación, línea, estación, línea]
+function combinan(lineas, combinaciones) {
+  const otras = new Set();
+  for (const [, a, , b] of combinaciones) {
+    if (lineas.includes(a)) otras.add(b);
+    if (lineas.includes(b)) otras.add(a);
+  }
+  return [...otras].filter((l) => !lineas.includes(l)).sort();
+}
+
+if (typeof module !== "undefined") module.exports = { formatearDireccion, leerPuntos, textoSobre, mezclar, leerNumero, conMiles, comparar, combinan };

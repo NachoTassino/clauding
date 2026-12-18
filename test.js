@@ -4,7 +4,7 @@ const { distancia, cercanos, estacionesCerca, simplificar, barrioDe, mitades, re
 const SUBTE = require("./subte.js");
 const DATOS = require("./datos.js");
 const PRECIOS = require("./precios.js");
-const { formatearDireccion, leerPuntos, textoSobre, mezclar, leerNumero, conMiles, comparar } = require("./puntos.js");
+const { formatearDireccion, leerPuntos, textoSobre, mezclar, leerNumero, conMiles, comparar, combinan } = require("./puntos.js");
 const { elegir } = require("./colores-osm.js");
 const COLORES = require("./colores.js");
 
@@ -50,6 +50,15 @@ assert.deepStrictEqual(Object.keys(SUBTE.lineas), ["A", "B", "C", "D", "E", "H"]
 for (const { color, tramos } of Object.values(SUBTE.lineas)) assert(/^#[0-9a-f]{6}$/.test(color) && tramos.length);
 assert.strictEqual(SUBTE.estaciones.length, 90);
 for (const [n, l, x, y] of SUBTE.estaciones) assert(n && SUBTE.lineas[l] && x < -58.3 && x > -58.6 && y < -34.5 && y > -34.7, n);
+// combinaciones: cada una une estaciones reales de dos líneas distintas
+const existe = (n, l) => SUBTE.estaciones.some((e) => e[0] === n && e[1] === l);
+assert.strictEqual(SUBTE.combinaciones.length, 14);
+for (const [ea, a, eb, b] of SUBTE.combinaciones) assert(a !== b && existe(ea, a) && existe(eb, b), ea + " " + eb);
+// un transbordo, no la red entera: la C no combina con la H
+assert.deepStrictEqual(combinan(["D", "H"], SUBTE.combinaciones), ["A", "B", "C", "E"]);
+assert.deepStrictEqual(combinan(["H"], SUBTE.combinaciones), ["A", "B", "D", "E"]);
+assert.deepStrictEqual(combinan(["C"], SUBTE.combinaciones), ["A", "B", "D", "E"]);
+assert.deepStrictEqual(combinan([], SUBTE.combinaciones), []);
 assert.strictEqual(simplificar([[0, 0], [0.001, 0], [0.002, 0]], 5).length, 2);
 // un tramo recto que cruza el punto: dos mitades que salen de él, recortables por distancia
 const cruce = mitades([[[-58.41, -34.6], [-58.4, -34.6], [-58.39, -34.6]]], p);
