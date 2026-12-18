@@ -30,6 +30,9 @@
   --q1: #e0e0e0; --q2: #a3a3a3; --q3: #6b6b6b; --q4: #404040; --q5: #262626;
   color-scheme: dark;
 }
+/* modo alquiler: el mismo sistema con el acento en naranja (6:1 con el texto negro encima) */
+[data-modo="alquiler"] { --accion: #ff5500; --accion-hover: #e64c00; }
+[data-tema="oscuro"][data-modo="alquiler"] { --accion: #ff5500; --accion-hover: #ff7733; --borde-accion: #ff5500; --foco: #ff5500; }
 @media (prefers-reduced-motion: reduce) { :root { --transicion: 0s; --transicion-larga: 0s; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -63,10 +66,21 @@ button[type="submit"] { background: var(--accion); border-color: var(--borde-acc
 button[type="submit"]:hover { background: var(--accion-hover); }
 :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
 header div { display: flex; gap: var(--e2); }
-#tema, #ocultar { white-space: nowrap; font-size: var(--t-s); min-height: 32px; }
+#modo, #ocultar { white-space: nowrap; font-size: var(--t-s); min-height: 32px; }
+/* interruptor venta/alquiler: una caja con la palabra del modo, en su acento. Al cambiar, una franja
+   inclinada del acento nuevo la reescribe (app.js); las dos palabras se apilan en la misma celda */
+#modo {
+  display: grid; width: 84px; padding: 0; overflow: hidden; font-weight: 600;
+  background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion);
+}
+#modo:hover { background: var(--accion-hover); }
+#modo > span { grid-area: 1 / 1; display: grid; place-items: center; }
+#modo-barrido { background: var(--accion); color: var(--sobre-accion); }
 /* un chevrón que apunta hacia donde se va la tarjeta: a la izquierda, o abajo en el celular */
-#ocultar { width: 32px; padding: 0; display: grid; place-items: center; background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
-#ocultar:hover { background: var(--accion-hover); }
+#ocultar { width: 32px; padding: 0; display: grid; place-items: center; }
+/* los botones que cierran algo van en lima */
+#ocultar, #cerrar-calc { background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
+#ocultar:hover, #cerrar-calc:hover { background: var(--accion-hover); }
 #ocultar::before { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: translateX(2px) rotate(45deg); }
 /* el botón que vuelve a abrir la tarjeta: un círculo como el del punto, en el borde por donde se fue la tarjeta */
 #mostrar {
@@ -200,7 +214,21 @@ input[type="range"] { width: 100%; }
   position: absolute; z-index: 1100; top: var(--e4); left: calc(2 * var(--e4) + 340px);
   width: 48px; height: 48px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none;
 }
-#calc-icono img { display: block; width: 100%; height: 100%; }
+#calc-icono svg { display: block; width: 100%; height: 100%; }
+.trazo-acento { stroke: var(--accion); }
+.relleno-acento { fill: var(--accion); }
+/* tema: un cuadrado en el acento del modo, arriba a la derecha; muestra el tema al que pasa */
+#tema {
+  position: absolute; z-index: 1100; top: var(--e4); right: var(--e4); width: 48px; height: 48px; min-height: 0; padding: 0;
+  display: grid; place-items: center; background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion);
+}
+#tema:hover { background: var(--accion-hover); }
+#tema svg { width: 22px; height: 22px; }
+#tema .sol, #tema .luna { transform-box: fill-box; transform-origin: center; transition: transform var(--transicion-larga), opacity var(--transicion-larga); }
+[data-tema="claro"] #tema .sol, [data-tema="oscuro"] #tema .luna { opacity: 0; transform: rotate(-90deg) scale(0.4); }
+/* el zoom de Leaflet baja para dejarle la esquina */
+.leaflet-top.leaflet-right { top: calc(var(--e4) + 48px); }
+.leaflet-top.leaflet-right .leaflet-control { margin: var(--e2) var(--e4) 0 0; }
 #calc-icono:hover { background: none; transform: translateY(-2px); }
 #calc-icono:active { transform: scale(0.94); }
 @media (min-width: 761px) { :root:has(#tarjeta[hidden]) #calc-icono { display: none; } }
@@ -229,7 +257,8 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
 
 /* pantallas medianas: el buscador se centra en el espacio libre a la derecha de la tarjeta */
 @media (max-width: 1180px) {
-  #buscador { left: calc(432px + (100% - 432px) / 2); width: min(560px, 100% - 432px - 88px); }
+  /* entre el ícono de la calculadora (hasta 432px) y el botón de tema (72px desde la derecha) */
+  #buscador { left: calc(432px + (100% - 504px) / 2); width: min(560px, 100% - 520px); }
 }
 /* celular: la tarjeta pasa a ser una hoja fija abajo */
 @media (max-width: 760px) {
@@ -244,9 +273,11 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
   /* 16px en los campos: con menos, iOS hace zoom al tocarlos */
   input:not([type="checkbox"], [type="range"]), select { font-size: 16px; }
   /* el ícono de la calculadora a la izquierda, con el alto del buscador (40px + su borde) */
-  #buscador { left: calc(2 * var(--e2) + 42px); right: var(--e2); width: auto; transform: none; top: var(--e2); }
+  #buscador { left: calc(2 * var(--e2) + 42px); right: calc(2 * var(--e2) + 42px); width: auto; transform: none; top: var(--e2); }
   #buscador input, #buscador button { min-height: 40px; }
-  #calc-icono { top: var(--e2); left: var(--e2); width: 42px; height: 42px; }
+  #calc-icono, #tema { top: var(--e2); width: 42px; height: 42px; }
+  #calc-icono { left: var(--e2); }
+  #tema { right: var(--e2); }
   #calculadora { top: 56px; left: var(--e2); right: var(--e2); width: auto; padding: var(--e3); max-height: calc(58dvh - 64px); }
   .leaflet-control-zoom { display: none; }
   .leaflet-bottom { bottom: 42dvh; transition: transform var(--transicion-larga); }

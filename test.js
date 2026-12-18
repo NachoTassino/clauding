@@ -55,6 +55,13 @@ assert.strictEqual(DATOS.barrios.length, 48);
 assert.strictEqual(barrioDe([-58.40197, -34.59182], DATOS.barrios), "Recoleta");
 assert.strictEqual(barrioDe([0, 0], DATOS.barrios), undefined);
 for (const b of DATOS.barrios) assert(PRECIOS[b.properties.nombre], "sin precio: " + b.properties.nombre);
+// alquileres: cada nombre es un barrio del mapa y cada cifra es un alquiler mensual en pesos creíble
+const ALQUILERES = require("./alquileres.js");
+for (const [n, v] of Object.entries(ALQUILERES)) {
+  assert(PRECIOS[n], "alquiler de un barrio que no existe: " + n);
+  assert(v > 100000 && v < 5000000, "alquiler raro en " + n + ": " + v);
+}
+assert.strictEqual(Object.keys(ALQUILERES).length, 37);
 const hosp = cercanos(DATOS.recorridos, [-58.40197, -34.59182], 400);
 assert(hosp.length > 0);
 console.log("ok. Líneas a 400 m del Hospital Alemán:",
