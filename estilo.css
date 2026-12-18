@@ -238,8 +238,10 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
   #buscador input, #buscador button { min-height: 40px; }
   #calculadora { top: 56px; left: var(--e2); right: var(--e2); width: auto; padding: var(--e3); max-height: calc(58dvh - 64px); }
   .leaflet-control-zoom { display: none; }
-  .leaflet-bottom { bottom: 42dvh; }
-  :root:has(#tarjeta[hidden]) .leaflet-bottom { bottom: 80px; }
+  .leaflet-bottom { bottom: 42dvh; transition: transform var(--transicion-larga); }
+  /* sin la hoja, la escala y la atribución bajan al borde, debajo del círculo */
+  :root:has(#tarjeta[hidden]) .leaflet-bottom { transform: translateY(42dvh); }
   #ocultar::before { transform: translateY(-2px) rotate(-45deg); }
+  #mostrar { bottom: calc(60px + env(safe-area-inset-bottom)); } /* por encima de la escala y la atribución */
   .leaflet-control-attribution { font-size: 10px; }
 }
