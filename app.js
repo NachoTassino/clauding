@@ -153,12 +153,12 @@ function calcular() {
 }
 function calculadora(abrir) {
   $("calculadora").hidden = !abrir;
-  $("abrir-calc").setAttribute("aria-expanded", abrir);
-  if (!abrir) return $("abrir-calc").focus();
+  $("calc-icono").setAttribute("aria-expanded", abrir);
+  if (!abrir) return $("calc-icono").focus();
   moverEl($("calculadora"), [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }]);
   $("calc-valor").focus();
 }
-$("abrir-calc").onclick = () => calculadora($("calculadora").hidden);
+$("calc-icono").onclick =() => calculadora($("calculadora").hidden);
 $("cerrar-calc").onclick = () => calculadora(false);
 $("calculadora").onkeydown = (e) => { if (e.key === "Escape") calculadora(false); };
 // Los campos se formatean al escribir (150.000; 62,5) sin que el cursor salte
@@ -444,23 +444,30 @@ async function verTarjeta(ver) {
   const t = $("tarjeta");
   $("ocultar").setAttribute("aria-expanded", ver);
   $("mostrar").setAttribute("aria-expanded", ver);
-  // en el celular la hoja baja entera; en la compu la tarjeta se corre a la izquierda
-  const fuera = celular ? { transform: "translateY(100%)" } : { opacity: 0, transform: "translateX(-24px)" };
+  // en el celular la hoja baja entera; en la compu la tarjeta sale entera por la izquierda (100% + su margen)
+  const fuera = celular ? { transform: "translateY(100%)" } : { transform: "translateX(calc(-100% - 16px))" };
+  // el círculo entra y sale por el mismo borde que la tarjeta
+  const circuloFuera = celular ? "translateY(80px) scale(0.3)" : "translateX(-80px) scale(0.3)";
+  const circuloRebote = celular ? "translateY(-6px) scale(1.15)" : "translateX(6px) scale(1.15)";
   if (ver) {
-    // el círculo se achica mientras la tarjeta vuelve
-    await moverEl($("mostrar"), [{ transform: "none" }, { opacity: 0, transform: "scale(0.3)" }], { duration: 150, fill: "forwards" })?.finished;
+    // el círculo se va por el borde mientras la tarjeta vuelve
+    await moverEl($("mostrar"), [{ transform: "none" }, { opacity: 0, transform: circuloFuera }], { duration: 150, fill: "forwards" })?.finished;
     $("mostrar").getAnimations().forEach((a) => a.cancel());
     t.hidden = false;
     $("mostrar").hidden = true;
     moverEl(t, [fuera, { opacity: 1, transform: "none" }], { duration: 300 });
+    if (!celular) moverEl($("calc-icono"), [{ opacity: 0, transform: "translateX(-24px)" }, { opacity: 1, transform: "none" }], { duration: 200, delay: 200 });
     $("ocultar").focus();
   } else {
+    // en la compu el ícono de la calculadora se va con la tarjeta; en el celular queda junto al buscador
+    if (!celular) moverEl($("calc-icono"), [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(-24px)" }], { duration: 150, fill: "forwards" });
     await moverEl(t, [{ opacity: 1, transform: "none" }, fuera], { duration: 250, fill: "forwards" })?.finished;
     t.hidden = true;
     t.getAnimations().forEach((a) => a.cancel());
+    $("calc-icono").getAnimations().forEach((a) => a.cancel());
     $("mostrar").hidden = false;
     // aparece con el mismo rebote que el punto
-    moverEl($("mostrar"), [{ opacity: 0, transform: "scale(0.3)" }, { opacity: 1, transform: "scale(1.15)", offset: 0.6 }, { transform: "none" }], { duration: 350 });
+    moverEl($("mostrar"), [{ opacity: 0, transform: circuloFuera }, { opacity: 1, transform: circuloRebote, offset: 0.6 }, { transform: "none" }], { duration: 350 });
     $("mostrar").focus();
   }
 }

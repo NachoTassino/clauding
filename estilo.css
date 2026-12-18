@@ -65,22 +65,23 @@ button[type="submit"]:hover { background: var(--accion-hover); }
 header div { display: flex; gap: var(--e2); }
 #tema, #ocultar { white-space: nowrap; font-size: var(--t-s); min-height: 32px; }
 /* un chevrón que apunta hacia donde se va la tarjeta: a la izquierda, o abajo en el celular */
-#ocultar { width: 32px; padding: 0; display: grid; place-items: center; }
+#ocultar { width: 32px; padding: 0; display: grid; place-items: center; background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
+#ocultar:hover { background: var(--accion-hover); }
 #ocultar::before { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: translateX(2px) rotate(45deg); }
-/* el botón que vuelve a abrir la tarjeta: un círculo como el del punto, abajo al centro */
+/* el botón que vuelve a abrir la tarjeta: un círculo como el del punto, en el borde por donde se fue la tarjeta */
 #mostrar {
-  position: absolute; z-index: 1100; left: 50%; bottom: calc(var(--e5) + env(safe-area-inset-bottom));
-  width: 56px; height: 56px; min-height: 0; margin-left: -28px; padding: 0; display: grid; place-items: center;
+  position: absolute; z-index: 1100; left: var(--e4); top: 50%;
+  width: 56px; height: 56px; min-height: 0; margin-top: -28px; padding: 0; display: grid; place-items: center;
   border-radius: 50%; background: var(--accion); color: var(--sobre-accion);
   border: 4px solid var(--fondo); box-shadow: 0 0 0 1px var(--texto);
   transition: transform var(--transicion), background-color var(--transicion);
 }
 #mostrar::before {
   content: ""; width: 12px; height: 12px; border: solid currentColor; border-width: 2.5px 0 0 2.5px;
-  transform: translateY(3px) rotate(45deg); transition: transform var(--transicion);
+  transform: translateX(-3px) rotate(135deg); transition: transform var(--transicion);
 }
 #mostrar:hover { background: var(--accion-hover); transform: scale(1.08); }
-#mostrar:hover::before { transform: translateY(0) rotate(45deg); }
+#mostrar:hover::before { transform: translateX(0) rotate(135deg); }
 #mostrar:active { transform: scale(0.94); }
 
 /* pestañas: una barra segmentada con reglas, la elegida invertida */
@@ -178,7 +179,7 @@ input[type="range"] { width: 100%; }
 
 #buscador {
   position: absolute; z-index: 1100; top: var(--e4); left: 50%; transform: translateX(-50%);
-  width: min(560px, 100% - 2 * 380px);
+  width: min(560px, 100% - 2 * 440px); /* libre de la tarjeta y del ícono de la calculadora */
 }
 #buscador div { display: flex; background: var(--superficie); border: 1px solid var(--regla); border-radius: var(--radio); box-shadow: var(--sombra); }
 #buscador input { flex: 1; min-width: 0; min-height: 44px; font-size: var(--t-l); border-color: transparent; }
@@ -194,7 +195,15 @@ input[type="range"] { width: 100%; }
 #resultados button { width: 100%; text-align: left; background: transparent; border: 0; }
 #resultados button:hover { background: var(--hundido); }
 
-#abrir-calc { width: 100%; margin-top: var(--e3); }
+/* la calculadora se abre con este ícono: al lado de la tarjeta en la compu, a la izquierda del buscador en el celular */
+#calc-icono {
+  position: absolute; z-index: 1100; top: var(--e4); left: calc(2 * var(--e4) + 340px);
+  width: 48px; height: 48px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none;
+}
+#calc-icono img { display: block; width: 100%; height: 100%; }
+#calc-icono:hover { background: none; transform: translateY(-2px); }
+#calc-icono:active { transform: scale(0.94); }
+@media (min-width: 761px) { :root:has(#tarjeta[hidden]) #calc-icono { display: none; } }
 /* calculadora: otra tarjeta flotante, a la derecha de la principal y debajo del buscador */
 #calculadora {
   position: absolute; z-index: 1100; top: 76px; left: 372px; width: 320px; max-height: calc(100% - 92px);
@@ -220,7 +229,7 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
 
 /* pantallas medianas: el buscador se centra en el espacio libre a la derecha de la tarjeta */
 @media (max-width: 1180px) {
-  #buscador { left: calc(372px + (100% - 372px) / 2); width: min(560px, 100% - 372px - 88px); }
+  #buscador { left: calc(432px + (100% - 432px) / 2); width: min(560px, 100% - 432px - 88px); }
 }
 /* celular: la tarjeta pasa a ser una hoja fija abajo */
 @media (max-width: 760px) {
@@ -234,14 +243,19 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
   summary { min-height: 40px; }
   /* 16px en los campos: con menos, iOS hace zoom al tocarlos */
   input:not([type="checkbox"], [type="range"]), select { font-size: 16px; }
-  #buscador { left: 50%; width: calc(100% - 16px); top: var(--e2); }
+  /* el ícono de la calculadora a la izquierda, con el alto del buscador (40px + su borde) */
+  #buscador { left: calc(2 * var(--e2) + 42px); right: var(--e2); width: auto; transform: none; top: var(--e2); }
   #buscador input, #buscador button { min-height: 40px; }
+  #calc-icono { top: var(--e2); left: var(--e2); width: 42px; height: 42px; }
   #calculadora { top: 56px; left: var(--e2); right: var(--e2); width: auto; padding: var(--e3); max-height: calc(58dvh - 64px); }
   .leaflet-control-zoom { display: none; }
   .leaflet-bottom { bottom: 42dvh; transition: transform var(--transicion-larga); }
   /* sin la hoja, la escala y la atribución bajan al borde, debajo del círculo */
   :root:has(#tarjeta[hidden]) .leaflet-bottom { transform: translateY(42dvh); }
   #ocultar::before { transform: translateY(-2px) rotate(-45deg); }
-  #mostrar { bottom: calc(60px + env(safe-area-inset-bottom)); } /* por encima de la escala y la atribución */
+  /* abajo al centro, por encima de la escala y la atribución */
+  #mostrar { left: 50%; top: auto; bottom: calc(60px + env(safe-area-inset-bottom)); margin: 0 0 0 -28px; }
+  #mostrar::before { transform: translateY(3px) rotate(45deg); }
+  #mostrar:hover::before { transform: translateY(0) rotate(45deg); }
   .leaflet-control-attribution { font-size: 10px; }
 }
