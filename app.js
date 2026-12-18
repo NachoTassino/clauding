@@ -73,6 +73,9 @@ const lienzoSubte = L.canvas({ pane: "subte" });
 const subte = L.layerGroup();
 // todas las líneas en cian; la elegida (con un clic en el mapa o en su chapita) toma su color oficial
 const CIAN_SUBTE = "#01ffff";
+// con una línea elegida, las demás (colectivo y subte) pasan a este magenta casi transparente y sin casco,
+// para que se fundan con el mapa en vez de oscurecerlo
+const ATENUADA = { color: "#ea027e", opacity: 0.15 };
 // solo se ven las líneas con estaciones en el rango y, con el interruptor, las que combinan con ellas
 let combinaciones = false;
 const trazosSubte = {}, estacionesSubte = []; // trazosSubte: letra -> [casco, línea]
@@ -93,13 +96,16 @@ for (const [n, l, x, y] of SUBTE.estaciones)
 function estiloSubte(visibles) {
   for (const [l, grupo] of Object.entries(gruposSubte)) visibles.includes(l) ? subte.addLayer(grupo) : subte.removeLayer(grupo);
   for (const [l, [casco, linea]] of Object.entries(trazosSubte)) {
-    const activa = l === elegida, opacidad = elegida && !activa ? 0.35 : 1;
-    casco.setStyle({ color: css("--texto"), weight: activa ? 8 : 6, opacity: opacidad });
-    linea.setStyle({ color: activa ? SUBTE.lineas[l].color : CIAN_SUBTE, weight: activa ? 5 : 4, opacity: opacidad });
+    const activa = l === elegida, atenuada = elegida && !activa;
+    casco.setStyle({ color: css("--texto"), weight: activa ? 8 : 6, opacity: atenuada ? 0 : 1 });
+    linea.setStyle(atenuada ? { ...ATENUADA, weight: 4 } : { color: activa ? SUBTE.lineas[l].color : CIAN_SUBTE, weight: activa ? 5 : 4, opacity: 1 });
     if (activa) { casco.bringToFront(); linea.bringToFront(); }
   }
-  // las estaciones siempre arriba de las líneas
-  estacionesSubte.forEach((e) => e.setStyle({ color: css("--texto"), fillColor: css("--fondo") }).bringToFront());
+  // las estaciones siempre arriba de las líneas; las de una línea atenuada se atenúan con ella
+  estacionesSubte.forEach((e, i) => {
+    const tenue = elegida && SUBTE.estaciones[i][1] !== elegida ? ATENUADA.opacity : 1;
+    e.setStyle({ color: css("--texto"), fillColor: css("--fondo"), opacity: tenue, fillOpacity: tenue }).bringToFront();
+  });
 }
 const circulo = L.circle(punto, { radius: 400, interactive: false }).addTo(mapa);
 const marcador = L.marker(punto, {
@@ -295,13 +301,14 @@ function pintarRutas() {
     const tramos = crudos.map((t) => t.map(([x, y]) => [y, x]));
     const activa = r.l === elegida;
     const nueva = !vistos.has(r);
-    const opacidad = elegida && !activa ? 0.25 : 1;
+    const atenuada = elegida && !activa;
     const capas = [];
     // Borde debajo de la elegida: los amarillos y grises no se pierden en el mapa
     if (activa) capas.push(L.polyline(nueva ? [] : tramos, { color: css("--texto"), weight: 8, interactive: false }).addTo(rutas));
     // en claro el lima necesita un casco oscuro para verse sobre los barrios claros
-    else if (casco !== "none") capas.push(L.polyline(nueva ? [] : tramos, { color: casco, weight: 4.5, opacity: opacidad, interactive: false }).addTo(rutas));
-    capas.push(L.polyline(nueva ? [] : tramos, { color: activa ? COLORES[r.l] ?? css("--sin-color") : css("--recorrido"), weight: activa ? 5 : 2.5, opacity: opacidad }).bindTooltip(`Línea ${r.l}, ramal ${r.r}`, { sticky: true }).addTo(rutas));
+    else if (casco !== "none" && !atenuada) capas.push(L.polyline(nueva ? [] : tramos, { color: casco, weight: 4.5, interactive: false }).addTo(rutas));
+    capas.push(L.polyline(nueva ? [] : tramos, atenuada ? { ...ATENUADA, weight: 2.5 }
+      : { color: activa ? COLORES[r.l] ?? css("--sin-color") : css("--recorrido"), weight: activa ? 5 : 2.5, opacity: 1 }).bindTooltip(`Línea ${r.l}, ramal ${r.r}`, { sticky: true }).addTo(rutas));
     if (nueva) nuevas.push({ capas, mitades: mitades(crudos, lonlat) });
   }
   vistos = new Set(cerca);
