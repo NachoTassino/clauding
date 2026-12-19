@@ -141,44 +141,48 @@ function estiloTrenes(visibles) {
 }
 
 // Mapa de ruido 2025: dos PNG en gris donde cada píxel es el piso de su franja en dBA (0, sin dato).
-// Se cargan al encender el botón y se pintan en violeta (COLOR_RUIDO), más opaco cuanto más ruido.
+// ruido-worker.js los convierte en mapas de calor violeta apenas abre la página, sin trabarla; el botón
+// muestra la capa con un fundido y Día/Noche cruza una con la otra.
 // Mientras se ve, los barrios pierden su relleno de precio y la escala pasa a ser la del ruido
 mapa.createPane("ruido").style.zIndex = 390;
-let ruido = false, periodo = "dia", capaRuido = null, urlRuido = null;
+let ruido = false, periodo = "dia";
 const valoresRuido = {}; // "dia" | "noche" -> Uint8Array, un dBA por píxel
-// la mayoría de las calles está entre 65 y 75 dBA: las franjas bajas casi no se ven y el salto grande va ahí
+const capasRuido = {}; // "dia" | "noche" -> L.imageOverlay, cuando el worker la termina
 const COLOR_RUIDO = "#3601fb";
-const FRANJAS_RUIDO = [[0, "Menos de 55 dBA", 0.05], [55, "55 a 60 dBA", 0.12], [60, "60 a 65 dBA", 0.25], [65, "65 a 70 dBA", 0.45], [70, "70 a 75 dBA", 0.7], [75, "75 dBA o más", 0.95]];
+const FRANJAS_RUIDO = [[55, "Menos de 60 dBA"], [60, "60 a 65 dBA"], [65, "65 a 70 dBA"], [70, "70 a 75 dBA"], [75, "75 a 80 dBA"], [80, "80 dBA o más"]];
 const textoRuido = (v) => (!v ? "sin medición" : v >= 80 ? "80 dBA o más" : `${v} a ${v + 5} dBA`);
-async function cargarRuido(p) {
-  if (valoresRuido[p]) return valoresRuido[p];
-  const img = new Image();
-  img.src = `ruido-${p}.png`;
-  await img.decode();
-  const g = Object.assign(document.createElement("canvas"), { width: RUIDO.ancho, height: RUIDO.alto }).getContext("2d", { willReadFrequently: true });
-  g.drawImage(img, 0, 0);
-  const rgba = g.getImageData(0, 0, RUIDO.ancho, RUIDO.alto).data;
-  const v = new Uint8Array(RUIDO.ancho * RUIDO.alto);
-  for (let i = 0; i < v.length; i++) v[i] = rgba[i * 4];
-  return (valoresRuido[p] = v);
-}
-function pintarRuido() {
-  const v = valoresRuido[periodo];
-  if (!ruido || !v) return capaRuido?.remove();
-  const [r, g, b] = COLOR_RUIDO.match(/[0-9a-f]{2}/gi).map((h) => parseInt(h, 16));
-  const alfa = new Uint8Array(256).map((_, d) => (d ? Math.round(FRANJAS_RUIDO.findLast(([desde]) => d >= desde)[2] * 255) : 0));
-  const lienzo = Object.assign(document.createElement("canvas"), { width: RUIDO.ancho, height: RUIDO.alto });
-  const ctx = lienzo.getContext("2d");
-  const img = ctx.createImageData(RUIDO.ancho, RUIDO.alto);
-  for (let i = 0; i < v.length; i++) if (v[i]) img.data.set([r, g, b, alfa[v[i]]], i * 4);
-  ctx.putImageData(img, 0, 0);
-  lienzo.toBlob((blob) => {
-    if (urlRuido) URL.revokeObjectURL(urlRuido);
-    urlRuido = URL.createObjectURL(blob);
-    capaRuido ??= L.imageOverlay(urlRuido, [[RUIDO.sur, RUIDO.oeste], [RUIDO.norte, RUIDO.este]], { pane: "ruido", interactive: false });
-    capaRuido.setUrl(urlRuido);
-    if (ruido) capaRuido.addTo(mapa);
-  });
+const trabajadorRuido = new Worker("ruido-worker.js");
+trabajadorRuido.onmessage = ({ data: { p, valores, png, error } }) => {
+  if (error) {
+    // sin conexión o sin datos: el botón queda apagado y sin uso
+    ruido = false;
+    $("ruido-icono").disabled = true;
+    $("ruido-icono").setAttribute("aria-pressed", false);
+    $("ruido-icono").removeAttribute("aria-busy");
+    mostrarRuido();
+    elegirTab(tipo);
+    return;
+  }
+  valoresRuido[p] = valores;
+  // al mapa ya, invisible y decodificada, para que el fundido empiece en el primer cuadro
+  capasRuido[p] = L.imageOverlay(URL.createObjectURL(png), [[RUIDO.sur, RUIDO.oeste], [RUIDO.norte, RUIDO.este]], { pane: "ruido", interactive: false, opacity: 0 }).addTo(mapa);
+  capasRuido[p].getElement().decode().catch(() => {});
+  if (ruido && p === periodo) $("ruido-icono").removeAttribute("aria-busy");
+  if (ruido) { mostrarRuido(); elegirTab(tipo); } // se lo estaba esperando; con las dos, el ruido del punto
+};
+trabajadorRuido.postMessage(COLOR_RUIDO);
+// Lleva cada capa a su opacidad: 1 la del momento elegido si el ruido está prendido, 0 las demás, desde la que
+// tengan por si se corta un fundido a la mitad. Nunca salen del mapa: así no hay que volver a decodificarlas
+const fundidosRuido = new Map(); // capa -> Animation en curso
+function mostrarRuido() {
+  for (const [p, capa] of Object.entries(capasRuido)) {
+    const hasta = ruido && p === periodo ? 1 : 0;
+    if (capa.options.opacity === hasta) continue;
+    const desde = +getComputedStyle(capa.getElement()).opacity;
+    fundidosRuido.get(capa)?.cancel();
+    capa.setOpacity(hasta);
+    fundidosRuido.set(capa, moverEl(capa.getElement(), [{ opacity: desde }, { opacity: hasta }], { duration: 450 }));
+  }
 }
 const circulo = L.circle(punto, { radius: 400, interactive: false }).addTo(mapa);
 const marcador = L.marker(punto, {
@@ -228,8 +232,8 @@ function pintarPrecios() {
   $("escala").querySelector("summary").textContent = ruido ? "Ruido" : "Escala de precios";
   if (ruido) {
     // la muestra con la misma opacidad que en el mapa
-    $("leyenda").innerHTML = FRANJAS_RUIDO.map(([, t, a]) =>
-      `<li><span class="muestra" style="background:color-mix(in srgb, ${COLOR_RUIDO} ${a * 100}%, transparent)"></span>${t}</li>`).join("");
+    $("leyenda").innerHTML = FRANJAS_RUIDO.map(([desde, t]) =>
+      `<li><span class="muestra" style="background:color-mix(in srgb, ${COLOR_RUIDO} ${Math.round(alfaRuido(desde + 2.5) * 100)}%, transparent)"></span>${t}</li>`).join("");
     $("leyenda").setAttribute("aria-label", `Ruido de ${periodo === "dia" ? "día" : "noche"} en dBA`);
   } else {
     $("leyenda").innerHTML = [0, 1, 2, 3, 4].map((i) =>
@@ -645,23 +649,20 @@ tabs.forEach((b, i) => {
     tabs[sig].focus();
   };
 });
-$("ruido-icono").onclick = async () => {
+$("ruido-icono").onclick = () => {
   ruido = !ruido;
   $("ruido-icono").setAttribute("aria-pressed", ruido);
-  if (ruido) {
-    $("ruido-icono").setAttribute("aria-busy", true);
-    try { await Promise.all([cargarRuido("dia"), cargarRuido("noche")]); }
-    catch { ruido = false; $("ruido-icono").setAttribute("aria-pressed", false); } // sin conexión: queda apagado
-    $("ruido-icono").removeAttribute("aria-busy");
-  }
-  pintarRuido();
+  // si el worker todavía no terminó, el botón espera atenuado y la capa entra cuando llega
+  if (ruido && !capasRuido[periodo]) $("ruido-icono").setAttribute("aria-busy", true);
+  else $("ruido-icono").removeAttribute("aria-busy");
+  mostrarRuido();
   elegirTab(tipo); // barrios sin relleno, escala del ruido y ruido del punto
 };
 for (const b of $("periodo").querySelectorAll("button"))
   b.onclick = () => {
     periodo = b.dataset.periodo;
     $("periodo").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
-    pintarRuido();
+    mostrarRuido();
     pintarPrecios();
   };
 $("combinaciones").onclick = () => {

@@ -1,6 +1,6 @@
 // node test.js
 const assert = require("assert");
-const { distancia, cercanos, estacionesCerca, ruidoCerca, simplificar, barrioDe, mitades, recortar } = require("./geo.js");
+const { distancia, cercanos, estacionesCerca, ruidoCerca, calorRuido, alfaRuido, capaCalor, simplificar, barrioDe, mitades, recortar } = require("./geo.js");
 const SUBTE = require("./subte.js");
 const TRENES = require("./trenes.js");
 const RUIDO = require("./ruido.js");
@@ -76,6 +76,22 @@ assert.strictEqual(ruidoCerca(grilla, chica, [2.5, 2.5], 2), 60);
 assert.strictEqual(ruidoCerca(grilla, chica, [0.5, 4.5], 1), 80);
 assert.strictEqual(ruidoCerca(grilla, chica, [4.5, 0.5], 1), 0);
 assert.strictEqual(ruidoCerca(grilla, chica, [40, 40], 1), 0);
+// calor: una calle de 70 dBA y otra de 60, separadas por una manzana sin medir de 10 píxeles
+const anchoC = 30, altoC = 20, calles = new Uint8Array(anchoC * altoC);
+for (let r = 0; r < altoC; r++) { calles[r * anchoC + 5] = 70; calles[r * anchoC + 16] = 60; }
+const { nivel, peso } = calorRuido(calles, anchoC, altoC, 3);
+const en = (c) => nivel[10 * anchoC + c];
+assert(Math.abs(en(5) - 72.5) < 0.6 && Math.abs(en(16) - 62.5) < 0.6, "las calles conservan su nivel");
+assert(en(5) > en(10) && en(10) > en(16), "la manzana pasa de una calle a la otra");
+assert(en(10) > 62.5 && en(10) < 72.5);
+assert(peso[10 * anchoC + 29] < peso[10 * anchoC + 10] && peso[10 * anchoC + 29] < 0.01, "lejos de las calles el peso se apaga");
+assert(calorRuido(new Uint8Array(4), 2, 2, 1).nivel.every((x) => x === 0), "sin medición no hay calor");
+assert(alfaRuido(60) === 0 && alfaRuido(85) === alfaRuido(80) && alfaRuido(75) > alfaRuido(70));
+// la capa: violeta sobre las calles, más opaca en la de 70, y transparente lejos de ellas
+const capa = capaCalor(calles, anchoC, altoC, [54, 1, 251]);
+assert.strictEqual(capa.length, anchoC * altoC * 4);
+const opaco = (c) => capa[(10 * anchoC + c) * 4 + 3];
+assert(capa[(10 * anchoC + 5) * 4 + 2] === 251 && opaco(5) > opaco(16) && opaco(16) > 0);
 assert(RUIDO.ancho > 1000 && RUIDO.alto > 1000 && RUIDO.oeste < -58.5 && RUIDO.norte > -34.53);
 assert.strictEqual(simplificar([[0, 0], [0.001, 0], [0.002, 0]], 5).length, 2);
 // un tramo recto que cruza el punto: dos mitades que salen de él, recortables por distancia

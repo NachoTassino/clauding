@@ -223,6 +223,7 @@ input[type="range"] { width: 100%; }
 #periodo button[aria-pressed="true"] { background: var(--marca); color: var(--sobre-marca); }
 #ruido-punto { margin: var(--e2) 0 0; font-size: var(--t-s); }
 .icono[aria-busy="true"] { opacity: 0.5; }
+.icono:disabled { opacity: 0.3; cursor: not-allowed; }
 
 #buscador {
   /* centrado en la pantalla, pero nunca antes del fin de las herramientas (644px) ni sobre el botón de tema */
