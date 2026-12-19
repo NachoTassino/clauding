@@ -175,6 +175,8 @@ input[type="range"] { width: 100%; }
 #lineas button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--texto); }
 /* subte: un círculo, como el logo de cada línea */
 #lineas button.subte { width: 40px; min-width: 0; height: 40px; padding: 0; border-radius: 50%; }
+/* tren: el nombre de la línea en el rectángulo de las chapitas */
+#lineas button.tren { font-size: var(--t-s); }
 /* por combinación: el mismo círculo, vacío y con el color de la línea en el borde */
 #lineas button.combina, #lineas button.combina:hover { background: var(--superficie); color: var(--texto); border: 3px solid var(--chapa); }
 
@@ -184,6 +186,11 @@ input[type="range"] { width: 100%; }
 #ranking li, #estaciones li { min-height: 32px; border-top: 1px solid var(--linea); }
 #ranking b, #estaciones b { margin-left: auto; font: 500 var(--t-s) var(--cifras); }
 #subte-resumen { margin-top: var(--e4); }
+/* el tren de una estación: su nombre en un rectángulo del color de la línea */
+.letra-tren {
+  height: 20px; padding: 0 var(--e1); flex: none; display: grid; place-items: center;
+  font: 600 var(--t-xs) var(--cifras); background: var(--chapa); color: var(--sobre-chapa); box-shadow: 0 0 0 1px var(--texto);
+}
 /* la letra de la línea en un círculo de su color oficial, como en las estaciones */
 .letra-subte {
   width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 50%;
@@ -209,10 +216,17 @@ input[type="range"] { width: 100%; }
   text-shadow: 0 0 2px var(--fondo), 0 0 2px var(--fondo), 0 0 3px var(--fondo), 0 0 3px var(--fondo), 0 0 4px var(--fondo), 0 0 6px var(--fondo);
 }
 #escala summary { font-size: var(--t-m); min-height: 32px; }
+/* día o noche del mapa de ruido: una barra segmentada como las pestañas */
+#periodo { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: var(--e2); border: 1px solid var(--regla); text-shadow: none; }
+#periodo button { min-height: 28px; font-size: var(--t-xs); border: 0; background: var(--superficie); }
+#periodo button + button { border-left: 1px solid var(--regla); }
+#periodo button[aria-pressed="true"] { background: var(--marca); color: var(--sobre-marca); }
+#ruido-punto { margin: var(--e2) 0 0; font-size: var(--t-s); }
+.icono[aria-busy="true"] { opacity: 0.5; }
 
 #buscador {
-  /* centrado en la pantalla, pero nunca antes del fin de las herramientas (588px) ni sobre el botón de tema */
-  position: absolute; z-index: 1100; top: var(--e4); left: max(604px, 50% - 280px); width: min(560px, 100% - 684px);
+  /* centrado en la pantalla, pero nunca antes del fin de las herramientas (644px) ni sobre el botón de tema */
+  position: absolute; z-index: 1100; top: var(--e4); left: max(660px, 50% - 280px); width: min(560px, 100% - 740px);
 }
 #buscador div { display: flex; background: var(--superficie); border: 1px solid var(--regla); border-radius: var(--radio); box-shadow: var(--sombra); }
 #buscador input { flex: 1; min-width: 0; min-height: 44px; font-size: var(--t-l); border-color: transparent; }
@@ -285,7 +299,7 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
 
 /* pantallas medianas: sin lugar para la fila, las herramientas bajan en columna junto a la tarjeta
    y el buscador se centra entre ellas (hasta 432px) y el botón de tema (72px desde la derecha) */
-@media (max-width: 980px) {
+@media (max-width: 1040px) {
   #herramientas { flex-direction: column; }
   #buscador { left: calc(432px + (100% - 504px) / 2); width: min(560px, 100% - 520px); transform: translateX(-50%); }
   .ventana { left: 436px; }

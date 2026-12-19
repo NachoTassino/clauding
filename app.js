@@ -107,6 +107,78 @@ function estiloSubte(visibles) {
     e.setStyle({ color: css("--texto"), fillColor: css("--fondo"), opacity: tenue, fillOpacity: tenue }).bringToFront();
   });
 }
+
+// Trenes: como el subte, solo las líneas con estaciones en el rango. Dibujo de vía (trazo del texto con
+// durmientes del fondo) hasta que se elige una, que toma su color; debajo del subte
+mapa.createPane("trenes").style.zIndex = 440;
+const lienzoTrenes = L.canvas({ pane: "trenes" });
+const trenes = L.layerGroup();
+const trazosTrenes = {}, gruposTrenes = {}, estacionesTrenes = []; // trazosTrenes: línea -> [vía, durmientes]
+for (const [l, { tramos }] of Object.entries(TRENES.lineas)) {
+  gruposTrenes[l] = L.layerGroup();
+  const latlngs = tramos.map((t) => t.map(([x, y]) => [y, x]));
+  const opciones = { pane: "trenes", renderer: lienzoTrenes, bubblingMouseEvents: false };
+  const elegir = () => { elegida = elegida === l ? null : l; pintarRutas(); };
+  trazosTrenes[l] = [L.polyline(latlngs, opciones).bindTooltip(`Tren ${l}`, { sticky: true }), L.polyline(latlngs, { ...opciones, interactive: false })];
+  trazosTrenes[l].forEach((t) => t.on("click", elegir).addTo(gruposTrenes[l]));
+}
+for (const [n, l, x, y] of TRENES.estaciones)
+  estacionesTrenes.push(L.circleMarker([y, x], { pane: "trenes", renderer: lienzoTrenes, radius: 4, weight: 1.5, fillOpacity: 1 })
+    .bindTooltip(`Estación ${n}, tren ${l}`).addTo(gruposTrenes[l]));
+function estiloTrenes(visibles) {
+  for (const [l, grupo] of Object.entries(gruposTrenes)) visibles.includes(l) ? trenes.addLayer(grupo) : trenes.removeLayer(grupo);
+  for (const [l, [via, durmientes]] of Object.entries(trazosTrenes)) {
+    const activa = l === elegida, atenuada = elegida && !activa;
+    via.setStyle(atenuada ? { ...ATENUADA, weight: 4 } : { color: activa ? TRENES.lineas[l].color : css("--texto"), weight: activa ? 6 : 5, opacity: 1 });
+    durmientes.setStyle({ color: css("--fondo"), weight: 2, dashArray: "6 6", opacity: atenuada ? 0 : 1 });
+    if (activa) { via.bringToFront(); durmientes.bringToFront(); }
+  }
+  // al revés que las del subte: rellenas del texto, para distinguirlas
+  estacionesTrenes.forEach((e, i) => {
+    const tenue = elegida && TRENES.estaciones[i][1] !== elegida ? ATENUADA.opacity : 1;
+    e.setStyle({ color: css("--fondo"), fillColor: css("--texto"), opacity: tenue, fillOpacity: tenue }).bringToFront();
+  });
+}
+
+// Mapa de ruido 2025: dos PNG en gris donde cada píxel es el piso de su franja en dBA (0, sin dato).
+// Se cargan al encender el botón y se pintan con el color del texto, más opaco cuanto más ruido.
+// Mientras se ve, los barrios pierden su relleno de precio y la escala pasa a ser la del ruido
+mapa.createPane("ruido").style.zIndex = 390;
+let ruido = false, periodo = "dia", capaRuido = null, urlRuido = null;
+const valoresRuido = {}; // "dia" | "noche" -> Uint8Array, un dBA por píxel
+// la opacidad tope es 75%: la mayoría de las calles está entre 65 y 75 dBA y el mapa tiene que seguir leyéndose
+const FRANJAS_RUIDO = [[0, "Menos de 55 dBA", 0.08], [55, "55 a 60 dBA", 0.16], [60, "60 a 65 dBA", 0.28], [65, "65 a 70 dBA", 0.42], [70, "70 a 75 dBA", 0.58], [75, "75 dBA o más", 0.75]];
+const textoRuido = (v) => (!v ? "sin medición" : v >= 80 ? "80 dBA o más" : `${v} a ${v + 5} dBA`);
+async function cargarRuido(p) {
+  if (valoresRuido[p]) return valoresRuido[p];
+  const img = new Image();
+  img.src = `ruido-${p}.png`;
+  await img.decode();
+  const g = Object.assign(document.createElement("canvas"), { width: RUIDO.ancho, height: RUIDO.alto }).getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const rgba = g.getImageData(0, 0, RUIDO.ancho, RUIDO.alto).data;
+  const v = new Uint8Array(RUIDO.ancho * RUIDO.alto);
+  for (let i = 0; i < v.length; i++) v[i] = rgba[i * 4];
+  return (valoresRuido[p] = v);
+}
+function pintarRuido() {
+  const v = valoresRuido[periodo];
+  if (!ruido || !v) return capaRuido?.remove();
+  const [r, g, b] = css("--texto").match(/[0-9a-f]{2}/gi).map((h) => parseInt(h, 16));
+  const alfa = new Uint8Array(256).map((_, d) => (d ? Math.round(FRANJAS_RUIDO.findLast(([desde]) => d >= desde)[2] * 255) : 0));
+  const lienzo = Object.assign(document.createElement("canvas"), { width: RUIDO.ancho, height: RUIDO.alto });
+  const ctx = lienzo.getContext("2d");
+  const img = ctx.createImageData(RUIDO.ancho, RUIDO.alto);
+  for (let i = 0; i < v.length; i++) if (v[i]) img.data.set([r, g, b, alfa[v[i]]], i * 4);
+  ctx.putImageData(img, 0, 0);
+  lienzo.toBlob((blob) => {
+    if (urlRuido) URL.revokeObjectURL(urlRuido);
+    urlRuido = URL.createObjectURL(blob);
+    capaRuido ??= L.imageOverlay(urlRuido, [[RUIDO.sur, RUIDO.oeste], [RUIDO.norte, RUIDO.este]], { pane: "ruido", interactive: false });
+    capaRuido.setUrl(urlRuido);
+    if (ruido) capaRuido.addTo(mapa);
+  });
+}
 const circulo = L.circle(punto, { radius: 400, interactive: false }).addTo(mapa);
 const marcador = L.marker(punto, {
   draggable: true,
@@ -140,7 +212,7 @@ function pintarPrecios() {
     const desde = /^#[0-9a-f]{6}$/i.test(capa.options.fillColor ?? "") ? capa.options.fillColor : destino;
     capa.setStyle(v == null
       ? { fillOpacity: 0, color: css("--secundario"), weight: 1, dashArray: "4 4" }
-      : { fillOpacity: 0.7, color: css("--borde-barrio"), weight: 1, dashArray: null });
+      : { fillOpacity: ruido ? 0 : 0.7, color: css("--borde-barrio"), weight: 1, dashArray: null });
     capa.setTooltipContent(v == null ? `${n}<br>Sin datos de alquiler`
       : alquiler ? `${n}<br><b>${plata(v)}</b> por m² por mes, ${AMBIENTES[tipo]}`
       : `${n}<br><b>${usd(v)}</b> por m²${tipo === 2 && PRECIOS[n][2] == null ? " (estimado)" : ""}`);
@@ -150,11 +222,20 @@ function pintarPrecios() {
   pararBarrios = animar(400, (t) => cambios.forEach(([capa, a, b]) => capa.setStyle({ fillColor: mezclar(a, b, t) })));
 
   const limites = [asc[0], ...cortes, asc.at(-1)];
-  $("leyenda").innerHTML = [0, 1, 2, 3, 4].map((i) =>
-    `<li><span class="muestra" style="background:var(--q${i + 1})"></span>${plata(limites[i])} a ${plata(limites[i + 1])}</li>`).join("");
   const sinDatos = Object.keys(PRECIOS).length - orden.length;
-  if (sinDatos) $("leyenda").innerHTML += '<li><span class="muestra" style="background:none;border:1px dashed var(--secundario)"></span>Sin datos</li>';
-  $("leyenda").setAttribute("aria-label", alquiler ? "Escala en pesos por m² por mes" : "Escala en USD por m²");
+  $("periodo").hidden = !ruido;
+  $("escala").querySelector("summary").textContent = ruido ? "Ruido" : "Escala de precios";
+  if (ruido) {
+    // la muestra con la misma opacidad que en el mapa
+    $("leyenda").innerHTML = FRANJAS_RUIDO.map(([, t, a]) =>
+      `<li><span class="muestra" style="background:color-mix(in srgb, var(--texto) ${a * 100}%, transparent)"></span>${t}</li>`).join("");
+    $("leyenda").setAttribute("aria-label", `Ruido de ${periodo === "dia" ? "día" : "noche"} en dBA`);
+  } else {
+    $("leyenda").innerHTML = [0, 1, 2, 3, 4].map((i) =>
+      `<li><span class="muestra" style="background:var(--q${i + 1})"></span>${plata(limites[i])} a ${plata(limites[i + 1])}</li>`).join("");
+    if (sinDatos) $("leyenda").innerHTML += '<li><span class="muestra" style="background:none;border:1px dashed var(--secundario)"></span>Sin datos</li>';
+    $("leyenda").setAttribute("aria-label", alquiler ? "Escala en pesos por m² por mes" : "Escala en USD por m²");
+  }
   $("rank-nota").textContent = alquiler ? `Pesos por m² por mes, ${AMBIENTES[tipo]}` : `USD por m², ${NOMBRES[tipo]}`;
   $("ranking").innerHTML = orden.map(([n, v]) =>
     `<li><span class="muestra" style="background:${color(v)}"></span>${n}<b>${plata(v)}</b></li>`).join("");
@@ -182,6 +263,12 @@ function pintarValor(lonlat) {
     : `por m² de ${["departamento", "casa", "PH (estimado)"][tipo]} en ${barrio}`;
   if (barrio && !alquiler && tipo === 2 && PRECIOS[barrio][2] != null) detalle.textContent = `por m² de PH en ${barrio}`;
   $("valor").replaceChildren(fuerte, detalle);
+  // ruido a 60 m o menos (6 píxeles, media cuadra): el punto suele caer dentro de la manzana y la medición va por la calle
+  $("ruido-punto").hidden = !(ruido && valoresRuido.dia && valoresRuido.noche);
+  if (!$("ruido-punto").hidden) {
+    const [dia, noche] = [valoresRuido.dia, valoresRuido.noche].map((v) => ruidoCerca(v, RUIDO, lonlat, 6));
+    $("ruido-punto").textContent = dia || noche ? `Ruido: ${textoRuido(dia)} de día, ${textoRuido(noche)} de noche` : "Ruido: sin medición a menos de 60 m";
+  }
   if (barrio && barrio !== barrioPunto) $("calc-barrio").value = barrioPunto = barrio;
   calcular();
 }
@@ -267,8 +354,7 @@ function pintarRutas() {
   pintarValor(lonlat);
   $("lineas").replaceChildren();
   $("resumen").textContent = "";
-  if (resaltar) subte.addTo(mapa);
-  else subte.remove();
+  for (const capa of [subte, trenes]) resaltar ? capa.addTo(mapa) : capa.remove();
   const estaciones = pintarEstaciones(lonlat, metros);
   if (!resaltar) {
     vistos = new Set();
@@ -280,18 +366,21 @@ function pintarRutas() {
   const lineas = [...new Set(cerca.map((r) => r.l))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
   // líneas de subte con alguna estación en el rango y, con el interruptor, las que combinan con ellas:
   // van primero en las chapitas
-  const subteCerca = [...new Set(estaciones.map((e) => e[1]))].sort();
+  const subteCerca = [...new Set(estaciones.subte.map((e) => e[1]))].sort();
   const subteCombina = combinaciones ? combinan(subteCerca, SUBTE.combinaciones) : [];
   const subteVisible = [...subteCerca, ...subteCombina];
-  if (!lineas.includes(elegida) && !subteVisible.includes(elegida)) elegida = null;
+  const trenVisible = [...new Set(estaciones.trenes.map((e) => e[1]))].sort((a, b) => a.localeCompare(b, "es"));
+  if (![...lineas, ...subteVisible, ...trenVisible].includes(elegida)) elegida = null;
   estiloSubte(subteVisible);
+  estiloTrenes(trenVisible);
   const cuenta = (n, que) => `${n} ${n === 1 ? "línea" : "líneas"} de ${que}`;
   const partes = [
     subteCerca.length && cuenta(subteCerca.length, "subte") + (subteCombina.length ? ` (${subteCombina.length} más por combinación)` : ""),
+    trenVisible.length && cuenta(trenVisible.length, "tren"),
     lineas.length && cuenta(lineas.length, "colectivo") + " con ida y vuelta",
   ].filter(Boolean);
-  $("resumen").textContent = partes.length ? `${partes.join(" y ")} a ${metros} m o menos`
-    : "Ninguna línea de subte ni de colectivo en este rango. Probá ampliarlo";
+  $("resumen").textContent = partes.length ? `${partes.slice(0, -1).join(", ")}${partes.length > 1 ? " y " : ""}${partes.at(-1)} a ${metros} m o menos`
+    : "Ninguna línea de subte, tren ni colectivo en este rango. Probá ampliarlo";
 
   // La línea elegida se dibuja al final para quedar arriba
   const nuevas = [];
@@ -324,18 +413,20 @@ function pintarRutas() {
   }
 
   const previas = lineasVistas;
-  const chapas = [...subteVisible, ...lineas];
+  const chapas = [...subteVisible, ...trenVisible, ...lineas]; // subte, tren y colectivo
   lineasVistas = new Set(chapas);
   let orden = 0;
 
   chapas.forEach((l, i) => {
     const esSubte = i < subteVisible.length, porCombinacion = esSubte && i >= subteCerca.length;
-    const color = esSubte ? SUBTE.lineas[l].color : COLORES[l];
+    const esTren = !esSubte && i < subteVisible.length + trenVisible.length;
+    const color = esSubte ? SUBTE.lineas[l].color : esTren ? TRENES.lineas[l].color : COLORES[l];
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = l;
     b.dataset.linea = l;
     if (esSubte) b.className = porCombinacion ? "subte combina" : "subte";
+    if (esTren) b.className = "tren";
     // dónde se combina: la estación de la línea cercana en cada transbordo
     if (porCombinacion) b.title = "Combina en " + SUBTE.combinaciones.flatMap(([ea, a, eb, bb]) =>
       a === l && subteCerca.includes(bb) ? [`${eb} (${bb})`] : bb === l && subteCerca.includes(a) ? [`${ea} (${a})`] : []).join(" y ");
@@ -344,7 +435,7 @@ function pintarRutas() {
       b.style.setProperty("--sobre-chapa", textoSobre(color));
     } else b.title = "Sin color cargado";
     b.setAttribute("aria-pressed", l === elegida);
-    b.setAttribute("aria-label", `Destacar línea ${l}${esSubte ? " de subte" : ""}${porCombinacion ? ", " + b.title.toLowerCase() : ""}`);
+    b.setAttribute("aria-label", esTren ? `Destacar tren ${l}` : `Destacar línea ${l}${esSubte ? " de subte" : ""}${porCombinacion ? ", " + b.title.toLowerCase() : ""}`);
     b.onclick = () => {
       elegida = elegida === l ? null : l;
       pintarRutas();
@@ -358,26 +449,29 @@ function pintarRutas() {
   });
 }
 
-// Estaciones de subte en el rango, con la letra de su línea y la distancia
+// Estaciones de subte y de tren en el rango, de la más cercana a la más lejana, con su línea y la distancia
 function pintarEstaciones(lonlat, metros) {
   $("subte-resumen").textContent = "";
   $("estaciones").replaceChildren();
-  if (!resaltar) return [];
-  const cerca = estacionesCerca(SUBTE.estaciones, lonlat, metros);
-  $("subte-resumen").textContent = cerca.length
-    ? `${cerca.length} ${cerca.length === 1 ? "estación" : "estaciones"} de subte a ${metros} m o menos`
-    : "Ninguna estación de subte en este rango";
-  $("estaciones").replaceChildren(...cerca.map(([n, l, d]) => {
+  if (!resaltar) return { subte: [], trenes: [] };
+  const cerca = { subte: estacionesCerca(SUBTE.estaciones, lonlat, metros), trenes: estacionesCerca(TRENES.estaciones, lonlat, metros) };
+  const de = (n, que) => n && `${n} ${n === 1 ? "estación" : "estaciones"} de ${que}`;
+  const partes = [de(cerca.subte.length, "subte"), de(cerca.trenes.length, "tren")].filter(Boolean);
+  $("subte-resumen").textContent = partes.length ? `${partes.join(" y ")} a ${metros} m o menos` : "Ninguna estación de subte ni de tren en este rango";
+  const todas = [...cerca.subte.map((e) => [...e, false]), ...cerca.trenes.map((e) => [...e, true])].sort((a, b) => a[2] - b[2]);
+  $("estaciones").replaceChildren(...todas.map(([n, l, d, tren]) => {
     const li = document.createElement("li");
-    const letra = document.createElement("span");
-    letra.className = "letra-subte";
-    letra.textContent = l;
-    letra.setAttribute("aria-label", "Línea " + l);
-    letra.style.setProperty("--chapa", SUBTE.lineas[l].color);
-    letra.style.setProperty("--sobre-chapa", textoSobre(SUBTE.lineas[l].color));
+    // la línea: letra en un círculo para el subte, nombre en un rectángulo para el tren
+    const linea = document.createElement("span");
+    linea.className = tren ? "letra-tren" : "letra-subte";
+    linea.textContent = l;
+    linea.setAttribute("aria-label", tren ? "Tren " + l : "Línea " + l);
+    const color = (tren ? TRENES : SUBTE).lineas[l].color;
+    linea.style.setProperty("--chapa", color);
+    linea.style.setProperty("--sobre-chapa", textoSobre(color));
     const metrosTxt = document.createElement("b");
     metrosTxt.textContent = Math.round(d / 10) * 10 + " m";
-    li.append(letra, n, metrosTxt);
+    li.append(linea, n, metrosTxt);
     return li;
   }));
   return cerca;
@@ -401,6 +495,7 @@ function aplicarTema(tema) {
   $("tema").title = otro;
   fondo.setUrl(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${tema === "claro" ? "Light" : "Dark"}_Gray_Base/MapServer/tile/{z}/{y}/{x}`);
   try { localStorage.setItem("tema", tema); } catch {}
+  pintarRuido(); // el ruido se pinta con el color del texto
   elegirTab(tipo);
 }
 
@@ -550,6 +645,25 @@ tabs.forEach((b, i) => {
     tabs[sig].focus();
   };
 });
+$("ruido-icono").onclick = async () => {
+  ruido = !ruido;
+  $("ruido-icono").setAttribute("aria-pressed", ruido);
+  if (ruido) {
+    $("ruido-icono").setAttribute("aria-busy", true);
+    try { await Promise.all([cargarRuido("dia"), cargarRuido("noche")]); }
+    catch { ruido = false; $("ruido-icono").setAttribute("aria-pressed", false); } // sin conexión: queda apagado
+    $("ruido-icono").removeAttribute("aria-busy");
+  }
+  pintarRuido();
+  elegirTab(tipo); // barrios sin relleno, escala del ruido y ruido del punto
+};
+for (const b of $("periodo").querySelectorAll("button"))
+  b.onclick = () => {
+    periodo = b.dataset.periodo;
+    $("periodo").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    pintarRuido();
+    pintarPrecios();
+  };
 $("combinaciones").onclick = () => {
   combinaciones = !combinaciones;
   $("combinaciones").setAttribute("aria-checked", combinaciones);

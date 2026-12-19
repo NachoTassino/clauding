@@ -1,7 +1,9 @@
 // node test.js
 const assert = require("assert");
-const { distancia, cercanos, estacionesCerca, simplificar, barrioDe, mitades, recortar } = require("./geo.js");
+const { distancia, cercanos, estacionesCerca, ruidoCerca, simplificar, barrioDe, mitades, recortar } = require("./geo.js");
 const SUBTE = require("./subte.js");
+const TRENES = require("./trenes.js");
+const RUIDO = require("./ruido.js");
 const DATOS = require("./datos.js");
 const PRECIOS = require("./precios.js");
 const { formatearDireccion, leerPuntos, textoSobre, mezclar, leerNumero, conMiles, comparar, combinan } = require("./puntos.js");
@@ -59,6 +61,22 @@ assert.deepStrictEqual(combinan(["D", "H"], SUBTE.combinaciones), ["A", "B", "C"
 assert.deepStrictEqual(combinan(["H"], SUBTE.combinaciones), ["A", "B", "D", "E"]);
 assert.deepStrictEqual(combinan(["C"], SUBTE.combinaciones), ["A", "B", "D", "E"]);
 assert.deepStrictEqual(combinan([], SUBTE.combinaciones), []);
+// trenes: siete líneas con vías; las estaciones son de la Ciudad y de una línea conocida
+assert.deepStrictEqual(Object.keys(TRENES.lineas).sort(), ["Belgrano Norte", "Belgrano Sur", "Mitre", "Roca", "San Martín", "Sarmiento", "Urquiza"]);
+for (const { color, tramos } of Object.values(TRENES.lineas)) assert(/^#[0-9a-f]{6}$/.test(color) && tramos.length);
+assert.strictEqual(TRENES.estaciones.length, 43);
+for (const [n, l, x, y] of TRENES.estaciones) assert(n && TRENES.lineas[l] && x < -58.33 && x > -58.54 && y < -34.52 && y > -34.71, n);
+// ruido: el más alto dentro del radio, en celdas; fuera de la grilla no falla
+const chica = { oeste: 0, este: 5, sur: 0, norte: 5, ancho: 5, alto: 5 };
+const grilla = new Uint8Array(25);
+grilla[2 * 5 + 2] = 60; // centro
+grilla[0] = 80; // esquina, a más de 2 celdas del centro
+assert.strictEqual(ruidoCerca(grilla, chica, [2.5, 2.5], 0), 60);
+assert.strictEqual(ruidoCerca(grilla, chica, [2.5, 2.5], 2), 60);
+assert.strictEqual(ruidoCerca(grilla, chica, [0.5, 4.5], 1), 80);
+assert.strictEqual(ruidoCerca(grilla, chica, [4.5, 0.5], 1), 0);
+assert.strictEqual(ruidoCerca(grilla, chica, [40, 40], 1), 0);
+assert(RUIDO.ancho > 1000 && RUIDO.alto > 1000 && RUIDO.oeste < -58.5 && RUIDO.norte > -34.53);
 assert.strictEqual(simplificar([[0, 0], [0.001, 0], [0.002, 0]], 5).length, 2);
 // un tramo recto que cruza el punto: dos mitades que salen de él, recortables por distancia
 const cruce = mitades([[[-58.41, -34.6], [-58.4, -34.6], [-58.39, -34.6]]], p);

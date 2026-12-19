@@ -33,6 +33,17 @@ function estacionesCerca(estaciones, punto, metros) {
     .filter((e) => e[2] <= metros).sort((a, b) => a[2] - b[2]);
 }
 
+// Ruido cerca de [lon, lat] en una grilla de ruido-*.png: el piso de franja (dBA) más alto a `celdas` píxeles o menos,
+// porque la medición sigue las calles y una dirección queda a unos metros de la suya. 0 si no hay medición
+function ruidoCerca(valores, { oeste, este, sur, norte, ancho, alto }, [x, y], celdas) {
+  const c = Math.floor(((x - oeste) / (este - oeste)) * ancho), r = Math.floor(((norte - y) / (norte - sur)) * alto);
+  let max = 0;
+  for (let i = Math.max(0, r - celdas); i <= Math.min(alto - 1, r + celdas); i++)
+    for (let j = Math.max(0, c - celdas); j <= Math.min(ancho - 1, c + celdas); j++)
+      if ((i - r) ** 2 + (j - c) ** 2 <= celdas ** 2) max = Math.max(max, valores[i * ancho + j]);
+  return max;
+}
+
 // Nombre del barrio que contiene [lon, lat] (regla par-impar, respeta huecos), o undefined
 function barrioDe([x, y], barrios) {
   return barrios.find(({ geometry: g }) => {
@@ -81,4 +92,4 @@ function recortar(mitad, alcance) {
   return [...mitad.slice(0, fuera).map((v) => v.p), a.p.map((c, i) => c + (b.p[i] - c) * f)];
 }
 
-if (typeof module !== "undefined") module.exports = { distancia, cercanos, estacionesCerca, simplificar, barrioDe, mitades, recortar };
+if (typeof module !== "undefined") module.exports = { distancia, cercanos, estacionesCerca, ruidoCerca, simplificar, barrioDe, mitades, recortar };
