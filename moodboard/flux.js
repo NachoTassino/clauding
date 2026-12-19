@@ -83,14 +83,22 @@ function drops(t) {
     return [x + Math.cos(a) * out, y + Math.sin(a) * out * .7, z + Math.sin(a * .7) * out * .5, .24 + f * .02];
   })];
 }
-// the magnet wanders between random points, always a little in front of the liquid
+// the magnet travels in straight lines and bounces off the edges of the tile
+const SPEED = .75, Z = .9, BALL = .15;                     // units per second, depth, radius (matches the shader)
 const rand = (a, b) => a + Math.random() * (b - a);
-const magnet = {x: 1.2, y: .6, z: 1, vx: 0, vy: 0, vz: 0, to: [0, 0, 1], next: 0};
+const heading = rand(.5, 1.05);                            // never close to flat or upright
+const magnet = {x: rand(-1, 1), y: rand(-.6, .6), z: Z,
+  vx: Math.cos(heading) * SPEED * (Math.random() < .5 ? -1 : 1), vy: Math.sin(heading) * SPEED * (Math.random() < .5 ? -1 : 1)};
 let time = 1.3;
 function step(dt) {
   time += dt;
-  if (time > magnet.next) { magnet.to = [rand(-1.7, 1.7), rand(-1.05, 1.05), rand(.6, 1.2)]; magnet.next = time + rand(1, 2.4); }
-  ['x', 'y', 'z'].forEach((k, i) => { magnet['v' + k] += ((magnet.to[i] - magnet[k]) * 2.4 - magnet['v' + k] * 2) * dt; magnet[k] += magnet['v' + k] * dt; });
+  // half-size of what the camera sees at the ball's depth, minus the ball, so it touches the real edge
+  const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, k = (6 - Z) * .5 / 1.75 / Math.min(w, h);
+  for (const [p, v, size] of [['x', 'vx', w], ['y', 'vy', h]]) {
+    const edge = size * k - BALL;
+    magnet[p] += magnet[v] * dt;
+    if (Math.abs(magnet[p]) > edge) { magnet[v] = -Math.sign(magnet[p]) * Math.abs(magnet[v]); magnet[p] = Math.sign(magnet[p]) * edge; }
+  }
 }
 function draw() {
   const k = Math.min(devicePixelRatio, 1.5) * .8, w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k);
