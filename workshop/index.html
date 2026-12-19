@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NULLSPEED // Workshop</title>
+<link rel="stylesheet" href="../moodboard/font/nullspeed-dot.css">
+<link rel="stylesheet" href="../moodboard/font/nullspeed-wide.css">
+<style>
+:root{--acid:#c0fc04;--pink:#ea027e;--violet:#5200ff;--orange:#ff5500;--bg:#07070a;--line:#1d1c24;--dim:#77748a;--text:#e9e7f0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace}
+body{display:grid;grid-template:"top top top" auto "lib view side" 1fr "lib bar side" auto/180px 1fr 400px;height:100vh}
+header{grid-area:top;display:flex;align-items:baseline;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line)}
+h1{margin:0;font:400 22px 'Nullspeed Wide',sans-serif;letter-spacing:.02em}
+h1 b{color:var(--acid);font-weight:400}
+header a{margin-left:auto;color:var(--dim);text-decoration:none}header a:hover{color:var(--acid)}
+nav{grid-area:lib;border-right:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+h2{font:400 11px 'Nullspeed Dot',monospace;letter-spacing:.12em;color:var(--dim);margin:14px 0 6px}
+h2:first-child{margin-top:0}
+#lib{display:flex;flex-direction:column;gap:2px}
+#lib button{all:unset;cursor:pointer;padding:6px 8px;border-left:2px solid transparent;display:flex;justify-content:space-between}
+#lib button:hover{background:#ffffff08}
+#lib button[aria-current]{border-color:var(--acid);background:#c0fc040d;color:var(--acid)}
+#lib button[data-mark]::after{content:attr(data-mark);font-size:10px;color:var(--orange)}
+#lib button[data-mark=local]::after{color:var(--violet);filter:brightness(1.8)}
+button.act,select{font:inherit;color:var(--text);background:#ffffff0a;border:1px solid var(--line);padding:6px 8px;cursor:pointer;text-align:left}
+button.act:hover,select:hover{border-color:var(--dim)}
+button.act.hot{background:var(--acid);color:#000;border-color:var(--acid)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:1px solid var(--acid);outline-offset:1px}
+main{grid-area:view;position:relative;min-height:0}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#view:active{cursor:grabbing}
+.tools{position:absolute;top:10px;right:10px;display:flex;gap:6px}
+#status{grid-area:bar;padding:7px 12px;border-top:1px solid var(--line);color:var(--dim);white-space:pre-wrap;max-height:30vh;overflow:auto}
+#status.err{color:var(--pink)}#status.warn{color:var(--orange)}
+aside{grid-area:side;border-left:1px solid var(--line);display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1.2fr);min-height:0}
+#tweak{overflow:auto;padding:12px}
+#tweak label{display:grid;grid-template-columns:64px 1fr 44px;align-items:center;gap:8px;padding:2px 0}
+#tweak output{text-align:right;color:var(--dim)}
+#tweak input[type=range]{width:100%;accent-color:var(--acid)}
+#tweak input[type=color]{width:100%;height:20px;border:1px solid var(--line);background:none;padding:0}
+#tweak fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:6px 0 8px}
+#tweak legend{padding:0 6px 0 0;color:var(--acid)}
+#parts{display:flex;flex-wrap:wrap;gap:2px 12px}
+#parts label{display:flex!important;gap:6px;padding:0}
+#code{width:100%;height:100%;resize:none;border:0;border-top:1px solid var(--line);background:#0b0a0f;color:#cfcbe0;padding:12px;font:12px/1.55 ui-monospace,Consolas,monospace;white-space:pre;overflow:auto;tab-size:2}
+@media (max-width:900px){
+  body{grid-template:"top" auto "lib" auto "view" 60vh "bar" auto "side" auto/1fr;height:auto}
+  nav{border-right:0;border-bottom:1px solid var(--line)}
+  #lib{flex-direction:row;flex-wrap:wrap}
+  aside{border-left:0;grid-template-rows:auto 60vh}
+}
+</style>
+<script src="../moodboard/forma-v3/set.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header><h1>NULL<b>SPEED</b> WORKSHOP</h1><a href="../moodboard/">moodboard →</a></header>
+<nav aria-label="Models">
+  <h2>MODELS</h2>
+  <div id="lib"></div>
+  <h2>FILE</h2>
+  <button class="act hot" id="new">+ new model</button>
+  <button class="act" id="copy">save as copy</button>
+  <button class="act" id="revert" hidden>revert to original</button>
+  <button class="act" id="delete" hidden>delete</button>
+  <button class="act" id="get-src">download .sculta</button>
+  <button class="act" id="get-glb">download .glb</button>
+</nav>
+<main>
+  <canvas id="view" aria-label="3D model, drag to orbit, scroll to zoom, right-drag to pan, double-click to reframe"></canvas>
+  <div class="tools"><select id="light" aria-label="Lighting"></select><button class="act" id="frame">frame</button></div>
+</main>
+<div id="status" role="status"></div>
+<aside>
+  <div id="tweak">
+    <div id="params-box"><h2>PARAMETERS</h2><div id="params"></div></div>
+    <h2>PARTS</h2><div id="parts"></div>
+    <h2>MATERIALS</h2><div id="mats"></div>
+  </div>
+  <textarea id="code" spellcheck="false" aria-label="Model source (Sculta)"></textarea>
+</aside>
+</body>
+</html>
