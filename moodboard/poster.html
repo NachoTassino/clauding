@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>NULLSPEED poster</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Azeret+Mono:wght@400;700;800&family=Big+Shoulders+Display:wght@900&family=Dela+Gothic+One&display=swap">
+<link rel="stylesheet" href="font/nullspeed-dot.css"><link rel="stylesheet" href="style.css">
+<style>
+body{width:1600px;height:2400px;overflow:hidden}
+.t{position:absolute}
+.v{writing-mode:vertical-rl}
+</style></head><body>
+<!-- masthead -->
+<div class="t acid" style="left:0;top:0;width:1600px;height:330px">
+  <div class="wide" style="font-size:188px;position:absolute;left:28px;top:62px;white-space:nowrap">Nullspeed</div>
+  <div style="position:absolute;left:32px;top:258px;width:420px;height:52px"><div class="bars"></div></div>
+  <div class="pix" style="position:absolute;left:480px;top:254px;font-size:56px">Outrun the signal</div>
+  <div class="jp" style="position:absolute;right:30px;top:258px;font-size:52px">超高速レース</div></div>
+<!-- hero -->
+<div class="t" style="left:0;top:338px;width:1188px;height:1010px"><img class="render" src="renders/helmet.jpg" alt="">
+  <div class="tall" style="position:absolute;left:24px;bottom:8px;font-size:300px;color:var(--acid)">Run/07</div>
+  <span class="tag tl" style="font-size:20px">SUBJECT: KAIROS / UNIT 00</span></div>
+<div class="t orng" style="left:1196px;top:338px;width:404px;height:1010px">
+  <div class="jp v" style="position:absolute;right:22px;top:24px;font-size:200px">無重力</div>
+  <div class="v wide" style="position:absolute;left:24px;top:24px;font-size:80px">No brakes</div>
+  <div style="position:absolute;left:26px;bottom:26px;width:130px;height:130px" data-icon="hazard"></div></div>
+<!-- ticker -->
+<div class="t pink" style="left:0;top:1356px;width:1600px;height:96px"><div class="tall" style="font-size:96px;white-space:nowrap;padding:8px 18px">▸▸▸ Zero gravity league — season 04 — Kairos / Vanta-9 / Hexa / Orbit ▸▸▸</div></div>
+<!-- objects -->
+<div class="t" style="left:0;top:1460px;width:640px;height:520px"><img class="render" src="renders/turbine.jpg" alt=""><span class="tag tl" style="font-size:18px">TC-34</span></div>
+<div class="t" style="left:648px;top:1460px;width:952px;height:520px"><img class="render" src="renders/craft.jpg" alt=""><span class="tag br" style="font-size:18px">AG-RACER // 07</span></div>
+<div class="t" style="left:0;top:1988px;width:640px;height:412px"><img class="render" src="renders/synth.jpg" alt=""><span class="tag bl" style="font-size:18px">NS–4</span></div>
+<div class="t ink plus" style="left:648px;top:1988px;width:556px;height:412px"><div class="iconrow" id="pi" style="grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);color:var(--acid)"></div></div>
+<div class="t viol" style="left:1212px;top:1988px;width:388px;height:412px">
+  <div class="pix" style="position:absolute;left:22px;top:18px;font-size:160px;line-height:1;color:var(--acid)">04</div>
+  <div class="wide" style="position:absolute;left:24px;top:190px;font-size:52px">Anti<br>grav<br>club</div>
+  <div style="position:absolute;right:20px;top:30px;width:100px;height:100px;color:var(--pink)" data-icon="core"></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;height:40px;display:flex"><i class="acid" style="flex:1"></i><i class="pink" style="flex:1"></i><i class="ink" style="flex:1"></i><i class="orng" style="flex:1"></i></div></div>
+<script src="icons.js"></script><script src="gl.js"></script>
+<script>
+document.querySelectorAll('[data-icon]').forEach(e => e.innerHTML = icon(e.dataset.icon));
+pi.innerHTML = 'thrust boost shield missile lock delta hex warp eye uplink magnet pulse'.split(' ')
+  .map(n => `<i style="aspect-ratio:auto;padding:22px;min-height:0">${icon(n)}</i>`).join('');
+document.fonts.ready.then(() => document.querySelectorAll('canvas.gl').forEach(c => plate(c, {still: true, scale: 2})));
+</script></body></html>

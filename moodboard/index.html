@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NULLSPEED</title>
+<meta name="claude:search" content="NULLSPEED is a visual moodboard for an invented anti-gravity racing style, with animated 3D renders, icons, type specimens, colour swatches and a poster.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Azeret+Mono:wght@400;700;800&family=Big+Shoulders+Display:wght@900&family=Dela+Gothic+One&display=swap">
+<link rel="stylesheet" href="font/nullspeed-dot.css"><link rel="stylesheet" href="style.css">
+<style>
+main{display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:110px;grid-auto-flow:dense;gap:6px;padding:6px}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+.r1{grid-row:span 1}.r2{grid-row:span 2}.r3{grid-row:span 3}.r4{grid-row:span 4}.r5{grid-row:span 5}
+@media(max-width:760px){main>.t{grid-column:span 12}}
+.mq{display:flex;align-items:center;white-space:nowrap;height:100%}.mq>span{padding-right:.4em;animation:mq 14s linear infinite}
+@keyframes mq{to{transform:translateX(-100%)}}
+.slide{inset:-70px;animation:slide 1.6s linear infinite}@keyframes slide{to{transform:translateX(62.23px)}}
+.drift{animation:drift 3s linear infinite}@keyframes drift{to{background-position:32px 64px}}
+.spin{animation:spin 7s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
+.step{animation:spin 2s steps(8) infinite}
+.chev{display:flex;height:100%;align-items:center}.chev>i{flex:1;padding:0 1%;animation:chev 1s steps(1) infinite}
+@keyframes chev{0%{opacity:1}30%{opacity:.14}}
+.glitch{position:relative;display:inline-block}
+.glitch::before,.glitch::after{content:attr(data-t);position:absolute;left:0;top:0;mix-blend-mode:screen;animation:gl 2.4s steps(1) infinite}
+.glitch::before{color:var(--pink)}.glitch::after{color:var(--viol);animation-delay:-1.1s}
+@keyframes gl{0%{transform:none;clip-path:inset(0 0 100% 0)}42%{transform:translate(-14px,0);clip-path:inset(20% 0 55% 0)}48%{transform:translate(12px,3px);clip-path:inset(60% 0 8% 0)}54%{clip-path:inset(0 0 100% 0)}80%{transform:translate(8px,-2px);clip-path:inset(5% 0 80% 0)}85%{clip-path:inset(0 0 100% 0)}}
+.eq{display:flex;gap:5px;align-items:flex-end;height:100%;padding:14px}.eq>i{flex:1;background:var(--ink);height:100%;transform-origin:bottom;animation:eq .9s ease-in-out infinite alternate}
+@keyframes eq{from{transform:scaleY(.1)}}
+@keyframes breathe{from{font-stretch:62%;font-weight:100}to{font-stretch:125%;font-weight:900}}
+.breathe{animation:breathe 2s ease-in-out infinite alternate}
+.render{animation:push 9s ease-in-out infinite alternate}@keyframes push{to{transform:scale(1.07)}}
+.center{display:flex;align-items:center;justify-content:center;height:100%;text-align:center}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
+</style></head><body><main>
+
+<div class="t c8 r5"><img class="render" src="renders/helmet.jpg" alt="3D pressure helmet">
+  <h1 class="wide" style="position:absolute;left:16px;bottom:12px;font-size:13cqw;color:var(--acid)">Null<br>speed</h1>
+  <span class="tag tr">00:RUNNER</span></div>
+<div class="t c4 r3 acid"><div class="center"><span class="jp" style="font-size:36cqw">無重<br>力</span></div><span class="tag tl">ZERO-G</span></div>
+<div class="t c4 r2 ink"><div class="fill plus drift"></div><div class="center"><span class="pix glitch" data-t="SIGNAL" style="font-size:22cqw;color:var(--acid);position:relative">SIGNAL</span></div></div>
+
+<div class="t c12 r1 pink"><div class="mq tall" style="font-size:96cqh"><span>Outrun the signal ▸▸ 超高速 ▸▸ No brakes ▸▸</span><span aria-hidden="true">Outrun the signal ▸▸ 超高速 ▸▸ No brakes ▸▸</span></div></div>
+
+<div class="t c5 r4"><img class="render" src="renders/turbine.jpg" alt="3D turbine intake"><span class="tag tl">TC-34 INTAKE</span></div>
+<div class="t c7 r4"><img class="render" src="renders/synth.jpg" alt="3D sequence synthesizer"><span class="tag bl">NS–4 POCKET OPERATOR</span></div>
+
+<div class="t c3 r2 viol"><div class="center"><div class="spin" id="i-turbine" style="width:60cqh;height:60cqh;color:var(--acid)"></div></div></div>
+<div class="t c3 r2 bone"><div class="center"><div class="step" id="i-orbit" style="width:60cqh;height:60cqh"></div></div></div>
+<div class="t c6 r2 ink"><div class="chev" id="chev" style="color:var(--orng)"></div></div>
+
+<div class="t c12 r3 ink"><div class="iconrow" id="icons" style="grid-template-columns:repeat(8,1fr)"></div></div>
+
+<div class="t c7 r4"><img class="render" src="renders/craft.jpg" alt="3D anti-gravity racer"><span class="tag tl">TEAM KAIROS // 07</span></div>
+<div class="t c5 r4"><img class="render" src="renders/flux.jpg" alt="ferrofluid in black chrome"><span class="tag br">FLUX</span></div>
+
+<div class="t c6 r3 bone"><div class="center"><div class="wide breathe" style="font-size:44cqh">Aa<div style="font-size:.3em">Archivo</div></div></div></div>
+<div class="t c3 r3 orng"><div class="center"><div class="tall" style="font-size:62cqh">Gg<div style="font-size:.2em">Big Shoulders</div></div></div></div>
+<div class="t c3 r3 viol"><div class="center"><div class="pix" style="font-size:24cqw">01<br>Ab<div style="font-size:.3em">Nullspeed<br>Dot</div></div></div></div>
+<div class="t c4 r2 ink"><div class="center"><div class="jp" style="font-size:36cqh;color:var(--pink)">加速せよ<div style="font-size:.34em;margin-top:8px">Dela Gothic One</div></div></div></div>
+<div class="t c4 r2 acid"><div class="eq" id="eq"></div></div>
+<div class="t c4 r2 ink"><div class="center" style="flex-direction:column;font-size:11cqw;font-weight:800;color:var(--acid)">AZERET MONO<br><span style="font-weight:400;color:var(--bone)">0123456789<br>→ // [ ] + × %</span></div></div>
+
+<div class="t c3 r2 acid sw">#C0FC04</div><div class="t c3 r2 pink sw">#EA027E</div><div class="t c3 r2 viol sw">#5200FF</div><div class="t c3 r2 orng sw">#FF5500</div>
+
+
+</main>
+<img src="poster.png" alt="NULLSPEED poster" style="display:block;width:calc(100% - 12px);margin:0 6px 6px">
+<script src="icons.js"></script><script src="gl.js"></script>
+<script>
+document.querySelectorAll('canvas.gl').forEach(c => plate(c));
+for (const n of ['turbine', 'orbit']) document.getElementById('i-' + n).innerHTML = icon(n);
+chev.innerHTML = Array.from({length: 6}, (_, i) => `<i style="animation-delay:${i / 6 - 1}s">${icon('warp')}</i>`).join('');
+eq.innerHTML = Array.from({length: 18}, (_, i) => `<i style="animation-delay:${-(i * 37 % 18) / 10}s;animation-duration:${.5 + i * 7 % 9 / 12}s"></i>`).join('');
+const inks = ['var(--acid)', 'var(--bone)', 'var(--pink)', 'var(--orng)'];
+document.getElementById('icons').innerHTML = Object.keys(ICONS).map((n, i) =>
+  `<i title="${n}" style="color:${inks[(i + Math.floor(i / 8)) % 4]}">${icon(n)}</i>`).join('');
+</script></body></html>

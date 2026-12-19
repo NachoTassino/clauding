@@ -1,0 +1,7 @@
+# generated or superseded work, not needed by the site
+forma-test/
+forma-v2/
+*.glb
+models.js
+forma-v3/studio.png
+forma-v3/flux-compare.png
