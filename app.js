@@ -141,13 +141,14 @@ function estiloTrenes(visibles) {
 }
 
 // Mapa de ruido 2025: dos PNG en gris donde cada píxel es el piso de su franja en dBA (0, sin dato).
-// Se cargan al encender el botón y se pintan con el color del texto, más opaco cuanto más ruido.
+// Se cargan al encender el botón y se pintan en violeta (COLOR_RUIDO), más opaco cuanto más ruido.
 // Mientras se ve, los barrios pierden su relleno de precio y la escala pasa a ser la del ruido
 mapa.createPane("ruido").style.zIndex = 390;
 let ruido = false, periodo = "dia", capaRuido = null, urlRuido = null;
 const valoresRuido = {}; // "dia" | "noche" -> Uint8Array, un dBA por píxel
-// la opacidad tope es 75%: la mayoría de las calles está entre 65 y 75 dBA y el mapa tiene que seguir leyéndose
-const FRANJAS_RUIDO = [[0, "Menos de 55 dBA", 0.08], [55, "55 a 60 dBA", 0.16], [60, "60 a 65 dBA", 0.28], [65, "65 a 70 dBA", 0.42], [70, "70 a 75 dBA", 0.58], [75, "75 dBA o más", 0.75]];
+// la mayoría de las calles está entre 65 y 75 dBA: las franjas bajas casi no se ven y el salto grande va ahí
+const COLOR_RUIDO = "#3601fb";
+const FRANJAS_RUIDO = [[0, "Menos de 55 dBA", 0.05], [55, "55 a 60 dBA", 0.12], [60, "60 a 65 dBA", 0.25], [65, "65 a 70 dBA", 0.45], [70, "70 a 75 dBA", 0.7], [75, "75 dBA o más", 0.95]];
 const textoRuido = (v) => (!v ? "sin medición" : v >= 80 ? "80 dBA o más" : `${v} a ${v + 5} dBA`);
 async function cargarRuido(p) {
   if (valoresRuido[p]) return valoresRuido[p];
@@ -164,7 +165,7 @@ async function cargarRuido(p) {
 function pintarRuido() {
   const v = valoresRuido[periodo];
   if (!ruido || !v) return capaRuido?.remove();
-  const [r, g, b] = css("--texto").match(/[0-9a-f]{2}/gi).map((h) => parseInt(h, 16));
+  const [r, g, b] = COLOR_RUIDO.match(/[0-9a-f]{2}/gi).map((h) => parseInt(h, 16));
   const alfa = new Uint8Array(256).map((_, d) => (d ? Math.round(FRANJAS_RUIDO.findLast(([desde]) => d >= desde)[2] * 255) : 0));
   const lienzo = Object.assign(document.createElement("canvas"), { width: RUIDO.ancho, height: RUIDO.alto });
   const ctx = lienzo.getContext("2d");
@@ -228,7 +229,7 @@ function pintarPrecios() {
   if (ruido) {
     // la muestra con la misma opacidad que en el mapa
     $("leyenda").innerHTML = FRANJAS_RUIDO.map(([, t, a]) =>
-      `<li><span class="muestra" style="background:color-mix(in srgb, var(--texto) ${a * 100}%, transparent)"></span>${t}</li>`).join("");
+      `<li><span class="muestra" style="background:color-mix(in srgb, ${COLOR_RUIDO} ${a * 100}%, transparent)"></span>${t}</li>`).join("");
     $("leyenda").setAttribute("aria-label", `Ruido de ${periodo === "dia" ? "día" : "noche"} en dBA`);
   } else {
     $("leyenda").innerHTML = [0, 1, 2, 3, 4].map((i) =>
@@ -495,7 +496,6 @@ function aplicarTema(tema) {
   $("tema").title = otro;
   fondo.setUrl(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${tema === "claro" ? "Light" : "Dark"}_Gray_Base/MapServer/tile/{z}/{y}/{x}`);
   try { localStorage.setItem("tema", tema); } catch {}
-  pintarRuido(); // el ruido se pinta con el color del texto
   elegirTab(tipo);
 }
 
