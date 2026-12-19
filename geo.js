@@ -39,7 +39,8 @@ function estacionesCerca(estaciones, punto, metros) {
 // cerca, que sirve para desvanecer el calor donde no hay calles medidas (plazas grandes, el río)
 function calorRuido(valores, ancho, alto, radio) {
   const nivel = new Float32Array(ancho * alto), peso = new Float32Array(ancho * alto);
-  for (let i = 0; i < valores.length; i++) if (valores[i]) { nivel[i] = valores[i] + 2.5; peso[i] = 1; }
+  // el resto de dividir por 5 es la marca de estimado (71 es 70 estimado), no parte del nivel
+  for (let i = 0; i < valores.length; i++) if (valores[i]) { nivel[i] = valores[i] - (valores[i] % 5) + 2.5; peso[i] = 1; }
   const fila = new Float32Array(Math.max(ancho, alto));
   const caja = (a, n, paso, inicio) => {
     // promedio móvil de 2·radio+1 sobre una fila o columna, con los bordes repetidos

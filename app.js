@@ -142,7 +142,7 @@ function estiloTrenes(visibles) {
 
 // Mapa de ruido 2025: dos PNG en gris donde cada píxel es el piso de su franja en dBA (0, sin dato).
 // ruido-worker.js los convierte en mapas de calor violeta apenas abre la página, sin trabarla; el botón
-// muestra la capa con un fundido y Día/Noche cruza una con la otra.
+// muestra la capa con una ola que sale del punto, y Día/Noche la vuelve a lanzar con la capa del otro momento.
 // Mientras se ve, los barrios pierden su relleno de precio y la escala pasa a ser la del ruido
 mapa.createPane("ruido").style.zIndex = 390;
 let ruido = false, periodo = "dia";
@@ -150,7 +150,12 @@ const valoresRuido = {}; // "dia" | "noche" -> Uint8Array, un dBA por píxel
 const capasRuido = {}; // "dia" | "noche" -> L.imageOverlay, cuando el worker la termina
 const COLOR_RUIDO = "#3601fb";
 const FRANJAS_RUIDO = [[55, "Menos de 60 dBA"], [60, "60 a 65 dBA"], [65, "65 a 70 dBA"], [70, "70 a 75 dBA"], [75, "75 a 80 dBA"], [80, "80 dBA o más"]];
-const textoRuido = (v) => (!v ? "sin medición" : v >= 80 ? "80 dBA o más" : `${v} a ${v + 5} dBA`);
+// v es un píxel de ruido-*.png: el piso de la franja, + 1 si es un valor de día estimado desde la noche
+const textoRuido = (v) => {
+  if (!v) return "sin medición";
+  const dba = v - (v % 5), estimado = v % 5 === 1 ? " (estimado)" : "";
+  return (dba >= 80 ? "80 dBA o más" : `${dba} a ${dba + 5} dBA`) + estimado;
+};
 const trabajadorRuido = new Worker("ruido-worker.js");
 trabajadorRuido.onmessage = ({ data: { p, valores, png, error } }) => {
   if (error) {
@@ -164,25 +169,104 @@ trabajadorRuido.onmessage = ({ data: { p, valores, png, error } }) => {
     return;
   }
   valoresRuido[p] = valores;
-  // al mapa ya, invisible y decodificada, para que el fundido empiece en el primer cuadro
-  capasRuido[p] = L.imageOverlay(URL.createObjectURL(png), [[RUIDO.sur, RUIDO.oeste], [RUIDO.norte, RUIDO.este]], { pane: "ruido", interactive: false, opacity: 0 }).addTo(mapa);
+  // al mapa ya, invisible y decodificada, para que la ola empiece en el primer cuadro
+  capasRuido[p] = L.imageOverlay(URL.createObjectURL(png), [[RUIDO.sur, RUIDO.oeste], [RUIDO.norte, RUIDO.este]], { pane: "ruido", interactive: false, opacity: 0, className: "capa-ruido" }).addTo(mapa);
   capasRuido[p].getElement().decode().catch(() => {});
   if (ruido && p === periodo) $("ruido-icono").removeAttribute("aria-busy");
   if (ruido) { mostrarRuido(); elegirTab(tipo); } // se lo estaba esperando; con las dos, el ruido del punto
 };
 trabajadorRuido.postMessage(COLOR_RUIDO);
-// Lleva cada capa a su opacidad: 1 la del momento elegido si el ruido está prendido, 0 las demás, desde la que
-// tengan por si se corta un fundido a la mitad. Nunca salen del mapa: así no hay que volver a decodificarlas
-const fundidosRuido = new Map(); // capa -> Animation en curso
+// Muestra la capa del momento elegido si el ruido está prendido y oculta las demás, con una ola que sale del
+// punto: la que entra crece en círculo desde él, la que sale se cierra hacia él. Las capas nunca salen del mapa,
+// así no hay que volver a decodificarlas
+const olasRuido = new Map(); // capa -> Animation en curso
 function mostrarRuido() {
-  for (const [p, capa] of Object.entries(capasRuido)) {
-    const hasta = ruido && p === periodo ? 1 : 0;
-    if (capa.options.opacity === hasta) continue;
-    const desde = +getComputedStyle(capa.getElement()).opacity;
-    fundidosRuido.get(capa)?.cancel();
-    capa.setOpacity(hasta);
-    fundidosRuido.set(capa, moverEl(capa.getElement(), [{ opacity: desde }, { opacity: hasta }], { duration: 450 }));
+  const nueva = ruido ? capasRuido[periodo] : null;
+  const viejas = Object.values(capasRuido).filter((c) => c !== nueva && (c.options.opacity === 1 || olasRuido.has(c)));
+  if (!nueva) return viejas.forEach((c) => olaRuido(c, false)); // apagado: todas se cierran hacia el punto
+  // cambio de momento: las viejas se desvanecen rápido y la nueva vuelve a abrirse desde el punto, con la ola entera
+  for (const c of viejas) {
+    olasRuido.get(c)?.cancel();
+    olasRuido.delete(c);
+    const img = c.getElement(), desde = +getComputedStyle(img).opacity;
+    img.classList.remove("ola");
+    c.setOpacity(0);
+    moverEl(img, [{ opacity: desde }, { opacity: 0 }], { duration: 300 });
   }
+  if (nueva.options.opacity !== 1 || olasRuido.has(nueva)) olaRuido(nueva, true);
+}
+// la que entra recorre la pantalla a ritmo parejo y frena al final; la que sale se cierra rápido, con la curva de siempre
+const OLA = { entra: { ms: 2600, curva: "cubic-bezier(0.3, 0.15, 0.35, 1)" }, sale: { ms: 1300, curva: CURVA } };
+function olaRuido(capa, entra) {
+  const img = capa.getElement();
+  const corriendo = olasRuido.get(capa);
+  // si había una ola a mitad de camino, la nueva sigue desde ese radio
+  const radioActual = corriendo ? parseFloat(getComputedStyle(img).getPropertyValue("--ola")) : null;
+  corriendo?.cancel();
+  olasRuido.delete(capa);
+  if (quieto.matches || (!entra && capa.options.opacity === 0)) {
+    img.classList.remove("ola");
+    return capa.setOpacity(entra ? 1 : 0);
+  }
+  // el centro en píxeles de la imagen y el radio que llega a la esquina más lejana de la pantalla
+  const centro = mapa.latLngToLayerPoint(punto).subtract(L.DomUtil.getPosition(img));
+  const enPantalla = mapa.latLngToContainerPoint(punto), { x: w, y: h } = mapa.getSize();
+  const lejos = Math.hypot(Math.max(enPantalla.x, w - enPantalla.x), Math.max(enPantalla.y, h - enPantalla.y)) / 0.9 + 40;
+  const desde = radioActual ?? (entra ? 0 : lejos), hasta = entra ? lejos : 0;
+  img.style.setProperty("--ola-x", centro.x + "px");
+  img.style.setProperty("--ola-y", centro.y + "px");
+  img.classList.add("ola");
+  capa.setOpacity(1);
+  const { ms, curva } = entra ? OLA.entra : OLA.sale;
+  const duracion = ms * Math.abs(hasta - desde) / lejos;
+  const ola = img.animate([{ "--ola": desde + "px" }, { "--ola": hasta + "px" }], { duration: duracion, easing: curva, fill: "forwards" });
+  olasRuido.set(capa, ola);
+  ola.onfinish = () => {
+    olasRuido.delete(capa);
+    ola.cancel();
+    img.classList.remove("ola"); // sin máscara cuando está quieta, para no pagarla al mover el mapa
+    if (!entra) capa.setOpacity(0);
+  };
+  if (entra && desde === 0) crestaRuido(lejos, duracion, curva);
+}
+// El frente de la ola, en el mismo panel: un anillo que crece con la misma curva y el mismo tiempo que la
+// máscara, así va siempre en su borde, y se apaga al final. Va dentro de un marco con la silueta de CABA,
+// para que no pase de los límites de la ciudad
+function crestaRuido(lejos, duracion, curva) {
+  const esquina = mapa.latLngToLayerPoint([RUIDO.norte, RUIDO.oeste]), opuesta = mapa.latLngToLayerPoint([RUIDO.sur, RUIDO.este]);
+  const marco = L.DomUtil.create("div", "marco-ola", mapa.getPane("ruido"));
+  const mascara = `url(${siluetaCABA()})`;
+  Object.assign(marco.style, {
+    left: esquina.x + "px", top: esquina.y + "px", width: opuesta.x - esquina.x + "px", height: opuesta.y - esquina.y + "px",
+    maskImage: mascara, webkitMaskImage: mascara,
+  });
+  const anillo = L.DomUtil.create("div", "cresta-ruido", marco);
+  const centro = mapa.latLngToLayerPoint(punto).subtract(esquina);
+  Object.assign(anillo.style, { width: 2 * lejos + "px", height: 2 * lejos + "px", left: centro.x - lejos + "px", top: centro.y - lejos + "px" });
+  const tiempo = { duration: duracion, fill: "both" };
+  const crece = anillo.animate([{ transform: "scale(0.001)" }, { transform: "scale(1)" }], { ...tiempo, easing: curva });
+  anillo.animate([{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], tiempo);
+  const quitar = () => marco.remove();
+  crece.onfinish = quitar;
+  mapa.once("zoomstart", quitar); // con el zoom el anillo quedaría corrido; la capa sigue sola
+}
+// Silueta de CABA (los barrios rellenos) sobre la grilla del mapa de ruido, a mitad de resolución. Se arma una vez
+let urlSilueta = null;
+function siluetaCABA() {
+  if (urlSilueta) return urlSilueta;
+  const ancho = Math.round(RUIDO.ancho / 2), alto = Math.round(RUIDO.alto / 2);
+  const lienzo = Object.assign(document.createElement("canvas"), { width: ancho, height: alto });
+  const ctx = lienzo.getContext("2d");
+  ctx.fillStyle = ctx.strokeStyle = "#000";
+  const xy = ([x, y]) => [((x - RUIDO.oeste) / (RUIDO.este - RUIDO.oeste)) * ancho, ((RUIDO.norte - y) / (RUIDO.norte - RUIDO.sur)) * alto];
+  for (const { geometry: g } of DATOS.barrios)
+    for (const poligono of g.type === "Polygon" ? [g.coordinates] : g.coordinates) {
+      ctx.beginPath();
+      for (const anillo of poligono) anillo.forEach((p, i) => ctx[i ? "lineTo" : "moveTo"](...xy(p)));
+      ctx.fill("evenodd");
+      ctx.stroke(); // el trazo cierra las juntas entre barrios vecinos
+    }
+  return (urlSilueta = lienzo.toDataURL());
 }
 const circulo = L.circle(punto, { radius: 400, interactive: false }).addTo(mapa);
 const marcador = L.marker(punto, {
@@ -234,6 +318,8 @@ function pintarPrecios() {
     // la muestra con la misma opacidad que en el mapa
     $("leyenda").innerHTML = FRANJAS_RUIDO.map(([desde, t]) =>
       `<li><span class="muestra" style="background:color-mix(in srgb, ${COLOR_RUIDO} ${Math.round(alfaRuido(desde + 2.5) * 100)}%, transparent)"></span>${t}</li>`).join("");
+    // de día, la Comuna 1 no tiene medición y se estima desde la noche (preparar-ruido.js)
+    if (periodo === "dia") $("leyenda").innerHTML += '<li class="nota-leyenda">Comuna 1: estimado desde la noche</li>';
     $("leyenda").setAttribute("aria-label", `Ruido de ${periodo === "dia" ? "día" : "noche"} en dBA`);
   } else {
     $("leyenda").innerHTML = [0, 1, 2, 3, 4].map((i) =>
@@ -658,13 +744,12 @@ $("ruido-icono").onclick = () => {
   mostrarRuido();
   elegirTab(tipo); // barrios sin relleno, escala del ruido y ruido del punto
 };
-for (const b of $("periodo").querySelectorAll("button"))
-  b.onclick = () => {
-    periodo = b.dataset.periodo;
-    $("periodo").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
-    mostrarRuido();
-    pintarPrecios();
-  };
+$("periodo").onclick = () => barrerInterruptor($("periodo"), ["Día", "Noche"], () => {
+  periodo = periodo === "dia" ? "noche" : "dia";
+  $("periodo").setAttribute("aria-checked", periodo === "noche");
+  mostrarRuido();
+  pintarPrecios();
+});
 $("combinaciones").onclick = () => {
   combinaciones = !combinaciones;
   $("combinaciones").setAttribute("aria-checked", combinaciones);
@@ -733,38 +818,45 @@ async function verTarjeta(ver) {
 $("ocultar").onclick = () => verTarjeta(false);
 $("mostrar").onclick = () => verTarjeta(true);
 $("tema").onclick = () => aplicarTema(document.documentElement.dataset.tema === "claro" ? "oscuro" : "claro");
-// modo alquiler: acento naranja, pesos por m² por mes, pestañas por cantidad de ambientes
-let giro = 0; // cada clic invalida el barrido anterior si todavía no terminó
 const pestaña = [0, 1]; // la pestaña de cada modo; alquiler arranca en 2 ambientes, la columna más completa
-$("modo").onclick = async () => {
-  const boton = $("modo"), barrido = $("modo-barrido"), n = ++giro;
+// Interruptor de dos palabras: `cambiar` pasa al otro estado (y con él, a los colores nuevos del botón).
+// Una franja inclinada con el estado nuevo tapa la palabra vieja, que conserva sus colores hasta el final.
+// Hacia la segunda palabra entra por la izquierda; de vuelta, por la derecha (el interruptor va y vuelve).
+// El borde tiene la misma inclinación en los dos sentidos: arriba está 40% más a la derecha que abajo
+async function barrerInterruptor(boton, [primera, segunda], cambiar) {
+  const [texto, barrido] = boton.children;
+  const n = (boton.giro = (boton.giro ?? 0) + 1); // cada clic invalida el barrido anterior si todavía no terminó
   boton.getAnimations({ subtree: true }).forEach((a) => a.cancel());
-  $("modo-texto").textContent = alquiler ? "Alquiler" : "Venta"; // por si se cortó un barrido a mitad
-  const antes = { backgroundColor: css("--accion"), borderColor: css("--borde-accion") };
-  pestaña[+alquiler] = tipo;
-  alquiler = !alquiler;
-  tipo = pestaña[+alquiler];
-  const palabra = alquiler ? "Alquiler" : "Venta";
-  boton.setAttribute("aria-checked", alquiler);
-  document.documentElement.dataset.modo = alquiler ? "alquiler" : "venta";
-  pintarModo();
-  // una franja inclinada del acento nuevo tapa la palabra vieja, que conserva su color hasta el final.
-  // Hacia Alquiler entra por la izquierda; hacia Venta, por la derecha (el interruptor va y vuelve).
-  // El borde tiene la misma inclinación en los dos sentidos: arriba está 40% más a la derecha que abajo
+  const haciaSegunda = boton.getAttribute("aria-checked") !== "true";
+  texto.textContent = haciaSegunda ? primera : segunda; // por si se cortó un barrido a mitad
+  const { backgroundColor, borderColor, color } = getComputedStyle(boton);
+  const antes = { backgroundColor, borderColor, color };
+  cambiar();
+  const palabra = haciaSegunda ? segunda : primera;
   barrido.textContent = palabra;
   barrido.hidden = false;
-  const recorrido = alquiler
+  const recorrido = haciaSegunda
     ? ["polygon(-40% 0, 0% 0, -40% 100%, -40% 100%)", "polygon(-40% 0, 140% 0, 100% 100%, -40% 100%)"]
     : ["polygon(140% 0, 140% 0, 140% 100%, 100% 100%)", "polygon(0% 0, 140% 0, 140% 100%, -40% 100%)"];
+  // la franja tiene los colores del estado nuevo (estilo.css); el botón sostiene los viejos mientras dura
   const barrer = moverEl(barrido, recorrido.map((clipPath) => ({ clipPath })),
     { duration: 500, fill: "both", easing: "ease-in-out" }); // pareja, para que se lea la reescritura
   moverEl(boton, [antes, antes], { duration: 500, fill: "forwards" });
   if (barrer) await barrer.finished.catch(() => {}); // cancelarlo lo rechaza
-  if (n !== giro) return;
-  $("modo-texto").textContent = palabra;
+  if (n !== boton.giro) return;
+  texto.textContent = palabra;
   barrido.hidden = true;
   boton.getAnimations({ subtree: true }).forEach((a) => a.cancel());
-};
+}
+// modo alquiler: acento naranja, pesos por m² por mes, pestañas por cantidad de ambientes
+$("modo").onclick = () => barrerInterruptor($("modo"), ["Venta", "Alquiler"], () => {
+  pestaña[+alquiler] = tipo;
+  alquiler = !alquiler;
+  tipo = pestaña[+alquiler];
+  $("modo").setAttribute("aria-checked", alquiler);
+  document.documentElement.dataset.modo = alquiler ? "alquiler" : "venta";
+  pintarModo();
+});
 function pintarModo() {
   document.querySelector("h1").textContent = alquiler ? "Alquiler del m² en CABA" : "Precio del m² en CABA";
   tabs.forEach((b, i) => (b.textContent = alquiler ? AMBIENTES[i] : TIPOS[i]));

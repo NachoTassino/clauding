@@ -67,15 +67,14 @@ button[type="submit"]:hover { background: var(--accion-hover); }
 :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
 header div { display: flex; gap: var(--e2); }
 #modo, #ocultar { white-space: nowrap; font-size: var(--t-s); min-height: 32px; }
-/* interruptor venta/alquiler: una caja con la palabra del modo, en su acento. Al cambiar, una franja
-   inclinada del acento nuevo la reescribe (app.js); las dos palabras se apilan en la misma celda */
-#modo {
-  display: grid; width: 84px; padding: 0; overflow: hidden; font-weight: 600;
-  background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion);
-}
+/* interruptores de dos palabras (venta/alquiler, día/noche): una caja con la palabra del estado. Al cambiar,
+   una franja inclinada con el estado nuevo la reescribe (barrerInterruptor en app.js); las dos palabras se
+   apilan en la misma celda y la franja (segundo span) tiene los colores del estado nuevo */
+#modo, #periodo { display: grid; width: 84px; padding: 0; overflow: hidden; font-weight: 600; }
+#modo > span, #periodo > span { grid-area: 1 / 1; display: grid; place-items: center; }
+#modo { background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
 #modo:hover { background: var(--accion-hover); }
-#modo > span { grid-area: 1 / 1; display: grid; place-items: center; }
-#modo-barrido { background: var(--accion); color: var(--sobre-accion); }
+#modo > span + span { background: var(--accion); color: var(--sobre-accion); }
 /* un chevrón que apunta hacia donde se va la tarjeta: a la izquierda, o abajo en el celular */
 #ocultar { width: 32px; padding: 0; display: grid; place-items: center; }
 /* los botones que cierran algo van en lima */
@@ -182,6 +181,7 @@ input[type="range"] { width: 100%; }
 
 #leyenda li, #ranking li, #estaciones li { display: flex; align-items: center; gap: var(--e2); }
 #leyenda li { font: 500 var(--t-xs) var(--cifras); }
+#leyenda .nota-leyenda { margin-top: var(--e1); font-family: inherit; font-weight: 400; color: var(--secundario); }
 .muestra { width: 12px; height: 12px; border-radius: var(--radio); flex: none; border: 1px solid var(--linea); }
 #ranking li, #estaciones li { min-height: 32px; border-top: 1px solid var(--linea); }
 #ranking b, #estaciones b { margin-left: auto; font: 500 var(--t-s) var(--cifras); }
@@ -217,13 +217,27 @@ input[type="range"] { width: 100%; }
 }
 #escala summary { font-size: var(--t-m); min-height: 32px; }
 /* día o noche del mapa de ruido: una barra segmentada como las pestañas */
-#periodo { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: var(--e2); border: 1px solid var(--regla); text-shadow: none; }
-#periodo button { min-height: 28px; font-size: var(--t-xs); border: 0; background: var(--superficie); }
-#periodo button + button { border-left: 1px solid var(--regla); }
-#periodo button[aria-pressed="true"] { background: var(--marca); color: var(--sobre-marca); }
+/* día o noche del mapa de ruido: el mismo interruptor que venta/alquiler, blanco de día y negro de noche */
+#periodo { min-height: 28px; margin-bottom: var(--e2); font-size: var(--t-xs); text-shadow: none; background: #f5f5f5; border-color: #0a0a0a; color: #0a0a0a; }
+#periodo > span + span { background: #f5f5f5; color: #0a0a0a; }
+#periodo[aria-checked="true"], #periodo[aria-checked="true"] > span + span { background: #0a0a0a; border-color: #f5f5f5; color: #f5f5f5; }
 #ruido-punto { margin: var(--e2) 0 0; font-size: var(--t-s); }
 .icono[aria-busy="true"] { opacity: 0.5; }
 .icono:disabled { opacity: 0.3; cursor: not-allowed; }
+/* Ola del mapa de ruido: la capa se ve dentro de un círculo de radio --ola alrededor del punto (--ola-x, --ola-y,
+   en píxeles de la imagen), con el borde difuso; registrada para que se pueda animar */
+@property --ola { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.capa-ruido.ola {
+  -webkit-mask-image: radial-gradient(circle at var(--ola-x) var(--ola-y), #000 calc(var(--ola) * 0.9), transparent var(--ola));
+  mask-image: radial-gradient(circle at var(--ola-x) var(--ola-y), #000 calc(var(--ola) * 0.9), transparent var(--ola));
+}
+/* el frente de la ola: valle violeta, cresta clara y una sombra afuera, para que parezca que la superficie se levanta */
+.cresta-ruido {
+  position: absolute; border-radius: 50%; pointer-events: none; will-change: transform, opacity;
+  background: radial-gradient(closest-side, transparent 80%, rgb(54 1 251 / 0.12) 87%, rgb(54 1 251 / 0.9) 94.5%, rgb(176 158 255 / 0.95) 96.5%, rgb(10 10 10 / 0.25) 98.5%, transparent 100%);
+}
+/* recorta la ola a CABA: una caja sobre los límites del mapa de ruido con la silueta de los barrios de máscara */
+.marco-ola { position: absolute; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 
 #buscador {
   /* centrado en la pantalla, pero nunca antes del fin de las herramientas (644px) ni sobre el botón de tema */

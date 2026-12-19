@@ -13,7 +13,7 @@
   <header>
     <h1>Precio del m² en CABA</h1>
     <div>
-      <button id="modo" type="button" role="switch" aria-checked="false" aria-label="Alquiler"><span id="modo-texto">Venta</span><span id="modo-barrido" aria-hidden="true" hidden></span></button>
+      <button id="modo" type="button" role="switch" aria-checked="false" aria-label="Alquiler"><span>Venta</span><span aria-hidden="true" hidden></span></button>
       <button id="ocultar" type="button" aria-controls="tarjeta" aria-expanded="true" aria-label="Ocultar panel" title="Ocultar panel"></button>
     </div>
   </header>
@@ -167,9 +167,7 @@
 </section>
 <details id="escala" open>
   <summary>Escala de precios</summary>
-  <div id="periodo" role="group" aria-label="Momento del día" hidden>
-    <button type="button" data-periodo="dia" aria-pressed="true">Día</button><button type="button" data-periodo="noche" aria-pressed="false">Noche</button>
-  </div>
+  <button id="periodo" type="button" role="switch" aria-checked="false" aria-label="Noche" hidden><span>Día</span><span aria-hidden="true" hidden></span></button>
   <ul id="leyenda" aria-label="Escala en USD por m²"></ul>
 </details>
 

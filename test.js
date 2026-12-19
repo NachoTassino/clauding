@@ -86,6 +86,8 @@ assert(en(5) > en(10) && en(10) > en(16), "la manzana pasa de una calle a la otr
 assert(en(10) > 62.5 && en(10) < 72.5);
 assert(peso[10 * anchoC + 29] < peso[10 * anchoC + 10] && peso[10 * anchoC + 29] < 0.01, "lejos de las calles el peso se apaga");
 assert(calorRuido(new Uint8Array(4), 2, 2, 1).nivel.every((x) => x === 0), "sin medición no hay calor");
+// un 71 (70 estimado) cuenta como 70: la marca no sube el nivel
+assert.strictEqual(calorRuido(new Uint8Array([71]), 1, 1, 0).nivel[0], 72.5);
 assert(alfaRuido(60) === 0 && alfaRuido(85) === alfaRuido(80) && alfaRuido(75) > alfaRuido(70));
 // la capa: violeta sobre las calles, más opaca en la de 70, y transparente lejos de ellas
 const capa = capaCalor(calles, anchoC, altoC, [54, 1, 251]);
