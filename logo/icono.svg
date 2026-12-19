@@ -3,10 +3,10 @@
   <rect width="1024" height="1024" fill="#0a0a0a"/>
   <!-- los recorridos llegan hasta el borde; el resto queda en la zona segura del centro -->
   <path d="M0 640H352L672 320H1024" fill="none" stroke="#f5f5f5" stroke-width="40"/>
-  <path d="M512 1024V0" fill="none" stroke="#c2fe0b" stroke-width="40"/>
-  <circle cx="512" cy="512" r="250" fill="none" stroke="#c2fe0b" stroke-width="22" stroke-dasharray="300 92.7" stroke-dashoffset="-40"/>
+  <path d="M512 1024V0" fill="none" stroke="#c0fc04" stroke-width="40"/>
+  <circle cx="512" cy="512" r="250" fill="none" stroke="#c0fc04" stroke-width="22" stroke-dasharray="300 92.7" stroke-dashoffset="-40"/>
   <circle cx="512" cy="512" r="104" fill="#0a0a0a"/>
-  <circle cx="512" cy="512" r="72" fill="#c2fe0b"/>
-  <rect x="736" y="736" width="40" height="40" fill="#c2fe0b"/>
-  <path d="M248 776h96M248 744h48" stroke="#c2fe0b" stroke-width="12"/>
+  <circle cx="512" cy="512" r="72" fill="#c0fc04"/>
+  <rect x="736" y="736" width="40" height="40" fill="#c0fc04"/>
+  <path d="M248 776h96M248 744h48" stroke="#c0fc04" stroke-width="12"/>
 </svg>

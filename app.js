@@ -389,15 +389,15 @@ function calcular() {
   $("barra-propia").style.transform = `scaleX(${porM2 / tope})`;
   $("barra-prom").style.transform = `scaleX(${promedio / tope})`;
 }
-// Los botones chicos de las ventanas: la misma placa que las herramientas, con su dibujo
-const placa = (dibujo, marco = 'class="trazo-acento"') =>
-  `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M0 0H40L48 8V48H0Z" fill="#0a0a0a"/><path ${marco} d="M3 3H39L45 9V45H3Z" fill="none" stroke-width="2"/>${dibujo}</svg>`;
-const EQUIS = "M13 17L17 13L24 20L31 13L35 17L28 24L35 31L31 35L24 28L17 35L13 31L20 24Z";
-const LAPIZ = '<path d="M29 10L38 19L22 35H13V26Z" fill="#f5f5f5"/><path class="relleno-acento" d="M13 29L19 35H13Z"/><path d="M25 14L34 23" stroke="#0a0a0a" stroke-width="2"/>';
-document.querySelectorAll(".cerrar").forEach((b) => (b.innerHTML = placa(`<path d="${EQUIS}" fill="#f5f5f5"/>`)));
+// Los botones chicos de las ventanas: la misma placa que las herramientas, con un glifo macizo (moodboard/)
+const placa = (glifo, pintura = 'class="relleno-acento"') =>
+  `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M0 0h48v48H0z" fill="#0a0a0a"/><path ${pintura} transform="translate(8 8) scale(.6667)" fill-rule="evenodd" d="${glifo}"/></svg>`;
+const EQUIS = "M2 11L11 2l13 13L37 2l9 9-13 13 13 13-9 9-13-13-13 13-9-9 13-13z";
+const LAPIZ = "M34 2l12 12-7 7-12-12zM23 13l12 12-21 21H2V34z";
+document.querySelectorAll(".cerrar").forEach((b) => (b.innerHTML = placa(EQUIS)));
 // cancelar, en el magenta de las líneas sin elegir; aceptar, en el acento
-$("editar-cancelar").innerHTML = placa(`<path d="${EQUIS}" fill="${ATENUADA.color}"/>`, `stroke="${ATENUADA.color}"`);
-$("editar-aceptar").innerHTML = placa('<path class="relleno-acento" d="M9 25L14 20L21 27L34 14L39 19L21 37Z"/>');
+$("editar-cancelar").innerHTML = placa(EQUIS, `fill="${ATENUADA.color}"`);
+$("editar-aceptar").innerHTML = placa("M2 26l9-9 9 9 17-17 9 9-26 26z");
 
 // Calculadora, ranking, guardados y fuentes comparten lugar: abrir una cierra la que estaba
 const VENTANAS = { "calc-icono": "calculadora", "rank-icono": "ventana-ranking", "guard-icono": "ventana-guardados", "info-icono": "ventana-info" };
@@ -1087,7 +1087,7 @@ $("modo").onclick = () => barrerInterruptor($("modo"), ["Venta", "Alquiler"], ()
   pintarModo();
 });
 function pintarModo() {
-  document.querySelector("h1").textContent = alquiler ? "Alquiler del m² en CABA" : "Precio del m² en CABA";
+  document.querySelector("h1").innerHTML = `${alquiler ? "Alquiler" : "Precio"} del <span class="unidad">m²</span> en CABA`;
   tabs.forEach((b, i) => (b.textContent = alquiler ? AMBIENTES[i] : TIPOS[i]));
   document.querySelector('[role="tablist"]').setAttribute("aria-label", alquiler ? "Cantidad de ambientes" : "Tipo de inmueble");
   $("calc-intro").textContent = alquiler

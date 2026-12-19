@@ -1,10 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true">
-  <!-- la misma placa del logo: negra, esquina cortada y marco lima -->
-  <path d="M0 0H40L48 8V48H0Z" fill="#0a0a0a"/>
-  <path d="M3 3H39L45 9V45H3Z" fill="none" stroke="#c2fe0b" stroke-width="1.5"/>
-  <!-- barrios ordenados: el primero en lima, el resto en blanco -->
-  <rect x="11" y="12" width="26" height="5" fill="#c2fe0b"/>
-  <rect x="11" y="19" width="20" height="5" fill="#f5f5f5"/>
-  <rect x="11" y="26" width="14" height="5" fill="#f5f5f5"/>
-  <rect x="11" y="33" width="8" height="5" fill="#f5f5f5"/>
+  <!-- glifo macizo sobre placa negra, como en moodboard/ -->
+  <path d="M0 0h48v48H0z" fill="#0a0a0a"/>
+  <path fill="#c0fc04" transform="translate(8 8) scale(.6667)" fill-rule="evenodd" d="M24 1l5 5-5 5-5-5zM18 14h12v32H18zM20 26l4-4 4 4v4l-4-4-4 4zM2 24h12v22H2zM34 32h12v14H34z"/>
 </svg>

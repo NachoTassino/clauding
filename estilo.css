@@ -6,13 +6,13 @@
   --linea: #e0e0e0; --regla: #0a0a0a; --marca: #0a0a0a; --sobre-marca: #ffffff;
   /* el lima casi no contrasta con el blanco (1.2:1): en claro el foco, los controles, los bordes de los botones
      y el casco de los recorridos van en negro, y el lima queda como relleno con texto negro */
-  --accion: #c2fe0b; --accion-hover: #a8e000; --sobre-accion: #0a0a0a; --borde-accion: #0a0a0a; --foco: #0a0a0a;
+  --accion: #c0fc04; --accion-hover: #a8e000; --sobre-accion: #0a0a0a; --borde-accion: #0a0a0a; --foco: #0a0a0a;
   --recorrido: var(--accion); --casco-recorrido: #0a0a0a; --sin-color: #9a9a9a; --borde-barrio: #ffffff;
   --q1: #f0f0f0; --q2: #c8c8c8; --q3: #9a9a9a; --q4: #636363; --q5: #2b2b2b;
   /* forma y profundidad */
   --radio: 0; --sombra: none;
   /* tipografía */
-  --letra: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif; --cifras: var(--letra);
+  --letra: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif; --cifras: "Azeret Mono", ui-monospace, Consolas, monospace;
   --t-xs: 12px; --t-s: 13px; --t-m: 14px; --t-l: 16px; --t-xl: 20px; --t-2xl: 28px;
   /* espacio */
   --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 20px; --e6: 24px;
@@ -24,7 +24,7 @@
 [data-tema="oscuro"] {
   --fondo: #0a0a0a; --superficie: #0a0a0a; --hundido: #1a1a1a; --texto: #f5f5f5; --secundario: #a3a3a3;
   --linea: #2e2e2e; --regla: #f5f5f5; --marca: #f5f5f5; --sobre-marca: #0a0a0a;
-  --accion: #c2fe0b; --accion-hover: #d4ff4d; --sobre-accion: #0a0a0a; --borde-accion: #c2fe0b; --foco: #c2fe0b;
+  --accion: #c0fc04; --accion-hover: #d4ff4d; --sobre-accion: #0a0a0a; --borde-accion: #c0fc04; --foco: #c0fc04;
   --casco-recorrido: none;
   --sin-color: #6b6b6b; --borde-barrio: #0a0a0a;
   --q1: #e0e0e0; --q2: #a3a3a3; --q3: #6b6b6b; --q4: #404040; --q5: #262626;
@@ -50,7 +50,7 @@ aside {
   border-radius: var(--radio); box-shadow: var(--sombra);
 }
 header { display: flex; gap: var(--e3); align-items: center; justify-content: space-between; }
-h1 { margin: 0; font-size: var(--t-xl); font-weight: 600; line-height: 1.15; }
+h1 { margin: 0; font-size: var(--t-l); line-height: 1.15; }
 p { margin: var(--e2) 0; }
 a { color: inherit; }
 .secundario { color: var(--secundario); font-size: var(--t-s); }
@@ -65,12 +65,22 @@ button:hover { background: var(--hundido); }
 button[type="submit"] { background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
 button[type="submit"]:hover { background: var(--accion-hover); }
 :focus-visible { outline: 2px solid var(--foco); outline-offset: 2px; }
+/* letras del moodboard, en tres papeles (van después de los controles para ganarles):
+   titular: Archivo ancha en mayúsculas, para títulos y botones de acción;
+   etiqueta: Azeret Mono en mayúsculas, para rótulos, pestañas y cifras;
+   texto: Archivo normal, para lo que se lee (direcciones, listas, notas) */
+h1, h2, #escala summary, #modo, #periodo, button[type="submit"], #dejar {
+  font-family: var(--letra); font-stretch: 125%; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase;
+}
+#punto, label[for], .interruptor, [role="tab"], #editar-borrar { font: 700 var(--t-xs)/1.4 var(--cifras); letter-spacing: 0.06em; text-transform: uppercase; }
+input:not([type="checkbox"], [type="range"]), select { font-family: var(--cifras); }
+.unidad { text-transform: none; }
 header div { display: flex; gap: var(--e2); }
-#modo, #ocultar { white-space: nowrap; font-size: var(--t-s); min-height: 32px; }
+#modo, #ocultar { white-space: nowrap; font-size: var(--t-xs); min-height: 32px; }
 /* interruptores de dos palabras (venta/alquiler, día/noche): una caja con la palabra del estado. Al cambiar,
    una franja inclinada con el estado nuevo la reescribe (barrerInterruptor en app.js); las dos palabras se
    apilan en la misma celda y la franja (segundo span) tiene los colores del estado nuevo */
-#modo, #periodo { display: grid; width: 84px; padding: 0; overflow: hidden; font-weight: 600; }
+#modo, #periodo { display: grid; width: 96px; padding: 0; overflow: hidden; }
 #modo > span, #periodo > span { grid-area: 1 / 1; display: grid; place-items: center; }
 #modo { background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
 #modo:hover { background: var(--accion-hover); }
@@ -79,21 +89,18 @@ header div { display: flex; gap: var(--e2); }
 #ocultar { width: 32px; padding: 0; display: grid; place-items: center; }
 #ocultar, #dejar { background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
 #ocultar:hover, #dejar:hover { background: var(--accion-hover); }
-#ocultar::before { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: translateX(2px) rotate(45deg); }
-/* el botón que vuelve a abrir la tarjeta: un círculo como el del punto, en el borde por donde se fue la tarjeta */
+#ocultar::before { transform: rotate(180deg); }
+/* el botón que vuelve a abrir la tarjeta: un cuadrado, en el borde por donde se fue la tarjeta */
 #mostrar {
   position: absolute; z-index: 1100; left: var(--e4); top: 50%;
   width: 56px; height: 56px; min-height: 0; margin-top: -28px; padding: 0; display: grid; place-items: center;
-  border-radius: 50%; background: var(--accion); color: var(--sobre-accion);
+  background: var(--accion); color: var(--sobre-accion);
   border: 4px solid var(--fondo); box-shadow: 0 0 0 1px var(--texto);
   transition: transform var(--transicion), background-color var(--transicion);
 }
-#mostrar::before {
-  content: ""; width: 12px; height: 12px; border: solid currentColor; border-width: 2.5px 0 0 2.5px;
-  transform: translateX(-3px) rotate(135deg); transition: transform var(--transicion);
-}
+#mostrar::before { width: 12px; height: 20px; transition: transform var(--transicion); }
 #mostrar:hover { background: var(--accion-hover); transform: scale(1.08); }
-#mostrar:hover::before { transform: translateX(0) rotate(135deg); }
+#mostrar:hover::before { transform: translateX(3px); }
 #mostrar:active { transform: scale(0.94); }
 
 /* pestañas: una barra segmentada con reglas, la elegida invertida */
@@ -125,12 +132,12 @@ summary {
   list-style: none; font-size: var(--t-l); font-weight: 600; min-height: 44px;
 }
 summary::-webkit-details-marker { display: none; }
-summary::after {
-  content: ""; width: 7px; height: 7px; margin-right: var(--e1); flex: none;
-  border: solid var(--secundario); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
-  transition: transform var(--transicion-larga);
+summary::after, #ocultar::before, #mostrar::before {
+  content: ""; width: 9px; height: 14px; flex: none; background: currentColor;
+  clip-path: polygon(0 0, 40% 0, 100% 50%, 40% 100%, 0 100%, 60% 50%);
 }
-details[open] > summary::after { transform: rotate(225deg); }
+summary::after { margin-right: var(--e1); transform: rotate(90deg); transition: transform var(--transicion-larga); }
+details[open] > summary::after { transform: rotate(-90deg); }
 /* abrir y cerrar secciones desliza el contenido, donde el navegador sabe animar hasta "auto" */
 @supports (interpolate-size: allow-keywords) {
   :root { interpolate-size: allow-keywords; }
@@ -215,6 +222,7 @@ input[type="range"] { width: 100%; }
 }
 
 .leaflet-container { font: inherit; }
+.leaflet-bar a { font-family: var(--cifras) !important; }
 .leaflet-tooltip, .leaflet-control-attribution, .leaflet-bar a {
   background: var(--superficie) !important; color: var(--texto) !important; border-color: var(--regla) !important;
 }
@@ -277,9 +285,9 @@ input[type="range"] { width: 100%; }
 .icono:active { transform: scale(0.94); }
 .trazo-acento { stroke: var(--accion); transition: stroke var(--transicion); }
 .relleno-acento { fill: var(--accion); transition: fill var(--transicion); }
-/* el colectivo apagado pierde el acento */
-.icono[aria-pressed="false"] .trazo-acento { stroke: #5c5c5c; }
-.icono[aria-pressed="false"] .relleno-acento { fill: #5c5c5c; }
+/* apagado, el glifo pasa a blanco */
+.icono[aria-pressed="false"] .trazo-acento { stroke: #f5f5f5; }
+.icono[aria-pressed="false"] .relleno-acento { fill: #f5f5f5; }
 /* encendido o con su ventana abierta: una regla debajo */
 .icono::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 2px; background: var(--texto);
@@ -292,7 +300,7 @@ input[type="range"] { width: 100%; }
   display: grid; place-items: center; background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion);
 }
 #tema:hover { background: var(--accion-hover); }
-#tema svg { width: 22px; height: 22px; }
+#tema svg { width: 24px; height: 24px; }
 #tema .sol, #tema .luna { transform-box: fill-box; transform-origin: center; transition: transform var(--transicion-larga), opacity var(--transicion-larga); }
 [data-tema="claro"] #tema .sol, [data-tema="oscuro"] #tema .luna { opacity: 0; transform: rotate(-90deg) scale(0.4); }
 /* el zoom de Leaflet baja para dejarle la esquina */
@@ -305,14 +313,14 @@ input[type="range"] { width: 100%; }
   overflow-y: auto; padding: var(--e5); background: var(--fondo); border: 1px solid var(--regla);
   border-radius: var(--radio); box-shadow: var(--sombra);
 }
-h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
+h2 { margin: 0; font-size: var(--t-m); }
 /* los botones chicos de las ventanas (cerrar, editar, aceptar, cancelar) */
 .icono.chico { width: 32px; height: 32px; flex: none; }
 /* guardados: el margen va en cada vista, así al deslizarse llegan hasta el borde de la ventana */
 #ventana-guardados { padding: 0; }
 .vistas { display: grid; grid-template-columns: minmax(0, 1fr); overflow: clip; }
 .vistas > div { grid-area: 1 / 1; align-self: start; padding: var(--e5); }
-#vista-editar label { display: block; margin-bottom: var(--e1); font-size: var(--t-s); color: var(--secundario); }
+#vista-editar label { display: block; margin-bottom: var(--e1); color: var(--secundario); }
 #vista-editar form { margin-top: var(--e4); }
 #editar-campo-nombre { width: 100%; }
 #vista-editar .busqueda input { min-height: 36px; font-size: var(--t-m); }
@@ -362,6 +370,7 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
   /* el ícono de la calculadora a la izquierda, con el alto del buscador (40px + su borde) */
   #buscador { left: calc(2 * var(--e2) + 42px); right: calc(2 * var(--e2) + 42px); width: auto; transform: none; top: var(--e2); }
   .busqueda input, .busqueda button { min-height: 40px; }
+  .busqueda button { padding: var(--e1) var(--e3); }
   #herramientas { top: var(--e2); left: var(--e2); flex-direction: column; }
   .icono, #tema { width: 42px; height: 42px; }
   #tema { top: var(--e2); right: var(--e2); }
@@ -372,10 +381,13 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
   .leaflet-bottom { bottom: 42dvh; transition: transform var(--transicion-larga); }
   /* sin la hoja, la escala y la atribución bajan al borde, debajo del círculo */
   :root:has(#tarjeta[hidden]) .leaflet-bottom { transform: translateY(42dvh); }
-  #ocultar::before { transform: translateY(-2px) rotate(-45deg); }
+  #ocultar::before { transform: rotate(90deg); }
   /* abajo al centro, por encima de la escala y la atribución */
   #mostrar { left: 50%; top: auto; bottom: calc(60px + env(safe-area-inset-bottom)); margin: 0 0 0 -28px; }
-  #mostrar::before { transform: translateY(3px) rotate(45deg); }
-  #mostrar:hover::before { transform: translateY(0) rotate(45deg); }
+  #mostrar::before { transform: rotate(-90deg); }
+  #mostrar:hover::before { transform: translateY(-3px) rotate(-90deg); }
   .leaflet-control-attribution { font-size: 10px; }
+  /* la escala angosta, para no quedar debajo del botón que reabre la tarjeta */
+  #escala summary { font-size: 11px; font-stretch: 100%; }
+  #leyenda li { font-size: 11px; }
 }
