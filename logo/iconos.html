@@ -18,7 +18,7 @@
 <div class="fila" id="claro-alquiler"></div>
 <div class="fila oscuro" id="oscuro-alquiler"></div>
 <script>
-  const iconos = [["calculadora", "Calculadora"], ["guardados", "Lugares guardados"], ["transporte", "Transporte público"], ["ranking", "Ranking de barrios"], ["ruido", "Mapa de ruido"]];
+  const iconos = [["calculadora", "Calculadora"], ["guardados", "Lugares guardados"], ["transporte", "Transporte público"], ["ranking", "Ranking de barrios"], ["ruido", "Mapa de ruido"], ["info", "Fuentes y notas"]];
   for (const fila of ["claro", "oscuro", "claro-alquiler", "oscuro-alquiler"]) {
     const sufijo = fila.endsWith("alquiler") ? "-alquiler" : "";
     document.getElementById(fila).innerHTML = iconos.map(([a, t]) => [a + sufijo, t]).map(([f, t]) =>

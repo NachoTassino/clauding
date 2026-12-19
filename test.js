@@ -1,6 +1,6 @@
 // node test.js
 const assert = require("assert");
-const { distancia, cercanos, estacionesCerca, ruidoCerca, calorRuido, alfaRuido, capaCalor, simplificar, barrioDe, mitades, recortar } = require("./geo.js");
+const { distancia, cercanos, estacionesCerca, compartidas, ruidoCerca, calorRuido, alfaRuido, capaCalor, simplificar, barrioDe, mitades, recortar } = require("./geo.js");
 const SUBTE = require("./subte.js");
 const TRENES = require("./trenes.js");
 const RUIDO = require("./ruido.js");
@@ -47,6 +47,16 @@ assert.strictEqual(cercanos([{ s: { IDA: ida } }], p, 400).length, 0);
 const cerca = estacionesCerca([["Lejos", "A", p[0], p[1] + 0.005], ["Cerca", "B", p[0], p[1] + 0.001], ["Medio", "C", p[0] + 0.002, p[1]]], p, 400);
 assert.deepStrictEqual(cerca.map((e) => e[0]), ["Cerca", "Medio"]);
 assert(Math.abs(cerca[0][2] - 111) < 1);
+// en común: dos puntos a ~900 m; solo vale el ramal (o la línea) que llega a los dos
+const q = [p[0] + 0.01, p[1]];
+const larga = [[[-58.41, -34.599], [-58.38, -34.599]]], corta = [[[-58.401, -34.599], [-58.399, -34.599]]];
+const comun = compartidas(
+  [{ l: "1", s: { IDA: larga, VUELTA: larga } }, { l: "2", s: { IDA: corta, VUELTA: corta } }],
+  [["a", "D", p[0], p[1]], ["b", "D", q[0], q[1]], ["c", "H", p[0], p[1]]],
+  [["d", "Mitre", q[0], q[1]]], [p, q], 400);
+assert.deepStrictEqual(comun.recorridos.map((r) => r.l), ["1"]);
+assert.deepStrictEqual(comun.subte, ["D"]);
+assert.deepStrictEqual(comun.trenes, []);
 // subte.js: seis líneas con color y tramos; cada estación es de una línea conocida
 assert.deepStrictEqual(Object.keys(SUBTE.lineas), ["A", "B", "C", "D", "E", "H"]);
 for (const { color, tramos } of Object.values(SUBTE.lineas)) assert(/^#[0-9a-f]{6}$/.test(color) && tramos.length);

@@ -40,7 +40,6 @@
         </form>
       </div>
     </div>
-    <p id="nota" class="secundario"></p>
 
     <!-- se ve solo con el botón del colectivo encendido -->
     <div id="colectivos" hidden>
@@ -51,12 +50,12 @@
       <input type="range" id="rango" min="100" max="1500" step="50" value="400">
       <label class="interruptor">Mostrar combinaciones de subte <button type="button" id="combinaciones" role="switch" aria-checked="false"></button></label>
       <p id="resumen" role="status"></p>
+      <button id="dejar" type="button" hidden>Dejar de comparar</button>
       <ul id="lineas"></ul>
       <p id="subte-resumen" role="status"></p>
       <ul id="estaciones"></ul>
     </div>
 
-    <p class="secundario">Precios: medianas de avisos publicados, <a href="https://mudafy.com.ar/d/valor-metro-cuadrado-en-caba-por-barrio">Mudafy</a>, diciembre 2026. Alquileres: promedios de avisos de departamentos usados, <a href="https://www.estadisticaciudad.gob.ar/eyc/publicaciones/dinamica-del-mercado-de-alquiler-de-departamentos-ciudad-de-buenos-aires-3er-trimestre-de-2026/">Instituto de Estadística y Censos de la Ciudad</a> sobre datos de Argenprop, 3er. trimestre de 2026. Recorridos y barrios: archivos GeoJSON provistos. Subte: red, estaciones y colores de líneas, <a href="https://data.buenosaires.gob.ar/dataset/subte-estaciones">Subterráneos de Buenos Aires</a> (CC BY 2.5 AR). Trenes: <a href="https://data.buenosaires.gob.ar/dataset/estaciones-ferrocarril">estaciones y red de la Ciudad</a> (CC BY 2.5 AR) y vías de la Urquiza y la Belgrano Norte del Instituto Geográfico Nacional. Ruido: <a href="https://data.buenosaires.gob.ar/dataset/mapa-ruido">Mapa de Ruido 2025</a>, Agencia de Protección Ambiental (CC BY 2.5 AR). Direcciones y colores de líneas: OpenStreetMap.</p>
   </div>
 </aside>
 <button id="mostrar" type="button" aria-controls="tarjeta" aria-expanded="false" aria-label="Mostrar panel" title="Mostrar panel" hidden></button>
@@ -111,6 +110,14 @@
     <path class="trazo-acento" d="M5 28.6L5.8 28.2L6.6 28L7.4 27.8L8.2 27.6L9 27.5L9.8 27.5L10.5 27.5L11.3 27.5L12.1 27.6L12.9 27.6L13.7 27.8L14.5 27.9L15.3 28.1L16.1 28.3L16.9 28.6L17.7 28.9L18.5 29.3L19.3 29.7L20 30.2L20.8 30.7L21.6 31.2L22.4 31.8L23.2 32.4L24 33L24.8 33.6L25.6 34.1L26.4 34.5L27.2 34.9L28 35.1L28.8 35.3L29.5 35.3L30.3 35.2L31.1 35L31.9 34.6L32.7 34.2L33.5 33.6L34.3 33L35.1 32.4L35.9 31.7L36.7 31.1L37.5 30.5L38.3 30L39 29.6L39.8 29.3L40.6 29.1L41.4 29.1L42.2 29.3L43 29.6" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
   </svg>
 </button>
+<button id="info-icono" class="icono" type="button" aria-expanded="false" aria-controls="ventana-info" aria-label="Fuentes y notas" title="Fuentes y notas">
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <path d="M0 0H40L48 8V48H0Z" fill="#0a0a0a"/>
+    <path class="trazo-acento" d="M3 3H39L45 9V45H3Z" fill="none" stroke-width="1.5"/>
+    <rect class="relleno-acento" x="20" y="9" width="8" height="7"/>
+    <path d="M17 20H28V34H32V39H16V34H20V25H17Z" fill="#f5f5f5"/>
+  </svg>
+</button>
 </div>
 <button id="tema" type="button" aria-label="Modo oscuro" title="Modo oscuro">
   <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
@@ -120,7 +127,7 @@
 </button>
 <main id="mapa" aria-label="Mapa de CABA"></main>
 <form id="buscador" role="search">
-  <div>
+  <div class="busqueda">
     <input id="consulta" type="search" aria-label="Buscar una dirección en CABA" placeholder="Buscar dirección en CABA" maxlength="120" autocomplete="off" required>
     <button type="submit">Buscar</button>
   </div>
@@ -130,23 +137,67 @@
 <section id="ventana-ranking" class="ventana" aria-labelledby="rank-titulo" hidden>
   <header>
     <h2 id="rank-titulo">Ranking de barrios</h2>
-    <button type="button" class="cerrar">Cerrar</button>
+    <button type="button" class="cerrar icono chico" aria-label="Cerrar" title="Cerrar"></button>
   </header>
   <p id="rank-nota" class="secundario"></p>
   <ol id="ranking"></ol>
 </section>
 <section id="ventana-guardados" class="ventana" aria-labelledby="guard-titulo" hidden>
+  <!-- dos vistas en el mismo lugar: la lista y la edición de un lugar; una empuja a la otra (deslizar en app.js) -->
+  <div class="vistas">
+    <div id="vista-lista">
+      <header>
+        <h2 id="guard-titulo">Lugares guardados</h2>
+        <button type="button" class="cerrar icono chico" aria-label="Cerrar" title="Cerrar"></button>
+      </header>
+      <p id="aviso" class="secundario" role="status"></p>
+      <p id="comun" class="secundario" role="status"></p>
+      <ul id="guardados"></ul>
+    </div>
+    <div id="vista-editar" hidden>
+      <header>
+        <h2>Editar lugar</h2>
+        <div>
+          <button id="editar-cancelar" type="button" class="icono chico" aria-label="Cancelar la edición" title="Cancelar"></button>
+          <button id="editar-aceptar" type="button" class="icono chico" aria-label="Guardar los cambios" title="Guardar"></button>
+        </div>
+      </header>
+      <form id="editar-nombre">
+        <label for="editar-campo-nombre">Nombre</label>
+        <input id="editar-campo-nombre" maxlength="60" autocomplete="off">
+      </form>
+      <form id="editar-direccion" role="search">
+        <label for="editar-campo-direccion">Dirección</label>
+        <div class="busqueda">
+          <input id="editar-campo-direccion" type="search" placeholder="Buscar dirección en CABA" maxlength="120" autocomplete="off">
+          <button type="submit">Buscar</button>
+        </div>
+        <p id="editar-aviso-pendiente" role="alert" hidden>Elegí una dirección de la lista para guardarla</p>
+        <p id="editar-estado" class="secundario" role="status"></p>
+        <ul id="editar-resultados"></ul>
+      </form>
+      <button id="editar-borrar" type="button">Borrar lugar</button>
+    </div>
+  </div>
+</section>
+<section id="ventana-info" class="ventana" aria-labelledby="info-titulo" hidden>
   <header>
-    <h2 id="guard-titulo">Lugares guardados</h2>
-    <button type="button" class="cerrar">Cerrar</button>
+    <h2 id="info-titulo">Fuentes y notas</h2>
+    <button type="button" class="cerrar icono chico" aria-label="Cerrar" title="Cerrar"></button>
   </header>
-  <p id="aviso" class="secundario" role="status"></p>
-  <ul id="guardados"></ul>
+  <p id="nota"></p>
+  <p class="secundario">Precios: medianas de avisos publicados, <a href="https://mudafy.com.ar/d/valor-metro-cuadrado-en-caba-por-barrio">Mudafy</a>, diciembre 2026.</p>
+  <p class="secundario">Alquileres: promedios de avisos de departamentos usados, <a href="https://www.estadisticaciudad.gob.ar/eyc/publicaciones/dinamica-del-mercado-de-alquiler-de-departamentos-ciudad-de-buenos-aires-3er-trimestre-de-2026/">Instituto de Estadística y Censos de la Ciudad</a> sobre datos de Argenprop, 3er. trimestre de 2026.</p>
+  <p class="secundario">Recorridos y barrios: archivos GeoJSON provistos.</p>
+  <p class="secundario">Subte: red, estaciones y colores de líneas, <a href="https://data.buenosaires.gob.ar/dataset/subte-estaciones">Subterráneos de Buenos Aires</a> (CC BY 2.5 AR).</p>
+  <p class="secundario">Trenes: <a href="https://data.buenosaires.gob.ar/dataset/estaciones-ferrocarril">estaciones y red de la Ciudad</a> (CC BY 2.5 AR) y vías de la Urquiza y la Belgrano Norte del Instituto Geográfico Nacional.</p>
+  <p class="secundario">Ruido: <a href="https://data.buenosaires.gob.ar/dataset/mapa-ruido">Mapa de Ruido 2025</a>, Agencia de Protección Ambiental (CC BY 2.5 AR).</p>
+  <p class="secundario">Direcciones y colores de líneas: OpenStreetMap.</p>
 </section>
 <section id="calculadora" class="ventana" aria-labelledby="calc-titulo" hidden>
   <header>
     <h2 id="calc-titulo">Calculadora de valor</h2>
-    <button type="button" class="cerrar">Cerrar</button>
+    <button type="button" class="cerrar icono chico" aria-label="Cerrar" title="Cerrar"></button>
   </header>
   <p id="calc-intro" class="secundario">Compara el USD por m² de una propiedad con el promedio del barrio, para el tipo de la pestaña elegida</p>
   <form id="calc">

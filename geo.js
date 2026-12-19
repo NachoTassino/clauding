@@ -33,6 +33,20 @@ function estacionesCerca(estaciones, punto, metros) {
     .filter((e) => e[2] <= metros).sort((a, b) => a[2] - b[2]);
 }
 
+// Lo que llega a todos los puntos [lon, lat]: en colectivo tiene que ser el mismo ramal el que pase cerca de
+// cada uno; en subte y tren, una estación de la misma línea
+// shortcut: los ramales del Mitre y del Roca no se distinguen; si importa, las estaciones necesitan el ramal
+function compartidas(recorridos, subte, trenes, puntos, metros) {
+  const enTodos = (estaciones) => puntos
+    .map((p) => new Set(estacionesCerca(estaciones, p, metros).map((e) => e[1])))
+    .reduce((a, b) => new Set([...a].filter((l) => b.has(l))));
+  return {
+    subte: [...enTodos(subte)].sort(),
+    trenes: [...enTodos(trenes)].sort((a, b) => a.localeCompare(b, "es")),
+    recorridos: puntos.reduce((quedan, p) => cercanos(quedan, p, metros), recorridos),
+  };
+}
+
 // Mapa de calor del ruido: la medición solo cubre calles, así que cada píxel toma el promedio de los dBA medidos
 // a su alrededor, ponderado por cercanía (convolución normalizada con tres desenfoques de caja de radio `radio`,
 // casi gaussiano). Devuelve el nivel suavizado en dBA (centro de franja) y el peso, la fracción de píxeles medidos
@@ -142,4 +156,4 @@ function recortar(mitad, alcance) {
   return [...mitad.slice(0, fuera).map((v) => v.p), a.p.map((c, i) => c + (b.p[i] - c) * f)];
 }
 
-if (typeof module !== "undefined") module.exports = { distancia, cercanos, estacionesCerca, ruidoCerca, calorRuido, alfaRuido, capaCalor, simplificar, barrioDe, mitades, recortar };
+if (typeof module !== "undefined") module.exports = { distancia, cercanos, estacionesCerca, compartidas, ruidoCerca, calorRuido, alfaRuido, capaCalor, simplificar, barrioDe, mitades, recortar };

@@ -77,9 +77,8 @@ header div { display: flex; gap: var(--e2); }
 #modo > span + span { background: var(--accion); color: var(--sobre-accion); }
 /* un chevrón que apunta hacia donde se va la tarjeta: a la izquierda, o abajo en el celular */
 #ocultar { width: 32px; padding: 0; display: grid; place-items: center; }
-/* los botones que cierran algo van en lima */
-#ocultar, .cerrar { background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
-#ocultar:hover, .cerrar:hover { background: var(--accion-hover); }
+#ocultar, #dejar { background: var(--accion); border-color: var(--borde-accion); color: var(--sobre-accion); }
+#ocultar:hover, #dejar:hover { background: var(--accion-hover); }
 #ocultar::before { content: ""; width: 8px; height: 8px; border: solid currentColor; border-width: 0 0 1.5px 1.5px; transform: translateX(2px) rotate(45deg); }
 /* el botón que vuelve a abrir la tarjeta: un círculo como el del punto, en el borde por donde se fue la tarjeta */
 #mostrar {
@@ -117,7 +116,7 @@ header div { display: flex; gap: var(--e2); }
 #valor span { font-size: var(--t-s); }
 #guardar { margin-top: var(--e3); font-size: var(--t-s); }
 #guardar input { background: var(--sobre-marca); border-color: var(--sobre-marca); color: var(--marca); }
-#nota { margin: var(--e2) 0 var(--e3); }
+#nota { margin: var(--e3) 0; }
 
 details { border-top: 1px solid var(--regla); }
 details[open] { padding-bottom: var(--e3); }
@@ -159,9 +158,22 @@ input { accent-color: var(--foco); } /* el mismo tono visible que el foco en cad
 input[type="range"] { width: 100%; }
 .rango { display: flex; align-items: center; justify-content: space-between; gap: var(--e2); }
 #rango-num { width: 88px; min-height: 32px; text-align: right; font-family: var(--cifras); font-weight: 600; }
-#guardar div, #guardados li { display: flex; gap: var(--e2); margin-top: var(--e1); }
-#guardar input, #guardados button:first-child { flex: 1; min-width: 0; }
-#guardados button:first-child { text-align: left; }
+#guardar div { display: flex; gap: var(--e2); margin-top: var(--e1); }
+#guardar input { flex: 1; min-width: 0; }
+/* guardados: una fila por lugar entre reglas finas, como el ranking; el nombre es el botón, sin caja */
+#guardados li { display: flex; align-items: center; gap: var(--e2); min-height: 48px; border-top: 1px solid var(--linea); }
+#guardados li > button:first-of-type { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; padding: var(--e1); overflow-wrap: anywhere; }
+#guardados li > button:first-of-type:hover { background: var(--hundido); }
+/* marcar para comparar: un cuadrado, en el acento del modo cuando está marcado */
+.marca-comparar { display: grid; place-items: center; width: 24px; flex: none; cursor: pointer; }
+.marca-comparar input {
+  appearance: none; width: 18px; height: 18px; margin: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--superficie); border: 1px solid var(--regla);
+}
+.marca-comparar input:checked { background: var(--accion); border-color: var(--borde-accion); }
+.marca-comparar input:checked::before { content: ""; width: 5px; height: 10px; border: solid var(--sobre-accion); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+#comun { margin: var(--e2) 0 var(--e3); }
+#dejar { margin: 0 0 var(--e3); }
 
 #lineas { display: flex; flex-wrap: wrap; gap: var(--e2); }
 /* chapita de parada con el color propio de la línea */
@@ -181,7 +193,6 @@ input[type="range"] { width: 100%; }
 
 #leyenda li, #ranking li, #estaciones li { display: flex; align-items: center; gap: var(--e2); }
 #leyenda li { font: 500 var(--t-xs) var(--cifras); }
-#leyenda .nota-leyenda { margin-top: var(--e1); font-family: inherit; font-weight: 400; color: var(--secundario); }
 .muestra { width: 12px; height: 12px; border-radius: var(--radio); flex: none; border: 1px solid var(--linea); }
 #ranking li, #estaciones li { min-height: 32px; border-top: 1px solid var(--linea); }
 #ranking b, #estaciones b { margin-left: auto; font: 500 var(--t-s) var(--cifras); }
@@ -240,24 +251,24 @@ input[type="range"] { width: 100%; }
 .marco-ola { position: absolute; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 
 #buscador {
-  /* centrado en la pantalla, pero nunca antes del fin de las herramientas (644px) ni sobre el botón de tema */
-  position: absolute; z-index: 1100; top: var(--e4); left: max(660px, 50% - 280px); width: min(560px, 100% - 740px);
+  /* centrado en la pantalla, pero nunca antes del fin de las herramientas (700px) ni sobre el botón de tema */
+  position: absolute; z-index: 1100; top: var(--e4); left: max(716px, 50% - 280px); width: min(560px, 100% - 796px);
 }
-#buscador div { display: flex; background: var(--superficie); border: 1px solid var(--regla); border-radius: var(--radio); box-shadow: var(--sombra); }
-#buscador input { flex: 1; min-width: 0; min-height: 44px; font-size: var(--t-l); border-color: transparent; }
-#buscador button { min-height: 44px; padding: var(--e1) var(--e5); }
+.busqueda { display: flex; background: var(--superficie); border: 1px solid var(--regla); border-radius: var(--radio); box-shadow: var(--sombra); }
+.busqueda input { flex: 1; min-width: 0; min-height: 44px; font-size: var(--t-l); border-color: transparent; }
+.busqueda button { min-height: 44px; padding: var(--e1) var(--e5); }
 #estado:not(:empty), #resultados:not(:empty) {
   margin: -1px 0 0; padding: var(--e1) var(--e2); background: var(--superficie); border: 1px solid var(--regla); border-radius: var(--radio); box-shadow: var(--sombra);
 }
-#resultados li, #estado:not(:empty) { animation: entrar var(--transicion-larga) backwards; }
-#resultados li:nth-child(2) { animation-delay: 40ms; }
-#resultados li:nth-child(3) { animation-delay: 80ms; }
-#resultados li:nth-child(4) { animation-delay: 120ms; }
-#resultados li:nth-child(5) { animation-delay: 160ms; }
-#resultados button { width: 100%; text-align: left; background: transparent; border: 0; }
-#resultados button:hover { background: var(--hundido); }
+#resultados li, #editar-resultados li, #estado:not(:empty) { animation: entrar var(--transicion-larga) backwards; }
+#resultados li:nth-child(2), #editar-resultados li:nth-child(2) { animation-delay: 40ms; }
+#resultados li:nth-child(3), #editar-resultados li:nth-child(3) { animation-delay: 80ms; }
+#resultados li:nth-child(4), #editar-resultados li:nth-child(4) { animation-delay: 120ms; }
+#resultados li:nth-child(5), #editar-resultados li:nth-child(5) { animation-delay: 160ms; }
+#resultados button, #editar-resultados button { width: 100%; text-align: left; background: transparent; border: 0; }
+#resultados button:hover, #editar-resultados button:hover { background: var(--hundido); }
 
-/* herramientas: calculadora, colectivos, ranking y guardados, en fila al lado de la tarjeta;
+/* herramientas: calculadora, colectivos, ranking, guardados, ruido y fuentes, en fila al lado de la tarjeta;
    en columna a la izquierda del buscador en el celular */
 #herramientas { position: absolute; z-index: 1100; top: var(--e4); left: calc(2 * var(--e4) + 340px); display: flex; gap: var(--e2); }
 .icono { position: relative; width: 48px; height: 48px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; }
@@ -295,7 +306,24 @@ input[type="range"] { width: 100%; }
   border-radius: var(--radio); box-shadow: var(--sombra);
 }
 h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
-.cerrar { font-size: var(--t-s); min-height: 32px; }
+/* los botones chicos de las ventanas (cerrar, editar, aceptar, cancelar) */
+.icono.chico { width: 32px; height: 32px; flex: none; }
+/* guardados: el margen va en cada vista, así al deslizarse llegan hasta el borde de la ventana */
+#ventana-guardados { padding: 0; }
+.vistas { display: grid; grid-template-columns: minmax(0, 1fr); overflow: clip; }
+.vistas > div { grid-area: 1 / 1; align-self: start; padding: var(--e5); }
+#vista-editar label { display: block; margin-bottom: var(--e1); font-size: var(--t-s); color: var(--secundario); }
+#vista-editar form { margin-top: var(--e4); }
+#editar-campo-nombre { width: 100%; }
+#vista-editar .busqueda input { min-height: 36px; font-size: var(--t-m); }
+#vista-editar .busqueda button { min-height: 36px; padding: var(--e1) var(--e3); background: transparent; border: 0; border-left: 1px solid var(--regla); color: inherit; }
+#vista-editar .busqueda button:hover { background: var(--hundido); }
+#editar-estado:empty { display: none; }
+#editar-aviso-pendiente { font-size: var(--t-s); font-weight: 600; }
+#editar-resultados li { border-bottom: 1px solid var(--linea); }
+#editar-resultados button { font-size: var(--t-s); font-weight: 400; padding: var(--e2) var(--e1); }
+#editar-borrar { margin-top: var(--e5); padding: 0; min-height: 32px; border: 0; background: none; font-size: var(--t-s); color: var(--secundario); text-decoration: underline; text-underline-offset: 3px; }
+#editar-borrar:hover { background: none; color: var(--texto); }
 #rank-nota { margin: var(--e1) 0 var(--e2); }
 #calc { display: grid; gap: var(--e1); }
 #calc label:not(:first-child) { margin-top: var(--e2); }
@@ -314,7 +342,7 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
 
 /* pantallas medianas: sin lugar para la fila, las herramientas bajan en columna junto a la tarjeta
    y el buscador se centra entre ellas (hasta 432px) y el botón de tema (72px desde la derecha) */
-@media (max-width: 1040px) {
+@media (max-width: 1096px) {
   #herramientas { flex-direction: column; }
   #buscador { left: calc(432px + (100% - 504px) / 2); width: min(560px, 100% - 520px); transform: translateX(-50%); }
   .ventana { left: 436px; }
@@ -333,11 +361,13 @@ h2 { margin: 0; font-size: var(--t-l); font-weight: 600; }
   input:not([type="checkbox"], [type="range"]), select { font-size: 16px; }
   /* el ícono de la calculadora a la izquierda, con el alto del buscador (40px + su borde) */
   #buscador { left: calc(2 * var(--e2) + 42px); right: calc(2 * var(--e2) + 42px); width: auto; transform: none; top: var(--e2); }
-  #buscador input, #buscador button { min-height: 40px; }
+  .busqueda input, .busqueda button { min-height: 40px; }
   #herramientas { top: var(--e2); left: var(--e2); flex-direction: column; }
   .icono, #tema { width: 42px; height: 42px; }
   #tema { top: var(--e2); right: var(--e2); }
   .ventana { top: 58px; left: calc(2 * var(--e2) + 42px); right: var(--e2); width: auto; padding: var(--e3); max-height: calc(58dvh - 66px); }
+  #ventana-guardados { padding: 0; }
+  #vista-editar .busqueda input { font-size: 16px; }
   .leaflet-control-zoom { display: none; }
   .leaflet-bottom { bottom: 42dvh; transition: transform var(--transicion-larga); }
   /* sin la hoja, la escala y la atribución bajan al borde, debajo del círculo */

@@ -32,6 +32,7 @@ let resaltar = false; // el botón del colectivo: recorridos y rango a la vista
 let punto = HOSPITAL;
 let elegida = null; // línea destacada
 let guardados = [];
+const comparados = new Set(); // guardados marcados: con dos o más, el transporte muestra lo que tienen en común
 let vistos = new Set(); // recorridos ya dibujados: solo los nuevos crecen desde el punto
 let lineasVistas = new Set(); // ídem para las chapitas
 let pararRutas = () => {}, pararCirculo = () => {}, pararBarrios = () => {}, pararPrecio = () => {};
@@ -67,6 +68,7 @@ mapa.fitBounds(barrios.getBounds(), {
 }); // antes del círculo: su radio necesita una vista
 new ResizeObserver(() => mapa.invalidateSize()).observe($("mapa"));
 const rutas = L.layerGroup().addTo(mapa);
+const zonas = L.layerGroup().addTo(mapa); // los puntos que se comparan, cada uno con su rango
 // Subte: en su propio panel, encima de los colectivos y debajo del punto. Se ve con el botón de transporte
 mapa.createPane("subte").style.zIndex = 450;
 const lienzoSubte = L.canvas({ pane: "subte" });
@@ -150,11 +152,11 @@ const valoresRuido = {}; // "dia" | "noche" -> Uint8Array, un dBA por píxel
 const capasRuido = {}; // "dia" | "noche" -> L.imageOverlay, cuando el worker la termina
 const COLOR_RUIDO = "#3601fb";
 const FRANJAS_RUIDO = [[55, "Menos de 60 dBA"], [60, "60 a 65 dBA"], [65, "65 a 70 dBA"], [70, "70 a 75 dBA"], [75, "75 a 80 dBA"], [80, "80 dBA o más"]];
-// v es un píxel de ruido-*.png: el piso de la franja, + 1 si es un valor de día estimado desde la noche
+// v es un píxel de ruido-*.png: el piso de la franja (el resto de dividir por 5 no es parte del nivel)
 const textoRuido = (v) => {
   if (!v) return "sin medición";
-  const dba = v - (v % 5), estimado = v % 5 === 1 ? " (estimado)" : "";
-  return (dba >= 80 ? "80 dBA o más" : `${dba} a ${dba + 5} dBA`) + estimado;
+  const dba = v - (v % 5);
+  return dba >= 80 ? "80 dBA o más" : `${dba} a ${dba + 5} dBA`;
 };
 const trabajadorRuido = new Worker("ruido-worker.js");
 trabajadorRuido.onmessage = ({ data: { p, valores, png, error } }) => {
@@ -318,8 +320,6 @@ function pintarPrecios() {
     // la muestra con la misma opacidad que en el mapa
     $("leyenda").innerHTML = FRANJAS_RUIDO.map(([desde, t]) =>
       `<li><span class="muestra" style="background:color-mix(in srgb, ${COLOR_RUIDO} ${Math.round(alfaRuido(desde + 2.5) * 100)}%, transparent)"></span>${t}</li>`).join("");
-    // de día, la Comuna 1 no tiene medición y se estima desde la noche (preparar-ruido.js)
-    if (periodo === "dia") $("leyenda").innerHTML += '<li class="nota-leyenda">Comuna 1: estimado desde la noche</li>';
     $("leyenda").setAttribute("aria-label", `Ruido de ${periodo === "dia" ? "día" : "noche"} en dBA`);
   } else {
     $("leyenda").innerHTML = [0, 1, 2, 3, 4].map((i) =>
@@ -389,22 +389,46 @@ function calcular() {
   $("barra-propia").style.transform = `scaleX(${porM2 / tope})`;
   $("barra-prom").style.transform = `scaleX(${promedio / tope})`;
 }
-// Calculadora, ranking y guardados comparten lugar: abrir una cierra la que estaba
-const VENTANAS = { "calc-icono": "calculadora", "rank-icono": "ventana-ranking", "guard-icono": "ventana-guardados" };
+// Los botones chicos de las ventanas: la misma placa que las herramientas, con su dibujo
+const placa = (dibujo, marco = 'class="trazo-acento"') =>
+  `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M0 0H40L48 8V48H0Z" fill="#0a0a0a"/><path ${marco} d="M3 3H39L45 9V45H3Z" fill="none" stroke-width="2"/>${dibujo}</svg>`;
+const EQUIS = "M13 17L17 13L24 20L31 13L35 17L28 24L35 31L31 35L24 28L17 35L13 31L20 24Z";
+const LAPIZ = '<path d="M29 10L38 19L22 35H13V26Z" fill="#f5f5f5"/><path class="relleno-acento" d="M13 29L19 35H13Z"/><path d="M25 14L34 23" stroke="#0a0a0a" stroke-width="2"/>';
+document.querySelectorAll(".cerrar").forEach((b) => (b.innerHTML = placa(`<path d="${EQUIS}" fill="#f5f5f5"/>`)));
+// cancelar, en el magenta de las líneas sin elegir; aceptar, en el acento
+$("editar-cancelar").innerHTML = placa(`<path d="${EQUIS}" fill="${ATENUADA.color}"/>`, `stroke="${ATENUADA.color}"`);
+$("editar-aceptar").innerHTML = placa('<path class="relleno-acento" d="M9 25L14 20L21 27L34 14L39 19L21 37Z"/>');
+
+// Calculadora, ranking, guardados y fuentes comparten lugar: abrir una cierra la que estaba
+const VENTANAS = { "calc-icono": "calculadora", "rank-icono": "ventana-ranking", "guard-icono": "ventana-guardados", "info-icono": "ventana-info" };
 let abierta = null; // el botón cuya ventana está a la vista
 function ventana(boton, enfocar = true) {
   const previa = abierta;
   if (previa) {
-    $(VENTANAS[previa]).hidden = true;
+    cerrarVentana(previa);
     $(previa).setAttribute("aria-expanded", false);
   }
   abierta = boton === previa ? null : boton;
   if (!abierta) return enfocar && $(previa).focus();
   const v = $(VENTANAS[abierta]);
+  v.getAnimations().forEach((a) => a.cancel()); // si se estaba yendo
+  v.inert = false;
   v.hidden = false;
   $(abierta).setAttribute("aria-expanded", true);
   moverEl(v, [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }]);
-  (abierta === "calc-icono" ? $("calc-valor") : v.querySelector(".cerrar")).focus();
+  (abierta === "calc-icono" ? $("calc-valor") : v.querySelector(".cerrar")).focus({ preventScroll: true });
+}
+// Se va por donde entró; al terminar, guardados vuelve a la lista
+function cerrarVentana(boton) {
+  const v = $(VENTANAS[boton]);
+  const fin = () => {
+    v.hidden = true;
+    v.getAnimations().forEach((a) => a.cancel());
+    if (boton === "guard-icono") terminarEdicion(false);
+  };
+  v.inert = true;
+  const salida = moverEl(v, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-8px)" }], { duration: 180, fill: "forwards" });
+  salida ? salida.finished.then(fin, () => {}) : fin(); // cancelada: se volvió a abrir
 }
 for (const [boton, id] of Object.entries(VENTANAS)) {
   $(boton).onclick = () => ventana(boton);
@@ -431,13 +455,43 @@ for (const campo of [$("calc-valor"), $("calc-m2")]) {
 $("calc").oninput = calcular;
 $("calc").onsubmit = (e) => e.preventDefault();
 
+// Con dos o más puntos marcados: las líneas que llegan a todos, escritas en la ventana de guardados. null si no
+function pintarComun(metros) {
+  const juntos = comparados.size >= 2;
+  const comun = juntos ? compartidas(DATOS.recorridos, SUBTE.estaciones, TRENES.estaciones, [...comparados].map((g) => [g.lon, g.lat]), metros) : null;
+  if (!juntos) {
+    $("comun").textContent = !guardados.length ? "" : guardados.length < 2 ? "Con dos puntos guardados o más podés ver qué líneas comparten"
+      : "Marcá dos o más para ver las líneas que comparten";
+    return null;
+  }
+  comun.lineas = [...new Set(comun.recorridos.map((r) => r.l))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  const partes = [["Subte", comun.subte], ["Tren", comun.trenes], ["Colectivo", comun.lineas]]
+    .filter(([, l]) => l.length).map(([que, l]) => `${que} ${l.join(", ")}`);
+  $("comun").textContent = partes.length ? `En común a ${metros} m o menos: ${partes.join(" · ")}`
+    : `Ninguna línea llega a todos a ${metros} m o menos. Probá ampliar el rango`;
+  return comun;
+}
+
 function pintarRutas() {
   const metros = rango;
   const lonlat = [punto[1], punto[0]];
+  const comun = pintarComun(metros);
+  // los recorridos nuevos salen del punto elegido o, al comparar, del primero marcado
+  const [primero] = comparados;
+  const origen = comun ? [primero.lon, primero.lat] : lonlat;
   pararRutas();
   rutas.clearLayers();
   // el rango solo se dibuja con los colectivos encendidos
-  circulo.setLatLng(punto).setStyle({ color: css("--texto"), weight: 1.5, opacity: +resaltar, fillOpacity: resaltar ? 0.08 : 0 });
+  const rodeado = resaltar && !comun;
+  circulo.setLatLng(punto).setStyle({ color: css("--texto"), weight: 1.5, opacity: +rodeado, fillOpacity: rodeado ? 0.08 : 0 });
+  zonas.clearLayers();
+  if (resaltar && comun) for (const g of comparados) {
+    const nombre = document.createElement("span"); // como texto: el nombre lo escribió el usuario
+    nombre.textContent = g.nombre;
+    L.circle([g.lat, g.lon], { radius: metros, color: css("--texto"), weight: 1.5, fillOpacity: 0.08, interactive: false }).addTo(zonas);
+    L.circleMarker([g.lat, g.lon], { radius: 6, color: css("--fondo"), weight: 2, fillColor: css("--texto"), fillOpacity: 1, interactive: false })
+      .bindTooltip(nombre, { permanent: true, direction: "top", offset: [0, -6] }).addTo(zonas);
+  }
   const r0 = circulo.getRadius();
   pararCirculo();
   pararCirculo = animar(r0 === metros ? 0 : 350, (t) => circulo.setRadius(r0 + (metros - r0) * t));
@@ -453,14 +507,14 @@ function pintarRutas() {
     return;
   }
 
-  const cerca = cercanos(DATOS.recorridos, lonlat, metros);
-  const lineas = [...new Set(cerca.map((r) => r.l))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
+  const cerca = comun ? comun.recorridos : cercanos(DATOS.recorridos, lonlat, metros);
+  const lineas = comun ? comun.lineas : [...new Set(cerca.map((r) => r.l))].sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
   // líneas de subte con alguna estación en el rango y, con el interruptor, las que combinan con ellas:
   // van primero en las chapitas
-  const subteCerca = [...new Set(estaciones.subte.map((e) => e[1]))].sort();
-  const subteCombina = combinaciones ? combinan(subteCerca, SUBTE.combinaciones) : [];
+  const subteCerca = comun ? comun.subte : [...new Set(estaciones.subte.map((e) => e[1]))].sort();
+  const subteCombina = combinaciones && !comun ? combinan(subteCerca, SUBTE.combinaciones) : [];
   const subteVisible = [...subteCerca, ...subteCombina];
-  const trenVisible = [...new Set(estaciones.trenes.map((e) => e[1]))].sort((a, b) => a.localeCompare(b, "es"));
+  const trenVisible = comun ? comun.trenes : [...new Set(estaciones.trenes.map((e) => e[1]))].sort((a, b) => a.localeCompare(b, "es"));
   if (![...lineas, ...subteVisible, ...trenVisible].includes(elegida)) elegida = null;
   estiloSubte(subteVisible);
   estiloTrenes(trenVisible);
@@ -470,7 +524,10 @@ function pintarRutas() {
     trenVisible.length && cuenta(trenVisible.length, "tren"),
     lineas.length && cuenta(lineas.length, "colectivo") + " con ida y vuelta",
   ].filter(Boolean);
-  $("resumen").textContent = partes.length ? `${partes.slice(0, -1).join(", ")}${partes.length > 1 ? " y " : ""}${partes.at(-1)} a ${metros} m o menos`
+  const lista = (l) => `${l.slice(0, -1).join(", ")}${l.length > 1 ? " y " : ""}${l.at(-1)}`;
+  const entre = comun ? ` en común entre ${lista([...comparados].map((g) => g.nombre))},` : "";
+  $("resumen").textContent = partes.length ? `${lista(partes)}${entre} a ${metros} m o menos`
+    : comun ? `Ninguna línea llega a ${lista([...comparados].map((g) => g.nombre))} a ${metros} m o menos. Probá ampliar el rango`
     : "Ninguna línea de subte, tren ni colectivo en este rango. Probá ampliarlo";
 
   // La línea elegida se dibuja al final para quedar arriba
@@ -489,7 +546,7 @@ function pintarRutas() {
     else if (casco !== "none" && !atenuada) capas.push(L.polyline(nueva ? [] : tramos, { color: casco, weight: 4.5, interactive: false }).addTo(rutas));
     capas.push(L.polyline(nueva ? [] : tramos, atenuada ? { ...ATENUADA, weight: 2.5 }
       : { color: activa ? COLORES[r.l] ?? css("--sin-color") : css("--recorrido"), weight: activa ? 5 : 2.5, opacity: 1 }).bindTooltip(`Línea ${r.l}, ramal ${r.r}`, { sticky: true }).addTo(rutas));
-    if (nueva) nuevas.push({ capas, mitades: mitades(crudos, lonlat) });
+    if (nueva) nuevas.push({ capas, mitades: mitades(crudos, origen) });
   }
   vistos = new Set(cerca);
   // Los recorridos nuevos salen del punto y avanzan a lo largo de su trazado
@@ -544,7 +601,10 @@ function pintarRutas() {
 function pintarEstaciones(lonlat, metros) {
   $("subte-resumen").textContent = "";
   $("estaciones").replaceChildren();
-  if (!resaltar) return { subte: [], trenes: [] };
+  // al comparar no hay estaciones: la distancia es desde un solo punto
+  $("dejar").hidden = comparados.size < 2;
+  $("combinaciones").parentElement.hidden = comparados.size >= 2;
+  if (!resaltar || comparados.size >= 2) return { subte: [], trenes: [] };
   const cerca = { subte: estacionesCerca(SUBTE.estaciones, lonlat, metros), trenes: estacionesCerca(TRENES.estaciones, lonlat, metros) };
   const de = (n, que) => n && `${n} ${n === 1 ? "estación" : "estaciones"} de ${que}`;
   const partes = [de(cerca.subte.length, "subte"), de(cerca.trenes.length, "tren")].filter(Boolean);
@@ -591,12 +651,24 @@ function aplicarTema(tema) {
 
 const direcciones = new Map(); // caché: el mismo punto no se consulta dos veces
 let espera;
+const claveDe = (p) => p.map((v) => v.toFixed(5)).join(",");
+
+// Las líneas de la dirección de [lat, lon]; con error de red, lanza
+async function consultarDireccion(p) {
+  const clave = claveDe(p);
+  if (!direcciones.has(clave)) {
+    const [lat, lon] = clave.split(",");
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=es&lat=${lat}&lon=${lon}`);
+    if (!r.ok) throw new Error(r.status);
+    direcciones.set(clave, formatearDireccion((await r.json()).address));
+  }
+  return direcciones.get(clave);
+}
 
 // Nominatim admite como mucho 1 consulta por segundo
 function ubicar() {
   clearTimeout(espera);
-  const [lat, lon] = punto.map((v) => v.toFixed(5));
-  const clave = lat + "," + lon;
+  const clave = claveDe(punto);
   const mostrar = (lineas) => $("direccion").replaceChildren(...lineas.map((t) => {
     const p = document.createElement("p");
     p.textContent = t;
@@ -604,13 +676,11 @@ function ubicar() {
   }));
   if (direcciones.has(clave)) return mostrar(direcciones.get(clave));
   mostrar(["Buscando la dirección…"]);
+  const pedido = punto;
   espera = setTimeout(async () => {
-    const vigente = () => clave === punto.map((v) => v.toFixed(5)).join(",");
+    const vigente = () => clave === claveDe(punto);
     try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=es&lat=${lat}&lon=${lon}`);
-      if (!r.ok) throw new Error(r.status);
-      const lineas = formatearDireccion((await r.json()).address);
-      direcciones.set(clave, lineas);
+      const lineas = await consultarDireccion(pedido);
       if (vigente()) mostrar(lineas);
     } catch {
       if (vigente()) mostrar(["No se pudo obtener la dirección"]);
@@ -642,30 +712,188 @@ function persistir() {
   pintarGuardados();
 }
 
+// Al marcar o desmarcar: con dos o más se enciende el transporte y el mapa encuadra los puntos
+function compararPuntos() {
+  if (comparados.size < 2) return pintarRutas();
+  if (resaltar) pintarRutas();
+  else $("bus-icono").click();
+  encuadrar([...comparados].map((g) => [g.lat, g.lon]), 15);
+}
+$("dejar").onclick = () => {
+  comparados.clear();
+  pintarGuardados();
+  pintarRutas();
+};
+
+const crearBoton = (texto, accion) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = texto;
+  if (accion) b.onclick = accion;
+  return b;
+};
+let editando = null; // el guardado que está en la vista de edición
+let elegido = null; // {texto, lat, lon}: la ubicación que va a quedar si se acepta
+let vistaPrevia = null; // marca en el mapa de una dirección elegida y todavía no guardada
+const partesEditor = { boton: $("editar-direccion").querySelector("button"), estado: $("editar-estado"), lista: $("editar-resultados") };
+
+// Las dos vistas de la ventana de guardados: la nueva entra de costado y empuja a la otra; la ventana acompaña el alto
+function deslizar(aEditar, animado = true) {
+  const [entra, sale] = aEditar ? [$("vista-editar"), $("vista-lista")] : [$("vista-lista"), $("vista-editar")];
+  const caja = entra.parentElement;
+  caja.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+  const antes = caja.offsetHeight;
+  sale.hidden = true;
+  entra.hidden = false;
+  entra.inert = false;
+  if (!animado) return;
+  const despues = caja.offsetHeight;
+  sale.hidden = false;
+  sale.inert = true;
+  const lado = aEditar ? 100 : -100;
+  const tiempo = { duration: 320, fill: "both" };
+  const alto = moverEl(caja, [{ height: antes + "px" }, { height: despues + "px" }], tiempo);
+  moverEl(sale, [{ transform: "none" }, { transform: `translateX(${-lado}%)` }], tiempo);
+  moverEl(entra, [{ transform: `translateX(${lado}%)` }, { transform: "none" }], tiempo);
+  const fin = () => {
+    sale.hidden = true;
+    caja.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+  };
+  alto ? alto.finished.then(fin, () => {}) : fin(); // cancelada: manda la que la reemplazó
+}
+
+function abrirEdicion(g) {
+  editando = g;
+  elegido = { texto: g.direccion ?? "", lat: g.lat, lon: g.lon };
+  $("editar-campo-nombre").value = g.nombre;
+  $("editar-campo-direccion").value = elegido.texto;
+  $("editar-estado").textContent = "";
+  $("editar-aviso-pendiente").hidden = true;
+  $("editar-resultados").replaceChildren();
+  deslizar(true);
+  $("editar-cancelar").focus({ preventScroll: true }); // no en un campo: en el celular abriría el teclado
+  if (elegido.texto) return;
+  // sin dirección guardada: la del punto, salvo que mientras tanto se haya escrito otra cosa
+  const pedido = elegido;
+  consultarDireccion([g.lat, g.lon]).then((lineas) => {
+    if (elegido !== pedido || $("editar-campo-direccion").value) return;
+    $("editar-campo-direccion").value = pedido.texto = lineas.join(", ");
+  }).catch(() => {});
+}
+
+// Vuelve a la lista (si no se guardó, no cambió nada) y deja el foco en el lápiz de la fila
+function terminarEdicion(animado = true) {
+  if (!editando) return;
+  const g = editando;
+  editando = elegido = null;
+  vistaPrevia?.remove();
+  pintarGuardados();
+  deslizar(false, animado);
+  if (animado) $("guardados").children[guardados.indexOf(g)]?.querySelector(".editar").focus({ preventScroll: true });
+}
+
+// lo que la tarjeta y la ventana (o la hoja, en el celular) dejan libre del mapa
+function encuadrar(puntos, zoom) {
+  mapa.fitBounds(L.latLngBounds(puntos), {
+    paddingTopLeft: [celular ? 120 : 740, 110],
+    paddingBottomRight: [70, celular ? innerHeight * 0.42 + 40 : 60],
+    maxZoom: zoom,
+  });
+}
+
+function buscarParaEditar() {
+  const g = editando;
+  buscarDirecciones($("editar-campo-direccion").value, partesEditor, (lugar) => {
+    if (editando !== g) return;
+    elegido = lugar;
+    $("editar-aviso-pendiente").hidden = true;
+    $("editar-campo-direccion").value = lugar.texto;
+    $("editar-resultados").replaceChildren();
+    vistaPrevia?.remove();
+    vistaPrevia = L.circleMarker([lugar.lat, lugar.lon], { radius: 7, color: css("--texto"), weight: 2, fillColor: css("--accion"), fillOpacity: 1, interactive: false }).addTo(mapa);
+    encuadrar([[lugar.lat, lugar.lon]], 16);
+  });
+}
+
+function guardarEdicion() {
+  const g = editando;
+  if (!g) return;
+  const escrito = $("editar-campo-direccion").value.trim();
+  if (escrito && escrito !== elegido.texto) {
+    // se escribió una dirección y no se eligió: no se guarda a ciegas
+    buscarParaEditar();
+    $("editar-aviso-pendiente").hidden = false;
+    return;
+  }
+  const antes = g.nombre, eraElPunto = punto[0] === g.lat && punto[1] === g.lon;
+  const mudado = elegido.lat !== g.lat || elegido.lon !== g.lon;
+  g.nombre = $("editar-campo-nombre").value.trim() || antes;
+  if (elegido.texto) g.direccion = elegido.texto;
+  [g.lat, g.lon] = [elegido.lat, elegido.lon];
+  persistir();
+  if (mudado && eraElPunto) mover({ lat: g.lat, lng: g.lon }, g.nombre);
+  else {
+    if ($("punto").textContent === antes) $("punto").textContent = g.nombre;
+    pintarRutas(); // los nombres y rangos de la comparación
+  }
+  terminarEdicion();
+}
+
+$("editar-cancelar").onclick = () => terminarEdicion();
+$("editar-aceptar").onclick = guardarEdicion;
+$("editar-nombre").onsubmit = (e) => {
+  e.preventDefault();
+  guardarEdicion();
+};
+$("editar-direccion").onsubmit = (e) => {
+  e.preventDefault();
+  buscarParaEditar();
+};
+$("editar-campo-direccion").oninput = () => ($("editar-aviso-pendiente").hidden = true);
+$("vista-editar").onkeydown = (e) => {
+  if (e.key !== "Escape") return;
+  e.preventDefault(); // en el campo de búsqueda, Escape lo vaciaría
+  e.stopPropagation(); // sale de la edición sin cerrar la ventana
+  terminarEdicion();
+};
+$("editar-borrar").onclick = () => {
+  const g = editando;
+  if (!g || !confirm(`¿Borrar "${g.nombre}"?`)) return;
+  guardados.splice(guardados.indexOf(g), 1);
+  comparados.delete(g);
+  persistir();
+  pintarRutas();
+  terminarEdicion();
+};
+
 function pintarGuardados() {
   $("guardados").replaceChildren(...guardados.map((g) => {
-    const ir = document.createElement("button");
-    ir.type = "button";
-    ir.textContent = g.nombre;
-    ir.onclick = () => {
+    const ir = crearBoton(g.nombre, () => {
       mover({ lat: g.lat, lng: g.lon }, g.nombre);
       mapa.panTo(punto);
       if (celular) ventana(abierta, false); // en el celular la ventana tapa el mapa
+    });
+    const marca = document.createElement("input");
+    marca.type = "checkbox";
+    marca.checked = comparados.has(g);
+    marca.setAttribute("aria-label", "Comparar " + g.nombre);
+    marca.onchange = () => {
+      marca.checked ? comparados.add(g) : comparados.delete(g);
+      compararPuntos();
     };
-    const borrar = document.createElement("button");
-    borrar.type = "button";
-    borrar.textContent = "Borrar";
-    borrar.setAttribute("aria-label", "Borrar " + g.nombre);
-    borrar.onclick = async () => {
-      if (!confirm(`¿Borrar "${g.nombre}"?`)) return;
-      await moverEl(li, [{ opacity: 1 }, { opacity: 0, transform: "translateX(16px)" }], { duration: 200, fill: "forwards" })?.finished;
-      guardados.splice(guardados.indexOf(g), 1);
-      persistir();
-    };
+    const caja = document.createElement("label");
+    caja.className = "marca-comparar";
+    caja.append(marca);
+    const editar = crearBoton("", () => abrirEdicion(g));
+    editar.className = "editar icono chico";
+    editar.innerHTML = placa(LAPIZ);
+    editar.title = "Editar";
+    editar.setAttribute("aria-label", "Editar " + g.nombre);
     const li = document.createElement("li");
-    li.append(ir, borrar);
+    li.append(caja, ir, editar);
     return li;
   }));
+  pintarComun(rango);
   if (!guardados.length) $("guardados").innerHTML = '<li class="secundario">Todavía no guardaste ningún punto. Elegí uno en el mapa y guardalo desde el panel</li>';
 }
 
@@ -686,38 +914,39 @@ $("guardar").onsubmit = (e) => {
   moverEl($("guard-icono"), [{ transform: "none" }, { transform: "translateY(-6px)", offset: 0.4 }, { transform: "none" }], { duration: 400 });
 };
 
+// Búsqueda de direcciones en CABA, para el buscador y para el editor de lugares: `elegir` recibe {texto, lat, lon}.
 // Solo al enviar: Nominatim no permite autocompletar mientras se escribe
-$("buscador").onsubmit = async (e) => {
-  e.preventDefault();
-  const q = $("consulta").value.trim();
+async function buscarDirecciones(consulta, { boton, estado, lista }, elegir) {
+  const q = consulta.trim();
   if (!q) return;
-  const boton = e.target.querySelector("button");
   boton.disabled = true;
-  $("resultados").replaceChildren();
-  $("estado").textContent = "Buscando…";
+  lista.replaceChildren();
+  estado.textContent = "Buscando…";
   try {
     const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=es&countrycodes=ar&bounded=1&viewbox=-58.532,-34.526,-58.335,-34.706&q=" + encodeURIComponent(q));
     if (!r.ok) throw new Error(r.status);
     const lugares = await r.json();
-    $("estado").textContent = lugares.length ? "" : "Sin resultados. Probá con calle y altura";
-    $("resultados").replaceChildren(...lugares.map((l) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = [...new Set([l.name, ...formatearDireccion(l.address)].filter(Boolean))].join(", ");
-      b.onclick = () => {
-        mover({ lat: +l.lat, lng: +l.lon }, b.textContent);
-        mapa.setView(punto, 16);
-        cerrarBusqueda();
-      };
+    estado.textContent = lugares.length ? "" : "Sin resultados. Probá con calle y altura";
+    lista.replaceChildren(...lugares.map((l) => {
+      const texto = [...new Set([l.name, ...formatearDireccion(l.address)].filter(Boolean))].join(", ");
       const li = document.createElement("li");
-      li.append(b);
+      li.append(crearBoton(texto, () => elegir({ texto, lat: +l.lat, lon: +l.lon })));
       return li;
     }));
   } catch {
-    $("estado").textContent = "No se pudo buscar. Revisá la conexión y probá de nuevo";
+    estado.textContent = "No se pudo buscar. Revisá la conexión y probá de nuevo";
   } finally {
     boton.disabled = false;
   }
+}
+const partesBuscador = { boton: $("buscador").querySelector("button"), estado: $("estado"), lista: $("resultados") };
+$("buscador").onsubmit = (e) => {
+  e.preventDefault();
+  buscarDirecciones($("consulta").value, partesBuscador, ({ texto, lat, lon }) => {
+    mover({ lat, lng: lon }, texto);
+    mapa.setView(punto, 16);
+    cerrarBusqueda();
+  });
 };
 function cerrarBusqueda() {
   $("resultados").replaceChildren();
