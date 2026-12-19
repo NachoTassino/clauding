@@ -4,6 +4,8 @@
 body{background:var(--ink);color:var(--bone);font-family:var(--mono);-webkit-font-smoothing:antialiased}
 .t{position:relative;overflow:hidden;min-width:0;container-type:size}
 img.render{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+img.render[hidden]{display:none}
+canvas.model{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}canvas.model:active{cursor:grabbing}
 canvas.flux{position:absolute;inset:0;width:100%;height:100%;display:block;background:#14044a url(renders/flux.jpg) center/cover}
 canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ic{width:100%;height:100%;display:block}

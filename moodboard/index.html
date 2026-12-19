@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NULLSPEED</title>
-<meta name="claude:search" content="NULLSPEED is a visual moodboard for an invented anti-gravity racing style, with animated 3D renders, icons, type specimens, colour swatches and a poster.">
+<meta name="claude:search" content="NULLSPEED is a visual moodboard for an invented anti-gravity racing style, with animated scenes, 3D models you can drag to rotate, icons, type specimens, colour swatches and a poster.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Azeret+Mono:wght@400;700;800&family=Dela+Gothic+One&display=swap">
 <link rel="stylesheet" href="font/nullspeed-dot.css"><link rel="stylesheet" href="font/nullspeed-wide.css"><link rel="stylesheet" href="style.css">
 <style>
@@ -30,16 +30,16 @@ main{display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:110px;grid
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
 </style></head><body><main>
 
-<div class="t c8 r5"><img class="render" src="renders/helmet.jpg" alt="3D pressure helmet">
-  <h1 class="wide" style="position:absolute;left:16px;bottom:12px;font-size:13cqw;color:var(--acid)">Null<br>speed</h1>
+<div class="t c8 r5"><img class="render" data-model="helmet" src="renders/helmet.jpg" alt="3D pressure helmet">
+  <h1 class="wide" style="position:absolute;left:16px;bottom:12px;font-size:13cqw;color:var(--acid);pointer-events:none">Null<br>speed</h1>
   <span class="tag tr">00:RUNNER</span></div>
 <div class="t c4 r3 acid"><div class="center"><span class="jp" style="font-size:36cqw">無重<br>力</span></div><span class="tag tl">ZERO-G</span></div>
 <div class="t c4 r2 ink"><div class="fill plus drift"></div><div class="center"><span class="pix glitch" data-t="SIGNAL" style="font-size:22cqw;color:var(--acid);position:relative">SIGNAL</span></div></div>
 
 <div class="t c12 r1 pink"><div class="mq tall" style="font-size:78cqh"><span>Outrun the signal ▸▸ 超高速 ▸▸ No brakes ▸▸</span><span aria-hidden="true">Outrun the signal ▸▸ 超高速 ▸▸ No brakes ▸▸</span></div></div>
 
-<div class="t c5 r4"><img class="render" src="renders/turbine.jpg" alt="3D turbine intake"><span class="tag tl">TC-34 INTAKE</span></div>
-<div class="t c7 r4"><img class="render" src="renders/synth.jpg" alt="3D sequence synthesizer"><span class="tag bl">NS–4 POCKET OPERATOR</span></div>
+<div class="t c5 r4"><img class="render" data-model="turbine" src="renders/turbine.jpg" alt="3D turbine intake"><span class="tag tl">TC-34 INTAKE</span></div>
+<div class="t c7 r4"><img class="render" data-model="synth" src="renders/synth.jpg" alt="3D sequence synthesizer"><span class="tag bl">NS–4 POCKET OPERATOR</span></div>
 
 <div class="t c3 r2 viol"><div class="center"><div class="spin" id="i-turbine" style="width:60cqh;height:60cqh;color:var(--acid)"></div></div></div>
 <div class="t c3 r2 bone"><div class="center"><div class="step" id="i-orbit" style="width:60cqh;height:60cqh"></div></div></div>
@@ -47,7 +47,7 @@ main{display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:110px;grid
 
 <div class="t c12 r3 ink"><div class="iconrow" id="icons" style="grid-template-columns:repeat(8,1fr)"></div></div>
 
-<div class="t c7 r4"><img class="render" src="renders/craft.jpg" alt="3D anti-gravity racer"><span class="tag tl">TEAM KAIROS // 07</span></div>
+<div class="t c7 r4"><img class="render" data-model="craft" src="renders/craft.jpg" alt="3D anti-gravity racer"><span class="tag tl">TEAM KAIROS // 07</span></div>
 <div class="t c5 r4"><canvas class="flux" role="img" aria-label="ferrofluid blobs following a moving magnet"></canvas><span class="tag br">FLUX</span></div>
 
 <div class="t c6 r3 bone"><div class="center"><div class="wide breathe" style="font-size:44cqh">Aa<div style="font-size:.3em">Archivo</div></div></div></div>
@@ -63,6 +63,8 @@ main{display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:110px;grid
 </main>
 <img src="poster.png" alt="NULLSPEED poster" style="display:block;width:calc(100% - 12px);margin:0 6px 6px">
 <script src="icons.js"></script><script src="gl.js"></script><script src="flux.js" defer></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script src="forma-v3/set.js" defer></script><script src="viewer.js" defer></script>
 <script>
 for (const n of ['turbine', 'orbit']) document.getElementById('i-' + n).innerHTML = icon(n);
 chev.innerHTML = Array.from({length: 6}, (_, i) => `<i style="animation-delay:${i / 6 - 1}s">${icon('warp')}</i>`).join('');

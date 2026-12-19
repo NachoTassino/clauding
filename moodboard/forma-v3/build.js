@@ -1,5 +1,5 @@
 // node build.js <path to sculta package> [--render] [?spp=500&only=helmet&w=1600&h=1200&bare]  (bare writes ../renders/<only>.jpg)
-// .sculta -> GLB -> models.js -> studio.png (path traced in headless Chrome)
+// .sculta -> GLB -> ../models/*.js -> studio.png (path traced in headless Chrome)
 const {execFileSync, spawn} = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
 const pkg = path.resolve(process.argv[2]), here = __dirname, names = ['helmet','synth','craft','turbine'];
 if (!process.argv.includes('--render')) {
@@ -12,7 +12,8 @@ if (!process.argv.includes('--render')) {
     const tris = j.meshes.flatMap(m => m.primitives).reduce((s,p) => s + j.accessors[p.indices ?? p.attributes.POSITION].count/3, 0);
     console.log(n, Math.round(tris), 'triangles');
   }
-  fs.writeFileSync(path.join(here,'models.js'), 'window.M={' + names.map(n => n+':"'+fs.readFileSync(path.join(here,n+'.glb')).toString('base64')+'"').join(',') + '}');
+  fs.mkdirSync(path.join(here,'../models'), {recursive: true}); // script files, so the board also works from disk
+  for (const n of names) fs.writeFileSync(path.join(here,`../models/${n}.js`), `(window.M=window.M||{}).${n}="${fs.readFileSync(path.join(here,n+'.glb')).toString('base64')}";\n`);
 }
 (async () => {
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-'));
