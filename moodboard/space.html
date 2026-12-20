@@ -120,7 +120,7 @@ body{overflow:hidden;height:100dvh}
   <div id="crosshair"></div><div id="pip"></div>
   <div id="reticle"></div>
 </div>
-<span class="tag" id="help">Mouse steer · click fire · W/S pitch · A/D turn · Q/E roll · Shift boost · N music</span>
+<span class="tag" id="help">Mouse steer · click fire · W/S pitch · A/D turn · Q/E roll · Shift boost · N music · T old/new ship finish</span>
 <div class="dock">  <div class="buttons"><button class="tag" id="pause" type="button">Pause [P]</button><button class="tag" id="mute" type="button" aria-pressed="false">Mute [M]</button><button class="tag" id="music" type="button" aria-pressed="true">Music [N]</button></div></div>
 <button id="fire" type="button" aria-label="Fire"><span class="jp" aria-hidden="true">発射</span><small aria-hidden="true">FIRE</small></button>
 <div id="loader">
@@ -187,7 +187,7 @@ function buildChunk(group, g, palette, size, at) {
   for (const [b, material] of [[lit, solid], [glow, shine], [metal, steel]]) {
     if (!b.index.length) continue;
     const geo = new THREE.BufferGeometry();
-    for (const k of ['position', 'normal', 'color']) geo.setAttribute(k, new THREE.Float32BufferAttribute(b[k], 3));
+    for (const k of ['position', 'normal', 'color', 'surface']) if (b[k].length) geo.setAttribute(k, new THREE.Float32BufferAttribute(b[k], 3));
     geo.setIndex(b.index);
     group.add(new THREE.Mesh(geo, material));
   }
@@ -210,9 +210,12 @@ const glowTexture = (() => {
 })();
 const colour = (hex, glow) => { const c = new THREE.Color(hex); if (glow) c.multiplyScalar(glow); return {color: [c.r, c.g, c.b], glow: !!glow}; };
 
+// texture per material name: 1 brushed metal, 2 carbon weave, 3 speckled ceramic, 4 flake paint; anything else is smooth
+const KINDS = {titanium: 1, nring: 1, rivet: 1, strut: 1, vane: 1, frame: 1, mouth: 1, probe: 1, carbon: 2, core: 2, bone: 3, bone2: 3, fin: 4, wing: 4, canard: 4};
+
 // ---- moodboard models, voxelized from their GLBs. `across` = voxels along the longest side ----
 const script = src => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), {src, onload: ok, onerror: () => no(new Error('missing ' + src))})));
-async function model(name, across) {
+async function model(name, across, detailed) {
   await script(`models/${name}.js`);
   const glb = await new GLTFLoader().parseAsync(Uint8Array.from(atob(M[name]), ch => ch.charCodeAt(0)).buffer, '');
   glb.scene.rotation.x = NS.SET[name].turn || 0; glb.scene.updateMatrixWorld(true);
@@ -220,13 +223,19 @@ async function model(name, across) {
   glb.scene.traverse(o => {
     if (!o.isMesh) return;
     const m = o.material, glows = m.emissive.getHex() !== 0, c = glows ? m.emissive.clone().multiplyScalar(2.2) : m.color, metal = !glows && m.metalness >= .8;
-    const key = `${c.r},${c.g},${c.b},${metal}`;
-    if (!ids.has(key)) ids.set(key, palette.push({color: [c.r, c.g, c.b], glow: glows, metal}) - 1);
+    const key = `${c.r},${c.g},${c.b},${metal},${detailed ? m.name : ''}`;
+    const surface = detailed ? [m.roughness, m.metalness, KINDS[m.name] ?? 0] : undefined;
+    if (!ids.has(key)) ids.set(key, palette.push({color: [c.r, c.g, c.b], glow: glows, metal, surface}) - 1);
     const pos = o.geometry.attributes.position, index = o.geometry.index;
     for (let i = 0; i < (index || pos).count; i += 3) {
       const p = [];
-      for (let k = 0; k < 3; k++) p.push(...v.fromBufferAttribute(pos, index ? index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld).toArray());
-      tris.push({p, id: ids.get(key)});
+      const n = detailed ? [] : undefined, turn = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+      for (let k = 0; k < 3; k++) {
+        const at = index ? index.getX(i + k) : i + k;
+        p.push(...v.fromBufferAttribute(pos, at).applyMatrix4(o.matrixWorld).toArray());
+        n?.push(...v.fromBufferAttribute(o.geometry.attributes.normal, at).applyMatrix3(turn).normalize().toArray());
+      }
+      tris.push({p, n, id: ids.get(key)});
     }
   });
   const box = new THREE.Box3().setFromObject(glb.scene), size = box.getSize(v), voxel = Math.max(size.x, size.y, size.z) / across;
@@ -237,7 +246,7 @@ async function model(name, across) {
 }
 
 await progress('Voxelizing KAIROS');
-const craftM = await model('craft', 400);
+const craftM = await model('craft', 400, true);
 await progress('Voxelizing TC-34 intake');
 const turbineM = await model('turbine', 220);
 await progress('Voxelizing pressure helmet');
@@ -254,11 +263,56 @@ function body(object, g, palette, size, indestructible) {
 }
 const place = (object, x, y, z) => { object.position.set(x, y, z); scene.add(object); return object; };
 
-const ship = place(new THREE.Group(), 0, 0, 0), craft = voxelObject(craftM.g, craftM.palette, craftM.voxel);
+const ship = place(new THREE.Group(), 0, 0, 0);
+const smoothNormals = craftM.g.normals;
+craftM.g.normals = null;   // `craft` is the previous uniform-metal look, kept to compare against
+const craft = voxelObject(craftM.g, craftM.palette, craftM.voxel);
+craftM.g.normals = smoothNormals;
 ship.add(craft);   // ship flies; craft only banks inside it
 // the whole hull is polished metal, painted parts included: their colour becomes the metal's tint
 const hullMetal = new THREE.MeshStandardMaterial({vertexColors: true, metalness: 1, roughness: .1, envMapIntensity: 1.6});
 craft.traverse(o => { if (o.isMesh && o.material !== shine) o.material = hullMetal; });
+// the new finish: each voxel has its model material's roughness and metalness, plus a procedural texture
+const layered = new THREE.MeshStandardMaterial({vertexColors: true, envMapIntensity: 1.5});
+layered.onBeforeCompile = shader => {
+  shader.vertexShader = 'attribute vec3 surface;\nvarying vec3 vSurface;\nvarying vec3 vHull;\n' +
+    shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface; vHull = position;');
+  shader.fragmentShader = `varying vec3 vSurface;
+    varying vec3 vHull;
+    float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+    float noise3(vec3 p) {
+      vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+    }
+    ` + shader.fragmentShader
+    .replace('#include <roughnessmap_fragment>', `float kind = floor(vSurface.z + .5), tone = 1., rough = vSurface.x;
+      if (kind == 1.) {          // brushed: long streaks along the hull
+        float s = noise3(vHull * vec3(110., 110., 4.));
+        tone = .8 + .4 * s; rough += (s - .5) * .35;
+      } else if (kind == 2.) {   // carbon: two-over-two weave
+        vec2 w = vec2(vHull.x + vHull.y, vHull.z) / .055, c = floor(w);
+        float across = step(1.5, mod(c.x + c.y, 4.)), thread = sin(fract(mix(w.x, w.y, across)) * 3.14159);
+        tone = .45 + .9 * thread * mix(1., .65, across); rough = mix(.55, .2, thread);
+      } else if (kind == 3.) {   // ceramic: speckle, and plates that differ a little
+        float plate = hash3(floor(vHull * vec3(5., 5., 2.6)));
+        tone = .86 + .22 * plate - .35 * step(.86, noise3(vHull * 45.)); rough += .15 + plate * .15;
+      } else if (kind == 4.) {   // flake paint
+        float f = hash3(floor(vHull * 90.));
+        tone = .9 + .2 * f + .7 * step(.96, f); rough += (f - .5) * .25;
+      }
+      diffuseColor.rgb *= tone;
+      float roughnessFactor = clamp(rough, .04, 1.);`)
+    .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurface.y;');
+};
+const detail = voxelObject(craftM.g, craftM.palette, craftM.voxel);
+detail.traverse(o => { if (o.isMesh && o.material !== shine) o.material = layered; });
+craft.add(detail);
+// shortcut: both finishes are built so T can compare them; drop the loser once one is chosen
+const oldHull = craft.children.filter(c => c !== detail);
+let newFinish = true;
+function showFinish() { detail.visible = newFinish; for (const c of oldHull) c.visible = !newFinish; }
+showFinish();
 
 const part = (x, y, z) => new THREE.Vector3(x, y, z).sub(craftM.centre);   // model coordinates -> craft space
 
@@ -442,6 +496,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP') togglePause();
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'KeyN') toggleMusic();
+  if (e.code === 'KeyT') { newFinish = !newFinish; showFinish(); }
   if (e.code === 'Space' && e.target.tagName === 'BUTTON') return;
   if (STEER[e.code] || ROLL[e.code] || e.code === 'Space' || e.code.startsWith('Shift')) { keys.add(e.code); e.preventDefault(); }
 });
