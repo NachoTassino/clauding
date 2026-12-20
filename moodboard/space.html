@@ -167,9 +167,7 @@ const env = NS.studio(THREE, NS.SET.craft, NS.SET.craft.dir, 512, 256);
 env.image.data = Uint16Array.from(env.image.data, THREE.DataUtils.toHalfFloat); env.type = THREE.HalfFloatType;
 scene.environment = env;
 const light = (color, k, ...at) => { const l = new THREE.DirectionalLight(color, k); l.position.set(...at); scene.add(l); };
-light(NS.PINK, .7, -1, .3, .2); light(NS.VIOLET, 1.1, 1, -.2, -.4); light('#ffffff', .3, .2, 1, .6);
-const SUN = new THREE.Vector3(.55, .32, -.77).normalize();
-light('#ffe6c8', 3.2, ...SUN.toArray());
+light(NS.PINK, 1.2, -1, .3, .2); light(NS.VIOLET, 2, 1, -.2, -.4); light('#ffffff', 1, .2, 1, .6);
 
 const composer = new EffectComposer(gl);
 composer.addPass(new RenderPass(scene, camera));
@@ -259,26 +257,9 @@ const place = (object, x, y, z) => { object.position.set(x, y, z); scene.add(obj
 const ship = place(new THREE.Group(), 0, 0, 0), craft = voxelObject(craftM.g, craftM.palette, craftM.voxel);
 ship.add(craft);   // ship flies; craft only banks inside it
 // the whole hull is polished metal, painted parts included: their colour becomes the metal's tint
-const hullMetal = new THREE.MeshStandardMaterial({vertexColors: true, metalness: 1, roughness: .12, envMapIntensity: 2});
+const hullMetal = new THREE.MeshStandardMaterial({vertexColors: true, metalness: 1, roughness: .1, envMapIntensity: 1.6});
 craft.traverse(o => { if (o.isMesh && o.material !== shine) o.material = hullMetal; });
-// what the hull mirrors: black space, the sun as a hot spot, thin coloured rims. Mostly-black reflections are what read as chrome
-hullMetal.envMap = (() => {
-  const W = 512, H = 256, d = new Float32Array(W * H * 4), p = new THREE.Vector3(), c = new THREE.Color();
-  const glows = [[SUN, 1600, '#fff1dc', 90], [SUN, 6, '#ffb066', 1.6], [new THREE.Vector3(-.7, -.4, .5).normalize(), 12, NS.PINK, 2],
-                 [new THREE.Vector3(-.4, .5, -.8).normalize(), 14, NS.VIOLET, 2.5], [new THREE.Vector3(.9, -.2, .4).normalize(), 40, '#c0fc04', 1.5], [new THREE.Vector3(0, .8, .6).normalize(), 10, '#e8e6de', .9]];
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {   // same equirect layout as NS.studio
-    const lat = ((j + .5) / H - .5) * Math.PI, lon = ((i + .5) / W - .5) * 2 * Math.PI;
-    p.set(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
-    const sky = Math.max(0, p.y) * .22 + .03;   // a faint violet-pink nebula overhead, dark below
-    let r = sky * .55, g = sky * .25, b = sky;
-    for (const [n, tight, hex, k] of glows) { const f = Math.max(0, p.dot(n)) ** tight * k; c.set(hex); r += c.r * f; g += c.g * f; b += c.b * f; }
-    d.set([r, g, b, 1], (j * W + i) * 4);
-  }
-  const t = new THREE.DataTexture(Uint16Array.from(d, THREE.DataUtils.toHalfFloat), W, H, THREE.RGBAFormat, THREE.HalfFloatType);
-  t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
-  return t;
-})();
-hullMetal.envMapIntensity = 1.6;
+
 const part = (x, y, z) => new THREE.Vector3(x, y, z).sub(craftM.centre);   // model coordinates -> craft space
 
 // gates: the TC-34 intake with its fan carved out so you can fly through
@@ -360,17 +341,6 @@ const points = (positions, color, size) => {
 };
 const sky = Array.from({length: 2500}, () => new THREE.Vector3().randomDirection().multiplyScalar(1400).toArray()).flat();
 const stars = points(sky, '#e8e6de', 1.6);
-// the sun: a glowing voxel ball with a halo, kept at a fixed direction like the stars
-const S = 40, sunG = V.grid(S, S, S), sunTones = [null, colour('#fff4d6', 6), colour('#ffc25a', 4.5), colour('#ff5500', 3.5)];
-for (let z = 0; z < S; z++) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-  const r = Math.hypot(x - S / 2 + .5, y - S / 2 + .5, z - S / 2 + .5) / (S / 2);
-  if (r <= 1) sunG.set(x, y, z, r < .7 ? 1 : V.noise(x * .3, y * .3, z * .3) > .5 ? 2 : 3);
-}
-const sun = new THREE.Group();
-sun.add(voxelObject(sunG, sunTones, 2.2));
-const sunHalo = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTexture, color: new THREE.Color('#ff9a3c').multiplyScalar(1), blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
-sunHalo.scale.setScalar(280); sun.add(sunHalo);
-scene.add(sun);
 // ---- thrusters and running lights ----
 const additive = {transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexColors: true};
 function flameGeometry(radius, colour) {   // a cone from the nozzle backwards, bright at the root, black (invisible when added) at the tip
@@ -700,7 +670,6 @@ function follow(dt) {
   if (!paused) camera.position.x += (Math.random() - .5) * shake, camera.position.y += (Math.random() - .5) * shake;
   camera.lookAt(behind.copy(forward).multiplyScalar(8).add(ship.position));
   stars.position.copy(camera.position);
-  sun.position.copy(SUN).multiplyScalar(1500).add(camera.position);
 }
 
 new ResizeObserver(() => {
