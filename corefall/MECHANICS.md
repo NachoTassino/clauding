@@ -116,6 +116,8 @@ Original game inspired by how Noita plays. Values marked *estimated* did not com
 | Slag Golem | 110 hp, 30 melee, rockets  | *estimated* |
 | Core Warden (boss) | 900 hp, 3 shots, 7 below half health  | *estimated* |
 | health growth per layer | 0.25 x | *estimated* |
+| unlocked from | Mite, Drifter, Scavver layer 1; Popper, Welder layer 2; Spitter layer 3; Golem and the Warden layer 4 (`EnemyType.minLayer`) | *estimated* |
+| creatures per level | 18 on layer 1, 27 on layers 2 and 3, 36 on layer 4, drawn from the map kind's fauna cut down to what the layer has unlocked | *estimated* |
 | infighting | shots hurt other kinds of creature  | *estimated* |
 
 ## modes and scoring
@@ -146,9 +148,10 @@ Original game inspired by how Noita plays. Values marked *estimated* did not com
 | cryo coolant | freezes water and blood, quenches slag and plasma, boils away on heat; chills creatures (half speed, 1.5 hp/s, 4 hp/s when wet)  | *estimated* |
 | plasma | short-lived hot gas: lights fuel, melts ice, sublimes dry ice and methane ice, melts thin rock and plating; water and coolant quench it (steam); 14 hp/s  | *estimated* |
 | slag | slag from thermite cools to basalt after 4 to 8 s; level lava never cools; sand beside slag or plasma fuses to glass  | *estimated* |
-| snow | powder that lies on the surface of layer 1; melts to water near plasma or slag  | *estimated* |
-| layer materials | frost: snow, ice, ice pillars; refinery: rust, scrap (conducts), sulfur (burns with oxygen), metal catwalks and fuel pipes; hollows: moss (burns with oxygen), spores (burn with oxygen), amber, sulfur; heart: basalt, obsidian, ash, slag basins  | *estimated* |
-| map kinds | each level is one of ten kinds, chosen at random from the layer's list: asteroid core, derelict station, mining outpost, hollow asteroid, reactor complex, freighter wreck, comet nucleus, biodome, crystal geode, foundry; stations and workings are straight halls joined by corridors, the rest is carved round  | *estimated* |
+| snow | powder that lies on the surface of an asteroid or comet on layer 1; melts to water near plasma or slag  | *estimated* |
+| kind materials | each kind has its own rock, liquids, gases and deposits (`Themes` and `KindDeposits` in `Maps.cs`); e.g. derelict: metal, hydrazine, hydrogen, scrap; foundry: basalt, lava, ash; a plain asteroid rolls one of four looks per level: frost, refinery, bloom or molten  | *estimated* |
+| map kinds | each level is one of ten kinds, any of them on any layer, never the same twice in a row: asteroid core, derelict station, mining outpost, hollow asteroid, reactor complex, freighter wreck, comet nucleus, biodome, crystal geode, foundry; stations and workings are straight halls joined by corridors, the rest is carved round  | *estimated* |
+| kind vs layer | the kind is the place: rock, liquids, gases, fog and lamp colours, creature list; the layer is the difficulty: creatures unlocked, how many and how tough, buried radioactive ore (3 + 3 per layer) and thermite (4 + 2 per layer), loot tier, music tension, the Warden on layer 4 | *estimated* |
 | layout | a 4×5 grid of cells; a random walk from the landing (top row) to the exit (bottom row) is the main path, 2 in 5 left, 2 in 5 right, 1 in 5 down; each cell off the path has a 55% chance per pass (3 passes) of becoming a side room joined to a neighbour, 30% of those get a second way in (a loop); the rest stays rock; a level with no walkable way to the exit is rebuilt (up to 6 tries) | *estimated* |
 | structures | set pieces in `Structures` (`Maps.cs`); a required one claims a rock cell beside the path before side rooms grow, so every level has it; optional ones roll their chance; today: heart vault (required) | *estimated* |
 | loot spread | the same number of creatures as nine rooms used to hold, spread over all rooms but the first; emitters and spells go to side rooms first | *estimated* |

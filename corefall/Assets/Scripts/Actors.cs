@@ -86,19 +86,21 @@ public class EnemyType
 {
     public string name; public float hp, speed, melee, size, height, shotDamage, shotSpeed, interval;
     public bool flies, explodes, fireProof, acidProof; public Color color; public string shot;
+    public int minLayer;                     // the first layer (0-based) it can turn up on: deeper layers unlock tougher creatures
 
     static EnemyType T(string name, float hp, float speed, float melee, float size, float height, Color c, bool flies = false) =>
         new EnemyType { name = name, hp = hp, speed = speed, melee = melee, size = size, height = height, color = c, flies = flies };
     EnemyType Gun(string tag, float dmg, float speed, float every) { shot = tag; shotDamage = dmg; shotSpeed = speed; interval = every; return this; }
+    EnemyType From(int layer) { minLayer = layer; return this; }
 
     public static readonly EnemyType Mite = T("Hull Mite", 8, 4.2f, 10, .3f, .6f, new Color(.55f, .2f, .2f));
     public static readonly EnemyType Drifter = T("Drifter", 15, 2.6f, 12, .4f, .8f, new Color(.6f, .3f, .9f), true);
     public static readonly EnemyType Scav = T("Scavver", 22, 3f, 8, .35f, 1.6f, new Color(.55f, .5f, .2f)).Gun("PIN", 8, 16, 1.4f);
-    public static readonly EnemyType Popper = new EnemyType { name = "Popper Drone", hp = 10, speed = 4.5f, melee = 5, size = .35f, height = .7f, color = new Color(.9f, .25f, .1f), flies = true, explodes = true };
-    public static readonly EnemyType Welder = new EnemyType { name = "Welder Bot", hp = 45, speed = 2.2f, melee = 12, size = .45f, height = 1.6f, color = new Color(.9f, .55f, .1f), fireProof = true }.Gun("EMB", 8, 14, 1.1f);
-    public static readonly EnemyType Spitter = new EnemyType { name = "Bloom Spitter", hp = 40, speed = 2f, melee = 14, size = .5f, height = 1.1f, color = new Color(.35f, .75f, .15f), acidProof = true }.Gun("ACID", 10, 14, 2.2f);
-    public static readonly EnemyType Golem = new EnemyType { name = "Slag Golem", hp = 110, speed = 1.8f, melee = 30, size = .65f, height = 2f, color = new Color(.3f, .12f, .1f), fireProof = true }.Gun("RKT", 25, 14, 3f);
-    public static readonly EnemyType Warden = new EnemyType { name = "Core Warden", hp = 900, speed = 3f, melee = 35, size = 1.3f, height = 2.6f, color = new Color(.8f, .65f, .2f), flies = true, fireProof = true, acidProof = true }.Gun("SPK", 14, 20, .8f);
+    public static readonly EnemyType Popper = new EnemyType { name = "Popper Drone", hp = 10, speed = 4.5f, melee = 5, size = .35f, height = .7f, color = new Color(.9f, .25f, .1f), flies = true, explodes = true }.From(1);
+    public static readonly EnemyType Welder = new EnemyType { name = "Welder Bot", hp = 45, speed = 2.2f, melee = 12, size = .45f, height = 1.6f, color = new Color(.9f, .55f, .1f), fireProof = true }.Gun("EMB", 8, 14, 1.1f).From(1);
+    public static readonly EnemyType Spitter = new EnemyType { name = "Bloom Spitter", hp = 40, speed = 2f, melee = 14, size = .5f, height = 1.1f, color = new Color(.35f, .75f, .15f), acidProof = true }.Gun("ACID", 10, 14, 2.2f).From(2);
+    public static readonly EnemyType Golem = new EnemyType { name = "Slag Golem", hp = 110, speed = 1.8f, melee = 30, size = .65f, height = 2f, color = new Color(.3f, .12f, .1f), fireProof = true }.Gun("RKT", 25, 14, 3f).From(3);
+    public static readonly EnemyType Warden = new EnemyType { name = "Core Warden", hp = 900, speed = 3f, melee = 35, size = 1.3f, height = 2.6f, color = new Color(.8f, .65f, .2f), flies = true, fireProof = true, acidProof = true }.Gun("SPK", 14, 20, .8f).From(3);
 }
 
 public class Enemy : Actor

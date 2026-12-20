@@ -348,19 +348,21 @@ public partial class Game
             if (i == debugLayer) Frame(r, Acid, 3);
         }
 
-        Label(new Rect(p.x + 20, p.y + 118, 560, 20), "MAP KIND   (* = can come up on this layer in a normal run)", Sized(head, TextAnchor.MiddleLeft, 14), Acid);
+        Label(new Rect(p.x + 20, p.y + 118, 560, 20), "MAP KIND", Sized(head, TextAnchor.MiddleLeft, 14), Acid);
         for (int i = -1; i < KindNames.Length; i++)
         {
             int n = i + 1;
             var r = new Rect(p.x + 20 + n % 4 * 142, p.y + 142 + n / 4 * 40, 134, 34);
-            bool usual = i < 0 || System.Array.IndexOf(Pools[debugLayer], (MapKind)i) >= 0;
-            if (GUI.Button(r, i < 0 ? "Random" : KindNames[i] + (usual ? " *" : ""), button)) debugKind = i;
+            if (GUI.Button(r, i < 0 ? "Random" : KindNames[i], button)) debugKind = i;
             if (i == debugKind) Frame(r, Acid, 3);
         }
+        var unlocked = new System.Collections.Generic.List<string>();
+        if (debugKind >= 0) foreach (var t in Themes[debugKind].fauna) if (t.minLayer <= debugLayer) unlocked.Add(t.name);
+        Label(new Rect(p.x + 20, p.y + 262, 560, 18), debugKind < 0 ? "Pick a kind to see its creatures on this layer." : "Creatures here on layer " + (debugLayer + 1) + ": " + string.Join(", ", unlocked) + (debugLayer == 3 ? " + the Core Warden" : ""), text, A(Bone, .8f));
 
-        if (GUI.Button(new Rect(p.x + 20, p.y + 280, 276, 44), "BUILD LEVEL", button)) DebugJump(debugLayer, debugKind, false);
-        if (GUI.Button(new Rect(p.x + 304, p.y + 280, 276, 44), "SAFE DECK AFTER LAYER", button)) DebugJump(debugLayer, debugKind, true);
-        Label(new Rect(p.x + 20, p.y + 340, 560, 110), "BUILD LEVEL makes a fresh level (a new seed every press) for the layer and kind picked above.\n"
+        if (GUI.Button(new Rect(p.x + 20, p.y + 290, 276, 44), "BUILD LEVEL", button)) DebugJump(debugLayer, debugKind, false);
+        if (GUI.Button(new Rect(p.x + 304, p.y + 290, 276, 44), "SAFE DECK AFTER LAYER", button)) DebugJump(debugLayer, debugKind, true);
+        Label(new Rect(p.x + 20, p.y + 350, 560, 110), "BUILD LEVEL makes a fresh level (a new seed every press) for the layer and kind picked above.\n"
             + "SAFE DECK goes to the rest stop after the picked layer; its lift leads to the next one.\n"
             + "Either way you arrive alive and at full health; your gear is kept.", text, A(Bone, .8f));
     }

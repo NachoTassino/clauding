@@ -28,7 +28,7 @@ public partial class Game
     World.Style style;
     Pickup near;
 
-    public static readonly string[] LayerNames = { "Frost Crust", "Dead Refinery", "Bloom Hollows", "Molten Heart" };
+    public static readonly string[] LayerNames = { "Outer Shell", "Mantle", "Deep Mantle", "Core" };      // depth only; the map kind is the place
 
     public static readonly (string id, string name, string text)[] Perks = {
         ("fireproof", "Thermal Weave", "Fire and lava cannot hurt you"),
@@ -124,12 +124,10 @@ public partial class Game
         var L = MakeLayout(spawn.y - 9, 12);
         spawn.x = Mathf.Clamp(L.at[L.path[0].x, 0].x, 8, wide_ - 8);       // the landing sits above the first room of the walk
         float inward = spawn.x < wide_ / 2 ? 1 : -1;
-        var look = MapLook(mapKind);                               // the layer's materials, unless the kind brings its own
+        var look = theme = Themes[(int)mapKind];
+        dressStyle = Rand(0, 4);
         Mat rock = palRock = look.rock, second = palSecond = look.second, low = look.low;
-        Mat liquid = new[] { Mat.Water, Mat.Hydrazine, Mat.Acid, Mat.Lava }[depth];
-        Mat liquid2 = new[] { Mat.Cryo, Mat.Water, Mat.Sludge, Mat.Cryo }[depth];
-        Mat gas = new[] { Mat.CO2, Mat.Hydrogen, Mat.Methane, Mat.Hydrogen }[depth];       // sealed in the rock until something breaks it open
-        Mat gas2 = new[] { Mat.Methane, Mat.Oxygen, Mat.CO2, Mat.Methane }[depth];
+        Mat liquid = look.liquid, liquid2 = look.liquid2, gas = look.gas, gas2 = look.gas2;
 
         float off = Rand(0, 1000);
         float N(float u, float v, float f) => Mathf.PerlinNoise(u * f + off, v * f + off * .7f);
@@ -148,7 +146,7 @@ public partial class Game
                 var mat = edge ? Mat.Hull : n > look.cave && y < ground - 1.2f ? Mat.Air : m > .64f ? second : m < .33f ? low : rock;
                 if (mat != Mat.Air) w.Fill(X, Y, 0, X, Y, 0, mat);
             }
-            if (depth == 0 && X > 1 && X < w.W - 2)          // snow lies on the crust
+            if (depth == 0 && (mapKind == MapKind.Asteroid || mapKind == MapKind.Comet) && X > 1 && X < w.W - 2)          // snow lies on an icy crust
             {
                 int g = Scan(X, w.H - 1, -1, w.H);
                 if (g > 0 && w.Get(X, g, 0) != Mat.Hull) w.Fill(X, g + 1, 0, X, g + Rand(1, 4), 0, Mat.Snow);
@@ -167,12 +165,8 @@ public partial class Game
         for (int i = 0; i < 3 + depth * 3; i++) Dig(Anywhere(), Span(.3f, .6f), Mat.RadOre, m => m != Mat.Air);
         for (int i = 0; i < 4 + depth * 2; i++) Dig(Anywhere(), Span(.5f, 1.1f), Mat.Thermite, m => m != Mat.Air);
         for (int i = 0; i < 4; i++) Dig(Anywhere(), Span(.5f, 1f), Mat.Lift, m => m != Mat.Air);
-        // each layer has its own deposits
+        // each kind has its own deposits
         void Deposits(Mat m, int n, float a, float b) { for (int i = 0; i < n; i++) Dig(Anywhere(), Span(a, b), m, c => c != Mat.Air); }
-        if (depth == 0) Deposits(Mat.Snow, 24, .8f, 2f);
-        if (depth == 1) { Deposits(Mat.Scrap, 30, .5f, 1.2f); Deposits(Mat.Sulfur, 12, .4f, 1f); }
-        if (depth == 2) { Deposits(Mat.Amber, 22, .3f, .8f); Deposits(Mat.Spores, 10, .6f, 1.4f); Deposits(Mat.Sulfur, 10, .4f, 1f); }
-        if (depth == 3) { Deposits(Mat.Ash, 30, 1f, 2.4f); Deposits(Mat.Amber, 8, .3f, .7f); }
         KindDeposits(Deposits);
 
         // rooms on the walk first (in order), then the side rooms; the exit lies under the last room of the walk
@@ -208,7 +202,7 @@ public partial class Game
                 // a wrecked deck plate with fuel tanks on it
                 float y = floorY;
                 Block(c.x - 3, y, c.x + 3, y + .35f, Mat.Metal);
-                for (int j = 0; j < (depth == 1 ? 3 : 1); j++) { float tx = c.x + Span(-2.6f, 1.8f); Block(tx, y + .35f, tx + .8f, y + 1.35f, new[] { Mat.Tank, Mat.O2Tank, Mat.CryoTank }[Rand(0, 3)]); }
+                for (int j = 0; j < (mapKind == MapKind.Derelict || mapKind == MapKind.Wreck ? 3 : 1); j++) { float tx = c.x + Span(-2.6f, 1.8f); Block(tx, y + .35f, tx + .8f, y + 1.35f, new[] { Mat.Tank, Mat.O2Tank, Mat.CryoTank }[Rand(0, 3)]); }
                 if (i % 4 == 1)      // a room that still holds its air
                 {
                     if (rect) Plate(c.x - hw, c.y - hh, c.x + hw, c.y + hh, Mat.Oxygen);
@@ -217,7 +211,7 @@ public partial class Game
             }
             if (!rect && mapKind != MapKind.Hollow) for (int j = 0; j < 3; j++) Dig(c + Random.insideUnitCircle.normalized * (size + .25f), .35f, Mat.Crystal, m => m != Mat.Air);
             if (mapKind == MapKind.Asteroid) Dress(i, c, size); else Furnish(i, c, size, hw, hh, floorY);
-            AddLight(P(c.x, c.y + 1.2f), LightColors[depth][i % 2], 12);
+            AddLight(P(c.x, c.y + 1.2f), Lamp(i), 12);
         }
         // the ways between rooms go in after the furniture, so a deck plate or a planter never plugs a shaft
         Tunnel(depth == 0 ? new Vector2(spawn.x + inward * 11, top - .5f) : spawn, rooms[0], true);
@@ -240,8 +234,8 @@ public partial class Game
             AddLight(P(spawn.x, spawn.y + 2), new Color(.7f, .72f, 1f), 9, 1.2f);
             for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(new Vector2(spawn.x + inward * 11, top + 1), rooms[0], t), 2.1f, Mat.Air);
         }
-        AddLight(P(spawn.x - 4, spawn.y + 1), LightColors[depth][1], 8);
-        AddLight(P(spawn.x + 5, spawn.y + 1), LightColors[depth][0], 8);
+        AddLight(P(spawn.x - 4, spawn.y + 1), Lamp(1), 8);
+        AddLight(P(spawn.x + 5, spawn.y + 1), Lamp(0), 8);
 
         // exit chamber
         Dig(exit + Vector2.up * 2, depth == 3 ? 8 : 5, Mat.Air);
@@ -261,21 +255,17 @@ public partial class Game
 
         w.WakeAll();
         Decorate(spawn, rooms);
-        Ambience(new[] { new Color(.07f, .05f, .17f), new Color(.17f, .05f, .03f), new Color(.08f, .11f, .03f), new Color(.17f, .02f, .07f) }[depth],
-                 new[] { Acid, Orng, Pink, Pink }[depth], depth);
+        Ambience(theme.fog, theme.accent, depth);                // the music is the layer's: it grows tenser with depth
 
         player.pos = P(spawn.x, spawn.y + .05f);
         player.vel = Vector3.zero; player.burning = 0; aimAt = player.pos + new Vector3(4, 1.2f);
         startY = player.pos.y;
 
-        var pool = depth == 0 ? new[] { EnemyType.Mite, EnemyType.Drifter, EnemyType.Scav }
-                 : depth == 1 ? new[] { EnemyType.Scav, EnemyType.Popper, EnemyType.Welder, EnemyType.Mite }
-                 : depth == 2 ? new[] { EnemyType.Spitter, EnemyType.Drifter, EnemyType.Popper, EnemyType.Mite }
-                 : new[] { EnemyType.Golem, EnemyType.Welder, EnemyType.Popper, EnemyType.Scav };
-        // the same number of creatures as before (nine rooms' worth), spread over however many rooms this layout has; never in the first room
-        for (int j = 0; j < 9 * (2 + (depth + 1) / 2); j++)
-            Spawn(pool[Rand(0, pool.Length)], FloorNear(rooms[Rand(1, rooms.Count)] + new Vector2(Span(-3, 3), 0)), 1 + .25f * depth);
-        if (depth == 0) Spawn(EnemyType.Mite, FloorNear(spawn + new Vector2(inward * 13, 2)), 1);
+        // the kind says which creatures live here, the layer which of them are unlocked, how many and how tough
+        var pool = Fauna();
+        for (int j = 0; j < 9 * (2 + (depth + 1) / 2); j++)                 // spread over all rooms but the first
+            Spawn(pool[Rand(0, pool.Count)], FloorNear(rooms[Rand(1, rooms.Count)] + new Vector2(Span(-3, 3), 0)), 1 + .25f * depth);
+        if (depth == 0) Spawn(pool[0], FloorNear(spawn + new Vector2(inward * 13, 2)), 1);            // a first, mild one near the landing
 
         AddPickup(Pick.Heart, FloorNear(heartAt) + Vector3.up * .8f);
         // loot favours side rooms, so straying off the walk pays
@@ -350,11 +340,13 @@ public partial class Game
         world.Fill(cx - Cell(half), lo + 1, 0, cx + Cell(half), hi - 1, 0, m);
     }
 
-    // what makes each layer read at a glance: frost has snow and ice pillars, the refinery catwalks and fuel pipes, the hollows moss and spores, the heart lava and obsidian
+    // a plain asteroid comes in one of four looks, rolled per level: frost (snow and ice pillars), refinery (catwalks and fuel pipes),
+    // bloom (moss and spores) or molten (lava and obsidian)
+    int dressStyle;
     void Dress(int i, Vector2 c, float size)
     {
         float Side() => Span(-size, size);
-        switch (depth)
+        switch (dressStyle)
         {
             case 0:
             {
@@ -410,8 +402,7 @@ public partial class Game
         AddLight(P(v.x, v.y), Orng, 7);
     }
 
-    static readonly Color[][] LightColors = { new[] { new Color(.322f, 0f, 1f), new Color(.4f, .75f, 1f) }, new[] { new Color(1f, .333f, 0f), new Color(.918f, .008f, .494f) },
-        new[] { new Color(.753f, .988f, .016f), new Color(.918f, .008f, .494f) }, new[] { new Color(.918f, .008f, .494f), new Color(1f, .333f, 0f) } };
+    Color Lamp(int i) => i % 2 == 0 ? theme.lightA : theme.lightB;           // the kind's two lamp colours, alternating
 
     // shortcut: scenery is not solid and outlives explosions; give it cell footprints if that shows
     void Decorate(Vector2 spawn, List<Vector2> rooms)
@@ -419,10 +410,10 @@ public partial class Game
         for (int i = 0; i < rooms.Count; i++)
         {
             var c = rooms[i];
-            BuildBeacon(FloorNear(c + new Vector2(Span(-2.5f, 2.5f), 0)) + Vector3.forward * .7f, LightColors[depth][i % 2]);
+            BuildBeacon(FloorNear(c + new Vector2(Span(-2.5f, 2.5f), 0)) + Vector3.forward * .7f, Lamp(i));
             var top = P(c.x, c.y);
             while (!world.Solid(top) && top.y < c.y + 5) top.y += .2f;
-            BuildCable(top + new Vector3(-2, 0, 1), top + new Vector3(2, -.1f, 1), 1.1f, i % 2 == 0 ? Ink : LightColors[depth][0]);
+            BuildCable(top + new Vector3(-2, 0, 1), top + new Vector3(2, -.1f, 1), 1.1f, i % 2 == 0 ? Ink : Lamp(0));
         }
         var landing = P(spawn.x, spawn.y);
         if (depth == 0)

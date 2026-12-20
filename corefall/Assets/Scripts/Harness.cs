@@ -320,6 +320,21 @@ public class Harness : MonoBehaviour
         Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of map, four seeds each, and a random kind on every layer: a walkable way from the landing to the exit and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
             + "; two maps of one kind overlap " + Mathf.RoundToInt(meanAlike * 100) + "% beyond chance on average (most " + Mathf.RoundToInt(alike[alike.Count - 1] * 100) + "%); " + game.rebuilds + " levels rebuilt for want of a way down");
 
+        // the layer sets the difficulty, whatever the kind: no creature turns up before its layer, and deeper layers hold more of them
+        var early = new List<string>(); int shallowCount = 0, deepCount = 0;
+        for (int k = 0; k < 10; k++)
+            foreach (int d in new[] { 0, 2 })
+            {
+                game.forceKind = k; game.depth = d; game.LoadLevel();
+                var found = game.LevelCreatures();
+                if (d == 0) shallowCount += found.Count; else deepCount += found.Count;
+                foreach (var t in found) if (t.minLayer > d && !early.Contains(t.name + " on layer " + (d + 1))) early.Add(t.name + " on layer " + (d + 1));
+            }
+        game.forceKind = -1;
+        Add("layers", early.Count == 0 && deepCount > shallowCount, early.Count == 0
+            ? "every kind on layers 1 and 3: only unlocked creatures, " + shallowCount + " creatures on layer 1 against " + deepCount + " on layer 3"
+            : "too early: " + string.Join(", ", early));
+
         // the debug panel's jump: straight to layer 4 as a foundry, then to the deck after layer 2, alive each time
         p.dead = true; game.state = State.Dead;
         game.DebugJump(3, (int)MapKind.Foundry, false);

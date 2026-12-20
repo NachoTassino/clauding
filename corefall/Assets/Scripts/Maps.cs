@@ -15,36 +15,66 @@ public partial class Game
     public static readonly string[] KindNames = { "Asteroid core", "Derelict station", "Mining outpost", "Hollow asteroid", "Reactor complex",
         "Freighter wreck", "Comet nucleus", "Biodome", "Crystal geode", "Foundry" };
 
-    static readonly MapKind[][] Pools = {
-        new[] { MapKind.Asteroid, MapKind.Comet, MapKind.Mine, MapKind.Derelict },
-        new[] { MapKind.Derelict, MapKind.Wreck, MapKind.Reactor, MapKind.Mine, MapKind.Asteroid },
-        new[] { MapKind.Biodome, MapKind.Geode, MapKind.Hollow, MapKind.Asteroid, MapKind.Mine },
-        new[] { MapKind.Foundry, MapKind.Reactor, MapKind.Hollow, MapKind.Geode, MapKind.Asteroid },
-    };
-
-    MapKind PickKind() { var pool = Pools[depth]; return pool[rng.Next(pool.Length)]; }
+    // Any kind can come up on any layer (never the same kind twice in a row). The kind is the place: its rock, liquids, gases,
+    // light and creatures. The layer is how hard it is: how many creatures, how tough, which ones are unlocked
+    // (EnemyType.minLayer), how much hazard is buried, the loot tier, the music's tension and the Warden on the last layer.
+    MapKind PickKind()
+    {
+        int k;
+        do k = rng.Next(KindNames.Length); while (depth > 0 && k == (int)mapKind);
+        return (MapKind)k;
+    }
 
     // stations and workings are built from straight halls and corridors; the rest is carved round
     static bool IsRect(MapKind k) => k == MapKind.Derelict || k == MapKind.Mine || k == MapKind.Reactor || k == MapKind.Wreck || k == MapKind.Biodome || k == MapKind.Foundry;
 
-    // what the rock is made of, and how many natural caves it has (cave is a noise threshold: 2 means none)
-    (Mat rock, Mat second, Mat low, float cave) MapLook(MapKind k)
+    // cave is a noise threshold for natural caves (2 means none); fauna is listed mildest first, and only what the layer has unlocked spawns
+    class Theme
     {
-        Mat dr = new[] { Mat.Rock, Mat.Rock, Mat.Regolith, Mat.Basalt }[depth], ds = new[] { Mat.Ice, Mat.Metal, Mat.Moss, Mat.Obsidian }[depth], dl = new[] { Mat.Regolith, Mat.Rust, Mat.Fungus, Mat.Rock }[depth];
-        switch (k)
-        {
-            case MapKind.Derelict: return (Mat.Metal, Mat.Rock, Mat.Rust, 2);
-            case MapKind.Mine: return (dr, Mat.Regolith, dl, .62f);
-            case MapKind.Hollow: return (dr, ds, dl, 2);
-            case MapKind.Reactor: return (Mat.Metal, Mat.Basalt, Mat.Metal, 2);
-            case MapKind.Wreck: return (Mat.Metal, Mat.Rust, Mat.Rock, 2);
-            case MapKind.Comet: return (Mat.Ice, Mat.Rock, Mat.Regolith, .56f);
-            case MapKind.Biodome: return (Mat.Metal, Mat.Regolith, Mat.Rust, 2);
-            case MapKind.Geode: return (dr, Mat.Crystal, Mat.Amber, .5f);
-            case MapKind.Foundry: return (Mat.Basalt, Mat.Obsidian, Mat.Metal, 2);
-            default: return (dr, ds, dl, .52f);
-        }
+        public Mat rock, second, low; public float cave;
+        public Mat liquid, liquid2, gas, gas2;                 // gases are sealed in the rock until something breaks it open
+        public Color fog, accent, lightA, lightB;
+        public EnemyType[] fauna;
     }
+
+    static readonly Theme[] Themes = {
+        new Theme { rock = Mat.Rock, second = Mat.Ice, low = Mat.Regolith, cave = .52f, liquid = Mat.Water, liquid2 = Mat.Cryo, gas = Mat.CO2, gas2 = Mat.Methane,               // asteroid
+            fog = new Color(.07f, .05f, .17f), accent = Acid, lightA = new Color(.322f, 0f, 1f), lightB = new Color(.4f, .75f, 1f),
+            fauna = new[] { EnemyType.Mite, EnemyType.Drifter, EnemyType.Scav, EnemyType.Popper, EnemyType.Spitter, EnemyType.Golem } },
+        new Theme { rock = Mat.Metal, second = Mat.Rock, low = Mat.Rust, cave = 2, liquid = Mat.Hydrazine, liquid2 = Mat.Water, gas = Mat.Hydrogen, gas2 = Mat.Oxygen,        // derelict station
+            fog = new Color(.17f, .05f, .03f), accent = Orng, lightA = new Color(1f, .333f, 0f), lightB = new Color(.918f, .008f, .494f),
+            fauna = new[] { EnemyType.Scav, EnemyType.Mite, EnemyType.Popper, EnemyType.Welder, EnemyType.Golem } },
+        new Theme { rock = Mat.Rock, second = Mat.Regolith, low = Mat.Rust, cave = .62f, liquid = Mat.Water, liquid2 = Mat.Sludge, gas = Mat.Methane, gas2 = Mat.CO2,          // mining outpost
+            fog = new Color(.13f, .08f, .02f), accent = Orng, lightA = new Color(1f, .6f, .1f), lightB = new Color(.95f, .85f, .55f),
+            fauna = new[] { EnemyType.Scav, EnemyType.Mite, EnemyType.Welder, EnemyType.Popper, EnemyType.Golem } },
+        new Theme { rock = Mat.Regolith, second = Mat.Moss, low = Mat.Fungus, cave = 2, liquid = Mat.Water, liquid2 = Mat.Sludge, gas = Mat.Methane, gas2 = Mat.CO2,           // hollow asteroid
+            fog = new Color(.08f, .11f, .03f), accent = Pink, lightA = new Color(.753f, .988f, .016f), lightB = new Color(.918f, .008f, .494f),
+            fauna = new[] { EnemyType.Drifter, EnemyType.Mite, EnemyType.Popper, EnemyType.Spitter, EnemyType.Golem } },
+        new Theme { rock = Mat.Metal, second = Mat.Basalt, low = Mat.Metal, cave = 2, liquid = Mat.Cryo, liquid2 = Mat.Acid, gas = Mat.Hydrogen, gas2 = Mat.Oxygen,            // reactor complex
+            fog = new Color(.02f, .1f, .12f), accent = Acid, lightA = new Color(.1f, .95f, .85f), lightB = new Color(.753f, .988f, .016f),
+            fauna = new[] { EnemyType.Drifter, EnemyType.Scav, EnemyType.Welder, EnemyType.Popper, EnemyType.Golem } },
+        new Theme { rock = Mat.Metal, second = Mat.Rust, low = Mat.Rock, cave = 2, liquid = Mat.Hydrazine, liquid2 = Mat.Oil, gas = Mat.Hydrogen, gas2 = Mat.CO2,              // freighter wreck
+            fog = new Color(.1f, .07f, .05f), accent = Orng, lightA = new Color(1f, .45f, .1f), lightB = new Color(.6f, .75f, 1f),
+            fauna = new[] { EnemyType.Scav, EnemyType.Mite, EnemyType.Popper, EnemyType.Welder, EnemyType.Golem } },
+        new Theme { rock = Mat.Ice, second = Mat.Rock, low = Mat.Regolith, cave = .56f, liquid = Mat.Cryo, liquid2 = Mat.Water, gas = Mat.CO2, gas2 = Mat.Methane,             // comet nucleus
+            fog = new Color(.03f, .08f, .17f), accent = Acid, lightA = new Color(.4f, .75f, 1f), lightB = new Color(.9f, .95f, 1f),
+            fauna = new[] { EnemyType.Drifter, EnemyType.Mite, EnemyType.Scav, EnemyType.Spitter, EnemyType.Golem } },
+        new Theme { rock = Mat.Metal, second = Mat.Regolith, low = Mat.Rust, cave = 2, liquid = Mat.Sludge, liquid2 = Mat.Water, gas = Mat.Methane, gas2 = Mat.Oxygen,         // biodome
+            fog = new Color(.05f, .12f, .06f), accent = Pink, lightA = new Color(.753f, .988f, .016f), lightB = new Color(1f, .8f, .4f),
+            fauna = new[] { EnemyType.Mite, EnemyType.Drifter, EnemyType.Popper, EnemyType.Spitter, EnemyType.Golem } },
+        new Theme { rock = Mat.Basalt, second = Mat.Crystal, low = Mat.Amber, cave = .5f, liquid = Mat.Acid, liquid2 = Mat.Water, gas = Mat.CO2, gas2 = Mat.Hydrogen,          // crystal geode
+            fog = new Color(.11f, .03f, .17f), accent = Pink, lightA = new Color(.45f, .16f, 1f), lightB = new Color(.2f, .9f, 1f),
+            fauna = new[] { EnemyType.Drifter, EnemyType.Mite, EnemyType.Welder, EnemyType.Spitter, EnemyType.Golem } },
+        new Theme { rock = Mat.Basalt, second = Mat.Obsidian, low = Mat.Metal, cave = 2, liquid = Mat.Lava, liquid2 = Mat.Cryo, gas = Mat.Hydrogen, gas2 = Mat.Methane,        // foundry
+            fog = new Color(.17f, .02f, .07f), accent = Pink, lightA = new Color(.918f, .008f, .494f), lightB = new Color(1f, .333f, 0f),
+            fauna = new[] { EnemyType.Scav, EnemyType.Mite, EnemyType.Welder, EnemyType.Popper, EnemyType.Golem } },
+    };
+
+    Theme theme;                                       // the current level's
+    public List<EnemyType> LevelCreatures() => enemies.ConvertAll(e => e.type);
+
+    // the creatures this level can hold: the kind's fauna, cut down to what the layer has unlocked
+    List<EnemyType> Fauna() => new List<EnemyType>(theme.fauna).FindAll(t => t.minLayer <= depth);
 
     // ---------- layout: a grid of cells with a random walk down it, the way Spelunky lays out a level ----------
     // The walk is the main path from the landing (top row) to the exit (bottom row); it drifts sideways far more than it drops.
@@ -336,9 +366,16 @@ public partial class Game
     {
         switch (mapKind)
         {
+            case MapKind.Asteroid: put(Mat.Snow, 16, .8f, 2f); put(Mat.Amber, 6, .3f, .7f); break;
+            case MapKind.Derelict: put(Mat.Scrap, 30, .5f, 1.2f); put(Mat.Sulfur, 12, .4f, 1f); break;
             case MapKind.Mine: put(Mat.Ore, 70, .5f, 1.4f); put(Mat.Sulfur, 10, .4f, 1f); put(Mat.Thermite, 6, .5f, 1f); put(Mat.RadOre, 4, .3f, .6f); break;
+            case MapKind.Hollow: put(Mat.Amber, 22, .3f, .8f); put(Mat.Spores, 10, .6f, 1.4f); break;
+            case MapKind.Reactor: put(Mat.Scrap, 12, .5f, 1.2f); put(Mat.Ash, 10, .8f, 1.8f); break;
+            case MapKind.Wreck: put(Mat.Scrap, 30, .5f, 1.2f); put(Mat.Sulfur, 8, .4f, 1f); break;
             case MapKind.Comet: put(Mat.DryIce, 20, .5f, 1.4f); put(Mat.MethaneIce, 20, .5f, 1.4f); put(Mat.Cryo, 14, .6f, 1.4f); put(Mat.Snow, 20, .8f, 1.8f); break;
+            case MapKind.Biodome: put(Mat.Spores, 10, .6f, 1.4f); put(Mat.Amber, 10, .3f, .8f); put(Mat.Sulfur, 6, .4f, 1f); break;
             case MapKind.Geode: put(Mat.Crystal, 40, .3f, .8f); put(Mat.Amber, 20, .3f, .8f); break;
+            case MapKind.Foundry: put(Mat.Ash, 30, 1f, 2.4f); put(Mat.Sulfur, 10, .4f, 1f); break;
         }
     }
 }
