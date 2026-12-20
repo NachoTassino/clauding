@@ -1,0 +1,49 @@
+# Corefall: where things are
+
+Unity 6000.7.1f1, 2D side-view space game inspired by Noita. Real path `C:\claudio-corefall\corefall`; `C:\claudiogames\app` is a junction to it. Git branch `corefall`, local only: the remote is public, do not push without the user's OK.
+
+Everything is code: no art, sound or model files. Models are built in `Models.cs` and `Forge.cs`, sounds in `Sound.cs`, icons in `Icons.cs`. Docs: `README.md` (controls), `MECHANICS.md` (every number; update it when a rule changes), `mechanics.json` (older export of the same, not kept in sync), `CREDITS.md`.
+
+## Source: `Assets/Scripts/` (all C#, one namespace-less project)
+
+`Game` is one `partial class` spread over `Game.cs`, `Level.cs`, `Hud.cs` and `Models.cs`; `World` is one `partial class` over `World.cs` and `WorldView.cs`.
+
+| File | What is in it |
+|---|---|
+| `World.cs` | The cell simulation. `enum Mat`, `Info[]` (colour, kind, density per material, same order as the enum), `Step()`, `Fall/Flow/Slide/Lift/Drift`, reactions (`Slag`, `Corrode`, `Chill`, `Hot`, `Ignite`, `Burn`, `Glow` = plasma, `Decay`, `Rupture`), `Conduct` (electricity), `Carve` (explosions/digging), `Fill/Ball/WakeAll` (generation) |
+| `WorldView.cs` | Draws the world: `BuildView`, `Survey` (cells to textures), `Shine` (glowing materials), `Paint` (per frame). Shader material palette `_MatCol[48]` is filled here |
+| `Game.cs` | Main loop `Update/Tick`, `UpdatePlayer`, `Environment` (liquids, fire, plasma, cold, radiation, gel on bodies), `Hurt/Kill/Explode`, projectiles (`Fire/Advance/Impact/Splash/Shock`), enemy AI `UpdateEnemies`, camera `PlaceCamera` |
+| `Level.cs` | `LoadLevel` (terrain, pockets, rooms, tanks, spawns), `LoadDeck` (safe deck), `Perks`, pickups (`AddPickup/UpdatePickups/Use`), particles and flashes `UpdateEffects` |
+| `Magic.cs` | `Spell`, `Spells` table (every spell and its numbers), `Fx` flags, `Emitter` (wand: draw order, mana, delay, `Cast`, `Random`) |
+| `Actors.cs` | `Controls`, `Actor` (movement and collision), `Player` (movement constants), `EnemyType` (all creature stats), `Enemy` |
+| `Hud.cs` | `OnGUI` interface, inventory, `Under` (name under the cursor), material names `MatName` |
+| `Models.cs` | Procedural 3D models: runner `BuildAstronaut`, creatures `Build*`, `BuildPickup`, scenery `BuildCraft/Beacon/Cable`, particles `Spark` |
+| `Forge.cs` | Mesh toolkit the models use (box, loft, lathe, tube, skinned parts) |
+| `Rig.cs` | Skeleton animation `Rig`, `Limb`, `Spring`, and `Corpse` |
+| `Icons.cs` | Spell, perk and status icons drawn from distance functions; add a drawing here for every new spell tag |
+| `Sound.cs` | Synthesised effects and music; `Sound.Cast(spell)` picks a cast sound by `Fx` |
+| `Look.cs` | Camera post effect (bloom, tone) |
+| `Harness.cs` | `--screenshot` and `--self-test`; `SelfTest` has one `Add(...)` per check (add a check for each new rule) |
+| `Temp.cs` | Empty on purpose |
+
+Editor: `Assets/Editor/CraftBuild.cs` (`CraftBuild.Build`, makes `Assets/Scenes/Main.unity` and builds).
+
+## Shaders: `Assets/Resources/`
+`Terrain.shader` + `Terrain.cginc` (the world: solids, liquids, gas haze; materials are looked up by the numeric `Mat` id, special cases for ids 1-9, 12-14, 17), `TerrainLight.shader` (light map), `TerrainMirror.shader` (reflections), `Drop.shader` (falling liquid), `Post.shader` (camera effect), `Thing.shader` (models), `Glow.shader` (projectiles, particles), `Text.shader`. Fonts in `Resources/Fonts/`.
+
+## Not source
+`Build/` built game (`Game.exe`, ignored by git). `Library/ Logs/ UserSettings/ shots/ ref/` ignored by git (`ref/moodboard` is the art reference). `Backup3D/` the earlier 3D version, its own copy of sources and build. `Logs/before-*` are manual snapshots of old source. `ProjectSettings/ Packages/` Unity config.
+
+## Where to look for...
+- A material or reaction: `World.cs` (`Mat`, `Info`, then the method named above). Its look: `WorldView.cs` `Shine`, `Terrain.shader`. Its effect on bodies: `Game.cs` `Environment`.
+- A spell: `Magic.cs` `Spells` (numbers), `Game.cs` `Impact`/`Advance` (what it does in the world), `Icons.cs`, `Sound.cs` `Cast`.
+- A creature: stats `Actors.cs` `EnemyType`, model `Models.cs`, behaviour `Game.cs` `UpdateEnemies`.
+- Level layout and loot: `Level.cs` `LoadLevel`. Perks: `Level.cs` `Perks` and `Use`. Player movement numbers: `Actors.cs` `Player`.
+- UI text and layout: `Hud.cs`.
+
+## Build and test (no editor window; the Unity terms dialog blocks the GUI)
+```
+"C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath C:\claudio-corefall\corefall -executeMethod CraftBuild.Build -logFile Logs\build.log
+Build\Game.exe --self-test Logs\selftest.json
+```
+Every step in the JSON should say `passed: true`. `CraftBuild.Build` rewrites `Assets/Scenes/Main.unity`; `git checkout` it if that is the only scene change. Commit before and after changes.
