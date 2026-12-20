@@ -15,12 +15,17 @@ public static class CraftBuild
     public static void BuildWeb()
     {
         Prepare();
-        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
-        PlayerSettings.WebGL.decompressionFallback = true;      // works on any static host
+        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+        PlayerSettings.WebGL.decompressionFallback = false;
+        if (System.IO.Directory.Exists("Build/Web")) System.IO.Directory.Delete("Build/Web", true);
         PlayerSettings.WebGL.wasm2023 = false;                  // with it on, every touch throws SuspendError (Unity bug)
         Run("Build/Web", BuildTarget.WebGL);
         // our own page: fills the screen and caps the pixel count
         System.IO.File.Copy("Assets/Editor/phone.html", "Build/Web/index.html", true);
+        const string data = "Build/Web/Build/Web.data";
+        System.IO.File.WriteAllText(data + ".txt", System.Convert.ToBase64String(System.IO.File.ReadAllBytes(data)));
+        System.IO.File.Delete(data);
+        if (System.IO.Directory.Exists("Build/Web/TemplateData")) System.IO.Directory.Delete("Build/Web/TemplateData", true);
     }
 
     static void Run(string path, BuildTarget target)

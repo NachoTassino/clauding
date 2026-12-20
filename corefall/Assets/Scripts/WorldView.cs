@@ -173,7 +173,7 @@ public partial class World
 
                 // matter bleeds one cell outwards so the warped, rounded edge still knows what it is made of
                 Mat hard = solid ? m : Mat.Air, soft = fluid ? m : Mat.Air;
-                if (i > 0 && i < w - 1 && j > 0 && j < h - 1)
+                if (inside[k] <= 14 && i > 0 && i < w - 1 && j > 0 && j < h - 1)       // deeper than that, all neighbours are rock
                     for (int a = 0; a < 8 && (hard == Mat.Air || soft == Mat.Air); a++)
                     {
                         var o = seen[k + around[a]];

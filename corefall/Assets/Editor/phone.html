@@ -17,14 +17,15 @@
   <script src="Build/Web.loader.js"></script>
   <script>
     const load = document.getElementById("load");
-    createUnityInstance(document.getElementById("unity-canvas"), {
-      dataUrl: "Build/Web.data.unityweb",
-      frameworkUrl: "Build/Web.framework.js.unityweb",
-      codeUrl: "Build/Web.wasm.unityweb",
+    // the game data travels as text (some hosts serve no .data files) and is unpacked here
+    fetch("Build/Web.data.txt").then(r => r.text()).then(text => createUnityInstance(document.getElementById("unity-canvas"), {
+      dataUrl: URL.createObjectURL(new Blob([Uint8Array.from(atob(text), c => c.charCodeAt(0))])),
+      frameworkUrl: "Build/Web.framework.js",
+      codeUrl: "Build/Web.wasm",
       companyName: "Corefall", productName: "Corefall", productVersion: "1.0",
       // draw fewer pixels than the phone has (a OnePlus 8T would draw 2.6 per CSS pixel)
       devicePixelRatio: Math.min(window.devicePixelRatio, 1.25),
-    }, p => load.textContent = "Loading " + Math.round(p * 100) + "%")
+    }, p => load.textContent = "Loading " + Math.round(p * 100) + "%"))
       .then(() => load.remove())
       .catch(message => load.textContent = message);
   </script>

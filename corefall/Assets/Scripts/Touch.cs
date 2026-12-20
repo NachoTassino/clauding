@@ -9,6 +9,7 @@ public partial class Game
     int moveFinger = -1, aimFinger = -1;
     Vector2 moveFrom, moveTo, aimFrom, aimTo;
     bool jetWas, fireWas, altWas;
+    float frame = 1f / 60;                                         // smoothed, for the counter
 
     // the HUD is drawn taller-than-life on a phone so it can be read; menus need the full 720
     float HudHeight => Mobile && state == State.Playing ? 560 : 720;
@@ -34,6 +35,7 @@ public partial class Game
     void ReadTouch()
     {
         float k = HudScale, W = Screen.width / k;
+        frame = Mathf.Lerp(frame, Time.unscaledDeltaTime, .05f);
         bool playing = state == State.Playing, jet = false, alt = false;
         bool moving = false, aiming = false;
 
@@ -101,6 +103,7 @@ public partial class Game
             Stick(moveFinger >= 0, moveFrom, moveTo, new Vector2(110, H - 110), "MOVE");
             Stick(aimFinger >= 0, aimFrom, aimTo, new Vector2(W - 110, H - 110), "AIM");
         }
+        Label(new Rect(W / 2 - 40, 52, 80, 16), Mathf.RoundToInt(1 / frame) + " FPS", pix, A(Bone, .7f));
         if (Screen.height > Screen.width) Tag(new Rect(W / 2 - 110, H / 2 - 20, 220, 40), "TURN YOUR PHONE", Acid, Ink, Sized(head, TextAnchor.MiddleCenter, 16));
     }
 
