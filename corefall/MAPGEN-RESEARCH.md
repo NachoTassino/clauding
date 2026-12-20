@@ -21,6 +21,6 @@
 4. Validate reachability on the final map; reroll the failed part.
 
 ## Proposal for Corefall (level is 64×88 m)
-- **Phase 1 — layout:** a 4×5 grid of ~16×17 m cells. Random walk from the landing cell (top) to the exit cell (bottom), biased sideways. Off-path cells become optional rooms, caves or pockets, never solid rock. Move the harness `Reach` check into generation and reroll on failure.
+- **Phase 1 — layout (done 2026-12-20):** a 4×5 grid of ~16×17 m cells. Random walk from the landing cell (top) to the exit cell (bottom), biased sideways. Off-path cells become optional rooms, caves or pockets, never solid rock. Move the harness `Reach` check into generation and reroll on failure.
 - **Phase 2 — anchors and loops:** required pieces first (landing, exit gate, the heart vault behind a chokepoint off the path, one signature structure per map kind), then filler. Brogue-style loop pass between cells far apart by path, often through breakable material so the player can choose to dig.
 - **Phase 3 — variety:** room templates per kind with chunk slots and dice; natural kinds carved by random walkers inside cells; per-seed modifiers (flooded, depressurised, dark, low gravity).

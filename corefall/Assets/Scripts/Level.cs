@@ -93,7 +93,20 @@ public partial class Game
     void Block(float x0, float y0, float x1, float y1, Mat m) => world.Fill(Cell(x0), Cell(y0), 0, Cell(x1) - 1, Cell(y1) - 1, 0, m);
     float Span(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
+    public int rebuilds;                                   // levels thrown away because they had no way to the exit
+
     public void LoadLevel()
+    {
+        var kind = forceKind >= 0 ? (MapKind)forceKind : PickKind();
+        for (int tries = 0; ; tries++)
+        {
+            BuildLevel(kind);
+            if (tries == 5 || Reachable(player.pos, exitPos)) break;
+            rebuilds++;
+        }
+    }
+
+    void BuildLevel(MapKind kind)
     {
         Clear();
         Random.InitState(rng.Next());
@@ -105,8 +118,12 @@ public partial class Game
         float top = depth == 0 ? 74 : tall - 1;                 // the first layer opens onto space
         surface = depth == 0 ? Cell(top) - 6 : 0;
 
-        mapKind = forceKind >= 0 ? (MapKind)forceKind : PickKind();
+        mapKind = kind;
         bool rect = IsRect(mapKind);
+        var spawn = new Vector2(0, depth == 0 ? top : tall - 8);
+        var L = MakeLayout(spawn.y - 9, 12);
+        spawn.x = Mathf.Clamp(L.at[L.path[0].x, 0].x, 8, wide_ - 8);       // the landing sits above the first room of the walk
+        float inward = spawn.x < wide_ / 2 ? 1 : -1;
         var look = MapLook(mapKind);                               // the layer's materials, unless the kind brings its own
         Mat rock = palRock = look.rock, second = palSecond = look.second, low = look.low;
         Mat liquid = new[] { Mat.Water, Mat.Hydrazine, Mat.Acid, Mat.Lava }[depth];
@@ -120,7 +137,7 @@ public partial class Game
         {
             float x = X * World.S;
             float ground = depth == 0 ? top + (Mathf.PerlinNoise(x * .11f + off, 1) - .5f) * 7 + (Mathf.PerlinNoise(x * .6f, 2) - .5f) * .8f : tall;
-            if (depth == 0 && x < 17) ground = Mathf.Lerp(top, ground, Mathf.Clamp01((x - 14) / 3));      // a level landing site
+            if (depth == 0) ground = Mathf.Lerp(top, ground, Mathf.Clamp01((Mathf.Abs(x - spawn.x) - 8) / 3));      // a level landing site
             for (int Y = 0; Y < w.H; Y++)
             {
                 float y = Y * World.S;
@@ -158,15 +175,12 @@ public partial class Game
         if (depth == 3) { Deposits(Mat.Ash, 30, 1f, 2.4f); Deposits(Mat.Amber, 8, .3f, .7f); }
         KindDeposits(Deposits);
 
-        // caverns joined by tunnels, zig-zagging, so there is always a way down
-        var spawn = new Vector2(8, depth == 0 ? top : tall - 8);
+        // rooms on the walk first (in order), then the side rooms; the exit lies under the last room of the walk
         var rooms = new List<Vector2>();
-        float floor = 8, start = (depth == 0 ? top : spawn.y) - 9;
-        for (int i = 0; i < 9; i++) rooms.Add(RoomAt(i, start, floor));
-        var exit = new Vector2(32, 4);
-        var prev = depth == 0 ? new Vector2(19, top - .5f) : spawn;
-        int leg = 0;
-        foreach (var r in new List<Vector2>(rooms) { exit + Vector2.up * 2 }) { Tunnel(prev, r, leg++, rooms.Count + 1); prev = r; }
+        foreach (var p in L.path) rooms.Add(L.at[p.x, p.y]);
+        foreach (var p in L.side) rooms.Add(L.at[p.x, p.y]);
+        var last = L.at[L.path[L.path.Count - 1].x, Rows - 1];
+        var exit = new Vector2(last.x, 4);
         for (int i = 0; i < rooms.Count; i++)
         {
             var c = rooms[i];
@@ -178,7 +192,7 @@ public partial class Game
                 reserved.Add(new Rect(c.x - hw - 1, c.y - hh - 1, hw * 2 + 2, hh * 2 + 2));
                 size = Mathf.Min(hw, 5f); floorY = c.y - hh;
             }
-            else if (mapKind == MapKind.Hollow) { Island(c); size = 4f; floorY = c.y - .2f; }
+            else if (mapKind == MapKind.Hollow) { Dig(c, 4, Mat.Air); Island(c); size = 4f; floorY = c.y - .2f; }      // cells outside the cavity still get a pocket
             else
             {
                 Dig(c, size, Mat.Air); Dig(c + Vector2.right * size * .8f, size * .75f, Mat.Air); Dig(c + Vector2.left * size * .8f, size * .75f, Mat.Air);
@@ -205,6 +219,10 @@ public partial class Game
             if (mapKind == MapKind.Asteroid) Dress(i, c, size); else Furnish(i, c, size, hw, hh, floorY);
             AddLight(P(c.x, c.y + 1.2f), LightColors[depth][i % 2], 12);
         }
+        // the ways between rooms go in after the furniture, so a deck plate or a planter never plugs a shaft
+        Tunnel(depth == 0 ? new Vector2(spawn.x + inward * 11, top - .5f) : spawn, rooms[0], true);
+        foreach (var (a, b) in L.links) Tunnel(L.at[a.x, a.y], L.at[b.x, b.y]);
+        Tunnel(last, exit + Vector2.up * 2, true);
 
         // landing site
         if (depth > 0)
@@ -218,9 +236,9 @@ public partial class Game
         }
         else
         {
-            Block(.5f, top - 3, 15, top, rock);
+            Block(Mathf.Max(.5f, spawn.x - 7.5f), top - 3, Mathf.Min(wide_ - .5f, spawn.x + 7), top, rock);
             AddLight(P(spawn.x, spawn.y + 2), new Color(.7f, .72f, 1f), 9, 1.2f);
-            for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(new Vector2(19, top + 1), rooms[0], t), 2.1f, Mat.Air);
+            for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(new Vector2(spawn.x + inward * 11, top + 1), rooms[0], t), 2.1f, Mat.Air);
         }
         AddLight(P(spawn.x - 4, spawn.y + 1), LightColors[depth][1], 8);
         AddLight(P(spawn.x + 5, spawn.y + 1), LightColors[depth][0], 8);
@@ -234,10 +252,12 @@ public partial class Game
 
         // a sealed vault holding the heart cell, with a glass bar you can see it through; break the glass to get in
         if (mapKind == MapKind.Hollow) Plate(7, 9, 57, 15, liquid);              // the cave floods at the bottom
-        var vault = FindVault(rooms, spawn, exit, wide_, top);
-        Vector2 heartAt;
-        if (vault != null) { BuildVault(vault.Value.at, vault.Value.room, vault.Value.side); heartAt = vault.Value.at; }
-        else heartAt = BuildCrate(rooms[4]);                                       // no room for a vault: a sealed crate in a hall
+        Vector2 heartAt = Vector2.zero;
+        var placed = new HashSet<int>();
+        foreach (var (s, cell, door) in L.claimed)
+            if (BuildStructure(s, L.at[cell.x, cell.y], door == null ? (Vector2?)null : L.at[door.Value.x, door.Value.y], ref heartAt)) placed.Add(s);
+        for (int s = 0; s < Structures.Length; s++)
+            if (Structures[s].required && !placed.Contains(s)) StructureFallback(s, rooms, ref heartAt);     // e.g. no room for a vault: a sealed crate in a hall
 
         w.WakeAll();
         Decorate(spawn, rooms);
@@ -252,14 +272,21 @@ public partial class Game
                  : depth == 1 ? new[] { EnemyType.Scav, EnemyType.Popper, EnemyType.Welder, EnemyType.Mite }
                  : depth == 2 ? new[] { EnemyType.Spitter, EnemyType.Drifter, EnemyType.Popper, EnemyType.Mite }
                  : new[] { EnemyType.Golem, EnemyType.Welder, EnemyType.Popper, EnemyType.Scav };
-        foreach (var room in rooms)
-            for (int j = 0; j < 2 + (depth + 1) / 2; j++)
-                Spawn(pool[Rand(0, pool.Length)], FloorNear(room + new Vector2(Span(-3, 3), 0)), 1 + .25f * depth);
-        if (depth == 0) Spawn(EnemyType.Mite, FloorNear(spawn + new Vector2(13, 2)), 1);
+        // the same number of creatures as before (nine rooms' worth), spread over however many rooms this layout has; never in the first room
+        for (int j = 0; j < 9 * (2 + (depth + 1) / 2); j++)
+            Spawn(pool[Rand(0, pool.Length)], FloorNear(rooms[Rand(1, rooms.Count)] + new Vector2(Span(-3, 3), 0)), 1 + .25f * depth);
+        if (depth == 0) Spawn(EnemyType.Mite, FloorNear(spawn + new Vector2(inward * 13, 2)), 1);
 
         AddPickup(Pick.Heart, FloorNear(heartAt) + Vector3.up * .8f);
-        foreach (int i in new[] { 1, 5 }) AddPickup(Pick.Emitter, FloorNear(rooms[i] + Vector2.right * 1.6f) + Vector3.up * .8f, emitter: Emitter.Random(depth, rng));
-        foreach (int i in new[] { 3, 7 }) AddPickup(Pick.Spell, FloorNear(rooms[i] + Vector2.left * 1.6f) + Vector3.up * .8f, spell: Spells.All[Rand(0, Spells.All.Length)]);
+        // loot favours side rooms, so straying off the walk pays
+        var loot = new List<Vector2>(rooms.GetRange(L.path.Count, L.side.Count)); Shuffle(loot);
+        var walk = rooms.GetRange(1, L.path.Count - 1); Shuffle(walk); loot.AddRange(walk);
+        for (int i = 0; i < 4; i++)
+        {
+            var at = loot[i % loot.Count];
+            if (i < 2) AddPickup(Pick.Emitter, FloorNear(at + Vector2.right * 1.6f) + Vector3.up * .8f, emitter: Emitter.Random(depth, rng));
+            else AddPickup(Pick.Spell, FloorNear(at + Vector2.left * 1.6f) + Vector3.up * .8f, spell: Spells.All[Rand(0, Spells.All.Length)]);
+        }
 
         if (depth == 3) Spawn(EnemyType.Warden, exitPos + Vector3.up * 3, 1);
         else AddPickup(Pick.Portal, exitPos);
@@ -322,7 +349,6 @@ public partial class Game
         if (lo < 0 || hi < 0 || hi - lo > Cell(9)) return;
         world.Fill(cx - Cell(half), lo + 1, 0, cx + Cell(half), hi - 1, 0, m);
     }
-    static float Seg(Vector2 p, Vector2 a, Vector2 b) { var ab = b - a; float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(.0001f, ab.sqrMagnitude)); return Vector2.Distance(p, a + ab * t); }
 
     // what makes each layer read at a glance: frost has snow and ice pillars, the refinery catwalks and fuel pipes, the hollows moss and spores, the heart lava and obsidian
     void Dress(int i, Vector2 c, float size)
@@ -369,33 +395,6 @@ public partial class Game
                 break;
             }
         }
-    }
-
-    // a free spot for a vault: beside a room, so a glass bar can join them, or failing that anywhere clear of the way down
-    (Vector2 at, Vector2? room, float side)? FindVault(List<Vector2> rooms, Vector2 spawn, Vector2 exit, float wide, float top)
-    {
-        var path = new List<Vector2> { spawn }; path.AddRange(rooms); path.Add(exit);
-        bool Free(Vector2 at)
-        {
-            if (at.x < 8 || at.x > wide - 8 || at.y < 14 || at.y > top - 10) return false;
-            for (int k = 0; k + 1 < path.Count; k++) if (Seg(at, path[k], path[k + 1]) < 7.5f) return false;
-            foreach (var r in rooms) if (Vector2.Distance(at, r) < 9) return false;
-            var box = new Rect(at.x - 5.5f, at.y - 4f, 11, 8);
-            foreach (var r in reserved) if (r.Overlaps(box)) return false;
-            return true;
-        }
-        foreach (int ri in new[] { 4, 2, 6, 3, 5, 1, 7 })
-            foreach (float side in new[] { -1f, 1f })
-            {
-                var at = rooms[ri] + new Vector2(side * 12.5f, Span(-1.5f, 1.5f));
-                if (Free(at)) return (at, rooms[ri], side);
-            }
-        for (int tries = 0; tries < 80; tries++)
-        {
-            var at = new Vector2(Span(8, wide - 8), Span(14, top - 10));
-            if (Free(at)) return (at, null, 0);
-        }
-        return null;
     }
 
     void BuildVault(Vector2 v, Vector2? room, float side)

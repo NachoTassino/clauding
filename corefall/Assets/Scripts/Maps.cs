@@ -46,18 +46,137 @@ public partial class Game
         }
     }
 
-    // the nine rooms, top to bottom
-    Vector2 RoomAt(int i, float start, float floor)
+    // ---------- layout: a grid of cells with a random walk down it, the way Spelunky lays out a level ----------
+    // The walk is the main path from the landing (top row) to the exit (bottom row); it drifts sideways far more than it drops.
+    // Cells off the path become side rooms grown from rooms already joined (some joined twice, which makes loops), claimed
+    // structures, or plain rock to dig through.
+    const int Cols = 4, Rows = 5;
+    enum CellUse { Rock, Path, Side, Structure }
+
+    class Layout
     {
-        float y = Mathf.Lerp(start, floor + 4, i / 8f);
-        switch (mapKind)
+        public CellUse[,] use = new CellUse[Cols, Rows];
+        public Vector2[,] at = new Vector2[Cols, Rows];
+        public List<Vector2Int> path = new List<Vector2Int>(), side = new List<Vector2Int>();
+        public List<(Vector2Int a, Vector2Int b)> links = new List<(Vector2Int, Vector2Int)>();
+        public List<(int structure, Vector2Int cell, Vector2Int? door)> claimed = new List<(int, Vector2Int, Vector2Int?)>();
+    }
+
+    Layout MakeLayout(float start, float bottom)
+    {
+        var L = new Layout();
+        for (int c = 0; c < Cols; c++)
+            for (int r = 0; r < Rows; r++)
+                L.at[c, r] = new Vector2(Mathf.Clamp(8 + 16 * c + Span(-3, 3), 9.5f, 54.5f), Mathf.Lerp(start, bottom, r / (Rows - 1f)) + Span(-1.5f, 1.5f));
+        bool In(Vector2Int p) => p.x >= 0 && p.y >= 0 && p.x < Cols && p.y < Rows;
+        var dirs = new[] { Vector2Int.left, Vector2Int.right, Vector2Int.up, Vector2Int.down };   // up and down are rows here: y counts downwards
+
+        var cur = new Vector2Int(rng.Next(Cols), 0);
+        L.use[cur.x, 0] = CellUse.Path; L.path.Add(cur);
+        while (true)
         {
-            case MapKind.Wreck: return new Vector2(32, y);
-            case MapKind.Hollow: return new Vector2(32 + 15 * Mathf.Sin(i * 1.5f), y);
-            case MapKind.Derelict: case MapKind.Mine: case MapKind.Reactor: case MapKind.Biodome: case MapKind.Foundry:
-                return new Vector2((i % 2 == 0 ? 44 : 20) + Span(-1.5f, 1.5f), y);
-            default: return new Vector2((i % 2 == 0 ? 44 : 18) + Span(-7, 9), y);
+            int roll = rng.Next(5);                                // 2 in 5 left, 2 in 5 right, 1 in 5 down; a wall or a used cell means down
+            var next = cur + (roll < 2 ? Vector2Int.left : Vector2Int.right);
+            if (roll == 4 || !In(next) || L.use[next.x, next.y] != CellUse.Rock)
+            {
+                if (cur.y == Rows - 1) break;
+                next = cur + Vector2Int.up;
+            }
+            L.use[next.x, next.y] = CellUse.Path; L.links.Add((cur, next)); L.path.Add(next); cur = next;
         }
+
+        // required structures claim their cells first, so they are always there; a cell beside the path is best, so it can show through glass
+        var rock = new List<Vector2Int>();
+        for (int c = 0; c < Cols; c++) for (int r = 0; r < Rows; r++) if (L.use[c, r] == CellUse.Rock) rock.Add(new Vector2Int(c, r));
+        Vector2Int? PathBeside(Vector2Int p)
+        {
+            foreach (var d in new[] { Vector2Int.left, Vector2Int.right }) { var n = p + d; if (In(n) && L.use[n.x, n.y] == CellUse.Path) return n; }
+            return null;
+        }
+        for (int s = 0; s < Structures.Length; s++)
+        {
+            if (!Structures[s].required && rng.NextDouble() >= Structures[s].chance) continue;
+            if (rock.Count == 0) break;
+            var pick = rock.FindAll(p => PathBeside(p) != null);
+            var cell = (pick.Count > 0 ? pick : rock)[rng.Next(pick.Count > 0 ? pick.Count : rock.Count)];
+            rock.Remove(cell); L.use[cell.x, cell.y] = CellUse.Structure;
+            L.claimed.Add((s, cell, PathBeside(cell)));
+        }
+
+        // side rooms grow off rooms already joined; three passes in a random order let them chain into branches
+        for (int pass = 0; pass < 3; pass++)
+        {
+            Shuffle(rock);
+            foreach (var p in rock.ToArray())
+            {
+                var joined = new List<Vector2Int>();
+                foreach (var d in dirs) { var n = p + d; if (In(n) && (L.use[n.x, n.y] == CellUse.Path || L.use[n.x, n.y] == CellUse.Side)) joined.Add(n); }
+                if (joined.Count == 0 || rng.NextDouble() > .55) continue;
+                Shuffle(joined);
+                L.use[p.x, p.y] = CellUse.Side; L.side.Add(p); rock.Remove(p);
+                L.links.Add((joined[0], p));
+                if (joined.Count > 1 && rng.NextDouble() < .3) L.links.Add((joined[1], p));       // a second way in: a loop
+            }
+        }
+        return L;
+    }
+
+    void Shuffle<T>(List<T> list) { for (int i = list.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (list[i], list[j]) = (list[j], list[i]); } }
+
+    // ---------- structures ----------
+    // Set pieces a level holds. A required one claims a cell off the main path before any side room is grown, so every
+    // level has it; the others take a free cell when their chance comes up. To make a structure mandatory, set required.
+    static readonly (string name, bool required, float chance)[] Structures = {
+        ("heart vault", true, 1f),
+    };
+
+    // builds structure s in its cell; false when the spot is taken (a cave or a hall is there), so the fallback runs instead
+    bool BuildStructure(int s, Vector2 at, Vector2? door, ref Vector2 heartAt)
+    {
+        float away = door == null ? 0 : Mathf.Sign(at.x - door.Value.x);
+        if (door != null) at.y = door.Value.y;                            // level with the room beside it
+        for (int k = 0; ; k++)                                            // slide away from that room until clear of its hall
+        {
+            var box = new Rect(at.x - 5f, at.y - 3.5f, 10, 7);
+            if (at.x > 5.5f && at.x < 58.5f && !reserved.Exists(r => r.Overlaps(box))) break;
+            if (away == 0 || k == 14) return false;
+            at.x += away * .5f;
+        }
+        switch (Structures[s].name)
+        {
+            case "heart vault":
+                BuildVault(at, door, door == null ? 0 : Mathf.Sign(at.x - door.Value.x));
+                heartAt = at; return true;
+        }
+        return false;
+    }
+
+    // where a required structure goes when its cell could not take it
+    void StructureFallback(int s, List<Vector2> rooms, ref Vector2 heartAt)
+    {
+        if (Structures[s].name == "heart vault") heartAt = BuildCrate(rooms[rng.Next(1, rooms.Count)]);
+    }
+
+    // a walkable way between two points (feet positions), through cells that do not block
+    public bool Reachable(Vector3 a, Vector3 b)
+    {
+        var w = world;
+        int[] dx = { 1, -1, 0, 0 }, dy = { 0, 0, 1, -1 };
+        int sx = World.C(a.x), sy = World.C(a.y + .1f), tx = World.C(b.x), ty = World.C(b.y + .1f);
+        var seen = new bool[w.W * w.H]; var queue = new Queue<int>();
+        queue.Enqueue(sy * w.W + sx); seen[sy * w.W + sx] = true;
+        while (queue.Count > 0)
+        {
+            int i = queue.Dequeue(), cx = i % w.W, cy = i / w.W;
+            if (Mathf.Abs(cx - tx) <= 2 && Mathf.Abs(cy - ty) <= 2) return true;
+            for (int n = 0; n < 4; n++)
+            {
+                int nx = cx + dx[n], ny = cy + dy[n];
+                if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H || seen[ny * w.W + nx] || w.Blocks(nx, ny, 0)) continue;
+                seen[ny * w.W + nx] = true; queue.Enqueue(ny * w.W + nx);
+            }
+        }
+        return false;
     }
 
     // half width and half height of a hall
@@ -65,7 +184,7 @@ public partial class Game
     {
         switch (mapKind)
         {
-            case MapKind.Wreck: return (26f, 2.6f);
+            case MapKind.Wreck: return (8.3f, 2.6f);           // wide enough that halls side by side merge into one deck
             case MapKind.Reactor: return (7.5f, 3f);
             case MapKind.Foundry: return (8f, 2.8f);
             case MapKind.Mine: return (6f, 2.4f);
@@ -76,18 +195,15 @@ public partial class Game
 
     void Corridor(float x0, float y0, float x1, float y1) { Block(x0, y0, x1, y1, Mat.Air); reserved.Add(new Rect(x0, y0, x1 - x0, y1 - y0)); }
 
-    // idx 0 is the way from the landing to the first room, idx 9 from the last room to the exit gate
-    void Tunnel(Vector2 a, Vector2 b, int idx, int count)
+    // joins two neighbouring rooms: a straight corridor in stations and workings, a rough bore everywhere else (and always when dug is set)
+    void Tunnel(Vector2 a, Vector2 b, bool dug = false)
     {
-        bool first = idx == 0, last = idx == count - 1;
-        if (mapKind == MapKind.Hollow && !first && !last) return;           // the cave is one open space
-        if (!IsRect(mapKind) || first || last)
+        if (dug || !IsRect(mapKind))
         {
             for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(a, b, t) + Random.insideUnitCircle * .35f, 2.1f, Mat.Air);
             return;
         }
         float h = mapKind == MapKind.Mine ? 1.5f : 1.7f;
-        if (mapKind == MapKind.Wreck) { float sx = idx % 2 == 1 ? 55 : 9; Corridor(sx - h, Mathf.Min(a.y, b.y) - h, sx + h, Mathf.Max(a.y, b.y) + h); return; }      // a shaft at alternate ends of the ship
         Corridor(Mathf.Min(a.x, b.x) - h, a.y - h, Mathf.Max(a.x, b.x) + h, a.y + h);                   // along, then down
         Corridor(b.x - h, Mathf.Min(a.y, b.y) - h, b.x + h, Mathf.Max(a.y, b.y) + h);
     }
@@ -95,7 +211,7 @@ public partial class Game
     // the hollow asteroid: one huge open cave inside a thick shell, with islands to cross
     void Cavity()
     {
-        var c = new Vector2(32, 46); float rx = 23, ry = 35, o = Rand(0, 1000);
+        var c = new Vector2(32 + Span(-4, 4), 47 + Span(-3, 3)); float rx = Span(18, 24), ry = Span(26, 34), o = Rand(0, 1000);
         for (int X = Cell(c.x - rx - 2); X <= Cell(c.x + rx + 2); X++)
             for (int Y = Cell(c.y - ry - 2); Y <= Cell(c.y + ry + 2); Y++)
             {

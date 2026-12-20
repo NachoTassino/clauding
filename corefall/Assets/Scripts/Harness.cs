@@ -249,26 +249,21 @@ public class Harness : MonoBehaviour
         Add("hud", game.hudDrawn && named, "health " + Mathf.CeilToInt(p.hp) + ", jet fuel, mana, credits " + p.gold + ", items 1-8 and layer depth drawn; cursor names: " + onYou + ", " + onThing + ", " + onFloor);
 
         // every layer, three times over: a walkable way from the landing to the exit, its own materials, and a vault
-        bool Reach(World rw, Vector3 pa, Vector3 pb)
+        bool Reach(World rw, Vector3 pa, Vector3 pb) => game.Reachable(pa, pb);
+        // how alike two maps are: the share of open cells they have in common (1 means the same caves in the same places)
+        bool[] Open(World ow) { var o = new bool[ow.W * ow.H]; for (int y = 0; y < World.C(70); y++) for (int x = 0; x < ow.W; x++) o[y * ow.W + x] = !ow.Blocks(x, y, 0); return o; }      // below 70 m: the open sky over the first layer is the same in every map
+        // overlap beyond what two unrelated maps of the same openness would share by chance: 0 unrelated, 1 identical
+        float Alike(bool[] a, bool[] b)
         {
-            int[] dx = { 1, -1, 0, 0 }, dy = { 0, 0, 1, -1 };
-            int sx = World.C(pa.x), sy = World.C(pa.y + .1f), tx = World.C(pb.x), ty = World.C(pb.y + .1f);
-            var seen = new bool[rw.W * rw.H]; var queue = new Queue<int>();
-            queue.Enqueue(sy * rw.W + sx); seen[sy * rw.W + sx] = true;
-            while (queue.Count > 0)
-            {
-                int i = queue.Dequeue(), cx = i % rw.W, cy = i / rw.W;
-                if (Mathf.Abs(cx - tx) <= 2 && Mathf.Abs(cy - ty) <= 2) return true;
-                for (int n = 0; n < 4; n++)
-                {
-                    int nx = cx + dx[n], ny = cy + dy[n];
-                    if (nx < 0 || ny < 0 || nx >= rw.W || ny >= rw.H || seen[ny * rw.W + nx] || rw.Blocks(nx, ny, 0)) continue;
-                    seen[ny * rw.W + nx] = true; queue.Enqueue(ny * rw.W + nx);
-                }
-            }
-            return false;
+            int both = 0, any = 0, na = 0, nb = 0;
+            for (int i = 0; i < a.Length; i++) { if (a[i]) na++; if (b[i]) nb++; if (a[i] && b[i]) both++; if (a[i] || b[i]) any++; }
+            float pa = (float)na / a.Length, pb = (float)nb / a.Length, chance = pa * pb / (pa + pb - pa * pb), iou = any == 0 ? 1 : (float)both / any;
+            return (iou - chance) / (1 - chance);
         }
         var maps = new List<string>();
+        var alike = new List<float>();
+        var variety = new Color32[120 * 10 * 165 * 4];
+        game.rebuilds = 0;
         // each of the ten kinds is built on purpose (at a layer it can appear in) and the first of each is drawn; the sheet holds all ten
         void Picture(World pw, Color32[] pix, int stride, int ox, int oy, int tw, int th, int step)
         {
@@ -283,10 +278,20 @@ public class Harness : MonoBehaviour
         var folder = Path.GetDirectoryName(path);
         var sheet = new Color32[240 * 5 * 330 * 2];
         for (int k = 0; k < 10; k++)
-            for (int again = 0; again < 3; again++)
+        {
+            bool[] prevOpen = null;
+            for (int again = 0; again < 4; again++)
             {
                 game.forceKind = k; game.depth = kindLayer[k]; game.LoadLevel();
                 var lw = game.world; string label = Game.KindNames[k] + " (layer " + (kindLayer[k] + 1) + ")";
+                var open = Open(lw);
+                if (prevOpen != null)
+                {
+                    float al = Alike(prevOpen, open); alike.Add(al);
+                    if (al > .6f) maps.Add(label + " repeats itself: two seeds overlap " + Mathf.RoundToInt(al * 100) + "% beyond chance");
+                }
+                prevOpen = open;
+                Picture(lw, variety, 120 * 10, k * 120, (3 - again) * 165, 120, 165, 8);
                 if (!Reach(lw, p.pos, game.ExitPos)) maps.Add(label + " has no way to the exit");
                 if (Count(lw, Mat.Glass) == 0) maps.Add(label + " has no vault or crate");
                 if (marker[k].n > 0 && Count(lw, marker[k].m) < marker[k].n) maps.Add(label + " lacks " + marker[k].m);
@@ -298,8 +303,13 @@ public class Harness : MonoBehaviour
                     Picture(lw, sheet, 240 * 5, (k % 5) * 240, (1 - k / 5) * 330, 240, 330, 4);
                 }
             }
+        }
         var sheetTex = new Texture2D(240 * 5, 330 * 2); sheetTex.SetPixels32(sheet);
         File.WriteAllBytes(Path.Combine(folder, "maps-overview.png"), sheetTex.EncodeToPNG());
+        var varTex = new Texture2D(120 * 10, 165 * 4); varTex.SetPixels32(variety);           // one column per kind, four seeds each
+        File.WriteAllBytes(Path.Combine(folder, "maps-variety.png"), varTex.EncodeToPNG());
+        alike.Sort();
+        float meanAlike = 0; foreach (var al in alike) meanAlike += al / alike.Count;
         game.forceKind = -1;                                               // and what a run really gets: a random kind for each layer
         for (int d = 0; d < 4; d++)
             for (int again = 0; again < 3; again++)
@@ -307,7 +317,8 @@ public class Harness : MonoBehaviour
                 game.depth = d; game.LoadLevel();
                 if (!Reach(game.world, p.pos, game.ExitPos)) maps.Add("layer " + (d + 1) + " (" + Game.KindNames[(int)game.mapKind] + ") has no way to the exit");
             }
-        Add("maps", maps.Count == 0, maps.Count == 0 ? "ten kinds of map, three seeds each, and a random kind on every layer: a walkable way from the landing to the exit and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps));
+        Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of map, four seeds each, and a random kind on every layer: a walkable way from the landing to the exit and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
+            + "; two maps of one kind overlap " + Mathf.RoundToInt(meanAlike * 100) + "% beyond chance on average (most " + Mathf.RoundToInt(alike[alike.Count - 1] * 100) + "%); " + game.rebuilds + " levels rebuilt for want of a way down");
 
         File.WriteAllText(path, JsonUtility.ToJson(report, true));
     }

@@ -14,7 +14,7 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 | `WorldView.cs` | Draws the world: `BuildView`, `Survey` (cells to textures), `Shine` (glowing materials), `Paint` (per frame). Shader material palette `_MatCol[48]` is filled here |
 | `Game.cs` | Main loop `Update/Tick`, `UpdatePlayer`, `Environment` (liquids, fire, plasma, cold, radiation, gel on bodies), `Hurt/Kill/Explode`, projectiles (`Fire/Advance/Impact/Splash/Shock`), enemy AI `UpdateEnemies`, camera `PlaceCamera` |
 | `Level.cs` | `LoadLevel` (terrain, pockets, rooms, tanks, spawns), `LoadDeck` (safe deck), `Perks`, pickups (`AddPickup/UpdatePickups/Use`), particles and flashes `UpdateEffects` |
-| `Maps.cs` | The ten map kinds (`MapKind`): palette `MapLook`, room positions `RoomAt`, halls `HallSize`, joins `Tunnel`, per-kind room contents `Furnish`, hollow cave `Cavity/Island`, `BuildCrate`. `LoadLevel` in `Level.cs` calls them; the layer decides palette, creatures and loot, the kind the bones. `Game.forceKind` builds one on purpose |
+| `Maps.cs` | The ten map kinds (`MapKind`): palette `MapLook`, grid layout and random walk `MakeLayout`, set pieces `Structures` (flag `required` to make one appear in every level) with `BuildStructure/StructureFallback`, path check `Reachable`, halls `HallSize`, joins `Tunnel`, per-kind room contents `Furnish`, hollow cave `Cavity/Island`, `BuildCrate`. `LoadLevel` in `Level.cs` calls them; the layer decides palette, creatures and loot, the kind the bones. `Game.forceKind` builds one on purpose |
 | `Magic.cs` | `Spell`, `Spells` table (every spell and its numbers), `Fx` flags, `Emitter` (wand: draw order, mana, delay, `Cast`, `Random`) |
 | `Actors.cs` | `Controls`, `Actor` (movement and collision), `Player` (movement constants), `EnemyType` (all creature stats), `Enemy` |
 | `Hud.cs` | `OnGUI` interface, inventory, `Under` (name under the cursor), material names `MatName` |
@@ -24,7 +24,7 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 | `Icons.cs` | Spell, perk and status icons drawn from distance functions; add a drawing here for every new spell tag |
 | `Sound.cs` | Synthesised effects and music; `Sound.Cast(spell)` picks a cast sound by `Fx` |
 | `Look.cs` | Camera post effect (bloom, tone) |
-| `Harness.cs` | `--screenshot` and `--self-test`; `SelfTest` has one `Add(...)` per check (add a check for each new rule); the `maps` step builds every layer 3 times, checks a walkable path to the exit and writes `Logs/map-layerN.png` overviews |
+| `Harness.cs` | `--screenshot` and `--self-test`; `SelfTest` has one `Add(...)` per check (add a check for each new rule); the `maps` step builds every kind 4 times, checks a walkable path to the exit and that seeds differ, and writes `Logs/map-K-name.png`, `maps-overview.png` and `maps-variety.png` (one column per kind, four seeds) |
 | `Temp.cs` | Empty on purpose |
 
 Editor: `Assets/Editor/CraftBuild.cs` (`CraftBuild.Build`, makes `Assets/Scenes/Main.unity` and builds).
@@ -39,7 +39,7 @@ Editor: `Assets/Editor/CraftBuild.cs` (`CraftBuild.Build`, makes `Assets/Scenes/
 - A material or reaction: `World.cs` (`Mat`, `Info`, then the method named above). Its look: `WorldView.cs` `Shine`, `Terrain.shader`. Its effect on bodies: `Game.cs` `Environment`.
 - A spell: `Magic.cs` `Spells` (numbers), `Game.cs` `Impact`/`Advance` (what it does in the world), `Icons.cs`, `Sound.cs` `Cast`.
 - A creature: stats `Actors.cs` `EnemyType`, model `Models.cs`, behaviour `Game.cs` `UpdateEnemies`.
-- Level layout and loot: `Level.cs` `LoadLevel`; per-layer room dressing `Dress`; the heart-cell vault `FindVault/BuildVault`. Perks: `Level.cs` `Perks` and `Use`. Player movement numbers: `Actors.cs` `Player`.
+- Level layout and loot: `Level.cs` `LoadLevel`; per-layer room dressing `Dress`; the heart-cell vault `BuildVault` (placed through `Structures` in `Maps.cs`). Perks: `Level.cs` `Perks` and `Use`. Player movement numbers: `Actors.cs` `Player`.
 - UI text and layout: `Hud.cs`.
 
 ## Build and test (no editor window; the Unity terms dialog blocks the GUI)
