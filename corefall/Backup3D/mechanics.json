@@ -1,0 +1,638 @@
+{
+ "version": 1,
+ "values": [
+  {
+   "name": "walk/run speed",
+   "group": "movement",
+   "value": 6,
+   "unit": "m/s",
+   "estimated": true
+  },
+  {
+   "name": "ground acceleration (share of gap closed per 1/60 s)",
+   "group": "movement",
+   "value": 0.15,
+   "estimated": true
+  },
+  {
+   "name": "air acceleration (share per 1/60 s)",
+   "group": "movement",
+   "value": 0.1,
+   "source": "tools_modding/component_documentation.txt CharacterPlatformingComponent.accel_x_air"
+  },
+  {
+   "name": "gravity",
+   "group": "movement",
+   "value": 35,
+   "unit": "m/s²",
+   "estimated": true
+  },
+  {
+   "name": "jump speed",
+   "group": "movement",
+   "value": 9.5,
+   "unit": "m/s",
+   "estimated": true
+  },
+  {
+   "name": "jet top climb speed",
+   "group": "movement",
+   "value": 9.5,
+   "unit": "m/s",
+   "estimated": true
+  },
+  {
+   "name": "max fall speed",
+   "group": "movement",
+   "value": 18,
+   "unit": "m/s",
+   "estimated": true
+  },
+  {
+   "name": "jet fuel",
+   "group": "movement",
+   "value": 3,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "jet recharge on ground",
+   "group": "movement",
+   "value": 6,
+   "unit": "s of fuel per s",
+   "estimated": true
+  },
+  {
+   "name": "jet recharge in air",
+   "group": "movement",
+   "value": 0.4,
+   "unit": "s of fuel per s",
+   "estimated": true
+  },
+  {
+   "name": "air recharge wait",
+   "group": "movement",
+   "value": 0.733,
+   "unit": "s",
+   "source": "tools_modding/component_documentation.txt CharacterDataComponent.flying_in_air_wait_frames = 44"
+  },
+  {
+   "name": "crouch speed factor",
+   "group": "movement",
+   "value": 0.45,
+   "unit": "x",
+   "estimated": true
+  },
+  {
+   "name": "swim drag per 1/60 s",
+   "group": "movement",
+   "value": 0.95,
+   "unit": "x",
+   "source": "tools_modding/component_documentation.txt swim_drag"
+  },
+  {
+   "name": "buoyancy idle / jet / crouch",
+   "group": "movement",
+   "value": "1.2 / 0.9 / 0.7",
+   "unit": "x gravity",
+   "source": "tools_modding/component_documentation.txt swim_*_buoyancy_coeff"
+  },
+  {
+   "name": "fall damage for the astronaut",
+   "group": "movement",
+   "value": false,
+   "estimated": true
+  },
+  {
+   "name": "view",
+   "group": "camera",
+   "value": "third person over the right shoulder",
+   "estimated": true
+  },
+  {
+   "name": "field of view",
+   "group": "camera",
+   "value": 70,
+   "unit": "deg",
+   "estimated": true
+  },
+  {
+   "name": "mouse sensitivity (default)",
+   "group": "camera",
+   "value": 2,
+   "unit": "deg per count",
+   "estimated": true
+  },
+  {
+   "name": "camera distance",
+   "group": "camera",
+   "value": 3.4,
+   "unit": "m",
+   "estimated": true
+  },
+  {
+   "name": "move",
+   "group": "controls",
+   "value": "WASD (A/D as in the original; W/S walk because the game is 3D)",
+   "estimated": true
+  },
+  {
+   "name": "jet and jump",
+   "group": "controls",
+   "value": "Space (the original uses W)",
+   "estimated": true
+  },
+  {
+   "name": "crouch",
+   "group": "controls",
+   "value": "hold C or Left Ctrl (the original uses S)",
+   "estimated": true
+  },
+  {
+   "name": "fire / spray",
+   "group": "controls",
+   "value": "left mouse",
+   "source": "README.txt keyboard list"
+  },
+  {
+   "name": "throw flask",
+   "group": "controls",
+   "value": "right mouse",
+   "estimated": true
+  },
+  {
+   "name": "kick",
+   "group": "controls",
+   "value": "F",
+   "source": "README.txt"
+  },
+  {
+   "name": "use",
+   "group": "controls",
+   "value": "E",
+   "source": "README.txt"
+  },
+  {
+   "name": "inventory",
+   "group": "controls",
+   "value": "Tab or I (does not pause)",
+   "estimated": true
+  },
+  {
+   "name": "switch item",
+   "group": "controls",
+   "value": "mouse wheel, 1-8",
+   "source": "README.txt"
+  },
+  {
+   "name": "pause",
+   "group": "controls",
+   "value": "Esc",
+   "source": "README.txt"
+  },
+  {
+   "name": "health",
+   "group": "health",
+   "value": 100,
+   "unit": "hp",
+   "estimated": true
+  },
+  {
+   "name": "heart cell",
+   "group": "health",
+   "value": 25,
+   "unit": "max hp, plus full heal",
+   "estimated": true
+  },
+  {
+   "name": "air in lungs",
+   "group": "health",
+   "value": 5,
+   "unit": "s",
+   "source": "tools_modding/component_documentation.txt air_in_lungs_max"
+  },
+  {
+   "name": "suffocation damage",
+   "group": "health",
+   "value": 5,
+   "unit": "hp/s",
+   "estimated": true
+  },
+  {
+   "name": "fire contact damage",
+   "group": "health",
+   "value": 6,
+   "unit": "hp/s",
+   "estimated": true
+  },
+  {
+   "name": "burning damage",
+   "group": "health",
+   "value": 3,
+   "unit": "hp/s",
+   "estimated": true
+  },
+  {
+   "name": "lava damage",
+   "group": "health",
+   "value": 60,
+   "unit": "hp/s",
+   "estimated": true
+  },
+  {
+   "name": "acid damage",
+   "group": "health",
+   "value": 12,
+   "unit": "hp/s",
+   "estimated": true
+  },
+  {
+   "name": "sludge damage",
+   "group": "health",
+   "value": 4,
+   "unit": "hp/s",
+   "estimated": true
+  },
+  {
+   "name": "burn time / oiled burn time",
+   "group": "health",
+   "value": "4 / 8",
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "wet time",
+   "group": "health",
+   "value": 8,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "oiled and bloody time",
+   "group": "health",
+   "value": 10,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "critical chance while bloody",
+   "group": "health",
+   "value": 0.15,
+   "estimated": true
+  },
+  {
+   "name": "critical multiplier",
+   "group": "health",
+   "value": 5,
+   "unit": "x",
+   "estimated": true
+  },
+  {
+   "name": "respawn",
+   "group": "health",
+   "value": "none: one life, new world each run",
+   "estimated": true
+  },
+  {
+   "name": "emitter slots",
+   "group": "weapons",
+   "value": 4,
+   "estimated": true
+  },
+  {
+   "name": "flask slots",
+   "group": "weapons",
+   "value": 4,
+   "estimated": true
+  },
+  {
+   "name": "spell bag",
+   "group": "weapons",
+   "value": 16,
+   "estimated": true
+  },
+  {
+   "name": "Spark Wand",
+   "group": "weapons",
+   "value": "2x Spark Dart, capacity 3, cast delay 0.12 s, recharge 0.45 s, mana 120 (+40/s), spread 0",
+   "estimated": true
+  },
+  {
+   "name": "Charge Wand",
+   "group": "weapons",
+   "value": "Frag Charge, capacity 1, cast delay 0.05 s, recharge 0.3 s, mana 90 (+20/s)",
+   "estimated": true
+  },
+  {
+   "name": "Spark Dart",
+   "group": "weapons",
+   "value": "5 mana, 3 damage, 48 m/s, 0.8 s life",
+   "estimated": true
+  },
+  {
+   "name": "Trigger Dart",
+   "group": "weapons",
+   "value": "10 mana, 3 damage, casts next spell on impact",
+   "estimated": true
+  },
+  {
+   "name": "Pinball Orb",
+   "group": "weapons",
+   "value": "5 mana, 3 damage, 8 bounces",
+   "estimated": true
+  },
+  {
+   "name": "Rail Needle",
+   "group": "weapons",
+   "value": "30 mana, 18 damage, 80 m/s",
+   "estimated": true
+  },
+  {
+   "name": "Frag Charge",
+   "group": "weapons",
+   "value": "25 mana, 90 damage, 3.2 m blast, 3 uses, +1.67 s delay",
+   "estimated": true
+  },
+  {
+   "name": "Comet Rocket",
+   "group": "weapons",
+   "value": "60 mana, 45 damage, 2.2 m blast, 10 uses",
+   "estimated": true
+  },
+  {
+   "name": "Bore Beam",
+   "group": "weapons",
+   "value": "1 mana, digs rock and metal",
+   "estimated": true
+  },
+  {
+   "name": "Ember Spit / Acid Glob / Coolant Jet / Fuel Slick",
+   "group": "weapons",
+   "value": "15 / 20 / 8 / 8 mana; leave fire, acid, water, oil",
+   "estimated": true
+  },
+  {
+   "name": "Arc Lash",
+   "group": "weapons",
+   "value": "55 mana, 26 damage, electrifies water",
+   "estimated": true
+  },
+  {
+   "name": "Phase Dart",
+   "group": "weapons",
+   "value": "35 mana, teleports you",
+   "estimated": true
+  },
+  {
+   "name": "Null Sphere",
+   "group": "weapons",
+   "value": "120 mana, eats terrain, 3 uses",
+   "estimated": true
+  },
+  {
+   "name": "Heavy Charge",
+   "group": "weapons",
+   "value": "+8 damage",
+   "estimated": true
+  },
+  {
+   "name": "Overdrive",
+   "group": "weapons",
+   "value": "2.2x speed",
+   "estimated": true
+  },
+  {
+   "name": "Focus Lens",
+   "group": "weapons",
+   "value": "-15 deg spread",
+   "estimated": true
+  },
+  {
+   "name": "Seeker Core",
+   "group": "weapons",
+   "value": "homing, 40 mana",
+   "estimated": true
+  },
+  {
+   "name": "Quick Cycle",
+   "group": "weapons",
+   "value": "-0.17 s cast delay, -0.33 s recharge",
+   "estimated": true
+  },
+  {
+   "name": "Blast Core",
+   "group": "weapons",
+   "value": "+1.2 m blast",
+   "estimated": true
+  },
+  {
+   "name": "Ricochet",
+   "group": "weapons",
+   "value": "+10 bounces",
+   "estimated": true
+  },
+  {
+   "name": "Burning Trail",
+   "group": "weapons",
+   "value": "sets fire",
+   "estimated": true
+  },
+  {
+   "name": "Split x2 / x3",
+   "group": "weapons",
+   "value": "casts 2 / 3 spells at once",
+   "estimated": true
+  },
+  {
+   "name": "casting rules",
+   "group": "weapons",
+   "value": "slots drawn in order (or shuffled); modifiers affect their cast; unaffordable spells are skipped; recharge when the deck ends",
+   "estimated": true
+  },
+  {
+   "name": "kick",
+   "group": "weapons",
+   "value": "3 damage, knocks back, breaks soft blocks",
+   "estimated": true
+  },
+  {
+   "name": "flask",
+   "group": "weapons",
+   "value": "100 units, sprays 40/s, scoops liquid while held",
+   "estimated": true
+  },
+  {
+   "name": "detection range",
+   "group": "enemies",
+   "value": 16,
+   "unit": "m",
+   "estimated": true
+  },
+  {
+   "name": "forget range",
+   "group": "enemies",
+   "value": 28,
+   "unit": "m",
+   "estimated": true
+  },
+  {
+   "name": "think interval",
+   "group": "enemies",
+   "value": 0.4,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "ranged attack keeps distance",
+   "group": "enemies",
+   "value": "5 to 11",
+   "unit": "m",
+   "estimated": true
+  },
+  {
+   "name": "melee interval",
+   "group": "enemies",
+   "value": 0.9,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "Hull Mite",
+   "group": "enemies",
+   "value": "8 hp, 10 melee, crawls",
+   "estimated": true
+  },
+  {
+   "name": "Drifter",
+   "group": "enemies",
+   "value": "15 hp, 12 melee, flies",
+   "estimated": true
+  },
+  {
+   "name": "Scavver",
+   "group": "enemies",
+   "value": "22 hp, shoots 8 damage every 1.4 s",
+   "estimated": true
+  },
+  {
+   "name": "Popper Drone",
+   "group": "enemies",
+   "value": "10 hp, explodes (30 damage, 2 m)",
+   "estimated": true
+  },
+  {
+   "name": "Welder Bot",
+   "group": "enemies",
+   "value": "45 hp, fire shots, fireproof",
+   "estimated": true
+  },
+  {
+   "name": "Bloom Spitter",
+   "group": "enemies",
+   "value": "40 hp, acid globs, acidproof",
+   "estimated": true
+  },
+  {
+   "name": "Slag Golem",
+   "group": "enemies",
+   "value": "110 hp, 30 melee, rockets",
+   "estimated": true
+  },
+  {
+   "name": "Core Warden (boss)",
+   "group": "enemies",
+   "value": "900 hp, 3 shots, 7 below half health",
+   "estimated": true
+  },
+  {
+   "name": "health growth per layer",
+   "group": "enemies",
+   "value": 0.25,
+   "unit": "x",
+   "estimated": true
+  },
+  {
+   "name": "infighting",
+   "group": "enemies",
+   "value": "shots hurt other kinds of creature",
+   "estimated": true
+  },
+  {
+   "name": "mode",
+   "group": "modes and scoring",
+   "value": "one run: 4 layers, a safe deck between each, boss, Core Heart",
+   "estimated": true
+  },
+  {
+   "name": "layer size",
+   "group": "modes and scoring",
+   "value": "32 x 44 x 32",
+   "unit": "m",
+   "estimated": true
+  },
+  {
+   "name": "safe deck",
+   "group": "modes and scoring",
+   "value": "full heal and spell refill, 3 emitters and 3 spells for sale, pick 1 of 3 perks, rebuild emitters",
+   "estimated": true
+  },
+  {
+   "name": "spell editing",
+   "group": "modes and scoring",
+   "value": "only in safe decks, or with the Field Bench perk",
+   "estimated": true
+  },
+  {
+   "name": "credits from a kill",
+   "group": "modes and scoring",
+   "value": "0.6 x creature hp, at least 5",
+   "estimated": true
+  },
+  {
+   "name": "credits from ore",
+   "group": "modes and scoring",
+   "value": 5,
+   "unit": "per 0.5 m cube of ore",
+   "estimated": true
+  },
+  {
+   "name": "dropped credits vanish after",
+   "group": "modes and scoring",
+   "value": 15,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "timers",
+   "group": "modes and scoring",
+   "value": "run time shown at the end; no time limit",
+   "estimated": true
+  },
+  {
+   "name": "block size",
+   "group": "world",
+   "value": 0.25,
+   "unit": "m",
+   "estimated": true
+  },
+  {
+   "name": "material step",
+   "group": "world",
+   "value": 0.033,
+   "unit": "s",
+   "estimated": true
+  },
+  {
+   "name": "blast strength",
+   "group": "world",
+   "value": "dirt 1, rock 2, metal 3, hull unbreakable",
+   "estimated": true
+  },
+  {
+   "name": "reactions",
+   "group": "world",
+   "value": "lava+water=rock+steam; fire lights oil, fungus, fuel tanks; acid eats solids; water puts fire out; ice melts; sand and liquids fall",
+   "estimated": true
+  }
+ ]
+}
