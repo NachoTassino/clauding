@@ -269,23 +269,45 @@ public class Harness : MonoBehaviour
             return false;
         }
         var maps = new List<string>();
-        var signature = new[] { new[] { Mat.Snow }, new[] { Mat.Rust, Mat.Scrap }, new[] { Mat.Moss, Mat.Amber }, new[] { Mat.Basalt, Mat.Obsidian } };
+        // each of the ten kinds is built on purpose (at a layer it can appear in) and the first of each is drawn; the sheet holds all ten
+        void Picture(World pw, Color32[] pix, int stride, int ox, int oy, int tw, int th, int step)
+        {
+            for (int gy = 0; gy < th; gy++) for (int gx = 0; gx < tw; gx++)
+            {
+                var cc = World.Info[(int)pw.Get(gx * step, gy * step, 0)].color;
+                pix[(oy + gy) * stride + ox + gx] = new Color32((byte)(cc.r * 255), (byte)(cc.g * 255), (byte)(cc.b * 255), 255);
+            }
+        }
+        var kindLayer = new[] { 0, 1, 1, 2, 1, 1, 0, 2, 2, 3 };           // asteroid, derelict, mine, hollow, reactor, wreck, comet, biodome, geode, foundry
+        var marker = new (Mat m, int n)[] { (Mat.Air, 0), (Mat.Glass, 20), (Mat.Ore, 200), (Mat.Air, 0), (Mat.RadOre, 20), (Mat.Metal, 3000), (Mat.Ice, 2000), (Mat.Moss, 100), (Mat.Crystal, 300), (Mat.Lava, 100) };
+        var folder = Path.GetDirectoryName(path);
+        var sheet = new Color32[240 * 5 * 330 * 2];
+        for (int k = 0; k < 10; k++)
+            for (int again = 0; again < 3; again++)
+            {
+                game.forceKind = k; game.depth = kindLayer[k]; game.LoadLevel();
+                var lw = game.world; string label = Game.KindNames[k] + " (layer " + (kindLayer[k] + 1) + ")";
+                if (!Reach(lw, p.pos, game.ExitPos)) maps.Add(label + " has no way to the exit");
+                if (Count(lw, Mat.Glass) == 0) maps.Add(label + " has no vault or crate");
+                if (marker[k].n > 0 && Count(lw, marker[k].m) < marker[k].n) maps.Add(label + " lacks " + marker[k].m);
+                if (again == 0)
+                {
+                    var tex = new Texture2D(lw.W / 2, lw.H / 2); var px = new Color32[tex.width * tex.height];
+                    Picture(lw, px, tex.width, 0, 0, tex.width, tex.height, 2);
+                    tex.SetPixels32(px); File.WriteAllBytes(Path.Combine(folder, "map-" + k + "-" + Game.KindNames[k].Replace(' ', '-').ToLowerInvariant() + ".png"), tex.EncodeToPNG());
+                    Picture(lw, sheet, 240 * 5, (k % 5) * 240, (1 - k / 5) * 330, 240, 330, 4);
+                }
+            }
+        var sheetTex = new Texture2D(240 * 5, 330 * 2); sheetTex.SetPixels32(sheet);
+        File.WriteAllBytes(Path.Combine(folder, "maps-overview.png"), sheetTex.EncodeToPNG());
+        game.forceKind = -1;                                               // and what a run really gets: a random kind for each layer
         for (int d = 0; d < 4; d++)
             for (int again = 0; again < 3; again++)
             {
                 game.depth = d; game.LoadLevel();
-                var lw = game.world;
-                if (!Reach(lw, p.pos, game.ExitPos)) maps.Add("layer " + (d + 1) + " has no way to the exit");
-                foreach (var sig in signature[d]) if (Count(lw, sig) < 30) maps.Add("layer " + (d + 1) + " lacks " + sig);
-                if (Count(lw, Mat.Glass) == 0) maps.Add("layer " + (d + 1) + " has no vault");
-                if (again == 0)         // an overview picture of the first map of each layer, next to the report
-                {
-                    var tex = new Texture2D(lw.W / 2, lw.H / 2); var px = new Color32[tex.width * tex.height];
-                    for (int gy = 0; gy < tex.height; gy++) for (int gx = 0; gx < tex.width; gx++) { var cc = World.Info[(int)lw.Get(gx * 2, gy * 2, 0)].color; px[gy * tex.width + gx] = new Color32((byte)(cc.r * 255), (byte)(cc.g * 255), (byte)(cc.b * 255), 255); }
-                    tex.SetPixels32(px); File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(path), "map-layer" + (d + 1) + ".png"), tex.EncodeToPNG());
-                }
+                if (!Reach(game.world, p.pos, game.ExitPos)) maps.Add("layer " + (d + 1) + " (" + Game.KindNames[(int)game.mapKind] + ") has no way to the exit");
             }
-        Add("maps", maps.Count == 0, maps.Count == 0 ? "all four layers, three seeds each: a walkable way from the landing to the exit, their own materials, and a glass-fronted vault" : "failed: " + string.Join("; ", maps));
+        Add("maps", maps.Count == 0, maps.Count == 0 ? "ten kinds of map, three seeds each, and a random kind on every layer: a walkable way from the landing to the exit and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps));
 
         File.WriteAllText(path, JsonUtility.ToJson(report, true));
     }

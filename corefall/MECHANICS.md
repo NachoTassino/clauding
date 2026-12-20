@@ -148,6 +148,7 @@ Original game inspired by how Noita plays. Values marked *estimated* did not com
 | slag | slag from thermite cools to basalt after 4 to 8 s; level lava never cools; sand beside slag or plasma fuses to glass  | *estimated* |
 | snow | powder that lies on the surface of layer 1; melts to water near plasma or slag  | *estimated* |
 | layer materials | frost: snow, ice, ice pillars; refinery: rust, scrap (conducts), sulfur (burns with oxygen), metal catwalks and fuel pipes; hollows: moss (burns with oxygen), spores (burn with oxygen), amber, sulfur; heart: basalt, obsidian, ash, slag basins  | *estimated* |
+| map kinds | each level is one of ten kinds, chosen at random from the layer's list: asteroid core, derelict station, mining outpost, hollow asteroid, reactor complex, freighter wreck, comet nucleus, biodome, crystal geode, foundry; stations and workings are straight halls joined by corridors, the rest is carved round  | *estimated* |
 | vault | each layer hides one sealed metal vault holding the heart cell; a glass bar runs from a cavern to it, break the glass to get in  | *estimated* |
 | exit marker | the HUD shows the exit gate (the core on layer 4), its distance and direction  | *estimated* |
 | volatile ice | dry ice gives carbon dioxide (smothers flame), methane ice gives methane (burns with oxygen)  | *estimated* |

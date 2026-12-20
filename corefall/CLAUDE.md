@@ -14,6 +14,7 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 | `WorldView.cs` | Draws the world: `BuildView`, `Survey` (cells to textures), `Shine` (glowing materials), `Paint` (per frame). Shader material palette `_MatCol[48]` is filled here |
 | `Game.cs` | Main loop `Update/Tick`, `UpdatePlayer`, `Environment` (liquids, fire, plasma, cold, radiation, gel on bodies), `Hurt/Kill/Explode`, projectiles (`Fire/Advance/Impact/Splash/Shock`), enemy AI `UpdateEnemies`, camera `PlaceCamera` |
 | `Level.cs` | `LoadLevel` (terrain, pockets, rooms, tanks, spawns), `LoadDeck` (safe deck), `Perks`, pickups (`AddPickup/UpdatePickups/Use`), particles and flashes `UpdateEffects` |
+| `Maps.cs` | The ten map kinds (`MapKind`): palette `MapLook`, room positions `RoomAt`, halls `HallSize`, joins `Tunnel`, per-kind room contents `Furnish`, hollow cave `Cavity/Island`, `BuildCrate`. `LoadLevel` in `Level.cs` calls them; the layer decides palette, creatures and loot, the kind the bones. `Game.forceKind` builds one on purpose |
 | `Magic.cs` | `Spell`, `Spells` table (every spell and its numbers), `Fx` flags, `Emitter` (wand: draw order, mana, delay, `Cast`, `Random`) |
 | `Actors.cs` | `Controls`, `Actor` (movement and collision), `Player` (movement constants), `EnemyType` (all creature stats), `Enemy` |
 | `Hud.cs` | `OnGUI` interface, inventory, `Under` (name under the cursor), material names `MatName` |
