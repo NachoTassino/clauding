@@ -23,7 +23,7 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 | `Icons.cs` | Spell, perk and status icons drawn from distance functions; add a drawing here for every new spell tag |
 | `Sound.cs` | Synthesised effects and music; `Sound.Cast(spell)` picks a cast sound by `Fx` |
 | `Look.cs` | Camera post effect (bloom, tone) |
-| `Harness.cs` | `--screenshot` and `--self-test`; `SelfTest` has one `Add(...)` per check (add a check for each new rule) |
+| `Harness.cs` | `--screenshot` and `--self-test`; `SelfTest` has one `Add(...)` per check (add a check for each new rule); the `maps` step builds every layer 3 times, checks a walkable path to the exit and writes `Logs/map-layerN.png` overviews |
 | `Temp.cs` | Empty on purpose |
 
 Editor: `Assets/Editor/CraftBuild.cs` (`CraftBuild.Build`, makes `Assets/Scenes/Main.unity` and builds).
@@ -38,7 +38,7 @@ Editor: `Assets/Editor/CraftBuild.cs` (`CraftBuild.Build`, makes `Assets/Scenes/
 - A material or reaction: `World.cs` (`Mat`, `Info`, then the method named above). Its look: `WorldView.cs` `Shine`, `Terrain.shader`. Its effect on bodies: `Game.cs` `Environment`.
 - A spell: `Magic.cs` `Spells` (numbers), `Game.cs` `Impact`/`Advance` (what it does in the world), `Icons.cs`, `Sound.cs` `Cast`.
 - A creature: stats `Actors.cs` `EnemyType`, model `Models.cs`, behaviour `Game.cs` `UpdateEnemies`.
-- Level layout and loot: `Level.cs` `LoadLevel`. Perks: `Level.cs` `Perks` and `Use`. Player movement numbers: `Actors.cs` `Player`.
+- Level layout and loot: `Level.cs` `LoadLevel`; per-layer room dressing `Dress`; the heart-cell vault `FindVault/BuildVault`. Perks: `Level.cs` `Perks` and `Use`. Player movement numbers: `Actors.cs` `Player`.
 - UI text and layout: `Hud.cs`.
 
 ## Build and test (no editor window; the Unity terms dialog blocks the GUI)
