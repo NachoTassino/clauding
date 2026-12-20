@@ -14,38 +14,76 @@ h1{left:16px;bottom:14px;font-size:clamp(34px,7vw,92px);color:var(--acid)}
 .buttons{position:fixed;left:12px;top:78px;display:flex;gap:6px}
 .buttons button{position:static;border:0;cursor:pointer;padding:9px 10px}
 #fire{position:fixed;right:52px;bottom:14px;width:76px;height:76px;border:0;border-radius:50%;background:var(--pink);color:var(--ink);font:800 13px var(--mono);cursor:pointer;touch-action:none;user-select:none}
-#loader{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:18px;padding:8vw;background:var(--ink)}
+#reticle{left:50%;top:50%;width:26px;height:26px;margin:-13px;border:2px solid var(--acid);border-radius:50%;opacity:0;transition:opacity .2s}
+#reticle.on{opacity:.8}
+#reticle::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:var(--acid)}
+/* loader: only transform and opacity move, so it stays smooth while the main thread voxelizes */
+#loader{position:fixed;inset:0;z-index:2;overflow:hidden;background:radial-gradient(70% 60% at 80% 10%,#5200ff40,transparent 70%),radial-gradient(60% 60% at 0 100%,#ea027e30,transparent 70%),var(--ink);transition:transform .8s cubic-bezier(.7,0,.2,1)}
+#loader.gone{transform:translateY(-100%)}
 #loader[hidden]{display:none}
-#loader h2{font-size:clamp(48px,13vw,170px);color:var(--acid)}
-#loader progress{appearance:none;width:100%;height:14px;border:0;background:#1d1c24}
-#loader progress::-webkit-progress-bar{background:#1d1c24}
-#loader progress::-webkit-progress-value{background:var(--acid)}
-#loader progress::-moz-progress-bar{background:var(--acid)}
-#start{border:0;padding:14px 26px;background:var(--acid);color:var(--ink);font:800 16px var(--mono);text-transform:uppercase;cursor:pointer}
+.warp{position:absolute;inset:0;pointer-events:none}
+.warp i{position:absolute;left:62%;top:42%;width:30vmax;height:2px;transform-origin:0 50%;background:linear-gradient(90deg,transparent,var(--c));opacity:0;will-change:transform;animation:warp var(--d) cubic-bezier(.55,0,1,.45) var(--w) infinite}
+@keyframes warp{from{transform:rotate(var(--a)) translateX(2vmax) scaleX(.02);opacity:0}25%{opacity:1}to{transform:rotate(var(--a)) translateX(95vmax) scaleX(1.4);opacity:1}}
+.ld{position:absolute;left:7vw;right:7vw;bottom:9vh;display:flex;flex-direction:column;gap:16px}
+.ld h2{font-size:clamp(56px,15vw,210px);color:var(--acid);margin-bottom:8px}
+.ld h2 span{display:block}
+.gl{position:relative;z-index:0}
+.gl::before,.gl::after{content:attr(data-t);position:absolute;left:0;top:0;z-index:-1;will-change:transform;animation:gl 2.6s steps(1) infinite}
+.gl::before{color:var(--pink)}.gl::after{color:var(--viol);animation-name:gl2}
+@keyframes gl{0%,54%,85%{transform:translate(-.03em,.02em)}42%{transform:translate(-.1em,0)}48%{transform:translate(.08em,.03em)}80%{transform:translate(.06em,-.02em)}}
+@keyframes gl2{0%,54%,85%{transform:translate(.03em,.04em)}42%{transform:translate(.1em,.02em)}48%{transform:translate(-.08em,-.01em)}80%{transform:translate(-.06em,.04em)}}
+.bar{position:relative;height:18px;background:#16151c;overflow:hidden}
+.bar>i{position:absolute;inset:0;background:var(--acid);transform-origin:0 50%;transform:scaleX(0);transition:transform .9s cubic-bezier(.2,.8,.2,1);overflow:hidden}
+.bar>i::after{content:"";position:absolute;top:0;bottom:0;left:-40px;right:-40px;background:repeating-linear-gradient(-45deg,transparent 0 10px,#0a0a0c33 10px 20px);animation:hazard .7s linear infinite}
+@keyframes hazard{to{transform:translateX(28.28px)}}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;font:700 13px var(--mono);text-transform:uppercase;letter-spacing:.08em}
+#pct{font-size:clamp(28px,5vw,56px);color:var(--acid)}
+.chev{color:var(--pink);font-size:22px;letter-spacing:.1em}
+.chev b{display:inline-block;animation:chev 1s steps(1) infinite}
+.chev b:nth-child(2){animation-delay:.15s}.chev b:nth-child(3){animation-delay:.3s}.chev b:nth-child(4){animation-delay:.45s}
+@keyframes chev{0%{opacity:1}40%{opacity:.15}}
+#loader .tag{position:absolute}
+#start{align-self:flex-start;border:0;padding:16px 30px;background:var(--acid);color:var(--ink);font:800 16px var(--mono);text-transform:uppercase;letter-spacing:.08em;cursor:pointer;animation:pulse 1.2s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.06)}}
+@media(prefers-reduced-motion:reduce){.warp,.gl::before,.gl::after{display:none}*{animation:none!important}}
 @media(max-width:600px){.jp.hud{display:none}.buttons{top:112px}#fire{right:14px}}
 </style></head><body>
 <canvas id="view" role="img" aria-label="Voxel anti-gravity racer flying through gates among asteroids and a ringed planet"></canvas>
 <span class="tag tl hud">TEAM KAIROS // 07</span>
-<span class="tag hud" id="help">Space fire · WASD / arrows / drag steer · Shift boost · hands off for autopilot</span>
+<span class="tag hud" id="help">Mouse steer · click fire · W/S pitch · A/D turn · Q/E roll · Shift boost</span>
 <div class="buttons"><button class="tag" id="pause" type="button">Pause [P]</button><button class="tag" id="mute" type="button" aria-pressed="false">Mute [M]</button></div>
 <button id="fire" type="button">FIRE</button>
 <div class="hud pix" id="stats" aria-hidden="true"><span id="speed">000</span><small>KM/S</small><span id="gates">00</span><small>GATES</small></div>
 <h1 class="hud wide">Null<br>speed</h1>
 <div class="hud jp" aria-hidden="true">無重力</div>
+<div class="hud" id="reticle" aria-hidden="true"></div>
 <div id="loader">
-  <span class="jp" aria-hidden="true" style="color:var(--pink);font-size:28px">超高速レース</span>
-  <h2 class="wide">Null<br>speed</h2>
-  <progress id="progress" max="8" value="0" aria-label="Loading"></progress>
-  <p id="status" role="status">Fetching the engine…</p>
-  <button id="start" type="button" hidden>Start run ▸▸</button>
+  <div class="warp" id="warp" aria-hidden="true"></div>
+  <span class="tag tl">TEAM KAIROS // 07</span><span class="tag tr" aria-hidden="true">RUN/07</span>
+  <div class="ld">
+    <span class="jp" aria-hidden="true" style="color:var(--pink);font-size:clamp(20px,3vw,32px)">超高速レース</span>
+    <h2 class="wide"><span class="gl" data-t="Null">Null</span><span class="gl" data-t="speed">speed</span></h2>
+    <div class="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" id="bar"><i id="fill"></i></div>
+    <div class="row"><span><span class="chev" aria-hidden="true"><b>▸</b><b>▸</b><b>▸</b><b>▸</b></span> <span id="status" role="status">Fetching the engine</span></span><span class="pix" id="pct" aria-hidden="true">000%</span></div>
+    <button id="start" type="button" hidden>Start run ▸▸</button>
+  </div>
 </div>
 <script src="forma-v3/set.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 const $ = id => document.getElementById(id);
+const STEPS = 9;
 let step = 0;
+$('warp').innerHTML = Array.from({length: 70}, (_, i) =>
+  `<i style="--a:${(i * 137.5) % 360}deg;--d:${.7 + (i * 7 % 11) / 9}s;--w:-${(i * 13 % 17) / 10}s;--c:${['#c0fc04', '#ea027e', '#5200ff', '#e8e6de'][i % 4]}"></i>`).join('');
 // a timeout, not requestAnimationFrame: loading must not stall in a background tab
-const progress = text => { $('status').textContent = text; $('progress').value = step++; return new Promise(r => setTimeout(r, 30)); };
+function progress(text, done = ++step / STEPS) {
+  $('status').textContent = text;
+  $('fill').style.transform = `scaleX(${done})`;
+  $('pct').textContent = String(Math.round(done * 100)).padStart(3, '0') + '%';
+  $('bar').setAttribute('aria-valuenow', Math.round(done * 100));
+  return new Promise(r => setTimeout(r, 60));
+}
 try {
 const [THREE, {GLTFLoader}, {EffectComposer}, {RenderPass}, {UnrealBloomPass}, {OutputPass}, V, {createSound}] = await Promise.all([
   import('three'), import('three/addons/loaders/GLTFLoader.js'), import('three/addons/postprocessing/EffectComposer.js'),
@@ -116,19 +154,22 @@ async function model(name, across) {
       tris.push({p, id: ids.get(key)});
     }
   });
-  const size = new THREE.Box3().setFromObject(glb.scene).getSize(v), voxel = Math.max(size.x, size.y, size.z) / across;
-  return {g: V.voxelize(tris, voxel, palette), palette, voxel};
+  const box = new THREE.Box3().setFromObject(glb.scene), size = box.getSize(v), voxel = Math.max(size.x, size.y, size.z) / across;
+  const g = V.voxelize(tris, voxel, palette);
+  // where the grid's centre sits in model space, to place parts by their model coordinates
+  const centre = new THREE.Vector3(g.nx, g.ny, g.nz).multiplyScalar(voxel / 2).add(box.min);
+  return {g, palette, voxel, centre};
 }
 
-await progress('Voxelizing KAIROS…');
-const craftM = await model('craft', 110);
-await progress('Voxelizing TC-34 intake…');
-const turbineM = await model('turbine', 72);
-await progress('Voxelizing pressure helmet…');
-const helmetM = await model('helmet', 90);
-await progress('Voxelizing NS-4…');
-const synthM = await model('synth', 80);
-await progress('Laying out the course…');
+await progress('Voxelizing KAIROS');
+const craftM = await model('craft', 230);
+await progress('Voxelizing TC-34 intake');
+const turbineM = await model('turbine', 140);
+await progress('Voxelizing pressure helmet');
+const helmetM = await model('helmet', 170);
+await progress('Voxelizing NS-4');
+const synthM = await model('synth', 160);
+await progress('Laying out the course');
 // everything you can hit
 const bodies = [];
 function body(object, g, palette, size, indestructible) {
@@ -138,7 +179,9 @@ function body(object, g, palette, size, indestructible) {
 }
 const place = (object, x, y, z) => { object.position.set(x, y, z); scene.add(object); return object; };
 
-const ship = place(voxelObject(craftM.g, craftM.palette, craftM.voxel), 0, 0, 0);
+const ship = place(new THREE.Group(), 0, 0, 0), craft = voxelObject(craftM.g, craftM.palette, craftM.voxel);
+ship.add(craft);   // ship flies; craft only banks inside it
+const part = (x, y, z) => new THREE.Vector3(x, y, z).sub(craftM.centre);   // model coordinates -> craft space
 
 // gates: the TC-34 intake with its fan carved out so you can fly through
 const {g: tg} = turbineM, hollow = V.grid(tg.nx, tg.ny, tg.nz);
@@ -164,19 +207,19 @@ synth.rotation.set(.4, -.5, .2);
 
 // asteroids: noisy spheres with a few glowing crystals
 const rock = [null, colour('#17151f'), colour('#2c2838'), colour('#4a4458'), colour('#c0fc04', 1.6), colour('#ea027e', 2)];
-await progress('Cracking asteroids…');
+await progress('Cracking asteroids');
 const rocks = [0, 1, 2, 3, 4].map(seed => {
-  const n = 22, g = V.grid(n, n, n);
+  const n = 40, g = V.grid(n, n, n);
   for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const r = Math.hypot(x - n / 2 + .5, y - n / 2 + .5, z - n / 2 + .5) / (n / 2);
-    const lump = V.noise(x * .22 + seed * 9, y * .22, z * .22);
+    const lump = V.noise(x * .12 + seed * 9, y * .12, z * .12) * .8 + V.noise(x * .35, y * .35 + seed, z * .35) * .2;
     if (r > .35 + lump * .65) continue;
-    const vein = V.noise(x * .55, y * .55 + seed * 5, z * .55);
+    const vein = V.noise(x * .3, y * .3 + seed * 5, z * .3);
     g.set(x, y, z, vein > .82 ? 4 + seed % 2 : 1 + Math.min(2, Math.floor(vein * 3.5)));
   }
-  return {g, object: voxelObject(g, rock, .5)};
+  return {g, object: voxelObject(g, rock, .275)};
 });
-const asteroid = (i, x, y, z) => body(place(rocks[i % 5].object.clone(), x, y, z), rocks[i % 5].g, rock, .5);
+const asteroid = (i, x, y, z) => body(place(rocks[i % 5].object.clone(), x, y, z), rocks[i % 5].g, rock, .275);
 let seed = 7;
 const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const drifting = Array.from({length: 90}, (_, i) => {
@@ -197,19 +240,19 @@ for (let i = 0; i < COURSE; i += 2) {
 }
 
 // ringed planet
-await progress('Raising the planet…');
-const P = 72, planetG = V.grid(P, P, P), bands = [null, colour('#2a0a6e'), colour('#5200ff'), colour('#ea027e'), colour('#ff5500'), colour('#a9a6b8')];
+await progress('Raising the planet');
+const P = 120, planetG = V.grid(P, P, P), bands = [null, colour('#2a0a6e'), colour('#5200ff'), colour('#ea027e'), colour('#ff5500'), colour('#a9a6b8')];
 for (let z = 0; z < P; z++) for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) {
   if (Math.hypot(x - P / 2 + .5, y - P / 2 + .5, z - P / 2 + .5) > P / 2) continue;
-  planetG.set(x, y, z, 1 + Math.floor((y * .16 + V.noise(x * .08, y * .2, z * .08) * 3)) % 5);
+  planetG.set(x, y, z, 1 + Math.floor((y * .096 + V.noise(x * .048, y * .12, z * .048) * 3)) % 5);
 }
-const R = 130, discG = V.grid(R, 1, R);
+const R = 216, discG = V.grid(R, 1, R);
 for (let z = 0; z < R; z++) for (let x = 0; x < R; x++) {
   const d = Math.hypot(x - R / 2 + .5, z - R / 2 + .5);
-  if (d > 46 && d < R / 2 && Math.floor(d / 3) % 3) discG.set(x, 0, z, d < 54 ? 5 : 2);
+  if (d > 76 && d < R / 2 && Math.floor(d / 5) % 3) discG.set(x, 0, z, d < 90 ? 5 : 2);
 }
-const planet = body(place(voxelObject(planetG, bands, 4), -520, -90, -420), planetG, bands, 4);
-planet.add(body(voxelObject(discG, bands, 4), discG, bands, 4));
+const planet = body(place(voxelObject(planetG, bands, 2.4), -520, -90, -420), planetG, bands, 2.4);
+planet.add(body(voxelObject(discG, bands, 2.4), discG, bands, 2.4));
 planet.rotation.set(.35, 0, -.3);
 
 const points = (positions, color, size) => {
@@ -219,36 +262,100 @@ const points = (positions, color, size) => {
 };
 const sky = Array.from({length: 2500}, () => new THREE.Vector3().randomDirection().multiplyScalar(1400).toArray()).flat();
 const stars = points(sky, '#e8e6de', 1.6);
-// exhaust: a short history of nozzle positions
-const NOZZLES = [[-.95, .02, -1.95], [0, .12, -1.9], [.95, .02, -1.95]], TRAIL = 4, STEPS = 8;
-const trail = points(new Array(NOZZLES.length * TRAIL * STEPS * 3).fill(0), new THREE.Color(NS.PINK).multiplyScalar(3), .12);
-let trailAt = 0;
-const nozzle = new THREE.Vector3(), last = [];
-function exhaust() {
-  const a = trail.geometry.attributes.position;
-  NOZZLES.forEach((n, i) => {
-    nozzle.set(...n).applyMatrix4(ship.matrixWorld);
-    last[i] ||= nozzle.clone();
-    // fill the gap since the last frame so the trail reads as a streak
-    for (let k = 1; k <= STEPS; k++) {
-      behind.lerpVectors(last[i], nozzle, k / STEPS); a.setXYZ(trailAt, behind.x, behind.y, behind.z); trailAt = (trailAt + 1) % a.count;
-    }
-    last[i].copy(nozzle);
-  });
-  a.needsUpdate = true;
+// ---- thrusters and running lights ----
+const additive = {transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexColors: true};
+function flameGeometry(radius, colour) {   // a cone from the nozzle backwards, bright at the root, black (invisible when added) at the tip
+  const geo = new THREE.ConeGeometry(radius, 1, 20, 6, true).rotateX(-Math.PI / 2).translate(0, 0, -.5);
+  const c = new THREE.Color(colour), out = [], z = geo.attributes.position;
+  for (let i = 0; i < z.count; i++) { const k = Math.pow(1 + z.getZ(i), 1.6); out.push(c.r * k, c.g * k, c.b * k); }
+  return geo.setAttribute('color', new THREE.Float32BufferAttribute(out, 3));
+}
+const glowTexture = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, '#fff'); g.addColorStop(.25, '#ffffff80'); g.addColorStop(1, '#0000');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+const flameMat = new THREE.MeshBasicMaterial(additive);
+const NOZZLES = [[0, 0, -1.6, .14], [.98, -.02, -1.76, .1], [-.98, -.02, -1.76, .1]];   // model coords of each burner face, and its radius
+const flames = NOZZLES.map(([x, y, z, r]) => {
+  const group = new THREE.Group();
+  group.position.copy(part(x, y, z));
+  const core = new THREE.Mesh(flameGeometry(r * .55, new THREE.Color('#ffd6ef').multiplyScalar(1.6)), flameMat);
+  const halo = new THREE.Mesh(flameGeometry(r, new THREE.Color(NS.PINK).multiplyScalar(1.1)), flameMat);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTexture, color: new THREE.Color(NS.PINK).multiplyScalar(.8), blending: THREE.AdditiveBlending, depthWrite: false}));
+  glow.scale.setScalar(r * 7);
+  group.add(core, halo, glow);
+  craft.add(group);
+  return {group, core, halo, glow, r};
+});
+const thrustLight = new THREE.PointLight(NS.PINK, 20, 12, 2);
+thrustLight.position.copy(part(0, 0, -2.3)); craft.add(thrustLight);
+const liftLight = new THREE.PointLight(NS.VIOLET, 10, 7, 2);   // the repulsor strip under the hull
+liftLight.position.copy(part(0, -.5, 0)); craft.add(liftLight);
+// LEDs on the tips the grid actually reaches: both fins and the nose probe
+const tips = {port: [0, 0, 0], starboard: [0, 0, 0], nose: [0, 0, 0]};   // the ship faces +z, so +x is its left (port) side
+{
+  const g = craftM.g; let lo = Infinity, hi = -Infinity, front = -Infinity;
+  for (let z = 0; z < g.nz; z++) for (let y = 0; y < g.ny; y++) for (let x = 0; x < g.nx; x++) {
+    if (!g.get(x, y, z)) continue;
+    if (x < lo) lo = x, tips.starboard = [x, y, z];
+    if (x > hi) hi = x, tips.port = [x, y, z];
+    if (z > front) front = z, tips.nose = [x, y, z];
+  }
+}
+const leds = Object.entries({port: NS.PINK, starboard: '#c0fc04', nose: '#ffffff'}).map(([name, colour]) => {
+  const [x, y, z] = tips[name], at = new THREE.Vector3(x + .5 - craftM.g.nx / 2, y + .5 - craftM.g.ny / 2, z + .5 - craftM.g.nz / 2).multiplyScalar(craftM.voxel);
+  const dot = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .05), new THREE.MeshBasicMaterial({color: new THREE.Color(colour).multiplyScalar(4)}));
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTexture, color: new THREE.Color(colour).multiplyScalar(1.5), blending: THREE.AdditiveBlending, depthWrite: false}));
+  const lamp = new THREE.PointLight(colour, 1.5, 3, 2);
+  halo.scale.setScalar(.5);
+  dot.position.copy(at); halo.position.copy(at); lamp.position.copy(at);
+  craft.add(dot, halo, lamp);
+  return {name, dot, halo, lamp};
+});
+let clockTime = 0;
+function lights(dt, boost) {
+  clockTime += dt;
+  const push = .25 + speed / 34 * .3 + (boost ? .35 : 0);
+  for (const f of flames) {
+    const flicker = .85 + Math.random() * .3;
+    f.halo.scale.set(1, 1, push * 1.4 * flicker);
+    f.core.scale.set(1, 1, push * .7 * (.9 + Math.random() * .2));
+    f.glow.scale.setScalar(f.r * (3.5 + push * 2) * flicker);
+  }
+  thrustLight.intensity = 5 + push * 8 + Math.random() * 3;
+  liftLight.intensity = 8 + Math.sin(clockTime * 3) * 3;
+  for (const l of leds) {
+    // nav lights breathe; the nose strobes twice a second and a half
+    const on = l.name === 'nose' ? (clockTime % 1.5 < .06 || Math.abs(clockTime % 1.5 - .18) < .03) : .55 + .45 * Math.sin(clockTime * 4);
+    const k = +on;
+    l.dot.visible = k > .2; l.halo.material.opacity = k; l.lamp.intensity = 1.5 * k;
+  }
 }
 
 // ---- flight: autopilot chases the next gate until you steer ----
 const keys = new Set();
-let yaw, pitch = 0, roll = 0, speed = 30, next = 1, passed = 0, manual = 0, paused = false, drag = null;
+let speed = 30, next = 1, passed = 0, manual = 0, paused = false, drag = null;
 ship.position.copy(gates[0].position);
-const toGate = new THREE.Vector3(), forward = new THREE.Vector3(), behind = new THREE.Vector3();
-toGate.subVectors(gates[1].position, ship.position); yaw = Math.atan2(toGate.x, toGate.z);
-const STEER = {KeyA: [1, 0], ArrowLeft: [1, 0], KeyD: [-1, 0], ArrowRight: [-1, 0], KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1]};
+ship.lookAt(gates[1].position);
+const toGate = new THREE.Vector3(), forward = new THREE.Vector3(), behind = new THREE.Vector3(), local = new THREE.Vector3(), inverse = new THREE.Quaternion();
+// [turn, climb]: S pulls the nose up and W pushes it down, like a flight stick
+const STEER = {KeyA: [1, 0], ArrowLeft: [1, 0], KeyD: [-1, 0], ArrowRight: [-1, 0], KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1]};
+const ROLL = {KeyQ: -1, KeyE: 1};
 const pauseButton = document.getElementById('pause');
-const muteButton = $('mute'), fireButton = $('fire');
-let sound = null, started = false, muted = false, trigger = false;
-const togglePause = () => { paused = !paused; pauseButton.textContent = paused ? 'Resume [P]' : 'Pause [P]'; sound?.pause(paused); };
+const muteButton = $('mute'), fireButton = $('fire'), reticle = $('reticle');
+let sound = null, started = false, muted = false, trigger = false, locked = false, canLock = true;
+const stick = new THREE.Vector2();   // the mouse, as a virtual joystick while it is captured
+function lock() {
+  if (!canLock || locked) return;
+  try { canvas.requestPointerLock()?.catch?.(() => canLock = false); } catch { canLock = false; }
+}
+const togglePause = () => {
+  paused = !paused; pauseButton.textContent = paused ? 'Resume [P]' : 'Pause [P]'; sound?.pause(paused);
+  if (!paused) lock();
+};
 const toggleMute = () => { muted = !muted; muteButton.textContent = muted ? 'Unmute [M]' : 'Mute [M]'; muteButton.setAttribute('aria-pressed', muted); sound?.mute(muted); };
 // drop focus after a mouse click so Space goes back to firing; keyboard users keep theirs
 const onButton = (button, act) => button.onclick = e => { if (e.detail) button.blur(); act(); };
@@ -261,13 +368,33 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP') togglePause();
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'Space' && e.target.tagName === 'BUTTON') return;
-  if (STEER[e.code] || e.code === 'Space' || e.code.startsWith('Shift')) { keys.add(e.code); e.preventDefault(); }
+  if (STEER[e.code] || ROLL[e.code] || e.code === 'Space' || e.code.startsWith('Shift')) { keys.add(e.code); e.preventDefault(); }
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); trigger = false; });
-canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); drag = {x: e.clientX, y: e.clientY, dx: 0, dy: 0}; };
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === canvas;
+  reticle.classList.toggle('on', locked);
+  if (!locked) { stick.set(0, 0); trigger = false; if (started && !paused) togglePause(); }   // Esc or Alt-Tab: stop rather than fly blind
+});
+document.addEventListener('pointerlockerror', () => canLock = false);
+document.addEventListener('mousemove', e => {
+  if (!locked) return;
+  stick.x += e.movementX / 260; stick.y += e.movementY / 260;
+  if (stick.length() > 1) stick.normalize();
+});
+canvas.onpointerdown = e => {
+  if (!started) return;
+  if (e.pointerType === 'mouse' && canLock) {
+    if (paused) return togglePause();
+    lock();
+    if (e.button === 0) trigger = true;
+    return;
+  }
+  canvas.setPointerCapture(e.pointerId); drag = {x: e.clientX, y: e.clientY, dx: 0, dy: 0};
+};
 canvas.onpointermove = e => { if (drag) { drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y; } };
-canvas.onpointerup = canvas.onpointercancel = () => drag = null;
+canvas.onpointerup = canvas.onpointercancel = () => { drag = null; trigger = false; };
 const clamp = THREE.MathUtils.clamp;
 
 // ---- hits: a world point against every voxel body ----
@@ -283,6 +410,7 @@ function probe(point) {
   return null;
 }
 const loudness = point => clamp(1 - point.distanceTo(ship.position) / 200, .08, 1);
+const panOf = point => clamp(probeAt.copy(point).applyMatrix4(camera.matrixWorldInverse).x / 25, -1, 1);
 
 const DEBRIS = 300, bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({roughness: .5, emissive: '#22101c'}), DEBRIS);
 const chips = Array.from({length: DEBRIS}, () => ({p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, size: 0})), dummy = new THREE.Object3D(), tint = new THREE.Color();
@@ -290,9 +418,12 @@ dummy.scale.setScalar(0); dummy.updateMatrix();
 for (let i = 0; i < DEBRIS; i++) { bits.setMatrixAt(i, dummy.matrix); bits.setColorAt(i, tint); }
 bits.frustumCulled = false; scene.add(bits);
 let chipAt = 0;
-function spray(point, color, size) {
+function spray(point, color, size, velocity, life) {
   const c = chips[chipAt];
-  c.p.copy(point); c.v.randomDirection().multiplyScalar(4 + Math.random() * 14); c.life = .5 + Math.random() * .8; c.size = size;
+  c.p.copy(point); c.size = size;
+  c.v.randomDirection().multiplyScalar(velocity ? 2 : 4 + Math.random() * 14);
+  if (velocity) c.v.add(velocity);
+  c.life = life ? life * (.6 + Math.random() * .8) : .5 + Math.random() * .8;
   bits.setColorAt(chipAt, tint.setRGB(...color));
   bits.instanceColor.needsUpdate = true;
   chipAt = (chipAt + 1) % DEBRIS;
@@ -300,13 +431,13 @@ function spray(point, color, size) {
 
 const chipPoint = new THREE.Vector3();
 function impact({b, v}, point) {
-  sound?.hit(loudness(point));
+  sound?.hit(loudness(point), panOf(point));
   if (b.indestructible) { for (let i = 0; i < 6; i++) spray(point, [3, .2, 1], .15); return; }
   if (!b.owned) {   // rocks share a grid until the first hit
     const copy = V.grid(b.g.nx, b.g.ny, b.g.nz);
     copy.data.set(b.g.data); b.g = copy; b.owned = true;
   }
-  const removed = V.carve(b.g, ...v, clamp(2 / (b.size * b.object.scale.x), 1.8, 7));
+  const removed = V.carve(b.g, ...v, clamp(2 / (b.size * b.object.scale.x), 1.8, 12));
   if (!removed.length) return;
   // rebuild only the chunks the crater (and its one-voxel rim) touches
   const n = chunksOf(b.g), lo = [Infinity, Infinity, Infinity], hi = [0, 0, 0];
@@ -331,11 +462,11 @@ function fire() {
   const bolt = bolts.find(b => b.life <= 0);
   if (!bolt || cooldown > 0 || paused) return;
   cooldown = .15; side = -side;
-  bolt.m.position.set(side * .95, 0, 1.2).applyMatrix4(ship.matrixWorld);
+  bolt.m.position.set(side * .95, 0, 1.2).applyMatrix4(craft.matrixWorld);
   ship.getWorldDirection(bolt.v).multiplyScalar(170 + speed);
   bolt.m.lookAt(probeAt.copy(bolt.m.position).add(bolt.v));
   bolt.life = 1.1; bolt.m.visible = true;
-  sound?.shot();
+  sound?.shot(side * .35);
 }
 
 const boltStep = new THREE.Vector3();
@@ -392,12 +523,17 @@ function travel(dt) {
   }
 }
 
+const rates = new THREE.Vector3(), xAxis = new THREE.Vector3(), yAxis = new THREE.Vector3();
 function fly(dt) {
-  let turn = 0, climb = 0;
-  for (const k of keys) if (STEER[k]) { turn += STEER[k][0]; climb += STEER[k][1]; }
+  let turn = 0, climb = 0, spin = 0;
+  for (const k of keys) { if (STEER[k]) { turn += STEER[k][0]; climb += STEER[k][1]; } spin += ROLL[k] || 0; }
   if (drag) { turn -= clamp(drag.dx / 120, -1, 1); climb -= clamp(drag.dy / 120, -1, 1); }
+  stick.multiplyScalar(Math.exp(-dt * .5));   // drifts back to centre when you let go of the mouse
+  const steering = stick.length() > .06;
+  if (steering) { turn -= stick.x; climb -= stick.y; }
+  reticle.style.transform = `translate(${stick.x * 120}px,${stick.y * 120}px)`;
   const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
-  if (turn || climb || boost) manual = 4;
+  if (turn || climb || spin || boost || steering) manual = 4;
   let shooting = trigger || keys.has('Space');
   bumped -= dt;
   manual -= dt;
@@ -407,36 +543,48 @@ function fly(dt) {
     // line up on the gate's axis before going through, so the rim is not clipped
     gate.getWorldDirection(away);
     toGate.addScaledVector(away, -clamp(toGate.dot(away) * .5, 0, 35));
-    const off = Math.atan2(toGate.x, toGate.z) - yaw;
-    turn = clamp(Math.atan2(Math.sin(off), Math.cos(off)) * 3, -1, 1);
-    climb = clamp((Math.asin(toGate.y / toGate.length()) - pitch) * 4, -1, 1);
+    local.copy(toGate).applyQuaternion(inverse.copy(ship.quaternion).invert());
+    turn = clamp(Math.atan2(local.x, local.z) * 3, -1, 1);
+    climb = clamp(Math.atan2(local.y, Math.hypot(local.x, local.z)) * 4, -1, 1);
     for (const far of [4, 9, 15, 22]) {   // something in the way: shoot it and pull up
       const hit = probe(hull.copy(ship.position).addScaledVector(forward, far));
       if (hit && !hit.b.indestructible) { climb = 1; shooting = true; break; }
     }
   }
-  yaw += turn * 1.4 * dt;
-  pitch = clamp(pitch + climb * 1.1 * dt, -1.2, 1.2);
-  roll += (-turn * .6 - roll) * Math.min(1, dt * 5);
+  const ease = Math.min(1, dt * 6);
+  rates.x += (climb * 1.3 - rates.x) * ease; rates.y += (turn * 1.4 - rates.y) * ease; rates.z += (spin * 3.2 - rates.z) * ease;
+  ship.rotateY(rates.y * dt); ship.rotateX(-rates.x * dt); ship.rotateZ(rates.z * dt);
+  if (!spin) {   // settle back to level when not rolling, gently and not at all when pointing straight up or down
+    xAxis.set(1, 0, 0).applyQuaternion(ship.quaternion); yAxis.set(0, 1, 0).applyQuaternion(ship.quaternion);
+    ship.getWorldDirection(forward);
+    ship.rotateZ(-Math.atan2(xAxis.y, yAxis.y) * 1.6 * dt * (1 - Math.abs(forward.y)));
+  }
+  craft.rotation.z += (-turn * .45 - craft.rotation.z) * Math.min(1, dt * 5);   // visual bank into turns
   speed += ((boost ? 70 : 34) - speed) * Math.min(1, dt * 2);
-  ship.rotation.set(-pitch, yaw, roll, 'YXZ');
+  sound?.engine(speed, boost);
   ship.getWorldDirection(forward);
   travel(dt);
   // a gate counts when you cross its plane inside the ring; a miss just moves on once it is well behind
-  const local = gate.worldToLocal(behind.copy(ship.position));
-  if (local.z > 0 && local.length() < 30) {
-    if (Math.hypot(local.x, local.y) < 8) { passed++; sound?.gate(); }
+  const at = gate.worldToLocal(behind.copy(ship.position));
+  if (at.z > 0 && at.length() < 30) {
+    if (Math.hypot(at.x, at.y) < 8) { passed++; sound?.gate(passed); }
     next = (next + 1) % COURSE;
   }
   ship.updateMatrixWorld();
   if (shooting) fire();
-  exhaust();
+  lights(dt, boost);
+  if (Math.random() < .5) {   // voxel sparks off the burners
+    const f = flames[Math.floor(Math.random() * 3)];
+    f.group.getWorldPosition(chipPoint);
+    spray(chipPoint, [3, .3, 1.4], .035, behind.copy(forward).multiplyScalar(-12 - Math.random() * 10), .25);
+  }
 }
 
 const offset = new THREE.Vector3();
 function follow(dt) {
   // smooth the offset, not the position, so speed never stretches the chase distance
-  offset.lerp(behind.set(0, 1.5, -6).applyEuler(ship.rotation), 1 - Math.exp(-dt * 6));
+  offset.lerp(behind.set(0, 1.5, -6).applyQuaternion(ship.quaternion), 1 - Math.exp(-dt * 6));
+  camera.up.lerp(behind.set(0, 1, 0).applyQuaternion(ship.quaternion), 1 - Math.exp(-dt * 4)).normalize();
   camera.position.copy(ship.position).add(offset);
   shake *= Math.exp(-dt * 6);
   if (!paused) camera.position.x += (Math.random() - .5) * shake, camera.position.y += (Math.random() - .5) * shake;
@@ -450,13 +598,12 @@ new ResizeObserver(() => {
   camera.aspect = w / h; camera.fov = w < h ? 80 : 60; camera.updateProjectionMatrix();
 }).observe(canvas);
 
-ship.getWorldDirection(forward);
-ship.rotation.set(0, yaw, 0, 'YXZ'); ship.updateMatrixWorld(); ship.getWorldDirection(forward);
-offset.set(0, 1.5, -6).applyEuler(ship.rotation);
-for (let i = 0; i < TRAIL; i++) exhaust();
+ship.updateMatrixWorld(); ship.getWorldDirection(forward);
+offset.set(0, 1.5, -6).applyQuaternion(ship.quaternion);
+lights(0, false);
 
 const clock = new THREE.Clock(), speedOut = document.getElementById('speed'), gatesOut = document.getElementById('gates');
-await progress('Warming up the shaders…');
+await progress('Warming up the shaders');
 scene.updateMatrixWorld(true);
 follow(0); composer.render();
 function frame() {
@@ -464,7 +611,6 @@ function frame() {
   if (!paused) {
     fly(dt);
     effects(dt);
-    sound?.engine(speed);
     for (const o of drifting) { o.rotation.x += o.userData.spin.x * dt; o.rotation.y += o.userData.spin.y * dt; }
     for (const g of gates) g.rotateZ(dt * .25);
     fan.rotation.z += dt * .4; helmet.rotation.y += dt * .08; planet.rotateY(dt * .01);
@@ -474,13 +620,15 @@ function frame() {
   gatesOut.textContent = String(passed).padStart(2, '0');
   composer.render();
 }
-$('progress').value = 8;
-$('status').textContent = 'Ready. Space fires, WASD / arrows / drag steer, Shift boosts. Sound is on.';
-const start = $('start');
+await progress('Ready. Mouse steers, click fires, Q/E roll. Sound on', 1);
+const start = $('start'), loader = $('loader');
 start.hidden = false; start.focus();
-start.onclick = () => {
-  try { sound = createSound(); } catch (e) { console.warn('no audio', e); }
-  $('loader').hidden = true; started = true; clock.getDelta();
+start.onclick = e => {
+  try { sound = createSound(); } catch (err) { console.warn('no audio', err); }
+  if (e.pointerType !== 'touch') lock();
+  loader.classList.add('gone'); start.disabled = true;
+  setTimeout(() => loader.hidden = true, 900);
+  started = true; clock.getDelta();
   gl.setAnimationLoop(frame);
 };
 } catch (e) {
