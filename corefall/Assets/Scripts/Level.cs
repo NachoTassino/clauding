@@ -22,6 +22,7 @@ public partial class Game
     Transform levelRoot;
     readonly List<(Vector2 a, Vector2 b, float reach, string name)> scenery = new List<(Vector2, Vector2, float, string)>();
     Vector3 exitPos;
+    public Vector3 ExitPos => exitPos;
     float startY;
     float surface;                                 // above this line (in cells) is open sky; 0 underground
     World.Style style;
@@ -104,8 +105,9 @@ public partial class Game
         float top = depth == 0 ? 74 : tall - 1;                 // the first layer opens onto space
         surface = depth == 0 ? Cell(top) - 6 : 0;
 
-        Mat rock = new[] { Mat.Rock, Mat.Rock, Mat.Regolith, Mat.Rock }[depth];
-        Mat second = new[] { Mat.Ice, Mat.Metal, Mat.Fungus, Mat.Metal }[depth];
+        Mat rock = new[] { Mat.Rock, Mat.Rock, Mat.Regolith, Mat.Basalt }[depth];
+        Mat second = new[] { Mat.Ice, Mat.Metal, Mat.Moss, Mat.Obsidian }[depth];          // patches of the layer's signature material
+        Mat low = new[] { Mat.Regolith, Mat.Rust, Mat.Fungus, Mat.Rock }[depth];            // and its second one
         Mat liquid = new[] { Mat.Water, Mat.Hydrazine, Mat.Acid, Mat.Lava }[depth];
         Mat liquid2 = new[] { Mat.Cryo, Mat.Water, Mat.Sludge, Mat.Cryo }[depth];
         Mat gas = new[] { Mat.CO2, Mat.Hydrogen, Mat.Methane, Mat.Hydrogen }[depth];       // sealed in the rock until something breaks it open
@@ -125,8 +127,13 @@ public partial class Game
                 if (!edge && y > ground) continue;
                 float n = N(x, y, .12f) + (N(y + 40, x, .45f) - .5f) * .16f;
                 float m = N(x + 77, y, .24f) + (N(y, x + 9, 1.1f) - .5f) * .1f;
-                var mat = edge ? Mat.Hull : n > .52f && y < ground - 1.2f ? Mat.Air : m > .64f ? second : m < .33f ? Mat.Regolith : rock;
+                var mat = edge ? Mat.Hull : n > .52f && y < ground - 1.2f ? Mat.Air : m > .64f ? second : m < .33f ? low : rock;
                 if (mat != Mat.Air) w.Fill(X, Y, 0, X, Y, 0, mat);
+            }
+            if (depth == 0 && X > 1 && X < w.W - 2)          // snow lies on the crust
+            {
+                int g = Scan(X, w.H - 1, -1, w.H);
+                if (g > 0 && w.Get(X, g, 0) != Mat.Hull) w.Fill(X, g + 1, 0, X, g + Rand(1, 4), 0, Mat.Snow);
             }
         }
 
@@ -140,6 +147,12 @@ public partial class Game
         for (int i = 0; i < 3 + depth * 3; i++) Dig(Anywhere(), Span(.3f, .6f), Mat.RadOre, m => m != Mat.Air);
         for (int i = 0; i < 4 + depth * 2; i++) Dig(Anywhere(), Span(.5f, 1.1f), Mat.Thermite, m => m != Mat.Air);
         for (int i = 0; i < 4; i++) Dig(Anywhere(), Span(.5f, 1f), Mat.Lift, m => m != Mat.Air);
+        // each layer has its own deposits
+        void Deposits(Mat m, int n, float a, float b) { for (int i = 0; i < n; i++) Dig(Anywhere(), Span(a, b), m, c => c != Mat.Air); }
+        if (depth == 0) Deposits(Mat.Snow, 24, .8f, 2f);
+        if (depth == 1) { Deposits(Mat.Scrap, 30, .5f, 1.2f); Deposits(Mat.Sulfur, 12, .4f, 1f); }
+        if (depth == 2) { Deposits(Mat.Amber, 22, .3f, .8f); Deposits(Mat.Spores, 10, .6f, 1.4f); Deposits(Mat.Sulfur, 10, .4f, 1f); }
+        if (depth == 3) { Deposits(Mat.Ash, 30, 1f, 2.4f); Deposits(Mat.Amber, 8, .3f, .7f); }
 
         // caverns joined by tunnels, zig-zagging, so there is always a way down
         var spawn = new Vector2(8, depth == 0 ? top : tall - 8);
@@ -168,6 +181,7 @@ public partial class Game
                 if (i % 4 == 1) Dig(c + Vector2.up * .5f, size * .9f, Mat.Oxygen, m => m == Mat.Air);      // a room that still holds its air
             }
             for (int j = 0; j < 3; j++) Dig(c + Random.insideUnitCircle.normalized * (size + .25f), .35f, Mat.Crystal, m => m != Mat.Air);
+            Dress(i, c, size);
             AddLight(P(c.x, c.y + 1.2f), LightColors[depth][i % 2], 12);
         }
 
@@ -197,6 +211,10 @@ public partial class Game
         exitPos = P(exit.x, exit.y + .7f);
         AddLight(exitPos + Vector3.up * 2, Acid, 8);
 
+        // a sealed vault holding the heart cell, with a glass bar you can see it through; break the glass to get in
+        var vault = FindVault(rooms, spawn, exit, wide_, top);
+        if (vault != null) BuildVault(vault.Value.at, vault.Value.room, vault.Value.side);
+
         w.WakeAll();
         Decorate(spawn, rooms);
         Ambience(new[] { new Color(.07f, .05f, .17f), new Color(.17f, .05f, .03f), new Color(.08f, .11f, .03f), new Color(.17f, .02f, .07f) }[depth],
@@ -215,7 +233,7 @@ public partial class Game
                 Spawn(pool[Rand(0, pool.Length)], FloorNear(room + new Vector2(Span(-3, 3), 0)), 1 + .25f * depth);
         if (depth == 0) Spawn(EnemyType.Mite, FloorNear(spawn + new Vector2(13, 2)), 1);
 
-        AddPickup(Pick.Heart, FloorNear(rooms[Rand(2, 7)]) + Vector3.up * .8f);
+        AddPickup(Pick.Heart, FloorNear(vault?.at ?? rooms[Rand(2, 7)]) + Vector3.up * .8f);
         foreach (int i in new[] { 1, 5 }) AddPickup(Pick.Emitter, FloorNear(rooms[i] + Vector2.right * 1.6f) + Vector3.up * .8f, emitter: Emitter.Random(depth, rng));
         foreach (int i in new[] { 3, 7 }) AddPickup(Pick.Spell, FloorNear(rooms[i] + Vector2.left * 1.6f) + Vector3.up * .8f, spell: Spells.All[Rand(0, Spells.All.Length)]);
 
@@ -262,6 +280,96 @@ public partial class Game
         bool Stuck() { for (int i = 0; i < 16; i++) if (world.Blocks(x, y + i, 0)) return true; return false; }
         while (y < world.H - 30 && Stuck()) y++;
         return P((x + .5f) * World.S, y * World.S + .02f);
+    }
+
+    // ---------- set pieces built into the rock ----------
+    // y (cells) of the first solid cell from (x, y) going up (dir 1) or down (dir -1); -1 when there is none within the limit
+    int Scan(int x, int y, int dir, int limit = 200)
+    {
+        for (int k = 0; k < limit; k++) { int Y = y + dir * k; if (Y < 0 || Y >= world.H) break; if (world.Blocks(x, Y, 0)) return Y; }
+        return -1;
+    }
+    float Floor(float x, float y) { int g = Scan(Cell(x), Cell(y), -1); return g < 0 ? y : (g + 1) * World.S; }
+    void Plate(float x0, float y0, float x1, float y1, Mat m) { for (int X = Cell(x0); X < Cell(x1); X++) for (int Y = Cell(y0); Y < Cell(y1); Y++) if (world.Get(X, Y, 0) == Mat.Air) world.Set(X, Y, 0, m); }
+    // a pillar from the floor to the ceiling at x, if the cave there is not too tall
+    void Column(float x, float y, Mat m, float half)
+    {
+        int cx = Cell(x), lo = Scan(cx, Cell(y), -1), hi = Scan(cx, Cell(y), 1);
+        if (lo < 0 || hi < 0 || hi - lo > Cell(9)) return;
+        world.Fill(cx - Cell(half), lo + 1, 0, cx + Cell(half), hi - 1, 0, m);
+    }
+    static float Seg(Vector2 p, Vector2 a, Vector2 b) { var ab = b - a; float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(.0001f, ab.sqrMagnitude)); return Vector2.Distance(p, a + ab * t); }
+
+    // what makes each layer read at a glance: frost has snow and ice pillars, the refinery catwalks and fuel pipes, the hollows moss and spores, the heart lava and obsidian
+    void Dress(int i, Vector2 c, float size)
+    {
+        float Side() => Span(-size, size);
+        switch (depth)
+        {
+            case 0:
+            {
+                for (int j = 0; j < 3; j++) { float x = c.x + Side(); Dig(new Vector2(x, Floor(x, c.y) + .1f), Span(.5f, 1.2f), Mat.Snow, m => m == Mat.Air); }
+                for (int j = 0; j < 2; j++) Column(c.x + Side() * .9f, c.y, Mat.Ice, Span(.25f, .45f));
+                break;
+            }
+            case 1:
+            {
+                float y = c.y - size * .3f, x0 = c.x - size * .5f, x1 = c.x + size * .5f;
+                Plate(x0, y, x1, y + .3f, Mat.Metal);                                              // catwalk on posts
+                for (float px = x0; px <= x1; px += size * .5f) Plate(px, Floor(px, y), px + .25f, y, Mat.Metal);
+                int a = Cell(c.x - size * .8f), b = Cell(c.x + size * .8f);                        // fuel pipe under the ceiling
+                for (int X = a; X <= b; X++)
+                {
+                    int ceil = Scan(X, Cell(c.y), 1); if (ceil < 0) continue;
+                    for (int k = 1; k <= 7; k++)
+                        if (world.Get(X, ceil - k, 0) == Mat.Air) world.Set(X, ceil - k, 0, k == 1 || k == 7 || X == a || X == b ? Mat.Metal : i % 2 == 0 ? Mat.Hydrazine : Mat.Water);
+                }
+                break;
+            }
+            case 2:
+            {
+                for (int j = 0; j < 3; j++) { float x = c.x + Side(); Dig(new Vector2(x, Floor(x, c.y) + .05f), Span(.6f, 1.3f), Mat.Moss, m => m == Mat.Air); }
+                Dig(c + Random.insideUnitCircle * size * .4f + Vector2.up * .8f, Span(.9f, 1.5f), Mat.Spores, m => m == Mat.Air);
+                break;
+            }
+            default:
+            {
+                float x = c.x + Span(-size * .5f, size * .5f);
+                if (i % 2 == 0)
+                {
+                    Dig(new Vector2(x, Floor(x, c.y)), Span(1.1f, 1.7f), Mat.Lava, m => m == Mat.Air);
+                    Column(x - 2.4f, c.y, Mat.Obsidian, .25f); Column(x + 2.4f, c.y, Mat.Obsidian, .25f);
+                }
+                float ax = c.x + Side();
+                Dig(new Vector2(ax, Floor(ax, c.y) + .05f), Span(.8f, 1.6f), Mat.Ash, m => m == Mat.Air);
+                break;
+            }
+        }
+    }
+
+    (Vector2 at, Vector2 room, float side)? FindVault(List<Vector2> rooms, Vector2 spawn, Vector2 exit, float wide, float top)
+    {
+        var path = new List<Vector2> { spawn }; path.AddRange(rooms); path.Add(exit);
+        foreach (int ri in new[] { 4, 2, 6, 3, 5, 1, 7 })
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var at = rooms[ri] + new Vector2(side * 12.5f, Span(-1.5f, 1.5f));
+                if (at.x < 8 || at.x > wide - 8 || at.y < 14 || at.y > top - 10) continue;
+                bool clear = true;
+                for (int k = 0; k + 1 < path.Count; k++) if (Seg(at, path[k], path[k + 1]) < 7.5f) clear = false;
+                foreach (var r in rooms) if (Vector2.Distance(at, r) < 9) clear = false;
+                if (clear) return (at, rooms[ri], side);
+            }
+        return null;
+    }
+
+    void BuildVault(Vector2 v, Vector2 room, float side)
+    {
+        Block(v.x - 4.2f, v.y - 2.8f, v.x + 4.2f, v.y + 2.8f, Mat.Metal);
+        Block(v.x - 3.6f, v.y - 2.2f, v.x + 3.6f, v.y + 2.2f, Mat.Air);
+        float xa = room.x + side * 5.2f, xb = v.x - side * 3.6f;
+        Block(Mathf.Min(xa, xb), v.y - .7f, Mathf.Max(xa, xb), v.y + .7f, Mat.Glass);
+        AddLight(P(v.x, v.y), Orng, 7);
     }
 
     static readonly Color[][] LightColors = { new[] { new Color(.322f, 0f, 1f), new Color(.4f, .75f, 1f) }, new[] { new Color(1f, .333f, 0f), new Color(.918f, .008f, .494f) },

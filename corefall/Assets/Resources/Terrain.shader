@@ -53,6 +53,12 @@ Shader "Corefall/Terrain" {
         else if (m == 7) { float facet = Noise(q / 46).b; c *= .5 + facet * 1.1; glow = .08 + facet * .42 + step(.975, grain) * .6; }
         else if (m == 8) { c *= .6 + Noise(q / 22).b; glow = step(.975, Hash(floor(q) + floor(_Now * 3) * 17)) * 1.2; }
         else if (m == 9) { bool stripe = fmod(floor((q.x + q.y) / 4), 2) < 1 && fmod(q.y, 15) < 5; if (stripe) c = .05; else glow = .08; }
+        else if (m == 35) c *= .8 + .3 * step(.5, frac(q.x / 36 + Noise(q / 200).r)) + (grain - .5) * .2;           // basalt: columns
+        else if (m == 36) { c *= .7 + Noise(q / 40).b * .8; glow = step(.985, grain) * .5; }                        // obsidian
+        else if (m == 37) c *= .55 + Noise(q / 14).b * 1.0 + (turb - .5) * .3;                                      // rust: blotchy
+        else if (m == 39) { float blot = Noise(q / 26).r; c *= .5 + blot * 1.0; glow = step(.7, blot) * .12; }       // moss
+        else if (m == 41) { c *= .75 + Noise(q / 30).b * .6; glow = .35 + soft * .3; }                              // amber
+        else if (m == 44) { c *= .85 + Noise(q / 90).r * .3; glow = .08 + step(.96, grain) * .5; }                  // glass
         else c *= .72 + grain * .5 + (turb - .5) * .3;
         return float4(c, glow);
       }
@@ -63,6 +69,8 @@ Shader "Corefall/Terrain" {
         if (m == 5) return float2(48, 1.1);
         if (m == 7) return float2(36, 1.4);
         if (m == 8 || m == 9) return float2(24, .8);
+        if (m == 36 || m == 44) return float2(44, 1.3);
+        if (m == 41) return float2(30, .9);
         return float2(9, .1);
       }
 

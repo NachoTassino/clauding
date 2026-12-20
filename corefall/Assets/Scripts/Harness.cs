@@ -130,7 +130,7 @@ public class Harness : MonoBehaviour
         flat.Set(3, 12, 0, Mat.Sand);
         for (int i = 0; i < 8; i++) flat.Step();              // falling starts slowly
         bool landed = flat.Get(3, 1, 0) == Mat.Sand && flat.Get(3, 1, 7) == Mat.Sand;
-        Add("materials", sand == 1 && water == 1 && w.Get(1, 1, 1) == Mat.Rock && landed, "sand and water fell to the floor, also in the flat world; lava met water and turned to rock");
+        Add("materials", sand == 1 && water == 1 && w.Get(1, 1, 1) == Mat.Obsidian && landed, "sand and water fell to the floor, also in the flat world; lava met water and turned to obsidian");
 
         // space materials: each pair is run in a small sealed chamber and checked for what it should turn into
         World Chamber(int cw, int ch) { var c = new World(cw, ch, 1, 7); c.Fill(0, 0, 0, cw - 1, 0, 0, Mat.Hull); c.Fill(0, ch - 1, 0, cw - 1, ch - 1, 0, Mat.Hull); c.Fill(0, 0, 0, 0, ch - 1, 0, Mat.Hull); c.Fill(cw - 1, 0, 0, cw - 1, ch - 1, 0, Mat.Hull); return c; }
@@ -174,6 +174,17 @@ public class Harness : MonoBehaviour
         var live = wire.Conduct(World.Center(6, 1, 0), 100);
         if (live.Count < 14 || !wire.Wired(live, World.Center(2, 2, 0))) bad.Add("current runs through water and metal (" + live.Count + " cells)");
         Add("reactions", bad.Count == 0, bad.Count == 0 ? "flame needs oxygen or its own oxidiser; hydrazine, thermite, hydrogen and oxygen burn and explode; cryo, plasma, slag, ice, lift gel, tanks and current react with each other" : "failed: " + string.Join("; ", bad));
+
+        var fresh = new List<string>();                         // the layer materials
+        var snow = Chamber(14, 5); snow.Fill(2, 1, 0, 11, 1, 0, Mat.Snow); for (int gx = 2; gx <= 7; gx++) snow.Set(gx, 2, 0, Mat.Plasma); Run(snow, 40);      // Set, not Fill: plasma needs its lifetime
+        if (Count(snow, Mat.Snow) >= 10) fresh.Add("snow melts near plasma");
+        var glass = Chamber(12, 6); glass.Fill(2, 1, 0, 9, 2, 0, Mat.Lava); glass.Fill(2, 3, 0, 9, 4, 0, Mat.Sand); Run(glass, 300);
+        if (Count(glass, Mat.Glass) == 0) fresh.Add("sand fuses to glass beside slag");
+        var rust = Chamber(12, 6); rust.Fill(2, 1, 0, 9, 2, 0, Mat.Metal); rust.Fill(3, 3, 0, 8, 3, 0, Mat.Acid); Run(rust, 60);
+        if (Count(rust, Mat.Rust) == 0) fresh.Add("acid rusts metal");
+        Run(thm, 300);
+        if (Count(thm, Mat.Basalt) == 0) fresh.Add("burnt thermite sets as basalt");
+        Add("layer-materials", fresh.Count == 0, fresh.Count == 0 ? "snow melts, sand fuses to glass, acid rusts metal, slag sets as basalt and water-quenched slag as obsidian" : "failed: " + string.Join("; ", fresh));
 
         var tank = new World(40, 60, 1, 1);                    // a slab of water dropped into a basin
         tank.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); tank.Fill(0, 0, 0, 0, 59, 0, Mat.Hull); tank.Fill(39, 0, 0, 39, 59, 0, Mat.Hull);
@@ -236,6 +247,45 @@ public class Harness : MonoBehaviour
         string onYou = game.Under(p.Mid), onThing = game.Under(named3.Mid), onFloor = game.Under(p.pos + Vector3.right * 1.5f + Vector3.down * .1f);
         bool named = onYou == "you" && onThing == "scavver" && onFloor == "metal";
         Add("hud", game.hudDrawn && named, "health " + Mathf.CeilToInt(p.hp) + ", jet fuel, mana, credits " + p.gold + ", items 1-8 and layer depth drawn; cursor names: " + onYou + ", " + onThing + ", " + onFloor);
+
+        // every layer, three times over: a walkable way from the landing to the exit, its own materials, and a vault
+        bool Reach(World rw, Vector3 pa, Vector3 pb)
+        {
+            int[] dx = { 1, -1, 0, 0 }, dy = { 0, 0, 1, -1 };
+            int sx = World.C(pa.x), sy = World.C(pa.y + .1f), tx = World.C(pb.x), ty = World.C(pb.y + .1f);
+            var seen = new bool[rw.W * rw.H]; var queue = new Queue<int>();
+            queue.Enqueue(sy * rw.W + sx); seen[sy * rw.W + sx] = true;
+            while (queue.Count > 0)
+            {
+                int i = queue.Dequeue(), cx = i % rw.W, cy = i / rw.W;
+                if (Mathf.Abs(cx - tx) <= 2 && Mathf.Abs(cy - ty) <= 2) return true;
+                for (int n = 0; n < 4; n++)
+                {
+                    int nx = cx + dx[n], ny = cy + dy[n];
+                    if (nx < 0 || ny < 0 || nx >= rw.W || ny >= rw.H || seen[ny * rw.W + nx] || rw.Blocks(nx, ny, 0)) continue;
+                    seen[ny * rw.W + nx] = true; queue.Enqueue(ny * rw.W + nx);
+                }
+            }
+            return false;
+        }
+        var maps = new List<string>();
+        var signature = new[] { new[] { Mat.Snow }, new[] { Mat.Rust, Mat.Scrap }, new[] { Mat.Moss, Mat.Amber }, new[] { Mat.Basalt, Mat.Obsidian } };
+        for (int d = 0; d < 4; d++)
+            for (int again = 0; again < 3; again++)
+            {
+                game.depth = d; game.LoadLevel();
+                var lw = game.world;
+                if (!Reach(lw, p.pos, game.ExitPos)) maps.Add("layer " + (d + 1) + " has no way to the exit");
+                foreach (var sig in signature[d]) if (Count(lw, sig) < 30) maps.Add("layer " + (d + 1) + " lacks " + sig);
+                if (Count(lw, Mat.Glass) == 0) maps.Add("layer " + (d + 1) + " has no vault");
+                if (again == 0)         // an overview picture of the first map of each layer, next to the report
+                {
+                    var tex = new Texture2D(lw.W / 2, lw.H / 2); var px = new Color32[tex.width * tex.height];
+                    for (int gy = 0; gy < tex.height; gy++) for (int gx = 0; gx < tex.width; gx++) { var cc = World.Info[(int)lw.Get(gx * 2, gy * 2, 0)].color; px[gy * tex.width + gx] = new Color32((byte)(cc.r * 255), (byte)(cc.g * 255), (byte)(cc.b * 255), 255); }
+                    tex.SetPixels32(px); File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(path), "map-layer" + (d + 1) + ".png"), tex.EncodeToPNG());
+                }
+            }
+        Add("maps", maps.Count == 0, maps.Count == 0 ? "all four layers, three seeds each: a walkable way from the landing to the exit, their own materials, and a glass-fronted vault" : "failed: " + string.Join("; ", maps));
 
         File.WriteAllText(path, JsonUtility.ToJson(report, true));
     }

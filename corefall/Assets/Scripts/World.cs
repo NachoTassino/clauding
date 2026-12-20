@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 public enum Mat : byte { Air, Rock, Regolith, Metal, Hull, Ice, Fungus, Crystal, Ore, Tank, Sand, Water, Oil, Acid, Lava, Blood, Sludge, Fire, Smoke, Steam,
-    Oxygen, Hydrogen, Methane, CO2, Plasma, Thermite, Cryo, Hydrazine, Lift, DryIce, MethaneIce, RadOre, O2Tank, CryoTank }
+    Oxygen, Hydrogen, Methane, CO2, Plasma, Thermite, Cryo, Hydrazine, Lift, DryIce, MethaneIce, RadOre, O2Tank, CryoTank,
+    Snow, Basalt, Obsidian, Rust, Scrap, Moss, Spores, Amber, Sulfur, Ash, Glass }
 public enum Kind { Empty, Solid, Powder, Liquid, Gas, Fire }
 
 public struct MatInfo
@@ -54,6 +55,17 @@ public partial class World
         new MatInfo(Kind.Solid, .40f,.90f,.20f, dur:2, glow:1.2f),            // radioactive ore
         new MatInfo(Kind.Solid, .35f,.62f,.80f, dur:1),                       // oxygen tank
         new MatInfo(Kind.Solid, .70f,.85f,.95f, dur:1),                       // cryo tank
+        new MatInfo(Kind.Powder, .90f,.94f,1f, dur:1, den:3),                 // snow: melts to water near heat
+        new MatInfo(Kind.Solid, .19f,.15f,.18f, dur:3),                       // basalt: what slag sets into
+        new MatInfo(Kind.Solid, .09f,.05f,.15f, dur:3, glow:.18f),            // obsidian: slag quenched by water
+        new MatInfo(Kind.Solid, .55f,.27f,.13f, dur:1),                       // rust: metal after acid
+        new MatInfo(Kind.Powder, .50f,.44f,.40f, dur:1, den:6),               // scrap metal, conducts
+        new MatInfo(Kind.Solid, .30f,.58f,.12f, dur:1, flam:true, glow:.10f), // moss
+        new MatInfo(Kind.Gas, .85f,1f,.45f, .20f, flam:true, den:.6f, glow:.7f), // spores
+        new MatInfo(Kind.Solid, 1f,.60f,.06f, dur:2, glow:.5f),               // amber
+        new MatInfo(Kind.Powder, .95f,.88f,.16f, dur:1, flam:true, den:4, glow:.08f), // sulfur
+        new MatInfo(Kind.Powder, .30f,.29f,.32f, dur:1, den:3),               // ash
+        new MatInfo(Kind.Solid, .60f,.86f,.95f, dur:1, glow:.04f),            // glass: sand that met heat
     };
 
     public readonly int W, H, D;
@@ -91,7 +103,7 @@ public partial class World
 
     // fuel that brings its own oxidiser burns anywhere; everything else flammable needs oxygen beside it
     static bool SelfOx(Mat m) => m == Mat.Hydrazine || m == Mat.Thermite || m == Mat.Tank;
-    public static bool Conductive(Mat m) => m == Mat.Water || m == Mat.Blood || m == Mat.Sludge || m == Mat.Acid || m == Mat.Lava || m == Mat.Plasma || m == Mat.Metal;
+    public static bool Conductive(Mat m) => m == Mat.Water || m == Mat.Blood || m == Mat.Sludge || m == Mat.Acid || m == Mat.Lava || m == Mat.Plasma || m == Mat.Metal || m == Mat.Scrap;
 
     public void Set(int x, int y, int z, Mat m)
     {
@@ -243,12 +255,13 @@ public partial class World
     {
         int i = Id(x, y, z);
         bool molten = heat[i] > 0;              // slag from a thermite burn cools to rock; a lava lake never does
-        if (molten) { if (--heat[i] == 0) { Set(x, y, z, Mat.Rock); return true; } Wake(x, y, z); }
+        if (molten) { if (--heat[i] == 0) { Set(x, y, z, Mat.Basalt); return true; } Wake(x, y, z); }
         for (int n = 0; n < 6; n++)
         {
             int X = x + N6[n, 0], Y = y + N6[n, 1], Z = z + N6[n, 2];
             Mat o = Get(X, Y, Z);
-            if (o == Mat.Water || o == Mat.Blood || o == Mat.Sludge) { Set(X, Y, Z, Mat.Steam); Set(x, y, z, Mat.Rock); return true; }
+            if (o == Mat.Water || o == Mat.Blood || o == Mat.Sludge) { Set(X, Y, Z, Mat.Steam); Set(x, y, z, Mat.Obsidian); return true; }
+            if (o == Mat.Sand) { if (rng.Next(12) == 0) Set(X, Y, Z, Mat.Glass); else Wake(x, y, z); }      // sand fuses
             if (o == Mat.Cryo) { Set(X, Y, Z, Mat.Steam); Set(x, y, z, Mat.Rock); return true; }      // quenched
             Hot(X, Y, Z, 1);
             if (o == Mat.Oxygen && rng.Next(8) == 0) Set(X, Y, Z, Mat.Fire);
@@ -268,7 +281,8 @@ public partial class World
             if (o == Mat.O2Tank || o == Mat.CryoTank) { if (rng.Next(14) == 0) { Rupture(X, Y, Z); return true; } Wake(x, y, z); continue; }
             if (Info[(int)o].kind == Kind.Solid || Info[(int)o].kind == Kind.Powder)
             {
-                if (o == Mat.Hull || o == Mat.Crystal) continue;
+                if (o == Mat.Hull || o == Mat.Crystal || o == Mat.Glass || o == Mat.Obsidian) continue;
+                if (o == Mat.Metal) { if (rng.Next(14) == 0) Set(X, Y, Z, Mat.Rust); else Wake(x, y, z); continue; }      // plating rusts before it dissolves
                 if (rng.Next(14) == 0)
                 {
                     Set(X, Y, Z, Mat.Air); Destroyed++;
@@ -302,7 +316,7 @@ public partial class World
         if (chance > 1 && rng.Next(chance) != 0) return;
         switch (o)
         {
-            case Mat.Ice: Set(X, Y, Z, Mat.Water); break;
+            case Mat.Ice: case Mat.Snow: Set(X, Y, Z, Mat.Water); break;
             case Mat.DryIce: Set(X, Y, Z, Mat.CO2); break;
             case Mat.MethaneIce: Set(X, Y, Z, Mat.Methane); break;
             case Mat.Cryo: Set(X, Y, Z, Mat.Steam); break;
@@ -427,6 +441,7 @@ public partial class World
             if (o == Mat.Oxygen) { if (rng.Next(3) == 0) Set(X, Y, Z, Mat.Fire); continue; }      // ionised air burns
             if (o == Mat.Metal) { if (rng.Next(60) == 0) HotSlag(X, Y, Z); continue; }
             if (o == Mat.Regolith) { if (rng.Next(80) == 0) HotSlag(X, Y, Z); continue; }
+            if (o == Mat.Sand) { if (rng.Next(30) == 0) Set(X, Y, Z, Mat.Glass); continue; }
             if (o == Mat.Rock) { if (rng.Next(150) == 0) HotSlag(X, Y, Z); continue; }
             Hot(X, Y, Z, 4);
         }

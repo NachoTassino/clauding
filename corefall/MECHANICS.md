@@ -138,14 +138,18 @@ Original game inspired by how Noita plays. Values marked *estimated* did not com
 | cell size | 0.067 m | *estimated* |
 | material step | 0.033 s | *estimated* |
 | blast strength | dirt 1, rock 2, metal 3, hull unbreakable  | *estimated* |
-| reactions | lava+water=rock+steam; acid eats solids; water puts fire out; ice melts; sand and liquids fall  | *estimated* |
+| reactions | lava+water=obsidian+steam; acid eats solids (metal rusts first, glass and obsidian resist); water puts fire out; ice melts; sand and liquids fall  | *estimated* |
 | flame | needs oxygen beside it or a fuel that carries its own (hydrazine, thermite, hydrazine tanks); in vacuum a flame lasts a few steps. Oil, fungus and methane only light next to oxygen | *estimated* |
 | oxygen | fills the odd rooms of each layer; a flame in it eats the whole atmosphere; with hydrogen it detonates  | *estimated* |
 | hydrazine | burns anywhere and detonates; acid lights it on contact  | *estimated* |
 | thermite | powder; once lit becomes molten slag that melts plating and lights its neighbours, then sets to rock  | *estimated* |
 | cryo coolant | freezes water and blood, quenches slag and plasma, boils away on heat; chills creatures (half speed, 1.5 hp/s, 4 hp/s when wet)  | *estimated* |
 | plasma | short-lived hot gas: lights fuel, melts ice, sublimes dry ice and methane ice, melts thin rock and plating; water and coolant quench it (steam); 14 hp/s  | *estimated* |
-| slag | slag from thermite cools to rock after 4 to 8 s; level lava never cools  | *estimated* |
+| slag | slag from thermite cools to basalt after 4 to 8 s; level lava never cools; sand beside slag or plasma fuses to glass  | *estimated* |
+| snow | powder that lies on the surface of layer 1; melts to water near plasma or slag  | *estimated* |
+| layer materials | frost: snow, ice, ice pillars; refinery: rust, scrap (conducts), sulfur (burns with oxygen), metal catwalks and fuel pipes; hollows: moss (burns with oxygen), spores (burn with oxygen), amber, sulfur; heart: basalt, obsidian, ash, slag basins  | *estimated* |
+| vault | each layer hides one sealed metal vault holding the heart cell; a glass bar runs from a cavern to it, break the glass to get in  | *estimated* |
+| exit marker | the HUD shows the exit gate (the core on layer 4), its distance and direction  | *estimated* |
 | volatile ice | dry ice gives carbon dioxide (smothers flame), methane ice gives methane (burns with oxygen)  | *estimated* |
 | lift gel | liquid that rises through gas and water and spreads under ceilings; lifts creatures with 52 m/s² upward  | *estimated* |
 | radioactive ore | glows, hurts anything within about 1.3 m (up to 6 hp/s), thaws ice and boils coolant beside it  | *estimated* |

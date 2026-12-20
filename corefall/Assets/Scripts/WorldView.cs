@@ -209,7 +209,8 @@ public partial class World
     static Color Shine(Mat m) =>
         m == Mat.Lava ? new Color(1.1f, .42f, .08f) : m == Mat.Fire ? new Color(1.2f, .66f, .22f) : m == Mat.Crystal ? new Color(.5f, .9f, .12f)
         : m == Mat.Plasma ? new Color(.7f, .35f, 1.1f) : m == Mat.RadOre ? new Color(.2f, .6f, .05f) : m == Mat.Hydrazine ? new Color(.2f, .08f, .22f) : m == Mat.Lift ? new Color(.08f, .3f, .26f) : m == Mat.Cryo ? new Color(.05f, .18f, .3f)
-        : m == Mat.Acid ? new Color(.25f, .5f, .02f) : m == Mat.Ore ? new Color(.35f, .24f, .04f) : m == Mat.Fungus ? new Color(.26f, .02f, .16f) : default;
+        : m == Mat.Acid ? new Color(.25f, .5f, .02f) : m == Mat.Ore ? new Color(.35f, .24f, .04f) : m == Mat.Fungus ? new Color(.26f, .02f, .16f)
+        : m == Mat.Amber ? new Color(.3f, .18f, .02f) : m == Mat.Spores ? new Color(.18f, .26f, .08f) : m == Mat.Obsidian ? new Color(.05f, .02f, .1f) : default;
 
     void Spread(int gw, int gh)
     {
