@@ -9,7 +9,7 @@ public class Look : MonoBehaviour
 
     void OnRenderImage(RenderTexture src, RenderTexture dst)
     {
-        var chain = new RenderTexture[5];
+        var chain = new RenderTexture[Game.Mobile ? 3 : 5];
         int w = src.width, h = src.height;
         RenderTexture prev = src;
         for (int i = 0; i < chain.Length; i++)

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Corefall</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; touch-action: none; overscroll-behavior: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #load { position: fixed; inset: 0; display: grid; place-content: center; color: #cbff3a; font: 16px monospace; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1" aria-label="Corefall game"></canvas>
+  <div id="load" role="status">Loading…</div>
+  <script src="Build/Web.loader.js"></script>
+  <script>
+    const load = document.getElementById("load");
+    createUnityInstance(document.getElementById("unity-canvas"), {
+      dataUrl: "Build/Web.data.unityweb",
+      frameworkUrl: "Build/Web.framework.js.unityweb",
+      codeUrl: "Build/Web.wasm.unityweb",
+      companyName: "Corefall", productName: "Corefall", productVersion: "1.0",
+      // draw fewer pixels than the phone has (a OnePlus 8T would draw 2.6 per CSS pixel)
+      devicePixelRatio: Math.min(window.devicePixelRatio, 1.25),
+    }, p => load.textContent = "Loading " + Math.round(p * 100) + "%")
+      .then(() => load.remove())
+      .catch(message => load.textContent = message);
+  </script>
+</body>
+</html>

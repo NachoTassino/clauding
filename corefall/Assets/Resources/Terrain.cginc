@@ -1,3 +1,7 @@
+// phones and browsers get the cheaper sums
+#if defined(SHADER_API_GLES3) || defined(SHADER_API_MOBILE)
+#define PHONE
+#endif
 // What the terrain shaders share: the surveyed cells and the warped outline drawn from them. All positions are in cells.
 #include "UnityCG.cginc"
 

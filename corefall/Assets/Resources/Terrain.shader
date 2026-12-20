@@ -8,6 +8,11 @@ Shader "Corefall/Terrain" {
       #pragma fragment frag
       #pragma target 3.5
       #include "Terrain.cginc"
+      #ifdef PHONE
+      #define SIDE 8
+      #else
+      #define SIDE 16
+      #endif
 
       struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
       v2f vert(appdata_base v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord.xy; return o; }
@@ -181,9 +186,9 @@ Shader "Corefall/Terrain" {
         float2 hit = fw, at = f;
         bool solid = shape.r > .5;
         if (!solid) {
-          [loop] for (int k = 1; k <= 16; k++) {
-            float2 q = Face(p, lerp(FRONT, BACK, k / 16.0)), w = q + Warp(q);
-            if (Shape(w).r > .5) { solid = true; depth = k / 16.0; hit = w; at = q; break; }
+          [loop] for (int k = 1; k <= SIDE; k++) {
+            float2 q = Face(p, lerp(FRONT, BACK, k / (float)SIDE)), w = q + Warp(q);
+            if (Shape(w).r > .5) { solid = true; depth = k / (float)SIDE; hit = w; at = q; break; }
           }
         }
 

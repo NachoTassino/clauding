@@ -40,12 +40,12 @@ public partial class Game : MonoBehaviour
     void Start()
     {
         Application.runInBackground = true;
-        Application.targetFrameRate = 60;
+        Application.targetFrameRate = Mobile ? -1 : 60;                  // a browser paces itself
         QualitySettings.vSyncCount = 0;
-        QualitySettings.pixelLightCount = 8;
+        QualitySettings.pixelLightCount = Mobile ? 2 : 8;
         LoadFonts();
         cam = new GameObject("Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
-        cam.orthographic = true; cam.orthographicSize = 9; cam.nearClipPlane = .1f; cam.farClipPlane = 80;
+        cam.orthographic = true; cam.orthographicSize = Mobile ? 7 : 9; cam.nearClipPlane = .1f; cam.farClipPlane = 80;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.renderingPath = RenderingPath.Forward; cam.allowHDR = true; cam.allowMSAA = false;
         look = cam.gameObject.AddComponent<Look>();
@@ -58,6 +58,7 @@ public partial class Game : MonoBehaviour
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional; sun.intensity = .65f; sun.color = new Color(.82f, .85f, .92f);
         sun.shadows = LightShadows.Soft;
+        if (Mobile) { QualitySettings.shadows = ShadowQuality.Disable; sun.shadows = LightShadows.None; }
         sun.transform.rotation = Quaternion.Euler(35, 30, 0);
         lamp = new GameObject("Lamp").AddComponent<Light>();
         lamp.type = LightType.Point; lamp.range = 15; lamp.intensity = .6f; lamp.color = new Color(.88f, .93f, 1f);
@@ -89,7 +90,7 @@ public partial class Game : MonoBehaviour
         player.rig.onLand = () => Play(Sound.Land, .7f);
         depth = 0; inDeck = false; runTime = 0; state = State.Playing; deathCause = "";
         LoadLevel();
-        Say("A D move   W jump, jet   S crouch   LMB fire   E use   F kick   TAB bag", 14);
+        Say(Mobile ? "Left thumb moves (up to jet). Right thumb aims and fires. Tap a slot to switch." : "A D move   W jump, jet   S crouch   LMB fire   E use   F kick   TAB bag", 14);
     }
 
     public void Say(string text, float seconds = 4) { message = text; message_t = seconds; }
@@ -110,7 +111,7 @@ public partial class Game : MonoBehaviour
     void Update()
     {
         float dt = Mathf.Min(Time.deltaTime, 1f / 30);
-        if (!scripted) ReadInput();
+        if (!scripted) { if (Mobile) ReadTouch(); else ReadInput(); }
         if (message_t > 0) message_t -= dt;
         // swap the music once its track has been rendered; clips are kept for the next visit
         if (!quiet && Sound.MusicReady(track) && music.clip != Sound.Music(track)) { music.clip = Sound.Music(track); music.Play(); }
@@ -120,7 +121,7 @@ public partial class Game : MonoBehaviour
             dread = Random.Range(7f, 19f);
             Play(Sound.Unknown[Random.Range(0, Sound.Unknown.Length)], Random.Range(.25f, .6f), Random.Range(-.9f, .9f));
         }
-        bool aiming = state == State.Playing && !quiet && !scripted && Application.isFocused;
+        bool aiming = !Mobile && state == State.Playing && !quiet && !scripted && Application.isFocused;
         Cursor.lockState = aiming ? CursorLockMode.Confined : CursorLockMode.None;
         Cursor.visible = !aiming;
         jet.volume = Mathf.MoveTowards(jet.volume, 0, Time.deltaTime * 3);

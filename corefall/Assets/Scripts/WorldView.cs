@@ -8,7 +8,7 @@ public partial class World
 {
     public struct Style { public Color tint, accent, ambient; public float surface; public bool deck; }
 
-    const int Pad = 48;                            // cells surveyed beyond the screen, so shadows and glow come in from outside
+    static int Pad => Game.Mobile ? 32 : 48;       // cells surveyed beyond the screen, so shadows and glow come in from outside
     const int G = 4;                               // glow is spread on a grid this many cells wide
     const int Deep = 63;                           // "cells below an open surface" stops counting here
 
@@ -41,7 +41,7 @@ public partial class World
             triangles = new[] { 0, 1, 2, 0, 2, 3 },
         };
         view.GetComponent<MeshFilter>().sharedMesh = quad;
-        var r = view.GetComponent<MeshRenderer>(); r.sharedMaterials = new[] { surfaceMat, mirrorMat };      // the mirror draws after the models
+        var r = view.GetComponent<MeshRenderer>(); r.sharedMaterials = Game.Mobile ? new[] { surfaceMat } : new[] { surfaceMat, mirrorMat };      // the mirror draws after the models; too dear for a phone
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
         BuildDrops();
     }
@@ -109,6 +109,15 @@ public partial class World
     public Color32 CellData(int x, int y) => cellPx[(y - dy0) * dw + x - dx0];       // solid matter, fluid matter, depth below surface, falling
     public Color32 FlowData(int x, int y) => flowPx[(y - dy0) * dw + x - dx0];
 
+    static void Each(int n, System.Action<int> body)
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        for (int i = 0; i < n; i++) body(i);               // the web has no threads
+#else
+        Parallel.For(0, n, body);
+#endif
+    }
+
     public void Survey(int x0, int y0, int w, int h)
     {
         dx0 = x0; dy0 = y0;
@@ -118,7 +127,7 @@ public partial class World
             seen = new Mat[n]; solidAt = new byte[n]; inside = new int[n]; cellPx = new Color32[n]; shapePx = new Color32[n]; flowPx = new Color32[n];
         }
         // rows and columns are independent, so they are shared among the processor's cores
-        Parallel.For(0, h, j =>
+        Each(h, j =>
         {
             for (int i = 0; i < w; i++)
             {
@@ -144,7 +153,7 @@ public partial class World
 
         falling.Clear();
         var around = new[] { -w, -1, 1, w, -w - 1, -w + 1, w - 1, w + 1 };
-        Parallel.For(0, w, i =>
+        Each(w, i =>
         {
             int below = Deep;                                  // depth of the cell above, walking down the column
             Kind above = Kind.Empty;
@@ -263,7 +272,7 @@ public partial class World
             if (far < range) near.Add((far + (at - centre).magnitude * .01f, at, color, range));
         }
         near.Sort((a, b) => a.far.CompareTo(b.far));
-        int count = Mathf.Min(near.Count, lampPos.Length);
+        int count = Mathf.Min(near.Count, Game.Mobile ? 6 : lampPos.Length);
         for (int i = 0; i < count; i++)
         {
             var l = near[i];
@@ -285,10 +294,11 @@ public partial class World
         Shader.SetGlobalVectorArray("_Actor", actorPos); Shader.SetGlobalInt("_Actors", bodies);
 
         // shadows are soft anyway, so one sample a cell is plenty
-        if (!lightTex || lightTex.width != w || lightTex.height != h)
+        int lw = Game.Mobile ? w / 2 : w, lh = Game.Mobile ? h / 2 : h;
+        if (!lightTex || lightTex.width != lw || lightTex.height != lh)
         {
             if (lightTex) Object.Destroy(lightTex);
-            lightTex = new RenderTexture(w, h, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { wrapMode = TextureWrapMode.Clamp };
+            lightTex = new RenderTexture(lw, lh, 0, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear) { wrapMode = TextureWrapMode.Clamp };
         }
         Graphics.Blit(null, lightTex, lightMat);
         Shader.SetGlobalTexture("_LightTex", lightTex);

@@ -166,7 +166,12 @@ public static class Sound
     const int MusicRate = 22050;
     static readonly AudioClip[] songs = new AudioClip[4];
     static readonly Task<float[]>[] renders = new Task<float[]>[4];
+    #if UNITY_WEBGL && !UNITY_EDITOR
+    // shortcut: the web has no threads, so a layer's music is made on arrival (a pause); bake it to a file if that grates
+    static Task<float[]> Render(int depth) => renders[depth] ?? (renders[depth] = Task.FromResult(Compose(depth)));
+#else
     static Task<float[]> Render(int depth) => renders[depth] ?? (renders[depth] = Task.Run(() => Compose(depth)));
+#endif
     public static bool MusicReady(int depth) => Render(depth % 4).IsCompleted;
 
     // A minute of dark ambient, stereo, looping: a drone, slow uneasy chords, wind, far glints of melody, and lower down a slow pulse.

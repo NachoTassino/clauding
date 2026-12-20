@@ -86,7 +86,7 @@ public partial class Game
     {
         if (player == null) return;
         if (text == null) Styles();
-        float k = Screen.height / 720f, W = Screen.width / k, H = 720;
+        float k = HudScale, W = Screen.width / k, H = HudHeight;
         GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1));
         tip = "";
 
@@ -96,7 +96,7 @@ public partial class Game
             var s = cam.WorldToScreenPoint(n.pos);
             if (s.z > 0) Tag(new Rect(s.x / k - 18, H - s.y / k - 9, 36, 16), n.text, n.mine ? Pink : Ink, n.mine ? Ink : Acid, pix);
         }
-        if (state == State.Playing)
+        if (state == State.Playing && !Mobile)
         {
             var c = Event.current.mousePosition;
             foreach (var d in new[] { Vector2.up, Vector2.down, Vector2.left, Vector2.right })
@@ -160,24 +160,25 @@ public partial class Game
         // bottom left: where you are
         string place = (inDeck ? "SAFE DECK" : LayerNames[depth].ToUpperInvariant());
         int metres = Mathf.Max(0, Mathf.RoundToInt(depth * 45 + (inDeck ? 45 : startY - player.pos.y)));
-        Box(new Rect(14, H - 94, 274, 48), Acid);
-        Label(new Rect(24, H - 90, 260, 22), place, head, Ink);
-        Label(new Rect(24, H - 66, 150, 16), "DEPTH " + metres + " M", Sized(pix, TextAnchor.MiddleLeft, 11), Ink);
-        Label(new Rect(150, H - 66, 56, 16), "深度", kana, Ink);
-        Barcode(216, H - 65, 64, 14, Ink);
-        if (state == State.Playing && Under(aimAt) is string under)
+        float low = Mobile ? 180 : H;                               // thumbs cover the bottom of a phone
+        Box(new Rect(14, low - 94, 274, 48), Acid);
+        Label(new Rect(24, low - 90, 260, 22), place, head, Ink);
+        Label(new Rect(24, low - 66, 150, 16), "DEPTH " + metres + " M", Sized(pix, TextAnchor.MiddleLeft, 11), Ink);
+        Label(new Rect(150, low - 66, 56, 16), "深度", kana, Ink);
+        Barcode(216, low - 65, 64, 14, Ink);
+        if (!Mobile && state == State.Playing && Under(aimAt) is string under)
         {
             var style = Sized(head, TextAnchor.MiddleCenter, 13);
             Tag(new Rect(14, H - 38, style.CalcSize(new GUIContent(under)).x + 20, 24), under, A(Ink, .85f), Bone, style);
         }
-        Tag(new Rect(W - 190, H - 34, 176, 20), "COREFALL // RUN 07", A(Ink, .8f), Bone, pix);
+        if (!Mobile) Tag(new Rect(W - 190, H - 34, 176, 20), "COREFALL // RUN 07", A(Ink, .8f), Bone, pix);
 
         if (message_t > 0)
         {
             float a = Mathf.Clamp01(message_t);
             var style = Sized(center, TextAnchor.UpperCenter, 12);
             float tall = Mathf.Max(26, style.CalcHeight(new GUIContent(message), 620) + 10);
-            var r = new Rect(W / 2 - 330, H - 82 - tall, 660, tall);
+            var r = new Rect(W / 2 - 330, H - (Mobile ? 12 : 82) - tall, 660, tall);
             Box(r, A(Ink, .82f * a)); Box(new Rect(r.x, r.y, 34, r.height), A(Acid, a));
             Label(new Rect(r.x, r.y + 5, 34, 16), ">>", pix, A(Ink, a));
             Label(new Rect(r.x + 36, r.y + 5, 620, tall - 8), message, style, A(Bone, a));
@@ -203,6 +204,7 @@ public partial class Game
             Box(r, Ink); Frame(r, Acid, 1);
             Label(new Rect(r.x + 9, r.y + 8, r.width - 14, r.height), tip, small, Bone);
         }
+        if (Mobile) DrawTouch(W, H);
         if (held != null) SpellIcon(new Rect(Event.current.mousePosition.x - 22, Event.current.mousePosition.y - 22, 44, 44), held);
         hudDrawn = true;
     }
@@ -255,7 +257,7 @@ public partial class Game
         Box(r, A(Ink, .9f));
         string art = k.type == Pick.Perk ? "perk:" + k.perk : k.type == Pick.Spell ? k.spell.tag : k.type == Pick.Emitter ? Icons.Rod(k.emitter) : null;
         if (art != null) { Box(new Rect(r.x - 78, r.y, 76, 76), A(Ink, .9f)); Icon(new Rect(r.x - 74, r.y + 4, 68, 68), art); }
-        Tag(new Rect(r.x, r.y, 42, 28), "E", Acid, Ink, Sized(head, TextAnchor.MiddleCenter, 16));
+        Tag(new Rect(r.x, r.y, 42, 28), Mobile ? "USE" : "E", Acid, Ink, Sized(head, TextAnchor.MiddleCenter, 16));
         Label(new Rect(r.x + 52, r.y + 3, r.width - 130, 24), title.ToUpperInvariant(), Sized(head, TextAnchor.MiddleLeft, 14), Bone);
         if (k.price > 0) Tag(new Rect(r.xMax - 80, r.y, 80, 28), "CR " + k.price, Orng, Ink, Sized(head, TextAnchor.MiddleCenter, 13));
         Label(new Rect(r.x + 10, r.y + 38, r.width - 20, r.height - 40), body, small, A(Bone, .9f));
@@ -311,8 +313,8 @@ public partial class Game
         Label(new Rect(p.x + 300, p.y - 56, 62, 56), "停止", kana, Ink);
         if (GUI.Button(new Rect(p.x + 40, p.y + 30, 300, 40), "CONTINUE", button)) state = State.Playing;
         if (GUI.Button(new Rect(p.x + 40, p.y + 80, 300, 40), "NEW RUN", button)) NewRun();
-        if (GUI.Button(new Rect(p.x + 40, p.y + 130, 300, 40), "QUIT", button)) Application.Quit();
-        Label(new Rect(p.x + 40, p.y + 196, 320, 100), "A D  move          W / SPACE  jump, jet\nS  crouch             mouse  aim and fire\nRMB  throw flask   F  kick\nE  use                 TAB  inventory", text, Bone);
+        if (!Mobile && GUI.Button(new Rect(p.x + 40, p.y + 130, 300, 40), "QUIT", button)) Application.Quit();
+        Label(new Rect(p.x + 40, p.y + 196, 320, 100), Mobile ? "Left thumb: move, up to jet, down to crouch.\nRight thumb: drag to aim and fire.\nTap a slot at the top to switch." : "A D  move          W / SPACE  jump, jet\nS  crouch             mouse  aim and fire\nRMB  throw flask   F  kick\nE  use                 TAB  inventory", text, Bone);
     }
 
     void EndScreen(float W, float H)

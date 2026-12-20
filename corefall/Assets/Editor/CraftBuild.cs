@@ -7,6 +7,30 @@ public static class CraftBuild
 {
     public static void Build()
     {
+        Prepare();
+        Run("Build/Game.exe", BuildTarget.StandaloneWindows64);
+    }
+
+    // the phone version: a web page, in Build/Web
+    public static void BuildWeb()
+    {
+        Prepare();
+        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+        PlayerSettings.WebGL.decompressionFallback = true;      // works on any static host
+        PlayerSettings.WebGL.wasm2023 = false;                  // with it on, every touch throws SuspendError (Unity bug)
+        Run("Build/Web", BuildTarget.WebGL);
+        // our own page: fills the screen and caps the pixel count
+        System.IO.File.Copy("Assets/Editor/phone.html", "Build/Web/index.html", true);
+    }
+
+    static void Run(string path, BuildTarget target)
+    {
+        var report = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, path, target, BuildOptions.None);
+        if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+    }
+
+    static void Prepare()
+    {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         new GameObject("Game").AddComponent<Game>();
         RenderSettings.fog = true;              // keeps the fog shader variants in the build
@@ -28,8 +52,5 @@ public static class CraftBuild
         var input = settings.FindProperty("activeInputHandler");
         if (input != null) { input.intValue = 0; settings.ApplyModifiedPropertiesWithoutUndo(); }
         AssetDatabase.SaveAssets();
-
-        var report = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, "Build/Game.exe", BuildTarget.StandaloneWindows64, BuildOptions.None);
-        if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 }
