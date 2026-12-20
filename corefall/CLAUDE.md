@@ -2,7 +2,7 @@
 
 Unity 6000.7.1f1, 2D side-view space game inspired by Noita. Real path `C:\claudio-corefall\corefall`; `C:\claudiogames\app` is a junction to it. Git branch `corefall`, local only: the remote is public, do not push without the user's OK.
 
-Everything is code: no art, sound or model files. Models are built in `Models.cs` and `Forge.cs`, sounds in `Sound.cs`, icons in `Icons.cs`. Docs: `README.md` (controls), `MECHANICS.md` (every number; update it when a rule changes), `mechanics.json` (older export of the same, not kept in sync), `CREDITS.md`.
+Everything is code: no art, sound or model files. Models are built in `Models.cs` and `Forge.cs`, sounds in `Sound.cs`, icons in `Icons.cs`. Docs: `README.md` (controls), `MECHANICS.md` (every number; update it when a rule changes), `mechanics.json` (older export of the same, not kept in sync), `CREDITS.md`, `MAPGEN-RESEARCH.md` (how other games generate maps, and the plan for ours).
 
 ## Source: `Assets/Scripts/` (all C#, one namespace-less project)
 
