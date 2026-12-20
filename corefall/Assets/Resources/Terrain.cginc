@@ -3,7 +3,7 @@
 
 sampler2D _Cells, _Shape, _Flow, _Noise, _Spread, _LightTex;
 float4 _Data, _SpreadRect, _View, _Centre, _Tint, _Lines, _Ambient;
-float4 _MatCol[24], _Lamp[16], _LampCol[16], _Actor[12];
+float4 _MatCol[48], _Lamp[16], _LampCol[16], _Actor[12];
 int _Lamps, _Actors;
 float _CellSize, _Depth, _Now, _Surface, _Deck;
 

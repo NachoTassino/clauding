@@ -99,14 +99,17 @@ public partial class Game
         const float wide_ = 64, tall = 88;
         var w = world = new World(Cell(wide_), Cell(tall), 1, rng.Next());
         w.TankLit = p => litTanks.Add(p);
+        w.Blast = (p, r) => blasts.Add((p, r));
         inDeck = false;
         float top = depth == 0 ? 74 : tall - 1;                 // the first layer opens onto space
         surface = depth == 0 ? Cell(top) - 6 : 0;
 
         Mat rock = new[] { Mat.Rock, Mat.Rock, Mat.Regolith, Mat.Rock }[depth];
         Mat second = new[] { Mat.Ice, Mat.Metal, Mat.Fungus, Mat.Metal }[depth];
-        Mat liquid = new[] { Mat.Water, Mat.Oil, Mat.Acid, Mat.Lava }[depth];
-        Mat liquid2 = new[] { Mat.Oil, Mat.Water, Mat.Sludge, Mat.Oil }[depth];
+        Mat liquid = new[] { Mat.Water, Mat.Hydrazine, Mat.Acid, Mat.Lava }[depth];
+        Mat liquid2 = new[] { Mat.Cryo, Mat.Water, Mat.Sludge, Mat.Cryo }[depth];
+        Mat gas = new[] { Mat.CO2, Mat.Hydrogen, Mat.Methane, Mat.Hydrogen }[depth];       // sealed in the rock until something breaks it open
+        Mat gas2 = new[] { Mat.Methane, Mat.Oxygen, Mat.CO2, Mat.Methane }[depth];
 
         float off = Rand(0, 1000);
         float N(float u, float v, float f) => Mathf.PerlinNoise(u * f + off, v * f + off * .7f);
@@ -132,6 +135,11 @@ public partial class Game
         for (int i = 0; i < 140; i++) Dig(Anywhere(), Span(.25f, .7f), Mat.Ore, m => m != Mat.Air);
         for (int i = 0; i < 40; i++) Dig(Anywhere(), Span(.6f, 1.6f), Mat.Sand, m => m != Mat.Air);
         for (int i = 0; i < 36; i++) Dig(Anywhere(), Span(.8f, 2.4f), i % 3 == 0 ? liquid2 : liquid, m => m != Mat.Air);
+        for (int i = 0; i < 18; i++) Dig(Anywhere(), Span(.5f, 1.3f), i % 3 == 0 ? gas2 : gas, m => m != Mat.Air);
+        for (int i = 0; i < 30; i++) Dig(Anywhere(), Span(.35f, 1f), i % 2 == 0 ? Mat.DryIce : Mat.MethaneIce, m => m != Mat.Air);
+        for (int i = 0; i < 3 + depth * 3; i++) Dig(Anywhere(), Span(.3f, .6f), Mat.RadOre, m => m != Mat.Air);
+        for (int i = 0; i < 4 + depth * 2; i++) Dig(Anywhere(), Span(.5f, 1.1f), Mat.Thermite, m => m != Mat.Air);
+        for (int i = 0; i < 4; i++) Dig(Anywhere(), Span(.5f, 1f), Mat.Lift, m => m != Mat.Air);
 
         // caverns joined by tunnels, zig-zagging, so there is always a way down
         var spawn = new Vector2(8, depth == 0 ? top : tall - 8);
@@ -156,7 +164,8 @@ public partial class Game
                 // a wrecked deck plate with fuel tanks on it
                 float y = c.y - size + 1;
                 Block(c.x - 3, y, c.x + 3, y + .35f, Mat.Metal);
-                for (int j = 0; j < (depth == 1 ? 3 : 1); j++) { float tx = c.x + Span(-2.6f, 1.8f); Block(tx, y + .35f, tx + .8f, y + 1.35f, Mat.Tank); }
+                for (int j = 0; j < (depth == 1 ? 3 : 1); j++) { float tx = c.x + Span(-2.6f, 1.8f); Block(tx, y + .35f, tx + .8f, y + 1.35f, new[] { Mat.Tank, Mat.O2Tank, Mat.CryoTank }[Rand(0, 3)]); }
+                if (i % 4 == 1) Dig(c + Vector2.up * .5f, size * .9f, Mat.Oxygen, m => m == Mat.Air);      // a room that still holds its air
             }
             for (int j = 0; j < 3; j++) Dig(c + Random.insideUnitCircle.normalized * (size + .25f), .35f, Mat.Crystal, m => m != Mat.Air);
             AddLight(P(c.x, c.y + 1.2f), LightColors[depth][i % 2], 12);

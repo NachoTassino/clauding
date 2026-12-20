@@ -156,7 +156,7 @@ public static class Sound
         if ((s.fx & Fx.Teleport) != 0) return Blink;
         if ((s.fx & Fx.Void) != 0) return Void;
         if ((s.fx & Fx.Electric) != 0) return Arc;
-        if ((s.fx & (Fx.Water | Fx.Oil | Fx.Acid)) != 0) return Squirt;
+        if ((s.fx & (Fx.Water | Fx.Oil | Fx.Acid | Fx.Cryo | Fx.Thermite | Fx.Lift | Fx.Oxy | Fx.Hydro)) != 0) return Squirt;
         if ((s.fx & Fx.Fire) != 0) return Flame;
         if (s.tag == "RKT" || s.tag == "FRAG") return Rocket;
         return s.tag == "RAIL" ? Rail : Zap;

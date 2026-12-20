@@ -13,7 +13,7 @@ public class Actor
     public Vector3 pos, vel;                  // pos = feet
     public float half = .3f, height = 1.7f;
     public float hp = 100, maxHp = 100;
-    public float wet, oiled, bloody, burning, air = 5, sinceHurtSound;
+    public float wet, oiled, bloody, burning, chilled, air = 5, sinceHurtSound;
     public bool onGround, blocked, inLiquid, headUnder, flies, dead;
     public GameObject model;
     public Rig rig;

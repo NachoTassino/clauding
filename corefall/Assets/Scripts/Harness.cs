@@ -132,6 +132,49 @@ public class Harness : MonoBehaviour
         bool landed = flat.Get(3, 1, 0) == Mat.Sand && flat.Get(3, 1, 7) == Mat.Sand;
         Add("materials", sand == 1 && water == 1 && w.Get(1, 1, 1) == Mat.Rock && landed, "sand and water fell to the floor, also in the flat world; lava met water and turned to rock");
 
+        // space materials: each pair is run in a small sealed chamber and checked for what it should turn into
+        World Chamber(int cw, int ch) { var c = new World(cw, ch, 1, 7); c.Fill(0, 0, 0, cw - 1, 0, 0, Mat.Hull); c.Fill(0, ch - 1, 0, cw - 1, ch - 1, 0, Mat.Hull); c.Fill(0, 0, 0, 0, ch - 1, 0, Mat.Hull); c.Fill(cw - 1, 0, 0, cw - 1, ch - 1, 0, Mat.Hull); return c; }
+        int Count(World c, Mat m) { int n = 0; for (int gx = 0; gx < c.W; gx++) for (int gy = 0; gy < c.H; gy++) if (c.Get(gx, gy, 0) == m) n++; return n; }
+        void Run(World c, int steps) { c.WakeAll(); for (int k = 0; k < steps; k++) c.Step(); }
+        var bad = new List<string>();
+
+        var vac = Chamber(24, 12); vac.Set(12, 5, 0, Mat.Fire); Run(vac, 20);
+        var oxy = Chamber(24, 12); oxy.Fill(1, 1, 0, 22, 10, 0, Mat.Oxygen); oxy.Set(12, 5, 0, Mat.Fire); int o2 = Count(oxy, Mat.Oxygen); Run(oxy, 12);
+        if (Count(vac, Mat.Fire) != 0 || Count(oxy, Mat.Oxygen) >= o2 - 20) bad.Add("flame in vacuum / in oxygen");
+
+        var oil = Chamber(24, 8); oil.Fill(2, 1, 0, 10, 2, 0, Mat.Oil); oil.Set(11, 1, 0, Mat.Lava); Run(oil, 40);
+        var hyd = Chamber(24, 8); hyd.Fill(2, 1, 0, 10, 2, 0, Mat.Hydrazine); hyd.Set(11, 1, 0, Mat.Lava); int booms = 0; hyd.Blast = (pt, r) => booms++; Run(hyd, 40);
+        if (Count(oil, Mat.Oil) != 18 || Count(hyd, Mat.Hydrazine) > 6 || booms == 0) bad.Add("oil stays out in vacuum, hydrazine burns and detonates (" + Count(oil, Mat.Oil) + " oil, " + Count(hyd, Mat.Hydrazine) + " hydrazine, " + booms + " blasts)");
+
+        var mix = Chamber(24, 12); mix.Fill(1, 1, 0, 22, 4, 0, Mat.Oxygen); mix.Fill(1, 5, 0, 22, 8, 0, Mat.Hydrogen); int bangs = 0; mix.Blast = (pt, r) => bangs++; mix.Set(12, 4, 0, Mat.Fire); Run(mix, 30);
+        if (bangs == 0 || Count(mix, Mat.Hydrogen) >= 88) bad.Add("hydrogen and oxygen explode");
+
+        var cool = Chamber(6, 4); cool.Set(2, 1, 0, Mat.Lava); cool.Set(3, 1, 0, Mat.Cryo); Run(cool, 6);
+        var frost = Chamber(6, 4); frost.Set(2, 1, 0, Mat.Water); frost.Set(3, 1, 0, Mat.Cryo); Run(frost, 30);
+        if (Count(cool, Mat.Lava) != 0 || Count(cool, Mat.Rock) == 0 || Count(frost, Mat.Ice) == 0) bad.Add("cryo quenches slag and freezes water (lava " + Count(cool, Mat.Lava) + ", rock " + Count(cool, Mat.Rock) + ", ice " + Count(frost, Mat.Ice) + ", water " + Count(frost, Mat.Water) + ", cryo " + Count(frost, Mat.Cryo) + ")");
+
+        var thm = Chamber(16, 6); thm.Fill(3, 1, 0, 12, 1, 0, Mat.Thermite); thm.Fill(0, 1, 0, 0, 1, 0, Mat.Hull); thm.Set(2, 1, 0, Mat.Lava); Run(thm, 60);
+        if (Count(thm, Mat.Thermite) != 0) bad.Add("thermite burns through in vacuum (" + Count(thm, Mat.Thermite) + " left)");
+
+        var gel = Chamber(5, 14); gel.Set(2, 1, 0, Mat.Lift); gel.Set(2, 2, 0, Mat.Water); Run(gel, 30);
+        if (gel.Get(1, 12, 0) != Mat.Lift && gel.Get(2, 12, 0) != Mat.Lift && gel.Get(3, 12, 0) != Mat.Lift) bad.Add("lift gel climbs to the ceiling through water");
+
+        var pl = Chamber(6, 4); pl.Set(2, 1, 0, Mat.Plasma); pl.Set(3, 1, 0, Mat.Water); Run(pl, 4);
+        if (Count(pl, Mat.Water) != 0) bad.Add("plasma boils water");
+
+        var ice = Chamber(8, 4); ice.Set(2, 1, 0, Mat.RadOre); ice.Set(3, 1, 0, Mat.DryIce); ice.Set(5, 1, 0, Mat.MethaneIce); ice.Set(6, 1, 0, Mat.Lava); Run(ice, 200);
+        if (Count(ice, Mat.DryIce) != 0 || Count(ice, Mat.MethaneIce) != 0) bad.Add("heat sublimates dry ice and methane ice");
+
+        var tnk = Chamber(20, 12); tnk.Fill(5, 1, 0, 8, 4, 0, Mat.O2Tank); Run(tnk, 1);
+        tnk.Carve(World.Center(6, 2, 0), .3f, 1);
+        Run(tnk, 2);
+        if (Count(tnk, Mat.O2Tank) != 0 || Count(tnk, Mat.Oxygen) < 10) bad.Add("a broken tank releases its oxygen");
+
+        var wire = Chamber(14, 4); wire.Fill(1, 1, 0, 12, 1, 0, Mat.Water); wire.Fill(1, 2, 0, 3, 2, 0, Mat.Metal);
+        var live = wire.Conduct(World.Center(6, 1, 0), 100);
+        if (live.Count < 14 || !wire.Wired(live, World.Center(2, 2, 0))) bad.Add("current runs through water and metal (" + live.Count + " cells)");
+        Add("reactions", bad.Count == 0, bad.Count == 0 ? "flame needs oxygen or its own oxidiser; hydrazine, thermite, hydrogen and oxygen burn and explode; cryo, plasma, slag, ice, lift gel, tanks and current react with each other" : "failed: " + string.Join("; ", bad));
+
         var tank = new World(40, 60, 1, 1);                    // a slab of water dropped into a basin
         tank.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); tank.Fill(0, 0, 0, 0, 59, 0, Mat.Hull); tank.Fill(39, 0, 0, 39, 59, 0, Mat.Hull);
         tank.Fill(18, 30, 0, 21, 49, 0, Mat.Water); tank.WakeAll();

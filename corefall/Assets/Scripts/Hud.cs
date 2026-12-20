@@ -230,8 +230,13 @@ public partial class Game
         }
         var m = world.At(new Vector3(at.x, at.y, Plane));
         return m == Mat.Air ? null
-            : m == Mat.Regolith ? "moon soil" : m == Mat.Hull ? "hull plating" : m == Mat.Tank ? "fuel tank" : m.ToString().ToLowerInvariant();
+            : m == Mat.Regolith ? "moon soil" : m == Mat.Hull ? "hull plating" : m == Mat.Tank ? "hydrazine tank" : MatName(m);
     }
+
+    static string MatName(Mat m) =>
+        m == Mat.Lava ? "molten slag" : m == Mat.O2Tank ? "oxygen tank" : m == Mat.CryoTank ? "cryo tank" : m == Mat.CO2 ? "carbon dioxide"
+        : m == Mat.Lift ? "lift gel" : m == Mat.DryIce ? "dry ice" : m == Mat.MethaneIce ? "methane ice" : m == Mat.RadOre ? "radioactive ore"
+        : m == Mat.Cryo ? "cryo coolant" : m.ToString().ToLowerInvariant();
 
     string PickupName(Pickup k) =>
         k.type == Pick.Gold ? "credits" : k.type == Pick.Heart ? "heart cell (+25 health)" : k.type == Pick.Restore ? "restore station"

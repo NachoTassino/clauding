@@ -80,7 +80,8 @@ Original game inspired by how Noita plays. Values marked *estimated* did not com
 | Frag Charge | 25 mana, 90 damage, 3.2 m blast, 3 uses, +1.67 s delay  | *estimated* |
 | Comet Rocket | 60 mana, 45 damage, 2.2 m blast, 10 uses  | *estimated* |
 | Bore Beam | 1 mana, digs rock and metal  | *estimated* |
-| Ember Spit / Acid Glob / Coolant Jet / Fuel Slick | 15 / 20 / 8 / 8 mana; leave fire, acid, water, oil  | *estimated* |
+| Plasma Spit / Acid Glob / Coolant Jet / Hydrazine Slick | 15 / 20 / 8 / 8 mana; leave plasma, acid, cryo coolant, hydrazine  | *estimated* |
+| Thermite Pellet / Lift Gel / Oxygen Vent / Hydrogen Vent | 20 / 12 / 6 / 6 mana; leave thermite, lift gel, oxygen, hydrogen  | *estimated* |
 | Arc Lash | 55 mana, 26 damage, electrifies water  | *estimated* |
 | Phase Dart | 35 mana, teleports you  | *estimated* |
 | Null Sphere | 120 mana, eats terrain, 3 uses  | *estimated* |
@@ -91,7 +92,7 @@ Original game inspired by how Noita plays. Values marked *estimated* did not com
 | Quick Cycle | -0.17 s cast delay, -0.33 s recharge  | *estimated* |
 | Blast Core | +1.2 m blast  | *estimated* |
 | Ricochet | +10 bounces  | *estimated* |
-| Burning Trail | sets fire  | *estimated* |
+| Plasma Trail | leaves plasma  | *estimated* |
 | Split x2 / x3 | casts 2 / 3 spells at once  | *estimated* |
 | casting rules | slots drawn in order (or shuffled); modifiers affect their cast; unaffordable spells are skipped; recharge when the deck ends  | *estimated* |
 | kick | 3 damage, knocks back, breaks soft blocks  | *estimated* |
@@ -137,4 +138,16 @@ Original game inspired by how Noita plays. Values marked *estimated* did not com
 | cell size | 0.067 m | *estimated* |
 | material step | 0.033 s | *estimated* |
 | blast strength | dirt 1, rock 2, metal 3, hull unbreakable  | *estimated* |
-| reactions | lava+water=rock+steam; fire lights oil, fungus, fuel tanks; acid eats solids; water puts fire out; ice melts; sand and liquids fall  | *estimated* |
+| reactions | lava+water=rock+steam; acid eats solids; water puts fire out; ice melts; sand and liquids fall  | *estimated* |
+| flame | needs oxygen beside it or a fuel that carries its own (hydrazine, thermite, hydrazine tanks); in vacuum a flame lasts a few steps. Oil, fungus and methane only light next to oxygen | *estimated* |
+| oxygen | fills the odd rooms of each layer; a flame in it eats the whole atmosphere; with hydrogen it detonates  | *estimated* |
+| hydrazine | burns anywhere and detonates; acid lights it on contact  | *estimated* |
+| thermite | powder; once lit becomes molten slag that melts plating and lights its neighbours, then sets to rock  | *estimated* |
+| cryo coolant | freezes water and blood, quenches slag and plasma, boils away on heat; chills creatures (half speed, 1.5 hp/s, 4 hp/s when wet)  | *estimated* |
+| plasma | short-lived hot gas: lights fuel, melts ice, sublimes dry ice and methane ice, melts thin rock and plating; water and coolant quench it (steam); 14 hp/s  | *estimated* |
+| slag | slag from thermite cools to rock after 4 to 8 s; level lava never cools  | *estimated* |
+| volatile ice | dry ice gives carbon dioxide (smothers flame), methane ice gives methane (burns with oxygen)  | *estimated* |
+| lift gel | liquid that rises through gas and water and spreads under ceilings; lifts creatures with 52 m/s² upward  | *estimated* |
+| radioactive ore | glows, hurts anything within about 1.3 m (up to 6 hp/s), thaws ice and boils coolant beside it  | *estimated* |
+| pressure tanks | oxygen and cryo tanks burst into their contents when broken; hydrazine tanks still explode  | *estimated* |
+| electricity | arcs follow water, other liquids, plasma and metal cell by cell; everything touching hurts (x1.5 when wet) and gas beside the path is lit  | *estimated* |

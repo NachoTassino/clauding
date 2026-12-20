@@ -145,6 +145,10 @@ public static class Icons
         Spell("ARC", 0, pale, a => a.Bolt(.92f, Bone).Path(.06f, pale, -.66f, .3f, -.4f, .42f, -.5f, .62f).Path(.06f, pale, .66f, -.24f, .42f, -.4f, .54f, -.62f));
         Spell("BLNK", 0, new Color(.3f, 1, 1), a => a.Ring(-.32f, -.3f, .28f, .09f, Steel).Ring(.32f, .3f, .28f, .09f, Bone).Disc(.32f, .3f, .11f, new Color(.3f, 1, 1)).Arrow(-.34f, .14f, .0f, .5f, .09f, new Color(.3f, 1, 1)));
         Spell("NULL", 0, new Color(.55f, .2f, .9f), a => a.Disc(0, 0, .62f, Viol).Disc(0, 0, .5f, Ink).Arc(0, 0, .36f, 20, 210, .07f, Bone).Arc(0, 0, .22f, 200, 390, .07f, Viol).Line(-.74f, -.2f, .74f, .2f, .05f, Bone));
+        Spell("THRM", 0, Orng, a => a.Disc(-.34f, -.34f, .24f, Bone).Disc(.34f, -.34f, .24f, Bone).Disc(0, .1f, .24f, Bone).Star(0, .66f, .28f, .1f, 4, 0, gold).Disc(0, -.34f, .1f, Orng));
+        Spell("GEL", 0, new Color(.55f, 1, .9f), a => a.Drop(0, -.2f, .4f, new Color(.55f, 1, .9f)).Disc(-.12f, -.3f, .08f, Bone).Arrow(0, -.7f, 0, .74f, .08f, Bone));
+        Spell("O2", 0, Sky, a => a.Ring(-.14f, .04f, .44f, .14f, Bone).Disc(.5f, -.42f, .13f, Sky).Disc(.5f, -.42f, .06f, Ink));
+        Spell("H2", 0, new Color(.95f, .95f, 1), a => a.Line(-.46f, -.5f, -.46f, .5f, .13f, Bone).Line(.04f, -.5f, .04f, .5f, .13f, Bone).Line(-.46f, 0, .04f, 0, .13f, Bone).Disc(.5f, -.42f, .13f, Sky));
         Spell("DMG+", 1, Pink, a => a.Poly(Bone, 0, .66f, .46f, .1f, .18f, .1f, .18f, -.2f, -.18f, -.2f, -.18f, .1f, -.46f, .1f).Box(0, -.44f, .42f, .11f, .03f, Pink));
         Spell("SPD+", 1, ice, a => a.Path(.14f, Bone, -.48f, -.44f, -.04f, 0, -.48f, .44f).Path(.14f, ice, .02f, -.44f, .46f, 0, .02f, .44f));
         Spell("AIM", 1, mint, a => a.Ring(0, 0, .42f, .09f, Bone).Disc(0, 0, .11f, mint).Line(0, .26f, 0, .68f, .09f, Bone).Line(0, -.26f, 0, -.68f, .09f, Bone).Line(.26f, 0, .68f, 0, .09f, Bone).Line(-.26f, 0, -.68f, 0, .09f, Bone));

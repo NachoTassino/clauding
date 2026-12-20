@@ -20,6 +20,7 @@ public partial class Game : MonoBehaviour
     readonly List<Enemy> enemies = new List<Enemy>();
     readonly List<Projectile> shots = new List<Projectile>();
     readonly List<Vector3> litTanks = new List<Vector3>();
+    readonly List<(Vector3 at, float radius)> blasts = new List<(Vector3, float)>();
     readonly List<(Vector2 at, Color color, float range)> frameLamps = new List<(Vector2, Color, float)>();
     readonly List<Vector4> feet = new List<Vector4>();     // x, y, half width: for contact shadows
     Light lamp;
@@ -159,6 +160,7 @@ public partial class Game : MonoBehaviour
     {
         runTime += dt;
         foreach (var t in litTanks.ToArray()) { litTanks.Remove(t); Explode(t, 2.2f, 40, 2, .5f, null); }
+        foreach (var b in blasts.ToArray()) { blasts.Remove(b); Explode(b.at, b.radius, b.radius * 16, 1, .25f, null); }
         simClock += dt;
         for (int i = 0; simClock >= .033f && i < 2; i++) { world.Step(); simClock -= .033f; }
         if (simClock > .066f) simClock = 0;
@@ -186,7 +188,7 @@ public partial class Game : MonoBehaviour
 
         if (Mathf.Abs(aimAt.x - p.pos.x) > .15f) facing = aimAt.x > p.pos.x ? 1 : -1;
         var wish = new Vector3(Mathf.Clamp(input.move.x, -1, 1), 0, 0);
-        float speed = Player.RunSpeed * (input.crouch && p.onGround ? .45f : 1) * (p.inLiquid ? .7f : 1);
+        float speed = Player.RunSpeed * (input.crouch && p.onGround ? .45f : 1) * (p.inLiquid ? .7f : 1) * (p.chilled > 0 ? .5f : 1);
         float accel = p.onGround ? Player.AccelGround : Player.AccelAir;
         float k = 1 - Mathf.Pow(1 - accel, dt * 60);
         p.vel.x += (wish.x * speed - p.vel.x) * k;
@@ -297,7 +299,7 @@ public partial class Game : MonoBehaviour
         var enemy = a as Enemy;
         bool fireProof = enemy != null ? enemy.type.fireProof : player.perks.Contains("fireproof");
         bool acidProof = enemy != null ? enemy.type.acidProof : player.perks.Contains("acidproof");
-        bool fire = false, lava = false, acid = false, water = false, oil = false, blood = false, sludge = false;
+        bool fire = false, lava = false, acid = false, water = false, oil = false, blood = false, sludge = false, plasma = false, cryo = false, gel = false;
         int liquid = 0;
         for (float h = .15f; h < a.height; h += .45f)
         {
@@ -307,18 +309,25 @@ public partial class Game : MonoBehaviour
                 var m = world.At(q + new Vector3(i == 1 ? a.half : i == 2 ? -a.half : 0, 0, i == 3 ? a.half : i == 4 ? -a.half : 0));
                 if (World.Info[(int)m].kind == Kind.Liquid) liquid++;
                 if (m == Mat.Fire) fire = true; else if (m == Mat.Lava) lava = true; else if (m == Mat.Acid) acid = true;
-                else if (m == Mat.Water) water = true; else if (m == Mat.Oil) oil = true; else if (m == Mat.Blood) blood = true; else if (m == Mat.Sludge) sludge = true;
+                else if (m == Mat.Water) water = true; else if (m == Mat.Oil || m == Mat.Hydrazine) oil = true; else if (m == Mat.Blood) blood = true; else if (m == Mat.Sludge) sludge = true;
+                else if (m == Mat.Plasma) plasma = true; else if (m == Mat.Cryo) cryo = true; else if (m == Mat.Lift) gel = true;
             }
         }
         a.inLiquid = liquid >= 3;
         a.headUnder = World.Info[(int)world.At(a.Head)].kind == Kind.Liquid;
         a.wet = Mathf.Max(0, a.wet - dt); a.oiled = Mathf.Max(0, a.oiled - dt); a.bloody = Mathf.Max(0, a.bloody - dt);
+        a.chilled = Mathf.Max(0, a.chilled - dt);
         if (water) { a.wet = 8; a.oiled = 0; a.burning = 0; a.bloody = 0; }
+        if (cryo) { a.chilled = 5; a.burning = 0; }
+        if (gel) a.vel.y += 52 * dt;                                       // lift gel outweighs gravity
         if (oil) a.oiled = 10;
         if (blood) a.bloody = 10;
         if (!fireProof && a.wet <= 0 && (lava || fire && Random.value < (a.oiled > 0 ? 1f : .5f * dt * 8))) a.burning = a.oiled > 0 ? 8 : 4;
         float dmg = 0; string cause = "";
         if (fire && !fireProof && a.wet <= 0) { dmg += 6 * dt; cause = "burned"; }
+        if (plasma && !fireProof) { dmg += 14 * dt; cause = "scorched by plasma"; if (a.wet > 0) a.wet = 0; }
+        if (a.chilled > 0) { dmg += (a.wet > 0 ? 4 : 1.5f) * dt; cause = "frozen"; }
+        if (world.HasRad) { int hot = world.Near(a.Mid, Mat.RadOre, 20, 4); if (hot > 0) { dmg += Mathf.Min(6, hot * .5f) * dt; cause = "irradiated"; } }
         if (lava && !fireProof) { dmg += 60 * dt; cause = "melted in lava"; }
         if (acid && !acidProof) { dmg += 12 * dt; cause = "dissolved in acid"; }
         if (sludge && !acidProof) { dmg += 4 * dt; cause = "poisoned by sludge"; }
@@ -446,10 +455,10 @@ public partial class Game : MonoBehaviour
             if (s != null)
             {
                 if (HitActors(p)) return true;
-                if ((s.fx & Fx.Fire) != 0) world.Ignite(World.C(p.pos.x), World.C(p.pos.y), World.C(p.pos.z));
+                if ((s.fx & Fx.Fire) != 0) { world.Ignite(World.C(p.pos.x), World.C(p.pos.y), World.C(p.pos.z)); if (Random.value < .35f) world.Put(p.pos, Mat.Plasma); }
                 if ((s.fx & Fx.Void) != 0) world.Carve(p.pos, s.radius, s.power);
                 else if ((s.fx & Fx.Drill) != 0) { int ore = world.Carve(p.pos, s.radius, s.power); if (ore > 0) DropGold(p.pos, ore * 5); }
-                if ((s.fx & Fx.Electric) != 0 && m == Mat.Water) { Shock(p.pos, s.damage, p.owner); return true; }
+                if ((s.fx & Fx.Electric) != 0 && World.Conductive(m)) { Shock(p.pos, s.damage, p.owner); return true; }
             }
             if (world.Solid(p.pos))
             {
@@ -508,11 +517,28 @@ public partial class Game : MonoBehaviour
         return true;
     }
 
+    // current follows whatever conducts from where it struck: it hurts everyone touching that water or metal and lights gas beside it
     void Shock(Vector3 p, float damage, Actor owner)
     {
+        var wired = world.Conduct(p, 700);
+        world.SparkAt(p);
+        if (wired.Count == 0) return;
+        world.Arc(wired);
         var all = new List<Actor>(enemies.ToArray()) { player };
-        foreach (var a in all) if (a.inLiquid && Vector3.Distance(a.Mid, p) < 7) Hurt(a, damage, "electrocuted");
-        for (int i = 0; i < 30; i++) Spark(p + Vector3.Scale(Random.insideUnitSphere, new Vector3(5, .5f, 5)), new Color(.6f, .8f, 1f), Vector3.up * 2, .3f, .08f);
+        foreach (var a in all)
+        {
+            bool touching = false;
+            for (float h = -.08f; h < a.height && !touching; h += .5f)
+                foreach (float dx in new[] { 0, -a.half, a.half })
+                    if (world.Wired(wired, a.pos + new Vector3(dx, h, 0))) { touching = true; break; }
+            if (touching) Hurt(a, damage * (a.wet > 0 ? 1.5f : 1), "electrocuted");
+        }
+        int shown = 0;
+        foreach (int i in wired)
+        {
+            if (shown++ % 12 != 0) continue;
+            Spark(World.Center(i % world.W, i / world.W, 0), new Color(.6f, .8f, 1f), Vector3.up * 2, .3f, .08f);
+        }
         Flash(p, new Color(.5f, .7f, 1f), 10);
     }
 
@@ -522,6 +548,11 @@ public partial class Game : MonoBehaviour
         if (p.splash != null) { Splash(at, p.splash.mat, Mathf.CeilToInt(p.splash.amount * .6f)); return; }
         if (p.shot == null) { for (int i = 0; i < 14; i++) world.Put(at + Random.insideUnitSphere * .3f, p.drop); return; }
         var s = p.shot;
+        if ((s.fx & Fx.Electric) != 0)      // an arc into metal runs along it
+        {
+            var q = at + (p.vel.sqrMagnitude > 0 ? p.vel.normalized : Vector3.zero) * World.S * 1.5f;
+            if (World.Conductive(world.At(q))) Shock(q, s.damage, p.owner); else world.SparkAt(at);
+        }
         if ((s.fx & Fx.Teleport) != 0 && p.owner == player)
         {
             var back = -p.vel.normalized;
@@ -538,7 +569,13 @@ public partial class Game : MonoBehaviour
             PlayAt(Sound.Hit, at);
         }
         if ((s.fx & Fx.Water) != 0) Splash(at, Mat.Water, 24);
-        if ((s.fx & Fx.Oil) != 0) Splash(at, Mat.Oil, 24);
+        if ((s.fx & Fx.Oil) != 0) Splash(at, Mat.Hydrazine, 24);
+        if ((s.fx & Fx.Cryo) != 0) Splash(at, Mat.Cryo, 20);
+        if ((s.fx & Fx.Thermite) != 0) Splash(at, Mat.Thermite, 22);
+        if ((s.fx & Fx.Lift) != 0) Splash(at, Mat.Lift, 16);
+        if ((s.fx & Fx.Oxy) != 0) Splash(at, Mat.Oxygen, 10);
+        if ((s.fx & Fx.Hydro) != 0) Splash(at, Mat.Hydrogen, 10);
+        if ((s.fx & Fx.Fire) != 0) Splash(at, Mat.Plasma, 5);
         if ((s.fx & Fx.Acid) != 0) Splash(at, Mat.Acid, 14);
         if (s.payload != null)
         {
@@ -618,11 +655,12 @@ public partial class Game : MonoBehaviour
             if (e.frozen) wish = Vector3.zero;
             wish.z = 0;
             if (!e.alert && Mathf.Abs(wish.x) > .05f) e.yaw = Facing(t, wish.x);
-            if (t.flies) e.vel = Vector3.MoveTowards(e.vel, wish * t.speed, 14 * dt);
+            float spd = t.speed * (e.chilled > 0 ? .5f : 1);
+            if (t.flies) e.vel = Vector3.MoveTowards(e.vel, wish * spd, 14 * dt);
             else
             {
-                e.vel.x = Mathf.MoveTowards(e.vel.x, wish.x * t.speed, 25 * dt);
-                e.vel.z = Mathf.MoveTowards(e.vel.z, wish.z * t.speed, 25 * dt);
+                e.vel.x = Mathf.MoveTowards(e.vel.x, wish.x * spd, 25 * dt);
+                e.vel.z = Mathf.MoveTowards(e.vel.z, wish.z * spd, 25 * dt);
                 e.vel.y = Mathf.Max(e.vel.y - Player.Gravity * (e.inLiquid ? .1f : 1) * dt, -Player.MaxFall);
                 if (e.onGround && e.blocked && e.alert) e.vel.y = 9;
             }

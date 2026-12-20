@@ -4,7 +4,7 @@ using UnityEngine;
 
 public enum SpellType { Shot, Modifier, Multi }
 
-[Flags] public enum Fx { None = 0, Fire = 1, Acid = 2, Water = 4, Electric = 8, Teleport = 16, Drill = 32, Homing = 64, Trigger = 128, Void = 256, Oil = 512 }
+[Flags] public enum Fx { None = 0, Fire = 1, Acid = 2, Water = 4, Electric = 8, Teleport = 16, Drill = 32, Homing = 64, Trigger = 128, Void = 256, Oil = 512, Cryo = 1024, Thermite = 2048, Lift = 4096, Oxy = 8192, Hydro = 16384 }
 
 public class Spell
 {
@@ -40,13 +40,18 @@ public static class Spells
         x = P("Frag Charge", "FRAG", new Color(.35f, .4f, .3f), 25, 90, 14, 2.5f, 1.67f, 120); x.radius = 3.2f; x.power = 3; x.gravity = 22; x.bounces = 3; x.uses = 3; x.size = .4f;
         x = P("Comet Rocket", "RKT", new Color(1f, .55f, .2f), 60, 45, 22, 3f, .9f, 220); x.radius = 2.2f; x.power = 2; x.spread = 1; x.size = .28f; x.uses = 10;
         x = P("Bore Beam", "BORE", new Color(1f, .85f, .4f), 1, 3, 30, .16f, -.02f, 150); x.radius = .8f; x.power = 3; x.fx = Fx.Drill;
-        x = P("Ember Spit", "EMB", new Color(1f, .45f, .05f), 15, 4, 18, .9f, .1f, 110); x.fx = Fx.Fire; x.radius = .6f; x.gravity = 8; x.spread = 6;
+        x = P("Plasma Spit", "EMB", new Color(1f, .45f, .05f), 15, 4, 18, .9f, .1f, 110); x.fx = Fx.Fire; x.radius = .6f; x.gravity = 8; x.spread = 6;
         x = P("Acid Glob", "ACID", new Color(.5f, 1f, .1f), 20, 6, 16, 2f, .2f, 140); x.fx = Fx.Acid; x.radius = 1f; x.gravity = 16; x.size = .25f;
-        x = P("Coolant Jet", "H2O", new Color(.2f, .55f, 1f), 8, 1, 18, 1.5f, 0, 90); x.fx = Fx.Water; x.radius = 1f; x.gravity = 16; x.spread = 4;
-        x = P("Fuel Slick", "OIL", new Color(.3f, .2f, .1f), 8, 1, 16, 1.5f, 0, 80); x.fx = Fx.Oil; x.radius = 1.1f; x.gravity = 16; x.spread = 4;
+        x = P("Coolant Jet", "H2O", new Color(.4f, .9f, 1f), 8, 1, 18, 1.5f, 0, 90); x.fx = Fx.Cryo; x.gravity = 16; x.spread = 4;
+        x = P("Hydrazine Slick", "OIL", new Color(.8f, .45f, .85f), 8, 1, 16, 1.5f, 0, 80); x.fx = Fx.Oil; x.gravity = 16; x.spread = 4;
         x = P("Arc Lash", "ARC", new Color(.7f, .9f, 1f), 55, 26, 70, .35f, .5f, 200); x.fx = Fx.Electric; x.radius = .8f; x.spread = 3;
         x = P("Phase Dart", "BLNK", new Color(.3f, 1f, 1f), 35, 0, 36, .9f, .1f, 180); x.fx = Fx.Teleport; x.gravity = 4;
         x = P("Null Sphere", "NULL", new Color(.25f, 0f, .4f), 120, 8, 6, 3f, .8f, 260); x.fx = Fx.Void; x.radius = 1.6f; x.power = 3; x.uses = 3; x.size = .7f;
+
+        x = P("Thermite Pellet", "THRM", new Color(1f, .5f, .25f), 20, 2, 16, 2f, .2f, 150); x.fx = Fx.Thermite; x.gravity = 16; x.spread = 3; x.size = .2f;
+        x = P("Lift Gel", "GEL", new Color(.55f, 1f, .9f), 12, 1, 14, 2f, .1f, 110); x.fx = Fx.Lift; x.gravity = 14; x.spread = 3;
+        x = P("Oxygen Vent", "O2", new Color(.6f, .85f, 1f), 6, 0, 14, 1.2f, .05f, 70); x.fx = Fx.Oxy; x.gravity = 6; x.spread = 5;
+        x = P("Hydrogen Vent", "H2", new Color(.95f, .95f, 1f), 6, 0, 14, 1.2f, .05f, 90); x.fx = Fx.Hydro; x.gravity = 4; x.spread = 5;
 
         x = M("Heavy Charge", "DMG+", 5, .08f, 110); x.damage = 8;
         x = M("Overdrive", "SPD+", 3, 0, 80); x.speed = 2.2f;
@@ -55,7 +60,7 @@ public static class Spells
         x = M("Quick Cycle", "FAST", 1, -.17f, 160); x.recharge = -.33f;
         x = M("Blast Core", "BOOM", 30, .15f, 170); x.radius = 1.2f; x.power = 1;
         x = M("Ricochet", "BNC", 0, 0, 70); x.bounces = 10;
-        x = M("Burning Trail", "HEAT", 10, 0, 90); x.fx = Fx.Fire;
+        x = M("Plasma Trail", "HEAT", 10, 0, 90); x.fx = Fx.Fire;
         x = P("Split x2", "X2", new Color(1f, .9f, .5f), 0, 0, 0, 0, 0, 130); x.type = SpellType.Multi; x.draws = 2;
         x = P("Split x3", "X3", new Color(1f, .9f, .5f), 2, 0, 0, 0, 0, 190); x.type = SpellType.Multi; x.draws = 3; x.spread = 8;
         All = l.ToArray();
