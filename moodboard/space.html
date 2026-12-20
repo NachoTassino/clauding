@@ -11,25 +11,46 @@ h1{left:16px;bottom:14px;font-size:clamp(34px,7vw,92px);color:var(--acid)}
 #stats small{display:block;font:700 12px/1.6 var(--mono);color:var(--bone);letter-spacing:.08em}
 #help{left:12px;top:44px;max-width:calc(100% - 140px)}
 .jp.hud{right:14px;bottom:14px;color:var(--pink);font-size:clamp(20px,3vw,40px);writing-mode:vertical-rl}
-#pause{position:fixed;left:12px;top:78px;border:0;cursor:pointer}
-@media(max-width:600px){.jp.hud{display:none}#pause{top:112px}}
+.buttons{position:fixed;left:12px;top:78px;display:flex;gap:6px}
+.buttons button{position:static;border:0;cursor:pointer;padding:9px 10px}
+#fire{position:fixed;right:52px;bottom:14px;width:76px;height:76px;border:0;border-radius:50%;background:var(--pink);color:var(--ink);font:800 13px var(--mono);cursor:pointer;touch-action:none;user-select:none}
+#loader{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:18px;padding:8vw;background:var(--ink)}
+#loader[hidden]{display:none}
+#loader h2{font-size:clamp(48px,13vw,170px);color:var(--acid)}
+#loader progress{appearance:none;width:100%;height:14px;border:0;background:#1d1c24}
+#loader progress::-webkit-progress-bar{background:#1d1c24}
+#loader progress::-webkit-progress-value{background:var(--acid)}
+#loader progress::-moz-progress-bar{background:var(--acid)}
+#start{border:0;padding:14px 26px;background:var(--acid);color:var(--ink);font:800 16px var(--mono);text-transform:uppercase;cursor:pointer}
+@media(max-width:600px){.jp.hud{display:none}.buttons{top:112px}#fire{right:14px}}
 </style></head><body>
 <canvas id="view" role="img" aria-label="Voxel anti-gravity racer flying through gates among asteroids and a ringed planet"></canvas>
 <span class="tag tl hud">TEAM KAIROS // 07</span>
-<span class="tag hud" id="help">Loading voxels…</span>
-<button class="tag" id="pause" type="button">Pause [P]</button>
+<span class="tag hud" id="help">Space fire · WASD / arrows / drag steer · Shift boost · hands off for autopilot</span>
+<div class="buttons"><button class="tag" id="pause" type="button">Pause [P]</button><button class="tag" id="mute" type="button" aria-pressed="false">Mute [M]</button></div>
+<button id="fire" type="button">FIRE</button>
 <div class="hud pix" id="stats" aria-hidden="true"><span id="speed">000</span><small>KM/S</small><span id="gates">00</span><small>GATES</small></div>
 <h1 class="hud wide">Null<br>speed</h1>
 <div class="hud jp" aria-hidden="true">無重力</div>
+<div id="loader">
+  <span class="jp" aria-hidden="true" style="color:var(--pink);font-size:28px">超高速レース</span>
+  <h2 class="wide">Null<br>speed</h2>
+  <progress id="progress" max="8" value="0" aria-label="Loading"></progress>
+  <p id="status" role="status">Fetching the engine…</p>
+  <button id="start" type="button" hidden>Start run ▸▸</button>
+</div>
 <script src="forma-v3/set.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-const help = document.getElementById('help');
+const $ = id => document.getElementById(id);
+let step = 0;
+// a timeout, not requestAnimationFrame: loading must not stall in a background tab
+const progress = text => { $('status').textContent = text; $('progress').value = step++; return new Promise(r => setTimeout(r, 30)); };
 try {
-const [THREE, {GLTFLoader}, {EffectComposer}, {RenderPass}, {UnrealBloomPass}, {OutputPass}, V] = await Promise.all([
+const [THREE, {GLTFLoader}, {EffectComposer}, {RenderPass}, {UnrealBloomPass}, {OutputPass}, V, {createSound}] = await Promise.all([
   import('three'), import('three/addons/loaders/GLTFLoader.js'), import('three/addons/postprocessing/EffectComposer.js'),
   import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/UnrealBloomPass.js'),
-  import('three/addons/postprocessing/OutputPass.js'), import('./voxel.js')]);
+  import('three/addons/postprocessing/OutputPass.js'), import('./voxel.js'), import('./sound.js')]);
 
 const canvas = document.getElementById('view');
 const gl = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
@@ -51,8 +72,12 @@ composer.addPass(new OutputPass());
 
 const solid = new THREE.MeshStandardMaterial({vertexColors: true, metalness: .45, roughness: .42});
 const shine = new THREE.MeshBasicMaterial({vertexColors: true});
-function voxelObject(g, palette, size) {
-  const group = new THREE.Group(), {lit, glow} = V.mesh(g, palette, size);
+const CHUNK = 32;
+const chunksOf = g => [g.nx, g.ny, g.nz].map(n => Math.ceil(n / CHUNK));
+function buildChunk(group, g, palette, size, at) {
+  for (const m of group.children) if (m.geometry.userData.owned) m.geometry.dispose();
+  group.clear();
+  const {lit, glow} = V.mesh(g, palette, size, at.map(c => c * CHUNK), at.map(c => (c + 1) * CHUNK));
   for (const [b, material] of [[lit, solid], [glow, shine]]) {
     if (!b.index.length) continue;
     const geo = new THREE.BufferGeometry();
@@ -60,7 +85,15 @@ function voxelObject(g, palette, size) {
     geo.setIndex(b.index);
     group.add(new THREE.Mesh(geo, material));
   }
-  return group;
+}
+function voxelObject(g, palette, size) {
+  const object = new THREE.Group(), [cx, cy, cz] = chunksOf(g);
+  for (let z = 0; z < cz; z++) for (let y = 0; y < cy; y++) for (let x = 0; x < cx; x++) {
+    const group = new THREE.Group();
+    buildChunk(group, g, palette, size, [x, y, z]);
+    object.add(group);   // child order matches the chunk index
+  }
+  return object;
 }
 const colour = (hex, glow) => { const c = new THREE.Color(hex); if (glow) c.multiplyScalar(glow); return {color: [c.r, c.g, c.b], glow: !!glow}; };
 
@@ -87,7 +120,22 @@ async function model(name, across) {
   return {g: V.voxelize(tris, voxel, palette), palette, voxel};
 }
 
-const [craftM, turbineM, helmetM, synthM] = [await model('craft', 110), await model('turbine', 72), await model('helmet', 90), await model('synth', 80)];
+await progress('Voxelizing KAIROS…');
+const craftM = await model('craft', 110);
+await progress('Voxelizing TC-34 intake…');
+const turbineM = await model('turbine', 72);
+await progress('Voxelizing pressure helmet…');
+const helmetM = await model('helmet', 90);
+await progress('Voxelizing NS-4…');
+const synthM = await model('synth', 80);
+await progress('Laying out the course…');
+// everything you can hit
+const bodies = [];
+function body(object, g, palette, size, indestructible) {
+  const b = {object, g, palette, size, indestructible, owned: false, centre: new THREE.Vector3()};
+  bodies.push(b);
+  return object;
+}
 const place = (object, x, y, z) => { object.position.set(x, y, z); scene.add(object); return object; };
 
 const ship = place(voxelObject(craftM.g, craftM.palette, craftM.voxel), 0, 0, 0);
@@ -99,13 +147,16 @@ for (let z = 0; z < tg.nz; z++) for (let y = 0; y < tg.ny; y++) for (let x = 0; 
 const ring = voxelObject(hollow, turbineM.palette, 18 / Math.max(tg.nx, tg.ny));
 const COURSE = 12, gates = Array.from({length: COURSE}, (_, i) => {
   const at = i => { const a = i / COURSE * Math.PI * 2; return new THREE.Vector3(Math.sin(a) * 170, Math.sin(a * 3) * 22, Math.cos(a) * 170); };
-  const gate = place(ring.clone(), ...at(i).toArray());
+  const gate = body(place(ring.clone(), ...at(i).toArray()), hollow, turbineM.palette, 18 / Math.max(tg.nx, tg.ny), true);
   gate.lookAt(at(i + 1));
   return gate;
 });
 
 // landmarks
-const landmark = (m, width, x, y, z) => place(voxelObject(m.g, m.palette, width / Math.max(m.g.nx, m.g.ny, m.g.nz)), x, y, z);
+const landmark = (m, width, x, y, z) => {
+  const size = width / Math.max(m.g.nx, m.g.ny, m.g.nz);
+  return body(place(voxelObject(m.g, m.palette, size), x, y, z), m.g, m.palette, size);
+};
 const helmet = landmark(helmetM, 70, 40, 5, 40);
 const fan = landmark(turbineM, 55, -90, 40, -60);
 const synth = landmark(synthM, 60, 30, -55, -110);
@@ -113,6 +164,7 @@ synth.rotation.set(.4, -.5, .2);
 
 // asteroids: noisy spheres with a few glowing crystals
 const rock = [null, colour('#17151f'), colour('#2c2838'), colour('#4a4458'), colour('#c0fc04', 1.6), colour('#ea027e', 2)];
+await progress('Cracking asteroids…');
 const rocks = [0, 1, 2, 3, 4].map(seed => {
   const n = 22, g = V.grid(n, n, n);
   for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -122,19 +174,30 @@ const rocks = [0, 1, 2, 3, 4].map(seed => {
     const vein = V.noise(x * .55, y * .55 + seed * 5, z * .55);
     g.set(x, y, z, vein > .82 ? 4 + seed % 2 : 1 + Math.min(2, Math.floor(vein * 3.5)));
   }
-  return voxelObject(g, rock, .5);
+  return {g, object: voxelObject(g, rock, .5)};
 });
+const asteroid = (i, x, y, z) => body(place(rocks[i % 5].object.clone(), x, y, z), rocks[i % 5].g, rock, .5);
 let seed = 7;
 const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const drifting = Array.from({length: 90}, (_, i) => {
   const a = rand() * Math.PI * 2, r = 170 + (rand() < .5 ? -1 : 1) * (18 + rand() * 80);   // clear of the racing line
-  const o = place(rocks[i % rocks.length].clone(), Math.sin(a) * r, (rand() - .5) * 90, Math.cos(a) * r);
+  const o = asteroid(i, Math.sin(a) * r, (rand() - .5) * 90, Math.cos(a) * r);
   o.scale.setScalar(.4 + rand() * rand() * 2);
   o.userData.spin = new THREE.Vector3(rand() - .5, rand() - .5, rand() - .5).multiplyScalar(.5);
   return o;
 });
 
+// a few on the racing line itself, to shoot or dodge
+for (let i = 0; i < COURSE; i += 2) {
+  const at = gates[i].position.clone().lerp(gates[(i + 1) % COURSE].position, .55);
+  const o = asteroid(i, at.x + (rand() - .5) * 8, at.y + (rand() - .5) * 8, at.z + (rand() - .5) * 8);
+  o.scale.setScalar(.5 + rand() * .5);
+  o.userData.spin = new THREE.Vector3(rand() - .5, rand() - .5, rand() - .5);
+  drifting.push(o);
+}
+
 // ringed planet
+await progress('Raising the planet…');
 const P = 72, planetG = V.grid(P, P, P), bands = [null, colour('#2a0a6e'), colour('#5200ff'), colour('#ea027e'), colour('#ff5500'), colour('#a9a6b8')];
 for (let z = 0; z < P; z++) for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) {
   if (Math.hypot(x - P / 2 + .5, y - P / 2 + .5, z - P / 2 + .5) > P / 2) continue;
@@ -145,8 +208,8 @@ for (let z = 0; z < R; z++) for (let x = 0; x < R; x++) {
   const d = Math.hypot(x - R / 2 + .5, z - R / 2 + .5);
   if (d > 46 && d < R / 2 && Math.floor(d / 3) % 3) discG.set(x, 0, z, d < 54 ? 5 : 2);
 }
-const planet = place(voxelObject(planetG, bands, 4), -520, -90, -420);
-planet.add(voxelObject(discG, bands, 4));
+const planet = body(place(voxelObject(planetG, bands, 4), -520, -90, -420), planetG, bands, 4);
+planet.add(body(voxelObject(discG, bands, 4), discG, bands, 4));
 planet.rotation.set(.35, 0, -.3);
 
 const points = (positions, color, size) => {
@@ -183,19 +246,151 @@ const toGate = new THREE.Vector3(), forward = new THREE.Vector3(), behind = new 
 toGate.subVectors(gates[1].position, ship.position); yaw = Math.atan2(toGate.x, toGate.z);
 const STEER = {KeyA: [1, 0], ArrowLeft: [1, 0], KeyD: [-1, 0], ArrowRight: [-1, 0], KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1]};
 const pauseButton = document.getElementById('pause');
-const togglePause = () => { paused = !paused; pauseButton.textContent = paused ? 'Resume [P]' : 'Pause [P]'; };
-pauseButton.onclick = togglePause;
+const muteButton = $('mute'), fireButton = $('fire');
+let sound = null, started = false, muted = false, trigger = false;
+const togglePause = () => { paused = !paused; pauseButton.textContent = paused ? 'Resume [P]' : 'Pause [P]'; sound?.pause(paused); };
+const toggleMute = () => { muted = !muted; muteButton.textContent = muted ? 'Unmute [M]' : 'Mute [M]'; muteButton.setAttribute('aria-pressed', muted); sound?.mute(muted); };
+// drop focus after a mouse click so Space goes back to firing; keyboard users keep theirs
+const onButton = (button, act) => button.onclick = e => { if (e.detail) button.blur(); act(); };
+onButton(pauseButton, togglePause); onButton(muteButton, toggleMute);
+fireButton.onpointerdown = e => { fireButton.setPointerCapture(e.pointerId); trigger = true; };
+fireButton.onpointerup = fireButton.onpointercancel = () => trigger = false;
+fireButton.onclick = e => { if (!e.detail) fire(); else fireButton.blur(); };
 addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!started || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyP') togglePause();
-  if (STEER[e.code] || e.code.startsWith('Shift')) { keys.add(e.code); e.preventDefault(); }
+  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'Space' && e.target.tagName === 'BUTTON') return;
+  if (STEER[e.code] || e.code === 'Space' || e.code.startsWith('Shift')) { keys.add(e.code); e.preventDefault(); }
 });
 addEventListener('keyup', e => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
+addEventListener('blur', () => { keys.clear(); trigger = false; });
 canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); drag = {x: e.clientX, y: e.clientY, dx: 0, dy: 0}; };
 canvas.onpointermove = e => { if (drag) { drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y; } };
 canvas.onpointerup = canvas.onpointercancel = () => drag = null;
 const clamp = THREE.MathUtils.clamp;
+
+// ---- hits: a world point against every voxel body ----
+const probeAt = new THREE.Vector3();
+function probe(point) {
+  for (const b of bodies) {
+    const reach = .5 * b.size * Math.hypot(b.g.nx, b.g.ny, b.g.nz) * b.object.scale.x;
+    if (point.distanceToSquared(b.centre.setFromMatrixPosition(b.object.matrixWorld)) > reach * reach) continue;
+    b.object.worldToLocal(probeAt.copy(point)).divideScalar(b.size);
+    const v = [probeAt.x + b.g.nx / 2, probeAt.y + b.g.ny / 2, probeAt.z + b.g.nz / 2];
+    if (b.g.get(...v.map(Math.floor))) return {b, v};
+  }
+  return null;
+}
+const loudness = point => clamp(1 - point.distanceTo(ship.position) / 200, .08, 1);
+
+const DEBRIS = 300, bits = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({roughness: .5, emissive: '#22101c'}), DEBRIS);
+const chips = Array.from({length: DEBRIS}, () => ({p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, size: 0})), dummy = new THREE.Object3D(), tint = new THREE.Color();
+dummy.scale.setScalar(0); dummy.updateMatrix();
+for (let i = 0; i < DEBRIS; i++) { bits.setMatrixAt(i, dummy.matrix); bits.setColorAt(i, tint); }
+bits.frustumCulled = false; scene.add(bits);
+let chipAt = 0;
+function spray(point, color, size) {
+  const c = chips[chipAt];
+  c.p.copy(point); c.v.randomDirection().multiplyScalar(4 + Math.random() * 14); c.life = .5 + Math.random() * .8; c.size = size;
+  bits.setColorAt(chipAt, tint.setRGB(...color));
+  bits.instanceColor.needsUpdate = true;
+  chipAt = (chipAt + 1) % DEBRIS;
+}
+
+const chipPoint = new THREE.Vector3();
+function impact({b, v}, point) {
+  sound?.hit(loudness(point));
+  if (b.indestructible) { for (let i = 0; i < 6; i++) spray(point, [3, .2, 1], .15); return; }
+  if (!b.owned) {   // rocks share a grid until the first hit
+    const copy = V.grid(b.g.nx, b.g.ny, b.g.nz);
+    copy.data.set(b.g.data); b.g = copy; b.owned = true;
+  }
+  const removed = V.carve(b.g, ...v, clamp(2 / (b.size * b.object.scale.x), 1.8, 7));
+  if (!removed.length) return;
+  // rebuild only the chunks the crater (and its one-voxel rim) touches
+  const n = chunksOf(b.g), lo = [Infinity, Infinity, Infinity], hi = [0, 0, 0];
+  for (const r of removed) [r.x, r.y, r.z].forEach((c, k) => { lo[k] = Math.min(lo[k], c - 1); hi[k] = Math.max(hi[k], c + 1); });
+  const [a, z] = [lo, hi].map(c => c.map((q, k) => clamp(Math.floor(q / CHUNK), 0, n[k] - 1)));
+  for (let k = a[2]; k <= z[2]; k++) for (let j = a[1]; j <= z[1]; j++) for (let i = a[0]; i <= z[0]; i++) {
+    const group = b.object.children[i + n[0] * (j + n[1] * k)];
+    buildChunk(group, b.g, b.palette, b.size, [i, j, k]);
+    for (const m of group.children) m.geometry.userData.owned = true;
+  }
+  for (let i = 0; i < removed.length; i += Math.ceil(removed.length / 18)) {
+    const r = removed[i];
+    chipPoint.set(r.x + .5 - b.g.nx / 2, r.y + .5 - b.g.ny / 2, r.z + .5 - b.g.nz / 2).multiplyScalar(b.size);
+    spray(b.object.localToWorld(chipPoint), b.palette[r.id].color, clamp(b.size * b.object.scale.x, .15, .8));
+  }
+}
+
+const boltGeo = new THREE.BoxGeometry(.1, .1, 1.6), boltMat = new THREE.MeshBasicMaterial({color: new THREE.Color('#c0fc04').multiplyScalar(2.5)});
+const bolts = Array.from({length: 24}, () => { const m = new THREE.Mesh(boltGeo, boltMat); m.visible = false; scene.add(m); return {m, v: new THREE.Vector3(), life: 0}; });
+let cooldown = 0, side = 1;
+function fire() {
+  const bolt = bolts.find(b => b.life <= 0);
+  if (!bolt || cooldown > 0 || paused) return;
+  cooldown = .15; side = -side;
+  bolt.m.position.set(side * .95, 0, 1.2).applyMatrix4(ship.matrixWorld);
+  ship.getWorldDirection(bolt.v).multiplyScalar(170 + speed);
+  bolt.m.lookAt(probeAt.copy(bolt.m.position).add(bolt.v));
+  bolt.life = 1.1; bolt.m.visible = true;
+  sound?.shot();
+}
+
+const boltStep = new THREE.Vector3();
+function effects(dt) {
+  cooldown -= dt;
+  for (const bolt of bolts) {
+    if (bolt.life <= 0) continue;
+    bolt.life -= dt;
+    const steps = Math.ceil(bolt.v.length() * dt / .35);   // small steps so thin walls still stop a bolt
+    boltStep.copy(bolt.v).multiplyScalar(dt / steps);
+    for (let i = 0; i < steps && bolt.life > 0; i++) {
+      bolt.m.position.add(boltStep);
+      const hit = probe(bolt.m.position);
+      if (hit) { impact(hit, bolt.m.position); bolt.life = 0; }
+    }
+    bolt.m.visible = bolt.life > 0;
+  }
+  chips.forEach((c, i) => {
+    if (c.life <= 0) return;
+    c.life -= dt; c.p.addScaledVector(c.v, dt);
+    dummy.position.copy(c.p); dummy.rotation.set(c.life * 7, c.life * 5, 0);
+    dummy.scale.setScalar(c.life > 0 ? c.size * Math.min(1, c.life * 3) : 0);
+    dummy.updateMatrix(); bits.setMatrixAt(i, dummy.matrix);
+  });
+  bits.instanceMatrix.needsUpdate = true;
+}
+
+const HULL = [[0, 0, 2.2], [0, 0, .6], [1.1, 0, -1], [-1.1, 0, -1], [0, .35, -.5], [0, 0, -1.8]];
+const knock = new THREE.Vector3(), away = new THREE.Vector3(), move = new THREE.Vector3(), hull = new THREE.Vector3();
+let shake = 0, bumped = 0;
+function touching() {
+  ship.updateMatrixWorld();
+  for (const p of HULL) { const hit = probe(hull.set(...p).applyMatrix4(ship.matrixWorld)); if (hit) return hit; }
+  return null;
+}
+function travel(dt) {
+  move.copy(forward).multiplyScalar(speed).add(knock).multiplyScalar(dt);
+  knock.multiplyScalar(Math.exp(-dt * 3));
+  const steps = Math.max(1, Math.ceil(move.length() / .4));
+  move.divideScalar(steps);
+  for (let i = 0; i < steps; i++) {
+    ship.position.add(move);
+    const hit = touching();
+    if (!hit) continue;
+    ship.position.sub(move);
+    const n = V.normal(hit.b.g, ...hit.v);
+    if (n) away.set(...n).transformDirection(hit.b.object.matrixWorld);
+    else away.copy(forward).negate();
+    ship.position.addScaledVector(away, .4);
+    knock.copy(away).multiplyScalar(22);
+    speed = 6; shake = .5;
+    if (bumped <= 0) { bumped = .3; sound?.crash(); for (let k = 0; k < 8; k++) spray(hull, [3, .6, .1], .12); }
+    return;
+  }
+}
 
 function fly(dt) {
   let turn = 0, climb = 0;
@@ -203,13 +398,22 @@ function fly(dt) {
   if (drag) { turn -= clamp(drag.dx / 120, -1, 1); climb -= clamp(drag.dy / 120, -1, 1); }
   const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (turn || climb || boost) manual = 4;
+  let shooting = trigger || keys.has('Space');
+  bumped -= dt;
   manual -= dt;
   const gate = gates[next];
   toGate.subVectors(gate.position, ship.position);
   if (manual <= 0) {
+    // line up on the gate's axis before going through, so the rim is not clipped
+    gate.getWorldDirection(away);
+    toGate.addScaledVector(away, -clamp(toGate.dot(away) * .5, 0, 35));
     const off = Math.atan2(toGate.x, toGate.z) - yaw;
     turn = clamp(Math.atan2(Math.sin(off), Math.cos(off)) * 3, -1, 1);
     climb = clamp((Math.asin(toGate.y / toGate.length()) - pitch) * 4, -1, 1);
+    for (const far of [4, 9, 15, 22]) {   // something in the way: shoot it and pull up
+      const hit = probe(hull.copy(ship.position).addScaledVector(forward, far));
+      if (hit && !hit.b.indestructible) { climb = 1; shooting = true; break; }
+    }
   }
   yaw += turn * 1.4 * dt;
   pitch = clamp(pitch + climb * 1.1 * dt, -1.2, 1.2);
@@ -217,14 +421,15 @@ function fly(dt) {
   speed += ((boost ? 70 : 34) - speed) * Math.min(1, dt * 2);
   ship.rotation.set(-pitch, yaw, roll, 'YXZ');
   ship.getWorldDirection(forward);
-  ship.position.addScaledVector(forward, speed * dt);
+  travel(dt);
   // a gate counts when you cross its plane inside the ring; a miss just moves on once it is well behind
   const local = gate.worldToLocal(behind.copy(ship.position));
   if (local.z > 0 && local.length() < 30) {
-    if (Math.hypot(local.x, local.y) < 8) passed++;
+    if (Math.hypot(local.x, local.y) < 8) { passed++; sound?.gate(); }
     next = (next + 1) % COURSE;
   }
   ship.updateMatrixWorld();
+  if (shooting) fire();
   exhaust();
 }
 
@@ -233,6 +438,8 @@ function follow(dt) {
   // smooth the offset, not the position, so speed never stretches the chase distance
   offset.lerp(behind.set(0, 1.5, -6).applyEuler(ship.rotation), 1 - Math.exp(-dt * 6));
   camera.position.copy(ship.position).add(offset);
+  shake *= Math.exp(-dt * 6);
+  if (!paused) camera.position.x += (Math.random() - .5) * shake, camera.position.y += (Math.random() - .5) * shake;
   camera.lookAt(behind.copy(forward).multiplyScalar(8).add(ship.position));
   stars.position.copy(camera.position);
 }
@@ -249,11 +456,15 @@ offset.set(0, 1.5, -6).applyEuler(ship.rotation);
 for (let i = 0; i < TRAIL; i++) exhaust();
 
 const clock = new THREE.Clock(), speedOut = document.getElementById('speed'), gatesOut = document.getElementById('gates');
-help.textContent = 'WASD / arrows / drag to steer · Shift boost · hands off for autopilot';
-gl.setAnimationLoop(() => {
+await progress('Warming up the shaders…');
+scene.updateMatrixWorld(true);
+follow(0); composer.render();
+function frame() {
   const dt = Math.min(clock.getDelta(), .05);
   if (!paused) {
     fly(dt);
+    effects(dt);
+    sound?.engine(speed);
     for (const o of drifting) { o.rotation.x += o.userData.spin.x * dt; o.rotation.y += o.userData.spin.y * dt; }
     for (const g of gates) g.rotateZ(dt * .25);
     fan.rotation.z += dt * .4; helmet.rotation.y += dt * .08; planet.rotateY(dt * .01);
@@ -262,9 +473,18 @@ gl.setAnimationLoop(() => {
   speedOut.textContent = String(paused ? 0 : Math.round(speed * 10)).padStart(3, '0');
   gatesOut.textContent = String(passed).padStart(2, '0');
   composer.render();
-});
+}
+$('progress').value = 8;
+$('status').textContent = 'Ready. Space fires, WASD / arrows / drag steer, Shift boosts. Sound is on.';
+const start = $('start');
+start.hidden = false; start.focus();
+start.onclick = () => {
+  try { sound = createSound(); } catch (e) { console.warn('no audio', e); }
+  $('loader').hidden = true; started = true; clock.getDelta();
+  gl.setAnimationLoop(frame);
+};
 } catch (e) {
-  help.textContent = 'Could not start: ' + e.message + ' (needs WebGL and a connection to cdn.jsdelivr.net, served over http)';
+  $('status').textContent = 'Could not start: ' + e.message + ' (needs WebGL and a connection to cdn.jsdelivr.net, served over http)';
   console.error(e);
 }
 </script></body></html>

@@ -1,6 +1,6 @@
 // node voxel.test.mjs
 import assert from 'node:assert';
-import {grid, voxelize, mesh} from './voxel.js';
+import {grid, voxelize, mesh, carve, normal} from './voxel.js';
 
 const palette = [null, {color: [1, 1, 1]}, {color: [1, 0, 0], glow: true}];
 const faces = b => b.index.length / 6;
@@ -24,4 +24,13 @@ const v = voxelize([{p: flat, id: 2}, {p: flat, id: 1}], 1, palette);
 assert.deepEqual([v.nx, v.ny, v.nz], [5, 5, 1]);
 assert.equal(v.get(1, 1, 0), 2, 'glow survives being painted over');
 assert.equal(v.get(4, 4, 0), 0);
+const slab = grid(6, 6, 6);
+for (let x = 0; x < 6; x++) for (let y = 0; y < 3; y++) for (let z = 0; z < 6; z++) slab.set(x, y, z, 1);
+assert.deepEqual(normal(slab, 3, 2.5, 3), [0, 1, 0], 'points out of the top of a slab');
+const whole = faces(mesh(slab, palette).lit);
+const halves = [[0, 3], [3, 6]].reduce((s, [a, b]) => s + faces(mesh(slab, palette, 1, [a, 0, 0], [b, 6, 6]).lit), 0);
+assert.equal(halves, whole, 'chunks add up to the whole mesh, with no inner walls');
+assert.equal(carve(slab, 2.5, 2.5, 2.5, 1).length, 6);
+assert.equal(slab.get(2, 2, 2), 0);
+assert.equal(carve(slab, 2.5, 2.5, 2.5, 1).length, 0);
 console.log('voxel ok');

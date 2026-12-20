@@ -30,10 +30,11 @@ const FACES = [   // [normal, corners]; triangles 0-1-2, 2-1-3 face outward
   [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [1, 1, 0], [0, 1, 0]]], [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]]]];
 
 // palette[id] = {color: [r,g,b] (linear), glow}. Returns separate buffers for lit and glowing voxels, centred on the grid.
-export function mesh(g, palette, size = 1) {
+export function mesh(g, palette, size = 1, from = [0, 0, 0], to = [g.nx, g.ny, g.nz]) {
   const out = () => ({position: [], normal: [], color: [], index: []});
   const lit = out(), glow = out(), half = [g.nx / 2, g.ny / 2, g.nz / 2];
-  for (let z = 0; z < g.nz; z++) for (let y = 0; y < g.ny; y++) for (let x = 0; x < g.nx; x++) {
+  const end = [g.nx, g.ny, g.nz].map((n, k) => Math.min(n, to[k]));
+  for (let z = from[2]; z < end[2]; z++) for (let y = from[1]; y < end[1]; y++) for (let x = from[0]; x < end[0]; x++) {
     const id = g.get(x, y, z);
     if (!id) continue;
     const {color, glow: shines} = palette[id], b = shines ? glow : lit, at = [x, y, z];
@@ -57,6 +58,27 @@ export function mesh(g, palette, size = 1) {
     }
   }
   return {lit, glow};
+}
+
+// Empties a ball (centre and radius in voxel units) and returns what was there.
+export function carve(g, cx, cy, cz, r) {
+  const removed = [];
+  for (let z = Math.floor(cz - r); z <= cz + r; z++) for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+    const id = g.get(x, y, z);
+    if (!id || Math.hypot(x + .5 - cx, y + .5 - cy, z + .5 - cz) > r) continue;
+    g.set(x, y, z, 0);
+    removed.push({x, y, z, id});
+  }
+  return removed;
+}
+
+// Unit vector pointing out of the surface near a point (voxel units), or null where there is no clear side.
+export function normal(g, cx, cy, cz) {
+  const [x, y, z] = [cx, cy, cz].map(Math.floor), n = [0, 0, 0];
+  for (let k = -2; k <= 2; k++) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++)
+    if (g.get(x + i, y + j, z + k)) { n[0] -= i; n[1] -= j; n[2] -= k; }
+  const length = Math.hypot(...n);
+  return length ? n.map(v => v / length) : null;
 }
 
 // smooth value noise in 0..1
