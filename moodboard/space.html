@@ -120,8 +120,8 @@ body{overflow:hidden;height:100dvh}
   <div id="crosshair"></div><div id="pip"></div>
   <div id="reticle"></div>
 </div>
-<span class="tag" id="help">Mouse steer · click fire · W/S pitch · A/D turn · Q/E roll · Shift boost</span>
-<div class="dock">  <div class="buttons"><button class="tag" id="pause" type="button">Pause [P]</button><button class="tag" id="mute" type="button" aria-pressed="false">Mute [M]</button></div></div>
+<span class="tag" id="help">Mouse steer · click fire · W/S pitch · A/D turn · Q/E roll · Shift boost · N music</span>
+<div class="dock">  <div class="buttons"><button class="tag" id="pause" type="button">Pause [P]</button><button class="tag" id="mute" type="button" aria-pressed="false">Mute [M]</button><button class="tag" id="music" type="button" aria-pressed="true">Music [N]</button></div></div>
 <button id="fire" type="button" aria-label="Fire"><span class="jp" aria-hidden="true">発射</span><small aria-hidden="true">FIRE</small></button>
 <div id="loader">
   <div class="warp" id="warp" aria-hidden="true"></div>
@@ -167,7 +167,9 @@ const env = NS.studio(THREE, NS.SET.craft, NS.SET.craft.dir, 512, 256);
 env.image.data = Uint16Array.from(env.image.data, THREE.DataUtils.toHalfFloat); env.type = THREE.HalfFloatType;
 scene.environment = env;
 const light = (color, k, ...at) => { const l = new THREE.DirectionalLight(color, k); l.position.set(...at); scene.add(l); };
-light(NS.PINK, 1.2, -1, .3, .2); light(NS.VIOLET, 2, 1, -.2, -.4); light('#ffffff', 1, .2, 1, .6);
+light(NS.PINK, .7, -1, .3, .2); light(NS.VIOLET, 1.1, 1, -.2, -.4); light('#ffffff', .3, .2, 1, .6);
+const SUN = new THREE.Vector3(.55, .32, -.77).normalize();
+light('#ffe6c8', 3.2, ...SUN.toArray());
 
 const composer = new EffectComposer(gl);
 composer.addPass(new RenderPass(scene, camera));
@@ -201,6 +203,13 @@ function voxelObject(g, palette, size) {
   }
   return object;
 }
+const glowTexture = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, '#fff'); g.addColorStop(.25, '#ffffff80'); g.addColorStop(1, '#0000');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
 const colour = (hex, glow) => { const c = new THREE.Color(hex); if (glow) c.multiplyScalar(glow); return {color: [c.r, c.g, c.b], glow: !!glow}; };
 
 // ---- moodboard models, voxelized from their GLBs. `across` = voxels along the longest side ----
@@ -249,6 +258,27 @@ const place = (object, x, y, z) => { object.position.set(x, y, z); scene.add(obj
 
 const ship = place(new THREE.Group(), 0, 0, 0), craft = voxelObject(craftM.g, craftM.palette, craftM.voxel);
 ship.add(craft);   // ship flies; craft only banks inside it
+// the whole hull is polished metal, painted parts included: their colour becomes the metal's tint
+const hullMetal = new THREE.MeshStandardMaterial({vertexColors: true, metalness: 1, roughness: .12, envMapIntensity: 2});
+craft.traverse(o => { if (o.isMesh && o.material !== shine) o.material = hullMetal; });
+// what the hull mirrors: black space, the sun as a hot spot, thin coloured rims. Mostly-black reflections are what read as chrome
+hullMetal.envMap = (() => {
+  const W = 512, H = 256, d = new Float32Array(W * H * 4), p = new THREE.Vector3(), c = new THREE.Color();
+  const glows = [[SUN, 1600, '#fff1dc', 90], [SUN, 6, '#ffb066', 1.6], [new THREE.Vector3(-.7, -.4, .5).normalize(), 12, NS.PINK, 2],
+                 [new THREE.Vector3(-.4, .5, -.8).normalize(), 14, NS.VIOLET, 2.5], [new THREE.Vector3(.9, -.2, .4).normalize(), 40, '#c0fc04', 1.5], [new THREE.Vector3(0, .8, .6).normalize(), 10, '#e8e6de', .9]];
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {   // same equirect layout as NS.studio
+    const lat = ((j + .5) / H - .5) * Math.PI, lon = ((i + .5) / W - .5) * 2 * Math.PI;
+    p.set(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
+    const sky = Math.max(0, p.y) * .22 + .03;   // a faint violet-pink nebula overhead, dark below
+    let r = sky * .55, g = sky * .25, b = sky;
+    for (const [n, tight, hex, k] of glows) { const f = Math.max(0, p.dot(n)) ** tight * k; c.set(hex); r += c.r * f; g += c.g * f; b += c.b * f; }
+    d.set([r, g, b, 1], (j * W + i) * 4);
+  }
+  const t = new THREE.DataTexture(Uint16Array.from(d, THREE.DataUtils.toHalfFloat), W, H, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+})();
+hullMetal.envMapIntensity = 1.6;
 const part = (x, y, z) => new THREE.Vector3(x, y, z).sub(craftM.centre);   // model coordinates -> craft space
 
 // gates: the TC-34 intake with its fan carved out so you can fly through
@@ -330,6 +360,17 @@ const points = (positions, color, size) => {
 };
 const sky = Array.from({length: 2500}, () => new THREE.Vector3().randomDirection().multiplyScalar(1400).toArray()).flat();
 const stars = points(sky, '#e8e6de', 1.6);
+// the sun: a glowing voxel ball with a halo, kept at a fixed direction like the stars
+const S = 40, sunG = V.grid(S, S, S), sunTones = [null, colour('#fff4d6', 6), colour('#ffc25a', 4.5), colour('#ff5500', 3.5)];
+for (let z = 0; z < S; z++) for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+  const r = Math.hypot(x - S / 2 + .5, y - S / 2 + .5, z - S / 2 + .5) / (S / 2);
+  if (r <= 1) sunG.set(x, y, z, r < .7 ? 1 : V.noise(x * .3, y * .3, z * .3) > .5 ? 2 : 3);
+}
+const sun = new THREE.Group();
+sun.add(voxelObject(sunG, sunTones, 2.2));
+const sunHalo = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTexture, color: new THREE.Color('#ff9a3c').multiplyScalar(1), blending: THREE.AdditiveBlending, depthWrite: false, fog: false}));
+sunHalo.scale.setScalar(280); sun.add(sunHalo);
+scene.add(sun);
 // ---- thrusters and running lights ----
 const additive = {transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexColors: true};
 function flameGeometry(radius, colour) {   // a cone from the nozzle backwards, bright at the root, black (invisible when added) at the tip
@@ -338,13 +379,6 @@ function flameGeometry(radius, colour) {   // a cone from the nozzle backwards, 
   for (let i = 0; i < z.count; i++) { const k = Math.pow(1 + z.getZ(i), 1.6); out.push(c.r * k, c.g * k, c.b * k); }
   return geo.setAttribute('color', new THREE.Float32BufferAttribute(out, 3));
 }
-const glowTexture = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, '#fff'); g.addColorStop(.25, '#ffffff80'); g.addColorStop(1, '#0000');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-})();
 const flameMat = new THREE.MeshBasicMaterial(additive);
 const NOZZLES = [[0, 0, -1.6, .14], [.98, -.02, -1.76, .1], [-.98, -.02, -1.76, .1]];   // model coords of each burner face, and its radius
 const flames = NOZZLES.map(([x, y, z, r]) => {
@@ -352,15 +386,15 @@ const flames = NOZZLES.map(([x, y, z, r]) => {
   group.position.copy(part(x, y, z));
   const core = new THREE.Mesh(flameGeometry(r * .55, new THREE.Color('#ffd6ef').multiplyScalar(1.6)), flameMat);
   const halo = new THREE.Mesh(flameGeometry(r, new THREE.Color(NS.PINK).multiplyScalar(1.1)), flameMat);
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTexture, color: new THREE.Color(NS.PINK).multiplyScalar(.8), blending: THREE.AdditiveBlending, depthWrite: false}));
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({map: glowTexture, color: new THREE.Color(NS.PINK).multiplyScalar(.5), blending: THREE.AdditiveBlending, depthWrite: false}));
   glow.scale.setScalar(r * 7);
   group.add(core, halo, glow);
   craft.add(group);
   return {group, core, halo, glow, r};
 });
-const thrustLight = new THREE.PointLight(NS.PINK, 20, 12, 2);
+const thrustLight = new THREE.PointLight(NS.PINK, 4, 5, 2);
 thrustLight.position.copy(part(0, 0, -2.3)); craft.add(thrustLight);
-const liftLight = new THREE.PointLight(NS.VIOLET, 10, 7, 2);   // the repulsor strip under the hull
+const liftLight = new THREE.PointLight(NS.VIOLET, 5, 5, 2);   // the repulsor strip under the hull
 liftLight.position.copy(part(0, -.5, 0)); craft.add(liftLight);
 // LEDs on the tips the grid actually reaches: both fins and the nose probe
 const tips = {port: [0, 0, 0], starboard: [0, 0, 0], nose: [0, 0, 0]};   // the ship faces +z, so +x is its left (port) side
@@ -391,10 +425,10 @@ function lights(dt, boost) {
     const flicker = .85 + Math.random() * .3;
     f.halo.scale.set(1, 1, push * 1.4 * flicker);
     f.core.scale.set(1, 1, push * .7 * (.9 + Math.random() * .2));
-    f.glow.scale.setScalar(f.r * (3.5 + push * 2) * flicker);
+    f.glow.scale.setScalar(f.r * (2.2 + push * 1.2) * flicker);
   }
-  thrustLight.intensity = 5 + push * 8 + Math.random() * 3;
-  liftLight.intensity = 8 + Math.sin(clockTime * 3) * 3;
+  thrustLight.intensity = 1.5 + push * 2.5 + Math.random();
+  liftLight.intensity = 3.5 + Math.sin(clockTime * 3) * 1.5;
   for (const l of leds) {
     // nav lights breathe; the nose strobes twice a second and a half
     const on = l.name === 'nose' ? (clockTime % 1.5 < .06 || Math.abs(clockTime % 1.5 - .18) < .03) : .55 + .45 * Math.sin(clockTime * 4);
@@ -427,7 +461,9 @@ const togglePause = () => {
 const toggleMute = () => { muted = !muted; muteButton.textContent = muted ? 'Unmute [M]' : 'Mute [M]'; muteButton.setAttribute('aria-pressed', muted); sound?.mute(muted); };
 // drop focus after a mouse click so Space goes back to firing; keyboard users keep theirs
 const onButton = (button, act) => button.onclick = e => { if (e.detail) button.blur(); act(); };
-onButton(pauseButton, togglePause); onButton(muteButton, toggleMute);
+let music = true;
+const toggleMusic = () => { music = !music; $('music').setAttribute('aria-pressed', music); $('music').textContent = music ? 'Music [N]' : 'No music [N]'; sound?.music(music); };
+onButton(pauseButton, togglePause); onButton(muteButton, toggleMute); onButton($('music'), toggleMusic);
 fireButton.onpointerdown = e => { fireButton.setPointerCapture(e.pointerId); trigger = true; };
 fireButton.onpointerup = fireButton.onpointercancel = () => trigger = false;
 fireButton.onclick = e => { if (!e.detail) fire(); else fireButton.blur(); };
@@ -435,6 +471,7 @@ addEventListener('keydown', e => {
   if (!started || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === 'KeyP') togglePause();
   if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyN') toggleMusic();
   if (e.code === 'Space' && e.target.tagName === 'BUTTON') return;
   if (STEER[e.code] || ROLL[e.code] || e.code === 'Space' || e.code.startsWith('Shift')) { keys.add(e.code); e.preventDefault(); }
 });
@@ -663,6 +700,7 @@ function follow(dt) {
   if (!paused) camera.position.x += (Math.random() - .5) * shake, camera.position.y += (Math.random() - .5) * shake;
   camera.lookAt(behind.copy(forward).multiplyScalar(8).add(ship.position));
   stars.position.copy(camera.position);
+  sun.position.copy(SUN).multiplyScalar(1500).add(camera.position);
 }
 
 new ResizeObserver(() => {

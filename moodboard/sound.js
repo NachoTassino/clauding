@@ -62,6 +62,75 @@ export function createSound() {
   for (const f of [55, 82.6, 110.4, 164.4, 220.9]) { const o = new OscillatorNode(ac, {type: 'triangle', frequency: f}); o.connect(padFilter); o.start(); }
   padFilter.connect(padLevel); route(padLevel, {dry: .25, space: 1.2, delay: .3});
 
+  // ---- music: a French-house loop at 118 BPM, scheduled a little ahead on the audio clock ----
+  // kick that pumps everything else, offbeat hats, a funky octave bass, resonant filtered chords, an arp later on
+  const BPM = 118, SIXTEENTH = 60 / BPM / 4, MUSIC = .34;
+  const musicBus = new GainNode(ac, {gain: MUSIC}), pump = new GainNode(ac, {gain: 1});
+  pump.connect(musicBus); route(musicBus, {dry: 1, space: .08, delay: .05});
+  const chordFilter = new BiquadFilterNode(ac, {frequency: 1500, Q: 7}), sweepLfo = new OscillatorNode(ac, {frequency: 1 / (SIXTEENTH * 16 * 8)}), sweepDepth = new GainNode(ac, {gain: 1200});
+  sweepLfo.connect(sweepDepth).connect(chordFilter.frequency); sweepLfo.start();
+  chordFilter.connect(pump);
+  const mtof = m => 440 * 2 ** ((m - 69) / 12);
+  const CHORDS = [[62, 65, 69, 72, 76], [59, 62, 65, 69, 71], [60, 64, 67, 71, 74], [60, 64, 67, 69, 72]];   // Dm9, G13, Cmaj9, Am7/C
+  const ROOTS = [38, 43, 36, 45];
+  const BASS = [0, null, 12, null, null, 0, null, 12, 0, null, 7, null, 12, null, 10, 0];
+  // one note: oscillators -> (filter) -> envelope -> bus
+  function note(t, freqs, {type = 'sawtooth', peak, attack = .005, length, to, filter, detune = 0}) {
+    const env = new GainNode(ac, {gain: 0});
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(peak, t + attack); env.gain.setTargetAtTime(0, t + attack + length * .6, length / 4);
+    const head = filter || env;
+    if (filter) filter.connect(env);
+    env.connect(to);
+    for (const f of freqs) for (const d of detune ? [-detune, detune] : [0]) {
+      const o = new OscillatorNode(ac, {type, frequency: f, detune: d});
+      o.connect(head); o.start(t); o.stop(t + attack + length * 2);
+    }
+  }
+  function drum(t, step, bar) {
+    if (step % 4 === 0) {   // kick, and duck the pumped bus under it
+      const o = new OscillatorNode(ac, {frequency: 150}), env = new GainNode(ac, {gain: .95});
+      o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .12);
+      env.gain.setValueAtTime(.95, t); env.gain.exponentialRampToValueAtTime(.001, t + .4);
+      o.connect(env).connect(musicBus); o.start(t); o.stop(t + .45);
+      pump.gain.cancelScheduledValues(t); pump.gain.setValueAtTime(.2, t); pump.gain.setTargetAtTime(1, t + .03, .09);
+    }
+    const hat = (peak, length, cutoff) => {
+      const n = new AudioBufferSourceNode(ac, {buffer: white}), f = new BiquadFilterNode(ac, {type: 'highpass', frequency: cutoff}), env = new GainNode(ac, {gain: peak});
+      env.gain.setValueAtTime(peak, t); env.gain.exponentialRampToValueAtTime(.001, t + length);
+      n.connect(f).connect(env).connect(musicBus); n.start(t, Math.random()); n.stop(t + length);
+    };
+    if (step % 4 === 2) hat(.22, .14, 7000);
+    else if (bar >= 2) hat(.05, .04, 9000);
+    if (bar >= 4 && (step === 4 || step === 12)) for (const k of [0, .012, .024]) {   // clap: three quick bursts
+      const n = new AudioBufferSourceNode(ac, {buffer: white}), f = new BiquadFilterNode(ac, {type: 'bandpass', frequency: 1300, Q: .9}), env = new GainNode(ac, {gain: .3});
+      env.gain.setValueAtTime(.3, t + k); env.gain.exponentialRampToValueAtTime(.001, t + k + (k ? .02 : .18));
+      n.connect(f).connect(env).connect(musicBus); n.start(t + k, Math.random()); n.stop(t + k + .2);
+    }
+  }
+  function playStep(i, t) {
+    const bars = Math.floor(i / 16), bar = bars < 16 ? bars : 4 + (bars - 4) % 12, step = i % 16, chord = bars % 4;   // intro once, then loop bars 4-15
+    drum(t, step, bar);
+    const b = BASS[step];
+    if (bar >= 2 && b !== null) {
+      const f = new BiquadFilterNode(ac, {Q: 4}); f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(220, t + .14);
+      note(t, [mtof(ROOTS[chord] + b)], {type: 'square', peak: .2, length: SIXTEENTH * .9, filter: f, to: pump});
+      note(t, [mtof(ROOTS[chord] + b - 12)], {type: 'sine', peak: .25, length: SIXTEENTH * .9, to: pump});
+    }
+    if (bar >= 4 && (step === 0 || step === 10)) note(t, CHORDS[chord].map(mtof), {peak: .035, attack: .015, length: SIXTEENTH * (step ? 6 : 10), detune: 9, to: chordFilter});
+    if (bar >= 8 && bar % 4 !== 3) {   // arp over the chord, up two octaves and back
+      const tones = CHORDS[chord], idx = [0, 1, 2, 3, 4, 3, 2, 1][step % 8], up = step >= 8 ? 12 : 0;
+      note(t, [mtof(tones[idx] + up)], {type: 'square', peak: .03, length: SIXTEENTH * .7, filter: new BiquadFilterNode(ac, {type: 'bandpass', frequency: 2200, Q: 1.5}), to: echo});
+      note(t, [mtof(tones[idx] + up)], {type: 'square', peak: .03, length: SIXTEENTH * .7, filter: new BiquadFilterNode(ac, {type: 'bandpass', frequency: 2200, Q: 1.5}), to: musicBus});
+    }
+  }
+  let playing = true, beat = 0, beatTime = ac.currentTime + .2;
+  setInterval(() => {
+    while (beatTime < ac.currentTime + .15) {
+      if (playing) playStep(beat++, beatTime + (beat % 2 ? 0 : SIXTEENTH * .08));   // a touch of swing on the offbeats
+      beatTime += SIXTEENTH;
+    }
+  }, 25);
+
   let boosting = false;
   const NOTES = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22].map(n => 440 * 2 ** (n / 12));
   return {
@@ -102,6 +171,7 @@ export function createSound() {
         voice(osc('triangle', f * 2, f * 2, .6, i * .07), {peak: .03, length: .6, wait: i * .07, out: {dry: .3, space: .8}});
       }
     },
+    music(on) { playing = on; musicBus.gain.setTargetAtTime(on ? MUSIC : 0, ac.currentTime, .05); },
     mute: on => master.gain.setTargetAtTime(on ? 0 : LEVEL, ac.currentTime, .02),
     pause: on => on ? ac.suspend() : ac.resume()
   };
