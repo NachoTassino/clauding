@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NULLSPEED // voxel run</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Azeret+Mono:wght@400;700;800&family=Dela+Gothic+One&display=swap">
+<link rel="stylesheet" href="font/nullspeed-dot.css"><link rel="stylesheet" href="style.css">
+<style>
+body{overflow:hidden;height:100dvh}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;pointer-events:none}
+h1{left:16px;bottom:14px;font-size:clamp(34px,7vw,92px);color:var(--acid)}
+#stats{right:12px;top:12px;text-align:right;font-size:clamp(22px,4vw,44px);color:var(--acid)}
+#stats small{display:block;font:700 12px/1.6 var(--mono);color:var(--bone);letter-spacing:.08em}
+#help{left:12px;top:44px;max-width:calc(100% - 140px)}
+.jp.hud{right:14px;bottom:14px;color:var(--pink);font-size:clamp(20px,3vw,40px);writing-mode:vertical-rl}
+#pause{position:fixed;left:12px;top:78px;border:0;cursor:pointer}
+@media(max-width:600px){.jp.hud{display:none}#pause{top:112px}}
+</style></head><body>
+<canvas id="view" role="img" aria-label="Voxel anti-gravity racer flying through gates among asteroids and a ringed planet"></canvas>
+<span class="tag tl hud">TEAM KAIROS // 07</span>
+<span class="tag hud" id="help">Loading voxels…</span>
+<button class="tag" id="pause" type="button">Pause [P]</button>
+<div class="hud pix" id="stats" aria-hidden="true"><span id="speed">000</span><small>KM/S</small><span id="gates">00</span><small>GATES</small></div>
+<h1 class="hud wide">Null<br>speed</h1>
+<div class="hud jp" aria-hidden="true">無重力</div>
+<script src="forma-v3/set.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+const help = document.getElementById('help');
+try {
+const [THREE, {GLTFLoader}, {EffectComposer}, {RenderPass}, {UnrealBloomPass}, {OutputPass}, V] = await Promise.all([
+  import('three'), import('three/addons/loaders/GLTFLoader.js'), import('three/addons/postprocessing/EffectComposer.js'),
+  import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/UnrealBloomPass.js'),
+  import('three/addons/postprocessing/OutputPass.js'), import('./voxel.js')]);
+
+const canvas = document.getElementById('view');
+const gl = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'high-performance'});
+gl.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 3000);
+scene.background = new THREE.Color('#07060d');
+
+// same coloured softboxes as the moodboard renders
+const env = NS.studio(THREE, NS.SET.craft, NS.SET.craft.dir, 512, 256);
+env.image.data = Uint16Array.from(env.image.data, THREE.DataUtils.toHalfFloat); env.type = THREE.HalfFloatType;
+scene.environment = env;
+const light = (color, k, ...at) => { const l = new THREE.DirectionalLight(color, k); l.position.set(...at); scene.add(l); };
+light(NS.PINK, 1.2, -1, .3, .2); light(NS.VIOLET, 2, 1, -.2, -.4); light('#ffffff', 1, .2, 1, .6);
+
+const composer = new EffectComposer(gl);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), .6, .4, 1));
+composer.addPass(new OutputPass());
+
+const solid = new THREE.MeshStandardMaterial({vertexColors: true, metalness: .45, roughness: .42});
+const shine = new THREE.MeshBasicMaterial({vertexColors: true});
+function voxelObject(g, palette, size) {
+  const group = new THREE.Group(), {lit, glow} = V.mesh(g, palette, size);
+  for (const [b, material] of [[lit, solid], [glow, shine]]) {
+    if (!b.index.length) continue;
+    const geo = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'color']) geo.setAttribute(k, new THREE.Float32BufferAttribute(b[k], 3));
+    geo.setIndex(b.index);
+    group.add(new THREE.Mesh(geo, material));
+  }
+  return group;
+}
+const colour = (hex, glow) => { const c = new THREE.Color(hex); if (glow) c.multiplyScalar(glow); return {color: [c.r, c.g, c.b], glow: !!glow}; };
+
+// ---- moodboard models, voxelized from their GLBs. `across` = voxels along the longest side ----
+const script = src => new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), {src, onload: ok, onerror: () => no(new Error('missing ' + src))})));
+async function model(name, across) {
+  await script(`models/${name}.js`);
+  const glb = await new GLTFLoader().parseAsync(Uint8Array.from(atob(M[name]), ch => ch.charCodeAt(0)).buffer, '');
+  glb.scene.rotation.x = NS.SET[name].turn || 0; glb.scene.updateMatrixWorld(true);
+  const palette = [null], ids = new Map(), tris = [], v = new THREE.Vector3();
+  glb.scene.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material, glows = m.emissive.getHex() !== 0, c = glows ? m.emissive.clone().multiplyScalar(2.2) : m.color;
+    const key = `${c.r},${c.g},${c.b}`;
+    if (!ids.has(key)) ids.set(key, palette.push({color: [c.r, c.g, c.b], glow: glows}) - 1);
+    const pos = o.geometry.attributes.position, index = o.geometry.index;
+    for (let i = 0; i < (index || pos).count; i += 3) {
+      const p = [];
+      for (let k = 0; k < 3; k++) p.push(...v.fromBufferAttribute(pos, index ? index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld).toArray());
+      tris.push({p, id: ids.get(key)});
+    }
+  });
+  const size = new THREE.Box3().setFromObject(glb.scene).getSize(v), voxel = Math.max(size.x, size.y, size.z) / across;
+  return {g: V.voxelize(tris, voxel, palette), palette, voxel};
+}
+
+const [craftM, turbineM, helmetM, synthM] = [await model('craft', 110), await model('turbine', 72), await model('helmet', 90), await model('synth', 80)];
+const place = (object, x, y, z) => { object.position.set(x, y, z); scene.add(object); return object; };
+
+const ship = place(voxelObject(craftM.g, craftM.palette, craftM.voxel), 0, 0, 0);
+
+// gates: the TC-34 intake with its fan carved out so you can fly through
+const {g: tg} = turbineM, hollow = V.grid(tg.nx, tg.ny, tg.nz);
+for (let z = 0; z < tg.nz; z++) for (let y = 0; y < tg.ny; y++) for (let x = 0; x < tg.nx; x++)
+  if (Math.hypot(x - tg.nx / 2, y - tg.ny / 2) > tg.nx * .36) hollow.set(x, y, z, tg.get(x, y, z));
+const ring = voxelObject(hollow, turbineM.palette, 18 / Math.max(tg.nx, tg.ny));
+const COURSE = 12, gates = Array.from({length: COURSE}, (_, i) => {
+  const at = i => { const a = i / COURSE * Math.PI * 2; return new THREE.Vector3(Math.sin(a) * 170, Math.sin(a * 3) * 22, Math.cos(a) * 170); };
+  const gate = place(ring.clone(), ...at(i).toArray());
+  gate.lookAt(at(i + 1));
+  return gate;
+});
+
+// landmarks
+const landmark = (m, width, x, y, z) => place(voxelObject(m.g, m.palette, width / Math.max(m.g.nx, m.g.ny, m.g.nz)), x, y, z);
+const helmet = landmark(helmetM, 70, 40, 5, 40);
+const fan = landmark(turbineM, 55, -90, 40, -60);
+const synth = landmark(synthM, 60, 30, -55, -110);
+synth.rotation.set(.4, -.5, .2);
+
+// asteroids: noisy spheres with a few glowing crystals
+const rock = [null, colour('#17151f'), colour('#2c2838'), colour('#4a4458'), colour('#c0fc04', 1.6), colour('#ea027e', 2)];
+const rocks = [0, 1, 2, 3, 4].map(seed => {
+  const n = 22, g = V.grid(n, n, n);
+  for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const r = Math.hypot(x - n / 2 + .5, y - n / 2 + .5, z - n / 2 + .5) / (n / 2);
+    const lump = V.noise(x * .22 + seed * 9, y * .22, z * .22);
+    if (r > .35 + lump * .65) continue;
+    const vein = V.noise(x * .55, y * .55 + seed * 5, z * .55);
+    g.set(x, y, z, vein > .82 ? 4 + seed % 2 : 1 + Math.min(2, Math.floor(vein * 3.5)));
+  }
+  return voxelObject(g, rock, .5);
+});
+let seed = 7;
+const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+const drifting = Array.from({length: 90}, (_, i) => {
+  const a = rand() * Math.PI * 2, r = 170 + (rand() < .5 ? -1 : 1) * (18 + rand() * 80);   // clear of the racing line
+  const o = place(rocks[i % rocks.length].clone(), Math.sin(a) * r, (rand() - .5) * 90, Math.cos(a) * r);
+  o.scale.setScalar(.4 + rand() * rand() * 2);
+  o.userData.spin = new THREE.Vector3(rand() - .5, rand() - .5, rand() - .5).multiplyScalar(.5);
+  return o;
+});
+
+// ringed planet
+const P = 72, planetG = V.grid(P, P, P), bands = [null, colour('#2a0a6e'), colour('#5200ff'), colour('#ea027e'), colour('#ff5500'), colour('#a9a6b8')];
+for (let z = 0; z < P; z++) for (let y = 0; y < P; y++) for (let x = 0; x < P; x++) {
+  if (Math.hypot(x - P / 2 + .5, y - P / 2 + .5, z - P / 2 + .5) > P / 2) continue;
+  planetG.set(x, y, z, 1 + Math.floor((y * .16 + V.noise(x * .08, y * .2, z * .08) * 3)) % 5);
+}
+const R = 130, discG = V.grid(R, 1, R);
+for (let z = 0; z < R; z++) for (let x = 0; x < R; x++) {
+  const d = Math.hypot(x - R / 2 + .5, z - R / 2 + .5);
+  if (d > 46 && d < R / 2 && Math.floor(d / 3) % 3) discG.set(x, 0, z, d < 54 ? 5 : 2);
+}
+const planet = place(voxelObject(planetG, bands, 4), -520, -90, -420);
+planet.add(voxelObject(discG, bands, 4));
+planet.rotation.set(.35, 0, -.3);
+
+const points = (positions, color, size) => {
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const p = new THREE.Points(geo, new THREE.PointsMaterial({color, size, sizeAttenuation: size < 1}));
+  p.frustumCulled = false; scene.add(p); return p;
+};
+const sky = Array.from({length: 2500}, () => new THREE.Vector3().randomDirection().multiplyScalar(1400).toArray()).flat();
+const stars = points(sky, '#e8e6de', 1.6);
+// exhaust: a short history of nozzle positions
+const NOZZLES = [[-.95, .02, -1.95], [0, .12, -1.9], [.95, .02, -1.95]], TRAIL = 4, STEPS = 8;
+const trail = points(new Array(NOZZLES.length * TRAIL * STEPS * 3).fill(0), new THREE.Color(NS.PINK).multiplyScalar(3), .12);
+let trailAt = 0;
+const nozzle = new THREE.Vector3(), last = [];
+function exhaust() {
+  const a = trail.geometry.attributes.position;
+  NOZZLES.forEach((n, i) => {
+    nozzle.set(...n).applyMatrix4(ship.matrixWorld);
+    last[i] ||= nozzle.clone();
+    // fill the gap since the last frame so the trail reads as a streak
+    for (let k = 1; k <= STEPS; k++) {
+      behind.lerpVectors(last[i], nozzle, k / STEPS); a.setXYZ(trailAt, behind.x, behind.y, behind.z); trailAt = (trailAt + 1) % a.count;
+    }
+    last[i].copy(nozzle);
+  });
+  a.needsUpdate = true;
+}
+
+// ---- flight: autopilot chases the next gate until you steer ----
+const keys = new Set();
+let yaw, pitch = 0, roll = 0, speed = 30, next = 1, passed = 0, manual = 0, paused = false, drag = null;
+ship.position.copy(gates[0].position);
+const toGate = new THREE.Vector3(), forward = new THREE.Vector3(), behind = new THREE.Vector3();
+toGate.subVectors(gates[1].position, ship.position); yaw = Math.atan2(toGate.x, toGate.z);
+const STEER = {KeyA: [1, 0], ArrowLeft: [1, 0], KeyD: [-1, 0], ArrowRight: [-1, 0], KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1]};
+const pauseButton = document.getElementById('pause');
+const togglePause = () => { paused = !paused; pauseButton.textContent = paused ? 'Resume [P]' : 'Pause [P]'; };
+pauseButton.onclick = togglePause;
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyP') togglePause();
+  if (STEER[e.code] || e.code.startsWith('Shift')) { keys.add(e.code); e.preventDefault(); }
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); drag = {x: e.clientX, y: e.clientY, dx: 0, dy: 0}; };
+canvas.onpointermove = e => { if (drag) { drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y; } };
+canvas.onpointerup = canvas.onpointercancel = () => drag = null;
+const clamp = THREE.MathUtils.clamp;
+
+function fly(dt) {
+  let turn = 0, climb = 0;
+  for (const k of keys) if (STEER[k]) { turn += STEER[k][0]; climb += STEER[k][1]; }
+  if (drag) { turn -= clamp(drag.dx / 120, -1, 1); climb -= clamp(drag.dy / 120, -1, 1); }
+  const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  if (turn || climb || boost) manual = 4;
+  manual -= dt;
+  const gate = gates[next];
+  toGate.subVectors(gate.position, ship.position);
+  if (manual <= 0) {
+    const off = Math.atan2(toGate.x, toGate.z) - yaw;
+    turn = clamp(Math.atan2(Math.sin(off), Math.cos(off)) * 3, -1, 1);
+    climb = clamp((Math.asin(toGate.y / toGate.length()) - pitch) * 4, -1, 1);
+  }
+  yaw += turn * 1.4 * dt;
+  pitch = clamp(pitch + climb * 1.1 * dt, -1.2, 1.2);
+  roll += (-turn * .6 - roll) * Math.min(1, dt * 5);
+  speed += ((boost ? 70 : 34) - speed) * Math.min(1, dt * 2);
+  ship.rotation.set(-pitch, yaw, roll, 'YXZ');
+  ship.getWorldDirection(forward);
+  ship.position.addScaledVector(forward, speed * dt);
+  // a gate counts when you cross its plane inside the ring; a miss just moves on once it is well behind
+  const local = gate.worldToLocal(behind.copy(ship.position));
+  if (local.z > 0 && local.length() < 30) {
+    if (Math.hypot(local.x, local.y) < 8) passed++;
+    next = (next + 1) % COURSE;
+  }
+  ship.updateMatrixWorld();
+  exhaust();
+}
+
+const offset = new THREE.Vector3();
+function follow(dt) {
+  // smooth the offset, not the position, so speed never stretches the chase distance
+  offset.lerp(behind.set(0, 1.5, -6).applyEuler(ship.rotation), 1 - Math.exp(-dt * 6));
+  camera.position.copy(ship.position).add(offset);
+  camera.lookAt(behind.copy(forward).multiplyScalar(8).add(ship.position));
+  stars.position.copy(camera.position);
+}
+
+new ResizeObserver(() => {
+  const w = canvas.clientWidth, h = canvas.clientHeight, k = Math.min(devicePixelRatio, 1.5);
+  gl.setPixelRatio(k); gl.setSize(w, h, false); composer.setPixelRatio(k); composer.setSize(w, h);
+  camera.aspect = w / h; camera.fov = w < h ? 80 : 60; camera.updateProjectionMatrix();
+}).observe(canvas);
+
+ship.getWorldDirection(forward);
+ship.rotation.set(0, yaw, 0, 'YXZ'); ship.updateMatrixWorld(); ship.getWorldDirection(forward);
+offset.set(0, 1.5, -6).applyEuler(ship.rotation);
+for (let i = 0; i < TRAIL; i++) exhaust();
+
+const clock = new THREE.Clock(), speedOut = document.getElementById('speed'), gatesOut = document.getElementById('gates');
+help.textContent = 'WASD / arrows / drag to steer · Shift boost · hands off for autopilot';
+gl.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .05);
+  if (!paused) {
+    fly(dt);
+    for (const o of drifting) { o.rotation.x += o.userData.spin.x * dt; o.rotation.y += o.userData.spin.y * dt; }
+    for (const g of gates) g.rotateZ(dt * .25);
+    fan.rotation.z += dt * .4; helmet.rotation.y += dt * .08; planet.rotateY(dt * .01);
+  }
+  follow(dt);
+  speedOut.textContent = String(paused ? 0 : Math.round(speed * 10)).padStart(3, '0');
+  gatesOut.textContent = String(passed).padStart(2, '0');
+  composer.render();
+});
+} catch (e) {
+  help.textContent = 'Could not start: ' + e.message + ' (needs WebGL and a connection to cdn.jsdelivr.net, served over http)';
+  console.error(e);
+}
+</script></body></html>

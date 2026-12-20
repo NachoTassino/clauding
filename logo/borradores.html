@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Borradores de íconos · HUD</title>
+<link rel="stylesheet" href="../moodboard/font/nullspeed-wide.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@400;700&display=swap">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; padding: 48px; background: #ececec; color: #0a0a0a; font: 400 13px/1.5 "Azeret Mono", monospace; }
+h1 { margin: 0 0 8px; font: 900 40px/1 "Nullspeed Wide", sans-serif; letter-spacing: 0.03em; text-transform: uppercase; word-spacing: 0.2em; }
+h1 + p { margin: 0 0 40px; max-width: 64ch; }
+.hoja { display: grid; grid-template-columns: 160px repeat(3, 1fr); column-gap: 32px; }
+.cab { padding: 0 0 16px; font: 700 12px/1 "Azeret Mono", monospace; letter-spacing: 0.08em; text-transform: uppercase; }
+.cab b { display: block; margin-bottom: 12px; font: 900 22px/1 "Nullspeed Wide", sans-serif; letter-spacing: 0.04em; }
+.barra { display: flex; gap: 8px; padding: 0 0 24px; }
+.fila { padding: 24px 0; border-top: 1px solid #0a0a0a; }
+.nombre { font: 700 12px/1.2 "Azeret Mono", monospace; letter-spacing: 0.08em; text-transform: uppercase; }
+.celda { display: flex; gap: 16px; align-items: flex-end; }
+.chicos { display: flex; gap: 8px; align-items: flex-end; }
+svg { display: block; }
+</style></head><body>
+<h1>Íconos · HUD</h1>
+<p>Tres juegos en el estilo B. Grilla de 48, trazo de 6, separaciones de 4 y solo ángulos de 45°. Cada ícono se ve a 96, a 48 en venta y alquiler, y a 32. Arriba de cada columna, el juego completo como queda en la barra.</p>
+<div class="hoja" id="hoja"></div>
+<script>
+const LIMA = "#c0fc04", NARANJA = "#ff5500";
+const MIRA = "M2 2h14v5H7v9H2zM32 2h14v14h-5V7h-9zM2 32h5v9h9v5H2zM41 32h5v14H32v-5h9z";
+
+const JUEGOS = [
+  { nombre: "1 · Clásico", nota: "Formas conocidas, ordenadas", iconos: {
+    // las cuatro operaciones, cada una en su celda de 20
+    calc: "M9 2h6v7h7v6h-7v7H9v-7H2V9h7zM26 9h20v6H26zM2 30l4-4 6 6 6-6 4 4-6 6 6 6-4 4-6-6-6 6-4-4 6-6zM26 28h20v6H26zM26 38h20v6H26z",
+    // de frente: cartel de línea, parabrisas, faros, ruedas sueltas
+    bus: "M10 2h28l4 4v34H6V6zM11 6h26v5H11zM10 15h28v12H10zM10 31h6v4h-6zM32 31h6v4h-6zM8 42h8v4H8zM32 42h8v4h-8z",
+    // podio con un galón en el primer puesto
+    rank: "M24 1l5 5-5 5-5-5zM18 14h12v32H18zM20 26l4-4 4 4v4l-4-4-4 4zM2 24h12v22H2zM34 32h12v14H34z",
+    // la mira y el alfiler de siempre
+    guard: MIRA + "M24 42L14.34 24.27A11 11 0 1 1 33.66 24.27ZM24 14.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9z",
+    // una i calada en un círculo
+    info: "M24 2a22 22 0 110 44 22 22 0 010-44zM21 10h6v6h-6zM21 20h6v18h-6z",
+  }},
+  { nombre: "2 · Placa", nota: "Cuerpos llenos con esquina cortada y calados", iconos: {
+    // calculadora con visor y teclas caladas; el igual alto
+    calc: "M6 2h30l6 6v38H6zM11 7h26v7H11zM11 19h6v6h-6zM21 19h6v6h-6zM31 19h6v6h-6zM11 28h6v6h-6zM21 28h6v6h-6zM11 37h6v6h-6zM21 37h6v6h-6zM31 28h6v15h-6z",
+    // de costado hacia la derecha: trompa en ángulo, ventanillas y franja calada
+    bus: "M2 10h36l8 8v18H2zM6 14h8v8H6zM18 14h8v8h-8zM30 14h8l4 4v4H30zM2 26h30v3H2zM12 38a4 4 0 100 8 4 4 0 000-8zM36 38a4 4 0 100 8 4 4 0 000-8z",
+    // tres filas ordenadas, cada barra con su marca y el final en ángulo
+    rank: "M2 4h8v8H2zM14 4h32v4l-4 4H14zM2 20h8v8H2zM14 20h24v4l-4 4H14zM2 36h8v8H2zM14 36h16v4l-4 4H14z",
+    // alfiler facetado con un rombo calado
+    guard: MIRA + "M18 8h12l6 6v8L24 42 12 22v-8zM24 13l5 5-5 5-5-5z",
+    // una i calada en la placa de esquina cortada
+    info: "M2 2h36l8 8v36H2zM20 8h8v7h-8zM16 20h12v15h4v5H16v-5h4V25h-4z",
+  }},
+  { nombre: "3 · Señal", nota: "Piezas sueltas y medidas, como instrumentos", iconos: {
+    // un m²: el cuadro de la superficie con sus cotas
+    calc: "M2 12h34v34H2zM8 18h22v22H8zM14 24h10v10H14zM2 5l4-4v3h26V1l4 4-4 4V6H6v3zM43 12l4 4h-3v26h3l-4 4-4-4h3V16h-3z",
+    // de frente, con el cartel suelto y el parabrisas partido
+    bus: "M14 2h20v5H14zM10 10h28l6 6v24H4V16zM9 17h13v10H9zM26 17h13v10H26zM8 31h8l-2 4H8zM40 31h-8l2 4h6zM8 42h8v4H8zM32 42h8v4h-8z",
+    // una medalla con su cinta
+    rank: "M8 2h8l8 12h-8zM40 2h-8l-8 12h8zM18 18h12l8 8v12l-8 8H18l-8-8V26zM24 25l7 7-7 7-7-7z",
+    // el alfiler que cae sobre el suelo, alineado con la mira
+    guard: MIRA + "M24 37L15.2 20.76A10 10 0 1 1 32.8 20.76ZM24 12a4 4 0 100 8 4 4 0 000-8zM19 41h10v5H19z",
+    // la i sola, con remate
+    info: "M18 2h12v10H18zM12 16h18v22h6v8H12v-8h6V24h-6z",
+  }},
+];
+const NOMBRES = { calc: "Calculadora", bus: "Transporte", rank: "Ranking", guard: "Guardados", info: "Fuentes" };
+const icono = (d, color, t) => `<svg width="${t}" height="${t}" viewBox="0 0 48 48"><path d="M0 0h48v48H0z" fill="#0a0a0a"/><path fill="${color}" fill-rule="evenodd" transform="translate(8 8) scale(.6667)" d="${d}"/></svg>`;
+
+let html = "<div></div>" + JUEGOS.map((j) => `<div class="cab"><b>${j.nombre}</b>${j.nota}</div>`).join("");
+html += "<div></div>" + JUEGOS.map((j) => `<div class="barra">${Object.values(j.iconos).map((d) => icono(d, LIMA, 48)).join("")}</div>`).join("");
+for (const k of Object.keys(NOMBRES)) {
+  html += `<div class="fila nombre">${NOMBRES[k]}</div>` + JUEGOS.map((j) =>
+    `<div class="fila celda">${icono(j.iconos[k], LIMA, 96)}<div class="chicos">${icono(j.iconos[k], LIMA, 48)}${icono(j.iconos[k], NARANJA, 48)}${icono(j.iconos[k], LIMA, 32)}</div></div>`).join("");
+}
+document.getElementById("hoja").innerHTML = html;
+</script>
+</body></html>
