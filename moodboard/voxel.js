@@ -29,15 +29,15 @@ const FACES = [   // [normal, corners]; triangles 0-1-2, 2-1-3 face outward
   [[0, -1, 0], [[1, 0, 1], [0, 0, 1], [1, 0, 0], [0, 0, 0]]], [[0, 1, 0], [[0, 1, 1], [1, 1, 1], [0, 1, 0], [1, 1, 0]]],
   [[0, 0, -1], [[1, 0, 0], [0, 0, 0], [1, 1, 0], [0, 1, 0]]], [[0, 0, 1], [[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]]]];
 
-// palette[id] = {color: [r,g,b] (linear), glow}. Returns separate buffers for lit and glowing voxels, centred on the grid.
+// palette[id] = {color: [r,g,b] (linear), glow, metal}. Returns separate buffers for painted, glowing and metal voxels, centred on the grid.
 export function mesh(g, palette, size = 1, from = [0, 0, 0], to = [g.nx, g.ny, g.nz]) {
   const out = () => ({position: [], normal: [], color: [], index: []});
-  const lit = out(), glow = out(), half = [g.nx / 2, g.ny / 2, g.nz / 2];
+  const lit = out(), glow = out(), metal = out(), half = [g.nx / 2, g.ny / 2, g.nz / 2];
   const end = [g.nx, g.ny, g.nz].map((n, k) => Math.min(n, to[k]));
   for (let z = from[2]; z < end[2]; z++) for (let y = from[1]; y < end[1]; y++) for (let x = from[0]; x < end[0]; x++) {
     const id = g.get(x, y, z);
     if (!id) continue;
-    const {color, glow: shines} = palette[id], b = shines ? glow : lit, at = [x, y, z];
+    const {color, glow: shines, metal: bare} = palette[id], b = shines ? glow : bare ? metal : lit, at = [x, y, z];
     for (const [n, corners] of FACES) {
       if (g.get(x + n[0], y + n[1], z + n[2])) continue;
       const first = b.position.length / 3, ao = [];
@@ -57,7 +57,7 @@ export function mesh(g, palette, size = 1, from = [0, 0, 0], to = [g.nx, g.ny, g
       b.index.push(...tri.map(i => first + i));
     }
   }
-  return {lit, glow};
+  return {lit, glow, metal};
 }
 
 // Empties a ball (centre and radius in voxel units) and returns what was there.

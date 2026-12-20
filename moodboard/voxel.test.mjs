@@ -33,4 +33,9 @@ assert.equal(halves, whole, 'chunks add up to the whole mesh, with no inner wall
 assert.equal(carve(slab, 2.5, 2.5, 2.5, 1).length, 6);
 assert.equal(slab.get(2, 2, 2), 0);
 assert.equal(carve(slab, 2.5, 2.5, 2.5, 1).length, 0);
+const shiny = grid(2, 1, 1);
+shiny.set(0, 0, 0, 1); shiny.set(1, 0, 0, 3);
+const split = mesh(shiny, [...palette, {color: [1, 1, 1], metal: true}]);
+assert.equal(faces(split.lit) + faces(split.metal), 10, 'metal voxels get their own buffer');
+assert.equal(faces(split.metal), 5);
 console.log('voxel ok');

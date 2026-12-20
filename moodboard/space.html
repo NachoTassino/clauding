@@ -6,17 +6,64 @@
 body{overflow:hidden;height:100dvh}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .hud{position:fixed;pointer-events:none}
-h1{left:16px;bottom:14px;font-size:clamp(34px,7vw,92px);color:var(--acid)}
-#stats{right:12px;top:12px;text-align:right;font-size:clamp(22px,4vw,44px);color:var(--acid)}
-#stats small{display:block;font:700 12px/1.6 var(--mono);color:var(--bone);letter-spacing:.08em}
-#help{left:12px;top:44px;max-width:calc(100% - 140px)}
-.jp.hud{right:14px;bottom:14px;color:var(--pink);font-size:clamp(20px,3vw,40px);writing-mode:vertical-rl}
-.buttons{position:fixed;left:12px;top:78px;display:flex;gap:6px}
+/* ---- nav HUD: acid lines over the scene, pink for what wants attention ---- */
+#hud{position:fixed;inset:0;pointer-events:none;color:var(--acid);font:700 11px/1.35 var(--mono);text-transform:uppercase;letter-spacing:.06em;text-shadow:0 0 6px #c0fc0466}
+#hud>*{position:absolute}
+#hud svg{overflow:visible}
+#hud small{font-size:9px;opacity:.7;letter-spacing:.1em}
+#radar{left:14px;top:14px;width:150px;height:150px}
+.panel{border:1px solid #c0fc0466;background:#0a0a0c55;padding:6px 9px}
+.panel .jp{font-size:16px;text-shadow:none}
+.comms{left:14px;top:176px;width:150px}
+.comms p{margin-top:3px;border-top:1px solid #c0fc0433;padding-top:3px}.comms i{font-style:normal;color:var(--bone)}
+.blink{animation:blink 1.2s steps(1) infinite}@keyframes blink{50%{opacity:.25}}
+.compass{left:50%;top:14px;width:min(420px,60vw);height:44px;transform:translateX(-50%);overflow:hidden;border-bottom:1px solid #c0fc0499}
+.compass .strip{position:absolute;left:50%;top:4px;height:22px;will-change:transform}
+.compass .strip i{position:absolute;width:40px;margin-left:-20px;text-align:center;font-style:normal;border-left:1px solid transparent}
+.compass .strip i::after{content:"";position:absolute;left:50%;top:16px;width:1px;height:8px;background:currentColor}
+.compass b{position:absolute;left:50%;bottom:-2px;transform:translateX(-50%);color:var(--pink);font-size:12px}
+.compass .info{position:absolute;left:0;right:0;bottom:2px;display:flex;justify-content:space-between;font-size:10px}
+.scan{right:14px;top:14px;width:170px;text-align:right}
+.scan svg{width:100%;height:112px;margin-top:4px}
+.scan .bars{display:grid;gap:3px;margin-top:4px}
+.scan .bars i{height:4px;background:currentColor;transform-origin:100% 50%;animation:bar 2.4s ease-in-out infinite alternate}
+@keyframes bar{from{transform:scaleX(.2)}}
+.tape{top:50%;left:calc(50% - min(34vw,400px));width:64px;height:300px;transform:translateY(-50%);overflow:hidden;border-right:2px solid currentColor}
+.tape.r{left:auto;right:calc(50% - min(34vw,400px));border-right:0;border-left:2px solid currentColor;text-align:right}
+.tape .ticks{position:absolute;top:50%;right:0;left:0;will-change:transform}
+.tape .ticks i{position:absolute;right:8px;font-style:normal;transform:translateY(-50%)}
+.tape .ticks i::after{content:"";position:absolute;right:-8px;top:50%;width:6px;height:1px;background:currentColor}
+.tape.r .ticks i{right:auto;left:8px}.tape.r .ticks i::after{right:auto;left:-8px}
+.tape .read{position:absolute;top:50%;left:0;right:0;transform:translateY(-50%);background:var(--ink);border:1px solid currentColor;padding:3px 6px;font:16px var(--pix);text-align:center}
+.tape .read small{display:block;font:700 8px var(--mono)}
+#ladder{left:50%;top:50%;width:min(360px,70vw);height:min(360px,70vw);transform:translate(-50%,-50%);stroke:currentColor;fill:none;stroke-width:1.2;opacity:.75}
+#ladder text{fill:currentColor;stroke:none;font:700 10px var(--mono)}
+#ladder .hz{stroke-width:2}
+.arms{bottom:16px;width:230px}
+.arms.l{left:14px}.arms.r{right:150px}
+.arms p{display:flex;justify-content:space-between;gap:8px;border:1px solid #c0fc0444;padding:3px 6px;margin-bottom:3px}
+.arms p b{font:15px var(--pix);color:var(--bone)}
+.arms p.sel{background:#c0fc04;color:var(--ink);text-shadow:none}.arms p.sel b{color:var(--ink)}
+#target{left:0;top:0;width:54px;height:54px;margin:-27px;border:2px solid var(--pink);color:var(--pink);text-shadow:none;clip-path:polygon(0 0,30% 0,30% 8%,70% 8%,70% 0,100% 0,100% 30%,92% 30%,92% 70%,100% 70%,100% 100%,70% 100%,70% 92%,30% 92%,30% 100%,0 100%,0 70%,8% 70%,8% 30%,0 30%)}
+#target span{position:absolute;left:100%;top:100%;padding:2px 4px;background:var(--pink);color:var(--ink);white-space:nowrap}
+#target.edge{border-radius:50%}
+#crosshair{left:0;top:0;width:38px;height:38px;margin:-19px;border-radius:50%;background:repeating-conic-gradient(currentColor 0 60deg,transparent 60deg 90deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px))}
+#pip{left:0;top:0;width:4px;height:4px;margin:-2px;background:currentColor}
+#reticle{left:50%;top:50%;width:12px;height:12px;margin:-6px;border:1px dashed var(--pink);border-radius:50%;opacity:0;transition:opacity .2s}
+#reticle.on{opacity:.9}
+.dock{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+#help{position:fixed;left:50%;top:66px;transform:translateX(-50%);font-size:10px;opacity:.75;white-space:nowrap}
+.buttons{display:flex;gap:6px}
 .buttons button{position:static;border:0;cursor:pointer;padding:9px 10px}
-#fire{position:fixed;right:52px;bottom:14px;width:76px;height:76px;border:0;border-radius:50%;background:var(--pink);color:var(--ink);font:800 13px var(--mono);cursor:pointer;touch-action:none;user-select:none}
-#reticle{left:50%;top:50%;width:26px;height:26px;margin:-13px;border:2px solid var(--acid);border-radius:50%;opacity:0;transition:opacity .2s}
-#reticle.on{opacity:.8}
-#reticle::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:var(--acid)}
+/* fire: the board's Japanese face inside a spinning acid bezel */
+#fire{position:fixed;right:30px;bottom:30px;width:100px;height:100px;border:0;border-radius:50%;padding:0;cursor:pointer;touch-action:none;user-select:none;color:var(--ink);
+  background:radial-gradient(circle at 50% 30%,#ff7ab8,var(--pink) 42%,#6d003c 78%);box-shadow:0 0 0 3px var(--ink),0 0 0 5px var(--acid),0 0 26px #ea027e99;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .08s,box-shadow .08s}
+#fire::before{content:"";position:absolute;inset:-15px;border-radius:50%;background:repeating-conic-gradient(var(--acid) 0 4deg,transparent 4deg 12deg);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));animation:spin 8s linear infinite}
+#fire::after{content:"";position:absolute;inset:9px;border-radius:50%;border:1px dashed #0a0a0c80;background:radial-gradient(circle at 50% 85%,#ffb34d66,transparent 55%);animation:flick .18s steps(2) infinite alternate}
+#fire .jp{position:relative;z-index:1;font-size:30px;line-height:1}
+#fire small{position:relative;z-index:1;font:800 10px var(--mono);letter-spacing:.3em;margin:3px 0 0 .3em}
+#fire.on,#fire:active{transform:scale(.92);box-shadow:0 0 0 3px var(--ink),0 0 0 5px var(--acid),0 0 44px #c0fc04cc}
+@keyframes spin{to{transform:rotate(1turn)}}@keyframes flick{to{opacity:.4}}
 /* loader: only transform and opacity move, so it stays smooth while the main thread voxelizes */
 #loader{position:fixed;inset:0;z-index:2;overflow:hidden;background:radial-gradient(70% 60% at 80% 10%,#5200ff40,transparent 70%),radial-gradient(60% 60% at 0 100%,#ea027e30,transparent 70%),var(--ink);transition:transform .8s cubic-bezier(.7,0,.2,1)}
 #loader.gone{transform:translateY(-100%)}
@@ -46,17 +93,36 @@ h1{left:16px;bottom:14px;font-size:clamp(34px,7vw,92px);color:var(--acid)}
 #start{align-self:flex-start;border:0;padding:16px 30px;background:var(--acid);color:var(--ink);font:800 16px var(--mono);text-transform:uppercase;letter-spacing:.08em;cursor:pointer;animation:pulse 1.2s ease-in-out infinite alternate}
 @keyframes pulse{to{transform:scale(1.06)}}
 @media(prefers-reduced-motion:reduce){.warp,.gl::before,.gl::after{display:none}*{animation:none!important}}
-@media(max-width:600px){.jp.hud{display:none}.buttons{top:112px}#fire{right:14px}}
+@media(max-width:760px){.comms,.scan,.arms,#help{display:none}#radar{width:96px;height:96px}.tape{left:8px;height:200px;width:54px}.tape.r{right:8px}.compass{top:118px}#fire{right:22px;bottom:84px;width:82px;height:82px}#fire .jp{font-size:24px}}
 </style></head><body>
 <canvas id="view" role="img" aria-label="Voxel anti-gravity racer flying through gates among asteroids and a ringed planet"></canvas>
-<span class="tag tl hud">TEAM KAIROS // 07</span>
-<span class="tag hud" id="help">Mouse steer · click fire · W/S pitch · A/D turn · Q/E roll · Shift boost</span>
-<div class="buttons"><button class="tag" id="pause" type="button">Pause [P]</button><button class="tag" id="mute" type="button" aria-pressed="false">Mute [M]</button></div>
-<button id="fire" type="button">FIRE</button>
-<div class="hud pix" id="stats" aria-hidden="true"><span id="speed">000</span><small>KM/S</small><span id="gates">00</span><small>GATES</small></div>
-<h1 class="hud wide">Null<br>speed</h1>
-<div class="hud jp" aria-hidden="true">無重力</div>
-<div class="hud" id="reticle" aria-hidden="true"></div>
+<div id="hud" aria-hidden="true">
+  <canvas id="radar" width="200" height="200"></canvas>
+  <div class="panel comms"><b class="jp">通信</b> <small>CONNECT</small>
+    <p>ID <i>OPEN</i></p><p>ID <i>H.Q</i></p><p>ID <i>KRS-07</i></p><p class="blink">◆ LINK <i data-j="10,99">42</i>ms</p></div>
+  <div class="compass"><div class="strip" id="heading"></div><b>▼</b>
+    <div class="info"><span>HDG <span id="hdg">000</span></span><span>GATES <span id="gates">00</span></span></div></div>
+  <div class="panel scan"><b class="jp">状況解析</b> <small>AUTO</small>
+    <svg viewBox="-60 -60 120 120" fill="none" stroke="currentColor" stroke-width="1.2">
+      <path d="M0-52 L14-8 L14 30 L6 40 L-6 40 L-14 30 L-14-8 Z M-14 0 H-30 M14 0 H30"/>
+      <rect x="-40" y="-14" width="12" height="52" rx="5"/><rect x="28" y="-14" width="12" height="52" rx="5"/>
+      <path d="M-34 24 L-52 44 L-40 44 M34 24 L52 44 L40 44" stroke="#ea027e"/>
+      <circle r="5" cy="-20" class="blink"/><path d="M-60 52 H60 M-60-56 H-20" stroke-dasharray="3 3"/>
+    </svg>
+    <div class="bars"><i style="animation-delay:-.3s"></i><i style="animation-delay:-1.1s;width:70%;margin-left:auto"></i><i style="animation-delay:-1.9s;width:85%;margin-left:auto"></i><i style="animation-delay:-.7s;width:55%;margin-left:auto"></i></div>
+    <p>CORE <i data-j="780,860">812</i>K · REPULSE <i data-j="88,99">92</i>%</p></div>
+  <div class="tape"><div class="ticks" id="speedTicks"></div><span class="read"><span id="speed">000</span><small>KM/S</small></span></div>
+  <div class="tape r"><div class="ticks" id="altTicks"></div><span class="read"><span id="alt">000</span><small>ALT ΔY</small></span></div>
+  <svg id="ladder" viewBox="-180 -180 360 360"><defs><clipPath id="lens"><circle r="150"/></clipPath></defs><g clip-path="url(#lens)"><g id="pitch"></g></g><path d="M-12 0 H-4 M4 0 H12 M0 4 V10" stroke-width="2"/></svg>
+  <div class="arms l"><p><small>120mm</small> 滑空砲 <b>0006</b></p><p class="sel"><small>36mm</small> 突撃機関砲 <b id="ammo">1595</b></p><p><small>65式</small> P.B.KNIFE <b>0002</b></p><b class="jp" style="font-size:14px">選択兵装</b> <small>ARMED SELECTION</small></div>
+  <div class="arms r"><p><small>推進</small> THRUST <b data-j="70,99">88</b></p><p><small>SIG</small> ◇ LOCK <b data-j="1000,9999">4471</b></p><p><small>92式</small> 多目的誘導弾 <b>0012</b></p><b class="jp" style="font-size:14px">パイロン連動</b> <small>PYLON SYNC</small></div>
+  <div id="target"><span id="tdist">0000</span></div>
+  <div id="crosshair"></div><div id="pip"></div>
+  <div id="reticle"></div>
+</div>
+<span class="tag" id="help">Mouse steer · click fire · W/S pitch · A/D turn · Q/E roll · Shift boost</span>
+<div class="dock">  <div class="buttons"><button class="tag" id="pause" type="button">Pause [P]</button><button class="tag" id="mute" type="button" aria-pressed="false">Mute [M]</button></div></div>
+<button id="fire" type="button" aria-label="Fire"><span class="jp" aria-hidden="true">発射</span><small aria-hidden="true">FIRE</small></button>
 <div id="loader">
   <div class="warp" id="warp" aria-hidden="true"></div>
   <span class="tag tl">TEAM KAIROS // 07</span><span class="tag tr" aria-hidden="true">RUN/07</span>
@@ -108,15 +174,17 @@ composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), .6, .4, 1));
 composer.addPass(new OutputPass());
 
-const solid = new THREE.MeshStandardMaterial({vertexColors: true, metalness: .45, roughness: .42});
+// paint stays satin; bare metal gets a tight, bright reflection of the coloured softboxes
+const solid = new THREE.MeshStandardMaterial({vertexColors: true, metalness: .15, roughness: .6});
+const steel = new THREE.MeshStandardMaterial({vertexColors: true, metalness: 1, roughness: .16, envMapIntensity: 1.4});
 const shine = new THREE.MeshBasicMaterial({vertexColors: true});
 const CHUNK = 32;
 const chunksOf = g => [g.nx, g.ny, g.nz].map(n => Math.ceil(n / CHUNK));
 function buildChunk(group, g, palette, size, at) {
   for (const m of group.children) if (m.geometry.userData.owned) m.geometry.dispose();
   group.clear();
-  const {lit, glow} = V.mesh(g, palette, size, at.map(c => c * CHUNK), at.map(c => (c + 1) * CHUNK));
-  for (const [b, material] of [[lit, solid], [glow, shine]]) {
+  const {lit, glow, metal} = V.mesh(g, palette, size, at.map(c => c * CHUNK), at.map(c => (c + 1) * CHUNK));
+  for (const [b, material] of [[lit, solid], [glow, shine], [metal, steel]]) {
     if (!b.index.length) continue;
     const geo = new THREE.BufferGeometry();
     for (const k of ['position', 'normal', 'color']) geo.setAttribute(k, new THREE.Float32BufferAttribute(b[k], 3));
@@ -144,9 +212,9 @@ async function model(name, across) {
   const palette = [null], ids = new Map(), tris = [], v = new THREE.Vector3();
   glb.scene.traverse(o => {
     if (!o.isMesh) return;
-    const m = o.material, glows = m.emissive.getHex() !== 0, c = glows ? m.emissive.clone().multiplyScalar(2.2) : m.color;
-    const key = `${c.r},${c.g},${c.b}`;
-    if (!ids.has(key)) ids.set(key, palette.push({color: [c.r, c.g, c.b], glow: glows}) - 1);
+    const m = o.material, glows = m.emissive.getHex() !== 0, c = glows ? m.emissive.clone().multiplyScalar(2.2) : m.color, metal = !glows && m.metalness >= .8;
+    const key = `${c.r},${c.g},${c.b},${metal}`;
+    if (!ids.has(key)) ids.set(key, palette.push({color: [c.r, c.g, c.b], glow: glows, metal}) - 1);
     const pos = o.geometry.attributes.position, index = o.geometry.index;
     for (let i = 0; i < (index || pos).count; i += 3) {
       const p = [];
@@ -162,13 +230,13 @@ async function model(name, across) {
 }
 
 await progress('Voxelizing KAIROS');
-const craftM = await model('craft', 230);
+const craftM = await model('craft', 400);
 await progress('Voxelizing TC-34 intake');
-const turbineM = await model('turbine', 140);
+const turbineM = await model('turbine', 220);
 await progress('Voxelizing pressure helmet');
-const helmetM = await model('helmet', 170);
+const helmetM = await model('helmet', 260);
 await progress('Voxelizing NS-4');
-const synthM = await model('synth', 160);
+const synthM = await model('synth', 240);
 await progress('Laying out the course');
 // everything you can hit
 const bodies = [];
@@ -209,17 +277,17 @@ synth.rotation.set(.4, -.5, .2);
 const rock = [null, colour('#17151f'), colour('#2c2838'), colour('#4a4458'), colour('#c0fc04', 1.6), colour('#ea027e', 2)];
 await progress('Cracking asteroids');
 const rocks = [0, 1, 2, 3, 4].map(seed => {
-  const n = 40, g = V.grid(n, n, n);
+  const n = 56, g = V.grid(n, n, n);
   for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const r = Math.hypot(x - n / 2 + .5, y - n / 2 + .5, z - n / 2 + .5) / (n / 2);
-    const lump = V.noise(x * .12 + seed * 9, y * .12, z * .12) * .8 + V.noise(x * .35, y * .35 + seed, z * .35) * .2;
+    const lump = V.noise(x * .086 + seed * 9, y * .086, z * .086) * .8 + V.noise(x * .25, y * .25 + seed, z * .25) * .2;
     if (r > .35 + lump * .65) continue;
-    const vein = V.noise(x * .3, y * .3 + seed * 5, z * .3);
+    const vein = V.noise(x * .21, y * .21 + seed * 5, z * .21);
     g.set(x, y, z, vein > .82 ? 4 + seed % 2 : 1 + Math.min(2, Math.floor(vein * 3.5)));
   }
-  return {g, object: voxelObject(g, rock, .275)};
+  return {g, object: voxelObject(g, rock, .196)};
 });
-const asteroid = (i, x, y, z) => body(place(rocks[i % 5].object.clone(), x, y, z), rocks[i % 5].g, rock, .275);
+const asteroid = (i, x, y, z) => body(place(rocks[i % 5].object.clone(), x, y, z), rocks[i % 5].g, rock, .196);
 let seed = 7;
 const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const drifting = Array.from({length: 90}, (_, i) => {
@@ -437,7 +505,7 @@ function impact({b, v}, point) {
     const copy = V.grid(b.g.nx, b.g.ny, b.g.nz);
     copy.data.set(b.g.data); b.g = copy; b.owned = true;
   }
-  const removed = V.carve(b.g, ...v, clamp(2 / (b.size * b.object.scale.x), 1.8, 12));
+  const removed = V.carve(b.g, ...v, clamp(2 / (b.size * b.object.scale.x), 1.8, 16));
   if (!removed.length) return;
   // rebuild only the chunks the crater (and its one-voxel rim) touches
   const n = chunksOf(b.g), lo = [Infinity, Infinity, Infinity], hi = [0, 0, 0];
@@ -457,13 +525,17 @@ function impact({b, v}, point) {
 
 const boltGeo = new THREE.BoxGeometry(.1, .1, 1.6), boltMat = new THREE.MeshBasicMaterial({color: new THREE.Color('#c0fc04').multiplyScalar(2.5)});
 const bolts = Array.from({length: 24}, () => { const m = new THREE.Mesh(boltGeo, boltMat); m.visible = false; scene.add(m); return {m, v: new THREE.Vector3(), life: 0}; });
-let cooldown = 0, side = 1;
+const AIM = 70;   // the crosshair marks this point straight ahead; both guns converge on it
+const aim = new THREE.Vector3();
+let cooldown = 0, side = 1, ammo = 1595;
 function fire() {
   const bolt = bolts.find(b => b.life <= 0);
   if (!bolt || cooldown > 0 || paused) return;
   cooldown = .15; side = -side;
   bolt.m.position.set(side * .95, 0, 1.2).applyMatrix4(craft.matrixWorld);
-  ship.getWorldDirection(bolt.v).multiplyScalar(170 + speed);
+  aim.copy(forward).multiplyScalar(AIM).add(ship.position);
+  bolt.v.subVectors(aim, bolt.m.position).setLength(170 + speed);
+  ammo = ammo > 0 ? ammo - 1 : 1595;
   bolt.m.lookAt(probeAt.copy(bolt.m.position).add(bolt.v));
   bolt.life = 1.1; bolt.m.visible = true;
   sound?.shot(side * .35);
@@ -572,6 +644,7 @@ function fly(dt) {
   }
   ship.updateMatrixWorld();
   if (shooting) fire();
+  fireButton.classList.toggle('on', shooting);
   lights(dt, boost);
   if (Math.random() < .5) {   // voxel sparks off the burners
     const f = flames[Math.floor(Math.random() * 3)];
@@ -603,6 +676,86 @@ offset.set(0, 1.5, -6).applyQuaternion(ship.quaternion);
 lights(0, false);
 
 const clock = new THREE.Clock(), speedOut = document.getElementById('speed'), gatesOut = document.getElementById('gates');
+
+// ---- nav HUD ----
+const PX = 5;   // ladder units per degree
+$('pitch').innerHTML = '<line x1="-170" x2="-28" class="hz"/><line x1="28" x2="170" class="hz"/>' + Array.from({length: 16}, (_, i) => {
+  const d = (i < 8 ? i - 8 : i - 7) * 10, y = -d * PX, tick = d > 0 ? 6 : -6, dash = d < 0 ? ' stroke-dasharray="6 5"' : '';
+  return `<path d="M-90 ${y + tick} V${y} H-34 M34 ${y} H90 V${y + tick}"${dash}/><text x="-96" y="${y + 4}" text-anchor="end">${Math.abs(d)}</text><text x="96" y="${y + 4}">${Math.abs(d)}</text>`;
+}).join('');
+// a scrolling scale: rebuild the labels only when the value crosses a step, slide the rest
+function scale(el, value, step, px, horizontal, label = v => v) {
+  const base = Math.floor(value / step), frac = value / step - base;
+  if (el.dataset.base != base) {
+    el.dataset.base = base;
+    el.innerHTML = Array.from({length: 15}, (_, i) => `<i style="${horizontal ? 'left' : 'top'}:${i * px}px">${label((horizontal ? base - 7 + i : base + 7 - i) * step)}</i>`).join('');
+  }
+  el.style.transform = horizontal ? `translateX(${-(7 + frac) * px}px)` : `translateY(${-(7 - frac) * px}px)`;
+}
+const POINTS = {0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW'};
+const compass = v => { v = (v % 360 + 360) % 360; return POINTS[v] || String(v).padStart(3, '0'); };
+const radar = $('radar').getContext('2d'), jitters = [...document.querySelectorAll('[data-j]')];
+const cf = new THREE.Vector3(), cr = new THREE.Vector3(), cu = new THREE.Vector3(), proj = new THREE.Vector3(), rel = new THREE.Vector3();
+let hudTime = 0, shownAmmo = -1;
+function onScreen(el, point, edge) {
+  proj.copy(point).project(camera);
+  const behindCam = proj.z > 1;
+  if (behindCam) proj.multiplyScalar(-1);
+  if (edge && (behindCam || Math.abs(proj.x) > .92 || Math.abs(proj.y) > .88)) {   // off screen: pin to the border, pointing the way
+    const k = Math.max(Math.abs(proj.x) / .92, Math.abs(proj.y) / .88);
+    proj.x /= k; proj.y /= k;
+  }
+  el.style.transform = `translate(${(proj.x + 1) / 2 * innerWidth}px,${(1 - proj.y) / 2 * innerHeight}px)`;
+  return !behindCam && Math.abs(proj.x) <= .92 && Math.abs(proj.y) <= .88;
+}
+function hud(dt) {
+  hudTime += dt;
+  camera.getWorldDirection(cf);
+  cr.set(1, 0, 0).applyQuaternion(camera.quaternion); cu.set(0, 1, 0).applyQuaternion(camera.quaternion);
+  const deg = THREE.MathUtils.radToDeg, pitch = deg(Math.asin(clamp(cf.y, -1, 1))), roll = deg(Math.atan2(cr.y, cu.y));
+  $('pitch').setAttribute('transform', `rotate(${roll.toFixed(2)}) translate(0 ${(pitch * PX).toFixed(1)})`);
+  const heading = (deg(Math.atan2(-cf.x, cf.z)) + 360) % 360;
+  scale($('heading'), heading, 15, 40, true, compass);
+  $('hdg').textContent = String(Math.round(heading) % 360).padStart(3, '0');
+  const kms = paused ? 0 : speed * 10, alt = ship.position.y * 10;
+  scale($('speedTicks'), kms, 50, 30); scale($('altTicks'), alt, 50, 30);
+  speedOut.textContent = String(Math.round(kms)).padStart(3, '0');
+  $('alt').textContent = (alt < 0 ? '-' : '+') + String(Math.abs(Math.round(alt))).padStart(3, '0');
+  if (ammo !== shownAmmo) $('ammo').textContent = String(shownAmmo = ammo).padStart(4, '0');
+  aim.copy(forward).multiplyScalar(AIM).add(ship.position);
+  onScreen($('crosshair'), aim); onScreen($('pip'), aim);
+  const gate = gates[next];
+  $('target').classList.toggle('edge', !onScreen($('target'), gate.position, true));
+  $('tdist').textContent = String(Math.round(gate.position.distanceTo(ship.position) * 10)).padStart(4, '0') + ' GATE ' + String(next + 1).padStart(2, '0');
+  if (hudTime % .25 < dt) for (const el of jitters) { const [lo, hi] = el.dataset.j.split(',').map(Number); el.textContent = Math.round(lo + Math.random() * (hi - lo)); }
+  drawRadar();
+}
+function drawRadar() {
+  const r = radar, c = 100, range = 260;
+  r.clearRect(0, 0, 200, 200);
+  r.strokeStyle = 'rgba(192,252,4,.35)'; r.lineWidth = 1;
+  for (const k of [32, 64, 96]) { r.beginPath(); r.arc(c, c, k, 0, Math.PI * 2); r.stroke(); }
+  r.beginPath(); r.moveTo(c, 4); r.lineTo(c, 196); r.moveTo(4, c); r.lineTo(196, c); r.stroke();
+  const sweep = hudTime * 2.2 % (Math.PI * 2);
+  if (r.createConicGradient) {
+    const g = r.createConicGradient(sweep - Math.PI / 2, c, c);
+    g.addColorStop(0, 'rgba(192,252,4,.35)'); g.addColorStop(.12, 'rgba(192,252,4,0)'); g.addColorStop(1, 'rgba(192,252,4,0)');
+    r.fillStyle = g; r.beginPath(); r.arc(c, c, 96, 0, Math.PI * 2); r.fill();
+  }
+  inverse.copy(ship.quaternion).invert();
+  for (const b of bodies) {
+    if (b.g === discG || b.g === planetG) continue;
+    rel.setFromMatrixPosition(b.object.matrixWorld).sub(ship.position);
+    if (rel.lengthSq() > range * range) continue;
+    rel.applyQuaternion(inverse);
+    const x = c - rel.x / range * 96, y = c - rel.z / range * 96;   // +x is the ship's left
+    if (b.indestructible) {
+      const now = b.object === gates[next];
+      r.fillStyle = now ? '#ea027e' : '#c0fc04'; r.fillRect(x - (now ? 4 : 2.5), y - (now ? 4 : 2.5), now ? 8 : 5, now ? 8 : 5);
+    } else { r.fillStyle = 'rgba(232,230,222,.55)'; r.fillRect(x - 1.5, y - 1.5, 3, 3); }
+  }
+  r.fillStyle = '#c0fc04'; r.beginPath(); r.moveTo(c, c - 7); r.lineTo(c + 5, c + 5); r.lineTo(c - 5, c + 5); r.fill();
+}
 await progress('Warming up the shaders');
 scene.updateMatrixWorld(true);
 follow(0); composer.render();
@@ -616,7 +769,7 @@ function frame() {
     fan.rotation.z += dt * .4; helmet.rotation.y += dt * .08; planet.rotateY(dt * .01);
   }
   follow(dt);
-  speedOut.textContent = String(paused ? 0 : Math.round(speed * 10)).padStart(3, '0');
+  hud(dt);
   gatesOut.textContent = String(passed).padStart(2, '0');
   composer.render();
 }
