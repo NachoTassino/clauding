@@ -202,6 +202,7 @@ public partial class Game
             Prompt(new Rect(92, 140, 460, 112), near);
         if (state == State.Inventory) Inventory(W);
         if (state == State.Paused) PauseMenu(W);
+        if (state == State.Debug) DebugPanel(W);
         if (state == State.Dead || state == State.Won) EndScreen(W, H);
         if (tip != "")
         {
@@ -326,6 +327,54 @@ public partial class Game
         if (GUI.Button(new Rect(p.x + 40, p.y + 130, 300, 40), "QUIT", button)) Application.Quit();
         Label(new Rect(p.x + 40, p.y + 196, 320, 100), "A D  move          W / SPACE  jump, jet\nS  crouch             mouse  aim and fire\nRMB  throw flask   F  kick\nE  use                 TAB  inventory", text, Bone);
     }
+
+    // ---------- debug panel (F1): jump to any layer and map kind, or to the safe deck, without playing there ----------
+    State beforeDebug;
+    int debugLayer, debugKind = -1;
+
+    void DebugPanel(float W)
+    {
+        var p = new Rect(W / 2 - 300, 110, 600, 470);
+        Box(p, A(Ink, .95f)); Box(new Rect(p.x, p.y - 44, p.width, 44), Pink);
+        Label(new Rect(p.x + 18, p.y - 44, 400, 44), "DEBUG", Sized(head, TextAnchor.MiddleLeft, 24), Ink);
+        Label(new Rect(p.x + 330, p.y - 44, 250, 44), "F1 / ESC to close", Sized(text, TextAnchor.MiddleRight, 13), Ink);
+        Label(new Rect(p.x + 20, p.y + 12, 560, 20), "Now: " + (inDeck ? "safe deck after layer " + (depth + 1) : "layer " + (depth + 1) + " " + LayerNames[depth] + " - " + KindNames[(int)mapKind]), text, Bone);
+
+        Label(new Rect(p.x + 20, p.y + 44, 200, 20), "LAYER", Sized(head, TextAnchor.MiddleLeft, 14), Acid);
+        for (int i = 0; i < 4; i++)
+        {
+            var r = new Rect(p.x + 20 + i * 142, p.y + 68, 134, 34);
+            if (GUI.Button(r, (i + 1) + "  " + LayerNames[i], button)) debugLayer = i;
+            if (i == debugLayer) Frame(r, Acid, 3);
+        }
+
+        Label(new Rect(p.x + 20, p.y + 118, 560, 20), "MAP KIND   (* = can come up on this layer in a normal run)", Sized(head, TextAnchor.MiddleLeft, 14), Acid);
+        for (int i = -1; i < KindNames.Length; i++)
+        {
+            int n = i + 1;
+            var r = new Rect(p.x + 20 + n % 4 * 142, p.y + 142 + n / 4 * 40, 134, 34);
+            bool usual = i < 0 || System.Array.IndexOf(Pools[debugLayer], (MapKind)i) >= 0;
+            if (GUI.Button(r, i < 0 ? "Random" : KindNames[i] + (usual ? " *" : ""), button)) debugKind = i;
+            if (i == debugKind) Frame(r, Acid, 3);
+        }
+
+        if (GUI.Button(new Rect(p.x + 20, p.y + 280, 276, 44), "BUILD LEVEL", button)) DebugJump(debugLayer, debugKind, false);
+        if (GUI.Button(new Rect(p.x + 304, p.y + 280, 276, 44), "SAFE DECK AFTER LAYER", button)) DebugJump(debugLayer, debugKind, true);
+        Label(new Rect(p.x + 20, p.y + 340, 560, 110), "BUILD LEVEL makes a fresh level (a new seed every press) for the layer and kind picked above.\n"
+            + "SAFE DECK goes to the rest stop after the picked layer; its lift leads to the next one.\n"
+            + "Either way you arrive alive and at full health; your gear is kept.", text, A(Bone, .8f));
+    }
+
+    // kind -1 is a random kind from the layer's list
+    public void DebugJump(int layer, int kind, bool deck)
+    {
+        depth = layer;
+        player.dead = false; player.hp = player.maxHp; deathCause = "";
+        if (deck) LoadDeck();
+        else { forceKind = kind; LoadLevel(); forceKind = -1; }
+        state = State.Playing;
+    }
+    public bool InDeck => inDeck;
 
     void EndScreen(float W, float H)
     {

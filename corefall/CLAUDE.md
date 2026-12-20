@@ -17,7 +17,7 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 | `Maps.cs` | The ten map kinds (`MapKind`): palette `MapLook`, grid layout and random walk `MakeLayout`, set pieces `Structures` (flag `required` to make one appear in every level) with `BuildStructure/StructureFallback`, path check `Reachable`, halls `HallSize`, joins `Tunnel`, per-kind room contents `Furnish`, hollow cave `Cavity/Island`, `BuildCrate`. `LoadLevel` in `Level.cs` calls them; the layer decides palette, creatures and loot, the kind the bones. `Game.forceKind` builds one on purpose |
 | `Magic.cs` | `Spell`, `Spells` table (every spell and its numbers), `Fx` flags, `Emitter` (wand: draw order, mana, delay, `Cast`, `Random`) |
 | `Actors.cs` | `Controls`, `Actor` (movement and collision), `Player` (movement constants), `EnemyType` (all creature stats), `Enemy` |
-| `Hud.cs` | `OnGUI` interface, inventory, `Under` (name under the cursor), material names `MatName` |
+| `Hud.cs` | `OnGUI` interface, inventory, `Under` (name under the cursor), material names `MatName`, debug panel `DebugPanel/DebugJump` (F1, toggled in `Game.ReadInput`) |
 | `Models.cs` | Procedural 3D models: runner `BuildAstronaut`, creatures `Build*`, `BuildPickup`, scenery `BuildCraft/Beacon/Cable`, particles `Spark` |
 | `Forge.cs` | Mesh toolkit the models use (box, loft, lathe, tube, skinned parts) |
 | `Rig.cs` | Skeleton animation `Rig`, `Limb`, `Spring`, and `Corpse` |

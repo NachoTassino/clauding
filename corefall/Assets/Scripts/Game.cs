@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum State { Playing, Inventory, Paused, Dead, Won }
+public enum State { Playing, Inventory, Paused, Dead, Won, Debug }
 
 public partial class Game : MonoBehaviour
 {
@@ -133,6 +133,11 @@ public partial class Game : MonoBehaviour
 
     void ReadInput()
     {
+        if (Input.GetKeyDown(KeyCode.F1) || state == State.Debug && Input.GetKeyDown(KeyCode.Escape))       // the debug panel, from anywhere
+        {
+            if (state == State.Debug) state = beforeDebug; else { beforeDebug = state; state = State.Debug; debugLayer = depth; }
+            DropHeld(); return;
+        }
         if (Input.GetKeyDown(KeyCode.Escape)) { state = state == State.Playing ? State.Paused : state == State.Paused || state == State.Inventory ? State.Playing : state; DropHeld(); }
         if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.I)) { state = state == State.Playing ? State.Inventory : state == State.Inventory ? State.Playing : state; DropHeld(); }
         if (Input.GetKeyDown(KeyCode.R) && (state == State.Dead || state == State.Won)) NewRun();

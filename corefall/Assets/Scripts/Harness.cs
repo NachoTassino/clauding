@@ -320,6 +320,14 @@ public class Harness : MonoBehaviour
         Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of map, four seeds each, and a random kind on every layer: a walkable way from the landing to the exit and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
             + "; two maps of one kind overlap " + Mathf.RoundToInt(meanAlike * 100) + "% beyond chance on average (most " + Mathf.RoundToInt(alike[alike.Count - 1] * 100) + "%); " + game.rebuilds + " levels rebuilt for want of a way down");
 
+        // the debug panel's jump: straight to layer 4 as a foundry, then to the deck after layer 2, alive each time
+        p.dead = true; game.state = State.Dead;
+        game.DebugJump(3, (int)MapKind.Foundry, false);
+        bool toLevel = game.depth == 3 && game.mapKind == MapKind.Foundry && !game.InDeck && game.state == State.Playing && !p.dead && game.forceKind == -1;
+        game.DebugJump(1, -1, true);
+        bool toDeck = game.depth == 1 && game.InDeck && game.state == State.Playing;
+        Add("debug-jump", toLevel && toDeck, "debug panel jump: layer 4 foundry " + (toLevel ? "ok" : "wrong") + ", deck after layer 2 " + (toDeck ? "ok" : "wrong"));
+
         File.WriteAllText(path, JsonUtility.ToJson(report, true));
     }
 }
