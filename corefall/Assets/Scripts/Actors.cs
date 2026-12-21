@@ -17,15 +17,49 @@ public class Actor
     public bool onGround, blocked, inLiquid, headUnder, flies, dead;
     public GameObject model;
     public Rig rig;
-    public Vector3 Mid => pos + Vector3.up * height * .5f;
-    public Vector3 Head => pos + Vector3.up * (height - .2f);
+    // the body's own frame: up is away from the planetoid's core (world up in a flat level). vel is kept in this frame
+    // (x along the ground, y up), so walking, jumping and gravity read the same anywhere on the planetoid
+    public Vector3 up = Vector3.up, right = Vector3.right;
+    public Vector3 Mid => pos + up * height * .5f;
+    public Vector3 Head => pos + up * (height - .2f);
+    public Vector3 Local(Vector3 w) => new Vector3(Vector3.Dot(w, right), Vector3.Dot(w, up), 0);
+    public Vector3 ToWorld(Vector3 l) => right * l.x + up * l.y;
+    public void Push(Vector3 world) => vel += Local(world);
+    public void Orient(World w)
+    {
+        var u = -w.Down((Vector2)Mid / World.S);
+        var before = up;
+        up = new Vector3(u.x, u.y, 0); right = new Vector3(u.y, -u.x, 0);
+        if (Vector3.Dot(before, up) < .9999f && Collides(w, pos)) up = before;      // turning would wedge it in rock: keep the old frame this step
+        right = new Vector3(up.y, -up.x, 0);
+    }
 
     public bool Collides(World w, Vector3 p)
     {
-        int x0 = World.C(p.x - half), x1 = World.C(p.x + half), y0 = World.C(p.y + .01f), y1 = World.C(p.y + height), z0 = w.D == 1 ? 0 : World.C(p.z - half), z1 = w.D == 1 ? 0 : World.C(p.z + half);
-        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++)
-            if (w.Blocks(x, y, z)) return true;
+        if (up == Vector3.up || w.D != 1)
+        {
+            int x0 = World.C(p.x - half), x1 = World.C(p.x + half), y0 = World.C(p.y + .01f), y1 = World.C(p.y + height), z0 = w.D == 1 ? 0 : World.C(p.z - half), z1 = w.D == 1 ? 0 : World.C(p.z + half);
+            for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++)
+                if (w.Blocks(x, y, z)) return true;
+            return false;
+        }
+        // a turned box: sampled closer than a cell, so no cell slips between the samples
+        float step = World.S * .7f;
+        int nu = Mathf.CeilToInt(half * 2 / step), nv = Mathf.CeilToInt((height - .01f) / step);
+        for (int i = 0; i <= nu; i++)
+            for (int j = 0; j <= nv; j++)
+            {
+                var q = p + right * (-half + half * 2 * i / nu) + up * (.01f + (height - .01f) * j / nv);
+                if (w.Blocks(World.C(q.x), World.C(q.y), 0)) return true;
+            }
         return false;
+    }
+
+    // as close to `hit` as the body goes from `free` without touching (halving the gap a few times)
+    Vector3 Touch(World w, Vector3 free, Vector3 hit)
+    {
+        for (int k = 0; k < 7; k++) { var m = (free + hit) * .5f; if (Collides(w, m)) hit = m; else free = m; }
+        return free;
     }
 
     public void Move(World w, float dt)
@@ -33,29 +67,31 @@ public class Actor
         blocked = false;
         bool wasGround = onGround; onGround = false;
         // buried (sand, cooled lava): push up and out
-        if (Collides(w, pos)) { pos.y += dt * 3; vel = Vector3.zero; return; }
+        if (Collides(w, pos)) { pos += up * dt * 3; vel = Vector3.zero; return; }
         Vector3 d = vel * dt;
         int n = Mathf.Max(1, Mathf.CeilToInt(d.magnitude / .2f));
         d /= n;
         for (int i = 0; i < n; i++)
         {
-            for (int a = 0; a < 3; a += 2)
+            if (d.x != 0)
             {
-                if (d[a] == 0) continue;
-                var p = pos; p[a] += d[a];
-                if (!Collides(w, p)) { pos = p; continue; }
-                bool climbed = false;                               // walk up ledges as high as half a metre
-                for (float h = World.S + .01f; h <= .53f && !climbed && (wasGround || inLiquid); h += World.S)
-                    if (!Collides(w, p + Vector3.up * h) && !Collides(w, pos + Vector3.up * h)) { pos = p + Vector3.up * h; climbed = true; }
-                if (!climbed) { blocked = true; vel[a] = 0; d[a] = 0; }
-            }
-            if (d.y != 0)
-            {
-                var p = pos; p.y += d.y;
+                var p = pos + right * d.x;
                 if (!Collides(w, p)) pos = p;
                 else
                 {
-                    if (d.y < 0) { onGround = true; pos.y = Mathf.Floor(pos.y / World.S) * World.S + .001f; if (Collides(w, pos)) pos.y += World.S; }
+                    bool climbed = false;                               // walk up ledges as high as half a metre
+                    for (float h = World.S + .01f; h <= .53f && !climbed && (wasGround || inLiquid); h += World.S)
+                        if (!Collides(w, p + up * h) && !Collides(w, pos + up * h)) { pos = p + up * h; climbed = true; }
+                    if (!climbed) { blocked = true; vel.x = 0; d.x = 0; }
+                }
+            }
+            if (d.y != 0)
+            {
+                var p = pos + up * d.y;
+                if (!Collides(w, p)) pos = p;
+                else
+                {
+                    if (d.y < 0) { onGround = true; pos = Touch(w, pos, p); }
                     vel.y = 0; d.y = 0;
                 }
             }
@@ -63,8 +99,8 @@ public class Actor
         // stay planted when walking down small steps
         if (!onGround && wasGround && vel.y <= 0 && !flies && !inLiquid)
             for (float h = World.S; h <= .53f; h += World.S)
-                if (Collides(w, pos + Vector3.down * h)) { pos.y = Mathf.Floor((pos.y - h) / World.S) * World.S + World.S + .001f; if (Collides(w, pos)) pos.y += World.S; onGround = true; break; }
-        if (!onGround && vel.y <= 0 && Collides(w, pos + Vector3.down * .05f)) onGround = true;
+                if (Collides(w, pos - up * h)) { pos = Touch(w, pos - up * (h - World.S), pos - up * h); onGround = true; break; }
+        if (!onGround && vel.y <= 0 && Collides(w, pos - up * .05f)) onGround = true;
     }
 }
 

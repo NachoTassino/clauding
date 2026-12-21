@@ -55,6 +55,9 @@ public class Pixels : MonoBehaviour
     {
         if (c != host) return;
         float s = Cell, halfH = host.orthographicSize, halfW = halfH * host.aspect;
+        // a turned view (the planetoid's camera rolls) is covered by its box on the world's axes: the picture stays on the cell grid
+        float roll = host.transform.eulerAngles.z * Mathf.Deg2Rad, cs = Mathf.Abs(Mathf.Cos(roll)), sn = Mathf.Abs(Mathf.Sin(roll));
+        (halfW, halfH) = (halfW * cs + halfH * sn, halfW * sn + halfH * cs);
         var at = host.transform.position;
         int w = Mathf.CeilToInt(halfW * 2 / s) + 2, h = Mathf.CeilToInt(halfH * 2 / s) + 2;
         float x0 = Mathf.Floor((at.x - halfW) / s) * s, y0 = Mathf.Floor((at.y - halfH) / s) * s;
@@ -67,7 +70,7 @@ public class Pixels : MonoBehaviour
                 p.rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGBHalf) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
                 p.eye.targetTexture = p.rt; p.composite.mainTexture = p.rt;
             }
-            p.eye.transform.SetPositionAndRotation(centre, host.transform.rotation);
+            p.eye.transform.SetPositionAndRotation(centre, Quaternion.identity);
             p.eye.orthographicSize = h * s * .5f; p.eye.nearClipPlane = host.nearClipPlane; p.eye.farClipPlane = host.farClipPlane;
             p.eye.Render();
             p.screen.position = new Vector3(centre.x, centre.y, p.z);

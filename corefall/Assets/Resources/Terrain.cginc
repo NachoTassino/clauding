@@ -3,9 +3,18 @@
 
 sampler2D _Cells, _Shape, _Flow, _Noise, _Spread, _LightTex;
 float4 _Data, _SpreadRect, _View, _Centre, _Tint, _Lines, _Ambient;
-float4 _MatCol[48], _Lamp[16], _LampCol[16], _Actor[12], _DecorCol[32];     // _DecorCol: rgb, w = glow
+float4 _MatCol[64], _Lamp[16], _LampCol[16], _Actor[12], _DecorCol[32];     // _DecorCol: rgb, w = glow
 int _Lamps, _Actors;
 float _CellSize, _Depth, _Now, _Surface, _Deck;
+float4 _Core;            // xy: a planetoid's core (cells); z: 1 on a planetoid, 0 in a flat level. _Surface is then a radius
+
+// height above the open surface: up the y axis in a flat level, out from the core on a planetoid
+float Rise(float2 p) { return _Core.z > .5 ? length(p - _Core.xy) - _Surface : p.y - _Surface; }
+// distance along the horizon: x in a flat level, arc length round the core on a planetoid
+float Along(float2 p) { return _Core.z > .5 ? atan2(p.y - _Core.y, p.x - _Core.x) * _Surface : p.x; }
+float2 Upward(float2 p) { return _Core.z > .5 ? normalize(p - _Core.xy + 1e-4) : float2(0, 1); }
+// the grid step nearest to up
+float2 UpCell(float2 p) { float2 u = Upward(p); return abs(u.x) > abs(u.y) ? float2(sign(u.x), 0) : float2(0, sign(u.y)); }
 
 #define FRONT 1.012        // the front face sits a touch towards the viewer...
 #define BACK  .925         // ...and the sides run this far back, towards the middle of the screen

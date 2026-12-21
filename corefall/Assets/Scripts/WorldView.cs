@@ -29,7 +29,7 @@ public partial class World
         lightMat = new Material(Resources.Load<Shader>("TerrainLight"));
         if (!noiseTex) noiseTex = MakeNoise();
         Shader.SetGlobalTexture("_Noise", noiseTex);
-        var cols = new Vector4[48];
+        var cols = new Vector4[64];                    // the size of _MatCol in Terrain.cginc
         for (int i = 0; i < Info.Length; i++) cols[i] = new Vector4(Info[i].color.r, Info[i].color.g, Info[i].color.b, Info[i].color.a);
         Shader.SetGlobalVectorArray("_MatCol", cols);
 
@@ -274,6 +274,7 @@ public partial class World
         Shader.SetGlobalVector("_Centre", centre / S);
         Shader.SetGlobalFloat("_CellSize", S); Shader.SetGlobalFloat("_Depth", z); Shader.SetGlobalFloat("_Now", time);
         Shader.SetGlobalFloat("_Surface", st.surface); Shader.SetGlobalFloat("_Deck", st.deck ? 1 : 0);
+        Shader.SetGlobalVector("_Core", new Vector4(core.x, core.y, radial ? 1 : 0, 0));
         // sent as vectors: the terrain does its sums in the colours as authored
         Shader.SetGlobalVector("_Tint", (Vector4)st.tint); Shader.SetGlobalVector("_Lines", (Vector4)st.accent); Shader.SetGlobalVector("_Ambient", (Vector4)st.ambient);
         Shader.SetGlobalVectorArray("_Lamp", lampPos); Shader.SetGlobalVectorArray("_LampCol", lampCol); Shader.SetGlobalInt("_Lamps", count);

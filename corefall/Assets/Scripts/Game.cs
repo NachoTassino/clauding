@@ -58,6 +58,7 @@ public partial class Game : MonoBehaviour
         Sound.Init(); Icons.Prepare();
         for (int i = 0; i < voices.Length; i++) voices[i] = gameObject.AddComponent<AudioSource>();
         Rig.Solid = p => world != null && world.Solid(p);
+        Rig.Down = p => world == null ? Vector3.down : (Vector3)world.Down((Vector2)p / World.S);
         music = gameObject.AddComponent<AudioSource>(); music.loop = true; music.volume = .6f;
         jet = gameObject.AddComponent<AudioSource>(); jet.loop = true; jet.clip = Sound.Jet; jet.volume = 0;
         if (!quiet) jet.Play();
@@ -197,18 +198,23 @@ public partial class Game : MonoBehaviour
     }
 
     // ---------- player ----------
-    Vector3 Forward => Vector3.right * facing;
-    Vector3 Chest => player.pos + Vector3.up * (player.rig.crouch > .5f ? .9f : 1.2f);
+    Vector3 Forward => player.right * facing;
+    Vector3 Chest => player.pos + player.up * (player.rig.crouch > .5f ? .9f : 1.2f);
+    Vector3 UpAt(Vector3 p) => -(Vector3)world.Down((Vector2)p / World.S);
+    // a model stood upright on the planetoid: turned about the view axis so its up is the body's up
+    static Quaternion Upright(Vector3 up) => Quaternion.Euler(0, 0, Mathf.Atan2(-up.x, up.y) * Mathf.Rad2Deg);
     public Vector3 AimDir => ((Vector2)(aimAt - Chest)).sqrMagnitude > .01f ? (Vector3)((Vector2)(aimAt - Chest)).normalized : Forward;
 
     void UpdatePlayer(float dt)
     {
         var p = player;
         foreach (var e in p.emitters) e?.Tick(dt);
+        p.Orient(world);
         Environment(p, dt);
         if (state == State.Dead) return;
 
-        if (Mathf.Abs(aimAt.x - p.pos.x) > .15f) facing = aimAt.x > p.pos.x ? 1 : -1;
+        float across = Vector3.Dot(aimAt - p.pos, p.right);
+        if (Mathf.Abs(across) > .15f) facing = across > 0 ? 1 : -1;
         var wish = new Vector3(Mathf.Clamp(input.move.x, -1, 1), 0, 0);
         float speed = Player.RunSpeed * (input.crouch && p.onGround ? .45f : 1) * (p.inLiquid ? .7f : 1) * (p.chilled > 0 ? .5f : 1);
         float accel = p.onGround ? Player.AccelGround : Player.AccelAir;
@@ -226,16 +232,17 @@ public partial class Game : MonoBehaviour
             p.vel.y = Mathf.MoveTowards(p.vel.y, Player.FlyUp, (Player.Gravity + 40) * dt);
             p.flight = Mathf.Max(0, p.flight - dt);
             jet.volume = quiet ? 0 : Mathf.MoveTowards(jet.volume, .55f, dt * 9);
-            if (Random.value < .7f) Spark(p.pos + Vector3.up * .9f - Forward * .35f, new Color(1f, .6f, .2f), new Vector3(0, -5, 0) + Random.insideUnitSphere, .25f, .09f);
+            if (Random.value < .7f) Spark(p.pos + p.up * .9f - Forward * .35f, new Color(1f, .6f, .2f), -p.up * 5 + Random.insideUnitSphere, .25f, .09f);
         }
         if (input.crouch && !p.onGround) p.vel.y -= 20 * dt;
         p.vel.y = Mathf.Max(p.vel.y, -Player.MaxFall);
         p.Move(world, dt);
-        p.pos = new Vector3(Mathf.Clamp(p.pos.x, .8f, world.W * World.S - .8f), Mathf.Min(p.pos.y, world.H * World.S), Plane);
+        if (world.radial) Ceiling(p);
+        else p.pos = new Vector3(Mathf.Clamp(p.pos.x, .8f, world.W * World.S - .8f), Mathf.Min(p.pos.y, world.H * World.S), Plane);
         p.airTime = p.onGround ? 0 : p.airTime + dt;
         if (p.onGround) p.flight = Mathf.Min(p.flightMax, p.flight + Player.RechargeGround * dt);
         else if (!input.jump && p.airTime > Player.RechargeAirDelay) p.flight = Mathf.Min(p.flightMax, p.flight + Player.RechargeAir * dt);
-        if (p.pos.y < -5) Hurt(p, 9999, "lost to the void");
+        if (!world.radial && p.pos.y < -5) Hurt(p, 9999, "lost to the void");
 
         // item switching
         int held_ = p.selected;
@@ -274,7 +281,7 @@ public partial class Game : MonoBehaviour
     {
         if (f == null) return;
         // holding a flask in liquid scoops it up
-        int x = World.C(player.pos.x), y = World.C(player.pos.y + .3f);
+        var scoop = player.pos + player.up * .3f; int x = World.C(scoop.x), y = World.C(scoop.y);
         var m = world.Get(x, y, 0);
         if (World.Info[(int)m].kind == Kind.Liquid && f.amount < 100 && (f.amount <= 0 || f.mat == m) && !input.fire)
         {
@@ -289,7 +296,7 @@ public partial class Game : MonoBehaviour
             var go = Shard(Paint(World.Info[(int)f.mat].color, .5f, .2f, .9f));
             go.layer = Pixels.Layer;
             go.transform.localScale = Vector3.one * .34f;
-            shots.Add(new Projectile { splash = new Flask { mat = f.mat, amount = f.amount }, pos = Muzzle, vel = AimDir * 14 + Vector3.up * 3, life = 4, owner = player, go = go });
+            shots.Add(new Projectile { splash = new Flask { mat = f.mat, amount = f.amount }, pos = Muzzle, vel = AimDir * 14 + player.up * 3, life = 4, owner = player, go = go });
             player.flasks[player.selected - 4] = null;
             player.selected = 0;
             player.rig.Toss();
@@ -298,7 +305,7 @@ public partial class Game : MonoBehaviour
         else if (input.fire && f.amount > 0)
         {
             f.amount = Mathf.Max(0, f.amount - dt * 40);
-            var vel = AimDir * 9 + Vector3.up * 1.5f + Random.insideUnitSphere * 1.2f;
+            var vel = AimDir * 9 + player.up * 1.5f + Random.insideUnitSphere * 1.2f;
             var go = Shard(Glow(World.Info[(int)f.mat].color));
             go.transform.localScale = Vector3.one * .16f;
             shots.Add(new Projectile { drop = f.mat, pos = Muzzle, vel = vel, life = 3, owner = player, go = go });
@@ -311,7 +318,7 @@ public partial class Game : MonoBehaviour
         player.rig.Kick();
         var p = player.Mid + Forward * .9f;
         foreach (var e in enemies.ToArray())
-            if (Vector3.Distance(e.Mid, p) < .9f + e.type.size) { e.vel += Forward * 9 + Vector3.up * 4; Hurt(e, 3, "kicked"); }
+            if (Vector3.Distance(e.Mid, p) < .9f + e.type.size) { e.Push(Forward * 9 + player.up * 4); Hurt(e, 3, "kicked"); }
         world.Carve(p, .45f, 1);
         vfx.Play("kick", p, Forward, Color.white);
     }
@@ -326,10 +333,10 @@ public partial class Game : MonoBehaviour
         int liquid = 0;
         for (float h = .15f; h < a.height; h += .45f)
         {
-            var q = a.pos + Vector3.up * h;
+            var q = a.pos + a.up * h;
             for (int i = 0; i < 5; i++)
             {
-                var m = world.At(q + new Vector3(i == 1 ? a.half : i == 2 ? -a.half : 0, 0, i == 3 ? a.half : i == 4 ? -a.half : 0));
+                var m = world.At(q + a.right * (i == 1 ? a.half : i == 2 ? -a.half : 0) + new Vector3(0, 0, i == 3 ? a.half : i == 4 ? -a.half : 0));
                 if (World.Info[(int)m].kind == Kind.Liquid) liquid++;
                 if (m == Mat.Fire) fire = true; else if (m == Mat.Lava) lava = true; else if (m == Mat.Acid) acid = true;
                 else if (m == Mat.Water) water = true; else if (m == Mat.Oil || m == Mat.Hydrazine) oil = true; else if (m == Mat.Blood) blood = true; else if (m == Mat.Sludge) sludge = true;
@@ -357,7 +364,7 @@ public partial class Game : MonoBehaviour
         if (a.burning > 0)
         {
             a.burning -= dt; dmg += 3 * dt; cause = "burned";
-            if (Random.value < 8 * dt) { Spark(a.Mid + Random.insideUnitSphere * .5f, new Color(1f, .5f, .1f), Vector3.up * 2, .4f, .12f); if (a.oiled > 0) world.Put(a.pos, Mat.Fire); }
+            if (Random.value < 8 * dt) { Spark(a.Mid + Random.insideUnitSphere * .5f, new Color(1f, .5f, .1f), a.up * 2, .4f, .12f); if (a.oiled > 0) world.Put(a.pos, Mat.Fire); }
         }
         if (enemy == null)
         {
@@ -377,7 +384,7 @@ public partial class Game : MonoBehaviour
         {
             Number(a.Head, amount, a == player);
             if (a.rig) a.rig.Flinch();
-            for (int i = 0; i < 4; i++) Spark(a.Mid, new Color(.7f, .05f, .05f), Random.insideUnitSphere * 3 + Vector3.up, .5f, .1f);
+            for (int i = 0; i < 4; i++) Spark(a.Mid, new Color(.7f, .05f, .05f), Random.insideUnitSphere * 3 + a.up, .5f, .1f);
             if (amount >= 8) for (int i = 0; i < 30; i++) world.Put(a.Mid + Random.insideUnitSphere * .5f, Mat.Blood);
             PlayAt(a == player ? Sound.Hurt : Sound.Hit, a.pos);
         }
@@ -388,7 +395,7 @@ public partial class Game : MonoBehaviour
         {
             if (player.perks.Remove("spare")) { player.hp = player.maxHp * .5f; player.burning = 0; Say("The spare life burns out. You are still here."); return; }
             a.dead = true; state = State.Dead; deathCause = cause; Play(Sound.Death);
-            Destroy(player.rig); player.model.AddComponent<Corpse>().vel = player.vel * .3f + Vector3.up * 2;
+            Destroy(player.rig); player.model.AddComponent<Corpse>().vel = player.ToWorld(player.vel) * .3f + player.up * 2;
         }
         else Kill((Enemy)a);
     }
@@ -398,13 +405,13 @@ public partial class Game : MonoBehaviour
         e.dead = true; enemies.Remove(e);
         Destroy(e.rig);                                        // it stops animating and goes limp
         e.model.transform.SetParent(levelRoot);
-        e.model.AddComponent<Corpse>().vel = e.vel * .4f + Vector3.up * 2.5f;
+        e.model.AddComponent<Corpse>().vel = e.ToWorld(e.vel) * .4f + e.up * 2.5f;
         PlayAt(Sound.Die, e.pos);
         player.kills++;
         int value = Mathf.Max(5, Mathf.RoundToInt(e.type.hp * .6f));
         DropGold(e.Mid, value);
         for (int i = 0; i < 150; i++) world.Put(e.Mid + Random.insideUnitSphere * e.type.size * 1.4f, Mat.Blood);
-        vfx.Play("death", e.Mid, Vector3.up, e.type.color, Mathf.Max(1, e.type.size * 2));
+        vfx.Play("death", e.Mid, e.up, e.type.color, Mathf.Max(1, e.type.size * 2));
         if (player.perks.Contains("vampire") && Vector3.Distance(e.pos, player.pos) < 5) player.hp = Mathf.Min(player.maxHp, player.hp + 6);
         if (e.type.explodes) Explode(e.Mid, 2f, 30, 2, .3f, null);
         if (e.type == EnemyType.Warden) OpenCore();
@@ -421,11 +428,11 @@ public partial class Game : MonoBehaviour
             var d = a.Mid - p; float dist = Mathf.Max(0, d.magnitude - (a is Enemy en ? en.type.size : .4f));
             if (dist > radius) continue;
             float f = 1 - .5f * dist / radius;
-            a.vel += (d.normalized + Vector3.up * .4f) * radius * 3 * f;
+            a.Push((d.normalized + a.up * .4f) * radius * 3 * f);
             if (a == player && player.perks.Contains("blastproof")) continue;
             Hurt(a, damage * f, "blown up");
         }
-        vfx.Play("explosion", p, Vector3.up, Color.white, radius / 2);
+        vfx.Play("explosion", p, UpAt(p), Color.white, radius / 2);
         PlayAt(Sound.Boom, p);
     }
 
@@ -460,7 +467,7 @@ public partial class Game : MonoBehaviour
     {
         p.life -= dt; p.age += dt;
         var s = p.shot;
-        p.vel.y -= (s != null ? s.spell.gravity : 16) * dt;
+        p.vel -= UpAt(p.pos) * (s != null ? s.spell.gravity : 16) * dt;
         if (s != null && (s.fx & Fx.Homing) != 0)
         {
             Actor best = null; float bd = 100;
@@ -528,7 +535,8 @@ public partial class Game : MonoBehaviour
     static bool Touches(Actor a, Vector3 p, float pad)
     {
         float r = (a is Enemy e ? e.type.size : a.half) + pad;
-        return p.y > a.pos.y - pad && p.y < a.pos.y + a.height + pad && new Vector2(p.x - a.pos.x, p.z - a.pos.z).sqrMagnitude < r * r;
+        var l = a.Local(p - a.pos);
+        return l.y > -pad && l.y < a.height + pad && new Vector2(l.x, p.z - a.pos.z).sqrMagnitude < r * r;
     }
 
     bool Strike(Projectile p, Actor a)
@@ -536,7 +544,7 @@ public partial class Game : MonoBehaviour
         p.hit.Add(a);
         var s = p.shot;
         if ((s.fx & Fx.Void) != 0) { Hurt(a, s.damage, "swallowed"); return false; }
-        if (s.radius < 1.5f) { a.vel += p.vel.normalized * 1.5f; Hurt(a, s.damage, "shot"); vfx.Play("hurt", p.pos, -p.vel, a is Enemy en ? en.type.color : new Color(.8f, .1f, .1f)); }
+        if (s.radius < 1.5f) { a.Push(p.vel.normalized * 1.5f); Hurt(a, s.damage, "shot"); vfx.Play("hurt", p.pos, -p.vel, a is Enemy en ? en.type.color : new Color(.8f, .1f, .1f)); }
         Impact(p);
         return true;
     }
@@ -554,7 +562,7 @@ public partial class Game : MonoBehaviour
             bool touching = false;
             for (float h = -.08f; h < a.height && !touching; h += .5f)
                 foreach (float dx in new[] { 0, -a.half, a.half })
-                    if (world.Wired(wired, a.pos + new Vector3(dx, h, 0))) { touching = true; break; }
+                    if (world.Wired(wired, a.pos + a.right * dx + a.up * h)) { touching = true; break; }
             if (touching) Hurt(a, damage * (a.wet > 0 ? 1.5f : 1), "electrocuted");
         }
         int shown = 0;
@@ -581,7 +589,7 @@ public partial class Game : MonoBehaviour
         {
             var back = -p.vel.normalized;
             for (float d = 0; d < 3; d += .25f)
-                if (!player.Collides(world, at + back * d - Vector3.up * .5f)) { player.pos = at + back * d - Vector3.up * .5f; player.vel = Vector3.zero; Play(Sound.Portal, .5f); break; }
+                if (!player.Collides(world, at + back * d - player.up * .5f)) { player.pos = at + back * d - player.up * .5f; player.vel = Vector3.zero; Play(Sound.Portal, .5f); break; }
         }
         float fire = (s.fx & Fx.Fire) != 0 ? .35f : s.radius >= 1.5f ? .12f : 0;
         if (s.radius >= 1.5f && (s.fx & Fx.Void) == 0) Explode(at, s.radius, s.damage, s.power, fire, p.owner);
@@ -627,8 +635,10 @@ public partial class Game : MonoBehaviour
         foreach (var e in enemies.ToArray())
         {
             if (e.dead) continue;
-            var to = player.Mid - e.Mid; float dist = to.magnitude;
+            float dist = (player.Mid - e.Mid).magnitude;
             if (dist > 26) continue;
+            e.Orient(world);
+            var to = e.Local(player.Mid - e.Mid);              // the creature thinks in its own frame: x along the ground, y up
             Environment(e, dt);
             if (e.dead) continue;
             var t = e.type;
@@ -656,7 +666,7 @@ public partial class Game : MonoBehaviour
                 {
                     e.cooldown = t.interval;
                     var spell = Spells.Get(t.shot);
-                    var aim = player.Mid + Vector3.up * (spell.gravity * dist * dist / (2 * t.shotSpeed * t.shotSpeed)) - e.Head;
+                    var aim = player.Mid + e.up * (spell.gravity * dist * dist / (2 * t.shotSpeed * t.shotSpeed)) - e.Head;
                     int volley = t == EnemyType.Warden ? (e.hp < e.maxHp * .5f ? 7 : 3) : 1;
                     for (int i = 0; i < volley; i++)
                         Fire(new Shot { spell = spell, damage = t.shotDamage, speed = t.shotSpeed, life = 2.5f, radius = spell.radius, spread = 3, fx = spell.fx & ~Fx.Trigger, power = 1, bounces = spell.bounces > 0 ? 1 : 0 },
@@ -670,7 +680,7 @@ public partial class Game : MonoBehaviour
                     e.rig.Attack();
                     PlayAt(Sound.Bite, e.pos);
                     Hurt(player, t.melee * Random.Range(.8f, 1.2f), "mauled by a " + t.name);
-                    player.vel += flat.normalized * 5 + Vector3.up * 3;
+                    player.Push(e.ToWorld(flat.normalized * 5 + Vector3.up * 3));
                     if (t.explodes) Hurt(e, e.hp, "burst");
                     if (e.dead) continue;
                 }
@@ -690,11 +700,12 @@ public partial class Game : MonoBehaviour
             }
             e.blocked = false;
             e.Move(world, dt);
+            if (world.radial) Ceiling(e);
             e.pos.z = Plane; e.vel.z = 0;
             e.model.transform.position = e.pos;
             var body = e.model.transform;
-            body.rotation = Quaternion.Slerp(body.rotation, Quaternion.Euler(0, e.yaw, 0), 1 - Mathf.Exp(-10 * dt));
-            var gaze = player.Mid - e.Mid;
+            body.rotation = Quaternion.Slerp(body.rotation, Upright(e.up) * Quaternion.Euler(0, e.yaw, 0), 1 - Mathf.Exp(-10 * dt));
+            var gaze = e.Local(player.Mid - e.Mid);
             e.rig.grounded = t.flies || e.onGround;
             e.rig.aim = e.alert ? Mathf.Clamp(-Mathf.Atan2(gaze.y, new Vector2(gaze.x, gaze.z).magnitude) * Mathf.Rad2Deg, -55, 55) : 0;
             e.rig.charge = e.alert && !e.frozen && t.shot != null ? Mathf.Clamp01(1 - e.cooldown / .45f) : 0;      // the tell before a shot
@@ -709,23 +720,46 @@ public partial class Game : MonoBehaviour
     {
         float halfH = cam.orthographicSize, halfW = halfH * cam.aspect;
         var lean = Vector2.ClampMagnitude(aimAt - Chest, 8) * .18f;          // look a little toward the cursor
-        float Inside(float v, float half, float size) => size > half * 2 ? Mathf.Clamp(v, half, size - half) : size / 2;
-        float x = Inside(player.pos.x + lean.x, halfW, world.W * World.S);
-        float y = Inside(player.pos.y + 1 + lean.y, halfH, world.H * World.S);
+        float x, y;
+        if (world.radial)
+        {
+            // the camera turns with the ground underfoot, so the core is always straight down on screen
+            var at = player.pos + player.up + (Vector3)lean; x = at.x; y = at.y;
+            camRoll = Mathf.LerpAngle(camRoll, Mathf.Atan2(-player.up.x, player.up.y) * Mathf.Rad2Deg, 1 - Mathf.Exp(-6 * dt));
+        }
+        else
+        {
+            float Inside(float v, float half, float size) => size > half * 2 ? Mathf.Clamp(v, half, size - half) : size / 2;
+            x = Inside(player.pos.x + lean.x, halfW, world.W * World.S);
+            y = Inside(player.pos.y + 1 + lean.y, halfH, world.H * World.S);
+            camRoll = 0;
+        }
         float px = halfH * 2 / Screen.height;                                 // whole screen pixels, so cells don't crawl
-        cam.transform.position = new Vector3(Mathf.Round(x / px) * px, Mathf.Round(y / px) * px, Plane - 20);
+        cam.transform.SetPositionAndRotation(new Vector3(Mathf.Round(x / px) * px, Mathf.Round(y / px) * px, Plane - 20), Quaternion.Euler(0, 0, camRoll));
+        // what the turned view covers, on the world's axes (the terrain is drawn on the cell grid, never turned)
+        float cs = Mathf.Abs(Mathf.Cos(camRoll * Mathf.Deg2Rad)), sn = Mathf.Abs(Mathf.Sin(camRoll * Mathf.Deg2Rad));
+        float boxW = halfW * cs + halfH * sn, boxH = halfW * sn + halfH * cs;
 
-        var aim = aimAt - Chest;
+        var aim = player.Local(aimAt - Chest);
         player.model.transform.position = player.pos;
         player.rig.aim = Mathf.Clamp(-Mathf.Atan2(aim.y, Mathf.Abs(aim.x)) * Mathf.Rad2Deg, -75, 75);
-        player.model.transform.rotation = Quaternion.Slerp(player.model.transform.rotation, Quaternion.Euler(0, facing * 120, 0), 1 - Mathf.Exp(-14 * dt));
+        player.model.transform.rotation = Quaternion.Slerp(player.model.transform.rotation, Upright(player.up) * Quaternion.Euler(0, facing * 120, 0), 1 - Mathf.Exp(-14 * dt));
 
         frameLamps.Clear(); frameLamps.AddRange(lamps);
         frameLamps.Add((player.Mid, new Color(.55f, .58f, .62f), 11));      // the suit light is the one thing you trust
         if (flashLeft > 0) frameLamps.Add((flash.at, flash.color * Mathf.Min(1.5f, flashLeft * 6), flash.range));
         feet.Clear(); feet.Add(new Vector4(player.pos.x, player.pos.y, .45f));
-        foreach (var e in enemies) if (Mathf.Abs(e.pos.x - x) < halfW + 1 && Mathf.Abs(e.pos.y - y) < halfH + 1) feet.Add(new Vector4(e.pos.x, e.pos.y, e.type.size));
-        world.Paint(cam.transform.position, halfW, halfH, style, frameLamps, feet, Time.time, Plane + 4);
+        foreach (var e in enemies) if (Mathf.Abs(e.pos.x - x) < boxW + 1 && Mathf.Abs(e.pos.y - y) < boxH + 1) feet.Add(new Vector4(e.pos.x, e.pos.y, e.type.size));
+        world.Paint(cam.transform.position, boxW, boxH, style, frameLamps, feet, Time.time, Plane + 4);
+    }
+    float camRoll;
+
+    // the invisible ceiling a little above a planetoid's surface: the whole surface is open to walk, nothing leaves into space
+    void Ceiling(Actor a)
+    {
+        var off = (Vector2)a.pos - world.core * World.S; float far = off.magnitude, top = ceilingR * World.S;
+        if (far > top) { a.pos = (Vector3)(world.core * World.S + off / far * top); a.vel.y = Mathf.Min(a.vel.y, 0); }
+        a.pos.z = Plane;
     }
 }
 
@@ -733,6 +767,9 @@ public partial class Game
 {
     void Awake()
     {
+        var args = System.Environment.GetCommandLineArgs();             // --scale 0.5: a smaller planetoid, for quick tests
+        int at = System.Array.IndexOf(args, "--scale");
+        if (at >= 0 && at + 1 < args.Length && float.TryParse(args[at + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float s)) Scale = Mathf.Clamp(s, .2f, 2);
         if (!Harness.Wanted) return;
         quiet = true;
         scripted = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "--self-test") >= 0;

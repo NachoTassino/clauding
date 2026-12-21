@@ -336,22 +336,24 @@ public partial class Game
                 foreach (var d in pool) { if (pick < d.weight) { def = d; break; } pick -= d.weight; }
                 var art = ArtOf(def, rng);
                 int x = Cell(c.x + Span(-halfW, halfW) * .8f), y = Cell(c.y + Span(-halfH, halfH) * .6f), tall = art.Length, top;
-                if (world.Blocks(x, y, 0)) continue;
+                var here = Fc(x, y); if (world.Blocks(here.x, here.y, 0)) continue;
                 if (def.anchor == Anchor.Floor) { int g = Scan(x, y, -1, 120); if (g < 0) continue; top = g + tall; }
                 else if (def.anchor == Anchor.Ceiling) { int g = Scan(x, y, 1, 120); if (g < 0) continue; top = g; }
                 else top = y + tall / 2;
-                if (StampDecor(world, art, x, top)) break;
+                if (StampDecor(world, art, x, top, Fc)) break;
             }
     }
 
     // paints a decor picture centred on x with its top row at top; false when it would cover other decor
-    static bool StampDecor(World w, string[] art, int x, int top)
+    // to: turns a room-frame cell onto the world (a room facing another way round a planetoid); none: the world's own cells
+    static bool StampDecor(World w, string[] art, int x, int top, System.Func<int, int, Vector2Int> to = null)
     {
+        Vector2Int At(int X, int Y) => to == null ? new Vector2Int(X, Y) : to(X, Y);
         int wide = art[0].Length, x0 = x - wide / 2;
-        for (int j = 0; j < art.Length; j++) for (int i = 0; i < wide; i++) if (w.DecorAt(x0 + i, top - j) != 0) return false;
+        for (int j = 0; j < art.Length; j++) for (int i = 0; i < wide; i++) { var c = At(x0 + i, top - j); if (w.DecorAt(c.x, c.y) != 0) return false; }
         for (int j = 0; j < art.Length; j++)
             for (int i = 0; i < wide; i++)
-                if (art[j][i] != '.') w.SetDecor(x0 + i, top - j, DecorId(art[j][i]));
+                if (art[j][i] != '.') { var c = At(x0 + i, top - j); w.SetDecor(c.x, c.y, DecorId(art[j][i])); }
         return true;
     }
 
@@ -421,21 +423,23 @@ public partial class Game
                 int pick = Rand(0, total); var def = pool[0];
                 foreach (var p in pool) { if (pick < p.weight) { def = p; break; } pick -= p.weight; }
                 int cx = Cell(c.x + Span(-halfWidth, halfWidth) * .8f), ground = Scan(cx, Cell(c.y), -1);
-                if (ground >= 0 && StampProp(world, def, cx, ground + 1, def.contents == null ? Mat.Air : def.contents[Rand(0, def.contents.Length)])) break;
+                if (ground >= 0 && StampProp(world, def, cx, ground + 1, def.contents == null ? Mat.Air : def.contents[Rand(0, def.contents.Length)], Fc)) break;
             }
     }
 
     // stamps a prop centred on x with its bottom (above any sunk rows) on row floor; false, and nothing written, when it doesn't fit:
     // its box above the floor must be open, most of its width must stand on something, and it must not bridge a gap wider
     // than three cells (so it never caps a shaft)
-    static bool StampProp(World w, PropDef d, int x, int floor, Mat contents)
+    static bool StampProp(World w, PropDef d, int x, int floor, Mat contents, System.Func<int, int, Vector2Int> to = null)
     {
+        Vector2Int At(int X, int Y) => to == null ? new Vector2Int(X, Y) : to(X, Y);
         int wide = d.art[0].Length, tall = d.art.Length, x0 = x - wide / 2, top = floor - d.sink + tall - 1, held = 0, gap = 0;
         for (int i = 0; i < wide; i++)
         {
-            if (w.Blocks(x0 + i, floor - 1, 0)) { held++; gap = 0; }
+            var under = At(x0 + i, floor - 1);
+            if (w.Blocks(under.x, under.y, 0)) { held++; gap = 0; }
             else if (++gap > 3) return false;
-            for (int y = floor; y <= top; y++) { var k = World.Info[(int)w.Get(x0 + i, y, 0)].kind; if (k == Kind.Solid || k == Kind.Powder || k == Kind.Liquid || !w.In(x0 + i, y, 0)) return false; }
+            for (int y = floor; y <= top; y++) { var c = At(x0 + i, y); if (!w.In(c.x, c.y, 0)) return false; var k = World.Info[(int)w.Get(c.x, c.y, 0)].kind; if (k == Kind.Solid || k == Kind.Powder || k == Kind.Liquid) return false; }
         }
         if (held * 10 < wide * 7) return false;
         for (int j = 0; j < tall; j++)
@@ -443,7 +447,8 @@ public partial class Game
             {
                 char ch = d.art[j][i];
                 if (ch == '.') continue;
-                w.Fill(x0 + i, top - j, 0, x0 + i, top - j, 0, ch == '~' ? contents : Legend[ch]);
+                var c = At(x0 + i, top - j);
+                w.Fill(c.x, c.y, 0, c.x, c.y, 0, ch == '~' ? contents : Legend[ch]);
             }
         return true;
     }

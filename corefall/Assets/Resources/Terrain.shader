@@ -117,7 +117,7 @@ Shader "Corefall/Terrain" {
       float3 Sky(float2 p, out float glow) {
         glow = 0;
         float2 cam = _Centre.xy;
-        float up = saturate((p.y - _Surface) * _CellSize / 14);
+        float up = saturate(Rise(p) * _CellSize / 14);
         float3 c = lerp(float3(.045, .012, .085), float3(.006, .006, .018), up);
         c += float3(.05, .01, .09) * saturate(Noise((p - cam * .93) / 520).g * 2.4 - 1);          // nebula
         float2 sp = (p - cam * .92) / 3, s = floor(sp);
@@ -142,10 +142,11 @@ Shader "Corefall/Terrain" {
           glow = 0;
         }
         // two ranges of far rock along the horizon
-        float far = _Surface + (Noise(float2((p.x - cam.x * .7) / 1400, .2)).r * 9 - 3.2) / _CellSize;
-        float near = _Surface + (Noise(float2((p.x - cam.x * .45) / 700, .7)).r * 6 - 2.6) / _CellSize;
-        if (p.y < far) { c = float3(.05, .025, .1) * (.8 + Noise(p / 90).g * .5) + .08 * saturate(1 - (far - p.y) / 3) * float3(.5, .25, 1); glow = 0; }
-        if (p.y < near) { c = float3(.028, .016, .06) * (.8 + Noise(p / 60).g * .5) + .06 * saturate(1 - (near - p.y) / 3) * float3(1, .2, .6); glow = 0; }
+        float h = Rise(p), x = Along(p), cx = Along(cam);
+        float far = (Noise(float2((x - cx * .7) / 1400, .2)).r * 9 - 3.2) / _CellSize;
+        float near = (Noise(float2((x - cx * .45) / 700, .7)).r * 6 - 2.6) / _CellSize;
+        if (h < far) { c = float3(.05, .025, .1) * (.8 + Noise(p / 90).g * .5) + .08 * saturate(1 - (far - h) / 3) * float3(.5, .25, 1); glow = 0; }
+        if (h < near) { c = float3(.028, .016, .06) * (.8 + Noise(p / 60).g * .5) + .06 * saturate(1 - (near - h) / 3) * float3(1, .2, .6); glow = 0; }
         return c;
       }
 
@@ -179,7 +180,7 @@ Shader "Corefall/Terrain" {
       float3 Behind(float2 p, float3 light, float2 from, out float glow) {
         glow = 0;
         // a ragged, blended horizon, so the open sky doesn't end in a ruled line inside a shaft
-        float sky = _Surface > 0 ? smoothstep(-9, 9, p.y - _Surface - (Noise(float2(p.x / 150, .5)).r - .5) * 28) : 0;
+        float sky = _Surface > 0 ? smoothstep(-9, 9, Rise(p) - (Noise(float2(Along(p) / 150, .5)).r - .5) * 28) : 0;
         if (sky <= 0) return Wall(p, light + GlowAt(p), from);
         float3 c = Sky(p, glow);
         glow *= sky;
@@ -204,7 +205,8 @@ Shader "Corefall/Terrain" {
           float4 a = Albedo(p, m);                             // the material's texture, sampled at the cell: it stays put
           col = Shade(a.rgb, float3(0, 0, 1), light, from, float2(9, 0));
           // edges: a lit top where the rock meets open air, darker sides and undersides
-          bool up = SolidCell(c + float2(0, 1)), down = SolidCell(c - float2(0, 1)), left = SolidCell(c - float2(1, 0)), right = SolidCell(c + float2(1, 0));
+          float2 u = UpCell(p), s = float2(u.y, -u.x);
+          bool up = SolidCell(c + u), down = SolidCell(c - u), left = SolidCell(c - s), right = SolidCell(c + s);
           if (!up) col = col * 1.3 + light * .08;
           else if (!down || !left || !right) col *= .72;
           col *= lerp(1, .82, saturate(shape.b * 12 / 10 - .2));   // the heart of the rock a touch darker
@@ -217,7 +219,7 @@ Shader "Corefall/Terrain" {
           col = Behind(p, light, from, glow);
           em = glow * col * 2;
           // the wall behind is dim and greyed, so what is solid always reads against it
-          bool sky = _Surface > 0 && p.y > _Surface + 6;
+          bool sky = _Surface > 0 && Rise(p) > 6;
           if (!sky) col = lerp(col, dot(col, .333), .45) * .5;
           // background decor (panels, eggs, stalactites): in front of the wall, behind everything solid, lit a little less than the rock
           int d = (int)(tex2Dlod(_Flow, float4((c - _Data.xy + .5) / _Data.zw, 0, 0)).b * 255 + .5);
@@ -226,7 +228,7 @@ Shader "Corefall/Terrain" {
             col = dc.rgb * (.2 + light * .42 + _Ambient.rgb * .25) * (.9 + Hash(c) * .15);      // darker than the rock, so it never reads as solid
             em = dc.rgb * dc.w;
           }
-          float open = _Surface > 0 && p.y > _Surface ? .35 : 1;
+          float open = _Surface > 0 && Rise(p) > 0 ? .35 : 1;
           col += light * .022 * open;
         }
 
@@ -235,7 +237,8 @@ Shader "Corefall/Terrain" {
           int m = (int)(cell.g + .5);
           float4 mat = _MatCol[m];
           float t = Hash(c + floor(_Now * (m == 14 ? 3 : 6)) * float2(7, 13));
-          bool top = At(c + float2(0, 1)).g < .5 && !SolidCell(c + float2(0, 1));
+          float2 lu = UpCell(p);
+          bool top = At(c + lu).g < .5 && !SolidCell(c + lu);
           float3 body = mat.rgb * (.75 + t * .25) * (.45 + light * .55 + _Ambient.rgb * .6);
           float3 le = 0;
           if (m == 14) { body = lerp(float3(1, .5, .05), float3(.35, .05, .02), step(.6, Noise(p / 18 + _Now * .02).g)); le = body * .9; }   // slag: crust and glow

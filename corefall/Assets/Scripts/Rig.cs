@@ -29,6 +29,7 @@ public class Limb
 public class Rig : MonoBehaviour
 {
     public static Func<Vector3, bool> Solid;       // the voxel world, so feet find the ground
+    public static Func<Vector3, Vector3> Down = p => Vector3.down;      // which way is down at a point (towards a planetoid's core)
 
     public float aim, crouch, charge, seed;
     public bool grounded = true;
@@ -63,7 +64,7 @@ public class Rig : MonoBehaviour
         t += dt;
         var v = (transform.position - last) / dt; last = transform.position;
         if (v.sqrMagnitude > 1600) v = Vector3.zero;                          // teleported
-        float fall = -vel.y;
+        float fall = Vector3.Dot(vel, -transform.up);
         var before = vel;
         vel = Vector3.Lerp(vel, v, 1 - Mathf.Exp(-14 * dt));
         local = transform.InverseTransformDirection(vel);
@@ -112,7 +113,7 @@ public class Rig : MonoBehaviour
             {
                 var w = transform.TransformPoint(new Vector3(target.x, 0, target.z));
                 for (float h = .42f; h >= -.42f; h -= .12f)
-                    if (Solid(w + Vector3.up * (h - .02f))) { found = Mathf.Clamp(h + .08f, -.35f, .35f); break; }
+                    if (Solid(w + transform.up * (h - .02f))) { found = Mathf.Clamp(h + .08f, -.35f, .35f); break; }
             }
             l.ground = Mathf.Lerp(l.ground, found, 1 - Mathf.Exp(-16 * dt));
             target.y += l.ground * (1 - air);
@@ -186,19 +187,21 @@ public class Corpse : MonoBehaviour
     {
         float dt = Mathf.Min(Time.deltaTime, 1f / 20);
         age += dt;
-        vel.y -= 22 * dt;
+        var down = Rig.Down(transform.position);
+        vel += down * 22 * dt;
         var next = transform.position + vel * dt;
-        if (Rig.Solid != null && Rig.Solid(next + Vector3.up * .12f))
+        if (Rig.Solid != null && Rig.Solid(next - down * .12f))
         {
             if (rest < 0) rest = age;
-            vel = new Vector3(vel.x * .5f, Mathf.Max(0, -vel.y * .18f), vel.z * .5f);
+            float into = Vector3.Dot(vel, down);                     // bounces a little off the ground, slides to a stop along it
+            vel = (vel - down * into) * .5f - down * Mathf.Max(0, into * .18f);
         }
         else transform.position = next;
         float limp = 1 - Mathf.Exp(-age * 7);
         for (int i = 1; i < bones.Length; i++) if (bones[i]) bones[i].localRotation = Quaternion.Slerp(from[i], to[i], limp);
         float topple = Mathf.Clamp01(age * 2.2f);
         transform.rotation = Quaternion.Slerp(start, fallen, topple * topple);
-        if (age > 2.6f) { transform.localScale = size * Mathf.Clamp01((3.2f - age) / .6f); transform.position += Vector3.down * dt * .5f; }
+        if (age > 2.6f) { transform.localScale = size * Mathf.Clamp01((3.2f - age) / .6f); transform.position += Rig.Down(transform.position) * dt * .5f; }
         if (age > 3.2f) Destroy(gameObject);
     }
 }

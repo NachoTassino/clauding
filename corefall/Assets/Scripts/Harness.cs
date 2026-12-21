@@ -447,7 +447,12 @@ public class Harness : MonoBehaviour
         // every layer, three times over: a walkable way from the landing to the exit, its own materials, and a vault
         bool Reach(World rw, Vector3 pa, Vector3 pb) => game.Reachable(pa, pb);
         // how alike two maps are: the share of open cells they have in common (1 means the same caves in the same places)
-        bool[] Open(World ow) { var o = new bool[ow.W * ow.H]; for (int y = 0; y < World.C(70); y++) for (int x = 0; x < ow.W; x++) o[y * ow.W + x] = !ow.Blocks(x, y, 0); return o; }      // below 70 m: the open sky over the first layer is the same in every map
+        bool[] Open(World ow)            // inside the ground only: the open space round every planetoid is the same
+        {
+            var o = new bool[ow.W * ow.H]; float r = World.C(game.SurfaceR - 6); var cc = ow.core;
+            for (int y = 0; y < ow.H; y++) for (int x = 0; x < ow.W; x++) if ((new Vector2(x, y) - cc).sqrMagnitude < r * r) o[y * ow.W + x] = !ow.Blocks(x, y, 0);
+            return o;
+        }
         // overlap beyond what two unrelated maps of the same openness would share by chance: 0 unrelated, 1 identical
         float Alike(bool[] a, bool[] b)
         {
@@ -458,7 +463,8 @@ public class Harness : MonoBehaviour
         }
         var maps = new List<string>();
         var alike = new List<float>();
-        var variety = new Color32[120 * 10 * 165 * 4];
+        const int Tile = 160, Big = 300;                                   // the planetoids are drawn square: a small tile per seed, a big one per kind
+        var variety = new Color32[Tile * 10 * Tile * 4];
         game.rebuilds = 0;
         // each of the ten kinds is built on purpose (at a layer it can appear in) and the first of each is drawn; the sheet holds all ten
         void Picture(World pw, Color32[] pix, int stride, int ox, int oy, int tw, int th, int step)
@@ -466,14 +472,14 @@ public class Harness : MonoBehaviour
             for (int gy = 0; gy < th; gy++) for (int gx = 0; gx < tw; gx++)
             {
                 var cc = World.Info[(int)pw.Get(gx * step, gy * step, 0)].color;
-                pix[(oy + gy) * stride + ox + gx] = new Color32((byte)(cc.r * 255), (byte)(cc.g * 255), (byte)(cc.b * 255), 255);
+                pix[(oy + gy) * stride + ox + gx] = pw.Get(gx * step, gy * step, 0) == Mat.Air ? new Color32(8, 8, 14, 255) : new Color32((byte)(cc.r * 255), (byte)(cc.g * 255), (byte)(cc.b * 255), 255);
             }
         }
         var kindLayer = new[] { 0, 1, 1, 2, 1, 1, 0, 2, 2, 3 };           // asteroid, derelict, mine, hollow, reactor, wreck, comet, biodome, geode, foundry
         var marker = new (Mat m, int n)[] { (Mat.Air, 0), (Mat.Glass, 20), (Mat.Ore, 200), (Mat.Air, 0), (Mat.RadOre, 20), (Mat.Metal, 3000), (Mat.Ice, 2000), (Mat.Moss, 100), (Mat.Crystal, 300), (Mat.Lava, 100) };
         var folder = Path.GetDirectoryName(path);
         int loose = 0, cuts = 0, built = 0;                                // landmarks that had to stand loose in a hall; plugged shortcuts; builds counted
-        var sheet = new Color32[240 * 5 * 330 * 2];
+        var sheet = new Color32[Big * 5 * Big * 2]; int hard = 0;
         for (int k = 0; k < 10; k++)
         {
             bool[] prevOpen = null;
@@ -488,7 +494,8 @@ public class Harness : MonoBehaviour
                     if (al > .6f) maps.Add(label + " repeats itself: two seeds overlap " + Mathf.RoundToInt(al * 100) + "% beyond chance");
                 }
                 prevOpen = open;
-                Picture(lw, variety, 120 * 10, k * 120, (3 - again) * 165, 120, 165, 8);
+                Picture(lw, variety, Tile * 10, k * Tile, (3 - again) * Tile, Tile, Tile, Mathf.CeilToInt(lw.W / (float)Tile));
+                if (Count(lw, Mat.Bedrock) < 200) maps.Add(label + " has no hard rock"); else hard++;
                 if (!Reach(lw, p.pos, game.ExitPos)) maps.Add(label + " has no way to the exit");
                 if (Count(lw, Mat.Glass) == 0) maps.Add(label + " has no vault or crate");
                 if (marker[k].n > 0 && Count(lw, marker[k].m) < marker[k].n) maps.Add(label + " lacks " + marker[k].m);
@@ -500,13 +507,13 @@ public class Harness : MonoBehaviour
                     var tex = new Texture2D(lw.W / 2, lw.H / 2); var px = new Color32[tex.width * tex.height];
                     Picture(lw, px, tex.width, 0, 0, tex.width, tex.height, 2);
                     tex.SetPixels32(px); File.WriteAllBytes(Path.Combine(folder, "map-" + k + "-" + Game.KindNames[k].Replace(' ', '-').ToLowerInvariant() + ".png"), tex.EncodeToPNG());
-                    Picture(lw, sheet, 240 * 5, (k % 5) * 240, (1 - k / 5) * 330, 240, 330, 4);
+                    Picture(lw, sheet, Big * 5, (k % 5) * Big, (1 - k / 5) * Big, Big, Big, Mathf.CeilToInt(lw.W / (float)Big));
                 }
             }
         }
-        var sheetTex = new Texture2D(240 * 5, 330 * 2); sheetTex.SetPixels32(sheet);
+        var sheetTex = new Texture2D(Big * 5, Big * 2); sheetTex.SetPixels32(sheet);
         File.WriteAllBytes(Path.Combine(folder, "maps-overview.png"), sheetTex.EncodeToPNG());
-        var varTex = new Texture2D(120 * 10, 165 * 4); varTex.SetPixels32(variety);           // one column per kind, four seeds each
+        var varTex = new Texture2D(Tile * 10, Tile * 4); varTex.SetPixels32(variety);           // one column per kind, four seeds each
         File.WriteAllBytes(Path.Combine(folder, "maps-variety.png"), varTex.EncodeToPNG());
         alike.Sort();
         float meanAlike = 0; foreach (var al in alike) meanAlike += al / alike.Count;
@@ -517,7 +524,7 @@ public class Harness : MonoBehaviour
                 game.depth = d; game.LoadLevel();
                 if (!Reach(game.world, p.pos, game.ExitPos)) maps.Add("layer " + (d + 1) + " (" + Game.KindNames[(int)game.mapKind] + ") has no way to the exit");
             }
-        Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of map, four seeds each, and a random kind on every layer: a walkable way from the landing to the exit and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
+        Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of planetoid (radius " + Mathf.RoundToInt(game.SurfaceR) + " m), four seeds each, and a random kind on every layer: a walkable way from the landing to the exit at the core, hard rock in all " + hard + ", and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
             + "; every kind holds its landmark (" + loose + " of 40 had to stand loose in a hall) and the " + built + " built outside the hollow asteroid share " + cuts + " plugged shortcuts"
             + "; two maps of one kind overlap " + Mathf.RoundToInt(meanAlike * 100) + "% beyond chance on average (most " + Mathf.RoundToInt(alike[alike.Count - 1] * 100) + "%); " + game.rebuilds + " levels rebuilt for want of a way down");
 

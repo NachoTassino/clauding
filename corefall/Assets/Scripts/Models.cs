@@ -279,7 +279,7 @@ public partial class Game
         var all = new List<(string, GameObject)> { ("astronaut", BuildAstronaut()) };
         foreach (var t in new[] { EnemyType.Mite, EnemyType.Drifter, EnemyType.Scav, EnemyType.Popper, EnemyType.Welder, EnemyType.Spitter, EnemyType.Golem, EnemyType.Warden })
             all.Add((t.name, BuildEnemy(t)));
-        foreach (var p in new[] { Pick.Heart, Pick.Restore, Pick.Gold, Pick.Portal, Pick.CoreHeart })
+        foreach (var p in new[] { Pick.Heart, Pick.Restore, Pick.Gold, Pick.Portal, Pick.Arrival, Pick.CoreHeart })
             all.Add((p.ToString(), BuildPickup(p)));
         return all;
     }
@@ -781,7 +781,10 @@ public partial class Game
                 Spinner(a, Rot(70), go.transform, 90, rig); Spinner(b, Rot(108), go.transform, -55, rig);
                 return go;
             case Pick.Portal:
-                f.Ring(black, default, AlongZ, 1.05f, .14f, 56).Ring(Lit(Acid, 3), V(0, 0, -.12f), AlongZ, .93f, .022f, 56).Ring(Lit(Acid, 3), V(0, 0, .12f), AlongZ, .93f, .022f, 56);
+            case Pick.Arrival:                   // the exit gate glows acid; the arrival gate the same frame in cyan
+            {
+                var glow = type == Pick.Arrival ? new Color(.25f, .85f, 1f) : Acid;
+                f.Ring(black, default, AlongZ, 1.05f, .14f, 56).Ring(Lit(glow, 3), V(0, 0, -.12f), AlongZ, .93f, .022f, 56).Ring(Lit(glow, 3), V(0, 0, .12f), AlongZ, .93f, .022f, 56);
                 for (int i = 0; i < 24; i++) f.Cyl(chrome, Rot(0, 0, i * 15) * V(0, 1.06f, -.15f), AlongZ, .03f, .04f, 6);
                 for (int i = 0; i < 4; i++) { var r = Rot(0, 0, i * 90 + 45); f.Box(Paint(Bone, 0, .4f, .6f), r * V(0, 1.2f), V(.36f, .2f, .3f), .05f, r).Box(Lit(Pink, 3), r * V(0, 1.31f), V(.2f, .03f, .1f), .01f, r); }
                 f.Box(black, V(0, -1.22f), V(1.3f, .2f, .6f), .06f);
@@ -791,6 +794,7 @@ public partial class Game
                 var back = new Forge(); Rotor(back, Paint(Pink, 1.6f, .5f, .7f), 7, .1f, .6f, .05f);
                 Spinner(back, AlongZ, go.transform, -200, rig);
                 return go;
+            }
             default:
                 f.Ball(Lit(new Color(1f, .75f, .3f), 3), default, Vector3.one * .5f);
                 go = f.Build("core"); rig = go.AddComponent<Rig>();

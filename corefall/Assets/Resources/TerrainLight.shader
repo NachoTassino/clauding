@@ -36,10 +36,11 @@ Shader "Corefall/TerrainLight" {
           sum += _LampCol[n].rgb * a * a * 2.1 * seen;
         }
         // open sky: the planet's light slants down into the surface and its shafts
-        if (_Surface > 0 && p.y > _Surface - 170) {
-          float2 dir = normalize(float2(.55, .83));
-          float seen = (Reach(start, start + dir * 70, jitter) + Reach(start, start + normalize(float2(.4, .92)) * 70, frac(jitter + .5))) / 2;
-          sum += float3(.24, .26, .34) * seen * smoothstep(_Surface - 170, _Surface - 20, p.y);
+        if (_Surface > 0 && Rise(p) > -170) {
+          float2 u = Upward(p), t = float2(u.y, -u.x);                // up and along the ground, wherever that is
+          float2 dir = normalize(u * .83 + t * .55);
+          float seen = (Reach(start, start + dir * 70, jitter) + Reach(start, start + normalize(u * .92 + t * .4) * 70, frac(jitter + .5))) / 2;
+          sum += float3(.24, .26, .34) * seen * smoothstep(-170, -20, Rise(p));
         }
         return float4(sum, 1);
       }

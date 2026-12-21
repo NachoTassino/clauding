@@ -76,60 +76,82 @@ public partial class Game
     // the creatures this level can hold: the kind's fauna, cut down to what the layer has unlocked
     List<EnemyType> Fauna() => new List<EnemyType>(theme.fauna).FindAll(t => t.minLayer <= depth);
 
-    // ---------- layout: a grid of cells with a random walk down it, the way Spelunky lays out a level ----------
-    // The walk is the main path from the landing (top row) to the exit (bottom row); it drifts sideways far more than it drops.
-    // Cells off the path become side rooms grown from rooms already joined (some joined twice, which makes loops), claimed
-    // structures, or plain rock to dig through.
-    const int Cols = 4, Rows = 5;
-    enum CellUse { Rock, Path, Side, Structure }
+    // ---------- layout: cells joined to their neighbours, with a random walk down them, the way Spelunky lays out a level ----------
+    // A station's town is a grid of halls under the landing; round the core lie rings of caves (Planet.cs). "Down" is a row or a ring
+    // nearer the core, "sideways" is along it. The walk is the main path from the landing to the core; it drifts sideways far more
+    // than it drops. Cells off the path become side rooms grown from rooms already joined (some joined twice, which makes loops),
+    // claimed structures, or plain rock to dig through.
+    enum CellUse { Rock, Path, Side, Structure, Town }
 
     class Layout
     {
-        public CellUse[,] use = new CellUse[Cols, Rows];
-        public Vector2[,] at = new Vector2[Cols, Rows];
-        public List<Vector2Int> path = new List<Vector2Int>(), side = new List<Vector2Int>();
-        public List<(Vector2Int a, Vector2Int b)> links = new List<(Vector2Int, Vector2Int)>(), shortcuts = new List<(Vector2Int, Vector2Int)>();
-        public List<(int structure, Vector2Int cell, Vector2Int? door)> claimed = new List<(int, Vector2Int, Vector2Int?)>();
+        public List<Vector2> at = new List<Vector2>();
+        public List<int> left = new List<int>(), right = new List<int>(), down = new List<int>(), up = new List<int>();     // -1: none
+        public List<CellUse> use = new List<CellUse>();
+        public List<bool> hall = new List<bool>();         // a town hall (straight walls); otherwise a cave
+        public List<bool> upright = new List<bool>();      // the ground there is level with the world's axes, so a built set piece may stand
+        public List<int> path = new List<int>(), side = new List<int>();
+        public List<(int a, int b)> links = new List<(int, int)>(), shortcuts = new List<(int, int)>();
+        public List<(int structure, int cell, int door)> claimed = new List<(int, int, int)>();      // door -1: none
+        public int Add(Vector2 p, bool isHall, bool level)
+        {
+            at.Add(p); left.Add(-1); right.Add(-1); down.Add(-1); up.Add(-1); use.Add(CellUse.Rock); hall.Add(isHall); upright.Add(level);
+            return at.Count - 1;
+        }
+        public bool Next(int a, int b) => left[a] == b || right[a] == b || down[a] == b || up[a] == b;
     }
 
-    Layout MakeLayout(float start, float bottom)
+    // a grid of halls, `cols` across centred on cx, rows from top down to bottom; returns the cells row by row
+    int[,] Grid(Layout L, float cx, float top, float bottom, int cols, int rows)
     {
-        var L = new Layout();
-        for (int c = 0; c < Cols; c++)
-            for (int r = 0; r < Rows; r++)
-                L.at[c, r] = new Vector2(Mathf.Clamp(8 + 16 * c + Span(-3, 3), 9.5f, 54.5f), Mathf.Lerp(start, bottom, r / (Rows - 1f)) + Span(-1.5f, 1.5f));
-        bool In(Vector2Int p) => p.x >= 0 && p.y >= 0 && p.x < Cols && p.y < Rows;
-        var dirs = new[] { Vector2Int.left, Vector2Int.right, Vector2Int.up, Vector2Int.down };   // up and down are rows here: y counts downwards
+        var id = new int[cols, rows];
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++)
+                id[c, r] = L.Add(new Vector2(cx + (c - (cols - 1) / 2f) * 16 + Span(-2, 2), Mathf.Lerp(top, bottom, rows == 1 ? 0 : r / (rows - 1f)) + Span(-1, 1)), true, true);
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++)
+            {
+                int i = id[c, r];
+                if (c > 0) L.left[i] = id[c - 1, r];
+                if (c < cols - 1) L.right[i] = id[c + 1, r];
+                if (r > 0) L.up[i] = id[c, r - 1];
+                if (r < rows - 1) L.down[i] = id[c, r + 1];
+            }
+        return id;
+    }
 
-        var cur = new Vector2Int(rng.Next(Cols), 0);
-        L.use[cur.x, 0] = CellUse.Path; L.path.Add(cur);
+    // the walk from `start`, then structures, side rooms and shortcuts
+    void Walk(Layout L, int start)
+    {
+        int cur = start, sideways = 0;
+        L.use[cur] = CellUse.Path; L.path.Add(cur);
         while (true)
         {
-            int roll = rng.Next(5);                                // 2 in 5 left, 2 in 5 right, 1 in 5 down; a wall or a used cell means down
-            var next = cur + (roll < 2 ? Vector2Int.left : Vector2Int.right);
-            if (roll == 4 || !In(next) || L.use[next.x, next.y] != CellUse.Rock)
+            int roll = rng.Next(5);                                // 2 in 5 one way, 2 in 5 the other, 1 in 5 down; a wall or a used cell means down
+            int next = roll < 2 ? L.left[cur] : L.right[cur];
+            if (roll == 4 || sideways >= 4 || next < 0 || L.use[next] != CellUse.Rock)
             {
-                if (cur.y == Rows - 1) break;
-                next = cur + Vector2Int.up;
+                next = L.down[cur];
+                if (next < 0 || L.use[next] != CellUse.Rock) break;          // the bottom (or nothing free below): the exit is under here
+                sideways = 0;
             }
-            L.use[next.x, next.y] = CellUse.Path; L.links.Add((cur, next)); L.path.Add(next); cur = next;
+            else sideways++;
+            L.use[next] = CellUse.Path; L.links.Add((cur, next)); L.path.Add(next); cur = next;
         }
 
         // required structures claim their cells first, so they are always there; a cell beside the path is best, so it can show through glass
-        var rock = new List<Vector2Int>();
-        for (int c = 0; c < Cols; c++) for (int r = 0; r < Rows; r++) if (L.use[c, r] == CellUse.Rock) rock.Add(new Vector2Int(c, r));
-        Vector2Int? PathBeside(Vector2Int p)
-        {
-            foreach (var d in new[] { Vector2Int.left, Vector2Int.right }) { var n = p + d; if (In(n) && L.use[n.x, n.y] == CellUse.Path) return n; }
-            return null;
-        }
+        var rock = new List<int>();
+        for (int i = 0; i < L.at.Count; i++) if (L.use[i] == CellUse.Rock) rock.Add(i);
+        int PathBeside(int p) { foreach (int n in new[] { L.left[p], L.right[p] }) if (n >= 0 && L.use[n] == CellUse.Path) return n; return -1; }
         for (int s = 0; s < Structures.Length; s++)
         {
             if (!Applies(s) || !Structures[s].required && rng.NextDouble() >= Structures[s].chance) continue;
-            if (rock.Count == 0) break;
-            var pick = rock.FindAll(p => PathBeside(p) != null);
-            var cell = (pick.Count > 0 ? pick : rock)[rng.Next(pick.Count > 0 ? pick.Count : rock.Count)];
-            rock.Remove(cell); L.use[cell.x, cell.y] = CellUse.Structure;
+            var level = rock.FindAll(p => L.upright[p]);
+            if (level.Count == 0) break;
+            var pick = level.FindAll(p => PathBeside(p) >= 0);
+            var from = pick.Count > 0 ? pick : level;
+            int cell = from[rng.Next(from.Count)];
+            rock.Remove(cell); L.use[cell] = CellUse.Structure;
             L.claimed.Add((s, cell, PathBeside(cell)));
         }
 
@@ -137,13 +159,13 @@ public partial class Game
         for (int pass = 0; pass < 3; pass++)
         {
             Shuffle(rock);
-            foreach (var p in rock.ToArray())
+            foreach (int p in rock.ToArray())
             {
-                var joined = new List<Vector2Int>();
-                foreach (var d in dirs) { var n = p + d; if (In(n) && (L.use[n.x, n.y] == CellUse.Path || L.use[n.x, n.y] == CellUse.Side)) joined.Add(n); }
+                var joined = new List<int>();
+                foreach (int n in new[] { L.left[p], L.right[p], L.up[p], L.down[p] }) if (n >= 0 && (L.use[n] == CellUse.Path || L.use[n] == CellUse.Side)) joined.Add(n);
                 if (joined.Count == 0 || rng.NextDouble() > .55) continue;
                 Shuffle(joined);
-                L.use[p.x, p.y] = CellUse.Side; L.side.Add(p); rock.Remove(p);
+                L.use[p] = CellUse.Side; L.side.Add(p); rock.Remove(p);
                 L.links.Add((joined[0], p));
                 if (joined.Count > 1 && rng.NextDouble() < .3) L.links.Add((joined[1], p));       // a second way in: a loop
             }
@@ -151,8 +173,7 @@ public partial class Game
         // shortcuts: two path rooms side by side that the walk only joins the long way round get a second, plugged way
         for (int i = 0; i < L.path.Count; i++)
             for (int j = i + 3; j < L.path.Count; j++)
-                if (Mathf.Abs(L.path[i].x - L.path[j].x) + Mathf.Abs(L.path[i].y - L.path[j].y) == 1 && rng.NextDouble() < .75) L.shortcuts.Add((L.path[i], L.path[j]));
-        return L;
+                if (L.Next(L.path[i], L.path[j]) && rng.NextDouble() < .75) L.shortcuts.Add((L.path[i], L.path[j]));
     }
 
     void Shuffle<T>(List<T> list) { for (int i = list.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (list[i], list[j]) = (list[j], list[i]); } }
@@ -170,7 +191,7 @@ public partial class Game
         for (int k = 0; ; k++)                                            // slide away from that room until clear of its hall
         {
             var box = new Rect(at.x - 5f, at.y - 3.5f, 10, 7);
-            if (at.x > 5.5f && at.x < 58.5f && !reserved.Exists(r => r.Overlaps(box))) break;
+            if (!reserved.Exists(r => r.Overlaps(box))) break;
             if (away == 0 || k == 14) return false;
             at.x += away * .5f;
         }
@@ -186,9 +207,9 @@ public partial class Game
     // where a required structure goes when its cell could not take it: the heart in a crate, a landmark's vessel loose in a side room
     void StructureFallback(int s, List<Vector2> rooms, ref Vector2 heartAt)
     {
-        if (Structures[s].name == "heart vault") { heartAt = BuildCrate(rooms[rng.Next(1, rooms.Count)]); return; }
-        var room = rooms[rng.Next(1, rooms.Count)]; float x = room.x + 3.5f;
-        Vessel(System.Array.Find(Landmarks, l => l.name == Structures[s].name), x, Floor(x, room.y));
+        var room = rooms[rng.Next(1, rooms.Count)];
+        if (Structures[s].name == "heart vault") { var at = Vector2.zero; InRoom(room, () => at = BuildCrate(room)); heartAt = at; return; }
+        InRoom(room, () => { float x = room.x + 3.5f; Vessel(System.Array.Find(Landmarks, l => l.name == Structures[s].name), x, Floor(x, room.y)); });
         landmark = Structures[s].name + " (loose)";
     }
 
@@ -243,19 +264,6 @@ public partial class Game
         Corridor(b.x - h, Mathf.Min(a.y, b.y) - h, b.x + h, Mathf.Max(a.y, b.y) + h);
     }
 
-    // the hollow asteroid: one huge open cave inside a thick shell, with islands to cross
-    void Cavity()
-    {
-        var c = new Vector2(32 + Span(-4, 4), 47 + Span(-3, 3)); float rx = Span(18, 24), ry = Span(26, 34), o = Rand(0, 1000);
-        for (int X = Cell(c.x - rx - 2); X <= Cell(c.x + rx + 2); X++)
-            for (int Y = Cell(c.y - ry - 2); Y <= Cell(c.y + ry + 2); Y++)
-            {
-                float u = (X * World.S - c.x) / rx, v = (Y * World.S - c.y) / ry, wob = (Mathf.PerlinNoise(X * .035f + o, Y * .035f) - .5f) * .35f;
-                if (u * u + v * v < 1 + wob && world.Get(X, Y, 0) != Mat.Hull) world.Fill(X, Y, 0, X, Y, 0, Mat.Air);
-            }
-        reserved.Add(new Rect(c.x - rx, c.y - ry, rx * 2, ry * 2));
-    }
-
     void Island(Vector2 c) => Dig(c + new Vector2(0, -4.4f), 4.2f, palRock, m => m == Mat.Air);
 
     // a sealed cargo crate in the fourth room, for the maps with no space for a vault
@@ -265,7 +273,7 @@ public partial class Game
         Block(x - 1.9f, f, x + 1.9f, f + 2.5f, Mat.Metal);
         Block(x - 1.5f, f + .4f, x + 1.5f, f + 2.1f, Mat.Air);
         Block(x - .6f, f + 2.1f, x + .6f, f + 2.5f, Mat.Glass);
-        return new Vector2(x, f + 1.2f);
+        return Fw(new Vector2(x, f + 1.2f));
     }
 
     // a post in a hall that leaves the corridor band through its middle open, and a skylight kept off the shaft that enters from above

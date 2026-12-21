@@ -4,7 +4,7 @@ using UnityEngine;
 
 public enum Mat : byte { Air, Rock, Regolith, Metal, Hull, Ice, Fungus, Crystal, Ore, Tank, Sand, Water, Oil, Acid, Lava, Blood, Sludge, Fire, Smoke, Steam,
     Oxygen, Hydrogen, Methane, CO2, Plasma, Thermite, Cryo, Hydrazine, Lift, DryIce, MethaneIce, RadOre, O2Tank, CryoTank,
-    Snow, Basalt, Obsidian, Rust, Scrap, Moss, Spores, Amber, Sulfur, Ash, Glass, Drum, Crate, Rubble }
+    Snow, Basalt, Obsidian, Rust, Scrap, Moss, Spores, Amber, Sulfur, Ash, Glass, Drum, Crate, Rubble, Bedrock }
 public enum Kind { Empty, Solid, Powder, Liquid, Gas, Fire }
 
 public struct MatInfo
@@ -69,7 +69,8 @@ public partial class World
         new MatInfo(Kind.Solid, .45f,.60f,.72f, dur:1),                      // drum: a barrel's painted shell, any shot opens it
         new MatInfo(Kind.Solid, .50f,.47f,.26f, dur:2),                       // crate: olive cargo plating
         new MatInfo(Kind.Powder, .27f,.25f,.31f, dur:1, den:6),               // rubble: what a broken piece of rock falls to
-    };                                                                        // _MatCol holds 48 and this is the 48th: widen it for more
+        new MatInfo(Kind.Solid, .17f,.13f,.26f, dur:4, glow:.03f),            // bedrock: pressed hard rock, past every starting tool (power 3)
+    };                                                                        // _MatCol holds 64
 
     public readonly int W, H, D;
     readonly Mat[] cells;
@@ -102,9 +103,45 @@ public partial class World
     public byte DecorAt(int x, int y) => x >= 0 && y >= 0 && x < W && y < H ? decor[y * W + x] : (byte)0;
     public void SetDecor(int x, int y, byte id) { if (x >= 0 && y >= 0 && x < W && y < H) decor[y * W + x] = id; }
 
-    public bool In(int x, int y, int z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D;
-    int Id(int x, int y, int z) => (y * D + z) * W + x;
-    public Mat Get(int x, int y, int z) { if (flat) z = 0; return In(x, y, z) ? cells[Id(x, y, z)] : (y >= H ? Mat.Air : Mat.Hull); }
+    // ---------- gravity ----------
+    // A planetoid pulls everything towards its core. The cell rules are written for "down = -y"; while a cell's rule runs, the frame
+    // turns that rule's offsets by a quarter turn so its down points at the core. Which axis is down is picked per step from the
+    // true direction (a step-wide dither, so a body moves as one), and over a few steps matter falls along the real radial.
+    public bool radial;
+    public Vector2 core;                   // in cells
+    int ox, oy, rot;                       // the frame: origin and quarter turns (0: none; only set while a cell's rule runs)
+    float dither;
+
+    void Fr(ref int x, ref int y)
+    {
+        if (rot == 0) return;
+        int a = x - ox, b = y - oy;
+        if (rot == 1) { x = ox - b; y = oy + a; }          // down -> +x
+        else if (rot == 2) { x = ox - a; y = oy - b; }     // down -> +y
+        else { x = ox + b; y = oy - a; }                   // down -> -x
+    }
+    Vector2 Turn(Vector2 v) => rot == 0 ? v : rot == 1 ? new Vector2(-v.y, v.x) : rot == 2 ? -v : new Vector2(v.y, -v.x);
+    void Frame(int x, int y)
+    {
+        ox = x; oy = y; rot = 0;
+        if (!radial) return;
+        float dx = x + .5f - core.x, dy = y + .5f - core.y, ax = Math.Abs(dx), ay = Math.Abs(dy);
+        if (ax + ay < 1) return;
+        rot = dither < ax / (ax + ay) ? (dx < 0 ? 1 : 3) : (dy > 0 ? 0 : 2);
+    }
+    // which way is down at a point (cells); straight down in a flat world
+    public Vector2 Down(Vector2 cellPos) { if (!radial) return Vector2.down; var d = core - cellPos; return d.sqrMagnitude > 1e-4f ? d.normalized : Vector2.down; }
+    // the grid step nearest to up at a cell, for scans that look "above" something
+    public Vector2Int UpStep(int x, int y)
+    {
+        var u = -Down(new Vector2(x + .5f, y + .5f));
+        return Math.Abs(u.x) > Math.Abs(u.y) ? new Vector2Int(Math.Sign(u.x), 0) : new Vector2Int(0, u.y < 0 ? -1 : 1);
+    }
+    Vector3 Pos(int x, int y, int z) { Fr(ref x, ref y); return Center(x, y, z); }
+
+    public bool In(int x, int y, int z) { Fr(ref x, ref y); return x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D; }
+    int Id(int x, int y, int z) { Fr(ref x, ref y); return (y * D + z) * W + x; }
+    public Mat Get(int x, int y, int z) { if (flat) z = 0; return In(x, y, z) ? cells[Id(x, y, z)] : (radial || y >= H ? Mat.Air : Mat.Hull); }
     public static int C(float v) => Mathf.FloorToInt(v / S);
     public Mat At(Vector3 p) => Get(C(p.x), C(p.y), C(p.z));
     public bool Blocks(int x, int y, int z) { var k = Info[(int)Get(x, y, z)].kind; return k == Kind.Solid || k == Kind.Powder; }
@@ -150,13 +187,16 @@ public partial class World
     {
         var run = next; next = active; active = run; next.Clear();
         foreach (int i in run) queued[i] = false;
-        run.Sort();     // index order is bottom row first, so a falling body moves together instead of tearing into spray
+        if (radial) SortByCore(run);
+        else run.Sort();     // index order is bottom row first, so a falling body moves together instead of tearing into spray
         tick++;
+        dither = tick * .618034f % 1;                     // golden-ratio steps: the down axis alternates evenly, not in random runs
         foreach (int i in run)
         {
             if (stamp[i] == tick) continue;               // already moved this step
             int x = i % W, z = i / W % D, y = i / (W * D);
             Mat m = cells[i];
+            Frame(x, y);
             switch (Info[(int)m].kind)
             {
                 case Kind.Powder: if (!Fall(x, y, z, m)) Slide(x, y, z, m); break;
@@ -166,7 +206,22 @@ public partial class World
                 case Kind.Solid: if (m == Mat.Ice) Melt(x, y, z); else if (m == Mat.RadOre) Decay(x, y, z); break;
             }
         }
+        rot = 0;
         Supports();
+    }
+
+    // on a planetoid "bottom row first" means nearest the core first
+    long[] order = new long[0];
+    void SortByCore(List<int> run)
+    {
+        if (order.Length < run.Count) order = new long[run.Count * 2];
+        for (int n = 0; n < run.Count; n++)
+        {
+            int i = run[n]; float dx = i % W - core.x, dy = i / (W * D) - core.y;
+            order[n] = (long)(dx * dx + dy * dy) << 32 | (uint)i;
+        }
+        Array.Sort(order, 0, run.Count);
+        for (int n = 0; n < run.Count; n++) run[n] = (int)(order[n] & 0xffffffff);
     }
 
     bool TryMove(int x, int y, int z, int dx, int dy, int dz)
@@ -270,7 +325,7 @@ public partial class World
             if (o == Mat.O2Tank || o == Mat.CryoTank) { if (rng.Next(14) == 0) { Rupture(X, Y, Z); return true; } Wake(x, y, z); continue; }
             if (Info[(int)o].kind == Kind.Solid || Info[(int)o].kind == Kind.Powder)
             {
-                if (o == Mat.Hull || o == Mat.Crystal || o == Mat.Glass || o == Mat.Obsidian || o == Mat.Drum) continue;     // drums are lined: acid ships in them
+                if (o == Mat.Hull || o == Mat.Bedrock || o == Mat.Crystal || o == Mat.Glass || o == Mat.Obsidian || o == Mat.Drum) continue;     // drums are lined: acid ships in them
                 if (o == Mat.Metal) { if (rng.Next(14) == 0) Set(X, Y, Z, Mat.Rust); else Wake(x, y, z); continue; }      // plating rusts before it dissolves
                 if (rng.Next(14) == 0)
                 {
@@ -328,7 +383,7 @@ public partial class World
         int key = x / 20 * 4096 + y / 20;
         if (blastAt.TryGetValue(key, out int t) && tick - t < 20) return;
         blastAt[key] = tick;
-        Blast?.Invoke(Center(x, y, z), radius);
+        Blast?.Invoke(Pos(x, y, z), radius);
     }
 
     public void Ignite(int x, int y, int z)
@@ -337,7 +392,7 @@ public partial class World
         if (!Info[(int)m].flammable) return;
         switch (m)
         {
-            case Mat.Tank: Set(x, y, z, Mat.Fire); TankLit?.Invoke(Center(x, y, z)); return;
+            case Mat.Tank: Set(x, y, z, Mat.Fire); TankLit?.Invoke(Pos(x, y, z)); return;
             case Mat.Thermite: HotSlag(x, y, z); return;
             case Mat.Hydrazine:
                 Set(x, y, z, Mat.Fire); life[Id(x, y, flat ? 0 : z)] = (byte)rng.Next(40, 90); Boom(x, y, z, .9f); return;
@@ -467,6 +522,7 @@ public partial class World
     void Rupture(int x, int y, int z)
     {
         Mat tank = Get(x, y, z), content = tank == Mat.O2Tank ? Mat.Oxygen : Mat.Cryo;
+        Fr(ref x, ref y); int keep = rot; rot = 0;          // works in world cells (it walks raw indices)
         var todo = new Stack<int>(); todo.Push(Id(x, y, flat ? 0 : z));
         int count = 0;
         while (todo.Count > 0 && count < 500)
@@ -483,6 +539,7 @@ public partial class World
             int px = x + rng.Next(-7, 8), py = y + rng.Next(-7, 8);
             if (Get(px, py, 0) == Mat.Air) Set(px, py, 0, content);
         }
+        rot = keep;
     }
 
     // ---------- electricity ----------
@@ -573,7 +630,7 @@ public partial class World
             if ((k != Kind.Powder && k != Kind.Liquid) || rng.Next(3) == 0) continue;
             float push = speed * (1.15f - d.magnitude / radius) * (.6f + (float)rng.NextDouble() * .8f);
             var dir = d.sqrMagnitude > 1e-6f ? d.normalized : Vector2.up;
-            Flyers.Add(new Flyer { pos = c, vel = (dir + Vector2.up * .6f).normalized * push, m = m });
+            Flyers.Add(new Flyer { pos = c, vel = (dir - Down((Vector2)c / S) * .6f).normalized * push, m = m });
             Set(x, y, 0, Mat.Air);
         }
     }
@@ -583,7 +640,7 @@ public partial class World
         for (int i = Flyers.Count - 1; i >= 0; i--)
         {
             var f = Flyers[i];
-            f.age += dt; f.vel.y -= FlyGravity * dt;
+            f.age += dt; f.vel += Down(f.pos / S) * FlyGravity * dt;
             var step = f.vel * dt; int n = Mathf.Max(1, Mathf.CeilToInt(step.magnitude / S));
             bool landed = false;
             for (int s = 0; s < n && !landed; s++)
@@ -596,12 +653,14 @@ public partial class World
             if (!landed) { Flyers[i] = f; continue; }
             // lands in the free cell it reached, or the nearest free one above it; a flyer with nowhere to go is lost
             int fx = C(f.pos.x), fy = C(f.pos.y); bool put = false;
+            var u = UpStep(fx, fy);
             for (int up = 0; up < 16 && !put; up++)
                 foreach (int dx in new[] { 0, 1, -1, 2, -2 })
                 {
-                    if (!In(fx + dx, fy + up, 0)) continue;
-                    var k = Info[(int)Get(fx + dx, fy + up, 0)].kind;
-                    if (k == Kind.Empty || k == Kind.Gas) { Set(fx + dx, fy + up, 0, f.m); put = true; break; }
+                    int X = fx + u.x * up + u.y * dx, Y = fy + u.y * up - u.x * dx;      // up the radial, a little to either side
+                    if (!In(X, Y, 0)) continue;
+                    var k = Info[(int)Get(X, Y, 0)].kind;
+                    if (k == Kind.Empty || k == Kind.Gas) { Set(X, Y, 0, f.m); put = true; break; }
                 }
             Flyers[i] = Flyers[Flyers.Count - 1]; Flyers.RemoveAt(Flyers.Count - 1);
         }

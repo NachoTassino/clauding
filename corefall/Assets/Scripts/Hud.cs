@@ -159,7 +159,7 @@ public partial class Game
 
         // bottom left: where you are
         string place = (inDeck ? "SAFE DECK" : LayerNames[depth].ToUpperInvariant());
-        int metres = Mathf.Max(0, Mathf.RoundToInt(depth * 45 + (inDeck ? 45 : startY - player.pos.y)));
+        int metres = Mathf.RoundToInt(DepthHere);                                 // under this planetoid's ground
         Box(new Rect(14, H - 94, 274, 48), Acid);
         Label(new Rect(24, H - 90, 260, 22), place, head, Ink);
         Label(new Rect(24, H - 66, 150, 16), "DEPTH " + metres + " M", Sized(pix, TextAnchor.MiddleLeft, 11), Ink);
@@ -225,10 +225,10 @@ public partial class Game
     // what the cursor is over, in words; null over empty space
     public string Under(Vector2 at)
     {
-        bool On(Actor a) => Mathf.Abs(at.x - a.pos.x) < a.half + .15f && at.y > a.pos.y - .1f && at.y < a.pos.y + a.height + .15f;
+        bool On(Actor a) { var l = a.Local((Vector3)at - a.pos); return Mathf.Abs(l.x) < a.half + .15f && l.y > -.1f && l.y < a.height + .15f; }
         if (On(player)) return "you";
         foreach (var e in enemies)
-            if (e.type == EnemyType.Warden ? Vector2.Distance(at, e.pos + Vector3.up * 1.3f) < 1.6f : On(e)) return e.type.name.ToLowerInvariant();
+            if (e.type == EnemyType.Warden ? Vector2.Distance(at, e.pos + e.up * 1.3f) < 1.6f : On(e)) return e.type.name.ToLowerInvariant();
         foreach (var k in pickups)
             if (Vector2.Distance(at, k.pos) < (k.type == Pick.Portal ? 1.2f : .5f)) return PickupName(k).ToLowerInvariant();
         foreach (var (a, b, reach, name) in scenery)
@@ -248,7 +248,7 @@ public partial class Game
 
     string PickupName(Pickup k) =>
         k.type == Pick.Gold ? "credits" : k.type == Pick.Heart ? "heart cell (+25 health)" : k.type == Pick.Restore ? "restore station"
-        : k.type == Pick.Portal ? (inDeck ? "lift down" : "exit gate") : k.type == Pick.CoreHeart ? "core heart"
+        : k.type == Pick.Portal ? (inDeck ? "lift down" : "exit gate") : k.type == Pick.Arrival ? "arrival gate (closing)" : k.type == Pick.CoreHeart ? "core heart"
         : k.type == Pick.Perk ? System.Array.Find(Perks, p => p.id == k.perk).name
         : k.type == Pick.Spell ? "spell: " + k.spell.name : k.emitter.name;
 

@@ -78,10 +78,10 @@ public partial class Game
     Mat PlugMat => Mat.Regolith;                         // the weakest solid there is: a few shots open it
 
     // a second way between two rooms, with its middle filled in: you choose whether to dig
-    void Shortcut(Vector2 a, Vector2 b)
+    void Shortcut(Vector2 a, Vector2 b, bool dug = false)
     {
-        Tunnel(a, b);
-        var mid = IsRect(mapKind) ? new Vector2(b.x, (a.y + b.y) / 2) : (a + b) / 2;
+        Tunnel(a, b, dug);
+        var mid = IsRect(mapKind) && !dug ? new Vector2(b.x, (a.y + b.y) / 2) : (a + b) / 2;
         Dig(mid, 2.4f, PlugMat, m => m == Mat.Air);
         shortcuts++;
     }
@@ -167,19 +167,21 @@ public partial class Game
         for (int i = 1; i < halls.Count; i++)
         {
             var (c, hw, hh) = halls[i];
-            Plate(c.x - hw - 1, c.y - hh, c.x + hw + 1, c.y - hh + 1.8f, water);
+            InRoom(c, () => Plate(c.x - hw - 1, c.y - hh, c.x + hw + 1, c.y - hh + 1.8f, water));
         }
     }
 
     // the rock above gives way in a few places near the player
     public void Quake()
     {
-        int px = World.C(player.pos.x), py = World.C(player.Mid.y);
-        for (int k = 0; k < 3; k++)
+        InRoom(player.Mid, () =>                          // above is the player's up: away from the core on a planetoid
         {
-            int x = px + Rand(-90, 90), ceil = Scan(x, py, 1, 150);
-            if (ceil >= 0) world.Carve(World.Center(x, ceil + 1, 0), 1.1f, 3);
-        }
+            for (int k = 0; k < 3; k++)
+            {
+                int x = foC.x + Rand(-90, 90), ceil = Scan(x, foC.y, 1, 150);
+                if (ceil >= 0) { var c = Fc(x, ceil + 1); world.Carve(World.Center(c.x, c.y, 0), 1.1f, 3); }
+            }
+        });
         PlayAt(Sound.Boom, player.pos);
         Say("The rock shudders.", 2);
     }
