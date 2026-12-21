@@ -96,6 +96,7 @@ public partial class World
         rng = new System.Random(seed);
         flat = d == 1;
         decor = new byte[w * h];
+        anch = new byte[w * h * d];
     }
 
     // background decor: a picture behind the cells, never simulated and never in the way (0: none; ids are Game.DecorPalette's)
@@ -158,6 +159,7 @@ public partial class World
         if (!In(x, y, z)) return;
         int i = Id(x, y, z);
         cells[i] = m; heat[i] = 0; vx[i] = 0;
+        if (anch[i] != 0 && !Hard(m)) Release(i, false);          // something hung from this cell (Mounts.cs)
         life[i] = m == Mat.Fire ? (byte)rng.Next(12, 45) : m == Mat.Smoke || m == Mat.Steam ? (byte)rng.Next(30, 90) : m == Mat.Plasma ? (byte)rng.Next(10, 26) : (byte)0;
         if (m == Mat.RadOre) HasRad = true;
         Touch(x, y, z);

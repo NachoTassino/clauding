@@ -130,6 +130,7 @@ public partial class Game
         w.radial = true; w.core = core / World.S;
         w.TankLit = p => litTanks.Add(p);
         w.Blast = (p, r) => blasts.Add((p, r));
+        w.Lost = DecorLost;
         w.Thud = (k, v) => PlayAt(v > 8 ? Sound.Boom : Sound.Hit, new Vector3(k.Centre.x, k.Centre.y, Plane));
         inDeck = false;
         ShapeGround(90 * Mathf.Deg2Rad, rect ? 11 : 8, rules.groundAmp);
@@ -256,6 +257,7 @@ public partial class Game
         int glass = 0; for (int gx = 0; gx < w.W; gx++) for (int gy = 0; gy < w.H; gy++) if (w.Get(gx, gy, 0) == Mat.Glass) glass++;
         note = "vault " + placed.Contains(0) + ", rooms " + rooms.Count + ", claimed " + L.claimed.Count + ", heart at " + heartAt + ", glass " + glass + ", metal " + Count(w, Mat.Metal);
 
+        w.CheckMounts();                                // what later building cut the hold from goes before play (Mounts.cs)
         w.WakeAll();
         Decorate(spawn, rooms);
         Ambience(theme.fog, theme.accent, depth, rules.ambient);                // the music is the layer's: it grows tenser with depth

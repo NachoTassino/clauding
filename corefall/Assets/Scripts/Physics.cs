@@ -77,16 +77,24 @@ public partial class World
     // so a stream reads as a stream and not as dots
     public Mat Streak(int x, int y)
     {
-        Frame(x, y);                                       // "below" is towards the core
+        // "below" is towards the core: the frame of Frame(), kept in locals, because the survey calls this from many threads at once and
+        // the shared frame fields are for the one thread that runs the cell rules
+        int rt = 0;
+        if (radial) { float dx = x + .5f - core.x, dy = y + .5f - core.y, ax = Math.Abs(dx), ay = Math.Abs(dy); if (ax + ay >= 1) rt = dither < ax / (ax + ay) ? (dx < 0 ? 1 : 3) : (dy > 0 ? 0 : 2); }
+        int sx = rt == 1 ? 1 : rt == 3 ? -1 : 0, sy = rt == 0 ? -1 : rt == 2 ? 1 : 0;      // one step below, on the grid
+        Mat Raw(int k) { int X = x + sx * k, Y = y + sy * k; return X >= 0 && Y >= 0 && X < W && Y < H ? cells[Y * D * W + X] : (radial || Y >= H ? Mat.Air : Mat.Hull); }
         var found = Mat.Air;
         for (int d = 1; d <= 6; d++)
         {
-            var under = Get(x, y - d, 0);
+            var under = Raw(d);
             if (under == Mat.Air) continue;
-            if (Info[(int)under].kind == Kind.Liquid && Free(x, y - d - 1, 0) && d <= Math.Max(2, (int)life[Id(x, y - d, 0)])) found = under;
+            if (Info[(int)under].kind == Kind.Liquid)
+            {
+                var beyond = Info[(int)Raw(d + 1)].kind;
+                if ((beyond == Kind.Empty || beyond == Kind.Gas || beyond == Kind.Fire) && d <= Math.Max(2, (int)life[(y + sy * d) * D * W + x + sx * d])) found = under;
+            }
             break;
         }
-        rot = 0;
         return found;
     }
 

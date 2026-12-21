@@ -173,9 +173,12 @@ public partial class Game
     // ---------- background decor ----------
     // pictures painted behind the cells: never in the way, never broken. Same character pictures, own palette.
     enum Anchor { Floor, Ceiling, Wall }
-    public static int[,] decorStats = new int[10, 2];       // per kind: base cells of floor and ceiling decor, and how many of them have nothing solid to stand on or hang from
+    public static int[,] decorStats = new int[10, 2];       // per kind: painted columns hung on a solid cell, and how many of them later building cut away
     // art is a fixed picture; make draws a new one each time (natural or stretchable shapes), from the level's random numbers
-    class DecorDef { public string name; public string[] art; public Func<System.Random, string[]> make; public MapKind[] kinds; public Anchor anchor; public int minLayer, weight = 1; }
+    class DecorDef { public string name; public string[] art; public Func<System.Random, string[]> make; public MapKind[] kinds; public Anchor anchor; public int minLayer, weight = 1;
+        public bool solid;                  // made of cells of the host matter instead of painted
+        public bool falls; public Mat debris = Mat.Rubble;       // painted: when its hold goes, some of it comes down as this loose matter instead of just going
+    }
     static string[] ArtOf(DecorDef d, System.Random r) => d.make != null ? d.make(r) : d.art;
 
     // a blank canvas, and the canvas as picture rows
@@ -188,9 +191,9 @@ public partial class Game
     }
 
     // hanging rock teeth: a ragged base and tapering spikes of random length, each lit down its left side
-    static string[] Stalactites(System.Random r)
+    static string[] Stalactites(System.Random r, int lo = 18, int hi = 40)
     {
-        int wide = r.Next(20, 40), tall = r.Next(18, 40);
+        int wide = r.Next(20, 40), tall = r.Next(lo, hi);
         var g = Canvas(wide, tall);
         for (int x = 0; x < wide; x++) for (int y = 0, b = 1 + r.Next(3); y < b; y++) g[y, x] = 'r';
         for (int x = r.Next(0, 3); x < wide - 2; )
@@ -299,11 +302,11 @@ public partial class Game
             "fpwkwkwkwkwkwkpf",
             "fppppppppppppppf",
             "ffffffffffffffff" } },
-        new DecorDef { name = "pipe run", weight = 2, kinds = Built, anchor = Anchor.Ceiling, make = Pipes },
+        new DecorDef { name = "pipe run", weight = 2, kinds = Built, anchor = Anchor.Ceiling, make = Pipes, falls = true, debris = Mat.Scrap },
         new DecorDef { name = "blast door", kinds = Built, anchor = Anchor.Floor, make = Door },
         new DecorDef { name = "creature eggs", weight = 2, kinds = Organic, minLayer = 1, anchor = Anchor.Floor, make = Eggs },
-        new DecorDef { name = "stalactites", weight = 3, kinds = Dug, anchor = Anchor.Ceiling, make = Stalactites },
-        new DecorDef { name = "stalagmites", weight = 2, kinds = Dug, anchor = Anchor.Floor, make = r => Flip(Stalactites(r)) },
+        new DecorDef { name = "stalactites", weight = 3, kinds = Dug, anchor = Anchor.Ceiling, solid = true, make = r => Stalactites(r, 6, 13) },
+        new DecorDef { name = "stalagmites", weight = 2, kinds = Dug, anchor = Anchor.Floor, solid = true, make = r => Flip(Stalactites(r, 6, 13)) },
     };
 
     // the palette's level colours: rock from the kind's rock, light strips in its accent
@@ -325,6 +328,8 @@ public partial class Game
 
     // a few decor pictures in the room around c (half sizes in metres), on its floor, from its ceiling or on the open wall
     // hall: a built room with a back wall; in a cave, wall pictures would float in the dark
+    // Every picture on a floor or ceiling goes through the same steps, whatever it is: cut to the columns that have a hold (Trim), then
+    // either grown as cells of the host material (solid) or painted and mounted on those holds (Mounts.cs), so that it goes when they do.
     void PlaceDecor(Vector2 c, float halfW, float halfH, int count, bool hall)
     {
         var pool = new List<DecorDef>(Array.FindAll(Decor, d => d.minLayer <= depth && (d.kinds == null || Array.IndexOf(d.kinds, mapKind) >= 0) && (hall || d.anchor != Anchor.Wall)));
@@ -338,19 +343,75 @@ public partial class Game
                 var art = ArtOf(def, rng);
                 int x = Cell(c.x + Span(-halfW, halfW) * .8f), y = Cell(c.y + Span(-halfH, halfH) * .6f), tall = art.Length, top;
                 var here = Fc(x, y); if (world.Blocks(here.x, here.y, 0)) continue;
+                int[] hold = null;
                 if (def.anchor == Anchor.Floor) { int g = Scan(x, y, -1, 120); if (g < 0) continue; top = g + tall; }
                 else if (def.anchor == Anchor.Ceiling) { int g = Scan(x, y, 1, 120); if (g < 0) continue; top = g; }
                 else top = y + tall / 2;
-                if (StampDecor(world, art, x, top, Fc))
-                {
-                    if (def.anchor != Anchor.Wall)          // audit: how much of the picture's base has nothing solid behind it
-                    {
-                        bool up = def.anchor == Anchor.Ceiling; var row = art[up ? 0 : art.Length - 1]; int sy = up ? top : top - art.Length;
-                        for (int i = 0; i < row.Length; i++) if (row[i] != '.') { var s = Fc(x - row.Length / 2 + i, sy); decorStats[(int)mapKind, 0]++; if (!world.Blocks(s.x, s.y, 0)) decorStats[(int)mapKind, 1]++; }
-                    }
-                    break;
-                }
+                if (def.anchor != Anchor.Wall && (art = Trim(art, def.anchor == Anchor.Ceiling, x, top, out hold)) == null) continue;
+                if (def.solid) { StampSolid(art, x, top, hold); break; }
+                if (StampDecor(world, art, x, top, Fc)) { if (hold != null) MountDecor(def, art, x, top, hold); break; }
             }
+    }
+
+    // The columns of a floor or ceiling picture that have something solid to stand on or hang from, and the cell holding each (-1: cut
+    // away). A picture with less than half of its columns held is not placed. The hold is checked across the whole width, as in Terraria.
+    string[] Trim(string[] art, bool ceiling, int x, int top, out int[] hold)
+    {
+        int wide = art[0].Length, x0 = x - wide / 2, y = ceiling ? top : top - art.Length, kept = 0, have = 0;
+        hold = new int[wide];
+        for (int i = 0; i < wide; i++)
+        {
+            bool content = false; foreach (var row in art) if (row[i] != '.') { content = true; break; }
+            if (content) have++;
+            var s = Fc(x0 + i, y);
+            hold[i] = content && world.In(s.x, s.y, 0) && world.Blocks(s.x, s.y, 0) ? s.y * world.W + s.x : -1;
+            if (hold[i] >= 0) kept++;
+        }
+        if (have == 0 || kept * 2 < have) return null;
+        var rows = new string[art.Length];
+        for (int j = 0; j < rows.Length; j++) { var ch = art[j].ToCharArray(); for (int i = 0; i < wide; i++) if (hold[i] < 0) ch[i] = '.'; rows[j] = new string(ch); }
+        return rows;
+    }
+
+    // a picture made of cells, in the matter it hangs from or stands on (rock grows rock, ice grows ice): the world's own rules then hold it,
+    // break it and drop it, and a brittle host makes brittle spikes
+    void StampSolid(string[] art, int x, int top, int[] hold)
+    {
+        int wide = art[0].Length, x0 = x - wide / 2;
+        for (int i = 0; i < wide; i++)
+        {
+            if (hold[i] < 0) continue;
+            var host = world.Get(hold[i] % world.W, hold[i] / world.W, 0);
+            if (host == Mat.Hull || host == Mat.Bedrock || World.Info[(int)host].kind != Kind.Solid) host = palRock;
+            for (int j = 0; j < art.Length; j++)
+            {
+                if (art[j][i] == '.') continue;
+                var cell = Fc(x0 + i, top - j);
+                if (world.Get(cell.x, cell.y, 0) == Mat.Air) world.Fill(cell.x, cell.y, 0, cell.x, cell.y, 0, host);
+            }
+        }
+    }
+
+    // each held column of a painted picture is one mount: it goes (and may fall) when its own hold goes, so a broken ceiling erodes the picture
+    void MountDecor(DecorDef def, string[] art, int x, int top, int[] hold)
+    {
+        int wide = art[0].Length, x0 = x - wide / 2;
+        for (int i = 0; i < wide; i++)
+        {
+            if (hold[i] < 0) continue;
+            var pics = new List<int>();
+            for (int j = 0; j < art.Length; j++) if (art[j][i] != '.') { var cell = Fc(x0 + i, top - j); pics.Add(cell.y * world.W + cell.x); }
+            world.Hold(new[] { hold[i] }, pics.ToArray(), def);
+            decorStats[(int)mapKind, 0]++;
+        }
+    }
+
+    // a mount lost its hold: the picture goes, and where it falls (a pipe run) some of it comes down as loose matter
+    void DecorLost(Mount m, bool sweep)
+    {
+        var def = m.owner as DecorDef;
+        foreach (int p in m.pics) { world.ClearDecor(p); if (!sweep && def != null && def.falls && p % 3 == 0) world.Shed(p, def.debris); }
+        if (sweep) decorStats[(int)mapKind, 1]++;
     }
 
     // paints a decor picture centred on x with its top row at top; false when it would cover other decor

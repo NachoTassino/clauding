@@ -252,6 +252,11 @@ public class Harness : MonoBehaviour
 
         // space materials: each pair is run in a small sealed chamber and checked for what it should turn into
         string DecorAudit() { var s = new List<string>(); for (int k = 0; k < 10; k++) if (Game.decorStats[k, 0] > 0) s.Add(Game.KindNames[k] + " " + Game.decorStats[k, 1] + "/" + Game.decorStats[k, 0]); return string.Join(", ", s); }
+        // mounts: a held cell that is broken, melted or swapped, or cut behind the world's back, tells its owner exactly when it should
+        string MountCheck() { var m = Chamber(20, 10); m.Fill(1, 1, 0, 18, 3, 0, Mat.Rock); int n = 0, s = 0; m.Lost = (q, sw) => { n++; if (sw) s++; };
+            foreach (int hx in new[] { 5, 9, 12, 15 }) m.Hold(new[] { 3 * 20 + hx }, new[] { 4 * 20 + hx }, null);
+            m.Set(5, 3, 0, Mat.Air); m.Set(9, 3, 0, Mat.Water); m.Set(12, 3, 0, Mat.Ice); m.Fill(15, 3, 0, 15, 3, 0, Mat.Air); m.CheckMounts();
+            return n == 3 && s == 1 ? null : "mounts: " + n + " lost (want 3: broken, melted and swept), " + s + " by the sweep (want 1)"; }
         World Chamber(int cw, int ch) { var c = new World(cw, ch, 1, 7); c.Fill(0, 0, 0, cw - 1, 0, 0, Mat.Hull); c.Fill(0, ch - 1, 0, cw - 1, ch - 1, 0, Mat.Hull); c.Fill(0, 0, 0, 0, ch - 1, 0, Mat.Hull); c.Fill(cw - 1, 0, 0, cw - 1, ch - 1, 0, Mat.Hull); return c; }
         int Count(World c, Mat m) { int n = 0; for (int gx = 0; gx < c.W; gx++) for (int gy = 0; gy < c.H; gy++) if (c.Get(gx, gy, 0) == m) n++; return n; }
         void Run(World c, int steps) { c.WakeAll(); for (int k = 0; k < steps; k++) c.Step(); }
@@ -293,6 +298,7 @@ public class Harness : MonoBehaviour
         var hardW = Chamber(60, 60); hardW.Fill(1, 1, 0, 58, 58, 0, Mat.Rock); hardW.Carve(World.Center(30, 30, 0), .5f, 3);
         var softW = Chamber(60, 60); softW.Fill(1, 1, 0, 58, 58, 0, Mat.Ice); softW.Carve(World.Center(30, 30, 0), .5f, 3);
         int inRock = 58 * 58 - Count(hardW, Mat.Rock), inIce = 58 * 58 - Count(softW, Mat.Ice);
+        var mountBad = MountCheck(); if (mountBad != null) bad.Add(mountBad);
         if (inIce < inRock * 2) bad.Add("a blast breaks brittle matter farther than rock (ice " + inIce + " cells, rock " + inRock + ")");
         var shade = Chamber(60, 30); shade.Fill(1, 1, 0, 58, 28, 0, Mat.Rock); shade.Fill(34, 1, 0, 36, 28, 0, Mat.Bedrock); shade.Carve(World.Center(30, 15, 0), 1.2f, 3);
         if (shade.Get(40, 15, 0) != Mat.Rock) bad.Add("bedrock shadows the rock behind it from a blast");
@@ -543,7 +549,7 @@ public class Harness : MonoBehaviour
             }
         Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of planetoid (radius " + Mathf.RoundToInt(game.SurfaceR) + " m), four seeds each, and a random kind on every layer: a walkable way from the landing to the exit at the core, hard rock in all " + hard + ", and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
             + "; every kind holds its landmark (" + loose + " of 40 had to stand loose in a hall) and the " + built + " levels share " + cuts + " plugged shortcuts"
-            + "; decor base cells with nothing solid behind them, by kind: " + DecorAudit()
+            + "; decor columns hung on solid cells and how many later building cut away (cut/hung), by kind: " + DecorAudit()
             + "; two maps of one kind overlap " + Mathf.RoundToInt(meanAlike * 100) + "% beyond chance on average (most " + Mathf.RoundToInt(alike[alike.Count - 1] * 100) + "%); " + game.rebuilds + " levels rebuilt for want of a way down");
 
         // modifiers: none on layer 1; each does what it says and still leaves a way to the exit
