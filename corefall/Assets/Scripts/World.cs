@@ -186,12 +186,40 @@ public partial class World
         Wake(x - 1, y + 1, z); Wake(x + 1, y + 1, z);      // whatever could now slide in from above
     }
 
+    // Not everything awake is worth a step now. Cells that are empty by now are dropped; cells far from the player (SetFocus) run only every
+    // FarEvery-th step and are carried over meanwhile, so the rest of the planetoid settles slowly while you are elsewhere (Noita simulates
+    // only the areas near the player too). Without a focus (the harness's chambers) everything runs every step.
+    int focusX, focusY, focusRange; const int FarEvery = 4;
+    public void SetFocus(int x, int y, int range) { focusX = x; focusY = y; focusRange = range; }
+
+    void Prune(List<int> run)
+    {
+        long reach = (long)focusRange * focusRange; int keep = 0;
+        for (int n = 0; n < run.Count; n++)
+        {
+            int i = run[n];
+            if (Info[(int)cells[i]].kind == Kind.Empty) continue;
+            if (focusRange > 0)
+            {
+                long dx = i % W - focusX, dy = i / (W * D) - focusY;
+                if (dx * dx + dy * dy > reach && (i + tick) % FarEvery != 0) { if (!queued[i]) { queued[i] = true; next.Add(i); } continue; }
+            }
+            run[keep++] = i;
+        }
+        run.RemoveRange(keep, run.Count - keep);
+    }
+
+    public int Pending => next.Count;                 // cells awake for the next step (the harness's measure of the work)
+
     public void Step()
     {
         var run = next; next = active; active = run; next.Clear();
         foreach (int i in run) queued[i] = false;
+        Prune(run);
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         if (radial) SortByCore(run);
         else run.Sort();     // index order is bottom row first, so a falling body moves together instead of tearing into spray
+        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
         tick++;
         dither = tick * .618034f % 1;                     // golden-ratio steps: the down axis alternates evenly, not in random runs
         foreach (int i in run)
@@ -210,8 +238,16 @@ public partial class World
             }
         }
         rot = 0;
+        long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
         Supports();
+        long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
+        Spent[0] += t1 - t0; Spent[1] += t2 - t1; Spent[2] += t3 - t2;
     }
+
+    public readonly long[] Spent = new long[3];       // timer ticks spent ordering, running the cells and finding cut-loose pieces (the harness's profile)
+
+    // what is awake for the next step, by material (the harness's profile)
+    public Dictionary<Mat, int> Census() { var c = new Dictionary<Mat, int>(); foreach (int i in next) { c.TryGetValue(cells[i], out int n); c[cells[i]] = n + 1; } return c; }
 
     // on a planetoid "bottom row first" means nearest the core first
     long[] order = new long[0];

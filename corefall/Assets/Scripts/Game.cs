@@ -160,6 +160,7 @@ public partial class Game : MonoBehaviour
         foreach (var t in litTanks.ToArray()) { litTanks.Remove(t); Explode(t, 2.2f, 40, 2, .5f, null); }
         foreach (var b in blasts.ToArray()) { blasts.Remove(b); Explode(b.at, b.radius, b.radius * 16, 1, .25f, null); }
         simClock += dt;
+        world.SetFocus(World.C(player.pos.x), World.C(player.pos.y), 450);       // the screen is about 190 cells from the player to its corner (World.Prune)
         for (int i = 0; simClock >= .033f && i < 2; i++) { world.Step(); simClock -= .033f; }
         if (simClock > .066f) simClock = 0;
         world.Fly(dt);

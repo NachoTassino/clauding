@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
@@ -41,7 +42,7 @@ public class Harness : MonoBehaviour
 #endif
     }
 
-    public static bool Wanted => Arg("--screenshot") != null || Arg("--self-test") != null || Arg("--lineup") != null || Arg("--tour") != null || Arg("--showroom") != null || Arg("--physics") != null;
+    public static bool Wanted => Arg("--screenshot") != null || Arg("--self-test") != null || Arg("--lineup") != null || Arg("--tour") != null || Arg("--showroom") != null || Arg("--physics") != null || Arg("--perf") != null;
 
     // --showroom <file>: every prop and decor picture side by side in one lit room, to judge them together
     IEnumerator Showroom(string file)
@@ -88,6 +89,48 @@ public class Harness : MonoBehaviour
             ScreenCapture.CaptureScreenshot(path);
             for (int i = 0; i < 300 && !File.Exists(path); i++) yield return null;
         }
+    }
+
+    // --perf <file>: how long the cell simulation takes on the real planetoid (run without --scale), in the cases that matter:
+    // right after generation (everything awake), idle, after a blast and with a spill of water. PERF_KINDS picks the map kinds ("0,3,9").
+    IEnumerator Perf(string file)
+    {
+        var lines = new List<string>();
+        for (int i = 0; i < 20; i++) yield return null;
+        string only = Environment.GetEnvironmentVariable("PERF_KINDS") ?? "0,3,9";
+        string Run(World w, int steps)                              // per-step milliseconds of the simulation alone
+        {
+            var t = new List<double>(); var sw = new System.Diagnostics.Stopwatch(); int woke = w.Pending; Array.Clear(w.Spent, 0, 3);
+            for (int i = 0; i < steps; i++) { sw.Restart(); w.Step(); t.Add(sw.Elapsed.TotalMilliseconds); }
+            t.Sort();
+            double ms(int k) => w.Spent[k] * 1000.0 / System.Diagnostics.Stopwatch.Frequency / steps;
+            string split = string.Format(" [order {0:0.0}, cells {1:0.0}, supports {2:0.0}]", ms(0), ms(1), ms(2));
+            return string.Format("{0:0.0} ms mean, {1:0.0} p95, {2:0.0} worst, {3} awake at the start and {4} at the end", t.Average(), t[(int)(t.Count * .95)], t[t.Count - 1], woke, w.Pending) + split;
+        }
+        foreach (var s in only.Split(','))
+        {
+            int kind = int.Parse(s);
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            game.forceKind = kind; game.depth = kind == 0 ? 0 : 2; game.LoadLevel(); game.forceKind = -1;
+            double load = sw.Elapsed.TotalMilliseconds;
+            var w = game.world;
+            lines.Add(Game.KindNames[kind] + ": " + w.W + " x " + w.H + " cells, generated in " + Mathf.RoundToInt((float)load) + " ms, " + GC.GetTotalMemory(false) / 1048576 + " MB managed");
+            yield return null;
+            lines.Add("  just built:  " + Run(w, 120));
+            for (int i = 0; i < 40 && w.Pending > 300; i++) { for (int k = 0; k < 20; k++) w.Step(); yield return null; }      // let it settle
+            lines.Add("  idle:        " + Run(w, 120));
+            var census = w.Census(); var top = new List<KeyValuePair<Mat, int>>(census); top.Sort((a, b) => b.Value - a.Value);
+            lines.Add("  awake when idle, by material: " + string.Join(", ", top.GetRange(0, Math.Min(8, top.Count)).Select(e => e.Key + " " + e.Value)));
+            var p = game.player.pos; game.Explode(p + new Vector3(2.5f, .3f, 0), 3f, 0, 2, .2f, null);
+            lines.Add("  after blast: " + Run(w, 120));
+            int cx = World.C(p.x), cy = World.C(p.y);
+            for (int x = -45; x < 45; x++) for (int y = 20; y < 110; y++) if (!w.Blocks(cx + x, cy + y, 0)) w.Set(cx + x, cy + y, 0, Mat.Water);
+            lines.Add("  water spill: " + Run(w, 120));
+            float t0 = Time.realtimeSinceStartup;
+            for (int i = 0; i < 120; i++) yield return null;
+            lines.Add("  whole frame, idle game: " + ((Time.realtimeSinceStartup - t0) / 120 * 1000).ToString("0.0") + " ms");
+        }
+        File.WriteAllLines(file, lines);
     }
 
     // --lineup <folder>: every model on a bare stage, one close photo each (side and three-quarter) plus all of them at play scale
@@ -169,6 +212,7 @@ public class Harness : MonoBehaviour
         else if (Arg("--tour") != null) yield return Tour(Arg("--tour"));
         else if (Arg("--showroom") != null) yield return Showroom(Arg("--showroom"));
         else if (Arg("--physics") != null) Lab.Sheet(Arg("--physics"));
+        else if (Arg("--perf") != null) yield return Perf(Arg("--perf"));
         else
         {
             for (int i = 0; i < 120; i++) { if (i == 5 || i == 60) StepAside(); yield return null; }
@@ -311,6 +355,10 @@ public class Harness : MonoBehaviour
         var wire = Chamber(14, 4); wire.Fill(1, 1, 0, 12, 1, 0, Mat.Water); wire.Fill(1, 2, 0, 3, 2, 0, Mat.Metal);
         var live = wire.Conduct(World.Center(6, 1, 0), 100);
         if (live.Count < 14 || !wire.Wired(live, World.Center(2, 2, 0))) bad.Add("current runs through water and metal (" + live.Count + " cells)");
+        var lod = Chamber(80, 60); lod.SetFocus(5, 40, 15); lod.Fill(5, 45, 0, 5, 45, 0, Mat.Sand); lod.Fill(75, 45, 0, 75, 45, 0, Mat.Sand);
+        int Top(World c, int x) { for (int gy = 58; gy > 0; gy--) if (c.Get(x, gy, 0) == Mat.Sand) return gy; return -1; }
+        Run(lod, 14); int nearAt = Top(lod, 5), farAt = Top(lod, 75); Run(lod, 200);
+        if (nearAt >= farAt - 10 || Top(lod, 75) > 3) bad.Add("far cells fall slower than near ones but still land (near at " + nearAt + ", far at " + farAt + " after 14 steps, far at " + Top(lod, 75) + " after 200)");
         var tableBad = World.ReactionCheck(); if (tableBad != null) bad.Add(tableBad);
         var stainBad = game.StatusCheck(); if (stainBad != null) bad.Add("status: " + stainBad);
         var eat = Chamber(14, 6); eat.Fill(1, 1, 0, 5, 1, 0, Mat.Rock); eat.Fill(8, 1, 0, 12, 1, 0, Mat.Glass); eat.Fill(1, 2, 0, 12, 2, 0, Mat.Acid); Run(eat, 400);
