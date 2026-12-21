@@ -43,7 +43,8 @@ Shader "Corefall/Thing" {
         // a hard highlight on metal only: on small matte parts it is just a lone white speck
         float spec = step(.6, pow(saturate(dot(n, normalize(l + toEye))), lerp(6, 40, _Smooth))) * saturate(_Metal * 2 - 1);
         float3 body = _Color.rgb * (1 - .35 * _Metal);
-        float3 c = body * (sky * Steps(.62 + .45 * n.y, 2) + light * (.22 + 1.45 * diffuse)) + light * spec;
+        // the shadow step stays at half the base colour, as a pixel artist's ramp does: a darker one turns every hue to grey
+        float3 c = body * (sky * Steps(.62 + .45 * n.y, 2) + light * (.5 + 1.1 * diffuse)) + light * spec;
         c = max(c, float3(.045, .045, .06) + _Color.rgb * .05);     // only the outline is black, so dark parts keep their shape
         c += _Color.rgb * _Glow + float3(1, .55, .7) * _Flash * 1.6;
         return float4(c, 1);

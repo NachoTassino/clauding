@@ -34,12 +34,13 @@ Shader "Corefall/Post" {
       float3 aces(float3 x) { return saturate(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14)); }
       float4 frag(v2f i) : SV_Target {
         float2 d = i.uv - .5;
-        float3 c = tex2D(_MainTex, i.uv).rgb;
-        c += tex2D(_Bloom, i.uv).rgb * .13;
-        // drain the colour, except from things bright enough to be light sources themselves
+        float4 src = tex2D(_MainTex, i.uv);
+        float3 c = src.rgb + tex2D(_Bloom, i.uv).rgb * .13;
+        // drain the colour, except from things bright enough to be light sources themselves, and from the models (alpha 0,
+        // written by Pixels.shader): creatures and the runner have to stand out against the grey rock
         float grey = dot(c, float3(.299, .587, .114));
-        float shining = saturate(max(c.r, max(c.g, c.b)) - .65);
-        c = lerp(grey * float3(.94, .99, 1.07), c, lerp(.4, .85, shining));
+        float shining = saturate(max(c.r, max(c.g, c.b)) - .65), model = saturate(1 - src.a * 2);
+        c = lerp(grey * float3(.94, .99, 1.07), c, lerp(lerp(.4, .85, shining), .92, model));
         c = aces(c * .9);
         c = lerp(c, c * c * (3 - 2 * c), .3);   // deeper shadows
         c *= 1 - dot(d, d) * .85;        // the dark closes in at the edges

@@ -330,6 +330,17 @@ public partial class Game
         return all;
     }
 
+    // The creature kit. A creature is seen at a few dozen pixels, so it is built from few, large masses (nothing thinner than
+    // about two cells, World.S * 2) in three paints: its own colour, a dark of the same hue, and one glow for eyes and weak
+    // points. No chrome: its highlights turn into specks. Each creature's glow is in Glows.
+    static readonly Dictionary<EnemyType, Color> Glows = new Dictionary<EnemyType, Color> {
+        { EnemyType.Mite, Pink }, { EnemyType.Drifter, Acid }, { EnemyType.Scav, Pink }, { EnemyType.Popper, Acid },
+        { EnemyType.Welder, Acid }, { EnemyType.Spitter, Acid }, { EnemyType.Golem, Orng }, { EnemyType.Warden, new Color(1f, .1f, .15f) },
+    };
+    const float Thin = World.S * 1.6f;                     // the thinnest a limb or band may be and still show
+    static (Material shell, Material dark, Material glow) Kit(EnemyType t) =>
+        (Paint(t.color, 0, .2f, .5f), Paint(Color.Lerp(Ink, t.color, .3f), 0, .1f, .4f), Lit(Glows[t], 2.6f));
+
     GameObject BuildEnemy(EnemyType t)
     {
         GameObject go = t == EnemyType.Mite ? BuildMite(t) : t == EnemyType.Drifter ? BuildDrifter(t) : t == EnemyType.Popper ? BuildPopper(t)
@@ -340,7 +351,7 @@ public partial class Game
 
     GameObject BuildMite(EnemyType t)
     {
-        var shell = Paint(t.color, 0, .55f, .7f); var black = Black; var chrome = Chrome(new Color(.55f, .55f, .62f)); var eye = Lit(Pink, 5);
+        var (shell, dark, eye) = Kit(t);
         var f = Forge.Skeleton(t.name);
         var body = f.Joint(null, V(0, .28f));
         var head = f.Joint(body, V(0, -.01f, .21f));
@@ -355,26 +366,19 @@ public partial class Game
             legs.Add((hip, knee, x, z, (i + i / 2) % 2 * .5f));
         }
 
-        f.On(body).Loft(black, default, 2.8f, null, S(-.09f, .12f, .19f), S(-.03f, .19f, .25f), S(.05f, .17f, .23f), S(.09f, .09f, .15f));
-        f.Loft(shell, V(0, .06f, -.02f), 2.4f, null, S(0, .165f, .19f), S(.045f, .13f, .16f), S(.075f, .05f, .09f));
-        for (int i = 0; i < 4; i++) f.Box(chrome, V(0, .135f - Mathf.Abs(i - 1.5f) * .008f, -.11f + i * .062f), V(.07f, .014f, .022f), .005f);
-        foreach (float x in new[] { -1f, 1f }) { f.Box(Lit(Pink, 3), V(x * .178f, .005f), V(.008f, .016f, .26f), .002f); Bolts(f, chrome, .03f, V(x * .15f, .065f, .09f), V(x * .15f, .065f, -.1f)); }
-        f.Text(V(0, .146f, -.02f), AlongZ, "M-30", .045f, Bone, dot);
-        f.On(head).Loft(shell, default, 2.6f, null, S(-.07f, .07f, .06f), S(-.01f, .11f, .095f, .01f), S(.055f, .08f, .07f));
-        f.Box(black, V(0, .005f, .09f), V(.17f, .06f, .04f), .018f);
-        for (int i = -2; i <= 2; i++) f.Ball(eye, V(i * .033f, .012f + (i % 2) * .016f, .112f), Vector3.one * (i == 0 ? .034f : .024f), 10);
-        foreach (var (jaw, x) in new[] { (jawL, -1f), (jawR, 1f) })
-            f.On(jaw).Ball(black, default, Vector3.one * .04f, 8).Tube(chrome, .016f, default, V(x * .045f, -.015f, .075f), V(-x * .01f, -.035f, .15f)).Ball(eye, V(-x * .01f, -.035f, .15f), Vector3.one * .018f, 8);
-        f.On(tail).Loft(black, V(0, 0, -.1f), 2.2f, AlongZ, S(-.14f, .05f, .04f), S(-.07f, .13f, .09f), S(.03f, .145f, .1f), S(.1f, .1f, .07f));
-        for (int i = 0; i < 3; i++) f.Ring(Lit(Orng, 2.5f), V(0, 0, -.06f - i * .055f), AlongZ, .128f - i * .024f, .006f, 24);
-        f.Cyl(chrome, V(0, 0, -.25f), AlongZ, .025f, .06f, 8);
-        f.Sleeve(Rubber, body, tail, V(0, 0, -.02f), .085f, .08f, 2, Vector3.back);
-        foreach (var feeler in new[] { feelerL, feelerR }) f.Hose(chrome, .009f, .004f, (feeler[0], default), (feeler[1], default), (feeler[2], default), (feeler[2], V(0, -.09f)));
+        // a low armoured tick: a humped red shell in two plates, a dark belly, a glowing visor and a tail lamp
+        f.On(body).Ball(dark, V(0, -.02f), V(.34f, .16f, .5f), 16);
+        f.Ball(shell, V(0, .05f, .02f), V(.36f, .24f, .44f), 16);
+        f.Box(dark, V(0, .15f, -.04f), V(.3f, .07f, .11f), .02f);                         // the seam between the two plates
+        f.On(head).Ball(shell, V(0, 0, .02f), V(.22f, .17f, .2f), 14);
+        f.Box(eye, V(0, .02f, .1f), V(.16f, .07f, .05f), .015f);
+        foreach (var (jaw, x) in new[] { (jawL, -1f), (jawR, 1f) }) f.On(jaw).Tube(dark, Thin * .5f, default, V(x * .03f, -.02f, .08f), V(-x * .01f, -.04f, .15f));
+        f.On(tail).Ball(dark, V(0, 0, -.1f), V(.22f, .17f, .26f), 14).Box(eye, V(0, .02f, -.22f), V(.1f, .07f, .05f), .015f);
+        foreach (var feeler in new[] { feelerL, feelerR }) f.Hose(dark, Thin * .55f, Thin * .4f, (feeler[0], default), (feeler[1], default), (feeler[2], default), (feeler[2], V(0, -.09f)));
         foreach (var (hip, knee, x, z, _) in legs)
         {
-            f.On(hip).Ball(shell, default, Vector3.one * .085f, 12).Loft(black, default, 2, null, S(-.19f, .022f, .022f), S(-.1f, .034f, .034f), S(-.02f, .028f, .028f));
-            f.Box(shell, V(0, -.1f, .028f), V(.03f, .12f, .016f), .006f);
-            f.On(knee).Ball(chrome, default, Vector3.one * .06f, 10).Loft(chrome, default, 2, null, S(-.27f, .004f, .004f), S(-.13f, .022f, .022f), S(-.02f, .026f, .026f));
+            f.On(hip).Tube(shell, Thin * .6f, default, V(0, -.21f));
+            f.On(knee).Tube(dark, Thin * .5f, default, V(0, -.26f));
         }
 
         var go = f.Build(t.name);
@@ -399,7 +403,7 @@ public partial class Game
 
     GameObject BuildDrifter(EnemyType t)
     {
-        var shell = Chrome(t.color); var black = Black; var chrome = Chrome(new Color(.6f, .6f, .68f));
+        var (shell, dark, glow) = Kit(t);
         var f = Forge.Skeleton(t.name);
         var core = f.Joint(null, V(0, .55f));
         var bell = f.Joint(core, V(0, .03f));
@@ -409,22 +413,18 @@ public partial class Game
         var tails = new Transform[6][];
         for (int i = 0; i < 6; i++) tails[i] = Chain(f, core, Rot(0, i * 60 + 30) * V(0, -.08f, .2f), 5, .13f, Rot(0, i * 60 + 30));
 
-        f.On(bell).Lathe(shell, default, Quaternion.identity, 40, true, Vector3.one, R(.34f, -.03f), R(.43f, .025f), R(.37f, .17f), R(.23f, .28f), R(0, .32f));
-        f.Ring(Lit(Pink, 3), V(0, .005f), Quaternion.identity, .405f, .016f);
-        for (int i = 0; i < 8; i++) { var r = Rot(0, i * 45); f.Tube(black, .012f, r * V(0, .318f, .02f), r * V(0, .275f, .24f), r * V(0, .17f, .38f), r * V(0, .03f, .43f)); }
-        for (int i = 0; i < 16; i++) f.Ball(Lit(i % 2 == 0 ? Acid : Viol, 3), Rot(0, i * 22.5f + 11) * V(0, .09f, .39f), Vector3.one * .022f, 8);
-        f.Cyl(chrome, V(0, .31f), Quaternion.identity, .07f, .05f, 12).Ball(Lit(Acid, 3), V(0, .345f), V(.08f, .05f, .08f), 12);
-        f.On(core).Lathe(black, default, Quaternion.identity, 32, false, Vector3.one, R(0, -.17f), R(.16f, -.15f), R(.2f, -.09f), R(.34f, 0));
-        f.Ring(chrome, V(0, -.1f), Quaternion.identity, .2f, .025f);
-        f.On(eye).Cyl(chrome, default, AlongZ, .125f, .09f).Cyl(black, V(0, 0, .035f), AlongZ, .1f, .04f).Ring(Lit(Orng, 3), V(0, 0, .058f), AlongZ, .082f, .012f);
-        f.Ball(Lit(Acid, 3), V(0, 0, .05f), V(.105f, .105f, .07f), 18).Ball(black, V(0, 0, .086f), V(.03f, .07f, .012f), 10);
-        for (int i = 0; i < 4; i++) f.On(fins[i]).Loft(shell, V(0, 0, .06f), 2, Rot(100), S(-.05f, .07f, .012f), S(.04f, .05f, .009f), S(.13f, .008f, .004f));
+        // a jellyfish of the dark: a tall violet bell with a glowing hem and crown, one big eye, thick trailing tentacles with lit tips
+        f.On(bell).Lathe(shell, default, Quaternion.identity, 28, true, Vector3.one, R(.36f, -.04f), R(.45f, .03f), R(.4f, .2f), R(.25f, .33f), R(0, .38f));
+        f.Ring(glow, V(0, 0), Quaternion.identity, .43f, Thin * .5f, 28);
+        f.Ball(glow, V(0, .37f), V(.14f, .1f, .14f), 10);
+        f.On(core).Lathe(dark, default, Quaternion.identity, 24, false, Vector3.one, R(0, -.18f), R(.2f, -.14f), R(.36f, 0));
+        f.On(eye).Ball(dark, default, V(.24f, .24f, .14f), 14).Ball(glow, V(0, 0, .05f), V(.18f, .18f, .08f), 14).Box(dark, V(0, 0, .09f), V(.05f, .13f, .02f), .01f);
+        for (int i = 0; i < 4; i++) f.On(fins[i]).Loft(shell, V(0, 0, .06f), 2, Rot(100), S(-.05f, .1f, .03f), S(.06f, .08f, .03f), S(.16f, .02f, .02f));
         for (int i = 0; i < 6; i++)
         {
             var c = tails[i];
-            f.Hose(black, .032f, .008f, (c[0], default), (c[1], default), (c[2], default), (c[3], default), (c[4], default), (c[4], V(0, -.13f)));
-            for (int k = 1; k < 4; k++) f.On(c[k]).Ring(chrome, default, Quaternion.identity, .03f - k * .004f, .009f, 12);
-            f.On(c[4]).Ball(Lit(i % 2 == 0 ? Viol : Pink, 4), V(0, -.14f), V(.05f, .085f, .05f), 8);
+            f.Hose(dark, Thin * .7f, Thin * .45f, (c[0], default), (c[1], default), (c[2], default), (c[3], default), (c[4], default), (c[4], V(0, -.13f)));
+            f.On(c[4]).Ball(glow, V(0, -.14f), V(.1f, .12f, .1f), 8);
         }
 
         var go = f.Build(t.name);
@@ -450,7 +450,7 @@ public partial class Game
 
     GameObject BuildPopper(EnemyType t)
     {
-        var body = Paint(t.color, 0, .55f, .65f); var black = Black; var chrome = Chrome(new Color(.6f, .6f, .68f));
+        var (body, dark, glow) = Kit(t);
         var f = Forge.Skeleton(t.name);
         var core = f.Joint(null, V(0, .35f));
         var iris = f.Joint(core, V(0, 0, .15f));
@@ -463,25 +463,16 @@ public partial class Game
         }
         var hooks = new[] { Chain(f, core, V(-.08f, -.14f), 3, .08f), Chain(f, core, V(.08f, -.14f), 3, .08f) };
 
-        f.On(core).Ball(black, default, V(.33f, .3f, .33f), 28);
-        f.Ring(body, default, AlongZ, .175f, .032f).Ring(body, default, Quaternion.identity, .17f, .022f);
-        f.Loft(body, V(0, .11f), 2, null, S(0, .11f, .11f), S(.045f, .08f, .08f), S(.065f, .02f, .02f));
-        for (int i = 0; i < 6; i++) f.Box(Lit(Orng, 2.5f), Rot(0, i * 60 + 30) * V(0, -.06f, .158f), V(.04f, .012f, .012f), .003f, Rot(0, i * 60 + 30));
-        f.Text(V(0, -.095f, -.162f), Quaternion.identity, "DANGER", .04f, Acid, dot);
-        f.On(iris).Ring(chrome, default, AlongZ, .085f, .02f).Ball(Lit(Pink, 5), default, V(.13f, .13f, .07f), 18).Ball(black, V(0, 0, .033f), V(.028f, .075f, .012f), 10);
-        f.On(cage).Ring(chrome, default, AlongZ, .29f, .016f).Ring(Lit(Orng, 3), V(0, 0, .02f), AlongZ, .27f, .005f);
-        for (int i = 0; i < 8; i++) { var r = Rot(0, 0, i * 45); f.Box(i % 2 == 0 ? body : black, r * V(0, .31f), V(.055f, .05f, .05f), .015f, r); }
+        // a flying bomb: an orange ball with a dark band, one huge staring eye, three stubby rotor arms and two dangling hooks
+        f.On(core).Ball(body, default, V(.5f, .48f, .5f), 18);
+        f.Ball(dark, V(0, -.2f), V(.22f, .12f, .22f), 10);                                     // the fuse cap underneath
+        f.On(iris).Ball(dark, V(0, 0, .06f), V(.26f, .26f, .12f), 14).Ball(glow, V(0, 0, .09f), V(.2f, .2f, .08f), 14).Box(dark, V(0, 0, .135f), V(.05f, .13f, .02f), .01f);
         for (int i = 0; i < 3; i++)
         {
-            f.On(arms[i]).Tube(chrome, .022f, V(0, 0, -.14f), V(0, .1f, -.26f), V(0, .065f, -.4f)).Ball(body, V(0, .06f, -.4f), V(.085f, .07f, .085f), 14);
-            f.Ring(black, V(0, .1f, -.4f), Quaternion.identity, .17f, .012f, 36).Ring(Lit(Acid, 2), V(0, .115f, -.4f), Quaternion.identity, .17f, .004f, 36);
-            f.On(fans[i]); Rotor(f, chrome, 3, .02f, .155f, .045f); f.Ball(Lit(Pink, 3), V(0, .015f), Vector3.one * .03f, 8);
+            f.On(arms[i]).Tube(dark, Thin * .5f, V(0, 0, -.2f), V(0, .1f, -.4f));
+            f.On(fans[i]).Cyl(dark, default, Quaternion.identity, .12f, Thin * .5f, 12);          // spinning blades read as a flat disc
         }
-        foreach (var hook in hooks)
-        {
-            f.Hose(black, .016f, .007f, (hook[0], default), (hook[1], default), (hook[2], default), (hook[2], V(0, -.08f)));
-            f.On(hook[2]).Tube(chrome, .008f, V(0, -.06f), V(0, -.11f, .025f), V(0, -.09f, .055f));
-        }
+        foreach (var hook in hooks) f.Hose(dark, Thin * .5f, Thin * .4f, (hook[0], default), (hook[1], default), (hook[2], default), (hook[2], V(0, -.1f)));
 
         var go = f.Build(t.name);
         var rig = go.AddComponent<Rig>();
@@ -502,7 +493,7 @@ public partial class Game
 
     GameObject BuildSpitter(EnemyType t)
     {
-        var hide = Paint(t.color, 0, .3f, .78f); var black = Black; var chrome = Chrome(new Color(.55f, .55f, .62f));
+        var (hide, dark, glow) = Kit(t);
         var f = Forge.Skeleton(t.name);
         var body = f.Joint(null, V(0, .56f));
         var head = f.Joint(body, V(0, .03f, .34f));
@@ -519,39 +510,27 @@ public partial class Game
             legs.Add((hip, knee, foot, x, z, (i + i / 2) % 2 * .5f));
         }
 
-        f.On(body).Loft(hide, default, 2.3f, null, S(-.26f, .16f, .2f), S(-.16f, .37f, .4f), S(.03f, .43f, .45f), S(.21f, .32f, .34f), S(.33f, .1f, .12f));
-        for (int i = 0; i < 3; i++) f.Ring(black, V(0, -.12f + i * .16f), Quaternion.identity, .405f - Mathf.Abs(i - 1) * .045f, .022f, 48);
-        for (int i = 0; i < 6; i++) f.Box(chrome, V(0, .32f - i * i * .011f, .1f - i * .1f), V(.07f, .05f, .06f), .016f, Rot(-i * 9));
-        foreach (float x in new[] { -.34f, .34f }) f.Tube(Rubber, .035f, V(x, .3f, -.12f), V(x * 1.4f, .14f, -.22f), V(x * 1.3f, -.08f, -.2f), V(x * .9f, -.18f, 0));
-        for (int i = 0; i < 5; i++)
-        {
-            f.On(pods[i]).Lathe(chrome, default, Quaternion.identity, 16, false, Vector3.one, R(.075f, -.04f), R(.05f, .06f), R(.075f, .09f));
-            f.Ball(Lit(Acid, 2), V(0, .14f), V(.16f, .2f, .16f), 16).Ball(Lit(new Color(.9f, 1f, .4f), 3), V(.04f, .2f, .04f), Vector3.one * .045f, 8);
-        }
-        f.On(head).Loft(black, default, 2.4f, AlongZ, S(-.06f, .2f, .17f), S(.06f, .19f, .155f), S(.1f, .15f, .12f));
-        foreach (float x in new[] { -.13f, .13f }) { f.Ball(chrome, V(x, .13f, .06f), Vector3.one * .085f, 14).Ball(Lit(Pink, 4), V(x, .14f, .095f), Vector3.one * .048f, 10); }
-        f.On(upper).Loft(hide, V(0, .03f, .05f), 2.6f, null, S(-.02f, .15f, .12f), S(.035f, .12f, .1f), S(.065f, .05f, .06f));
-        f.On(lower).Loft(hide, V(0, -.035f, .06f), 2.6f, null, S(-.055f, .06f, .06f), S(-.02f, .12f, .11f), S(.015f, .14f, .12f));
-        foreach (var (jaw, y, dir) in new[] { (upper, .01f, -1f), (lower, -.02f, 1f) })
-        {
-            f.On(jaw);
-            for (int i = -3; i <= 3; i++) f.Lathe(Paint(Bone, 0, .2f, .7f), V(i * .037f, y + dir * .025f, .165f - i * i * .006f), dir > 0 ? Quaternion.identity : Rot(180), 8, false, Vector3.one, R(.014f, -.03f), R(0, .035f));
-        }
-        f.On(sac).Ball(Lit(Acid, 1.1f), default, V(.3f, .24f, .26f), 24);
-        for (int i = 0; i < 3; i++) f.Ring(black, V(0, 0, .02f), Rot(0, i * 60), .135f, .008f, 28);
+        // a bloated four-legged spitter: a fat green body crowned with glowing acid pods, a wide dark head that opens into a
+        // pale jaw, a glowing throat sac, two whip tails
+        f.On(body).Loft(hide, default, 2.3f, null, S(-.26f, .18f, .22f), S(-.16f, .38f, .42f), S(.03f, .44f, .46f), S(.21f, .33f, .35f), S(.33f, .12f, .14f));
+        f.Ring(dark, V(0, -.04f), Quaternion.identity, .43f, Thin * .5f, 24);
+        for (int i = 0; i < 5; i++) f.On(pods[i]).Ball(dark, V(0, .03f), V(.15f, .1f, .15f), 10).Ball(glow, V(0, .13f), V(.17f, .2f, .17f), 12);
+        f.On(head).Loft(dark, default, 2.4f, AlongZ, S(-.06f, .22f, .19f), S(.06f, .21f, .17f), S(.1f, .16f, .13f));
+        foreach (float x in new[] { -.12f, .12f }) f.Ball(glow, V(x, .14f, .08f), Vector3.one * .09f, 8);
+        f.On(upper).Loft(hide, V(0, .03f, .05f), 2.6f, null, S(-.02f, .16f, .13f), S(.04f, .13f, .11f), S(.075f, .06f, .07f));
+        f.On(lower).Loft(hide, V(0, -.035f, .06f), 2.6f, null, S(-.065f, .07f, .07f), S(-.02f, .13f, .12f), S(.02f, .15f, .13f));
+        foreach (var (jaw, y) in new[] { (upper, -.01f), (lower, .005f) }) f.On(jaw).Box(Paint(Bone, 0, .1f, .4f), V(0, y, .16f), V(.22f, Thin, .06f), .01f);   // the teeth, as one pale row
+        f.On(sac).Ball(glow, default, V(.3f, .24f, .26f), 14);
         foreach (var w in whips)
         {
-            f.Hose(Rubber, .045f, .014f, (w[0], default), (w[1], default), (w[2], default), (w[3], default), (w[4], default), (w[4], V(0, -.11f)));
-            f.On(w[4]).Ball(Lit(Acid, 3), V(0, -.12f), V(.07f, .1f, .07f), 10);
+            f.Hose(dark, Thin * .8f, Thin * .45f, (w[0], default), (w[1], default), (w[2], default), (w[3], default), (w[4], default), (w[4], V(0, -.11f)));
+            f.On(w[4]).Ball(glow, V(0, -.12f), V(.1f, .12f, .1f), 8);
         }
         foreach (var (hip, knee, foot, x, z, _) in legs)
         {
-            f.On(hip).Ball(chrome, default, Vector3.one * .15f, 16).Loft(hide, default, 2.2f, null, S(-.27f, .045f, .05f), S(-.14f, .085f, .095f), S(-.03f, .065f, .07f));
-            f.Sleeve(Rubber, hip, knee, default, .05f, .12f, 3);
-            f.On(knee).Cyl(black, default, AlongX, .05f, .11f, 14).Loft(black, default, 2.6f, null, S(-.33f, .025f, .03f), S(-.2f, .05f, .058f), S(-.04f, .042f, .048f));
-            f.Tube(chrome, .012f, V(0, -.04f, -.055f), V(0, -.18f, -.075f), V(0, -.32f, -.035f));
-            f.On(foot).Ball(chrome, default, Vector3.one * .07f, 12);
-            for (int i = -1; i <= 1; i++) f.Tube(black, .022f, default, V(i * .06f, -.02f, .07f), V(i * .1f, -.055f, .13f));
+            f.On(hip).Loft(hide, default, 2.2f, null, S(-.28f, .07f, .08f), S(-.14f, .11f, .12f), S(.02f, .1f, .1f));
+            f.On(knee).Loft(dark, default, 2.6f, null, S(-.34f, .05f, .06f), S(-.2f, .07f, .08f), S(-.02f, .06f, .07f));
+            f.On(foot).Box(dark, V(0, -.03f, .05f), V(.14f, .07f, .2f), .02f);
         }
 
         var go = f.Build(t.name);
@@ -581,8 +560,7 @@ public partial class Game
     GameObject BuildWalker(EnemyType t)
     {
         bool welder = t == EnemyType.Welder, golem = t == EnemyType.Golem, scav = !welder && !golem;
-        var black = Black; var chrome = Chrome(new Color(.55f, .55f, .62f)); var body = Paint(t.color, 0, .55f, .62f); var rubber = Rubber; var bone = Paint(Bone, 0, .2f, .5f);
-        var eye = Lit(golem ? Orng : welder ? Acid : Pink, 5);
+        var (body, dark, eye) = Kit(t);
         float s = t.size, h = t.height, limb = golem ? 1.35f : welder ? 1.15f : .8f, arm = h * (golem ? .2f : .18f);
         var f = Forge.Skeleton(t.name);
         var b = Frame(f, h / 1.7f, h * .46f, s * .5f, h * .03f, h * .2f, h * .2f, h * .07f, h * .11f, h * .15f, h * .06f, s * (golem ? 1.15f : 1.05f), h * .09f, arm);
@@ -590,143 +568,93 @@ public partial class Game
         var cape = scav ? new[] { Chain(f, b.chest, V(-s * .42f, h * .1f, -s * .72f), 4, h * .11f, Rot(6)), Chain(f, b.chest, V(s * .42f, h * .1f, -s * .72f), 4, h * .11f, Rot(6)) } : null;
         var feeler = scav ? Chain(f, b.chest, V(s * .5f, h * .16f, -s * .75f), 4, -h * .09f, Rot(-8)) : null;
 
-        // trunk
-        f.On(b.hips).Loft(black, default, 3, null, S(-h * .07f, s * .35f, s * .3f), S(-h * .02f, s * .62f, s * .45f), S(h * .04f, s * .55f, s * .4f));
-        f.Loft(chrome, default, 3, null, S(h * .015f, s * .66f, s * .48f), S(h * .035f, s * .66f, s * .48f));
-        f.Box(body, V(0, -h * .03f, s * .46f), V(s * .4f, h * .08f, s * .12f), s * .04f);
-        f.Sleeve(rubber, b.hips, b.spine, V(0, h * .01f), s * .38f, h * .1f, 4, Vector3.up);
-        f.Sleeve(rubber, b.spine, b.chest, V(0, -h * .02f), s * .42f, h * .08f, 3, Vector3.up);
-        float wide_ = golem ? 1.18f : scav ? .85f : 1;
-        f.On(b.chest).Loft(body, default, 3.4f, null, S(-h * .07f, s * .52f * wide_, s * .4f), S(-h * .03f, s * .74f * wide_, s * .55f), S(h * .07f, s * .9f * wide_, s * .66f), S(h * .12f, s * .75f * wide_, s * .5f), S(h * .14f, s * .35f, s * .3f));
-        f.Loft(black, V(0, h * .02f, s * .5f), 4, null, S(-h * .06f, s * .32f, s * .1f), S(-h * .02f, s * .5f, s * .18f), S(h * .06f, s * .52f, s * .18f), S(h * .08f, s * .36f, s * .1f));
-        Bolts(f, chrome, s * .1f, V(-s * .62f, h * .08f, s * .55f), V(s * .62f, h * .08f, s * .55f), V(-s * .5f, -h * .03f, s * .5f), V(s * .5f, -h * .03f, s * .5f));
-        f.Text(V(0, h * .03f, -s * .68f), Quaternion.identity, welder ? "W-02" : golem ? "SLAG" : "09", s * .27f, Bone, wide);
-        f.Sleeve(rubber, b.chest, b.neck, V(0, -h * .01f), s * .24f, h * .07f, 3, Vector3.up);
+        // trunk: a dark pelvis and belly under one big chest in the creature's colour, crossed by a dark band
+        float wide_ = golem ? 1.25f : scav ? .85f : 1;
+        f.On(b.hips).Ball(dark, default, V(s * 1.1f, h * .13f, s * .8f), 12);
+        f.On(b.spine).Ball(dark, V(0, h * .02f), V(s * .85f, h * .13f, s * .65f), 12);
+        f.On(b.chest).Loft(body, default, 3.4f, null, S(-h * .08f, s * .55f * wide_, s * .42f), S(-h * .02f, s * .78f * wide_, s * .58f), S(h * .08f, s * .92f * wide_, s * .66f), S(h * .14f, s * .5f * wide_, s * .4f));
+        f.Box(dark, V(0, h * .02f, s * .56f), V(s * .75f * wide_, h * .06f, s * .1f), s * .03f);
 
-        // head
+        // head: a hood with two eyes, a round welding helmet with a visor slit, or a small low head sunk between the shoulders
         f.On(b.head);
         if (scav)
         {
-            f.Loft(black, default, 2.2f, null, S(-h * .05f, s * .28f, s * .3f), S(0, s * .44f, s * .46f), S(h * .055f, s * .36f, s * .4f), S(h * .075f, s * .12f, s * .2f));
-            f.Loft(body, V(0, h * .005f, -s * .08f), 2.4f, null, S(-h * .01f, s * .52f, s * .5f), S(h * .06f, s * .44f, s * .48f), S(h * .095f, s * .1f, s * .22f, -s * .08f));
-            f.Box(body, V(0, h * .068f, s * .36f), V(s * .62f, h * .018f, s * .32f), s * .03f, Rot(12));
-            foreach (var (x, y, r) in new[] { (-.17f, .0f, .24f), (.16f, .012f, .17f), (.04f, -.022f, .11f) })
-                f.Cyl(chrome, V(s * x, h * y, s * .45f), AlongZ, s * r * .5f, s * .12f, 16).Ball(eye, V(s * x, h * y, s * .52f), Vector3.one * s * r * .65f, 12);
-            f.Tube(rubber, s * .07f, V(-s * .2f, -h * .03f, s * .35f), V(-s * .5f, -h * .06f, s * .15f), V(-s * .42f, -h * .09f, -s * .3f));
+            f.Ball(body, V(0, h * .02f, -s * .05f), V(s * .95f, h * .13f, s * .95f), 14);
+            f.Box(dark, V(0, h * .005f, s * .32f), V(s * .62f, h * .07f, s * .2f), s * .05f);
+            f.Ball(eye, V(-s * .14f, h * .01f, s * .43f), Vector3.one * s * .22f, 8).Ball(eye, V(s * .15f, h * .015f, s * .43f), Vector3.one * s * .16f, 8);
         }
         else if (welder)
         {
-            f.Ball(chrome, default, V(s * .8f, s * .8f, s * .8f), 24);
-            f.Loft(body, V(0, 0, s * .2f), 3.2f, null, S(-h * .07f, s * .25f, s * .2f, s * .06f), S(-h * .02f, s * .44f, s * .34f), S(h * .065f, s * .42f, s * .32f), S(h * .085f, s * .2f, s * .18f));
-            f.Box(black, V(0, h * .012f, s * .53f), V(s * .6f, h * .045f, s * .08f), s * .025f).Box(eye, V(0, h * .012f, s * .575f), V(s * .5f, h * .014f, s * .02f), .003f);
-            foreach (float x in new[] { -.46f, .46f }) f.Cyl(black, V(s * x, h * .03f, s * .18f), AlongX, s * .12f, s * .1f, 12).Ring(chrome, V(s * x * 1.12f, h * .03f, s * .18f), AlongX, s * .07f, s * .02f, 16);
-            f.Lathe(Lit(Orng, 3), V(0, h * .098f), Quaternion.identity, 14, false, Vector3.one, R(s * .1f, -h * .008f), R(s * .1f, h * .008f), R(0, h * .022f));
+            f.Ball(body, default, V(s * .95f, s * .9f, s * .95f), 16);
+            f.Box(dark, V(0, h * .01f, s * .38f), V(s * .78f, h * .065f, s * .2f), s * .03f).Box(eye, V(0, h * .01f, s * .47f), V(s * .62f, Thin, s * .04f), .01f);
         }
         else
         {
-            f.Loft(black, default, 3, null, S(-h * .04f, s * .28f, s * .28f), S(h * .02f, s * .36f, s * .34f), S(h * .06f, s * .22f, s * .24f));
-            f.Box(eye, V(0, h * .012f, s * .36f), V(s * .42f, h * .018f, s * .03f), .004f);
-            foreach (float x in new[] { -1f, 1f }) f.Tube(chrome, s * .06f, V(x * s * .28f, h * .04f, 0), V(x * s * .55f, h * .09f, s * .05f), V(x * s * .48f, h * .15f, s * .22f));
-            f.Box(body, V(0, -h * .03f, s * .24f), V(s * .5f, h * .035f, s * .2f), s * .05f);
+            f.Ball(dark, default, V(s * .7f, h * .1f, s * .7f), 12);
+            f.Box(eye, V(0, h * .01f, s * .33f), V(s * .5f, Thin, s * .06f), .01f);
         }
 
-        // shoulders, arms and hands
-        foreach (var (sh, el, hand, x) in new[] { (b.shoulderL, b.elbowL, b.handL, -1f), (b.shoulderR, b.elbowR, b.handR, 1f) })
+        // arms: a shoulder mass, a dark upper arm, a forearm in the creature's colour
+        foreach (var (sh, el, x) in new[] { (b.shoulderL, b.elbowL, -1f), (b.shoulderR, b.elbowR, 1f) })
         {
-            f.On(sh).Ball(rubber, default, Vector3.one * s * .5f * limb, 16);
-            float pad = golem ? 1.5f : welder ? 1.1f : .85f;
-            f.Loft(x < 0 ? body : black, V(x * s * .12f, h * .012f), golem ? 3 : 2.6f, Rot(0, 0, -x * 16), S(-h * .035f, s * .3f * pad, s * .4f * pad), S(h * .025f, s * .36f * pad, s * .42f * pad), S(h * .06f * pad, s * .16f * pad, s * .24f * pad));
-            f.Box(bone, V(x * s * .2f, h * .068f * pad), V(s * .3f, s * .05f, s * .5f), .008f, Rot(0, 0, -x * 26));
-            if (golem) for (int i = 0; i < 3; i++) f.Lathe(chrome, V(x * s * (.12f + i * .17f), h * (.095f - i * .022f), -s * .08f * i), Rot(0, 0, -x * (15 + i * 22)), 8, false, Vector3.one, R(s * .09f, -s * .08f), R(0, s * .25f));
-            f.Loft(black, default, 2.4f, null, S(-arm * .9f, s * .13f * limb, s * .14f * limb), S(-arm * .5f, s * .19f * limb, s * .2f * limb), S(-arm * .15f, s * .14f * limb, s * .15f * limb));
-            f.Tube(chrome, s * .035f, V(x * s * .2f * limb, -arm * .2f), V(x * s * .26f * limb, -arm * .55f, -s * .08f), V(x * s * .18f * limb, -arm * .95f));
-            f.Sleeve(rubber, sh, el, default, s * .15f * limb, arm * .34f, 3);
-            f.On(el).Cyl(chrome, default, AlongX, s * .14f * limb, s * .42f * limb, 14);
-            f.Loft(body, default, golem ? 3 : 3.6f, null, S(-arm * .97f, s * .2f * limb, s * .2f * limb), S(-arm * .62f, s * .27f * limb, s * .28f * limb), S(-arm * .15f, s * .15f * limb, s * .16f * limb));
-            f.Box(eye, V(x * s * .285f * limb, -arm * .6f), V(s * .02f, arm * .34f, s * .06f), .003f);
+            float pad = golem ? 1.6f : welder ? 1.1f : .8f;
+            f.On(sh).Ball(body, V(x * s * .1f, h * .02f), V(s * .55f, s * .5f, s * .55f) * pad, 12);
+            f.Loft(dark, default, 2.4f, null, S(-arm * .95f, s * .16f * limb, s * .17f * limb), S(-arm * .5f, s * .2f * limb, s * .21f * limb), S(-arm * .1f, s * .17f * limb, s * .18f * limb));
+            f.On(el).Loft(body, default, golem ? 3 : 3.4f, null, S(-arm, s * .22f * limb, s * .22f * limb), S(-arm * .6f, s * .28f * limb, s * .29f * limb), S(-arm * .1f, s * .17f * limb, s * .18f * limb));
+            // the golem's slag glows through cracks on its flanks (the sides are what the side-on camera sees)
+            if (golem) f.Box(eye, V(x * s * .27f * limb, -arm * .55f), V(s * .06f, arm * .4f, s * .14f), .01f, Rot(14));
         }
+        if (golem) foreach (float x in new[] { -1f, 1f }) f.On(b.chest).Box(eye, V(x * s * .98f, h * .03f, s * .05f), V(s * .08f, h * .09f, s * .16f), .01f, Rot(-20));
 
-        // left hand: claw, wrench grip or slag fist
-        f.On(b.handL).Box(black, V(0, -s * .12f), Vector3.one * s * (golem ? .55f : .32f), s * .1f);
-        var fingers = Fingers(f, b.handL, s * (golem ? .5f : welder ? .34f : .3f), golem ? 4 : 3, golem ? body : black, chrome);
+        // left hand: a claw, or the golem's fist
+        f.On(b.handL).Box(dark, V(0, -s * .12f), Vector3.one * s * (golem ? .6f : .34f), s * .1f);
+        var fingers = Fingers(f, b.handL, s * (golem ? .5f : welder ? .36f : .32f), 3, dark, dark);
 
-        // right hand: weapon
-        f.On(b.handR).Box(black, V(0, -s * .05f), V(s * .34f, s * .34f, s * .34f), s * .1f);
+        // right hand: the weapon, each ending in a block of glow so the muzzle reads
+        f.On(b.handR).Box(dark, V(0, -s * .05f), Vector3.one * s * .34f, s * .1f);
         if (scav)
         {
-            f.Box(black, V(0, 0, s * .5f), V(s * .24f, s * .28f, s * 1.3f), s * .06f).Box(body, V(0, s * .17f, s * .35f), V(s * .18f, s * .1f, s * .7f), s * .03f);
-            f.Cyl(chrome, V(0, 0, s * 1.4f), AlongZ, s * .07f, s * .8f, 12).Box(chrome, V(0, -s * .2f, s * .55f), V(s * .12f, s * .28f, s * .2f), s * .04f);
-            for (int i = 0; i < 4; i++) f.Ring(Lit(Viol, 2.5f), V(0, 0, s * (1.15f + i * .17f)), AlongZ, s * .12f, s * .022f, 16);
-            f.Cyl(black, V(0, s * .29f, s * .4f), AlongZ, s * .09f, s * .4f, 12).Ball(eye, V(0, s * .29f, s * .62f), Vector3.one * s * .12f, 8);
+            f.Box(dark, V(0, 0, s * .6f), V(s * .26f, s * .3f, s * 1.4f), s * .06f).Box(body, V(0, s * .17f, s * .4f), V(s * .2f, s * .12f, s * .7f), s * .03f);
+            f.Box(eye, V(0, 0, s * 1.35f), V(s * .2f, s * .2f, s * .12f), s * .03f);
         }
         else if (welder)
-        {
-            f.Cyl(black, V(0, 0, s * .4f), AlongZ, s * .2f, s * .7f, 16).Cyl(chrome, V(0, 0, s * .95f), AlongZ, s * .11f, s * .5f, 16);
-            f.Lathe(chrome, V(0, 0, s * 1.3f), AlongZ, 16, false, Vector3.one, R(s * .12f, -s * .1f), R(s * .2f, s * .14f));
-            f.Ball(Lit(Orng, 4), V(0, 0, s * 1.4f), V(s * .2f, s * .2f, s * .34f), 12);
-            for (int i = 0; i < 3; i++) f.Ring(Lit(Orng, 2.5f), V(0, 0, s * (.55f + i * .22f)), AlongZ, s * .21f, s * .025f, 18);
-        }
+            f.Cyl(dark, V(0, 0, s * .5f), AlongZ, s * .2f, s * .8f, 12).Ball(Lit(Orng, 3), V(0, 0, s * .98f), V(s * .26f, s * .26f, s * .3f), 10);
         else
         {
-            f.Box(black, V(0, s * .05f, s * .5f), V(s * .8f, s * .7f, s * .9f), s * .16f);
-            for (int i = 0; i < 6; i++)
-            {
-                var at = V((i % 3 - 1) * s * .24f, s * (.19f - i / 3 * .28f), s * .98f);
-                f.Cyl(chrome, at, AlongZ, s * .11f, s * .14f, 14).Ring(Lit(Orng, 3), at + V(0, 0, s * .075f), AlongZ, s * .07f, s * .018f, 14);
-            }
-            f.Box(body, V(0, s * .46f, s * .45f), V(s * .5f, s * .14f, s * .7f), s * .05f);
+            f.Box(dark, V(0, s * .05f, s * .5f), V(s * .85f, s * .75f, s * .95f), s * .16f);
+            foreach (float y in new[] { s * .22f, -s * .12f }) f.Box(eye, V(0, y, s * .99f), V(s * .55f, s * .14f, s * .05f), s * .02f);
         }
 
-        // extras
+        // what each one carries on its back
         if (welder)
         {
-            foreach (float x in new[] { -.42f, .42f })
-            {
-                f.On(b.chest).Lathe(Paint(Orng, 0, .5f, .72f), V(x * s, -h * .01f, -s * .9f), Quaternion.identity, 20, true, Vector3.one, R(0, -h * .17f), R(s * .24f, -h * .15f), R(s * .28f, -h * .1f), R(s * .28f, h * .09f), R(s * .2f, h * .13f), R(0, h * .15f));
-                f.Ring(black, V(x * s, h * .05f, -s * .9f), Quaternion.identity, s * .29f, s * .04f).Ring(black, V(x * s, -h * .07f, -s * .9f), Quaternion.identity, s * .29f, s * .04f);
-                f.Cyl(chrome, V(x * s, h * .17f, -s * .9f), Quaternion.identity, s * .07f, h * .05f, 10);
-            }
-            f.Hose(rubber, s * .075f, s * .075f, (b.chest, V(.42f * s, h * .18f, -s * .9f)), (b.shoulderR, V(s * .45f, h * .08f, -s * .3f)), (b.elbowR, V(s * .34f, 0, -s * .3f)), (b.handR, V(s * .1f, s * .16f, s * .2f)));
-            f.Hose(Paint(Orng, 0, .2f, .5f), s * .05f, s * .05f, (b.chest, V(-.42f * s, h * .18f, -s * .9f)), (b.chest, V(-s * .1f, h * .24f, -s * .7f)), (b.shoulderR, V(-s * .1f, h * .06f, -s * .4f)), (b.elbowR, V(-s * .28f, 0, -s * .2f)), (b.handR, V(-s * .14f, s * .1f, s * .3f)));
+            var tank = Paint(Orng, 0, .2f, .5f);
+            foreach (float x in new[] { -.42f, .42f }) f.On(b.chest).Ball(tank, V(x * s, 0, -s * .85f), V(s * .5f, h * .3f, s * .5f), 12);
+            f.Hose(dark, s * .09f, s * .09f, (b.chest, V(.42f * s, h * .14f, -s * .85f)), (b.shoulderR, V(s * .45f, h * .06f, -s * .3f)), (b.elbowR, V(s * .3f, 0, -s * .25f)), (b.handR, V(s * .1f, s * .16f, s * .2f)));
         }
         else if (golem)
         {
-            f.On(core).Ball(Lit(Orng, 2.4f), default, V(s * .55f, s * .55f, s * .35f), 24);
-            for (int i = 0; i < 4; i++) f.On(b.chest).Tube(chrome, s * .065f, V(-s * .55f, h * (.055f - i * .034f), s * .55f), V(0, h * (.04f - i * .034f), s * .82f), V(s * .55f, h * (.055f - i * .034f), s * .55f));
-            for (int i = -1; i <= 1; i++)
-            {
-                var at = V(i * s * .48f, h * .14f, -s * .62f);
-                f.Cyl(black, at, Rot(-26, 0, -i * 12), s * .17f, s * .85f).Ring(Lit(Orng, 3), at + Rot(-26, 0, -i * 12) * V(0, s * .43f), Rot(-26, 0, -i * 12), s * .14f, s * .028f, 16);
-            }
-            foreach (var (x, y, z, r) in new[] { (-.55f, .08f, -.4f, .5f), (.6f, .03f, -.45f, .42f), (.1f, -.02f, -.62f, .46f) })
-                f.Loft(body, V(x * s, y * h, z * s), 2.8f, Rot(x * 40, y * 300, z * 50), S(-s * r * .5f, s * r * .25f, s * r * .2f), S(0, s * r * .55f, s * r * .45f), S(s * r * .45f, s * r * .15f, s * r * .2f));
+            f.On(core).Ball(eye, V(0, 0, s * .1f), V(s * .6f, s * .6f, s * .6f), 14);          // bulges out of the chest, so it shows in profile
+            foreach (var (x, y, z, r) in new[] { (-.6f, .1f, -.35f, .6f), (.62f, .06f, -.4f, .52f), (.05f, .02f, -.62f, .58f) })
+                f.On(b.chest).Ball(dark, V(x * s, y * h, z * s), V(r, r * .8f, r) * s, 8);
+            foreach (float x in new[] { -.3f, .3f }) f.Box(eye, V(x * s, h * .12f, -s * .66f), V(s * .16f, h * .06f, s * .1f), s * .02f);   // vents glowing through the slag
         }
         else
         {
-            f.On(b.chest).Loft(black, V(0, h * .02f, -s * .78f), 4, null, S(-h * .09f, s * .38f, s * .18f), S(-h * .03f, s * .5f, s * .26f), S(h * .1f, s * .45f, s * .22f));
-            f.Box(Lit(Acid, 2), V(s * .25f, h * .06f, -s * 1.05f), V(s * .1f, h * .07f, .01f), .003f);
-            f.Hose(chrome, s * .04f, s * .02f, (feeler[0], default), (feeler[1], default), (feeler[2], default), (feeler[3], default), (feeler[3], V(0, h * .09f)));
-            f.On(feeler[3]).Ball(eye, V(0, h * .095f), Vector3.one * s * .14f, 8);
+            f.On(b.chest).Box(dark, V(0, h * .03f, -s * .75f), V(s * .85f, h * .17f, s * .4f), s * .08f);
+            f.Hose(dark, Thin * .5f, Thin * .4f, (feeler[0], default), (feeler[1], default), (feeler[2], default), (feeler[3], default), (feeler[3], V(0, h * .09f)));
+            f.On(feeler[3]).Ball(eye, V(0, h * .095f), Vector3.one * s * .2f, 8);
             foreach (var c in cape)
-                for (int i = 0; i < 4; i++)
-                {
-                    f.On(c[i]).Box(i % 2 == 0 ? body : Paint(t.color * .55f, 0, .1f, .3f), V(0, -h * .055f), V(s * (.72f - i * .05f), h * .12f, s * .07f), s * .03f);
-                    if (i == 3) f.Box(Paint(Orng), V(0, -h * .1f, -s * .045f), V(s * .5f, h * .012f, s * .02f), .003f);
-                }
+                for (int i = 0; i < 4; i++) f.On(c[i]).Box(i % 2 == 0 ? body : dark, V(0, -h * .055f), V(s * (.75f - i * .05f), h * .12f, s * .08f), s * .03f);
         }
 
-        // legs
-        foreach (var (thigh, shin, foot, x) in new[] { (b.thighL, b.shinL, b.footL, -1f), (b.thighR, b.shinR, b.footR, 1f) })
+        // legs: a thigh in the creature's colour, a dark shin with a knee guard, a flat dark boot
+        foreach (var (thigh, shin, foot) in new[] { (b.thighL, b.shinL, b.footL), (b.thighR, b.shinR, b.footR) })
         {
-            f.On(thigh).Ball(chrome, default, Vector3.one * s * .46f * limb, 16);
-            f.Loft(body, default, 3, null, S(-h * .17f, s * .17f * limb, s * .19f * limb), S(-h * .09f, s * .27f * limb, s * .3f * limb, s * .03f), S(-h * .02f, s * .2f * limb, s * .22f * limb));
-            f.Sleeve(rubber, thigh, shin, default, s * .17f * limb, h * .075f, 3);
-            f.On(shin).Cyl(black, default, AlongX, s * .17f * limb, s * .5f * limb, 16).Box(bone, V(0, 0, s * .2f * limb), V(s * .26f * limb, h * .06f, s * .12f), s * .05f);
-            f.Loft(black, default, 2.8f, null, S(-h * .185f, s * .14f * limb, s * .16f * limb), S(-h * .1f, s * .25f * limb, s * .28f * limb, -s * .04f), S(-h * .03f, s * .17f * limb, s * .19f * limb));
-            f.Tube(chrome, s * .045f, V(x * s * .1f, -h * .02f, -s * .22f * limb), V(x * s * .12f, -h * .1f, -s * .32f * limb), V(x * s * .08f, -h * .19f, -s * .16f * limb));
-            f.On(foot).Ball(chrome, default, Vector3.one * s * .24f * limb, 12);
-            f.Loft(black, V(0, -h * .03f, s * .14f), 4, null, S(-h * .022f, s * .3f * limb, s * .48f), S(h * .006f, s * .27f * limb, s * .42f), S(h * .028f, s * .18f * limb, s * .24f, -s * .14f));
-            f.Box(body, V(0, -h * .028f, s * .58f), V(s * .4f * limb, h * .032f, s * .14f), s * .04f);
+            f.On(thigh).Loft(body, default, 3, null, S(-h * .19f, s * .18f * limb, s * .2f * limb), S(-h * .1f, s * .28f * limb, s * .31f * limb), S(0, s * .24f * limb, s * .26f * limb));
+            f.On(shin).Loft(dark, default, 2.8f, null, S(-h * .2f, s * .15f * limb, s * .17f * limb), S(-h * .1f, s * .24f * limb, s * .27f * limb), S(0, s * .2f * limb, s * .22f * limb));
+            f.Box(body, V(0, -h * .02f, s * .18f * limb), V(s * .3f * limb, h * .08f, s * .12f), s * .04f);
+            f.On(foot).Box(dark, V(0, -h * .025f, s * .14f), V(s * .34f * limb, h * .05f, s * .6f), s * .05f);
         }
 
         var go = f.Build(t.name);
@@ -768,7 +696,7 @@ public partial class Game
 
     GameObject BuildWarden(EnemyType t)
     {
-        var black = Black; var chrome = Chrome(new Color(.55f, .55f, .62f)); var gold = Chrome(t.color); var pink = Paint(Pink, 0, .5f, .65f);
+        var (shell, dark, glow) = Kit(t);
         var f = Forge.Skeleton(t.name);
         var core = f.Joint(null, V(0, 1.3f));
         var eye = f.Joint(core, V(0, 0, .12f));
@@ -780,31 +708,27 @@ public partial class Game
         var arms = new Transform[4][];
         for (int i = 0; i < 4; i++) arms[i] = Chain(f, core, Rot(0, 0, around[i]) * V(0, -1.2f, -.15f), 4, .34f, Rot(0, 0, around[i]));
 
-        f.On(core).Ball(Chrome(new Color(.2f, .2f, .25f)), default, V(.7f, .7f, .74f), 40);
-        for (int i = 0; i < 6; i++) f.Box(black, Rot(0, 0, i * 60) * V(0, .36f), V(.16f, .11f, .3f), .04f, Rot(0, 0, i * 60));
-        f.Ring(black, V(0, 0, -.2f), AlongZ, .33f, .06f);
-        for (int i = 0; i < 3; i++) f.Tube(chrome, .03f, Rot(0, 0, i * 120) * V(0, .3f, -.2f), Rot(0, 0, i * 120 + 25) * V(0, .75f, -.3f), Rot(0, 0, i * 120 + 40) * V(0, 1.3f, -.12f));
-        f.On(eye).Ring(Lit(Orng, 4), V(0, 0, .25f), AlongZ, .2f, .024f).Ring(gold, V(0, 0, .23f), AlongZ, .245f, .03f);
-        f.Ball(Lit(new Color(1f, .05f, .1f), 4), V(0, 0, .22f), V(.27f, .27f, .17f), 24).Ball(black, V(0, 0, .305f), V(.055f, .17f, .02f), 14);
-        f.On(outer).Ring(black, default, AlongZ, 1.32f, .15f, 72).Ring(Lit(Orng, 2), V(0, 0, -.12f), AlongZ, 1.45f, .025f, 72);
-        for (int i = 0; i < 36; i++) f.Cyl(chrome, Rot(0, 0, i * 10) * V(0, 1.33f, .15f), AlongZ, .032f, .05f, 6);
-        for (int i = 0; i < 12; i++) { var r = Rot(0, 0, i * 30 + 15); f.Box(i % 3 == 0 ? pink : gold, r * V(0, 1.46f), V(.22f, .1f, .24f), .03f, r); }
-        f.On(inner).Ring(gold, V(0, 0, .1f), AlongZ, 1.14f, .055f, 72).Ring(Lit(Pink, 3), V(0, 0, .165f), AlongZ, 1.04f, .022f, 72);
-        for (int i = 0; i < 24; i++) { var r = Rot(0, 0, i * 15); f.Box(Lit(Viol, 3), r * V(0, 1.14f, .16f), V(.02f, .07f, .012f), .004f, r); }
-        f.On(fan); Rotor(f, Chrome(new Color(.45f, .4f, .45f)), 34, .34f, 1.0f, .14f);
+        // a floating gold reactor: a dark core with one red eye, a thick toothed outer ring, a glowing inner ring, a slow fan,
+        // four gold pods and four heavy arms with lit claws
+        f.On(core).Ball(dark, default, V(.75f, .75f, .75f), 20);
+        f.Ring(shell, V(0, 0, -.2f), AlongZ, .36f, .08f, 24);
+        f.On(eye).Ball(dark, V(0, 0, .2f), V(.4f, .4f, .16f), 16).Ball(glow, V(0, 0, .24f), V(.3f, .3f, .14f), 16).Box(dark, V(0, 0, .31f), V(.07f, .2f, .02f), .01f);
+        f.On(outer).Ring(dark, default, AlongZ, 1.32f, .17f, 48).Ring(Lit(Orng, 2.4f), V(0, 0, -.12f), AlongZ, 1.45f, Thin * .5f, 48);
+        for (int i = 0; i < 8; i++) { var r = Rot(0, 0, i * 45 + 22.5f); f.Box(shell, r * V(0, 1.47f), V(.3f, .16f, .26f), .04f, r); }
+        f.On(inner).Ring(glow, V(0, 0, .12f), AlongZ, 1.1f, Thin * .6f, 48);
+        f.On(fan); Rotor(f, Paint(Color.Lerp(Ink, t.color, .5f), 0, .1f, .4f), 6, .38f, 1.0f, .3f);
         for (int i = 0; i < 4; i++)
         {
-            f.On(pods[i]).Loft(pink, V(0, 1.55f), 4, null, S(-.13f, .14f, .14f), S(-.05f, .24f, .19f), S(.07f, .22f, .17f), S(.13f, .13f, .12f));
-            f.Box(black, V(0, 1.71f), V(.26f, .08f, .22f), .02f).Tube(black, .045f, V(0, .4f), V(0, .9f, -.22f), V(0, 1.42f));
-            foreach (float x in new[] { -.11f, .11f }) f.Cyl(black, V(x, 1.55f, .19f), AlongZ, .075f, .08f, 14).Ring(Lit(Orng, 3), V(x, 1.55f, .235f), AlongZ, .05f, .012f, 16);
+            f.On(pods[i]).Loft(shell, V(0, 1.55f), 4, null, S(-.14f, .16f, .15f), S(-.05f, .26f, .2f), S(.08f, .24f, .18f), S(.14f, .14f, .13f));
+            f.Box(glow, V(0, 1.56f, .2f), V(.24f, Thin, .04f), .01f).Tube(dark, Thin * .5f, V(0, .4f), V(0, .9f, -.22f), V(0, 1.42f));
         }
         for (int i = 0; i < 4; i++)
         {
             var c = arms[i];
-            f.Hose(Rubber, .085f, .055f, (c[0], default), (c[1], default), (c[2], default), (c[3], default), (c[3], V(0, -.3f)));
-            for (int k = 0; k < 4; k++) f.On(c[k]).Cyl(k % 2 == 0 ? gold : chrome, V(0, -.04f), Quaternion.identity, .11f - k * .012f, .1f, 16).Ring(Lit(Viol, 2.5f), V(0, -.1f), Quaternion.identity, .09f - k * .01f, .012f, 20);
-            f.On(c[3]).Ball(chrome, V(0, -.3f), Vector3.one * .17f, 16);
-            for (int k = 0; k < 3; k++) { var r = Rot(0, k * 120); f.Tube(black, .03f, V(0, -.3f), V(0, -.4f) + r * V(0, 0, .13f), V(0, -.55f) + r * V(0, 0, .08f)).Ball(Lit(Pink, 4), V(0, -.56f) + r * V(0, 0, .075f), Vector3.one * .05f, 8); }
+            f.Hose(dark, .1f, .07f, (c[0], default), (c[1], default), (c[2], default), (c[3], default), (c[3], V(0, -.3f)));
+            for (int k = 0; k < 4; k += 2) f.On(c[k]).Cyl(shell, V(0, -.05f), Quaternion.identity, .13f - k * .01f, .12f, 12);
+            f.On(c[3]).Ball(dark, V(0, -.3f), Vector3.one * .22f, 12);
+            for (int k = 0; k < 3; k++) { var r = Rot(0, k * 120); f.Tube(dark, Thin * .5f, V(0, -.3f), V(0, -.42f) + r * V(0, 0, .14f), V(0, -.56f) + r * V(0, 0, .08f)).Ball(glow, V(0, -.57f) + r * V(0, 0, .075f), Vector3.one * .09f, 8); }
         }
 
         var go = f.Build(t.name);

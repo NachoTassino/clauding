@@ -13,7 +13,7 @@ Shader "Corefall/Pixels" {
       v2f vert(appdata_base v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord.xy; return o; }
       float4 frag(v2f i) : SV_Target {
         float4 c = tex2D(_MainTex, i.uv);
-        if (c.a > .5) return float4(c.rgb, 1);
+        if (c.a > .5) return float4(c.rgb, 0);     // alpha 0 tells Post.shader this pixel is a model: it keeps its colour
         float2 t = _MainTex_TexelSize.xy;
         float near = max(max(tex2D(_MainTex, i.uv + float2(t.x, 0)).a, tex2D(_MainTex, i.uv - float2(t.x, 0)).a),
                          max(tex2D(_MainTex, i.uv + float2(0, t.y)).a, tex2D(_MainTex, i.uv - float2(0, t.y)).a));
