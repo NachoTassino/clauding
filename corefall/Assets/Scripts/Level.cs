@@ -18,7 +18,7 @@ public partial class Game
     readonly List<Particle> particles = new List<Particle>();
     readonly Stack<GameObject> spare = new Stack<GameObject>();
     readonly List<Popup> popups = new List<Popup>();
-    Light flash; float flashLeft;
+    (Vector2 at, Color color, float range) flash; float flashLeft;          // a blast's light, for a quarter second
     Transform levelRoot;
     readonly List<(Vector2 a, Vector2 b, float reach, string name)> scenery = new List<(Vector2, Vector2, float, string)>();
     Vector3 exitPos;
@@ -66,22 +66,15 @@ public partial class Game
         var hue = fog / fog.maxColorComponent;
         style = new World.Style { accent = accent, tint = Color.Lerp(Color.white, hue, .12f), ambient = Color.Lerp(new Color(.24f, .25f, .28f), hue, .05f) * (inDeck ? 1.9f : 1), surface = surface, deck = inDeck };
         Shader.SetGlobalColor("_Accent", accent);
-        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-        RenderSettings.ambientSkyColor = new Color(.24f, .26f, .3f) + fog * .35f;
-        RenderSettings.ambientEquatorColor = new Color(.15f, .16f, .19f) + fog * .2f;
-        RenderSettings.ambientGroundColor = new Color(.1f, .09f, .11f) + fog * .2f;
         world.BuildView();
         track = tune;
     }
 
-    // lights the models and, through the light map, the pixels around them
+    // a lamp in the light map, which lights the rock and the models alike
     void AddLight(Vector3 p, Color c, float range, float intensity = 1.7f)
     {
         float grey = (c.r + c.g + c.b) / 3;
         c = Color.Lerp(c, new Color(grey, grey, grey * 1.08f), .65f);            // lamps only hint at their colour
-        var l = new GameObject("glow").AddComponent<Light>();
-        l.transform.SetParent(levelRoot); l.transform.position = new Vector3(p.x, p.y, Plane - 1.5f);
-        l.type = LightType.Point; l.color = c; l.range = range; l.intensity = intensity * .55f;           // models only need a tint
         lamps.Add(((Vector2)p, c * Mathf.Min(1.4f, intensity * .6f), range));
     }
 
@@ -554,8 +547,7 @@ public partial class Game
 
     void Flash(Vector3 p, Color c, float range)
     {
-        if (!flash) { flash = new GameObject("flash").AddComponent<Light>(); flash.type = LightType.Point; }
-        flash.transform.position = p; flash.color = c; flash.range = range; flashLeft = .25f;
+        flash = ((Vector2)p, c, range); flashLeft = .25f;
     }
 
     void UpdateEffects(float dt)
@@ -568,6 +560,6 @@ public partial class Game
             p.go.transform.position += p.vel * dt;
         }
         for (int i = popups.Count - 1; i >= 0; i--) { popups[i].t -= dt; popups[i].pos += Vector3.up * dt; if (popups[i].t <= 0) popups.RemoveAt(i); }
-        if (flash) { flashLeft = Mathf.Max(0, flashLeft - dt); flash.intensity = flashLeft * 12; }
+        flashLeft = Mathf.Max(0, flashLeft - dt);
     }
 }

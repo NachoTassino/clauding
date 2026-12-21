@@ -23,7 +23,6 @@ public partial class Game : MonoBehaviour
     readonly List<(Vector3 at, float radius)> blasts = new List<(Vector3, float)>();
     readonly List<(Vector2 at, Color color, float range)> frameLamps = new List<(Vector2, Color, float)>();
     readonly List<Vector4> feet = new List<Vector4>();     // x, y, half width: for contact shadows
-    Light lamp;
     Look look;
     AudioSource music, jet;
     readonly AudioSource[] voices = new AudioSource[20]; int voice;
@@ -43,7 +42,6 @@ public partial class Game : MonoBehaviour
         Application.runInBackground = true;
         Application.targetFrameRate = 60;
         QualitySettings.vSyncCount = 0;
-        QualitySettings.pixelLightCount = 8;
         LoadFonts();
         cam = new GameObject("Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
         cam.orthographic = true; cam.orthographicSize = 9; cam.nearClipPlane = .1f; cam.farClipPlane = 80;
@@ -51,18 +49,9 @@ public partial class Game : MonoBehaviour
         cam.renderingPath = RenderingPath.Forward; cam.allowHDR = true; cam.allowMSAA = false;
         look = cam.gameObject.AddComponent<Look>();
         cam.gameObject.AddComponent<Pixels>();
-        RenderSettings.fog = false;                              // the camera effect draws it
-        RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
-        RenderSettings.customReflectionTexture = Look.Studio();
-        RenderSettings.reflectionIntensity = 1;
-        QualitySettings.shadows = ShadowQuality.All; QualitySettings.shadowDistance = 60;
-        QualitySettings.shadowResolution = ShadowResolution.VeryHigh; QualitySettings.shadowCascades = 4;
-        var sun = new GameObject("Sun").AddComponent<Light>();
-        sun.type = LightType.Directional; sun.intensity = .65f; sun.color = new Color(.82f, .85f, .92f);
-        sun.shadows = LightShadows.Soft;
-        sun.transform.rotation = Quaternion.Euler(35, 30, 0);
-        lamp = new GameObject("Lamp").AddComponent<Light>();
-        lamp.type = LightType.Point; lamp.range = 15; lamp.intensity = .6f; lamp.color = new Color(.88f, .93f, 1f);
+        // no Unity lights or shadows: the terrain's light map lights everything (Terrain.shader, Thing.shader)
+        RenderSettings.fog = false;
+        QualitySettings.shadows = ShadowQuality.Disable;
 
         Sound.Init(); Icons.Prepare();
         for (int i = 0; i < voices.Length; i++) voices[i] = gameObject.AddComponent<AudioSource>();
@@ -702,11 +691,10 @@ public partial class Game : MonoBehaviour
         player.model.transform.position = player.pos;
         player.rig.aim = Mathf.Clamp(-Mathf.Atan2(aim.y, Mathf.Abs(aim.x)) * Mathf.Rad2Deg, -75, 75);
         player.model.transform.rotation = Quaternion.Slerp(player.model.transform.rotation, Quaternion.Euler(0, facing * 120, 0), 1 - Mathf.Exp(-14 * dt));
-        lamp.transform.position = player.pos + new Vector3(0, 1.5f, -2);
 
         frameLamps.Clear(); frameLamps.AddRange(lamps);
         frameLamps.Add((player.Mid, new Color(.55f, .58f, .62f), 11));      // the suit light is the one thing you trust
-        if (flashLeft > 0) frameLamps.Add((flash.transform.position, flash.color * Mathf.Min(1.5f, flashLeft * 6), flash.range));
+        if (flashLeft > 0) frameLamps.Add((flash.at, flash.color * Mathf.Min(1.5f, flashLeft * 6), flash.range));
         feet.Clear(); feet.Add(new Vector4(player.pos.x, player.pos.y, .45f));
         foreach (var e in enemies) if (Mathf.Abs(e.pos.x - x) < halfW + 1 && Mathf.Abs(e.pos.y - y) < halfH + 1) feet.Add(new Vector4(e.pos.x, e.pos.y, e.type.size));
         world.Paint(cam.transform.position, halfW, halfH, style, frameLamps, feet, Time.time, Plane + 4);
