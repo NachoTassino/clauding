@@ -419,7 +419,7 @@ public partial class Game
         var landing = P(spawn.x, spawn.y);
         if (depth == 0)
         {
-            BuildCraft(landing + new Vector3(-4.6f, 1.3f, 1.6f), 74);
+            BuildCraft(landing + new Vector3(-4.6f, .78f, 1.6f), 74);
         }
         foreach (float x in new[] { -2.4f, 2.6f }) BuildBeacon(landing + new Vector3(x, 0, .7f), x < 0 ? Pink : Acid);
     }

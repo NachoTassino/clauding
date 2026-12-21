@@ -167,119 +167,73 @@ public partial class Game
     // ---------- the runner ----------
     GameObject BuildAstronaut()
     {
-        var suit = Paint(Bone, 0, .15f, .5f); var chrome = Chrome(new Color(.72f, .72f, .78f)); var black = Black;
-        var rubber = Rubber; var pink = Paint(Pink, 0, .4f, .65f); var acid = Lit(Acid, 2); var orange = Paint(Orng, 0, .3f, .6f);
+        var suit = Paint(new Color(.74f, .7f, .6f), 0, .1f, .4f); var plate = Paint(new Color(.2f, .21f, .22f), 0, .2f, .45f); var dark = Paint(new Color(.07f, .07f, .08f), 0, .1f, .4f);
+        var rust = Paint(new Color(.72f, .36f, .14f), 0, .05f, .35f); var tank = Paint(new Color(.42f, .47f, .38f), 0, .1f, .4f); var visor = Lit(new Color(.3f, .9f, 1f), 2.6f);
         var f = Forge.Skeleton("Runner");
         var b = Frame(f, 1, .92f, .11f, .05f, .39f, .4f, .09f, .17f, .2f, .12f, .27f, .09f, .27f);
-        var rotorL = f.Joint(b.chest, V(-.1f, -.02f, -.3f), AlongZ); var rotorR = f.Joint(b.chest, V(.1f, -.02f, -.3f), AlongZ);
+        var rotorL = f.Joint(b.chest, V(-.1f, -.14f, -.31f), AlongZ); var rotorR = f.Joint(b.chest, V(.1f, -.14f, -.31f), AlongZ);
         var antenna = Chain(f, b.head, V(-.228f, .13f, -.03f), 3, -.07f);
 
-        // pelvis and belt
-        f.On(b.hips).Loft(black, default, 3, null, S(-.11f, .085f, .085f), S(-.05f, .165f, .12f), S(.04f, .165f, .115f), S(.08f, .13f, .1f));
-        f.Loft(chrome, default, 3, null, S(.04f, .178f, .128f), S(.075f, .178f, .128f));
-        f.Box(pink, V(0, .058f, .13f), V(.075f, .05f, .02f), .008f).Box(suit, V(0, -.05f, .11f), V(.1f, .12f, .04f), .02f);
-        foreach (float x in new[] { -1f, 1f }) f.Box(black, V(x * .185f, .01f, -.02f), V(.055f, .11f, .12f), .018f).Box(x < 0 ? orange : suit, V(x * .216f, .035f, -.02f), V(.012f, .03f, .09f), .004f);
-        // bellows waist
-        f.Sleeve(rubber, b.hips, b.spine, V(0, .01f), .112f, .14f, 4, Vector3.up);
-        f.Sleeve(rubber, b.spine, b.chest, V(0, -.02f), .118f, .13f, 3, Vector3.up);
-        f.On(b.spine).Loft(black, V(0, .02f, .09f), 3.5f, null, S(-.05f, .05f, .025f), S(.01f, .085f, .042f), S(.07f, .065f, .03f));
-        f.Box(acid, V(0, .02f, .134f), V(.05f, .01f, .004f), .001f);
+        // ---- the body: a work suit of worn canvas over dark plates, built like the creatures (big masses, flat paints, no
+        // chrome); the one glow is the cyan visor, a colour no creature uses, so the runner is the first thing you find ----
+        // pelvis: a belt with side pouches
+        f.On(b.hips).Loft(suit, default, 3, null, S(-.12f, .12f, .1f), S(-.04f, .17f, .13f), S(.06f, .16f, .12f));
+        f.Box(dark, V(0, .03f), V(.36f, .07f, .28f), .02f);
+        foreach (float x in new[] { -1f, 1f }) f.Box(plate, V(x * .18f, -.03f, .03f), V(.08f, .13f, .13f), .02f);
+        f.Box(rust, V(.21f, -.03f, -.06f), V(.06f, .1f, .07f), .015f);                        // a tool in its holster
+        f.On(b.spine).Ball(suit, V(0, .03f), V(.3f, .17f, .23f), 12);
 
-        // chest armour
-        f.On(b.chest).Loft(suit, default, 3.2f, null, S(-.09f, .145f, .11f), S(-.04f, .19f, .135f, .005f), S(.09f, .235f, .155f, .012f), S(.16f, .222f, .13f), S(.2f, .14f, .09f, -.01f));
-        f.Loft(black, V(0, .02f, .125f), 4, null, S(-.075f, .07f, .025f), S(-.02f, .13f, .045f), S(.085f, .15f, .042f), S(.115f, .1f, .022f));
-        f.Box(acid, V(0, .07f, .17f), V(.17f, .012f, .006f), .002f).Box(pink, V(-.09f, -.015f, .167f), V(.045f, .045f, .01f), .003f);
-        f.Loft(chrome, V(0, .175f), 2.6f, null, S(-.02f, .185f, .128f), S(.015f, .17f, .118f), S(.032f, .12f, .09f));
-        for (int i = 0; i < 4; i++) f.Box(rubber, V(.075f + i * .016f, -.02f, .166f), V(.007f, .05f, .012f), .002f, Rot(0, 0, -18));
-        Bolts(f, chrome, .016f, V(-.125f, .085f, .163f), V(.125f, .085f, .163f), V(-.105f, -.045f, .158f), V(.105f, -.045f, .158f));
-        f.Text(V(.05f, .015f, .175f), Rot(0, 180), "07", .065f, Bone, wide);
-        foreach (float x in new[] { -1f, 1f }) f.Tube(pink, .016f, V(x * .13f, -.06f, .13f), V(x * .17f, .1f, .15f), V(x * .15f, .2f, .02f), V(x * .13f, .16f, -.14f));
+        // chest: a plate over the canvas, a hazard stripe, a hose to the helmet
+        f.On(b.chest).Loft(suit, default, 3, null, S(-.1f, .15f, .12f), S(.04f, .2f, .15f), S(.14f, .21f, .14f), S(.2f, .14f, .1f));
+        f.Box(plate, V(0, .05f, .1f), V(.32f, .2f, .09f), .03f).Box(rust, V(0, .17f, .13f), V(.3f, .045f, .06f), .01f);
 
-        // turbine pack
-        f.Loft(black, V(0, -.02f, -.2f), 5, null, S(-.17f, .14f, .055f), S(-.11f, .2f, .085f), S(.11f, .2f, .09f), S(.175f, .14f, .06f));
-        f.Box(suit, V(0, .16f, -.22f), V(.3f, .09f, .13f), .035f).Box(orange, V(0, -.175f, -.22f), V(.3f, .045f, .12f), .015f);
-        foreach (float x in new[] { -.1f, .1f })
-        {
-            f.Ring(chrome, V(x, -.02f, -.29f), AlongZ, .08f, .019f, 28).Ring(Lit(Pink, 3), V(x, -.02f, -.306f), AlongZ, .064f, .005f, 28);
-            f.Cyl(Lit(Orng, 1.6f), V(x, -.02f, -.278f), AlongZ, .06f, .012f);
-            f.Box(acid, V(x * 1.78f, 0, -.268f), V(.014f, .24f, .01f), .003f);
-            f.Lathe(chrome, V(x * 1.4f, -.2f, -.21f), Quaternion.identity, 16, false, Vector3.one, R(.05f, -.07f), R(.035f, -.02f), R(.045f, .02f));
-        }
-        f.Text(V(0, .162f, -.287f), Quaternion.identity, "KAIROS", .036f, Ink, wide);
-        f.Text(V(0, .095f, -.293f), Quaternion.identity, "07", .045f, Bone, dot);
-        f.On(rotorL); Rotor(f, chrome, 9, .014f, .058f, .022f); f.Ball(pink, default, Vector3.one * .032f, 10);
-        f.On(rotorR); Rotor(f, chrome, 9, .014f, .058f, .022f); f.Ball(pink, default, Vector3.one * .032f, 10);
+        // cargo pack: a dark frame, an olive tank, two vent fans underneath
+        f.Box(plate, V(0, .03f, -.2f), V(.36f, .38f, .18f), .04f);
+        f.Cyl(tank, V(0, .06f, -.34f), Quaternion.identity, .11f, .4f, 12).Box(rust, V(0, .28f, -.34f), V(.13f, .05f, .13f), .02f);
+        f.Box(dark, V(0, -.19f, -.25f), V(.32f, .08f, .26f), .02f);
+        f.On(rotorL); Rotor(f, dark, 3, .01f, .07f, .05f);
+        f.On(rotorR); Rotor(f, dark, 3, .01f, .07f, .05f);
 
-        // neck and sealed helmet
-        f.Sleeve(rubber, b.chest, b.neck, V(0, .01f), .095f, .11f, 3, Vector3.up);
-        f.On(b.neck).Ring(chrome, V(0, .05f), Quaternion.identity, .108f, .02f, 28);
+        // neck and helmet: a rounded work helmet, a wide visor wrapping round the sides, a headlamp and an ear radio
+        f.On(b.neck).Cyl(plate, V(0, .05f), Quaternion.identity, .13f, .08f, 12);
         var helm = V(0, .085f);
-        f.On(b.head).Lathe(chrome, helm, Quaternion.identity, 40, true, Vector3.one, R(.07f, -.18f), R(.14f, -.15f), R(.19f, -.09f), R(.207f, -.035f));
-        f.Lathe(black, helm, Quaternion.identity, 40, false, Vector3.one, R(.207f, -.035f), R(.196f, -.03f), R(.196f, .045f), R(.208f, .052f));
-        f.Lathe(chrome, helm, Quaternion.identity, 40, true, Vector3.one, R(.208f, .052f), R(.205f, .09f), R(.18f, .145f), R(.12f, .188f), R(0, .205f));
-        f.Ring(black, helm + V(0, .1f), Quaternion.identity, .202f, .003f, 40).Ring(black, helm + V(0, -.095f), Quaternion.identity, .186f, .003f, 40);
-        var line = new Vector3[6];
-        for (int i = 0; i < line.Length; i++) { float a = (-10 + i * 11) * Mathf.Deg2Rad; line[i] = helm + V(Mathf.Sin(a) * .2f, .008f, Mathf.Cos(a) * .2f); }
-        f.Tube(Lit(new Color(1f, .1f, .2f), 4), .005f, line);
-        for (int i = 0; i < 3; i++) f.Ring(Lit(Viol, 3), helm + V(-.07f + i * .028f, .008f, .19f - i * .002f), AlongZ, .012f, .003f, 14);
-        for (int i = 0; i < 4; i++) foreach (float s in new[] { -1f, 1f }) f.Box(black, helm + V(s * (.06f + i * .022f), -.1f, .17f - i * .012f), V(.009f, .06f, .02f), .002f, Rot(0, s * (20 + i * 9), s * 18));
-        f.Box(pink, helm + V(0, .207f, -.02f), V(.1f, .025f, .06f), .006f);
-        f.Box(black, helm + V(0, .14f, .155f), V(.08f, .025f, .03f), .008f).Box(Lit(Bone, 4), helm + V(0, .14f, .173f), V(.05f, .012f, .004f), .001f);
-        f.Tube(rubber, .009f, helm + V(.2f, -.03f, .02f), helm + V(.16f, -.11f, .15f), helm + V(.06f, -.13f, .18f));
-        for (int s = -1; s <= 1; s += 2)
-        {
-            var ear = helm + V(s * .208f, 0, -.01f);
-            f.Cyl(black, ear, AlongX, .075f, .05f, 8).Ring(chrome, ear + V(s * .028f, 0), AlongX, .045f, .009f, 24).Ball(Lit(Viol, 2), ear + V(s * .02f, 0), V(.05f, .05f, .05f), 14);
-        }
-        f.Hose(chrome, .009f, .005f, (antenna[0], default), (antenna[1], default), (antenna[2], default), (antenna[2], V(0, .07f)));
-        f.On(antenna[2]).Ball(Lit(Pink, 4), V(0, .075f), Vector3.one * .028f, 8);
-        f.Hose(pink, .013f, .013f, (b.chest, V(-.15f, .11f, -.25f)), (b.chest, V(-.28f, .24f, -.2f)), (b.neck, V(-.25f, .1f, -.08f)), (b.head, V(-.2f, .06f)));
-        f.Hose(black, .02f, .02f, (b.chest, V(.16f, .1f, -.27f)), (b.chest, V(.24f, .22f, -.24f)), (b.neck, V(.12f, .09f, -.14f)), (b.head, V(.07f, -.02f, -.15f)));
+        f.On(b.head).Ball(suit, helm, V(.42f, .4f, .44f), 16);
+        f.Box(plate, helm + V(0, .13f, .02f), V(.4f, .07f, .4f), .03f);                       // the brim plate
+        f.Box(dark, helm + V(0, -.005f, .13f), V(.4f, .15f, .2f), .03f).Box(visor, helm + V(0, 0, .15f), V(.42f, .1f, .16f), .02f);
+        f.Box(dark, helm + V(0, .17f, .1f), V(.1f, .06f, .08f), .01f).Box(Lit(Bone, 3), helm + V(0, .17f, .145f), V(.08f, .04f, .02f), .005f);
+        f.Cyl(plate, helm + V(-.21f, -.02f, -.02f), AlongX, .07f, .06f, 10);
+        f.Hose(dark, .022f, .022f, (antenna[0], default), (antenna[1], default), (antenna[2], default), (antenna[2], V(0, .07f)));
+        f.On(antenna[2]).Ball(Lit(Orng, 3), V(0, .075f), Vector3.one * .05f, 8);
+        f.Hose(dark, .03f, .03f, (b.chest, V(.12f, .14f, -.22f)), (b.neck, V(.15f, .05f, -.1f)), (b.head, V(.16f, .02f, -.06f)));
 
-        // arms
-        var cuff = new (Transform s, Transform e, Transform h, float x)[] { (b.shoulderL, b.elbowL, b.handL, -1), (b.shoulderR, b.elbowR, b.handR, 1) };
-        foreach (var (sh, el, hand, x) in cuff)
+        // arms: canvas sleeves, a heavy pad on the left shoulder, plated elbows and gauntlets
+        foreach (var (sh, el, hand, x) in new[] { (b.shoulderL, b.elbowL, b.handL, -1f), (b.shoulderR, b.elbowR, b.handR, 1f) })
         {
-            f.On(sh).Ball(rubber, default, Vector3.one * .12f, 16);
-            f.Loft(chrome, V(x * .012f, 0), 2.6f, Rot(0, 0, -x * 14), S(-.05f, .07f, .1f), S(.02f, .083f, .105f), S(.072f, .045f, .07f));
-            f.Box(pink, V(x * .052f, .055f), V(.03f, .022f, .12f), .008f, Rot(0, 0, -x * 34));
-            f.Loft(suit, default, 2.4f, null, S(-.23f, .044f, .048f), S(-.13f, .06f, .064f), S(-.05f, .052f, .056f));
-            f.Ring(pink, V(0, -.16f), Quaternion.identity, .056f, .009f, 24);
-            f.Sleeve(rubber, sh, el, default, .045f, .12f, 3);
-            f.On(el).Cyl(black, V(x * .048f, 0), AlongX, .032f, .02f, 12);
-            f.Loft(suit, default, 3, null, S(-.245f, .046f, .05f), S(-.17f, .062f, .07f), S(-.05f, .046f, .05f));
-            f.Box(black, V(x * .058f, -.14f), V(.022f, .14f, .07f), .008f).Box(acid, V(x * .071f, -.14f), V(.004f, .11f, .012f), .001f);
-            f.On(hand).Ring(chrome, V(0, -.005f), Quaternion.identity, .042f, .012f, 20).Box(rubber, V(0, -.05f), V(.075f, .08f, .055f), .022f).Box(black, V(x * .034f, -.045f), V(.02f, .055f, .05f), .008f);
+            f.On(sh).Ball(suit, default, Vector3.one * .15f, 12);
+            if (x < 0) f.Box(plate, V(x * .03f, .06f), V(.2f, .09f, .22f), .03f, Rot(0, 0, 22)).Box(rust, V(x * .1f, .07f), V(.03f, .07f, .2f), .01f, Rot(0, 0, 22));
+            f.Loft(suit, default, 2.4f, null, S(-.25f, .065f, .07f), S(-.13f, .075f, .08f), S(-.03f, .07f, .075f));
+            f.On(el).Ball(plate, default, Vector3.one * .11f, 10);
+            f.Loft(suit, default, 3, null, S(-.24f, .06f, .065f), S(-.15f, .075f, .08f), S(-.04f, .065f, .07f));
+            f.Box(plate, V(0, -.17f), V(.15f, .1f, .15f), .03f);
+            f.On(hand).Box(dark, V(0, -.05f), V(.09f, .1f, .08f), .025f);
         }
-        var fingers = Fingers(f, b.handL, .085f, 3, rubber, chrome);
+        var fingers = Fingers(f, b.handL, .085f, 3, dark, dark);
 
-        // the NS-4 rod, held along the right hand
+        // the NS-4: a plasma cutter turned weapon, held along the right hand
         f.On(b.handR);
-        for (int i = 0; i < 3; i++) f.Box(rubber, V(0, -.07f - i * .022f, .028f), V(.085f, .018f, .028f), .008f);
-        f.Box(black, V(0, -.06f, .0f), V(.05f, .12f, .065f), .016f, Rot(16));
-        f.Box(black, V(0, .03f, .07f), V(.075f, .095f, .28f), .025f).Box(chrome, V(0, .085f, .05f), V(.05f, .03f, .18f), .01f).Box(chrome, V(0, .015f, -.09f), V(.055f, .07f, .09f), .02f);
-        f.Box(acid, V(.042f, .045f, .07f), V(.006f, .012f, .22f), .001f).Box(acid, V(-.042f, .045f, .07f), V(.006f, .012f, .22f), .001f);
-        f.Cyl(Lit(Acid, 2.5f), V(0, -.035f, .13f), AlongZ, .024f, .09f, 10).Box(pink, V(0, .115f, .12f), V(.016f, .035f, .016f), .004f);
-        f.Cyl(chrome, V(0, .03f, .28f), AlongZ, .028f, .18f);
-        for (int i = 0; i < 3; i++) f.Ring(Lit(Viol, 3), V(0, .03f, .235f + i * .045f), AlongZ, .043f, .008f, 22);
-        f.Ball(Lit(Pink, 4), V(0, .03f, .385f), Vector3.one * .05f, 12);
-        f.Text(V(.046f, .012f, .07f), Rot(0, -90), "NS-4", .03f, Bone, wide);
-        f.Hose(pink, .011f, .011f, (b.chest, V(.13f, -.09f, -.28f)), (b.shoulderR, V(.1f, -.1f, -.08f)), (b.elbowR, V(.085f, -.05f, -.05f)), (b.handR, V(.02f, .02f, -.13f)));
+        f.Box(dark, V(0, -.06f), V(.055f, .12f, .065f), .016f, Rot(16));
+        f.Box(plate, V(0, .03f, .08f), V(.09f, .11f, .3f), .025f).Box(rust, V(0, .1f, .04f), V(.07f, .045f, .18f), .015f);
+        f.Box(Lit(Acid, 2.5f), V(.048f, .03f, .1f), V(.02f, .045f, .16f), .005f);
+        f.Cyl(dark, V(0, .03f, .28f), AlongZ, .04f, .12f, 10).Ball(Lit(Pink, 4), V(0, .03f, .35f), Vector3.one * .065f, 10);
 
-        // legs
+        // legs: canvas, a pocket on each thigh, knee pads, heavy boots
         foreach (var (thigh, shin, foot, x) in new[] { (b.thighL, b.shinL, b.footL, -1f), (b.thighR, b.shinR, b.footR, 1f) })
         {
-            f.On(thigh).Ball(chrome, default, Vector3.one * .13f, 16);
-            f.Loft(suit, default, 2.7f, null, S(-.34f, .055f, .062f), S(-.24f, .072f, .083f), S(-.11f, .085f, .097f, .004f), S(-.03f, .07f, .08f));
-            f.Box(black, V(x * .082f, -.16f), V(.025f, .17f, .09f), .01f).Box(x < 0 ? pink : orange, V(x * .096f, -.14f), V(.006f, .09f, .03f), .002f);
-            f.Sleeve(rubber, thigh, shin, default, .056f, .14f, 4);
-            f.On(shin).Cyl(black, default, AlongX, .05f, .15f).Box(pink, V(0, .0f, .075f), V(.09f, .115f, .04f), .018f);
-            f.Loft(suit, default, 3, null, S(-.37f, .048f, .053f), S(-.3f, .058f, .064f), S(-.13f, .079f, .09f, -.012f), S(-.05f, .062f, .068f));
-            f.Box(black, V(0, -.17f, -.092f), V(.075f, .19f, .03f), .012f).Box(acid, V(0, -.19f, .072f), V(.012f, .15f, .006f), .002f);
-            f.Tube(chrome, .012f, V(x * .058f, -.02f, -.045f), V(x * .075f, -.2f, -.05f), V(x * .055f, -.37f, -.04f));
-            f.On(foot).Ring(chrome, V(0, .005f), Quaternion.identity, .058f, .018f, 20);
-            f.Loft(rubber, V(0, -.035f, .035f), 4, null, S(-.045f, .08f, .14f), S(.0f, .078f, .132f), S(.045f, .062f, .082f, -.035f));
-            f.Box(acid, V(0, -.076f, .035f), V(.172f, .012f, .27f), .004f).Box(orange, V(0, -.04f, .165f), V(.1f, .05f, .035f), .012f).Box(black, V(0, -.02f, -.1f), V(.09f, .07f, .03f), .01f);
+            f.On(thigh).Loft(suit, default, 2.7f, null, S(-.36f, .07f, .075f), S(-.22f, .09f, .1f), S(-.04f, .085f, .09f));
+            f.Box(plate, V(x * .09f, -.19f), V(.05f, .12f, .12f), .02f);
+            f.On(shin).Loft(suit, default, 3, null, S(-.36f, .06f, .065f), S(-.2f, .075f, .085f), S(-.04f, .07f, .075f));
+            f.Box(plate, V(0, -.02f, .05f), V(.14f, .13f, .09f), .03f);
+            f.On(foot).Box(dark, V(0, -.035f, .04f), V(.15f, .1f, .28f), .03f).Box(plate, V(0, -.085f, .04f), V(.16f, .035f, .3f), .01f);
         }
 
         var go = f.Build("Runner");
@@ -851,28 +805,53 @@ public partial class Game
     }
 
     // ---------- scenery (not solid) ----------
-    // the anti-gravity racer that dropped you off
+    // the scrap hauler that dropped you off: a small work-yellow cargo tug parked on four legs, its open bin heaped with scrap
+    // for the smelter, a crane with a magnet over the heap. Built like the creatures: big masses, a few flat paints, no chrome.
     void BuildCraft(Vector3 at, float yawDeg)
     {
-        var hull = Chrome(new Color(.1f, .1f, .13f)); var pod = Chrome(new Color(.82f, .7f, .74f)); var pink = Paint(Pink, 0, .5f, .65f); var acid = Lit(Acid, 3);
+        var paint = Paint(new Color(.72f, .5f, .1f), 0, .1f, .45f); var hull = Paint(new Color(.24f, .25f, .26f), 0, .2f, .45f);
+        var dark = Paint(new Color(.07f, .07f, .08f), 0, .1f, .4f); var rust = Paint(new Color(.56f, .27f, .12f), 0, .05f, .3f);
         var f = new Forge();
-        f.Lathe(hull, default, AlongZ, 28, true, V(1, 1, .62f), R(0, -1.6f), R(.34f, -1.5f), R(.46f, -.6f), R(.42f, .4f), R(.2f, 1.5f), R(0, 2.6f));
-        f.Ball(Chrome(Viol * .5f), V(0, .24f, .25f), V(.34f, .26f, 1.1f));
-        f.Ring(pink, V(0, 0, -1.62f), AlongZ, .24f, .05f).Ring(pink, V(0, 0, -1.74f), AlongZ, .2f, .04f).Cyl(Lit(Orng, 3), V(0, 0, -1.6f), AlongZ, .17f, .05f);
-        foreach (float x in new[] { -.95f, .95f })
+
+        // cab: a squat box with a wraparound window, a dark skirt and a rust patch
+        f.Box(paint, V(0, .4f, 1.75f), V(1.2f, 1.1f, 1.2f), .1f).Box(paint, V(0, -.02f, 2.4f), V(1.1f, .46f, .5f), .08f);
+        f.Box(Lit(new Color(.35f, .85f, 1f), .9f), V(0, .64f, 1.88f), V(1.24f, .3f, .74f), .03f).Box(Lit(new Color(.35f, .85f, 1f), .9f), V(0, .64f, 2.36f), V(.9f, .3f, .04f), .01f);
+        f.Box(dark, V(0, -.1f, 1.75f), V(1.22f, .16f, 1.22f), .03f).Box(rust, V(.61f, .22f, 1.45f), V(.02f, .26f, .34f), .01f);
+        f.Box(Lit(Orng, 3), V(.3f, 1f, 1.95f), V(.14f, .12f, .14f), .02f).Box(Lit(Bone, 3), V(0, -.05f, 2.66f), V(.6f, .1f, .04f), .01f);
+
+        // frame and open cargo bin: a low wall, posts and a yellow top rail, so the heap shows between them
+        f.Box(hull, V(0, -.2f, -.15f), V(.6f, .26f, 3.7f), .04f).Box(hull, V(0, -.06f, -.3f), V(1.2f, .12f, 2.6f), .03f);
+        foreach (float x in new[] { -.6f, .6f })
         {
-            f.Lathe(pod, V(x, -.05f, -.35f), AlongZ, 22, false, Vector3.one, R(0, -.9f), R(.2f, -.9f), R(.23f, -.3f), R(.22f, .55f), R(0, 1.45f));
-            for (int i = 0; i < 4; i++) f.Ring(pink, V(x, -.05f, -1.27f - i * .07f), AlongZ, .17f - i * .008f, .022f);
-            f.Cyl(Lit(Orng, 3), V(x, -.05f, -1.27f), AlongZ, .14f, .02f);
-            for (int i = 0; i < 6; i++) f.Ring(hull, V(x, -.05f, -.55f + i * .06f), AlongZ, .228f, .008f);
-            f.Box(acid, V(x, .185f, -.15f), V(.03f, .012f, .75f), .004f).Box(pink, V(x, .45f, -.95f), V(.035f, .55f, .34f), .012f, Rot(-28));
-            f.Box(hull, V(x * .6f, -.08f, -.5f), V(Mathf.Abs(x) * .7f, .06f, .5f), .02f);
-            f.Text(V(x + Mathf.Sign(x) * .235f, -.05f, .1f), Rot(0, x > 0 ? -90 : 90), "07 KAIROS", .14f, Ink, wide);
+            f.Box(hull, V(x, .2f, -.3f), V(.08f, .4f, 2.6f), .02f).Box(paint, V(x, .62f, -.3f), V(.1f, .1f, 2.64f), .02f);
+            for (int i = 0; i < 5; i++) f.Box(hull, V(x, .35f, -1.6f + i * .65f), V(.1f, .5f, .12f), .02f);
+            f.Box(rust, V(x * 1.02f, .14f, -.9f), V(.02f, .2f, .5f), .01f);
         }
-        foreach (float x in new[] { -.1f, .1f }) f.Box(acid, V(x, .27f, -.75f), V(.025f, .012f, .5f), .004f);
-        f.Box(Lit(Pink, 3), V(0, 0, 2.75f), V(.012f, .012f, .5f), .002f);
-        var go = f.Build("racer", levelRoot, at);
-        go.transform.localRotation = Rot(-3, yawDeg, 4);
+        foreach (float z in new[] { -1.6f, 1f }) f.Box(hull, V(0, .3f, z), V(1.2f, .6f, .08f), .02f);
+
+        // the heap: chunks picked from a fixed seed, so every hauler carries the same load and it can be tuned in one place
+        var rnd = new System.Random(7); Material[] scrap = { rust, hull, dark, Paint(new Color(.5f, .5f, .48f), 0, .1f, .4f), rust };
+        for (int i = 0; i < 16; i++)
+        {
+            float z = -1.45f + (float)rnd.NextDouble() * 2.3f, hump = 1 - Mathf.Abs(z + .3f) / 1.3f, size = .22f + (float)rnd.NextDouble() * .3f;
+            f.Box(scrap[rnd.Next(scrap.Length)], V(((float)rnd.NextDouble() - .5f) * .7f, .15f + hump * .75f * (float)rnd.NextDouble() + size * .3f, z),
+                V(size, size * (.5f + (float)rnd.NextDouble() * .6f), size * 1.3f), .03f, Rot(rnd.Next(-40, 40), rnd.Next(0, 90), rnd.Next(-40, 40)));
+        }
+
+        // crane: a yellow boom off the cab roof, a cable and a magnet over the heap
+        f.Cyl(hull, V(0, 1f, 1.2f), Quaternion.identity, .2f, .14f, 12);
+        f.Tube(paint, .07f, V(0, 1.1f, 1.2f), V(0, 1.6f, -.1f)).Tube(dark, .035f, V(0, 1.6f, -.1f), V(0, 1.15f, -.1f));
+        f.Cyl(dark, V(0, 1.08f, -.1f), Quaternion.identity, .26f, .12f, 14).Box(paint, V(0, 1.08f, -.1f), V(.54f, .04f, .54f), .01f);
+
+        // thrusters at the back and four landing legs
+        foreach (float x in new[] { -.42f, .42f })
+            f.Box(hull, V(x, .12f, -1.85f), V(.36f, .42f, .5f), .05f).Cyl(dark, V(x, .12f, -2.15f), AlongZ, .16f, .2f, 12).Cyl(Lit(Orng, 2.5f), V(x, .12f, -2.26f), AlongZ, .12f, .03f, 12);
+        foreach (float x in new[] { -.55f, .55f })
+            foreach (float z in new[] { 1.7f, -1.35f })
+                f.Tube(dark, .05f, V(x, -.25f, z), V(x * 1.25f, -.7f, z)).Box(hull, V(x * 1.25f, -.75f, z), V(.3f, .08f, .42f), .02f);
+
+        var go = f.Build("hauler", levelRoot, at);
+        go.transform.localRotation = Rot(0, yawDeg, 0);
     }
 
     void BuildBeacon(Vector3 at, Color c)
