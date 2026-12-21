@@ -60,11 +60,11 @@ public partial class Game
 
     int Rand(int a, int b) => rng.Next(a, b);
 
-    void Ambience(Color fog, Color accent, int tune)
+    void Ambience(Color fog, Color accent, int tune, float dark = 1)
     {
         cam.backgroundColor = fog * .3f;
         var hue = fog / fog.maxColorComponent;
-        style = new World.Style { accent = accent, tint = Color.Lerp(Color.white, hue, .12f), ambient = Color.Lerp(new Color(.24f, .25f, .28f), hue, .05f) * (inDeck ? 1.9f : 1), surface = surface, deck = inDeck };
+        style = new World.Style { accent = accent, tint = Color.Lerp(Color.white, hue, .12f), ambient = Color.Lerp(new Color(.24f, .25f, .28f), hue, .05f) * (inDeck ? 1.9f : 1) * dark, surface = surface, deck = inDeck };
         Shader.SetGlobalColor("_Accent", accent);
         world.BuildView();
         track = tune;
@@ -113,6 +113,7 @@ public partial class Game
         Clear();
         Random.InitState(rng.Next());
         mapKind = kind;
+        rules = RulesOf(kind); wakeRange = rules.wakeRange;
         StartMod();
         bool rect = IsRect(mapKind);
         var look = theme = Themes[(int)mapKind];
@@ -123,7 +124,7 @@ public partial class Game
 
         // the body (Planet.cs): a disk in open space, the landing on top, the exit at the core
         radius = 100 * Scale;
-        float side = 2 * (radius + 18);
+        float side = 2 * (radius + 26);
         var w = world = new World(Cell(side), Cell(side), 1, rng.Next());
         core = new Vector2(w.W / 2, w.H / 2) * World.S;
         w.radial = true; w.core = core / World.S;
@@ -131,10 +132,10 @@ public partial class Game
         w.Blast = (p, r) => blasts.Add((p, r));
         w.Thud = (k, v) => PlayAt(v > 8 ? Sound.Boom : Sound.Hit, new Vector3(k.Centre.x, k.Centre.y, Plane));
         inDeck = false;
-        ShapeGround(90 * Mathf.Deg2Rad, rect ? 11 : 8);
+        ShapeGround(90 * Mathf.Deg2Rad, rect ? 11 : 8, rules.groundAmp);
         float top = core.y + radius;                                  // the landing's ground: level there
         surface = Cell(radius) - 6;                                   // on a planetoid, the radius where open sky begins
-        ceilingR = Cell(radius + 3.5f + 9);
+        ceilingR = Cell(groundMax + 9);
         var spawn = new Vector2(core.x, top);
 
         LayRock(rock, second, low);
@@ -181,6 +182,7 @@ public partial class Game
                 Shape(i, c, hw, hh, floorY);
             }
             else if (mapKind == MapKind.Hollow) { Dig(c, 4, Mat.Air); Island(c); size = 4f; floorY = c.y - .2f; }      // cells outside the cavity still get a pocket
+            else if (rules.tunnel > 0) { size = 3.2f; Chamber(c, size); floorY = Floor(c.x, c.y); }               // low, wide, uneven
             else
             {
                 if (rng.NextDouble() < .6) { Wander(c, size); floorY = Floor(c.x, c.y); }
@@ -193,9 +195,10 @@ public partial class Game
             if (i % 2 == 0)
             {
                 if (hall) Dig(new Vector2(c.x + Span(-hw * .5f, hw * .5f), c.y - hh), Span(1.5f, 2.4f), i % 4 == 0 ? liquid : liquid2, m => m != Mat.Air);
+                else if (rules.pools != null) Dig(new Vector2(c.x + Span(-size, size) * .6f, floorY + .1f), Span(.9f, 1.5f), rules.pools[(i / 2) % rules.pools.Length], m => m != Mat.Air);      // a pool sunk in the floor
                 else if (mapKind != MapKind.Hollow) Dig(c + Vector2.down * size, size * .7f, i % 4 == 0 ? liquid : liquid2, m => m != Mat.Air);
             }
-            else
+            else if (rules.tunnel <= 0)
             {
                 Block(c.x - 3, floorY, c.x + 3, floorY + .35f, Mat.Metal);          // a wrecked deck plate (the props go on it below)
                 if (i % 4 == 1)      // a room that still holds its air
@@ -204,10 +207,10 @@ public partial class Game
                     else Dig(c + Vector2.up * .5f, size * .9f, Mat.Oxygen, m => m == Mat.Air);
                 }
             }
-            if (!hall && mapKind != MapKind.Hollow) for (int j = 0; j < 3; j++) Dig(c + Random.insideUnitCircle.normalized * (size + .25f), .35f, Mat.Crystal, m => m != Mat.Air);
-            if (mapKind == MapKind.Asteroid) Dress(i, c, size); else Furnish(i, c, size, hw, hh, floorY);
+            if (!hall && mapKind != MapKind.Hollow) for (int j = 0, n = rules.tunnel > 0 ? (rng.Next(3) == 0 ? 1 : 0) : 3; j < n; j++) Dig(c + Random.insideUnitCircle.normalized * (size + .25f), .35f, Mat.Crystal, m => m != Mat.Air);
+            if (mapKind == MapKind.Asteroid) { if (rules.tunnel > 0) Scatter(c, size); else Dress(i, c, size); } else Furnish(i, c, size, hw, hh, floorY);
             furnish.Add((c, hall ? hw : size, hall ? hh : size, hall));
-            AddLight(P(c.x, c.y + 1.2f), Lamp(i), 12);
+            if (rules.roomLamps) AddLight(P(c.x, c.y + 1.2f), Lamp(i), 12);
         }
         for (int i = 0; i < rooms.Count; i++) { int k = i; var c = rooms[k]; bool hall = rect && L.hall[cellOf[k]]; InRoom(c, () => Room(k, c, hall)); }
 
@@ -218,7 +221,8 @@ public partial class Game
         else
         {
             Block(spawn.x - 7.5f, top - 3, spawn.x + 7, top, rock);
-            for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(new Vector2(spawn.x + inward * 11, top + 1), rooms[0], t), 2.1f, Mat.Air);
+            if (rules.dugEntrance) DugEntrance(spawn.x + inward * 11, rooms[0]);
+            else for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(new Vector2(spawn.x + inward * 11, top + 1), rooms[0], t), 2.1f, Mat.Air);
         }
         AddLight(P(spawn.x, spawn.y + 2), new Color(.7f, .72f, 1f), 9, 1.2f);
         AddLight(P(spawn.x - 4, spawn.y + 1), Lamp(1), 8);
@@ -237,6 +241,8 @@ public partial class Game
         exitPos = P(core.x, core.y + 2.4f + 1.3f);
         AddLight(exitPos + Vector3.up * 2, Acid, 8);
         AddLight(P(core.x, core.y - 4), Lamp(0), 7);
+        if (rules.passage > 0) SmoothWalls(2, 3);                                     // before props and pits go on the floors
+        if (rules.lavaPits > 0) LavaPits(rooms, L.path.Count, L.side.Count, rules.lavaPits);
 
         // props and decor after the tunnels, so no tunnel cuts one in half (a prop never stands over a gap, so it plugs nothing)
         foreach (var (c, hw, hh, hall) in furnish)
@@ -255,7 +261,7 @@ public partial class Game
 
         w.WakeAll();
         Decorate(spawn, rooms);
-        Ambience(theme.fog, theme.accent, depth);                // the music is the layer's: it grows tenser with depth
+        Ambience(theme.fog, theme.accent, depth, rules.ambient);                // the music is the layer's: it grows tenser with depth
 
         player.pos = P(spawn.x, spawn.y + .05f);
         player.vel = Vector3.zero; player.burning = 0; aimAt = player.pos + new Vector3(4, 1.2f);
@@ -265,20 +271,21 @@ public partial class Game
 
         // the kind says which creatures live here, the layer which of them are unlocked, how many and how tough
         var pool = Fauna();
-        int creatures = Mathf.RoundToInt(9 * (2 + (depth + 1) / 2) * Mathf.Max(1, rooms.Count / 20f));
+        int creatures = rules.creatures >= 0 ? rules.creatures : Mathf.RoundToInt(9 * (2 + (depth + 1) / 2) * Mathf.Max(1, rooms.Count / 20f));
         for (int j = 0; j < creatures && rooms.Count > 1; j++)                 // spread over all rooms but the first
             Spawn(pool[Rand(0, pool.Count)], FloorNear(rooms[Rand(1, rooms.Count)] + Random.insideUnitCircle * 3), 1 + .25f * depth);
-        if (depth == 0) Spawn(pool[0], FloorNear(spawn + new Vector2(inward * 13, 2)), 1);            // a first, mild one near the landing
+        if (depth == 0 && rules.creatures < 0) Spawn(pool[0], FloorNear(spawn + new Vector2(inward * 13, 2)), 1);            // a first, mild one near the landing
 
         AddPickup(Pick.Heart, FloorNear(heartAt) + UpAt(heartAt) * .8f);
         // loot favours side rooms, so straying off the walk pays
         var loot = new List<Vector2>(rooms.GetRange(L.path.Count, L.side.Count)); Shuffle(loot);
         var walk = rooms.GetRange(1, L.path.Count - 1); Shuffle(walk); loot.AddRange(walk);
         if (loot.Count == 0) loot.Add(rooms[0]);
-        for (int i = 0; i < 4; i++)
+        int emitters = Rand(rules.emittersMin, rules.emittersMax + 1);
+        for (int i = 0, total = emitters + (rules.looseSpells ? 2 : 0); i < total; i++)
         {
             var at = loot[i % loot.Count];
-            if (i < 2) AddPickup(Pick.Emitter, FloorNear(at + Vector2.right * 1.6f) + UpAt(at) * .8f, emitter: Emitter.Random(depth, rng));
+            if (i < emitters) AddPickup(Pick.Emitter, FloorNear(at + Vector2.right * 1.6f) + UpAt(at) * .8f, emitter: Emitter.Random(depth, rng));
             else AddPickup(Pick.Spell, FloorNear(at + Vector2.left * 1.6f) + UpAt(at) * .8f, spell: Spells.All[Rand(0, Spells.All.Length)]);
         }
 

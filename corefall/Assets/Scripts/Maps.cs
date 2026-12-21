@@ -12,7 +12,7 @@ public partial class Game
     readonly List<Rect> reserved = new List<Rect>();   // halls, corridors and caves that a vault must keep out of
     Mat palRock, palSecond;
 
-    public static readonly string[] KindNames = { "Asteroid core", "Derelict station", "Mining outpost", "Hollow asteroid", "Reactor complex",
+    public static readonly string[] KindNames = { "Virgin asteroid", "Derelict station", "Mining outpost", "Hollow asteroid", "Reactor complex",
         "Freighter wreck", "Comet nucleus", "Biodome", "Crystal geode", "Foundry" };
 
     // Any kind can come up on any layer (never the same kind twice in a row). The kind is the place: its rock, liquids, gases,
@@ -20,8 +20,9 @@ public partial class Game
     // (EnemyType.minLayer), how much hazard is buried, the loot tier, the music's tension and the Warden on the last layer.
     MapKind PickKind()
     {
+        if (depth == 0) return MapKind.Asteroid;                          // the first level, always; it leaves the rotation after
         int k;
-        do k = rng.Next(KindNames.Length); while (depth > 0 && k == (int)mapKind);
+        do k = rng.Next(KindNames.Length); while (k == (int)mapKind || RulesOf((MapKind)k).onlyLayer == 0);
         return (MapKind)k;
     }
 
@@ -74,7 +75,7 @@ public partial class Game
     public List<EnemyType> LevelCreatures() => enemies.ConvertAll(e => e.type);
 
     // the creatures this level can hold: the kind's fauna, cut down to what the layer has unlocked
-    List<EnemyType> Fauna() => new List<EnemyType>(theme.fauna).FindAll(t => t.minLayer <= depth);
+    List<EnemyType> Fauna() => rules.fauna != null ? new List<EnemyType>(rules.fauna) : new List<EnemyType>(theme.fauna).FindAll(t => t.minLayer <= depth);
 
     // ---------- layout: cells joined to their neighbours, with a random walk down them, the way Spelunky lays out a level ----------
     // A station's town is a grid of halls under the landing; round the core lie rings of caves (Planet.cs). "Down" is a row or a ring
@@ -256,7 +257,8 @@ public partial class Game
     {
         if (dug || !IsRect(mapKind))
         {
-            for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(a, b, t) + Random.insideUnitCircle * .35f, 2.1f, Mat.Air);
+            if (rules.tunnel > 0) Worm(a, b, rules.tunnel * .9f, rules.tunnel * 1.25f);
+            else for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(a, b, t) + Random.insideUnitCircle * .35f, 2.1f, Mat.Air);
             return;
         }
         float h = mapKind == MapKind.Mine ? 1.5f : 1.7f;

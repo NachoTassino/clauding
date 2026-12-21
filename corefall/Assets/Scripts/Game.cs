@@ -646,7 +646,7 @@ public partial class Game : MonoBehaviour
             if (e.think <= 0)
             {
                 e.think = .4f;
-                if (!e.alert && dist < (t == EnemyType.Warden ? 24 : 13) && Sees(e.Head, player.Head)) { e.alert = true; PlayAt(Sound.Alert, e.pos); }
+                if (!e.alert && dist < (t == EnemyType.Warden ? 24 : wakeRange) && Sees(e.Head, player.Head)) { e.alert = true; PlayAt(Sound.Alert, e.pos); }
                 else if (dist > 22) e.alert = false;
                 e.wander -= .4f;
                 if (e.wander <= 0) { e.wander = Random.Range(1f, 4f); e.wanderDir = Random.value < .4f ? Vector3.zero : Random.onUnitSphere; }

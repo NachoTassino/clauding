@@ -49,26 +49,32 @@ public partial class Game
         float t = Mathf.Repeat(angle / (2 * Mathf.PI), 1) * GroundBins; int i = (int)t % GroundBins;
         return Mathf.Lerp(ground[i], ground[(i + 1) % GroundBins], t - (int)t);
     }
-    // rolling hills (noise read round a circle, so it meets itself), flat for `flat` metres either side of the landing
-    void ShapeGround(float landing, float flat)
+    // rolling hills of up to `amp` metres (noise read round a circle, so it meets itself): the silhouette. Flat for `flat` metres
+    // either side of the landing, easing into the hills over eight more
+    float groundMax;
+    void ShapeGround(float landing, float flat, float amp)
     {
-        ground = new float[GroundBins]; float o = Rand(0, 1000), r1 = radius * .11f, r2 = radius * .6f;
+        ground = new float[GroundBins]; float o = Rand(0, 1000), r1 = radius * .06f, r2 = radius * .6f, r3 = radius * .33f; groundMax = 0;
         for (int i = 0; i < GroundBins; i++)
         {
             float a = i * 2 * Mathf.PI / GroundBins, c = Mathf.Cos(a), s = Mathf.Sin(a);
-            float h = (Mathf.PerlinNoise(o + c * r1, o + s * r1) - .5f) * 7 + (Mathf.PerlinNoise(50 + c * r2, 50 + s * r2) - .5f) * .8f;
+            float h = (Mathf.PerlinNoise(o + c * r1, o + s * r1) - .5f) * amp + (Mathf.PerlinNoise(50 + c * r2, 50 + s * r2) - .5f) * .8f
+                + (Mathf.PerlinNoise(150 + c * r3, 150 + s * r3) - .5f) * amp * .15f;
             float along = Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, landing * Mathf.Rad2Deg)) * Mathf.Deg2Rad * radius;
-            ground[i] = radius + h * Mathf.Clamp01((along - flat) / 3);
+            ground[i] = radius + h * Mathf.Clamp01((along - flat) / 8);
+            groundMax = Mathf.Max(groundMax, ground[i]);
         }
     }
 
     // depth at a point: 0 at the ground, 1 at the core (negative above the ground)
     float DepthAt(float x, float y) { float dx = x - core.x, dy = y - core.y, d = Mathf.Sqrt(dx * dx + dy * dy), g = Ground(Mathf.Atan2(dy, dx)); return 1 - d / g; }
 
-    // the body: rock, the kind's two other rocks by noise (the low one near the ground, the second one deeper), natural caves
+    // the body: rock, the kind's two other rocks by noise (the low one near the ground, the second one deeper), natural caves.
+    // Caves are read from noise whose lookup point is first pushed about by other noise (domain warping), so no edge is straight or
+    // round; with rules.passage the caves are winding passages (a ridge of the noise) rather than blobs (Caves.cs)
     void LayRock(Mat rock, Mat second, Mat low)
     {
-        var w = world; float off = Rand(0, 1000), top = radius + 4;
+        var w = world; float off = Rand(0, 1000), top = groundMax + 1, warp = rules.warp;
         bool icy = mapKind == MapKind.Asteroid || mapKind == MapKind.Comet;
         float N(float u, float v, float f) => Mathf.PerlinNoise(u * f + off, v * f + off * .7f);
         for (int Y = 0; Y < w.H; Y++)
@@ -81,9 +87,11 @@ public partial class Game
                 float d = Mathf.Sqrt(d2), g = Ground(Mathf.Atan2(dy, dx));
                 if (d > g) continue;
                 float f = 1 - d / g;
-                float n = N(x, y, .12f) + (N(y + 40, x, .45f) - .5f) * .16f;
+                float wx = x + (N(y + 13, x, .045f) - .5f) * 2 * warp, wy = y + (N(x, y + 71, .045f) - .5f) * 2 * warp;
+                float n = N(wx, wy, rules.passage > 0 ? .055f : .12f) + (N(y + 40, x, .45f) - .5f) * .16f;
                 float m = N(x + 77, y, .24f) + (N(y, x + 9, 1.1f) - .5f) * .1f;
-                Mat mat = n > theme.cave && d < g - 1.2f && f > .04f ? Mat.Air
+                bool cave = d < g - 1.2f && f > .04f && (rules.passage > 0 ? Mathf.Abs(n - .5f) < rules.passage : n > theme.cave);
+                Mat mat = cave ? Mat.Air
                     : icy && g - d < .2f + N(x * 3, 5, .9f) * .25f ? Mat.Snow                       // snow lies on an icy crust
                     : m > Mathf.Lerp(.72f, .6f, f) ? second : m < Mathf.Lerp(.42f, .24f, f) ? low : rock;
                 if (mat != Mat.Air) w.Fill(X, Y, 0, X, Y, 0, mat);
@@ -109,7 +117,8 @@ public partial class Game
                 if (here == Mat.Air || here == Mat.Hull) continue;
                 float d = Mathf.Sqrt(d2), a = Mathf.Atan2(dy, dx), f = 1 - d / Ground(a);
                 if (f < .1f) continue;
-                float v = Mathf.PerlinNoise(o + a * d * .035f, o + d * .16f);                    // along the arc slowly, across it fast
+                float aw = a + (Mathf.PerlinNoise(o + x * .04f, y * .04f) - .5f) * .5f, dw = d + (Mathf.PerlinNoise(y * .05f, o + x * .05f) - .5f) * 10;      // bent, so no vein is an arc
+                float v = Mathf.PerlinNoise(o + aw * dw * .035f, o + dw * .16f);                // along the arc slowly, across it fast
                 float patch = Mathf.PerlinNoise(o * .5f + x * .025f, y * .025f + 300);
                 if (Mathf.Abs(v - .5f) < .025f + .025f * f && patch > .5f - .12f * f) w.Fill(X, Y, 0, X, Y, 0, Mat.Bedrock);
             }
@@ -159,7 +168,12 @@ public partial class Game
 
     void Bury(Mat m, Vector2 at, float size, bool vein)
     {
-        if (!vein) { Dig(at, size, m, Diggable); return; }
+        if (!vein)                                                  // a lump of three overlapping balls, so no pocket is a perfect circle
+        {
+            Dig(at, size * .8f, m, Diggable);
+            for (int k = 0; k < 2; k++) Dig(at + Random.insideUnitCircle.normalized * size * .6f, size * Span(.5f, .75f), m, Diggable);
+            return;
+        }
         var outward = (at - core).normalized; var dir = new Vector2(outward.y, -outward.x) * (rng.Next(2) * 2 - 1);      // along the strata
         dir = (dir + outward * Span(-.5f, .5f)).normalized;
         for (int k = Rand(3, 7); k > 0; k--) { Dig(at, size * Span(.6f, 1f), m, Diggable); at += dir * size * 1.4f + Random.insideUnitCircle * size * .5f; }
@@ -167,12 +181,13 @@ public partial class Game
 
     void LayStrata()
     {
-        foreach (var s in Strata)
+        foreach (var s in rules.strata ?? Strata)
         {
             int n = Mathf.RoundToInt(BandArea(s.from, s.to) / 1000 * (s.per + s.perLayer * depth));
             var m = SlotMat(s);
             for (int i = 0; i < n; i++) Bury(m, InBand(s.from, s.to), Span(s.min, s.max), s.vein);
         }
+        for (int i = 0; i < rules.radOre; i++) Bury(Mat.RadOre, InBand(.6f, .95f), Span(.3f, .5f), false);      // a special find
         // each kind's own deposits (the counts were written for a 64 x 88 m map: scaled to this body's area)
         float per = Mathf.PI * radius * radius / (64 * 88);
         KindDeposits((m, n, a, b) => { for (int i = 0, k = Mathf.RoundToInt(n * per); i < k; i++) Dig(InBand(.05f, .95f), Span(a, b), m, Diggable); });
@@ -230,15 +245,16 @@ public partial class Game
     // one huge open cave round the core inside a thick shell (its rooms are islands in it)
     void Cavity()
     {
-        float r = radius * Span(.5f, .6f), o = Rand(0, 1000);
-        int x0 = Cell(core.x - r - 3), x1 = Cell(core.x + r + 3), y0 = Cell(core.y - r - 3), y1 = Cell(core.y + r + 3);
+        float r = radius * Span(.4f, .62f), o = Rand(0, 1000);
+        var cc = core + new Vector2(Span(-.1f, .1f), Span(-.1f, .1f)) * radius;                  // off-centre, so no two hollows are the same
+        int x0 = Cell(cc.x - r - 3), x1 = Cell(cc.x + r + 3), y0 = Cell(cc.y - r - 3), y1 = Cell(cc.y + r + 3);
         for (int X = x0; X <= x1; X++)
             for (int Y = y0; Y <= y1; Y++)
             {
-                float u = (X * World.S - core.x) / r, v = (Y * World.S - core.y) / r, wob = (Mathf.PerlinNoise(X * .035f + o, Y * .035f) - .5f) * .35f;
+                float u = (X * World.S - cc.x) / r, v = (Y * World.S - cc.y) / r, wob = (Mathf.PerlinNoise(X * .03f + o, Y * .03f + o) - .5f) * .9f;
                 if (u * u + v * v < 1 + wob && world.Get(X, Y, 0) != Mat.Hull) world.Fill(X, Y, 0, X, Y, 0, Mat.Air);
             }
-        reserved.Add(new Rect(core.x - r, core.y - r, r * 2, r * 2));
+        reserved.Add(new Rect(cc.x - r, cc.y - r, r * 2, r * 2));
     }
 
     // feet position on the first ground below a point (towards the core), or above it if the point is buried

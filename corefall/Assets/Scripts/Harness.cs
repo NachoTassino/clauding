@@ -63,7 +63,7 @@ public class Harness : MonoBehaviour
         Directory.CreateDirectory(folder);
         for (int i = 0; i < 20; i++) yield return null;
         string only = Environment.GetEnvironmentVariable("TOUR_KINDS");             // e.g. "1,9" to see just those
-        foreach (var (kind, layer) in new[] { (1, 1), (9, 3), (6, 0), (7, 2), (4, 2), (2, 1) })
+        foreach (var (kind, layer) in new[] { (0, 0), (1, 1), (9, 3), (6, 0), (7, 2), (4, 2), (2, 1) })
             if (only == null || Array.IndexOf(only.Split(','), kind.ToString()) >= 0)
                 yield return TourKind(folder, kind, layer);
     }
@@ -500,6 +500,7 @@ public class Harness : MonoBehaviour
                 if (!Reach(lw, p.pos, game.ExitPos)) maps.Add(label + " has no way to the exit");
                 if (Count(lw, Mat.Glass) == 0) maps.Add(label + " has no vault or crate (" + game.note + ")");
                 if (marker[k].n > 0 && Count(lw, marker[k].m) < marker[k].n) maps.Add(label + " lacks " + marker[k].m);
+                if (k == 0) foreach (var ct in game.LevelCreatures()) if (ct != EnemyType.Mite && ct != EnemyType.Drifter && ct != EnemyType.Spitter) maps.Add(label + " holds a creature a first level should not: " + ct.name);
                 if (game.landmark == null) maps.Add(label + " has no landmark");
                 else if (game.landmark.EndsWith("(loose)")) loose++;
                 cuts += game.shortcuts; if (k != 3) built++;
@@ -523,6 +524,7 @@ public class Harness : MonoBehaviour
             for (int again = 0; again < 3; again++)
             {
                 game.depth = d; game.LoadLevel();
+                if ((d == 0) != (game.mapKind == MapKind.Asteroid)) maps.Add("layer " + (d + 1) + " is a " + Game.KindNames[(int)game.mapKind] + ": the virgin asteroid is the first level and only that");
                 if (!Reach(game.world, p.pos, game.ExitPos)) maps.Add("layer " + (d + 1) + " (" + Game.KindNames[(int)game.mapKind] + ") has no way to the exit");
             }
         Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of planetoid (radius " + Mathf.RoundToInt(game.SurfaceR) + " m), four seeds each, and a random kind on every layer: a walkable way from the landing to the exit at the core, hard rock in all " + hard + ", and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
@@ -556,7 +558,7 @@ public class Harness : MonoBehaviour
                 game.forceKind = k; game.depth = d; game.LoadLevel();
                 var found = game.LevelCreatures();
                 if (d == 0) shallowCount += found.Count; else deepCount += found.Count;
-                foreach (var t in found) if (t.minLayer > d && !early.Contains(t.name + " on layer " + (d + 1))) early.Add(t.name + " on layer " + (d + 1));
+                if (k != 0) foreach (var t in found) if (t.minLayer > d && !early.Contains(t.name + " on layer " + (d + 1))) early.Add(t.name + " on layer " + (d + 1));
             }
         game.forceKind = -1;
         Add("layers", early.Count == 0 && deepCount > shallowCount, early.Count == 0

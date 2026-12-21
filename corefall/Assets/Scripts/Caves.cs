@@ -1,0 +1,125 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// The cave-making toolkit. REFERENCE for every kind of map: pick what the kind's identity needs.
+//  - Domain warping (LayRock in Planet.cs): noise is read at a point first pushed about by other noise, so no edge is straight or round.
+//  - Ridged passages (LayRock): the caves are a thin band round the noise's middle value, so they wind like corridors instead of
+//    forming blobs (Rules.passage is the band's half width; 0 keeps blobs).
+//  - Worms (Worm): a walker steered to a goal by noise, its radius breathing: tunnels with no ruler-straight run and no fixed width.
+//  - Chambers (Chamber): a worm along a room plus short side branches: low, wide, uneven rooms.
+//  - Cellular smoothing and weathering (SmoothWalls): one pass of "a rock cell with almost no rock around it goes, an air cell hemmed
+//    in by rock fills" takes off nubs and holes; a few noise-driven erode/fill passes make the walls lumpy at a few cells' scale.
+public partial class Game
+{
+    // a tunnel from a to b: steered towards b with noise (wander turns it), radius between r0 and r1 (metres)
+    void Worm(Vector2 a, Vector2 b, float r0, float r1, float wander = .8f, Mat m = Mat.Air)
+    {
+        float seed = Rand(0, 1000), step = .3f;
+        var p = a; var dir = (b - a).normalized;
+        int guard = Mathf.CeilToInt(Vector2.Distance(a, b) / step * 3) + 30;
+        for (int k = 0; k < guard; k++)
+        {
+            var to = b - p; float d = to.magnitude;
+            if (d < 1f) break;
+            float turn = (Mathf.PerlinNoise(seed + k * .06f, 3.1f) - .5f) * 2 * wander;
+            var want = Vector2.Lerp(dir, to / d, .2f).normalized;
+            dir = (Quaternion.Euler(0, 0, turn * 25f) * (Vector3)want);
+            p += dir * step;
+            Dig(p, Mathf.Lerp(r0, r1, Mathf.PerlinNoise(seed + 9.7f, k * .1f)), m);
+        }
+        for (float t = 0; t <= 1; t += .1f) Dig(Vector2.Lerp(p, b, t), r0, m);      // the last stretch, in case the wander ran out first
+    }
+
+    // a low, wide, uneven room round c, `half` metres either side: a wandering worm along it and one or two short branches
+    void Chamber(Vector2 c, float half)
+    {
+        float h = rules.tunnel;
+        Worm(c + Vector2.left * half, c + Vector2.right * half, h * .85f, h * 1.25f, 1f);
+        for (int k = Rand(1, 3); k > 0; k--)
+        {
+            var from = c + new Vector2(Span(-half, half) * .7f, 0);
+            Worm(from, from + new Vector2(Span(-2.5f, 2.5f), Span(-2.2f, 2.2f)), h * .6f, h, 1f);
+        }
+    }
+
+    // takes the nubs and holes off the rock the level is made of, then weathers its walls: `rough` passes of noise that eat into the
+    // rock in some places and grow it in others (the same noise each pass, so the bumps deepen into lumps a few cells wide).
+    // Only the level's own rock is touched: ore, crystal, plating and the rest stay as they were.
+    void SmoothWalls(int smooth, int rough)
+    {
+        var w = world; float o = Rand(0, 1000);
+        int x0 = Mathf.Max(1, Cell(core.x - groundMax - 2)), x1 = Mathf.Min(w.W - 2, Cell(core.x + groundMax + 2));
+        int y0 = Mathf.Max(1, Cell(core.y - groundMax - 2)), y1 = Mathf.Min(w.H - 2, Cell(core.y + groundMax + 2));
+        bool Host(Mat m) => m == palRock || m == palSecond || m == theme.low || m == Mat.Regolith || m == Mat.Ice;
+        bool Solid(int x, int y) => World.Info[(int)w.Get(x, y, 0)].kind == Kind.Solid;
+        var flips = new List<(int x, int y, Mat m)>();
+        for (int pass = 0; pass < smooth + rough; pass++)
+        {
+            flips.Clear();
+            bool smoothing = pass < smooth;
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    var m = w.Get(x, y, 0);
+                    if (smoothing)
+                    {
+                        if (m != Mat.Air && !Host(m)) continue;
+                        int n = 0;
+                        for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) if ((dx != 0 || dy != 0) && Solid(x + dx, y + dy)) n++;
+                        if (m == Mat.Air ? n >= 6 : n <= 2) flips.Add((x, y, m == Mat.Air ? palRock : Mat.Air));
+                    }
+                    else
+                    {
+                        bool air = m == Mat.Air;
+                        if (!air && !Host(m)) continue;
+                        bool edge = false;                                      // touches the opposite state
+                        if (air) edge = Solid(x - 1, y) || Solid(x + 1, y) || Solid(x, y - 1) || Solid(x, y + 1);
+                        else edge = w.Get(x - 1, y, 0) == Mat.Air || w.Get(x + 1, y, 0) == Mat.Air || w.Get(x, y - 1, 0) == Mat.Air || w.Get(x, y + 1, 0) == Mat.Air;
+                        if (!edge) continue;
+                        float nz = Mathf.PerlinNoise(x * .12f + o, y * .12f + o);
+                        if (!air && nz > .58f) flips.Add((x, y, Mat.Air));
+                        else if (air && nz < .42f) flips.Add((x, y, palRock));
+                    }
+                }
+            foreach (var (x, y, m) in flips) w.Set(x, y, 0, m);
+        }
+    }
+
+    // pits of lava sunk in the floors of side rooms (or deep walk rooms when there are none), for the player to find and respect
+    void LavaPits(List<Vector2> rooms, int firstSide, int sideCount, int count)
+    {
+        var from = new List<Vector2>(rooms.GetRange(firstSide, sideCount));
+        if (from.Count < count) from.AddRange(rooms.GetRange(Mathf.Max(1, rooms.Count / 2), Mathf.Max(0, firstSide - rooms.Count / 2)));
+        Shuffle(from);
+        for (int k = 0; k < count && k < from.Count; k++)
+        {
+            var c = from[k];
+            InRoom(c, () => { float x = c.x + Span(-1.5f, 1.5f); Dig(new Vector2(x, Floor(x, c.y) + .1f), Span(1f, 1.4f), Mat.Lava, m => m != Mat.Air); });
+        }
+    }
+
+    // a few heaps of loose matter on a cave's floor (sand, rubble, snow): something to dig under and bring down
+    void Scatter(Vector2 c, float size)
+    {
+        var heaps = new[] { Mat.Sand, Mat.Rubble, Mat.Snow };
+        for (int j = Rand(1, 3); j > 0; j--)
+        {
+            float x = c.x + Span(-size, size);
+            Dig(new Vector2(x, Floor(x, c.y) + .1f), Span(.5f, 1.1f), heaps[Rand(0, heaps.Length)], m => m == Mat.Air);
+        }
+    }
+
+    // the way in somebody dug before you: a worm from the mouth down to the first room, shored with a metal frame, with a lamp,
+    // a couple of props and scrap left about
+    void DugEntrance(float mouthX, Vector2 firstRoom)
+    {
+        var at = FloorNear(new Vector2(mouthX, core.y + radius + 8)); float gy = at.y;
+        Worm(new Vector2(mouthX, gy + .8f), firstRoom, rules.tunnel * .95f, rules.tunnel * 1.2f, .6f);
+        Block(mouthX - 2f, gy - .3f, mouthX - 1.6f, gy + 2.9f, Mat.Metal); Block(mouthX + 1.6f, gy - .3f, mouthX + 2f, gy + 2.9f, Mat.Metal);
+        Block(mouthX - 2f, gy + 2.9f, mouthX + 2f, gy + 3.3f, Mat.Metal);
+        AddLight(P(mouthX, gy + 2.2f), new Color(1f, .75f, .4f), 8, 1.3f);
+        PlaceProps(new Vector2(mouthX - 4.5f, gy), 1.5f, 2);
+        for (int k = 0; k < 3; k++) Dig(new Vector2(mouthX + Span(-4, 4), gy + .1f), Span(.3f, .6f), Mat.Scrap, m => m == Mat.Air);
+        reserved.Add(new Rect(mouthX - 3, gy - 3, 6, 8));
+    }
+}
