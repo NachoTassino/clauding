@@ -49,6 +49,8 @@ public partial class Game : MonoBehaviour
         cam.renderingPath = RenderingPath.Forward; cam.allowHDR = true; cam.allowMSAA = false;
         look = cam.gameObject.AddComponent<Look>();
         cam.gameObject.AddComponent<Pixels>();
+        vfx = gameObject.AddComponent<Vfx>();
+        vfx.onFlash = (p, c, range) => Flash(p, c, range);
         // no Unity lights or shadows: the terrain's light map lights everything (Terrain.shader, Thing.shader)
         RenderSettings.fog = false;
         QualitySettings.shadows = ShadowQuality.Disable;
@@ -286,7 +288,7 @@ public partial class Game : MonoBehaviour
         foreach (var e in enemies.ToArray())
             if (Vector3.Distance(e.Mid, p) < .9f + e.type.size) { e.vel += Forward * 9 + Vector3.up * 4; Hurt(e, 3, "kicked"); }
         world.Carve(p, .45f, 1);
-        Spark(p, Color.white, Forward * 3, .15f, .15f);
+        vfx.Play("kick", p, Forward, Color.white);
     }
 
     // liquids, fire and gas touching a body
@@ -377,7 +379,7 @@ public partial class Game : MonoBehaviour
         int value = Mathf.Max(5, Mathf.RoundToInt(e.type.hp * .6f));
         DropGold(e.Mid, value);
         for (int i = 0; i < 150; i++) world.Put(e.Mid + Random.insideUnitSphere * e.type.size * 1.4f, Mat.Blood);
-        for (int i = 0; i < 14; i++) Spark(e.Mid, e.type.color, Random.insideUnitSphere * 6, .7f, .16f);
+        vfx.Play("death", e.Mid, Vector3.up, e.type.color, Mathf.Max(1, e.type.size * 2));
         if (player.perks.Contains("vampire") && Vector3.Distance(e.pos, player.pos) < 5) player.hp = Mathf.Min(player.maxHp, player.hp + 6);
         if (e.type.explodes) Explode(e.Mid, 2f, 30, 2, .3f, null);
         if (e.type == EnemyType.Warden) OpenCore();
@@ -397,9 +399,7 @@ public partial class Game : MonoBehaviour
             if (a == player && player.perks.Contains("blastproof")) continue;
             Hurt(a, damage * f, "blown up");
         }
-        int n = (int)(radius * 12);
-        for (int i = 0; i < n; i++) Spark(p + Random.insideUnitSphere * radius * .5f, i % 3 == 0 ? new Color(.3f, .3f, .3f) : new Color(1f, Random.Range(.4f, .8f), .1f), Random.insideUnitSphere * radius * 4, .7f, .2f);
-        Flash(p, new Color(1f, .6f, .25f), radius * 5);
+        vfx.Play("explosion", p, Vector3.up, Color.white, radius / 2);
         PlayAt(Sound.Boom, p);
     }
 
@@ -414,6 +414,8 @@ public partial class Game : MonoBehaviour
         var trail = go.AddComponent<TrailRenderer>();
         trail.sharedMaterial = Glow(s.spell.color); trail.time = .12f; trail.minVertexDistance = .1f;
         trail.startWidth = size; trail.endWidth = 0; trail.endColor = new Color(1, 1, 1, 0);
+        go.layer = Pixels.FxLayer;                                   // shot and trail drawn as pixel light
+        vfx.Play("muzzle", from, dir, s.spell.color);
         shots.Add(new Projectile { shot = s, pos = from, vel = dir * s.speed, life = s.life, owner = owner, go = go });
     }
 
@@ -508,7 +510,7 @@ public partial class Game : MonoBehaviour
         p.hit.Add(a);
         var s = p.shot;
         if ((s.fx & Fx.Void) != 0) { Hurt(a, s.damage, "swallowed"); return false; }
-        if (s.radius < 1.5f) { a.vel += p.vel.normalized * 1.5f; Hurt(a, s.damage, "shot"); }
+        if (s.radius < 1.5f) { a.vel += p.vel.normalized * 1.5f; Hurt(a, s.damage, "shot"); vfx.Play("hurt", p.pos, -p.vel, a is Enemy en ? en.type.color : new Color(.8f, .1f, .1f)); }
         Impact(p);
         return true;
     }
@@ -533,7 +535,7 @@ public partial class Game : MonoBehaviour
         foreach (int i in wired)
         {
             if (shown++ % 12 != 0) continue;
-            Spark(World.Center(i % world.W, i / world.W, 0), new Color(.6f, .8f, 1f), Vector3.up * 2, .3f, .08f);
+            vfx.Play("shock", World.Center(i % world.W, i / world.W, 0), Vector3.up, Color.white);
         }
         Flash(p, new Color(.5f, .7f, 1f), 10);
     }
@@ -561,7 +563,7 @@ public partial class Game : MonoBehaviour
         {
             int ore = world.Carve(at + p.vel.normalized * .25f, Mathf.Min(s.radius, .7f), s.power, fire);
             if (ore > 0) DropGold(at, ore * 5);
-            for (int i = 0; i < 6; i++) Spark(at, s.spell.color, Random.insideUnitSphere * 4, .25f, .08f);
+            vfx.Play("hit", at, -p.vel, s.spell.color);
             PlayAt(Sound.Hit, at);
         }
         if ((s.fx & Fx.Water) != 0) Splash(at, Mat.Water, 24);

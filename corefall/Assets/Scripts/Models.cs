@@ -974,14 +974,5 @@ public partial class Game
     }
 
     // ---------- effects ----------
-    void Spark(Vector3 p, Color c, Vector3 vel, float life, float size)
-    {
-        if (particles.Count > 450) return;
-        var go = spare.Count > 0 ? spare.Pop() : Shard(Glow(c));
-        go.SetActive(true);
-        go.transform.position = p; go.transform.localScale = new Vector3(size * .5f, size * .5f, size * 2.4f);
-        if (vel.sqrMagnitude > .01f) go.transform.rotation = Quaternion.LookRotation(vel);
-        go.GetComponent<MeshRenderer>().sharedMaterial = Glow(c);
-        particles.Add(new Particle { go = go, vel = vel, life = life });
-    }
+    void Spark(Vector3 p, Color c, Vector3 vel, float life, float size) => vfx.Spark(p, c, vel, life, size);     // recipes in Vfx.cs
 }

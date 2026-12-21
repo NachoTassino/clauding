@@ -66,10 +66,11 @@ public class Harness : MonoBehaviour
         cam.orthographic = true; cam.depth = 50; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(.05f, .05f, .07f);
         cam.nearClipPlane = .1f; cam.farClipPlane = 80; cam.allowHDR = true;
         cam.gameObject.AddComponent<Pixels>();               // seen exactly as in play: one art pixel per cell, just bigger on screen
+        cam.gameObject.AddComponent<Look>();                 // and through the same camera effect (tone, bloom)
         Shader.SetGlobalFloat("_StudioLight", 1);
-        IEnumerator Shoot(string file)
+        IEnumerator Shoot(string file, int settle = 30)
         {
-            for (int i = 0; i < 30; i++) yield return null;
+            for (int i = 0; i < settle; i++) yield return null;
             yield return new WaitForEndOfFrame();
             string path = Path.Combine(folder, file);
             if (File.Exists(path)) File.Delete(path);
@@ -93,6 +94,19 @@ public class Harness : MonoBehaviour
         cam.orthographicSize = 3.2f;
         cam.transform.position = new Vector3(at[8].b.center.x * .5f, floor + 1.6f, -20);
         yield return Shoot("all-close.png");
+
+        // every effect recipe, caught a few frames in, beside the astronaut for scale
+        var astronaut = at[0];
+        cam.orthographicSize = 2.2f;
+        foreach (var name in Vfx.Recipes.Keys)
+        {
+            var spot = astronaut.b.center + new Vector3(1.6f, 0, 0);
+            cam.transform.position = new Vector3(spot.x - .6f, spot.y, -20);
+            for (int i = 0; i < 40; i++) yield return null;          // the last one has died away
+            game.Effects.Play(name, spot, Vector3.left, new Color(.3f, .8f, 1f), name == "explosion" ? 1 : 1);
+            yield return Shoot("fx-" + name + ".png", 4);
+            if (name == "explosion") { yield return Shoot("fx-explosion-later.png", 14); }
+        }
     }
 
     Game game;

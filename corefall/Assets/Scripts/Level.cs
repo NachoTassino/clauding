@@ -11,13 +11,12 @@ public partial class Game
         public Emitter emitter; public Spell spell; public string perk;
         public float age;
     }
-    class Particle { public GameObject go; public Vector3 vel; public float life; }
     class Popup { public Vector3 pos; public string text; public float t; public bool mine; }
 
     readonly List<Pickup> pickups = new List<Pickup>();
-    readonly List<Particle> particles = new List<Particle>();
-    readonly Stack<GameObject> spare = new Stack<GameObject>();
     readonly List<Popup> popups = new List<Popup>();
+    Vfx vfx;                                       // every particle effect: recipes in Vfx.cs
+    public Vfx Effects => vfx;
     (Vector2 at, Color color, float range) flash; float flashLeft;          // a blast's light, for a quarter second
     Transform levelRoot;
     readonly List<(Vector2 a, Vector2 b, float reach, string name)> scenery = new List<(Vector2, Vector2, float, string)>();
@@ -48,8 +47,8 @@ public partial class Game
         foreach (var e in enemies) Destroy(e.model);
         foreach (var s in shots) Destroy(s.go);
         foreach (var k in pickups) Destroy(k.go);
-        foreach (var p in particles) { p.go.SetActive(false); spare.Push(p.go); }
-        enemies.Clear(); shots.Clear(); pickups.Clear(); particles.Clear(); popups.Clear(); litTanks.Clear();
+        vfx.Clear();
+        enemies.Clear(); shots.Clear(); pickups.Clear(); popups.Clear(); litTanks.Clear();
         near = null;
         if (levelRoot) Destroy(levelRoot.gameObject);
         world?.Destroy();
@@ -552,13 +551,6 @@ public partial class Game
 
     void UpdateEffects(float dt)
     {
-        for (int i = particles.Count - 1; i >= 0; i--)
-        {
-            var p = particles[i];
-            p.life -= dt; p.vel.y -= 9 * dt;
-            if (p.life <= 0) { p.go.SetActive(false); spare.Push(p.go); particles.RemoveAt(i); continue; }
-            p.go.transform.position += p.vel * dt;
-        }
         for (int i = popups.Count - 1; i >= 0; i--) { popups[i].t -= dt; popups[i].pos += Vector3.up * dt; if (popups[i].t <= 0) popups.RemoveAt(i); }
         flashLeft = Mathf.Max(0, flashLeft - dt);
     }
