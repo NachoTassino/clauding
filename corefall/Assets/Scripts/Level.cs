@@ -238,7 +238,7 @@ public partial class Game
         exitPos = P(core.x, core.y + 2.4f + 1.3f);
         AddLight(exitPos + Vector3.up * 2, Acid, 8);
         AddLight(P(core.x, core.y - 4), Lamp(0), 7);
-        if (rules.passage > 0) SmoothWalls(2, 3);                                     // before props and pits go on the floors
+        if (rules.passage > 0 || rules.bore > 0) SmoothWalls(2, 3);                                     // before props and pits go on the floors
         if (rules.lavaPits > 0) LavaPits(rooms, L.path.Count, L.side.Count, rules.lavaPits);
 
         // props and decor after the tunnels, so no tunnel cuts one in half (a prop never stands over a gap, so it plugs nothing)

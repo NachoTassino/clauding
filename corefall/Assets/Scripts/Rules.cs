@@ -25,6 +25,7 @@ public partial class Game
         public int lavaPits;                       // pits of lava sunk in the floors of side rooms
         public Mat[] pools;                        // what the pools in room floors hold, by room; null: the theme's liquids
         public Stratum[] strata;                   // what is buried where; null: the shared Strata table
+        public float bore;                         // > 0: the tunnels between open rooms are worms of this half height (m) and the walls are smoothed and weathered
         public bool deck = true;                   // a wrecked deck plate and a room that still holds its air on every other floor
         public float hardFrom = .15f;              // bedrock boulders lie between this depth (0 ground, 1 core) and .9
         public float hardReach = .9f;              // bedrock veins reach out this far from the core, as a share of the radius
@@ -71,7 +72,7 @@ public partial class Game
             // Only drifters: things that fly stay clear of what falls.
             ruleList[(int)MapKind.Brittle] = new Rules
             {
-                fauna = new[] { EnemyType.Drifter }, deck = false, plug = Mat.Ice,
+                fauna = new[] { EnemyType.Drifter }, deck = false, plug = Mat.Ice, bore = 2f, warp = 16,
                 hardFrom = .7f, hardReach = .3f, hardAmount = .4f,
                 strata = new[] {
                     Row(Mat.Glass,   0,    1,    4,   .5f, 1.4f),                             // lumps of glass and rust in the ice

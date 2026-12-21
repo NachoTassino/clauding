@@ -48,7 +48,7 @@ public partial class Game
         new Theme { rock = Mat.Rock, second = Mat.Regolith, low = Mat.Rust, cave = .62f, liquid = Mat.Water, liquid2 = Mat.Sludge, gas = Mat.Methane, gas2 = Mat.CO2,          // mining outpost
             fog = new Color(.13f, .08f, .02f), accent = Orng, lightA = new Color(1f, .6f, .1f), lightB = new Color(.95f, .85f, .55f),
             fauna = new[] { EnemyType.Scav, EnemyType.Mite, EnemyType.Welder, EnemyType.Popper, EnemyType.Golem } },
-        new Theme { rock = Mat.Ice, second = Mat.Glass, low = Mat.Rust, cave = .5f, liquid = Mat.Water, liquid2 = Mat.Oil, gas = Mat.Methane, gas2 = Mat.Hydrogen,           // brittle asteroid
+        new Theme { rock = Mat.Ice, second = Mat.Glass, low = Mat.Rust, cave = .56f, liquid = Mat.Water, liquid2 = Mat.Oil, gas = Mat.Methane, gas2 = Mat.Hydrogen,           // brittle asteroid
             fog = new Color(.03f, .1f, .13f), accent = Acid, lightA = new Color(.45f, .95f, 1f), lightB = new Color(.753f, .988f, .016f),
             fauna = new[] { EnemyType.Drifter } },
         new Theme { rock = Mat.Metal, second = Mat.Basalt, low = Mat.Metal, cave = 2, liquid = Mat.Cryo, liquid2 = Mat.Acid, gas = Mat.Hydrogen, gas2 = Mat.Oxygen,            // reactor complex
@@ -257,7 +257,7 @@ public partial class Game
     {
         if (dug || !IsRect(mapKind))
         {
-            if (rules.tunnel > 0) Worm(a, b, rules.tunnel * .9f, rules.tunnel * 1.25f);
+            if (rules.tunnel > 0 || rules.bore > 0) { float wh = rules.tunnel > 0 ? rules.tunnel : rules.bore; Worm(a, b, wh * .9f, wh * 1.25f); }
             else for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(a, b, t) + Random.insideUnitCircle * .35f, 2.1f, Mat.Air);
             return;
         }
