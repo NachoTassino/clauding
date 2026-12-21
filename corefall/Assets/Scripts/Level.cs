@@ -93,6 +93,8 @@ public partial class Game
     }
     float Span(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
+    public string note;
+    static int Count(World c, Mat m) { int n = 0; for (int gx = 0; gx < c.W; gx++) for (int gy = 0; gy < c.H; gy++) if (c.Get(gx, gy, 0) == m) n++; return n; }
     public int rebuilds;                                   // levels thrown away because they had no way to the exit
 
     public void LoadLevel()
@@ -248,6 +250,8 @@ public partial class Game
         for (int s = 0; s < Structures.Length; s++)
             if (Applies(s) && Structures[s].required && !placed.Contains(s)) StructureFallback(s, rooms, ref heartAt);     // e.g. no room for a vault: a sealed crate in a hall
         ApplyMod(furnish.ConvertAll(f => (f.c, f.hw, f.hh)));
+        int glass = 0; for (int gx = 0; gx < w.W; gx++) for (int gy = 0; gy < w.H; gy++) if (w.Get(gx, gy, 0) == Mat.Glass) glass++;
+        note = "vault " + placed.Contains(0) + ", rooms " + rooms.Count + ", claimed " + L.claimed.Count + ", heart at " + heartAt + ", glass " + glass + ", metal " + Count(w, Mat.Metal);
 
         w.WakeAll();
         Decorate(spawn, rooms);

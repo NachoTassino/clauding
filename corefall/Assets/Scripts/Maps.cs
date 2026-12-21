@@ -209,7 +209,7 @@ public partial class Game
     {
         var room = rooms[rng.Next(1, rooms.Count)];
         if (Structures[s].name == "heart vault") { var at = Vector2.zero; InRoom(room, () => at = BuildCrate(room)); heartAt = at; return; }
-        InRoom(room, () => { float x = room.x + 3.5f; Vessel(System.Array.Find(Landmarks, l => l.name == Structures[s].name), x, Floor(x, room.y)); });
+        InRoom(room, () => { float x = room.x - 3.5f; Vessel(System.Array.Find(Landmarks, l => l.name == Structures[s].name), x, Floor(x, room.y)); });
         landmark = Structures[s].name + " (loose)";
     }
 

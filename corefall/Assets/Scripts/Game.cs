@@ -780,6 +780,7 @@ public partial class Game
     public Enemy TestTarget(float ahead)
     {
         foreach (var other in enemies.ToArray()) if (Vector3.Distance(other.pos, player.pos) < 16) { enemies.Remove(other); Destroy(other.model); }
+        scenery.RemoveAll(s => Vector2.Distance(s.a, player.pos) < 30);          // beacons and cables near the lane would be named instead of the floor
         facing = 1;                                         // a flat, clear lane, so the check measures the casting
         int px = World.C(player.pos.x), py = World.C(player.pos.y + .05f);
         for (int x = px - 20; x <= px + (int)(ahead / World.S) + 20; x++)

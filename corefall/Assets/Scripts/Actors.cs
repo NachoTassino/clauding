@@ -45,11 +45,14 @@ public class Actor
         }
         // a turned box: sampled closer than a cell, so no cell slips between the samples
         float step = World.S * .7f;
-        int nu = Mathf.CeilToInt(half * 2 / step), nv = Mathf.CeilToInt((height - .01f) / step);
+        // the feet start a little higher when the body leans on the grid: its low corner would else dip into a flat run of cells and
+        // read as buried (shortcut: at most a cell and a half of overlap on a steep lean)
+        float lift = .01f + Mathf.Min(half * Mathf.Abs(up.x), World.S * 1.5f);
+        int nu = Mathf.CeilToInt(half * 2 / step), nv = Mathf.CeilToInt((height - lift) / step);
         for (int i = 0; i <= nu; i++)
             for (int j = 0; j <= nv; j++)
             {
-                var q = p + right * (-half + half * 2 * i / nu) + up * (.01f + (height - .01f) * j / nv);
+                var q = p + right * (-half + half * 2 * i / nu) + up * (lift + (height - lift) * j / nv);
                 if (w.Blocks(World.C(q.x), World.C(q.y), 0)) return true;
             }
         return false;

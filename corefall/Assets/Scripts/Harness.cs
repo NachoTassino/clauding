@@ -203,10 +203,11 @@ public class Harness : MonoBehaviour
         var thigh = p.rig.legs[0].upper;
         var standing = thigh.localRotation;
         float swung = 0;
-        for (float t = 0; t < .6f; t += Mathf.Min(Time.deltaTime, 1f / 30)) { swung = Mathf.Max(swung, Quaternion.Angle(standing, thigh.localRotation)); yield return null; }
+        string trace = ""; int frames = 0, stuck = 0;
+        for (float t = 0; t < .6f; t += Mathf.Min(Time.deltaTime, 1f / 30)) { swung = Mathf.Max(swung, Quaternion.Angle(standing, thigh.localRotation)); frames++; if (p.blocked) stuck++; if (frames % 3 == 0) trace += p.vel.x.ToString("0.0") + "/" + (p.onGround ? "g" : "a") + " "; yield return null; }
         input.move = Vector2.zero;
         float walked = Vector2.Distance(new Vector2(from.x, from.z), new Vector2(p.pos.x, p.pos.z));
-        Add("move", walked > 1.5f, "walked " + walked.ToString("0.0") + " m");
+        Add("move", walked > 1.5f, "walked " + walked.ToString("0.0") + " m (" + game.mapKind + ", ground " + p.onGround + ", blocked " + p.blocked + ", up " + p.up + ", vel " + p.vel + ", frames " + frames + ", blocked " + stuck + ", chilled " + p.chilled + ", trace " + trace + ")");
 
         Add("animate", swung > 15, "the runner's thigh swung " + swung.ToString("0") + " degrees while walking");
 
@@ -497,7 +498,7 @@ public class Harness : MonoBehaviour
                 Picture(lw, variety, Tile * 10, k * Tile, (3 - again) * Tile, Tile, Tile, Mathf.CeilToInt(lw.W / (float)Tile));
                 if (Count(lw, Mat.Bedrock) < 200) maps.Add(label + " has no hard rock"); else hard++;
                 if (!Reach(lw, p.pos, game.ExitPos)) maps.Add(label + " has no way to the exit");
-                if (Count(lw, Mat.Glass) == 0) maps.Add(label + " has no vault or crate");
+                if (Count(lw, Mat.Glass) == 0) maps.Add(label + " has no vault or crate (" + game.note + ")");
                 if (marker[k].n > 0 && Count(lw, marker[k].m) < marker[k].n) maps.Add(label + " lacks " + marker[k].m);
                 if (game.landmark == null) maps.Add(label + " has no landmark");
                 else if (game.landmark.EndsWith("(loose)")) loose++;
