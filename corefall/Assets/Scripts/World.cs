@@ -563,6 +563,57 @@ public partial class World
         return (ore + (flat ? 39 : 7)) / (flat ? 40 : 8);      // nuggets, not cells
     }
 
+    // ---------- thrown matter ----------
+    // loose matter a blast throws leaves the grid, flies under gravity, and lands back as cells where it hits (as in Noita)
+    public struct Flyer { public Vector2 pos, vel; public Mat m; public float age; }
+    public readonly List<Flyer> Flyers = new List<Flyer>();
+    const int MostFlyers = 1500;
+    public const float FlyGravity = 20;
+
+    // throws whatever loose matter (powder, liquid) lies in the ball outwards from its centre; solid cells stay for Carve
+    public void Throw(Vector3 p, float radius, float speed)
+    {
+        int r = Mathf.CeilToInt(radius / S), x0 = C(p.x), y0 = C(p.y);
+        for (int x = x0 - r; x <= x0 + r; x++) for (int y = y0 - r; y <= y0 + r; y++)
+        {
+            if (Flyers.Count >= MostFlyers) return;
+            var c = Center(x, y, 0); Vector2 d = c - p;
+            if (!In(x, y, 0) || d.sqrMagnitude > radius * radius) continue;
+            var m = Get(x, y, 0); var k = Info[(int)m].kind;
+            if ((k != Kind.Powder && k != Kind.Liquid) || rng.Next(3) == 0) continue;
+            float push = speed * (1.15f - d.magnitude / radius) * (.6f + (float)rng.NextDouble() * .8f);
+            var dir = d.sqrMagnitude > 1e-6f ? d.normalized : Vector2.up;
+            Flyers.Add(new Flyer { pos = c, vel = (dir + Vector2.up * .6f).normalized * push, m = m });
+            Set(x, y, 0, Mat.Air);
+        }
+    }
+
+    public void Fly(float dt)
+    {
+        for (int i = Flyers.Count - 1; i >= 0; i--)
+        {
+            var f = Flyers[i];
+            f.age += dt; f.vel.y -= FlyGravity * dt;
+            var step = f.vel * dt; int n = Mathf.Max(1, Mathf.CeilToInt(step.magnitude / S));
+            bool landed = false;
+            for (int s = 0; s < n && !landed; s++)
+            {
+                var next = f.pos + step / n;
+                var k = Info[(int)Get(C(next.x), C(next.y), 0)].kind;
+                if (k == Kind.Solid || k == Kind.Powder || k == Kind.Liquid || f.age > 4) landed = true;
+                else f.pos = next;
+            }
+            if (!landed) { Flyers[i] = f; continue; }
+            // lands in the free cell it reached, or the nearest free one above it; a flyer with nowhere to go is lost
+            for (int up = 0, x = C(f.pos.x), y = C(f.pos.y); up < 4; up++)
+            {
+                var k = Info[(int)Get(x, y + up, 0)].kind;
+                if (In(x, y + up, 0) && (k == Kind.Empty || k == Kind.Gas)) { Set(x, y + up, 0, f.m); break; }
+            }
+            Flyers[i] = Flyers[Flyers.Count - 1]; Flyers.RemoveAt(Flyers.Count - 1);
+        }
+    }
+
     // ---------- generation ----------
     public void Fill(int x0, int y0, int z0, int x1, int y1, int z1, Mat m)
     {

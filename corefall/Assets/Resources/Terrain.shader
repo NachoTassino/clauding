@@ -1,4 +1,5 @@
-// The terrain: rock with depth and relief, what lies behind it, the liquids, smoke, fire and the light in the air.
+// The terrain, flat like a falling-sand game: every cell one pixel of its material's texture, lit by the light map, with a
+// lit top edge; what lies behind it; liquids, smoke and fire cell by cell.
 // Sums are done in the colours as authored and turned linear at the end; glow is added on top for the bloom.
 Shader "Corefall/Terrain" {
   SubShader { Tags { "RenderType"="Opaque" }
@@ -41,7 +42,11 @@ Shader "Corefall/Terrain" {
           float band = frac(q.y * _CellSize * .55 + Noise(q / 330).r * 3.4);
           if (m == 1 && abs(band - .5) < .014) { c = _Lines.rgb * .62; glow = .06; }  // survey lines, as on the 3D rock
         }
-        else if (m == 3) c *= .3 + Noise(float2(q.x / 300, q.y / 11)).r * .45 + (grain - .5) * .08;       // dark steel, so it can mirror
+        else if (m == 3) {                                                                                     // steel plates: seams every few cells
+          float2 g = float2(q.x + step(1, fmod(floor(q.y / 9), 2)) * 11, q.y);
+          c *= .62 + Noise(floor(g / float2(22, 9)) * .173).r * .3 + (grain - .5) * .06;
+          if (fmod(g.y, 9) < 1 || fmod(g.x, 22) < 1) c *= .6;
+        }
         else if (m == 4) {
           c *= .9 + Noise(floor(q / 24) * .137).r * .5;
           float2 l = frac(q / 24) * 24;
@@ -178,117 +183,61 @@ Shader "Corefall/Terrain" {
         return sky >= 1 ? c : lerp(Wall(p, light + GlowAt(p), from), c, sky);
       }
 
-      // ---------- the picture ----------
+      // ---------- the picture: one flat pixel per cell, as in a falling-sand game ----------
+      // exact per-cell values (the shape texture is filtered; read at a cell's centre it is that cell's own)
+      float4 At(float2 c) { return tex2Dlod(_Shape, float4((c - _Data.xy + .5) / _Data.zw, 0, 0)); }
+      bool SolidCell(float2 c) { return At(c).r > .5; }
+
       float4 frag(v2f i) : SV_Target {
-        float2 p = _View.xy + i.uv * _View.zw;
+        float2 c = floor(_View.xy + i.uv * _View.zw);          // the cell this pixel belongs to
+        float2 p = c + .5;
         float3 col; float3 em = 0;
-
-        float2 f = Face(p, FRONT), fw = f + Warp(f);
-        float4 shape = Shape(fw);
-        float depth = -1;                                     // how far back along a side face; -1: not on one
-        float2 hit = fw, at = f;
-        bool solid = shape.r > .5;
-        if (!solid) {
-          [loop] for (int k = 1; k <= 16; k++) {
-            float2 q = Face(p, lerp(FRONT, BACK, k / 16.0)), w = q + Warp(q);
-            if (Shape(w).r > .5) { solid = true; depth = k / 16.0; hit = w; at = q; break; }
-          }
-        }
-
+        float4 shape = At(c), cell = Cell(p);
         float2 from = LightFrom(p);
-        if (solid) {
-          int m = (int)(Cell(hit).r + .5); if (m == 0) m = 1;
-          float3 light, n; float4 a;
-          if (depth < 0) {
-            // front face: rounded edges from the distance into the rock, plus the material's relief
-            float inner = shape.b * 12;
-            float h = sqrt(saturate(inner / 9)) * 4.5 + Bump(f, m);
-            float2 gx = f + float2(.8, 0), gy = f + float2(0, .8);
-            float hx = sqrt(saturate(Shape(gx + Warp(gx)).b * 12 / 9)) * 4.5 + Bump(gx, m);
-            float hy = sqrt(saturate(Shape(gy + Warp(gy)).b * 12 / 9)) * 4.5 + Bump(gy, m);
-            n = normalize(float3(h - hx, h - hy, .9));
-            a = Albedo(f, m);
-            light = LightAt(f) + GlowAt(f);
-            col = Shade(a.rgb, n, light, from, Gloss(m));
-            col *= lerp(1.2, .95, saturate((inner - 5) / 7));                  // the heart of the rock is darker
-            float rim = saturate(1 - inner / 1.8);
-            col += rim * (light * .2 + _Lines.rgb * .05) * saturate(n.y * 1.5 + .35);
-          } else {
-            // side face: its slope from the outline, its texture running back into the screen
-            float2 grad = float2(Shape(hit + float2(2, 0)).r - Shape(hit - float2(2, 0)).r, Shape(hit + float2(0, 2)).r - Shape(hit - float2(0, 2)).r);
-            float2 out_ = -grad / (length(grad) + .001);
-            float2 uv = float2(dot(hit, float2(-out_.y, out_.x)), depth * 34);
-            a = Albedo(uv + 317, m);
-            float h = Bump(uv + 317, m);
-            n = normalize(float3(out_ + (h - Bump(uv + 318, m)) * .35, .3));
-            light = LightAt(hit + out_ * 2.5) + GlowAt(hit);
-            col = Shade(a.rgb * 1.15, n, light, from, Gloss(m));
-            col *= lerp(1.08, .34, depth);
-          }
+        float3 light = LightAt(p) + GlowAt(p);
+
+        if (shape.r > .5) {
+          int m = (int)(cell.r + .5); if (m == 0) m = 1;
+          float4 a = Albedo(p, m);                             // the material's texture, sampled at the cell: it stays put
+          col = Shade(a.rgb, float3(0, 0, 1), light, from, float2(9, 0));
+          // edges: a lit top where the rock meets open air, darker sides and undersides
+          bool up = SolidCell(c + float2(0, 1)), down = SolidCell(c - float2(0, 1)), left = SolidCell(c - float2(1, 0)), right = SolidCell(c + float2(1, 0));
+          if (!up) col = col * 1.3 + light * .08;
+          else if (!down || !left || !right) col *= .72;
+          col *= lerp(1, .82, saturate(shape.b * 12 / 10 - .2));   // the heart of the rock a touch darker
           col *= Contact(p);
-          em = _MatCol[m].rgb * a.a * (depth < 0 ? 1.6 : .6);
+          em = _MatCol[m].rgb * a.a * 1.6;
         } else {
           float glow;
-          float3 light = LightAt(p);
           col = Behind(p, light, from, glow);
           em = glow * col * 2;
-          // light hanging in dusty air; the rock's shadows cut shafts through it
-          float dust = Noise(p / 310 + float2(_Now * .006, _Now * .0023)).g * Noise(p / 120 - float2(_Now * .011, 0)).r;
+          // the wall behind is dim and greyed, so what is solid always reads against it
+          bool sky = _Surface > 0 && p.y > _Surface + 6;
+          if (!sky) col = lerp(col, dot(col, .333), .45) * .5;
           float open = _Surface > 0 && p.y > _Surface ? .35 : 1;
-          col += light * dust * dust * .9 * open + light * .022 * open;
+          col += light * .022 * open;
         }
 
-        // ---- liquids, distorted along their flow ----
-        float2 lw = p + LiquidWarp(p) * .8;
-        float liquid = smoothstep(.42, .56, Shape(lw).g);
-        if (liquid > 0 && !(solid && depth < 0)) {
-          int m = (int)(Cell(lw).g + .5);
+        // liquids: each cell its material, shimmering a little; the top cell of a pool is lighter
+        if (shape.g > .5) {
+          int m = (int)(cell.g + .5);
           float4 mat = _MatCol[m];
-          float2 flow = tex2Dlod(_Flow, float4((lw - _Data.xy) / _Data.zw, 0, 0)).rg * 2 - 1;
-          float speed = m == 14 ? .35 : m == 16 || m == 12 ? .6 : 1.2;
-          float a0 = frac(_Now * speed * .5), a1 = frac(a0 + .5);
-          float2 drift = flow * 26 * (abs(flow.y) > .5 ? 2.5 : 1);
-          float t = lerp(Noise((p - drift * a0) / 74).g, Noise((p - drift * a1) / 74 + .43).g, abs(a0 * 2 - 1));
-          float swirl = Noise((p + (t - .4) * 16 - drift * a0 * .5) / 120).r;
-          float below = Below(lw);
-          float3 light = LightAt(p) + GlowAt(p);
-          float glow2;
-          float3 seen = Behind(p + float2(t - .4, swirl - .5) * 9, light, from, glow2);      // refraction
-          float3 body = mat.rgb * (.45 + t * 1.1) * (1 - saturate(below / 50) * .5) * (.42 + light * .5 + _Ambient.rgb * .6);
+          float t = Hash(c + floor(_Now * (m == 14 ? 3 : 6)) * float2(7, 13));
+          bool top = At(c + float2(0, 1)).g < .5 && !SolidCell(c + float2(0, 1));
+          float3 body = mat.rgb * (.75 + t * .25) * (.45 + light * .55 + _Ambient.rgb * .6);
           float3 le = 0;
-          if (m == 14) {
-            float fine = lerp(Noise((p - drift * a0) / 33).g, Noise((p - drift * a1) / 33 + .43).g, abs(a0 * 2 - 1));
-            float crust = smoothstep(.24, .5, fine + (swirl - .5) * .5);
-            body = lerp(float3(1, .55, .06), float3(.3, .035, .015), crust);
-            body = lerp(body, float3(1, .8, .3), saturate(1.4 - below) * .7);
-            le = float3(1, .22, .01) * (1 - crust) * .8;
-          } else if (m == 13) {
-            float bubble = step(.55, Noise((p - float2(0, _Now * 9)) / 30).b);
-            body = mat.rgb * (.4 + t * .7 + bubble * .5) + light * .08;
-            le = mat.rgb * (.12 + bubble * .5);
-          } else if (m == 12) body += (.5 + .5 * cos(6.28 * (swirl * 2.4 + float3(0, .33, .67)))) * .09 * (light + .2);      // oil sheen
-          float surface = saturate(1.6 - below) * (abs(flow.y) > .5 ? 0 : 1);
-          body += surface * (mat.rgb * .55 + .18 * light + .08);
-          body += pow(saturate(t * 1.5), 5) * (light + .15) * .35 * saturate(1 - below / 14);    // glints and caustics
-          float alpha = saturate(mat.a * (.75 + saturate(below / 16) * .35));
-          col = lerp(col, lerp(seen, body, alpha), liquid);
-          em = lerp(em, le, liquid);
+          if (m == 14) { body = lerp(float3(1, .5, .05), float3(.35, .05, .02), step(.6, Noise(p / 18 + _Now * .02).g)); le = body * .9; }   // slag: crust and glow
+          else if (m == 13) le = mat.rgb * (.15 + step(.92, t) * .4);                                                                // acid fizzes
+          if (top) body = body * 1.35 + .06;
+          col = lerp(col, body, saturate(mat.a + .2));
+          em = lerp(em, le, saturate(mat.a + .2));
         }
 
-        // ---- smoke, steam and fire: turbulent, rising ----
-        float gas = Shape(p + Warp(p) * 2).a;
-        if (gas > .02 && !(solid && depth < 0)) {
-          int m = (int)(Cell(p + Warp(p) * 2).g + .5);
-          if (m == 17) {
-            float t = Noise(float2(p.x / 46, p.y / 58 - _Now * .9)).g + Noise(float2(p.x / 19 + .3, p.y / 26 - _Now * 1.9)).g * .5;
-            float heat = saturate(gas * (t * 1.5 - .1));
-            col = lerp(col, float3(1, .2 + heat * .65, heat > .75 ? .5 : .02), saturate(heat * 1.6));
-            em = float3(1, .32 + heat * .3, .03) * heat * heat * 3;
-          } else if (m != 0) {
-            float t = Noise(p / 75 + float2(Noise(p / 130 - _Now * .03).r, -_Now * .07)).g;
-            float a = saturate(gas * t * 2.2) * saturate(_MatCol[m].a * 2.4);
-            col = lerp(col, _MatCol[m].rgb * (.45 + t + LightAt(p) * .55 + GlowAt(p) * .4), a);
-          }
+        // smoke, steam and fire, cell by cell: fire flickers, gas is a thin dither of its colour
+        if (shape.a > .5) {
+          int m = (int)(cell.g + .5);
+          if (m == 17) { float heat = .5 + Hash(c + floor(_Now * 12) * float2(3, 5)) * .5; col = float3(1, .25 + heat * .6, heat > .9 ? .5 : .03); em = col * heat * 2; }
+          else if (m != 0) col = lerp(col, _MatCol[m].rgb * (.5 + light * .5), saturate(_MatCol[m].a * 1.2) * step(.55, Hash(c + floor(_Now * 3) * float2(3, 5))));
         }
 
         return float4(GammaToLinearSpace(saturate(col)) + max(em, 0), 1);

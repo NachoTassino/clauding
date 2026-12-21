@@ -122,7 +122,11 @@ public class Vfx : MonoBehaviour
 
     static Color H(int rgb) => new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
 
-    public void Clear() => live.Clear();
+    public void Clear() { live.Clear(); cells.Clear(); }
+
+    // one solid pixel of matter for this frame only (thrown sand and liquid, which the world moves itself)
+    readonly List<(Vector2 at, Color c)> cells = new List<(Vector2, Color)>();
+    public void Cell(Vector2 at, Color c) => cells.Add((at, c));
 
     void LateUpdate()
     {
@@ -157,6 +161,16 @@ public class Vfx : MonoBehaviour
             corners.Add(new Vector2(-1, -1)); corners.Add(new Vector2(1, -1)); corners.Add(new Vector2(1, 1)); corners.Add(new Vector2(-1, 1));
             tris.Add(b); tris.Add(b + 2); tris.Add(b + 1); tris.Add(b); tris.Add(b + 3); tris.Add(b + 2);
         }
+        foreach (var (at, col) in cells)
+        {
+            int b = verts.Count; float h = cell * .5f;
+            verts.Add(new Vector3(at.x - h, at.y - h, z)); verts.Add(new Vector3(at.x + h, at.y - h, z)); verts.Add(new Vector3(at.x + h, at.y + h, z)); verts.Add(new Vector3(at.x - h, at.y + h, z));
+            var c = col.linear; c.a = 1;
+            for (int k = 0; k < 4; k++) { cols.Add(c); uvs.Add(new Vector2(1, 0)); }
+            corners.Add(new Vector2(-1, -1)); corners.Add(new Vector2(1, -1)); corners.Add(new Vector2(1, 1)); corners.Add(new Vector2(-1, 1));
+            tris.Add(b); tris.Add(b + 2); tris.Add(b + 1); tris.Add(b); tris.Add(b + 3); tris.Add(b + 2);
+        }
+        cells.Clear();
         mesh.Clear();
         mesh.SetVertices(verts); mesh.SetColors(cols); mesh.SetUVs(0, uvs); mesh.SetUVs(1, corners); mesh.SetTriangles(tris, 0);
         mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 100000);

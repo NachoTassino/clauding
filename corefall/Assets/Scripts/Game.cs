@@ -161,6 +161,8 @@ public partial class Game : MonoBehaviour
         simClock += dt;
         for (int i = 0; simClock >= .033f && i < 2; i++) { world.Step(); simClock -= .033f; }
         if (simClock > .066f) simClock = 0;
+        world.Fly(dt);
+        foreach (var f in world.Flyers) vfx.Cell(f.pos, World.Info[(int)f.m].color);
 
         UpdatePlayer(dt);
         if (state == State.Dead) return;
@@ -387,9 +389,10 @@ public partial class Game : MonoBehaviour
 
     public void Explode(Vector3 p, float radius, float damage, int power, float fire, Actor owner)
     {
+        world.Throw(p, radius * 1.8f, 5 + radius * 3);         // loose sand and liquid around the blast is flung out first
         int ore = world.Carve(p, radius, power, fire);
         if (ore > 0) DropGold(p, ore * 5);
-        var all = new List<Actor>(enemies.ToArray()) { player };
+        var all =new List<Actor>(enemies.ToArray()) { player };
         foreach (var a in all)
         {
             var d = a.Mid - p; float dist = Mathf.Max(0, d.magnitude - (a is Enemy en ? en.type.size : .4f));

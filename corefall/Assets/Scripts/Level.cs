@@ -17,6 +17,7 @@ public partial class Game
     readonly List<Popup> popups = new List<Popup>();
     Vfx vfx;                                       // every particle effect: recipes in Vfx.cs
     public Vfx Effects => vfx;
+    public List<Vector2> Rooms { get; private set; } = new List<Vector2>();   // this level's room centres, walk first
     (Vector2 at, Color color, float range) flash; float flashLeft;          // a blast's light, for a quarter second
     Transform levelRoot;
     readonly List<(Vector2 a, Vector2 b, float reach, string name)> scenery = new List<(Vector2, Vector2, float, string)>();
@@ -162,7 +163,7 @@ public partial class Game
         KindDeposits(Deposits);
 
         // rooms on the walk first (in order), then the side rooms; the exit lies under the last room of the walk
-        var rooms = new List<Vector2>();
+        var rooms = Rooms = new List<Vector2>();
         foreach (var p in L.path) rooms.Add(L.at[p.x, p.y]);
         foreach (var p in L.side) rooms.Add(L.at[p.x, p.y]);
         var last = L.at[L.path[L.path.Count - 1].x, Rows - 1];

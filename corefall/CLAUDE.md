@@ -10,7 +10,7 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 
 | File | What is in it |
 |---|---|
-| `World.cs` | The cell simulation. `enum Mat`, `Info[]` (colour, kind, density per material, same order as the enum), `Step()`, `Fall/Flow/Slide/Lift/Drift`, reactions (`Slag`, `Corrode`, `Chill`, `Hot`, `Ignite`, `Burn`, `Glow` = plasma, `Decay`, `Rupture`), `Conduct` (electricity), `Carve` (explosions/digging), `Fill/Ball/WakeAll` (generation) |
+| `World.cs` | The cell simulation. `enum Mat`, `Info[]` (colour, kind, density per material, same order as the enum), `Step()`, `Fall/Flow/Slide/Lift/Drift`, reactions (`Slag`, `Corrode`, `Chill`, `Hot`, `Ignite`, `Burn`, `Glow` = plasma, `Decay`, `Rupture`), `Conduct` (electricity), `Carve` (explosions/digging), `Throw/Fly/Flyers` (loose sand and liquid flung by a blast, flying under gravity until it lands back as cells), `Fill/Ball/WakeAll` (generation) |
 | `WorldView.cs` | Draws the world: `BuildView`, `Survey` (cells to textures), `Shine` (glowing materials), `Paint` (per frame). Shader material palette `_MatCol[48]` is filled here |
 | `Game.cs` | Main loop `Update/Tick`, `UpdatePlayer`, `Environment` (liquids, fire, plasma, cold, radiation, gel on bodies), `Hurt/Kill/Explode`, projectiles (`Fire/Advance/Impact/Splash/Shock`), enemy AI `UpdateEnemies`, camera `PlaceCamera` |
 | `Level.cs` | `LoadLevel` (terrain, pockets, rooms, tanks, spawns), `LoadDeck` (safe deck), `Perks`, pickups (`AddPickup/UpdatePickups/Use`), particles and flashes `UpdateEffects` |
@@ -21,6 +21,7 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 | `Models.cs` | Procedural 3D models: runner `BuildAstronaut`, creatures `Build*`, `BuildPickup`, scenery `BuildCraft/Beacon/Cable`, particles `Spark` |
 | `Forge.cs` | Mesh toolkit the models use (box, loft, lathe, tube, skinned parts); everything it builds goes on `Pixels.Layer` |
 | `Pixels.cs` | Draws all models pixelated: one art pixel per world cell (`Pixels.Cell`), on the rock's grid, with a 1 px outline (`Pixels.shader`). Light steps and colours of models are in `Thing.shader`, which uses the terrain's light map so models share the level's lamps and shadows |
+| `Vfx.cs` | Pixel effects. `Recipes` (by name: muzzle, hit, hurt, death, kick, shock, explosion) are lists of `Emitter`s (count, speed, life, size in art pixels, spread, gravity, drag, light or matter, streak, colour ramp); `Play(name, at, dir, tint, scale)` fires one, `Cell` draws one pixel of thrown matter for a frame. Light particles add, matter is dithered solid; drawn on `Pixels.FxLayer` |
 | `Rig.cs` | Skeleton animation `Rig`, `Limb`, `Spring`, and `Corpse` |
 | `Icons.cs` | Spell, perk and status icons drawn from distance functions; add a drawing here for every new spell tag |
 | `Sound.cs` | Synthesised effects and music; `Sound.Cast(spell)` picks a cast sound by `Fx` |
@@ -31,7 +32,7 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 Editor: `Assets/Editor/CraftBuild.cs` (`CraftBuild.Build`, makes `Assets/Scenes/Main.unity` and builds).
 
 ## Shaders: `Assets/Resources/`
-`Terrain.shader` + `Terrain.cginc` (the world: solids, liquids, gas haze; materials are looked up by the numeric `Mat` id, special cases for ids 1-9, 12-14, 17), `TerrainLight.shader` (light map), `TerrainMirror.shader` (reflections), `Drop.shader` (falling liquid), `Post.shader` (camera effect), `Thing.shader` (models: level light map, hard light steps, no Unity lights), `Pixels.shader` (lays the models' low-res picture over the world, 1 px outline), `Glow.shader` (projectiles, particles), `Text.shader`. Fonts in `Resources/Fonts/`.
+`Terrain.shader` + `Terrain.cginc` (the world, flat: one pixel per cell, material texture by world position, lit top edges, dimmed wall behind; liquids and gas cell by cell; materials are looked up by the numeric `Mat` id, special cases for ids 1-9, 12-14, 17), `TerrainLight.shader` (light map), `TerrainMirror.shader` (reflections), `Drop.shader` (falling liquid), `Post.shader` (camera effect), `Thing.shader` (models: level light map, hard light steps, no Unity lights), `Pixels.shader` (lays the models' low-res picture over the world, 1 px outline), `Glow.shader` (projectiles, particles), `Text.shader`. Fonts in `Resources/Fonts/`.
 
 ## Not source
 `Build/` built game (`Game.exe`, ignored by git). `Library/ Logs/ UserSettings/ shots/ ref/` ignored by git (`ref/moodboard` is the art reference). `Backup3D/` the earlier 3D version, its own copy of sources and build. `Logs/before-*` are manual snapshots of old source. `ProjectSettings/ Packages/` Unity config.

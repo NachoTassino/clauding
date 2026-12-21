@@ -41,7 +41,40 @@ public class Harness : MonoBehaviour
 #endif
     }
 
-    public static bool Wanted => Arg("--screenshot") != null || Arg("--self-test") != null || Arg("--lineup") != null;
+    public static bool Wanted => Arg("--screenshot") != null || Arg("--self-test") != null || Arg("--lineup") != null || Arg("--tour") != null;
+
+    // --tour <folder>: the player dropped into rooms of several map kinds, one screenshot each, to see the levels as played
+    IEnumerator Tour(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        for (int i = 0; i < 20; i++) yield return null;
+        string only = Environment.GetEnvironmentVariable("TOUR_KINDS");             // e.g. "1,9" to see just those
+        foreach (var (kind, layer) in new[] { (1, 1), (9, 3), (6, 0), (7, 2), (4, 2), (2, 1) })
+            if (only == null || Array.IndexOf(only.Split(','), kind.ToString()) >= 0)
+                yield return TourKind(folder, kind, layer);
+    }
+
+    IEnumerator TourKind(string folder, int kind, int layer)
+    {
+        game.forceKind = kind; game.depth = layer; game.LoadLevel(); game.forceKind = -1;
+        var rooms = game.Rooms;
+        for (int r = 1; r <= 2 && r < rooms.Count; r++)
+        {
+            var c = rooms[r * rooms.Count / 3];
+            game.player.pos = new Vector3(c.x, c.y, game.player.pos.z); game.player.vel = Vector3.zero;
+            for (int i = 0; i < 50; i++) { game.player.hp = game.player.maxHp; yield return null; }    // let it land and the liquids move
+            if (r == 2)                                        // the second shot of each level catches a blast just after it goes off
+            {
+                game.Explode(game.player.pos + new Vector3(2.5f, .3f, 0), 1.4f, 0, 2, .2f, null);
+                for (int i = 0; i < 9; i++) { game.player.hp = game.player.maxHp; yield return null; }
+            }
+            yield return new WaitForEndOfFrame();
+            string path = Path.Combine(folder, "tour-" + Game.KindNames[kind].Replace(' ', '-').ToLower() + "-" + r + ".png");
+            if (File.Exists(path)) File.Delete(path);
+            ScreenCapture.CaptureScreenshot(path);
+            for (int i = 0; i < 300 && !File.Exists(path); i++) yield return null;
+        }
+    }
 
     // --lineup <folder>: every model on a bare stage, one close photo each (side and three-quarter) plus all of them at play scale
     IEnumerator Lineup(string folder)
@@ -119,6 +152,7 @@ public class Harness : MonoBehaviour
         string shot = Arg("--screenshot"), test = Arg("--self-test");
         if (test != null) yield return SelfTest(test);
         else if (Arg("--lineup") != null) yield return Lineup(Arg("--lineup"));
+        else if (Arg("--tour") != null) yield return Tour(Arg("--tour"));
         else
         {
             for (int i = 0; i < 120; i++) { if (i == 5 || i == 60) StepAside(); yield return null; }
@@ -273,6 +307,14 @@ public class Harness : MonoBehaviour
             low = Mathf.Min(low, tall); high = Mathf.Max(high, tall);
         }
         Add("liquids", whole == 80 && drops == 80 && high - low <= 1, "the falling water stayed in one body (" + whole + " of 80 cells), none was lost (" + drops + ") and it settled level (depth " + low + " to " + high + ")");
+
+        var pit = new World(40, 40, 1, 3);                     // a blast in a sand pit: the sand is thrown out and comes back down as cells
+        pit.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); pit.Fill(0, 0, 0, 0, 39, 0, Mat.Hull); pit.Fill(39, 0, 0, 39, 39, 0, Mat.Hull); pit.Fill(10, 1, 0, 29, 6, 0, Mat.Sand);
+        pit.Throw(World.Center(20, 3, 0), 6 * World.S, 6);
+        int thrown = pit.Flyers.Count;
+        for (int i = 0; i < 200 && pit.Flyers.Count > 0; i++) pit.Fly(1 / 60f);
+        int back = 0; for (int px = 1; px < 39; px++) for (int py = 1; py < 40; py++) if (pit.Get(px, py, 0) == Mat.Sand) back++;
+        Add("thrown", thrown > 10 && pit.Flyers.Count == 0 && back >= 120 - 2, "a blast threw " + thrown + " sand cells, all came down (" + pit.Flyers.Count + " in the air) and " + back + " of 120 are back in the grid");
 
         var pool = new World(20, 20, 1, 1);                    // what the terrain shaders are told about a pool and a fall
         pool.Fill(0, 0, 0, 19, 1, 0, Mat.Rock); pool.Fill(0, 2, 0, 19, 4, 0, Mat.Water); pool.Set(10, 12, 0, Mat.Water);
