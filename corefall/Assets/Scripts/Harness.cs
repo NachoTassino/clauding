@@ -251,6 +251,7 @@ public class Harness : MonoBehaviour
         Add("materials", sand == 1 && water == 1 && w.Get(1, 1, 1) == Mat.Obsidian && landed, "sand and water fell to the floor, also in the flat world; lava met water and turned to obsidian");
 
         // space materials: each pair is run in a small sealed chamber and checked for what it should turn into
+        string DecorAudit() { var s = new List<string>(); for (int k = 0; k < 10; k++) if (Game.decorStats[k, 0] > 0) s.Add(Game.KindNames[k] + " " + Game.decorStats[k, 1] + "/" + Game.decorStats[k, 0]); return string.Join(", ", s); }
         World Chamber(int cw, int ch) { var c = new World(cw, ch, 1, 7); c.Fill(0, 0, 0, cw - 1, 0, 0, Mat.Hull); c.Fill(0, ch - 1, 0, cw - 1, ch - 1, 0, Mat.Hull); c.Fill(0, 0, 0, 0, ch - 1, 0, Mat.Hull); c.Fill(cw - 1, 0, 0, cw - 1, ch - 1, 0, Mat.Hull); return c; }
         int Count(World c, Mat m) { int n = 0; for (int gx = 0; gx < c.W; gx++) for (int gy = 0; gy < c.H; gy++) if (c.Get(gx, gy, 0) == m) n++; return n; }
         void Run(World c, int steps) { c.WakeAll(); for (int k = 0; k < steps; k++) c.Step(); }
@@ -542,6 +543,7 @@ public class Harness : MonoBehaviour
             }
         Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of planetoid (radius " + Mathf.RoundToInt(game.SurfaceR) + " m), four seeds each, and a random kind on every layer: a walkable way from the landing to the exit at the core, hard rock in all " + hard + ", and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
             + "; every kind holds its landmark (" + loose + " of 40 had to stand loose in a hall) and the " + built + " levels share " + cuts + " plugged shortcuts"
+            + "; decor base cells with nothing solid behind them, by kind: " + DecorAudit()
             + "; two maps of one kind overlap " + Mathf.RoundToInt(meanAlike * 100) + "% beyond chance on average (most " + Mathf.RoundToInt(alike[alike.Count - 1] * 100) + "%); " + game.rebuilds + " levels rebuilt for want of a way down");
 
         // modifiers: none on layer 1; each does what it says and still leaves a way to the exit

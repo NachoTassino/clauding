@@ -173,6 +173,7 @@ public partial class Game
     // ---------- background decor ----------
     // pictures painted behind the cells: never in the way, never broken. Same character pictures, own palette.
     enum Anchor { Floor, Ceiling, Wall }
+    public static int[,] decorStats = new int[10, 2];       // per kind: base cells of floor and ceiling decor, and how many of them have nothing solid to stand on or hang from
     // art is a fixed picture; make draws a new one each time (natural or stretchable shapes), from the level's random numbers
     class DecorDef { public string name; public string[] art; public Func<System.Random, string[]> make; public MapKind[] kinds; public Anchor anchor; public int minLayer, weight = 1; }
     static string[] ArtOf(DecorDef d, System.Random r) => d.make != null ? d.make(r) : d.art;
@@ -340,7 +341,15 @@ public partial class Game
                 if (def.anchor == Anchor.Floor) { int g = Scan(x, y, -1, 120); if (g < 0) continue; top = g + tall; }
                 else if (def.anchor == Anchor.Ceiling) { int g = Scan(x, y, 1, 120); if (g < 0) continue; top = g; }
                 else top = y + tall / 2;
-                if (StampDecor(world, art, x, top, Fc)) break;
+                if (StampDecor(world, art, x, top, Fc))
+                {
+                    if (def.anchor != Anchor.Wall)          // audit: how much of the picture's base has nothing solid behind it
+                    {
+                        bool up = def.anchor == Anchor.Ceiling; var row = art[up ? 0 : art.Length - 1]; int sy = up ? top : top - art.Length;
+                        for (int i = 0; i < row.Length; i++) if (row[i] != '.') { var s = Fc(x - row.Length / 2 + i, sy); decorStats[(int)mapKind, 0]++; if (!world.Blocks(s.x, s.y, 0)) decorStats[(int)mapKind, 1]++; }
+                    }
+                    break;
+                }
             }
     }
 
