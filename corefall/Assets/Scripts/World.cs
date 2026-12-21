@@ -95,6 +95,7 @@ public partial class World
         cells = new Mat[w * h * d]; life = new byte[cells.Length]; vx = new sbyte[cells.Length]; heat = new byte[cells.Length]; queued = new bool[cells.Length]; stamp = new int[cells.Length];
         rng = new System.Random(seed);
         flat = d == 1;
+        BuildReactions();
         decor = new byte[w * h];
         anch = new byte[w * h * d];
     }
@@ -171,7 +172,7 @@ public partial class World
         if (!In(x, y, z)) return;
         int i = Id(x, y, z);
         var k = Info[(int)cells[i]].kind;
-        if (queued[i] || k == Kind.Empty || (k == Kind.Solid && cells[i] != Mat.Ice && cells[i] != Mat.RadOre)) return;
+        if (queued[i] || k == Kind.Empty || (k == Kind.Solid && !reactive[(int)cells[i]])) return;
         queued[i] = true; next.Add(i);
     }
 
@@ -205,7 +206,7 @@ public partial class World
                 case Kind.Liquid: if (m == Mat.Lift) Lift(x, y, z); else if (!React(x, y, z, m)) { if (flat) Pour(x, y, z, m); else Flow(x, y, z, m); } break;
                 case Kind.Fire: Burn(x, y, z); break;
                 case Kind.Gas: Drift(x, y, z, m); break;
-                case Kind.Solid: if (m == Mat.Ice) Melt(x, y, z); else if (m == Mat.RadOre) Decay(x, y, z); break;
+                case Kind.Solid: if (reactive[(int)m]) Contact(x, y, z, m); break;      // ice thaws, radioactive ore warms what is frozen
             }
         }
         rot = 0;
@@ -286,88 +287,23 @@ public partial class World
     }
 
     // liquids with a reaction of their own; true when the cell changed and has nothing more to do
-    bool React(int x, int y, int z, Mat m)
-    {
-        switch (m)
-        {
-            case Mat.Lava: return Slag(x, y, z);
-            case Mat.Acid: return Corrode(x, y, z);
-            case Mat.Cryo: return Chill(x, y, z);
-        }
-        return false;
-    }
+    bool React(int x, int y, int z, Mat m) => m == Mat.Lava ? Slag(x, y, z) : Contact(x, y, z, m);      // the rest is the table in Reactions.cs
 
+    // slag: molten slag from a thermite burn cools to rock after a while, a lava lake never does; while molten it eats plating and rock
     bool Slag(int x, int y, int z)
     {
         int i = Id(x, y, z);
-        bool molten = heat[i] > 0;              // slag from a thermite burn cools to rock; a lava lake never does
+        bool molten = heat[i] > 0;
         if (molten) { if (--heat[i] == 0) { Set(x, y, z, Mat.Basalt); return true; } Wake(x, y, z); }
-        for (int n = 0; n < 6; n++)
-        {
-            int X = x + N6[n, 0], Y = y + N6[n, 1], Z = z + N6[n, 2];
-            Mat o = Get(X, Y, Z);
-            if (o == Mat.Water || o == Mat.Blood || o == Mat.Sludge) { Set(X, Y, Z, Mat.Steam); Set(x, y, z, Mat.Obsidian); return true; }
-            if (o == Mat.Sand) { if (rng.Next(12) == 0) Set(X, Y, Z, Mat.Glass); else Wake(x, y, z); }      // sand fuses
-            if (o == Mat.Cryo) { Set(X, Y, Z, Mat.Steam); Set(x, y, z, Mat.Rock); return true; }      // quenched
-            Hot(X, Y, Z, 1);
-            if (o == Mat.Oxygen && rng.Next(8) == 0) Set(X, Y, Z, Mat.Fire);
-            if (molten && o == Mat.Metal && rng.Next(40) == 0) HotSlag(X, Y, Z);      // a thermite burn eats through plating
-            else if (molten && (o == Mat.Rock || o == Mat.Regolith) && rng.Next(120) == 0) HotSlag(X, Y, Z);
-        }
-        return false;
-    }
-
-    bool Corrode(int x, int y, int z)
-    {
-        for (int n = 0; n < 6; n++)
-        {
-            int X = x + N6[n, 0], Y = y + N6[n, 1], Z = z + N6[n, 2];
-            Mat o = Get(X, Y, Z);
-            if (o == Mat.Hydrazine) { Ignite(X, Y, Z); continue; }          // the two light on contact
-            if (o == Mat.O2Tank || o == Mat.CryoTank) { if (rng.Next(14) == 0) { Rupture(X, Y, Z); return true; } Wake(x, y, z); continue; }
-            if (Info[(int)o].kind == Kind.Solid || Info[(int)o].kind == Kind.Powder)
+        if (Contact(x, y, z, Mat.Lava)) return true;
+        if (molten)
+            for (int n = 0; n < 6; n++)
             {
-                if (o == Mat.Hull || o == Mat.Bedrock || o == Mat.Crystal || o == Mat.Glass || o == Mat.Obsidian || o == Mat.Drum) continue;     // drums are lined: acid ships in them
-                if (o == Mat.Metal) { if (rng.Next(14) == 0) Set(X, Y, Z, Mat.Rust); else Wake(x, y, z); continue; }      // plating rusts before it dissolves
-                if (rng.Next(14) == 0)
-                {
-                    Set(X, Y, Z, Mat.Air); Destroyed++; NoteRemoved(X, Y);
-                    if (rng.Next(3) == 0) Set(x, y, z, Mat.Smoke);
-                    return true;
-                }
-                Wake(x, y, z);
+                Mat o = Get(x + N6[n, 0], y + N6[n, 1], z + N6[n, 2]);
+                if (o == Mat.Metal && rng.Next(40) == 0) HotSlag(x + N6[n, 0], y + N6[n, 1], z + N6[n, 2]);      // a thermite burn eats through plating
+                else if ((o == Mat.Rock || o == Mat.Regolith) && rng.Next(120) == 0) HotSlag(x + N6[n, 0], y + N6[n, 1], z + N6[n, 2]);
             }
-        }
         return false;
-    }
-
-    // cryo coolant freezes what it touches and is used up doing it
-    bool Chill(int x, int y, int z)
-    {
-        for (int n = 0; n < 6; n++)
-        {
-            int X = x + N6[n, 0], Y = y + N6[n, 1], Z = z + N6[n, 2];
-            Mat o = Get(X, Y, Z);
-            if (o == Mat.Water || o == Mat.Blood) { if (rng.Next(2) == 0) { Set(X, Y, Z, Mat.Ice); if (rng.Next(3) == 0) { Set(x, y, z, Mat.Air); return true; } } Wake(x, y, z); }
-            else if (o == Mat.Lava) { Set(X, Y, Z, Mat.Rock); Set(x, y, z, Mat.Steam); return true; }
-            else if (o == Mat.Fire || o == Mat.Plasma) { Set(X, Y, Z, Mat.Air); if (rng.Next(3) == 0) { Set(x, y, z, Mat.Steam); return true; } }
-        }
-        return false;
-    }
-
-    // heat reaching a neighbour: thaws and sublimates ice, lights fuel, boils off coolant
-    void Hot(int X, int Y, int Z, int chance)
-    {
-        Mat o = Get(X, Y, Z);
-        if (chance > 1 && rng.Next(chance) != 0) return;
-        switch (o)
-        {
-            case Mat.Ice: case Mat.Snow: Set(X, Y, Z, Mat.Water); break;
-            case Mat.DryIce: Set(X, Y, Z, Mat.CO2); break;
-            case Mat.MethaneIce: Set(X, Y, Z, Mat.Methane); break;
-            case Mat.Cryo: Set(X, Y, Z, Mat.Steam); break;
-            default: if (Info[(int)o].flammable) Ignite(X, Y, Z); break;
-        }
     }
 
     // a cell turns to hot slag that stays molten for a few seconds, then sets as rock
@@ -412,18 +348,9 @@ public partial class World
         int i = Id(x, y, z);
         if (life[i] == 0) { Set(x, y, z, rng.Next(3) == 0 ? Mat.Smoke : Mat.Air); return; }
         life[i]--;
+        if (Contact(x, y, z, Mat.Fire)) return;                 // put out by water, coolant or carbon dioxide; it lights what is beside it (Reactions.cs)
         bool fed = false;                       // oxygen beside it, or fuel that carries its own
-        for (int n = 0; n < 6; n++)
-        {
-            int X = x + N6[n, 0], Y = y + N6[n, 1], Z = z + N6[n, 2];
-            Mat o = Get(X, Y, Z);
-            if (o == Mat.Water) { Set(x, y, z, Mat.Steam); return; }
-            if (o == Mat.Cryo || o == Mat.CO2) { Set(x, y, z, Mat.Air); return; }      // smothered or frozen out
-            if (o == Mat.Oxygen) { fed = true; if (rng.Next(3) == 0) Set(X, Y, Z, Mat.Fire); continue; }      // the whole atmosphere goes up
-            if (SelfOx(o)) fed = true;
-            if (o == Mat.Ice) { if (rng.Next(10) == 0) Set(X, Y, Z, Mat.Water); }
-            else if (Info[(int)o].flammable && rng.Next(Spread(o)) == 0) Ignite(X, Y, Z);
-        }
+        for (int n = 0; n < 6 && !fed; n++) { Mat o = Get(x + N6[n, 0], y + N6[n, 1], z + N6[n, 2]); fed = o == Mat.Oxygen || SelfOx(o); }
         if (!fed) life[i] = (byte)(life[i] > 7 ? life[i] - 7 : 0);      // in vacuum a flame is a flash
         if (rng.Next(18) == 0) TryMove(x, y, z, 0, 1, 0);
         Wake(x, y, z);
@@ -435,12 +362,7 @@ public partial class World
         int i = Id(x, y, z);
         if (life[i] == 0) { Set(x, y, z, Mat.Air); return; }
         life[i]--;
-        if (cells[i] == Mat.Steam)
-            for (int n = 0; n < 4; n++)
-            {
-                Mat o = Get(x + N6[n, 0], y + N6[n, 1], z);
-                if (o == Mat.Cryo || o == Mat.Ice || o == Mat.DryIce) { Set(x, y, z, Mat.Water); return; }
-            }
+        if (Contact(x, y, z, cells[i])) return;                    // steam turns back to water on anything cold (Reactions.cs)
         if (!TryMove(x, y, z, 0, 1, 0)) { int k = rng.Next(4); TryMove(x, y, z, k == 0 ? 1 : k == 1 ? -1 : 0, 0, k == 2 ? 1 : k == 3 ? -1 : 0); }
         Wake(x, y, z);
     }
@@ -479,45 +401,10 @@ public partial class World
         int i = Id(x, y, z);
         if (life[i] == 0) { Set(x, y, z, Mat.Air); return; }
         life[i]--;
-        for (int n = 0; n < 6; n++)
-        {
-            int X = x + N6[n, 0], Y = y + N6[n, 1], Z = z + N6[n, 2];
-            Mat o = Get(X, Y, Z);
-            if (o == Mat.Water || o == Mat.Blood || o == Mat.Sludge || o == Mat.Cryo) { Set(X, Y, Z, Mat.Steam); Set(x, y, z, Mat.Air); return; }
-            if (o == Mat.Oxygen) { if (rng.Next(3) == 0) Set(X, Y, Z, Mat.Fire); continue; }      // ionised air burns
-            if (o == Mat.Metal) { if (rng.Next(60) == 0) HotSlag(X, Y, Z); continue; }
-            if (o == Mat.Regolith) { if (rng.Next(80) == 0) HotSlag(X, Y, Z); continue; }
-            if (o == Mat.Sand) { if (rng.Next(30) == 0) Set(X, Y, Z, Mat.Glass); continue; }
-            if (o == Mat.Rock) { if (rng.Next(150) == 0) HotSlag(X, Y, Z); continue; }
-            Hot(X, Y, Z, 4);
-        }
+        if (Contact(x, y, z, Mat.Plasma)) return;
         int k = rng.Next(4);
         if (!Roam(x, y, z, k == 0 ? 1 : k == 1 ? -1 : 0, k >= 2 ? 1 : 0)) Roam(x, y, z, 0, 1);
         Wake(x, y, z);
-    }
-
-    void Melt(int x, int y, int z)
-    {
-        for (int n = 0; n < 6; n++)
-        {
-            var o = Get(x + N6[n, 0], y + N6[n, 1], z + N6[n, 2]);
-            if ((o == Mat.Fire || o == Mat.Lava) && rng.Next(8) == 0) { Set(x, y, z, Mat.Water); return; }
-        }
-    }
-
-    // radioactive ore gives off heat: it thaws ice and boils coolant beside it
-    void Decay(int x, int y, int z)
-    {
-        bool near = false;
-        for (int n = 0; n < 6; n++)
-        {
-            int X = x + N6[n, 0], Y = y + N6[n, 1], Z = z + N6[n, 2];
-            Mat o = Get(X, Y, Z);
-            if (o != Mat.Ice && o != Mat.DryIce && o != Mat.MethaneIce && o != Mat.Cryo) continue;
-            near = true;
-            if (rng.Next(50) == 0) Hot(X, Y, Z, 1);
-        }
-        if (near) Wake(x, y, z);
     }
 
     // a pressure tank bursts: the whole tank becomes its contents, and some of it is thrown clear

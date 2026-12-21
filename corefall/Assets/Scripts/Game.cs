@@ -192,7 +192,7 @@ public partial class Game : MonoBehaviour
             if (k.Speed < 3) continue;
             var c = k.Centre; float reach = k.Radius;
             if (!k.struck.Contains(player) && Vector2.Distance(c, player.Mid) < reach + player.half) { k.struck.Add(player); Hurt(player, Mathf.Clamp(k.Speed * 3, 8, 45), "crushed"); }
-            foreach (var e in enemies)
+            foreach (var e in enemies.ToArray())                // Hurt can kill, and a kill takes the enemy off the list
                 if (!e.dead && !k.struck.Contains(e) && Vector2.Distance(c, e.Mid) < reach + e.half) { k.struck.Add(e); Hurt(e, Mathf.Clamp(k.Speed * 6, 15, 90), "crushed"); }
         }
     }
