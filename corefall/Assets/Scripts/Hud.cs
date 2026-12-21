@@ -153,8 +153,8 @@ public partial class Game
         Tag(new Rect(W - 164, y + 2, 150, 24), "   " + player.gold, Orng, Ink, Sized(head, TextAnchor.MiddleCenter, 14));
         Icon(new Rect(W - 160, y + 3, 22, 22), "coin");
         y += 32;
-        foreach (var (on, name, c) in new[] { (player.burning > 0, "ON FIRE", Orng), (player.wet > 0, "WET", new Color(.3f, .6f, 1f)), (player.oiled > 0, "OILED", new Color(.75f, .6f, .35f)), (player.bloody > 0, "BLOODY", Pink) })
-            if (on) { Tag(new Rect(W - 114, y + 4, 100, 18), name, c, Ink, pix); Icon(new Rect(W - 142, y, 26, 26), name == "ON FIRE" ? "fire" : name.ToLowerInvariant()); y += 28; }
+        for (int s = 0; s < player.stat.Length; s++)
+            if (player.stat[s] > 0 && States[s].icon != null) { Tag(new Rect(W - 114, y + 4, 100, 18), States[s].name, States[s].color, Ink, pix); Icon(new Rect(W - 142, y, 26, 26), States[s].icon); y += 28; }
         foreach (var p in Perks) if (player.perks.Contains(p.id)) { Tag(new Rect(W - 164, y + 4, 150, 18), p.name.ToUpperInvariant(), A(Ink, .85f), Acid, pix); Icon(new Rect(W - 194, y, 26, 26), "perk:" + p.id); y += 28; }
 
         // bottom left: where you are

@@ -312,6 +312,7 @@ public class Harness : MonoBehaviour
         var live = wire.Conduct(World.Center(6, 1, 0), 100);
         if (live.Count < 14 || !wire.Wired(live, World.Center(2, 2, 0))) bad.Add("current runs through water and metal (" + live.Count + " cells)");
         var tableBad = World.ReactionCheck(); if (tableBad != null) bad.Add(tableBad);
+        var stainBad = game.StatusCheck(); if (stainBad != null) bad.Add("status: " + stainBad);
         var eat = Chamber(14, 6); eat.Fill(1, 1, 0, 5, 1, 0, Mat.Rock); eat.Fill(8, 1, 0, 12, 1, 0, Mat.Glass); eat.Fill(1, 2, 0, 12, 2, 0, Mat.Acid); Run(eat, 400);
         if (Count(eat, Mat.Rock) >= 5 || Count(eat, Mat.Glass) != 5) bad.Add("acid eats rock but spares glass (" + Count(eat, Mat.Rock) + " of 5 rock, " + Count(eat, Mat.Glass) + " of 5 glass)");
         Add("reactions", bad.Count == 0, bad.Count == 0 ? "flame needs oxygen or its own oxidiser; hydrazine, thermite, hydrogen and oxygen burn and explode; cryo, plasma, slag, ice, lift gel, tanks and current react with each other" : "failed: " + string.Join("; ", bad));

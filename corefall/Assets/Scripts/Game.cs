@@ -216,7 +216,7 @@ public partial class Game : MonoBehaviour
         float across = Vector3.Dot(aimAt - p.pos, p.right);
         if (Mathf.Abs(across) > .15f) facing = across > 0 ? 1 : -1;
         var wish = new Vector3(Mathf.Clamp(input.move.x, -1, 1), 0, 0);
-        float speed = Player.RunSpeed * (input.crouch && p.onGround ? .45f : 1) * (p.inLiquid ? .7f : 1) * (p.chilled > 0 ? .5f : 1);
+        float speed = Player.RunSpeed * (input.crouch && p.onGround ? .45f : 1) * (p.inLiquid ? .7f : 1) * StatusSpeed(p);
         float accel = p.onGround ? Player.AccelGround : Player.AccelAir;
         float k = 1 - Mathf.Pow(1 - accel, dt * 60);
         p.vel.x += (wish.x * speed - p.vel.x) * k;
@@ -325,14 +325,13 @@ public partial class Game : MonoBehaviour
         vfx.Play("kick", p, Forward, Color.white);
     }
 
-    // liquids, fire and gas touching a body
+    // liquids, fire and gas touching a body: sampled here, what they do to it is in the tables of Status.cs
     void Environment(Actor a, float dt)
     {
         var enemy = a as Enemy;
         bool fireProof = enemy != null ? enemy.type.fireProof : player.perks.Contains("fireproof");
         bool acidProof = enemy != null ? enemy.type.acidProof : player.perks.Contains("acidproof");
-        bool fire = false, lava = false, acid = false, water = false, oil = false, blood = false, sludge = false, plasma = false, cryo = false, gel = false;
-        int liquid = 0;
+        ulong seen = 0; int liquid = 0;                                       // seen: a bit per material around the body
         for (float h = .15f; h < a.height; h += .45f)
         {
             var q = a.pos + a.up * h;
@@ -340,34 +339,14 @@ public partial class Game : MonoBehaviour
             {
                 var m = world.At(q + a.right * (i == 1 ? a.half : i == 2 ? -a.half : 0) + new Vector3(0, 0, i == 3 ? a.half : i == 4 ? -a.half : 0));
                 if (World.Info[(int)m].kind == Kind.Liquid) liquid++;
-                if (m == Mat.Fire) fire = true; else if (m == Mat.Lava) lava = true; else if (m == Mat.Acid) acid = true;
-                else if (m == Mat.Water) water = true; else if (m == Mat.Oil || m == Mat.Hydrazine) oil = true; else if (m == Mat.Blood) blood = true; else if (m == Mat.Sludge) sludge = true;
-                else if (m == Mat.Plasma) plasma = true; else if (m == Mat.Cryo) cryo = true; else if (m == Mat.Lift) gel = true;
+                seen |= 1UL << (int)m;
             }
         }
         a.inLiquid = liquid >= 3;
         a.headUnder = World.Info[(int)world.At(a.Head)].kind == Kind.Liquid;
-        a.wet = Mathf.Max(0, a.wet - dt); a.oiled = Mathf.Max(0, a.oiled - dt); a.bloody = Mathf.Max(0, a.bloody - dt);
-        a.chilled = Mathf.Max(0, a.chilled - dt);
-        if (water) { a.wet = 8; a.oiled = 0; a.burning = 0; a.bloody = 0; }
-        if (cryo) { a.chilled = 5; a.burning = 0; }
-        if (gel) a.vel.y += 52 * dt;                                       // lift gel outweighs gravity
-        if (oil) a.oiled = 10;
-        if (blood) a.bloody = 10;
-        if (!fireProof && a.wet <= 0 && (lava || fire && Random.value < (a.oiled > 0 ? 1f : .5f * dt * 8))) a.burning = a.oiled > 0 ? 8 : 4;
-        float dmg = 0; string cause = "";
-        if (fire && !fireProof && a.wet <= 0) { dmg += 6 * dt; cause = "burned"; }
-        if (plasma && !fireProof) { dmg += 14 * dt; cause = "scorched by plasma"; if (a.wet > 0) a.wet = 0; }
-        if (a.chilled > 0) { dmg += (a.wet > 0 ? 4 : 1.5f) * dt; cause = "frozen"; }
+        float dmg = Soak(a, seen, fireProof, acidProof, dt, out string cause);
+        if (a.burning > 0 && Random.value < 8 * dt) { Spark(a.Mid + Random.insideUnitSphere * .5f, new Color(1f, .5f, .1f), a.up * 2, .4f, .12f); if (a.oiled > 0) world.Put(a.pos, Mat.Fire); }
         if (world.HasRad) { int hot = world.Near(a.Mid, Mat.RadOre, 20, 4); if (hot > 0) { dmg += Mathf.Min(6, hot * .5f) * dt; cause = "irradiated"; } }
-        if (lava && !fireProof) { dmg += 60 * dt; cause = "melted in lava"; }
-        if (acid && !acidProof) { dmg += 12 * dt; cause = "dissolved in acid"; }
-        if (sludge && !acidProof) { dmg += 4 * dt; cause = "poisoned by sludge"; }
-        if (a.burning > 0)
-        {
-            a.burning -= dt; dmg += 3 * dt; cause = "burned";
-            if (Random.value < 8 * dt) { Spark(a.Mid + Random.insideUnitSphere * .5f, new Color(1f, .5f, .1f), a.up * 2, .4f, .12f); if (a.oiled > 0) world.Put(a.pos, Mat.Fire); }
-        }
         if (enemy == null)
         {
             a.air = a.headUnder ? a.air - dt : Mathf.Min(5, a.air + dt * 5);
@@ -565,7 +544,7 @@ public partial class Game : MonoBehaviour
             for (float h = -.08f; h < a.height && !touching; h += .5f)
                 foreach (float dx in new[] { 0, -a.half, a.half })
                     if (world.Wired(wired, a.pos + a.right * dx + a.up * h)) { touching = true; break; }
-            if (touching) Hurt(a, damage * (a.wet > 0 ? 1.5f : 1), "electrocuted");
+            if (touching) Hurt(a, damage * StatusShock(a), "electrocuted");
         }
         int shown = 0;
         foreach (int i in wired)
@@ -691,7 +670,7 @@ public partial class Game : MonoBehaviour
             if (e.frozen) wish = Vector3.zero;
             wish.z = 0;
             if (!e.alert && Mathf.Abs(wish.x) > .05f) e.yaw = Facing(t, wish.x);
-            float spd = t.speed * (e.chilled > 0 ? .5f : 1);
+            float spd = t.speed * StatusSpeed(e);
             if (t.flies) e.vel = Vector3.MoveTowards(e.vel, wish * spd, 14 * dt);
             else
             {

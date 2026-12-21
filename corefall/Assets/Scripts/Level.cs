@@ -561,7 +561,8 @@ public partial class Game
     void UpdateStatusModel(Actor a)
     {
         if (a.burning > 0 && Random.value < .4f) Spark(a.Mid + Random.insideUnitSphere * .4f, Orng, a.up * 1.5f, .3f, .1f);
-        var drip = a.wet > 0 ? new Color(.1f, .25f, .8f) : a.oiled > 0 ? new Color(.12f, .06f, .03f) : a.bloody > 0 ? new Color(.4f, .01f, .02f) : Color.clear;
+        var drip = Color.clear;
+        for (int s = a.stat.Length - 1; s >= 0; s--) if (a.stat[s] > 0 && States[s].drip.a > 0) drip = States[s].drip;      // the first listed wins
         if (drip.a > 0 && !a.inLiquid && Random.value < .15f) Spark(a.Mid + Random.insideUnitSphere * .35f, drip, -a.up * 2, .4f, .07f);
     }
 

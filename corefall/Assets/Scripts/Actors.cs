@@ -13,7 +13,14 @@ public class Actor
     public Vector3 pos, vel;                  // pos = feet
     public float half = .3f, height = 1.7f;
     public float hp = 100, maxHp = 100;
-    public float wet, oiled, bloody, burning, chilled, air = 5, sinceHurtSound;
+    public float air = 5, sinceHurtSound;
+    public readonly float[] stat = new float[5];                 // seconds left of each Status (Status.cs)
+    public float this[Status s] { get => stat[(int)s]; set => stat[(int)s] = value; }
+    public float burning { get => stat[(int)Status.Burning]; set => stat[(int)Status.Burning] = value; }
+    public float wet { get => stat[(int)Status.Wet]; set => stat[(int)Status.Wet] = value; }
+    public float oiled { get => stat[(int)Status.Oiled]; set => stat[(int)Status.Oiled] = value; }
+    public float bloody { get => stat[(int)Status.Bloody]; set => stat[(int)Status.Bloody] = value; }
+    public float chilled { get => stat[(int)Status.Chilled]; set => stat[(int)Status.Chilled] = value; }
     public bool onGround, blocked, inLiquid, headUnder, flies, dead;
     public GameObject model;
     public Rig rig;
