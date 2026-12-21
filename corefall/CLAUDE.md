@@ -27,6 +27,8 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 | `Icons.cs` | Spell, perk and status icons drawn from distance functions; add a drawing here for every new spell tag |
 | `Sound.cs` | Synthesised effects and music; `Sound.Cast(spell)` picks a cast sound by `Fx` |
 | `Look.cs` | Camera post effect (bloom, tone) |
+| `Physics.cs` | How matter moves (part of `World`). `Motions[]` table per material (viscosity, momentum kept, bounce, spray, cling, splash, heap slump): tune feel there. `Fall` (terminal speed, spray, impact `Land`/`Drop`), `Slide` (heap angle), `Pour` (per-cell sideways velocity `vx`: sloshing, thick liquids hesitate). Rigid pieces: `Supports` finds terrain cut loose after a removal (anything not connected to the border/Hull, over `AnchorSize` counts as anchored), `Detach` makes a `Chunk`, `Roll` moves it (gravity, contacts, friction), `Settle` stamps it back as cells, hard hits `Crumble` it into `Rubble`. `Game.UpdateChunks` draws chunks and crushes actors |
+| `Lab.cs` | `--physics <png>`: small worlds (streams, slabs, heaps, falling terrain) drawn as frame strips; the self-test reuses `Lab.Basin/Heap/Slabfall` |
 | `Harness.cs` | `--screenshot`, `--lineup <folder>` (every model in `Game.Lineup()` photographed close, side and three-quarter, plus all at play scale) and `--self-test`; `SelfTest` has one `Add(...)` per check (add a check for each new rule); the `maps` step builds every kind 4 times, checks a walkable path to the exit and that seeds differ, and writes `Logs/map-K-name.png`, `maps-overview.png` and `maps-variety.png` (one column per kind, four seeds) |
 | `Temp.cs` | Empty on purpose |
 

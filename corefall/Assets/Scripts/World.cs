@@ -4,7 +4,7 @@ using UnityEngine;
 
 public enum Mat : byte { Air, Rock, Regolith, Metal, Hull, Ice, Fungus, Crystal, Ore, Tank, Sand, Water, Oil, Acid, Lava, Blood, Sludge, Fire, Smoke, Steam,
     Oxygen, Hydrogen, Methane, CO2, Plasma, Thermite, Cryo, Hydrazine, Lift, DryIce, MethaneIce, RadOre, O2Tank, CryoTank,
-    Snow, Basalt, Obsidian, Rust, Scrap, Moss, Spores, Amber, Sulfur, Ash, Glass, Drum, Crate }
+    Snow, Basalt, Obsidian, Rust, Scrap, Moss, Spores, Amber, Sulfur, Ash, Glass, Drum, Crate, Rubble }
 public enum Kind { Empty, Solid, Powder, Liquid, Gas, Fire }
 
 public struct MatInfo
@@ -68,12 +68,14 @@ public partial class World
         new MatInfo(Kind.Solid, .60f,.86f,.95f, dur:1, glow:.04f),            // glass: sand that met heat
         new MatInfo(Kind.Solid, .45f,.60f,.72f, dur:1),                      // drum: a barrel's painted shell, any shot opens it
         new MatInfo(Kind.Solid, .50f,.47f,.26f, dur:2),                       // crate: olive cargo plating
-    };                                                                        // _MatCol holds 48: room for one more
+        new MatInfo(Kind.Powder, .27f,.25f,.31f, dur:1, den:6),               // rubble: what a broken piece of rock falls to
+    };                                                                        // _MatCol holds 48 and this is the 48th: widen it for more
 
     public readonly int W, H, D;
     readonly Mat[] cells;
     readonly byte[] life;
-    readonly byte[] heat;                  // how long a slag cell stays molten (0 = permanently hot, like a lava lake)
+    readonly sbyte[] vx;                   // sideways speed of a moving liquid, cells per step (life is the fall speed)
+    readonly byte[] heat;                 // how long a slag cell stays molten (0 = permanently hot, like a lava lake)
     readonly bool[] queued;
     readonly int[] stamp; int tick;        // the step in which a cell last moved
     List<int> active = new List<int>(), next = new List<int>();
@@ -89,7 +91,7 @@ public partial class World
     public World(int w, int h, int d, int seed)
     {
         W = w; H = h; D = d;
-        cells = new Mat[w * h * d]; life = new byte[cells.Length]; heat = new byte[cells.Length]; queued = new bool[cells.Length]; stamp = new int[cells.Length];
+        cells = new Mat[w * h * d]; life = new byte[cells.Length]; vx = new sbyte[cells.Length]; heat = new byte[cells.Length]; queued = new bool[cells.Length]; stamp = new int[cells.Length];
         rng = new System.Random(seed);
         flat = d == 1;
         decor = new byte[w * h];
@@ -118,7 +120,7 @@ public partial class World
         if (flat) z = 0;
         if (!In(x, y, z)) return;
         int i = Id(x, y, z);
-        cells[i] = m; heat[i] = 0;
+        cells[i] = m; heat[i] = 0; vx[i] = 0;
         life[i] = m == Mat.Fire ? (byte)rng.Next(12, 45) : m == Mat.Smoke || m == Mat.Steam ? (byte)rng.Next(30, 90) : m == Mat.Plasma ? (byte)rng.Next(10, 26) : (byte)0;
         if (m == Mat.RadOre) HasRad = true;
         Touch(x, y, z);
@@ -157,26 +159,14 @@ public partial class World
             Mat m = cells[i];
             switch (Info[(int)m].kind)
             {
-                case Kind.Powder: if (!Fall(x, y, z)) Slide(x, y, z); break;
-                case Kind.Liquid: if (m == Mat.Lift) Lift(x, y, z); else if (!React(x, y, z, m)) Flow(x, y, z, m); break;
+                case Kind.Powder: if (!Fall(x, y, z, m)) Slide(x, y, z, m); break;
+                case Kind.Liquid: if (m == Mat.Lift) Lift(x, y, z); else if (!React(x, y, z, m)) { if (flat) Pour(x, y, z, m); else Flow(x, y, z, m); } break;
                 case Kind.Fire: Burn(x, y, z); break;
                 case Kind.Gas: Drift(x, y, z, m); break;
                 case Kind.Solid: if (m == Mat.Ice) Melt(x, y, z); else if (m == Mat.RadOre) Decay(x, y, z); break;
             }
         }
-    }
-
-    // falling gathers speed: one cell the first step, up to five (life holds the speed of loose matter)
-    bool Fall(int x, int y, int z)
-    {
-        int n = flat ? Math.Min(life[Id(x, y, z)] + 1, 5) : 2, fell = 0;
-        while (fell < n && TryMove(x, y - fell, z, 0, -1, 0))
-        {
-            fell++;
-            if (Info[(int)Get(x, y - fell + 1, z)].kind == Kind.Liquid) break;      // sinking through a lighter liquid is slow
-        }
-        if (flat) life[Id(x, y - fell, z)] = (byte)(fell == n ? n : 0);      // landing stops it
-        return fell > 0;
+        Supports();
     }
 
     bool TryMove(int x, int y, int z, int dx, int dy, int dz)
@@ -191,27 +181,18 @@ public partial class World
         if (!open && !sink) return false;
         (cells[a], cells[b]) = (cells[b], cells[a]);
         (life[a], life[b]) = (life[b], life[a]);
+        (vx[a], vx[b]) = (vx[b], vx[a]);
         (heat[a], heat[b]) = (heat[b], heat[a]);
         stamp[a] = stamp[b] = tick;
         Touch(x, y, z); Touch(X, Y, Z);
         return true;
     }
 
-    bool Slide(int x, int y, int z)
-    {
-        int s = rng.Next(4);
-        for (int n = 0; n < 4; n++)
-        {
-            int k = (s + n) % 4, dx = k == 0 ? 1 : k == 1 ? -1 : 0, dz = k == 2 ? 1 : k == 3 ? -1 : 0;
-            if (!Blocks(x + dx, y, z + dz) && TryMove(x, y, z, dx, -1, dz)) return true;
-        }
-        return false;
-    }
-
+    // liquid in a world with depth (the harness's small cubes); the game's one-slice worlds use Pour
     void Flow(int x, int y, int z, Mat m)
     {
-        if (Fall(x, y, z)) return;
-        if (Slide(x, y, z)) return;
+        if (Fall(x, y, z, m)) return;
+        if (Slide(x, y, z, m)) return;
         if (m == Mat.Lava && rng.Next(4) != 0) { Wake(x, y, z); return; }
         // how far it runs in one step: thin liquids level quickly, thick ones creep
         int reach = !flat || m == Mat.Lava ? 1 : m == Mat.Oil || m == Mat.Sludge || m == Mat.Blood ? 3 : 7;
@@ -293,7 +274,7 @@ public partial class World
                 if (o == Mat.Metal) { if (rng.Next(14) == 0) Set(X, Y, Z, Mat.Rust); else Wake(x, y, z); continue; }      // plating rusts before it dissolves
                 if (rng.Next(14) == 0)
                 {
-                    Set(X, Y, Z, Mat.Air); Destroyed++;
+                    Set(X, Y, Z, Mat.Air); Destroyed++; NoteRemoved(X, Y);
                     if (rng.Next(3) == 0) Set(x, y, z, Mat.Smoke);
                     return true;
                 }
@@ -551,6 +532,7 @@ public partial class World
     public int Carve(Vector3 p, float radius, int power, float fireChance = 0)
     {
         int ore = 0, r = Mathf.CeilToInt(radius / S), x0 = C(p.x), y0 = C(p.y), z0 = C(p.z);
+        if (r >= 3) { lastBlast = new Vector2(p.x, p.y) / S; lastBlastRadius = r; }          // pieces this cuts loose are shoved away from here
         for (int x = x0 - r; x <= x0 + r; x++) for (int y = y0 - r; y <= y0 + r; y++) for (int z = Mathf.Max(0, z0 - r); z <= Mathf.Min(D - 1, z0 + r); z++)
         {
             if (!In(x, y, z) || (Center(x, y, z) - p).sqrMagnitude > radius * radius) continue;
@@ -559,7 +541,7 @@ public partial class World
             {
                 if (info.durability > power) continue;
                 if (m == Mat.Ore) ore++;
-                Destroyed++;
+                Destroyed++; NoteRemoved(x, y);
                 if (m == Mat.Tank) { Set(x, y, z, Mat.Fire); TankLit?.Invoke(Center(x, y, z)); }
                 else if (m == Mat.O2Tank || m == Mat.CryoTank) Rupture(x, y, z);
                 else if (m == Mat.Thermite && fireChance > 0) HotSlag(x, y, z);
@@ -613,11 +595,14 @@ public partial class World
             }
             if (!landed) { Flyers[i] = f; continue; }
             // lands in the free cell it reached, or the nearest free one above it; a flyer with nowhere to go is lost
-            for (int up = 0, x = C(f.pos.x), y = C(f.pos.y); up < 4; up++)
-            {
-                var k = Info[(int)Get(x, y + up, 0)].kind;
-                if (In(x, y + up, 0) && (k == Kind.Empty || k == Kind.Gas)) { Set(x, y + up, 0, f.m); break; }
-            }
+            int fx = C(f.pos.x), fy = C(f.pos.y); bool put = false;
+            for (int up = 0; up < 16 && !put; up++)
+                foreach (int dx in new[] { 0, 1, -1, 2, -2 })
+                {
+                    if (!In(fx + dx, fy + up, 0)) continue;
+                    var k = Info[(int)Get(fx + dx, fy + up, 0)].kind;
+                    if (k == Kind.Empty || k == Kind.Gas) { Set(fx + dx, fy + up, 0, f.m); put = true; break; }
+                }
             Flyers[i] = Flyers[Flyers.Count - 1]; Flyers.RemoveAt(Flyers.Count - 1);
         }
     }

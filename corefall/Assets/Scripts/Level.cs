@@ -107,6 +107,7 @@ public partial class Game
         var w = world = new World(Cell(wide_), Cell(tall), 1, rng.Next());
         w.TankLit = p => litTanks.Add(p);
         w.Blast = (p, r) => blasts.Add((p, r));
+        w.Thud = (k, v) => PlayAt(v > 8 ? Sound.Boom : Sound.Hit, new Vector3(k.Centre.x, k.Centre.y, Plane));
         inDeck = false;
         float top = depth == 0 ? 74 : tall - 1;                 // the first layer opens onto space
         surface = depth == 0 ? Cell(top) - 6 : 0;

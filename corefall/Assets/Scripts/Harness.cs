@@ -41,7 +41,7 @@ public class Harness : MonoBehaviour
 #endif
     }
 
-    public static bool Wanted => Arg("--screenshot") != null || Arg("--self-test") != null || Arg("--lineup") != null || Arg("--tour") != null || Arg("--showroom") != null;
+    public static bool Wanted => Arg("--screenshot") != null || Arg("--self-test") != null || Arg("--lineup") != null || Arg("--tour") != null || Arg("--showroom") != null || Arg("--physics") != null;
 
     // --showroom <file>: every prop and decor picture side by side in one lit room, to judge them together
     IEnumerator Showroom(string file)
@@ -168,6 +168,7 @@ public class Harness : MonoBehaviour
         else if (Arg("--lineup") != null) yield return Lineup(Arg("--lineup"));
         else if (Arg("--tour") != null) yield return Tour(Arg("--tour"));
         else if (Arg("--showroom") != null) yield return Showroom(Arg("--showroom"));
+        else if (Arg("--physics") != null) Lab.Sheet(Arg("--physics"));
         else
         {
             for (int i = 0; i < 120; i++) { if (i == 5 || i == 60) StepAside(); yield return null; }
@@ -305,7 +306,7 @@ public class Harness : MonoBehaviour
         var tank = new World(40, 60, 1, 1);                    // a slab of water dropped into a basin
         tank.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); tank.Fill(0, 0, 0, 0, 59, 0, Mat.Hull); tank.Fill(39, 0, 0, 39, 59, 0, Mat.Hull);
         tank.Fill(18, 30, 0, 21, 49, 0, Mat.Water); tank.WakeAll();
-        for (int i = 0; i < 3; i++) tank.Step();
+        for (int i = 0; i < 3; i++) { tank.Step(); tank.Fly(1 / 30f); }
         int whole = 0;                                          // the longest unbroken run in each column it fell in
         for (int x = 18; x < 22; x++)
             for (int h = 1, run = 0, best = 0; h < 60; h++)
@@ -313,7 +314,18 @@ public class Harness : MonoBehaviour
                 run = tank.Get(x, h, 0) == Mat.Water ? run + 1 : 0;
                 if (run > best) { best = run; whole++; }
             }
-        for (int i = 0; i < 300; i++) tank.Step();
+        int firstLoss = -1;
+        World.NoDrops = true;
+        var plain = new World(40, 60, 1, 1); plain.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); plain.Fill(0, 0, 0, 0, 59, 0, Mat.Hull); plain.Fill(39, 0, 0, 39, 59, 0, Mat.Hull);
+        plain.Fill(18, 30, 0, 21, 49, 0, Mat.Water); plain.WakeAll();
+        for (int i = 0; i < 300; i++) { plain.Step(); plain.Fly(1 / 30f); }
+        int plainWater = 0; for (int gx = 1; gx < 39; gx++) for (int gy = 1; gy < 60; gy++) if (plain.Get(gx, gy, 0) == Mat.Water) plainWater++;
+        World.NoDrops = false;
+        for (int i = 0; i < 300; i++)
+        {
+            tank.Step(); tank.Fly(1 / 30f);
+            if (firstLoss < 0) { int sum = tank.Flyers.Count; for (int gx = 1; gx < 39; gx++) for (int gy = 1; gy < 60; gy++) if (tank.Get(gx, gy, 0) == Mat.Water) sum++; if (sum != 80) firstLoss = i; }
+        }
         int drops = 0, low = 99, high = 0;
         for (int x = 1; x < 39; x++)
         {
@@ -321,7 +333,37 @@ public class Harness : MonoBehaviour
             for (int h = 1; h < 60; h++) if (tank.Get(x, h, 0) == Mat.Water) { drops++; tall = h; }
             low = Mathf.Min(low, tall); high = Mathf.Max(high, tall);
         }
-        Add("liquids", whole == 80 && drops == 80 && high - low <= 1, "the falling water stayed in one body (" + whole + " of 80 cells), none was lost (" + drops + ") and it settled level (depth " + low + " to " + high + ")");
+        Add("liquids", whole < 70 && drops == 80 && high - low <= 1, "the falling slab frayed into spray instead of dropping as one block (longest unbroken run " + whole + " of 80), none was lost (" + drops + ") and it settled level (depth " + low + " to " + high + "; " + tank.Flyers.Count + " still in the air, first loss at step " + firstLoss + "; without flung drops " + plainWater + ")");
+
+        // thick liquids hold their shape and creep; coarse powder holds a steeper heap than fine
+        int Spread(Mat m)
+        {
+            var b = Lab.Basin(64, 24); b.Fill(29, 4, 0, 34, 9, 0, m); b.WakeAll();
+            for (int i = 0; i < 60; i++) b.Step();
+            int lo = 99, hi = 0; for (int sx = 2; sx < 62; sx++) for (int sy = 4; sy < 24; sy++) if (b.Get(sx, sy, 0) == m) { lo = Mathf.Min(lo, sx); hi = Mathf.Max(hi, sx); }
+            return hi - lo + 1;
+        }
+        float Slope(Mat m)
+        {
+            var r = Lab.Heap("heap", m, null); r.Advance(420);
+            int top = 0, left = 99, right = 0;
+            for (int hx = 2; hx < 62; hx++) for (int hy = 4; hy < r.w.H; hy++) if (r.w.Get(hx, hy, 0) == m) { top = Mathf.Max(top, hy - 3); if (hy == 4) { left = Mathf.Min(left, hx); right = Mathf.Max(right, hx); } }
+            return top / ((right - left + 1) / 2f);
+        }
+        int wide = Spread(Mat.Water), thick = Spread(Mat.Sludge), slag = Spread(Mat.Lava);
+        float sandSlope = Slope(Mat.Sand), rubbleSlope = Slope(Mat.Rubble);
+        Add("viscosity", wide > thick * 1.4f && thick >= slag && rubbleSlope > sandSlope * 1.3f,
+            "after 60 steps a 6x6 block spread to " + wide + " cells as water, " + thick + " as sludge and " + slag + " as slag; a heap of rubble is " + rubbleSlope.ToString("0.00") + " high per half-width, sand " + sandSlope.ToString("0.00"));
+
+        // a piece of rock cut loose falls as one body: a short fall settles back into cells, a long one crumbles
+        var settled = Lab.Slabfall("short", 14, null); bool sawChunk = false;
+        for (int t = 0; t < 400; t++) { settled.Advance(t + 1); sawChunk |= settled.w.Chunks.Count > 0; }
+        int metalBack = 0, scrapBack = 0; for (int cx = 0; cx < 64; cx++) for (int cy = 0; cy < settled.w.H; cy++) { var sm = settled.w.Get(cx, cy, 0); if (sm == Mat.Metal) metalBack++; if (sm == Mat.Scrap) scrapBack++; }
+        var crumbled = Lab.Slabfall("long", 56, null);
+        for (int t = 0; t < 600; t++) crumbled.Advance(t + 1);
+        int grit = 0, plates = 0; for (int cx = 0; cx < 64; cx++) for (int cy = 0; cy < crumbled.w.H; cy++) { var cm = crumbled.w.Get(cx, cy, 0); if (cm == Mat.Rubble) grit++; if (cm == Mat.Metal) plates++; }
+        Add("chunks", sawChunk && settled.w.Chunks.Count == 0 && metalBack >= 56 && crumbled.w.Chunks.Count == 0 && grit > 50 && plates < 20,
+            "a slab with its pillar blasted away fell as a body (" + sawChunk + "), a short fall set it back as " + metalBack + " of 64 plate cells (" + scrapBack + " scrap, " + settled.w.Chunks.Count + " still moving" + (settled.w.Chunks.Count > 0 ? ": speed " + settled.w.Chunks[0].vel + " spin " + settled.w.Chunks[0].omega + " calm " + settled.w.Chunks[0].calm + " at " + settled.w.Chunks[0].pos : "") + ") and a long one broke it into " + grit + " cells of rubble (" + plates + " plates left whole)");
 
         var pit = new World(40, 40, 1, 3);                     // a blast in a sand pit: the sand is thrown out and comes back down as cells
         pit.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); pit.Fill(0, 0, 0, 0, 39, 0, Mat.Hull); pit.Fill(39, 0, 0, 39, 39, 0, Mat.Hull); pit.Fill(10, 1, 0, 29, 6, 0, Mat.Sand);

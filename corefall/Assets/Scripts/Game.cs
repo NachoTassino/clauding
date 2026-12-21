@@ -163,6 +163,8 @@ public partial class Game : MonoBehaviour
         if (simClock > .066f) simClock = 0;
         world.Fly(dt);
         foreach (var f in world.Flyers) vfx.Cell(f.pos, World.Info[(int)f.m].color);
+        world.Roll(Mathf.Min(dt, 1f / 30));
+        UpdateChunks();
 
         UpdatePlayer(dt);
         if (state == State.Dead) return;
@@ -171,6 +173,26 @@ public partial class Game : MonoBehaviour
         UpdatePickups(dt);
         UpdateEffects(dt);
         PlaceCamera(dt);
+    }
+
+    // pieces of terrain cut loose are drawn as the cells they cover and crush whatever they fall on
+    readonly List<(int x, int y, Mat m)> chunkCells = new List<(int, int, Mat)>();
+    void UpdateChunks()
+    {
+        foreach (var k in world.Chunks)
+        {
+            world.Raster(k, k.angle, chunkCells);
+            foreach (var (x, y, m) in chunkCells)
+            {
+                float shade = .8f + ((x * 73 + y * 151) & 15) / 15f * .3f;
+                vfx.Cell(World.Center(x, y, 0), World.Info[(int)m].color * shade);
+            }
+            if (k.Speed < 3) continue;
+            var c = k.Centre; float reach = k.Radius;
+            if (!k.struck.Contains(player) && Vector2.Distance(c, player.Mid) < reach + player.half) { k.struck.Add(player); Hurt(player, Mathf.Clamp(k.Speed * 3, 8, 45), "crushed"); }
+            foreach (var e in enemies)
+                if (!e.dead && !k.struck.Contains(e) && Vector2.Distance(c, e.Mid) < reach + e.half) { k.struck.Add(e); Hurt(e, Mathf.Clamp(k.Speed * 6, 15, 90), "crushed"); }
+        }
     }
 
     // ---------- player ----------
