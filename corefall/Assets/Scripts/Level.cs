@@ -192,10 +192,9 @@ public partial class Game
             }
             else
             {
-                // a wrecked deck plate with fuel tanks on it
+                // a wrecked deck plate (the props go on it below)
                 float y = floorY;
                 Block(c.x - 3, y, c.x + 3, y + .35f, Mat.Metal);
-                for (int j = 0; j < (mapKind == MapKind.Derelict || mapKind == MapKind.Wreck ? 3 : 1); j++) { float tx = c.x + Span(-2.6f, 1.8f); Block(tx, y + .35f, tx + .8f, y + 1.35f, new[] { Mat.Tank, Mat.O2Tank, Mat.CryoTank }[Rand(0, 3)]); }
                 if (i % 4 == 1)      // a room that still holds its air
                 {
                     if (rect) Plate(c.x - hw, c.y - hh, c.x + hw, c.y + hh, Mat.Oxygen);
@@ -204,6 +203,7 @@ public partial class Game
             }
             if (!rect && mapKind != MapKind.Hollow) for (int j = 0; j < 3; j++) Dig(c + Random.insideUnitCircle.normalized * (size + .25f), .35f, Mat.Crystal, m => m != Mat.Air);
             if (mapKind == MapKind.Asteroid) Dress(i, c, size); else Furnish(i, c, size, hw, hh, floorY);
+            PlaceProps(c, rect ? hw : size, rect ? Rand(2, 4) : Rand(1, 3));
             AddLight(P(c.x, c.y + 1.2f), Lamp(i), 12);
         }
         // the ways between rooms go in after the furniture, so a deck plate or a planter never plugs a shaft

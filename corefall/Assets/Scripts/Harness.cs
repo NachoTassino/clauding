@@ -316,6 +316,8 @@ public class Harness : MonoBehaviour
         int back = 0; for (int px = 1; px < 39; px++) for (int py = 1; py < 40; py++) if (pit.Get(px, py, 0) == Mat.Sand) back++;
         Add("thrown", thrown > 10 && pit.Flyers.Count == 0 && back >= 120 - 2, "a blast threw " + thrown + " sand cells, all came down (" + pit.Flyers.Count + " in the air) and " + back + " of 120 are back in the grid");
 
+        Add("props", Game.PropsCheck(out string propNote), propNote);
+
         var pool = new World(20, 20, 1, 1);                    // what the terrain shaders are told about a pool and a fall
         pool.Fill(0, 0, 0, 19, 1, 0, Mat.Rock); pool.Fill(0, 2, 0, 19, 4, 0, Mat.Water); pool.Set(10, 12, 0, Mat.Water);
         pool.Survey(0, 0, 20, 20);

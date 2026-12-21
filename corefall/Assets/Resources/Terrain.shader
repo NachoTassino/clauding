@@ -63,6 +63,8 @@ Shader "Corefall/Terrain" {
         else if (m == 37) c *= .55 + Noise(q / 14).b * 1.0 + (turb - .5) * .3;                                      // rust: blotchy
         else if (m == 39) { float blot = Noise(q / 26).r; c *= .5 + blot * 1.0; glow = step(.7, blot) * .12; }       // moss
         else if (m == 41) { c *= .75 + Noise(q / 30).b * .6; glow = .35 + soft * .3; }                              // amber
+        else if (m == 45) c *= .85 + grain * .25 - step(.93, grain) * .3;                                         // drum: worn paint
+        else if (m == 46) c *= .8 + Noise(q / 14).b * .35 + (grain - .5) * .1;                                    // crate: scuffed plating
         else if (m == 44) { c *= .85 + Noise(q / 90).r * .3; glow = .08 + step(.96, grain) * .5; }                  // glass
         else c *= .72 + grain * .5 + (turb - .5) * .3;
         return float4(c, glow);

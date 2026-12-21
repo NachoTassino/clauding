@@ -4,7 +4,7 @@ using UnityEngine;
 
 public enum Mat : byte { Air, Rock, Regolith, Metal, Hull, Ice, Fungus, Crystal, Ore, Tank, Sand, Water, Oil, Acid, Lava, Blood, Sludge, Fire, Smoke, Steam,
     Oxygen, Hydrogen, Methane, CO2, Plasma, Thermite, Cryo, Hydrazine, Lift, DryIce, MethaneIce, RadOre, O2Tank, CryoTank,
-    Snow, Basalt, Obsidian, Rust, Scrap, Moss, Spores, Amber, Sulfur, Ash, Glass }
+    Snow, Basalt, Obsidian, Rust, Scrap, Moss, Spores, Amber, Sulfur, Ash, Glass, Drum, Crate }
 public enum Kind { Empty, Solid, Powder, Liquid, Gas, Fire }
 
 public struct MatInfo
@@ -66,7 +66,9 @@ public partial class World
         new MatInfo(Kind.Powder, .95f,.88f,.16f, dur:1, flam:true, den:4, glow:.08f), // sulfur
         new MatInfo(Kind.Powder, .30f,.29f,.32f, dur:1, den:3),               // ash
         new MatInfo(Kind.Solid, .60f,.86f,.95f, dur:1, glow:.04f),            // glass: sand that met heat
-    };
+        new MatInfo(Kind.Solid, .30f,.40f,.50f, dur:1),                       // drum: a barrel's painted shell, any shot opens it
+        new MatInfo(Kind.Solid, .50f,.47f,.26f, dur:2),                       // crate: olive cargo plating
+    };                                                                        // _MatCol holds 48: room for one more
 
     public readonly int W, H, D;
     readonly Mat[] cells;
