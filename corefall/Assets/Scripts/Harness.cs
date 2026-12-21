@@ -41,7 +41,57 @@ public class Harness : MonoBehaviour
 #endif
     }
 
-    public static bool Wanted => Arg("--screenshot") != null || Arg("--self-test") != null;
+    public static bool Wanted => Arg("--screenshot") != null || Arg("--self-test") != null || Arg("--lineup") != null;
+
+    // --lineup <folder>: every model on a bare stage, one close photo each (side and three-quarter) plus all of them at play scale
+    IEnumerator Lineup(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        for (int i = 0; i < 20; i++) yield return null;
+        const float floor = 500;
+        Rig.Solid = p => p.y < floor;                       // a flat floor for the feet, far above the level
+        var models = game.Lineup();
+        float x = 0;
+        var at = new List<(string name, GameObject go, Bounds b)>();
+        foreach (var (name, go) in models)
+        {
+            go.transform.position = new Vector3(x, floor, 0);
+            go.transform.rotation = Quaternion.Euler(0, 90, 0);
+            var b = new Bounds(go.transform.position, Vector3.one * .3f);
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) b.Encapsulate(r.bounds);
+            at.Add((name, go, b));
+            x += b.size.x + 1.2f;
+        }
+        var cam = new GameObject("lineup cam").AddComponent<Camera>();
+        cam.orthographic = true; cam.depth = 50; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(.05f, .05f, .07f);
+        cam.nearClipPlane = .1f; cam.farClipPlane = 80; cam.allowHDR = true;
+        IEnumerator Shoot(string file)
+        {
+            for (int i = 0; i < 30; i++) yield return null;
+            yield return new WaitForEndOfFrame();
+            string path = Path.Combine(folder, file);
+            if (File.Exists(path)) File.Delete(path);
+            ScreenCapture.CaptureScreenshot(path);
+            for (int i = 0; i < 300 && !File.Exists(path); i++) yield return null;
+        }
+        for (int i = 0; i < at.Count; i++)
+        {
+            var (name, go, b) = at[i];
+            cam.orthographicSize = Mathf.Max(b.extents.y, b.extents.x * .6f) * 1.25f + .1f;
+            cam.transform.position = new Vector3(b.center.x, b.center.y, -20);
+            go.transform.rotation = Quaternion.Euler(0, 90, 0);
+            yield return Shoot(i.ToString("00") + "-" + name.Replace(' ', '-').ToLower() + "-side.png");
+            go.transform.rotation = Quaternion.Euler(0, 140, 0);
+            yield return Shoot(i.ToString("00") + "-" + name.Replace(' ', '-').ToLower() + "-34.png");
+            go.transform.rotation = Quaternion.Euler(0, 90, 0);
+        }
+        cam.orthographicSize = 9;                           // the play camera's size
+        cam.transform.position = new Vector3(x * .25f, floor + 3, -20);
+        yield return Shoot("all-play-scale.png");
+        cam.orthographicSize = 3.2f;
+        cam.transform.position = new Vector3(at[8].b.center.x * .5f, floor + 1.6f, -20);
+        yield return Shoot("all-close.png");
+    }
 
     Game game;
 
@@ -52,6 +102,7 @@ public class Harness : MonoBehaviour
         StepAside();
         string shot = Arg("--screenshot"), test = Arg("--self-test");
         if (test != null) yield return SelfTest(test);
+        else if (Arg("--lineup") != null) yield return Lineup(Arg("--lineup"));
         else
         {
             for (int i = 0; i < 120; i++) { if (i == 5 || i == 60) StepAside(); yield return null; }

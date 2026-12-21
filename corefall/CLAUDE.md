@@ -24,7 +24,7 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 | `Icons.cs` | Spell, perk and status icons drawn from distance functions; add a drawing here for every new spell tag |
 | `Sound.cs` | Synthesised effects and music; `Sound.Cast(spell)` picks a cast sound by `Fx` |
 | `Look.cs` | Camera post effect (bloom, tone) |
-| `Harness.cs` | `--screenshot` and `--self-test`; `SelfTest` has one `Add(...)` per check (add a check for each new rule); the `maps` step builds every kind 4 times, checks a walkable path to the exit and that seeds differ, and writes `Logs/map-K-name.png`, `maps-overview.png` and `maps-variety.png` (one column per kind, four seeds) |
+| `Harness.cs` | `--screenshot`, `--lineup <folder>` (every model in `Game.Lineup()` photographed close, side and three-quarter, plus all at play scale) and `--self-test`; `SelfTest` has one `Add(...)` per check (add a check for each new rule); the `maps` step builds every kind 4 times, checks a walkable path to the exit and that seeds differ, and writes `Logs/map-K-name.png`, `maps-overview.png` and `maps-variety.png` (one column per kind, four seeds) |
 | `Temp.cs` | Empty on purpose |
 
 Editor: `Assets/Editor/CraftBuild.cs` (`CraftBuild.Build`, makes `Assets/Scenes/Main.unity` and builds).

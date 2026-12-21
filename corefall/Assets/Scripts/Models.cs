@@ -319,6 +319,17 @@ public partial class Game
     }
 
     // ---------- creatures ----------
+    // every model this file builds, by name, for the harness's --lineup photos
+    public List<(string name, GameObject go)> Lineup()
+    {
+        var all = new List<(string, GameObject)> { ("astronaut", BuildAstronaut()) };
+        foreach (var t in new[] { EnemyType.Mite, EnemyType.Drifter, EnemyType.Scav, EnemyType.Popper, EnemyType.Welder, EnemyType.Spitter, EnemyType.Golem, EnemyType.Warden })
+            all.Add((t.name, BuildEnemy(t)));
+        foreach (var p in new[] { Pick.Heart, Pick.Restore, Pick.Gold, Pick.Portal, Pick.CoreHeart })
+            all.Add((p.ToString(), BuildPickup(p)));
+        return all;
+    }
+
     GameObject BuildEnemy(EnemyType t)
     {
         GameObject go = t == EnemyType.Mite ? BuildMite(t) : t == EnemyType.Drifter ? BuildDrifter(t) : t == EnemyType.Popper ? BuildPopper(t)
