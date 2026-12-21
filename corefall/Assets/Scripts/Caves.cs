@@ -109,6 +109,25 @@ public partial class Game
         }
     }
 
+    // Brittle asteroid, what stands in an open cave: metal ledges reach out of the walls (rigid, so the way down can be planned from afar),
+    // and in every third cave a metal slab rests on one glass post over a glass capsule of gas. Shoot the post and the slab falls and
+    // cracks the capsule: the chain of breaks the map is about. Everything here except the metal gives way at a touch.
+    void Ledges(int i, Vector2 c, float size, float floorY)
+    {
+        for (int k = 0; k < 2; k++)
+        {
+            float side = k == 0 ? -1 : 1, y = floorY + size * (.6f + .5f * k) + Span(-.3f, .3f), len = size * Span(.8f, 1.2f), wall = c.x + side * size * .85f;
+            Block(Mathf.Min(wall, wall - side * len), y, Mathf.Max(wall, wall - side * len), y + .3f, Mat.Metal);
+        }
+        if (i % 3 != 0) return;
+        float x = c.x + Span(-size * .4f, size * .4f), fy = Floor(x, c.y), top = fy + 3f;
+        Block(x - .2f, fy, x + .2f, top, Mat.Glass);
+        Block(x - 2f, top, x + 2f, top + .3f, Mat.Metal);
+        float cx = x + Span(-1.2f, 1.2f), cy = fy + .8f;
+        Dig(new Vector2(cx, cy), .8f, Mat.Glass, m => m == Mat.Air);
+        Dig(new Vector2(cx, cy), .5f, rng.Next(2) == 0 ? theme.gas : theme.gas2, m => m == Mat.Glass);
+    }
+
     // the way in somebody dug before you: a worm from the mouth down to the first room, shored with a metal frame, with a lamp,
     // a couple of props and scrap left about
     void DugEntrance(float mouthX, Vector2 firstRoom)

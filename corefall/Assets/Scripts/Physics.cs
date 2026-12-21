@@ -355,6 +355,7 @@ public partial class World
     }
 
     readonly List<(Vector2 r, Vector2 n)> contacts = new List<(Vector2, Vector2)>();
+    readonly List<Vector2> smash = new List<Vector2>();         // brittle cells a fast piece is driving through this step
     readonly List<(int x, int y, Mat m)> scratch = new List<(int, int, Mat)>();
     const float Gravity = FlyGravity / S;       // cells per second squared
 
@@ -372,17 +373,25 @@ public partial class World
                 if (Info[(int)Get(Mathf.FloorToInt(k.pos.x), Mathf.FloorToInt(k.pos.y), 0)].kind == Kind.Liquid) { k.vel *= 1 - 2.5f * h; k.omega *= 1 - 3 * h; }
                 k.pos += k.vel * h; k.angle += k.omega * h;
                 float cs = Mathf.Cos(k.angle), sn = Mathf.Sin(k.angle);
-                contacts.Clear();
+                contacts.Clear(); smash.Clear();
+                bool fast = k.vel.magnitude * S > 5;
                 foreach (var e in k.edge)
                 {
                     var r = new Vector2(cs * e.x - sn * e.y, sn * e.x + cs * e.y); var q = k.pos + r;
                     int cx = Mathf.FloorToInt(q.x), cy = Mathf.FloorToInt(q.y);
                     if (!Blocks(cx, cy, 0)) continue;
+                    if (fast && Info[(int)Get(cx, cy, 0)].hp < 1) { smash.Add(new Vector2(cx, cy)); continue; }      // brittle: it gives way instead of stopping the piece
                     var n = Vector2.zero;
                     for (int d = 0; d < 8; d++) if (!Blocks(cx + D8[d, 0], cy + D8[d, 1], 0)) n += new Vector2(D8[d, 0], D8[d, 1]);
                     if (n.sqrMagnitude < .01f) n = k.vel.sqrMagnitude > 1 ? -k.vel : -Down(k.pos);
                     contacts.Add((r, n.normalized));
                     if (contacts.Count >= 64) break;
+                }
+                if (smash.Count > 0)
+                {
+                    float spd = k.vel.magnitude * S;
+                    foreach (var sm in smash) Carve(Center((int)sm.x, (int)sm.y, 0), .3f + spd * .02f, 1, 0, true);
+                    k.vel *= .85f; k.omega *= .9f;
                 }
                 if (contacts.Count == 0) continue;
                 touching = true;

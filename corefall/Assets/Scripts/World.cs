@@ -9,9 +9,9 @@ public enum Kind { Empty, Solid, Powder, Liquid, Gas, Fire }
 
 public struct MatInfo
 {
-    public Kind kind; public Color color; public int durability; public bool flammable; public float density, glow;
-    public MatInfo(Kind k, float r, float g, float b, float a = 1, int dur = 0, bool flam = false, float den = 0, float glow = 0)
-    { kind = k; color = new Color(r, g, b, a); durability = dur; flammable = flam; density = den; this.glow = glow; }
+    public Kind kind; public Color color; public int durability; public bool flammable; public float density, glow, hp;      // hp: how much of a blast's energy the cell uses up (1 normal; less is brittle)
+    public MatInfo(Kind k, float r, float g, float b, float a = 1, int dur = 0, bool flam = false, float den = 0, float glow = 0, float hp = 1)
+    { kind = k; color = new Color(r, g, b, a); durability = dur; flammable = flam; density = den; this.glow = glow; this.hp = hp; }
 }
 
 // Cell world, one cell thick in play (D == 1): terrain, falling powder, flowing liquids, gases, fire and their reactions.
@@ -26,7 +26,7 @@ public partial class World
         new MatInfo(Kind.Solid, .31f,.22f,.27f, dur:1),          // regolith
         new MatInfo(Kind.Solid, .66f,.66f,.70f, dur:3),          // metal
         new MatInfo(Kind.Solid, .15f,.15f,.19f, dur:99),         // hull
-        new MatInfo(Kind.Solid, .72f,.80f,.93f, dur:1),          // ice
+        new MatInfo(Kind.Solid, .72f,.80f,.93f, dur:1, hp:.5f),          // ice
         new MatInfo(Kind.Solid, .70f,.03f,.44f, dur:1, flam:true, glow:.12f),
         new MatInfo(Kind.Solid, .75f,.99f,.02f, dur:2, glow:1.6f),   // crystal
         new MatInfo(Kind.Solid, 1f,.72f,.10f, dur:2, glow:.5f),  // ore
@@ -58,14 +58,14 @@ public partial class World
         new MatInfo(Kind.Powder, .90f,.94f,1f, dur:1, den:3),                 // snow: melts to water near heat
         new MatInfo(Kind.Solid, .19f,.15f,.18f, dur:3),                       // basalt: what slag sets into
         new MatInfo(Kind.Solid, .09f,.05f,.15f, dur:3, glow:.18f),            // obsidian: slag quenched by water
-        new MatInfo(Kind.Solid, .55f,.27f,.13f, dur:1),                       // rust: metal after acid
+        new MatInfo(Kind.Solid, .55f,.27f,.13f, dur:1, hp:.5f),                       // rust: metal after acid
         new MatInfo(Kind.Powder, .50f,.44f,.40f, dur:1, den:6),               // scrap metal, conducts
         new MatInfo(Kind.Solid, .30f,.58f,.12f, dur:1, flam:true, glow:.10f), // moss
         new MatInfo(Kind.Gas, .85f,1f,.45f, .20f, flam:true, den:.6f, glow:.7f), // spores
         new MatInfo(Kind.Solid, 1f,.60f,.06f, dur:2, glow:.5f),               // amber
         new MatInfo(Kind.Powder, .95f,.88f,.16f, dur:1, flam:true, den:4, glow:.08f), // sulfur
         new MatInfo(Kind.Powder, .30f,.29f,.32f, dur:1, den:3),               // ash
-        new MatInfo(Kind.Solid, .60f,.86f,.95f, dur:1, glow:.04f),            // glass: sand that met heat
+        new MatInfo(Kind.Solid, .60f,.86f,.95f, dur:1, glow:.04f, hp:.5f),            // glass: sand that met heat
         new MatInfo(Kind.Solid, .45f,.60f,.72f, dur:1),                      // drum: a barrel's painted shell, any shot opens it
         new MatInfo(Kind.Solid, .50f,.47f,.26f, dur:2),                       // crate: olive cargo plating
         new MatInfo(Kind.Powder, .27f,.25f,.31f, dur:1, den:6),               // rubble: what a broken piece of rock falls to
@@ -585,29 +585,65 @@ public partial class World
         return n;
     }
 
-    // Removes every breakable voxel in a ball; returns the number of ore voxels freed.
-    public int Carve(Vector3 p, float radius, int power, float fireChance = 0)
+    // Breaks what a blast reaches; returns the number of ore voxels freed. As in Noita a blast is a fan of rays: each carries energy and pays
+    // a cell's toughness (MatInfo.hp) to pass, so brittle matter (ice, glass, rust) breaks farther out, a hard layer shadows what is behind
+    // it, and the edge is ragged: not a ball. A cell the tool is too weak for stops the ray. brittleOnly: a crush, which breaks only brittle matter.
+    public int Carve(Vector3 p, float radius, int power, float fireChance = 0, bool brittleOnly = false)
     {
         int ore = 0, r = Mathf.CeilToInt(radius / S), x0 = C(p.x), y0 = C(p.y), z0 = C(p.z);
         if (r >= 3) { lastBlast = new Vector2(p.x, p.y) / S; lastBlastRadius = r; }          // pieces this cuts loose are shoved away from here
+        if (flat) { Rays(p, radius, power, brittleOnly); foreach (int i in broken) ore += Shatter(i % W, i / W, 0, fireChance); }
         for (int x = x0 - r; x <= x0 + r; x++) for (int y = y0 - r; y <= y0 + r; y++) for (int z = Mathf.Max(0, z0 - r); z <= Mathf.Min(D - 1, z0 + r); z++)
         {
             if (!In(x, y, z) || (Center(x, y, z) - p).sqrMagnitude > radius * radius) continue;
             var m = Get(x, y, z); var info = Info[(int)m];
             if (info.kind == Kind.Solid || info.kind == Kind.Powder)
             {
-                if (info.durability > power) continue;
-                if (m == Mat.Ore) ore++;
-                Destroyed++; NoteRemoved(x, y);
-                if (m == Mat.Tank) { Set(x, y, z, Mat.Fire); TankLit?.Invoke(Center(x, y, z)); }
-                else if (m == Mat.O2Tank || m == Mat.CryoTank) Rupture(x, y, z);
-                else if (m == Mat.Thermite && fireChance > 0) HotSlag(x, y, z);
-                else Set(x, y, z, rng.NextDouble() < fireChance ? Mat.Fire : Mat.Air);
+                if (flat || brittleOnly || info.durability > power) continue;          // a flat world broke its solids with the rays above
+                ore += Shatter(x, y, z, fireChance);
             }
             else if (info.flammable && fireChance > 0) Ignite(x, y, z);
             else if (m == Mat.Air && rng.NextDouble() < fireChance * .4f) Set(x, y, z, Mat.Fire);
         }
         return (ore + (flat ? 39 : 7)) / (flat ? 40 : 8);      // nuggets, not cells
+    }
+
+    readonly HashSet<int> broken = new HashSet<int>();
+
+    // the cells a blast breaks: rays out to twice the radius (the reach in the softest matter), half a cell a step, each spending its energy
+    void Rays(Vector3 p, float radius, int power, bool brittleOnly)
+    {
+        broken.Clear();
+        float R = radius / S, px = p.x / S, py = p.y / S;
+        int n = Mathf.Max(8, Mathf.CeilToInt(R * 16));
+        for (int i = 0; i < n; i++)
+        {
+            float a = (i + (float)rng.NextDouble()) * 2 * Mathf.PI / n, dx = Mathf.Cos(a) * .5f, dy = Mathf.Sin(a) * .5f, e = R * (.9f + .2f * (float)rng.NextDouble()), x = px, y = py;
+            for (int s = 0; e > 0 && s < 4000; s++)
+            {
+                x += dx; y += dy;
+                int X = Mathf.FloorToInt(x), Y = Mathf.FloorToInt(y);
+                if (!In(X, Y, 0)) break;
+                var info = Info[(int)Get(X, Y, 0)];
+                bool hard = info.kind == Kind.Solid || info.kind == Kind.Powder;
+                if (hard && (info.durability > power || brittleOnly && info.hp >= 1)) break;
+                e -= .5f * (hard ? info.hp : 1);
+                if (e >= 0 && hard) broken.Add(Y * W + X);
+            }
+        }
+    }
+
+    // one solid or powder cell broken: what it leaves depends on what it was
+    int Shatter(int x, int y, int z, float fireChance)
+    {
+        var m = Get(x, y, z); var kind = Info[(int)m].kind;
+        if (kind != Kind.Solid && kind != Kind.Powder) return 0;          // an earlier break in this blast (a tank letting go) already changed it
+        Destroyed++; NoteRemoved(x, y);
+        if (m == Mat.Tank) { Set(x, y, z, Mat.Fire); TankLit?.Invoke(Center(x, y, z)); }
+        else if (m == Mat.O2Tank || m == Mat.CryoTank) Rupture(x, y, z);
+        else if (m == Mat.Thermite && fireChance > 0) HotSlag(x, y, z);
+        else Set(x, y, z, rng.NextDouble() < fireChance ? Mat.Fire : Mat.Air);
+        return m == Mat.Ore ? 1 : 0;
     }
 
     // ---------- thrown matter ----------

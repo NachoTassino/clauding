@@ -139,7 +139,6 @@ public partial class Game
         var spawn = new Vector2(core.x, top);
 
         LayRock(rock, second, low);
-        if (mapKind == MapKind.Hollow) Cavity();
         LayHardRock();
         LayStrata();
 
@@ -181,7 +180,6 @@ public partial class Game
                 size = Mathf.Min(hw, 5f); floorY = c.y - hh;
                 Shape(i, c, hw, hh, floorY);
             }
-            else if (mapKind == MapKind.Hollow) { Dig(c, 4, Mat.Air); Island(c); size = 4f; floorY = c.y - .2f; }      // cells outside the cavity still get a pocket
             else if (rules.tunnel > 0) { size = 3.2f; Chamber(c, size); floorY = Floor(c.x, c.y); }               // low, wide, uneven
             else
             {
@@ -196,9 +194,9 @@ public partial class Game
             {
                 if (hall) Dig(new Vector2(c.x + Span(-hw * .5f, hw * .5f), c.y - hh), Span(1.5f, 2.4f), i % 4 == 0 ? liquid : liquid2, m => m != Mat.Air);
                 else if (rules.pools != null) Dig(new Vector2(c.x + Span(-size, size) * .6f, floorY + .1f), Span(.9f, 1.5f), rules.pools[(i / 2) % rules.pools.Length], m => m != Mat.Air);      // a pool sunk in the floor
-                else if (mapKind != MapKind.Hollow) Dig(c + Vector2.down * size, size * .7f, i % 4 == 0 ? liquid : liquid2, m => m != Mat.Air);
+                else Dig(c + Vector2.down * size, size * .7f, i % 4 == 0 ? liquid : liquid2, m => m != Mat.Air);
             }
-            else if (rules.tunnel <= 0)
+            else if (rules.deck)
             {
                 Block(c.x - 3, floorY, c.x + 3, floorY + .35f, Mat.Metal);          // a wrecked deck plate (the props go on it below)
                 if (i % 4 == 1)      // a room that still holds its air
@@ -207,7 +205,7 @@ public partial class Game
                     else Dig(c + Vector2.up * .5f, size * .9f, Mat.Oxygen, m => m == Mat.Air);
                 }
             }
-            if (!hall && mapKind != MapKind.Hollow) for (int j = 0, n = rules.tunnel > 0 ? (rng.Next(3) == 0 ? 1 : 0) : 3; j < n; j++) Dig(c + Random.insideUnitCircle.normalized * (size + .25f), .35f, Mat.Crystal, m => m != Mat.Air);
+            if (!hall) for (int j = 0, n = rules.tunnel > 0 ? (rng.Next(3) == 0 ? 1 : 0) : 3; j < n; j++) Dig(c + Random.insideUnitCircle.normalized * (size + .25f), .35f, Mat.Crystal, m => m != Mat.Air);
             if (mapKind == MapKind.Asteroid) { if (rules.tunnel > 0) Scatter(c, size); else Dress(i, c, size); } else Furnish(i, c, size, hw, hh, floorY);
             furnish.Add((c, hall ? hw : size, hall ? hh : size, hall));
             if (rules.roomLamps) AddLight(P(c.x, c.y + 1.2f), Lamp(i), 12);
@@ -232,12 +230,11 @@ public partial class Game
         foreach (var (a, b) in L.links) Tunnel(L.at[a], L.at[b], !(L.hall[a] && L.hall[b]));
         var lastAt = L.at[last];
         Tunnel(lastAt, core + (lastAt - core).normalized * (coreRoom - 1), true);
-        if (mapKind != MapKind.Hollow) foreach (var (a, b) in L.shortcuts) Shortcut(L.at[a], L.at[b], !(L.hall[a] && L.hall[b]));
+        foreach (var (a, b) in L.shortcuts) Shortcut(L.at[a], L.at[b], !(L.hall[a] && L.hall[b]));
 
         // the exit chamber round the core: a small sphere of plating at its heart, the gate standing on top of it
         Dig(core, coreRoom, Mat.Air);
         Dig(core, 2.4f, Mat.Hull);
-        if (mapKind == MapKind.Hollow) Dig(core, 3.6f, liquid, m => m == Mat.Air);       // the cave drains to the core: a pool round the sphere
         exitPos = P(core.x, core.y + 2.4f + 1.3f);
         AddLight(exitPos + Vector3.up * 2, Acid, 8);
         AddLight(P(core.x, core.y - 4), Lamp(0), 7);

@@ -3,7 +3,7 @@ using UnityEngine;
 
 // The ten kinds of map. A layer still decides the palette, creatures and loot; the kind decides the bones:
 // how the rock is laid out, how the rooms are shaped and joined, and what stands in them.
-public enum MapKind { Asteroid, Derelict, Mine, Hollow, Reactor, Wreck, Comet, Biodome, Geode, Foundry }
+public enum MapKind { Asteroid, Derelict, Mine, Brittle, Reactor, Wreck, Comet, Biodome, Geode, Foundry }
 
 public partial class Game
 {
@@ -12,7 +12,7 @@ public partial class Game
     readonly List<Rect> reserved = new List<Rect>();   // halls, corridors and caves that a vault must keep out of
     Mat palRock, palSecond;
 
-    public static readonly string[] KindNames = { "Virgin asteroid", "Derelict station", "Mining outpost", "Hollow asteroid", "Reactor complex",
+    public static readonly string[] KindNames = { "Virgin asteroid", "Derelict station", "Mining outpost", "Brittle asteroid", "Reactor complex",
         "Freighter wreck", "Comet nucleus", "Biodome", "Crystal geode", "Foundry" };
 
     // Any kind can come up on any layer (never the same kind twice in a row). The kind is the place: its rock, liquids, gases,
@@ -48,9 +48,9 @@ public partial class Game
         new Theme { rock = Mat.Rock, second = Mat.Regolith, low = Mat.Rust, cave = .62f, liquid = Mat.Water, liquid2 = Mat.Sludge, gas = Mat.Methane, gas2 = Mat.CO2,          // mining outpost
             fog = new Color(.13f, .08f, .02f), accent = Orng, lightA = new Color(1f, .6f, .1f), lightB = new Color(.95f, .85f, .55f),
             fauna = new[] { EnemyType.Scav, EnemyType.Mite, EnemyType.Welder, EnemyType.Popper, EnemyType.Golem } },
-        new Theme { rock = Mat.Regolith, second = Mat.Moss, low = Mat.Fungus, cave = 2, liquid = Mat.Water, liquid2 = Mat.Sludge, gas = Mat.Methane, gas2 = Mat.CO2,           // hollow asteroid
-            fog = new Color(.08f, .11f, .03f), accent = Pink, lightA = new Color(.753f, .988f, .016f), lightB = new Color(.918f, .008f, .494f),
-            fauna = new[] { EnemyType.Drifter, EnemyType.Mite, EnemyType.Popper, EnemyType.Spitter, EnemyType.Golem } },
+        new Theme { rock = Mat.Ice, second = Mat.Glass, low = Mat.Rust, cave = .5f, liquid = Mat.Water, liquid2 = Mat.Oil, gas = Mat.Methane, gas2 = Mat.Hydrogen,           // brittle asteroid
+            fog = new Color(.03f, .1f, .13f), accent = Acid, lightA = new Color(.45f, .95f, 1f), lightB = new Color(.753f, .988f, .016f),
+            fauna = new[] { EnemyType.Drifter } },
         new Theme { rock = Mat.Metal, second = Mat.Basalt, low = Mat.Metal, cave = 2, liquid = Mat.Cryo, liquid2 = Mat.Acid, gas = Mat.Hydrogen, gas2 = Mat.Oxygen,            // reactor complex
             fog = new Color(.02f, .1f, .12f), accent = Acid, lightA = new Color(.1f, .95f, .85f), lightB = new Color(.753f, .988f, .016f),
             fauna = new[] { EnemyType.Drifter, EnemyType.Scav, EnemyType.Welder, EnemyType.Popper, EnemyType.Golem } },
@@ -266,8 +266,6 @@ public partial class Game
         Corridor(b.x - h, Mathf.Min(a.y, b.y) - h, b.x + h, Mathf.Max(a.y, b.y) + h);
     }
 
-    void Island(Vector2 c) => Dig(c + new Vector2(0, -4.4f), 4.2f, palRock, m => m == Mat.Air);
-
     // a sealed cargo crate in the fourth room, for the maps with no space for a vault
     Vector2 BuildCrate(Vector2 room)
     {
@@ -309,12 +307,7 @@ public partial class Game
                 if (i % 3 == 0) Block(c.x + Span(-3, 3), floorY, c.x + 3.9f, floorY + .9f, Mat.Thermite);
                 break;
             }
-            case MapKind.Hollow:         // an island with a few growths on it
-            {
-                Dig(new Vector2(c.x + Span(-2.5f, 2.5f), c.y - .1f), Span(.5f, 1f), palSecond, m => m == Mat.Air);
-                Dig(new Vector2(c.x + Span(-3, 3), c.y + .2f), .4f, Mat.Crystal, m => m == Mat.Air);
-                break;
-            }
+            case MapKind.Brittle: Ledges(i, c, size, floorY); break;
             case MapKind.Reactor:        // a cased core and coolant on one floor, plasma and coolant leaks on the next
             {
                 if (i % 2 == 0)
@@ -384,7 +377,7 @@ public partial class Game
             case MapKind.Asteroid: put(Mat.Snow, 16, .8f, 2f); put(Mat.Amber, 6, .3f, .7f); break;
             case MapKind.Derelict: put(Mat.Scrap, 30, .5f, 1.2f); put(Mat.Sulfur, 12, .4f, 1f); break;
             case MapKind.Mine: put(Mat.Ore, 70, .5f, 1.4f); put(Mat.Sulfur, 10, .4f, 1f); put(Mat.Thermite, 6, .5f, 1f); put(Mat.RadOre, 4, .3f, .6f); break;
-            case MapKind.Hollow: put(Mat.Amber, 22, .3f, .8f); put(Mat.Spores, 10, .6f, 1.4f); break;
+            case MapKind.Brittle: put(Mat.Glass, 30, .5f, 1.2f); put(Mat.Rust, 25, .5f, 1.2f); put(Mat.Amber, 8, .3f, .7f); break;
             case MapKind.Reactor: put(Mat.Scrap, 12, .5f, 1.2f); put(Mat.Ash, 10, .8f, 1.8f); break;
             case MapKind.Wreck: put(Mat.Scrap, 30, .5f, 1.2f); put(Mat.Sulfur, 8, .4f, 1f); break;
             case MapKind.Comet: put(Mat.DryIce, 20, .5f, 1.4f); put(Mat.MethaneIce, 20, .5f, 1.4f); put(Mat.Cryo, 14, .6f, 1.4f); put(Mat.Snow, 20, .8f, 1.8f); break;

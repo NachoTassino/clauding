@@ -236,7 +236,9 @@ public partial class Game : MonoBehaviour
         }
         if (input.crouch && !p.onGround) p.vel.y -= 20 * dt;
         p.vel.y = Mathf.Max(p.vel.y, -Player.MaxFall);
+        bool landed = !p.onGround; float fell = -p.vel.y;
         p.Move(world, dt);
+        if (landed && p.onGround && fell > 13) { world.Carve(p.pos - p.up * .2f, .45f, 1, 0, true); PlayAt(Sound.Hit, p.pos); }      // a hard landing cracks brittle ground
         if (world.radial) Ceiling(p);
         else p.pos = new Vector3(Mathf.Clamp(p.pos.x, .8f, world.W * World.S - .8f), Mathf.Min(p.pos.y, world.H * World.S), Plane);
         p.airTime = p.onGround ? 0 : p.airTime + dt;

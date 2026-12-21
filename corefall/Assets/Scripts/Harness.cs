@@ -63,7 +63,7 @@ public class Harness : MonoBehaviour
         Directory.CreateDirectory(folder);
         for (int i = 0; i < 20; i++) yield return null;
         string only = Environment.GetEnvironmentVariable("TOUR_KINDS");             // e.g. "1,9" to see just those
-        foreach (var (kind, layer) in new[] { (0, 0), (1, 1), (9, 3), (6, 0), (7, 2), (4, 2), (2, 1) })
+        foreach (var (kind, layer) in new[] { (0, 0), (3, 2), (1, 1), (9, 3), (6, 0), (7, 2), (4, 2), (2, 1) })
             if (only == null || Array.IndexOf(only.Split(','), kind.ToString()) >= 0)
                 yield return TourKind(folder, kind, layer);
     }
@@ -288,6 +288,19 @@ public class Harness : MonoBehaviour
         Run(tnk, 2);
         if (Count(tnk, Mat.O2Tank) != 0 || Count(tnk, Mat.Oxygen) < 10) bad.Add("a broken tank releases its oxygen");
 
+        // a blast pays each cell's toughness: it breaks more brittle matter than rock, and bedrock in its way shadows what lies behind
+        var hardW = Chamber(60, 60); hardW.Fill(1, 1, 0, 58, 58, 0, Mat.Rock); hardW.Carve(World.Center(30, 30, 0), .5f, 3);
+        var softW = Chamber(60, 60); softW.Fill(1, 1, 0, 58, 58, 0, Mat.Ice); softW.Carve(World.Center(30, 30, 0), .5f, 3);
+        int inRock = 58 * 58 - Count(hardW, Mat.Rock), inIce = 58 * 58 - Count(softW, Mat.Ice);
+        if (inIce < inRock * 2) bad.Add("a blast breaks brittle matter farther than rock (ice " + inIce + " cells, rock " + inRock + ")");
+        var shade = Chamber(60, 30); shade.Fill(1, 1, 0, 58, 28, 0, Mat.Rock); shade.Fill(34, 1, 0, 36, 28, 0, Mat.Bedrock); shade.Carve(World.Center(30, 15, 0), 1.2f, 3);
+        if (shade.Get(40, 15, 0) != Mat.Rock) bad.Add("bedrock shadows the rock behind it from a blast");
+        // a falling metal block smashes the glass floor it lands on instead of stopping on it
+        var drop = Chamber(40, 80); drop.Fill(1, 1, 0, 38, 3, 0, Mat.Glass); drop.Fill(15, 40, 0, 24, 48, 0, Mat.Metal); drop.Fill(19, 49, 0, 20, 78, 0, Mat.Rock);
+        drop.Carve(World.Center(20, 50, 0), .1f, 2);
+        for (int k = 0; k < 240; k++) { drop.Step(); drop.Roll(1f / 60); }
+        if (Count(drop, Mat.Glass) > 60) bad.Add("a falling block breaks the glass under it (" + Count(drop, Mat.Glass) + " of 114 cells left)");
+
         var wire = Chamber(14, 4); wire.Fill(1, 1, 0, 12, 1, 0, Mat.Water); wire.Fill(1, 2, 0, 3, 2, 0, Mat.Metal);
         var live = wire.Conduct(World.Center(6, 1, 0), 100);
         if (live.Count < 14 || !wire.Wired(live, World.Center(2, 2, 0))) bad.Add("current runs through water and metal (" + live.Count + " cells)");
@@ -476,8 +489,8 @@ public class Harness : MonoBehaviour
                 pix[(oy + gy) * stride + ox + gx] = pw.Get(gx * step, gy * step, 0) == Mat.Air ? new Color32(8, 8, 14, 255) : new Color32((byte)(cc.r * 255), (byte)(cc.g * 255), (byte)(cc.b * 255), 255);
             }
         }
-        var kindLayer = new[] { 0, 1, 1, 2, 1, 1, 0, 2, 2, 3 };           // asteroid, derelict, mine, hollow, reactor, wreck, comet, biodome, geode, foundry
-        var marker = new (Mat m, int n)[] { (Mat.Air, 0), (Mat.Glass, 20), (Mat.Ore, 200), (Mat.Air, 0), (Mat.RadOre, 20), (Mat.Metal, 3000), (Mat.Ice, 2000), (Mat.Moss, 100), (Mat.Crystal, 300), (Mat.Lava, 100) };
+        var kindLayer = new[] { 0, 1, 1, 2, 1, 1, 0, 2, 2, 3 };           // asteroid, derelict, mine, brittle, reactor, wreck, comet, biodome, geode, foundry
+        var marker = new (Mat m, int n)[] { (Mat.Air, 0), (Mat.Glass, 20), (Mat.Ore, 200), (Mat.Ice, 2000), (Mat.RadOre, 20), (Mat.Metal, 3000), (Mat.Ice, 2000), (Mat.Moss, 100), (Mat.Crystal, 300), (Mat.Lava, 100) };
         var folder = Path.GetDirectoryName(path);
         int loose = 0, cuts = 0, built = 0;                                // landmarks that had to stand loose in a hall; plugged shortcuts; builds counted
         var sheet = new Color32[Big * 5 * Big * 2]; int hard = 0;
@@ -503,7 +516,7 @@ public class Harness : MonoBehaviour
                 if (k == 0) foreach (var ct in game.LevelCreatures()) if (ct != EnemyType.Mite && ct != EnemyType.Drifter && ct != EnemyType.Spitter) maps.Add(label + " holds a creature a first level should not: " + ct.name);
                 if (game.landmark == null) maps.Add(label + " has no landmark");
                 else if (game.landmark.EndsWith("(loose)")) loose++;
-                cuts += game.shortcuts; if (k != 3) built++;
+                cuts += game.shortcuts; built++;
                 if (again == 0)
                 {
                     var tex = new Texture2D(lw.W / 2, lw.H / 2); var px = new Color32[tex.width * tex.height];
@@ -528,7 +541,7 @@ public class Harness : MonoBehaviour
                 if (!Reach(game.world, p.pos, game.ExitPos)) maps.Add("layer " + (d + 1) + " (" + Game.KindNames[(int)game.mapKind] + ") has no way to the exit");
             }
         Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of planetoid (radius " + Mathf.RoundToInt(game.SurfaceR) + " m), four seeds each, and a random kind on every layer: a walkable way from the landing to the exit at the core, hard rock in all " + hard + ", and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
-            + "; every kind holds its landmark (" + loose + " of 40 had to stand loose in a hall) and the " + built + " built outside the hollow asteroid share " + cuts + " plugged shortcuts"
+            + "; every kind holds its landmark (" + loose + " of 40 had to stand loose in a hall) and the " + built + " levels share " + cuts + " plugged shortcuts"
             + "; two maps of one kind overlap " + Mathf.RoundToInt(meanAlike * 100) + "% beyond chance on average (most " + Mathf.RoundToInt(alike[alike.Count - 1] * 100) + "%); " + game.rebuilds + " levels rebuilt for want of a way down");
 
         // modifiers: none on layer 1; each does what it says and still leaves a way to the exit

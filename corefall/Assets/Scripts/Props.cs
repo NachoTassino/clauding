@@ -24,7 +24,7 @@ public partial class Game
     };
 
     static readonly MapKind[] Built = { MapKind.Derelict, MapKind.Wreck, MapKind.Mine, MapKind.Reactor, MapKind.Foundry, MapKind.Biodome };
-    static readonly MapKind[] Dug = { MapKind.Mine, MapKind.Asteroid, MapKind.Comet, MapKind.Geode, MapKind.Hollow };
+    static readonly MapKind[] Dug = { MapKind.Mine, MapKind.Asteroid, MapKind.Comet, MapKind.Geode, MapKind.Brittle };
 
     static readonly string[] BarrelArt = {
         ".DDDDDDD.",
@@ -280,7 +280,7 @@ public partial class Game
         ('j', new Color(.20f, .19f, .23f), 0),           // pipe, underside
         ('o', new Color(.36f, .46f, .20f), .08f),        // egg flesh, seen through the shell
     };
-    static readonly MapKind[] Organic = { MapKind.Hollow, MapKind.Biodome, MapKind.Geode, MapKind.Asteroid, MapKind.Comet, MapKind.Mine };
+    static readonly MapKind[] Organic = { MapKind.Biodome, MapKind.Geode, MapKind.Asteroid, MapKind.Comet, MapKind.Mine };
 
     static string[] Flip(string[] art) { var a = (string[])art.Clone(); Array.Reverse(a); return a; }
 

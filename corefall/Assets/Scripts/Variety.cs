@@ -19,7 +19,7 @@ public partial class Game
         new Landmark { kind = MapKind.Asteroid, name = "crystal seam",   wall = Mat.Ice,      fill = Mat.Cryo,       core = Mat.Amber,   door = Mat.Regolith, w = 3.4f, h = 2.4f, stack = 1 },
         new Landmark { kind = MapKind.Derelict, name = "oxygen plant",   wall = Mat.Metal,    fill = Mat.Oxygen,     core = Mat.Scrap,   door = Mat.Rust,     w = 3.6f, h = 2.4f, stack = 1 },
         new Landmark { kind = MapKind.Mine,     name = "ore chamber",    wall = Mat.Rock,     fill = Mat.Ore,        core = Mat.RadOre,  door = Mat.Regolith, w = 3.8f, h = 2.4f, stack = 1 },
-        new Landmark { kind = MapKind.Hollow,   name = "spore garden",   wall = Mat.Moss,     fill = Mat.Spores,     core = Mat.Amber,   door = Mat.Regolith, w = 3.4f, h = 2.4f, stack = 1 },
+        new Landmark { kind = MapKind.Brittle,  name = "gas reservoir",  wall = Mat.Glass,    fill = Mat.Hydrogen,   core = Mat.Amber,   door = Mat.Ice,     w = 3.4f, h = 2.4f, stack = 1 },
         new Landmark { kind = MapKind.Reactor,  name = "reactor core",   wall = Mat.Metal,    fill = Mat.Cryo,       core = Mat.RadOre,  door = Mat.Glass,    w = 3.4f, h = 3.4f, stack = 1 },
         new Landmark { kind = MapKind.Wreck,    name = "cargo stack",    wall = Mat.Metal,    fill = Mat.Oil,        core = Mat.Thermite, door = Mat.Rust,    w = 3.0f, h = 2.0f, stack = 2 },
         new Landmark { kind = MapKind.Comet,    name = "gas pocket",     wall = Mat.Ice,      fill = Mat.MethaneIce, core = Mat.DryIce,  door = Mat.Regolith, w = 3.6f, h = 2.4f, stack = 1 },
@@ -75,7 +75,7 @@ public partial class Game
     }
 
     // ---------- phase 2: shortcuts ----------
-    Mat PlugMat => Mat.Regolith;                         // the weakest solid there is: a few shots open it
+    Mat PlugMat => rules.plug;                         // the weakest solid there is: a few shots open it
 
     // a second way between two rooms, with its middle filled in: you choose whether to dig
     void Shortcut(Vector2 a, Vector2 b, bool dug = false)

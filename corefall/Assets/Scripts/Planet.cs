@@ -105,14 +105,14 @@ public partial class Game
     // so the way down passes where a vein is broken; the player has to find those gaps.
     void LayHardRock()
     {
-        var w = world; float o = Rand(0, 1000);
+        var w = world; float o = Rand(0, 1000), reach2 = radius * radius * rules.hardReach * rules.hardReach;
         for (int Y = 0; Y < w.H; Y++)
         {
             float y = Y * World.S, dy = y - core.y;
             for (int X = 0; X < w.W; X++)
             {
                 float x = X * World.S, dx = x - core.x, d2 = dx * dx + dy * dy;
-                if (d2 > radius * radius * .81f || d2 < 100) continue;
+                if (d2 > reach2 || d2 < 100) continue;
                 var here = w.Get(X, Y, 0);
                 if (here == Mat.Air || here == Mat.Hull) continue;
                 float d = Mathf.Sqrt(d2), a = Mathf.Atan2(dy, dx), f = 1 - d / Ground(a);
@@ -120,11 +120,11 @@ public partial class Game
                 float aw = a + (Mathf.PerlinNoise(o + x * .04f, y * .04f) - .5f) * .5f, dw = d + (Mathf.PerlinNoise(y * .05f, o + x * .05f) - .5f) * 10;      // bent, so no vein is an arc
                 float v = Mathf.PerlinNoise(o + aw * dw * .035f, o + dw * .16f);                // along the arc slowly, across it fast
                 float patch = Mathf.PerlinNoise(o * .5f + x * .025f, y * .025f + 300);
-                if (Mathf.Abs(v - .5f) < .025f + .025f * f && patch > .5f - .12f * f) w.Fill(X, Y, 0, X, Y, 0, Mat.Bedrock);
+                if (Mathf.Abs(v - .5f) < (.025f + .025f * f) * rules.hardAmount && patch > .5f - .12f * f) w.Fill(X, Y, 0, X, Y, 0, Mat.Bedrock);
             }
         }
-        int boulders = Mathf.RoundToInt(Mathf.PI * radius * radius / 1000 * 3);
-        for (int i = 0; i < boulders; i++) Dig(InBand(.15f, .9f), Span(.9f, 2.4f), Mat.Bedrock, m => m != Mat.Air);
+        int boulders = Mathf.RoundToInt(Mathf.PI * radius * radius / 1000 * 3 * rules.hardAmount);
+        for (int i = 0; i < boulders; i++) Dig(InBand(rules.hardFrom, .9f), Span(.9f, 2.4f), Mat.Bedrock, m => m != Mat.Air);
     }
 
     // a random point between two depths, even over the area
@@ -241,21 +241,6 @@ public partial class Game
         return new Vector2(sx > at.x ? at.x - 4 : at.x + 4, g - .6f);
     }
 
-    // ---------- the hollow kind ----------
-    // one huge open cave round the core inside a thick shell (its rooms are islands in it)
-    void Cavity()
-    {
-        float r = radius * Span(.4f, .62f), o = Rand(0, 1000);
-        var cc = core + new Vector2(Span(-.1f, .1f), Span(-.1f, .1f)) * radius;                  // off-centre, so no two hollows are the same
-        int x0 = Cell(cc.x - r - 3), x1 = Cell(cc.x + r + 3), y0 = Cell(cc.y - r - 3), y1 = Cell(cc.y + r + 3);
-        for (int X = x0; X <= x1; X++)
-            for (int Y = y0; Y <= y1; Y++)
-            {
-                float u = (X * World.S - cc.x) / r, v = (Y * World.S - cc.y) / r, wob = (Mathf.PerlinNoise(X * .03f + o, Y * .03f + o) - .5f) * .9f;
-                if (u * u + v * v < 1 + wob && world.Get(X, Y, 0) != Mat.Hull) world.Fill(X, Y, 0, X, Y, 0, Mat.Air);
-            }
-        reserved.Add(new Rect(cc.x - r, cc.y - r, r * 2, r * 2));
-    }
 
     // feet position on the first ground below a point (towards the core), or above it if the point is buried
     Vector3 FloorNear(Vector2 at)
