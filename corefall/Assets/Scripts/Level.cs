@@ -118,6 +118,7 @@ public partial class Game
         spawn.x = Mathf.Clamp(L.at[L.path[0].x, 0].x, 8, wide_ - 8);       // the landing sits above the first room of the walk
         float inward = spawn.x < wide_ / 2 ? 1 : -1;
         var look = theme = Themes[(int)mapKind];
+        PaintDecor();
         dressStyle = Rand(0, 4);
         Mat rock = palRock = look.rock, second = palSecond = look.second, low = look.low;
         Mat liquid = look.liquid, liquid2 = look.liquid2, gas = look.gas, gas2 = look.gas2;
@@ -204,6 +205,7 @@ public partial class Game
             if (!rect && mapKind != MapKind.Hollow) for (int j = 0; j < 3; j++) Dig(c + Random.insideUnitCircle.normalized * (size + .25f), .35f, Mat.Crystal, m => m != Mat.Air);
             if (mapKind == MapKind.Asteroid) Dress(i, c, size); else Furnish(i, c, size, hw, hh, floorY);
             PlaceProps(c, rect ? hw : size, rect ? Rand(2, 4) : Rand(1, 3));
+            PlaceDecor(c, rect ? hw : size, rect ? hh : size, Rand(2, 5));
             AddLight(P(c.x, c.y + 1.2f), Lamp(i), 12);
         }
         // the ways between rooms go in after the furniture, so a deck plate or a planter never plugs a shaft

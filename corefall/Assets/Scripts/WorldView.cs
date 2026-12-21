@@ -193,7 +193,7 @@ public partial class World
                     }
                 cellPx[k] = new Color32((byte)hard, (byte)soft, (byte)depth, (byte)(drop ? 255 : 0));
                 shapePx[k] = new Color32((byte)(solid ? 255 : 0), (byte)(liquid || streak ? 255 : 0), (byte)(inside[k] * 255 / 120), (byte)(kind == Kind.Gas || kind == Kind.Fire ? 255 : 0));
-                flowPx[k] = new Color32((byte)(128 + fx * 127), (byte)(128 + fy * 127), 0, 0);
+                flowPx[k] = new Color32((byte)(128 + fx * 127), (byte)(128 + fy * 127), DecorAt(x0 + i, y0 + j), 0);      // b: background decor
             }
         });
     }

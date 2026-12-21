@@ -216,6 +216,13 @@ Shader "Corefall/Terrain" {
           // the wall behind is dim and greyed, so what is solid always reads against it
           bool sky = _Surface > 0 && p.y > _Surface + 6;
           if (!sky) col = lerp(col, dot(col, .333), .45) * .5;
+          // background decor (panels, eggs, stalactites): in front of the wall, behind everything solid, lit a little less than the rock
+          int d = (int)(tex2Dlod(_Flow, float4((c - _Data.xy + .5) / _Data.zw, 0, 0)).b * 255 + .5);
+          if (d > 0) {
+            float4 dc = _DecorCol[d];
+            col = dc.rgb * (.2 + light * .42 + _Ambient.rgb * .25) * (.9 + Hash(c) * .15);      // darker than the rock, so it never reads as solid
+            em = dc.rgb * dc.w;
+          }
           float open = _Surface > 0 && p.y > _Surface ? .35 : 1;
           col += light * .022 * open;
         }

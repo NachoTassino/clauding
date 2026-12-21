@@ -66,7 +66,7 @@ public partial class World
         new MatInfo(Kind.Powder, .95f,.88f,.16f, dur:1, flam:true, den:4, glow:.08f), // sulfur
         new MatInfo(Kind.Powder, .30f,.29f,.32f, dur:1, den:3),               // ash
         new MatInfo(Kind.Solid, .60f,.86f,.95f, dur:1, glow:.04f),            // glass: sand that met heat
-        new MatInfo(Kind.Solid, .30f,.40f,.50f, dur:1),                       // drum: a barrel's painted shell, any shot opens it
+        new MatInfo(Kind.Solid, .45f,.60f,.72f, dur:1),                      // drum: a barrel's painted shell, any shot opens it
         new MatInfo(Kind.Solid, .50f,.47f,.26f, dur:2),                       // crate: olive cargo plating
     };                                                                        // _MatCol holds 48: room for one more
 
@@ -92,7 +92,13 @@ public partial class World
         cells = new Mat[w * h * d]; life = new byte[cells.Length]; heat = new byte[cells.Length]; queued = new bool[cells.Length]; stamp = new int[cells.Length];
         rng = new System.Random(seed);
         flat = d == 1;
+        decor = new byte[w * h];
     }
+
+    // background decor: a picture behind the cells, never simulated and never in the way (0: none; ids are Game.DecorPalette's)
+    readonly byte[] decor;
+    public byte DecorAt(int x, int y) => x >= 0 && y >= 0 && x < W && y < H ? decor[y * W + x] : (byte)0;
+    public void SetDecor(int x, int y, byte id) { if (x >= 0 && y >= 0 && x < W && y < H) decor[y * W + x] = id; }
 
     public bool In(int x, int y, int z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D;
     int Id(int x, int y, int z) => (y * D + z) * W + x;
