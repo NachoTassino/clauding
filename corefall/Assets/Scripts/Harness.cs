@@ -41,7 +41,21 @@ public class Harness : MonoBehaviour
 #endif
     }
 
-    public static bool Wanted => Arg("--screenshot") != null || Arg("--self-test") != null || Arg("--lineup") != null || Arg("--tour") != null;
+    public static bool Wanted => Arg("--screenshot") != null || Arg("--self-test") != null || Arg("--lineup") != null || Arg("--tour") != null || Arg("--showroom") != null;
+
+    // --showroom <file>: every prop and decor picture side by side in one lit room, to judge them together
+    IEnumerator Showroom(string file)
+    {
+        for (int i = 0; i < 20; i++) yield return null;
+        game.forceKind = (int)MapKind.Mine; game.depth = 3; game.LoadLevel(); game.forceKind = -1;
+        for (int i = 0; i < 10; i++) yield return null;
+        game.Showroom();
+        for (int i = 0; i < 40; i++) { game.player.hp = game.player.maxHp; yield return null; }
+        yield return new WaitForEndOfFrame();
+        if (File.Exists(file)) File.Delete(file);
+        ScreenCapture.CaptureScreenshot(file);
+        for (int i = 0; i < 300 && !File.Exists(file); i++) yield return null;
+    }
 
     // --tour <folder>: the player dropped into rooms of several map kinds, one screenshot each, to see the levels as played
     IEnumerator Tour(string folder)
@@ -153,6 +167,7 @@ public class Harness : MonoBehaviour
         if (test != null) yield return SelfTest(test);
         else if (Arg("--lineup") != null) yield return Lineup(Arg("--lineup"));
         else if (Arg("--tour") != null) yield return Tour(Arg("--tour"));
+        else if (Arg("--showroom") != null) yield return Showroom(Arg("--showroom"));
         else
         {
             for (int i = 0; i < 120; i++) { if (i == 5 || i == 60) StepAside(); yield return null; }

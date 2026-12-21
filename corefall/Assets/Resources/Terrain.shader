@@ -57,7 +57,7 @@ Shader "Corefall/Terrain" {
         else if (m == 7 && _Deck > .5) glow = .3;
         else if (m == 7) { float facet = Noise(q / 46).b; c *= .5 + facet * 1.1; glow = .08 + facet * .42 + step(.975, grain) * .6; }
         else if (m == 8) { c *= .6 + Noise(q / 22).b; glow = step(.975, Hash(floor(q) + floor(_Now * 3) * 17)) * 1.2; }
-        else if (m == 9) { bool stripe = fmod(floor((q.x + q.y) / 4), 2) < 1 && fmod(q.y, 15) < 5; if (stripe) c = .05; else glow = .08; }
+        else if (m == 9) glow = .08;                                    // fuel tank: its bands are in the prop's picture, not the world's grid
         else if (m == 35) c *= .8 + .3 * step(.5, frac(q.x / 36 + Noise(q / 200).r)) + (grain - .5) * .2;           // basalt: columns
         else if (m == 36) { c *= .7 + Noise(q / 40).b * .8; glow = step(.985, grain) * .5; }                        // obsidian
         else if (m == 37) c *= .55 + Noise(q / 14).b * 1.0 + (turb - .5) * .3;                                      // rust: blotchy
@@ -208,6 +208,8 @@ Shader "Corefall/Terrain" {
           else if (!down || !left || !right) col *= .72;
           col *= lerp(1, .82, saturate(shape.b * 12 / 10 - .2));   // the heart of the rock a touch darker
           col *= Contact(p);
+          // props (barrels, crates, tanks) never sink fully into the dark: they are what you read a room by
+          if (m == 9 || m == 32 || m == 33 || m == 45 || m == 46) col = max(col, a.rgb * .3);
           em = _MatCol[m].rgb * a.a * 1.6;
         } else {
           float glow;

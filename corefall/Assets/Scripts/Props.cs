@@ -61,12 +61,12 @@ public partial class Game
             "CCCCCCCCCCCC",
             "CRCCCCCCCCRC",
             "CCRCCCCCCRCC",
-            "CCCRCCCCRCCC",
-            "CCCCROORCCCC",
-            "CCCCOOOOCCCC",
-            "CCCCOOOOCCCC",
-            "CCCCROORCCCC",
-            "CCCRCCCCRCCC",
+            "CCCOOOOOOCCC",
+            "CCCOOOOOOCCC",
+            "CCCOOOOOOCCC",
+            "CCCOOOOOOCCC",
+            "CCCOOOOOOCCC",
+            "CCCOOOOOOCCC",
             "CCRCCCCCCRCC",
             "CRCCCCCCCCRC",
             "CCCCCCCCCCCC" } },
@@ -86,15 +86,16 @@ public partial class Game
             "YYYY..BBBB",
             "RRRRRRRRRR" } },
         new PropDef { name = "fuel tank", weight = 2, kinds = new[] { MapKind.Derelict, MapKind.Wreck, MapKind.Mine, MapKind.Foundry }, art = new[] {
+            "...MM...",
             ".MMMMMM.",
             "TTTTTTTT",
+            "RRRRRRRR",
             "TTTTTTTT",
             "TTTTTTTT",
             "TTTTTTTT",
             "TTTTTTTT",
             "TTTTTTTT",
-            "TTTTTTTT",
-            "TTTTTTTT",
+            "RRRRRRRR",
             "TTTTTTTT",
             ".MMMMMM." } },
         new PropDef { name = "ore cart", weight = 3, kinds = Dug, art = new[] {
@@ -172,7 +173,91 @@ public partial class Game
     // ---------- background decor ----------
     // pictures painted behind the cells: never in the way, never broken. Same character pictures, own palette.
     enum Anchor { Floor, Ceiling, Wall }
-    class DecorDef { public string name; public string[] art; public MapKind[] kinds; public Anchor anchor; public int minLayer, weight = 1; }
+    // art is a fixed picture; make draws a new one each time (natural or stretchable shapes), from the level's random numbers
+    class DecorDef { public string name; public string[] art; public Func<System.Random, string[]> make; public MapKind[] kinds; public Anchor anchor; public int minLayer, weight = 1; }
+    static string[] ArtOf(DecorDef d, System.Random r) => d.make != null ? d.make(r) : d.art;
+
+    // a blank canvas, and the canvas as picture rows
+    static char[,] Canvas(int wide, int tall) { var g = new char[tall, wide]; for (int y = 0; y < tall; y++) for (int x = 0; x < wide; x++) g[y, x] = '.'; return g; }
+    static string[] Picture(char[,] g)
+    {
+        var rows = new string[g.GetLength(0)];
+        for (int y = 0; y < rows.Length; y++) { var s = new char[g.GetLength(1)]; for (int x = 0; x < s.Length; x++) s[x] = g[y, x]; rows[y] = new string(s); }
+        return rows;
+    }
+
+    // hanging rock teeth: a ragged base and tapering spikes of random length, each lit down its left side
+    static string[] Stalactites(System.Random r)
+    {
+        int wide = r.Next(20, 40), tall = r.Next(18, 40);
+        var g = Canvas(wide, tall);
+        for (int x = 0; x < wide; x++) for (int y = 0, b = 1 + r.Next(3); y < b; y++) g[y, x] = 'r';
+        for (int x = r.Next(0, 3); x < wide - 2; )
+        {
+            int w = r.Next(3, 7), len = r.Next(tall / 3, tall + 1), mid = x + w / 2;
+            for (int y = 0; y < len; y++)
+            {
+                int across = Mathf.Max(1, Mathf.RoundToInt(w * (1 - (float)y / len)));
+                for (int i = 0; i < across; i++) { int X = mid - across / 2 + i; if (X >= 0 && X < wide) g[y, X] = i == 0 && across > 1 ? 'q' : 'r'; }
+            }
+            x += w + r.Next(0, 4);
+        }
+        return Picture(g);
+    }
+
+    // a blast door taller than a person: frame, hazard bands top and bottom, a seam down the middle and a status light
+    static string[] Door(System.Random r)
+    {
+        int wide = r.Next(18, 24), tall = r.Next(30, 38);
+        var g = Canvas(wide, tall);
+        for (int y = 0; y < tall; y++)
+            for (int x = 0; x < wide; x++)
+            {
+                bool frame = x < 2 || x >= wide - 2 || y < 2 || y >= tall - 2, band = y >= 2 && y < 5 || y >= tall - 5 && y < tall - 2;
+                g[y, x] = frame ? 'f' : band ? ((x + y) / 2 % 2 == 0 ? 'w' : 'k') : x == wide / 2 ? 'v' : 'p';
+            }
+        g[7, wide - 5] = g[7, wide - 4] = g[8, wide - 5] = g[8, wide - 4] = 's';
+        for (int x = 3; x < wide - 3; x++) g[tall / 2, x] = 'f';
+        return Picture(g);
+    }
+
+    // a run of pipes under a ceiling: brackets hold a thick and a thin pipe, each lit on top, and a cable sags beneath
+    static string[] Pipes(System.Random r)
+    {
+        int wide = r.Next(30, 64), tall = 14;
+        var g = Canvas(wide, tall);
+        for (int x = 0; x < wide; x++)
+        {
+            if (x % 12 == 3) for (int y = 0; y < 9; y++) g[y, x] = 'f';
+            g[2, x] = 'h'; g[3, x] = g[4, x] = 'i'; g[5, x] = 'j';            // thick pipe
+            g[7, x] = 'h'; g[8, x] = 'j';                                   // thin pipe
+            if (x % 12 == 3) g[3, x] = g[4, x] = g[7, x] = 'f';
+            int sag = Mathf.RoundToInt(Mathf.Sin(Mathf.PI * x / (wide - 1)) * 4);
+            g[9 + sag, x] = 'c';
+        }
+        return Picture(g);
+    }
+
+    // a clutch of creature eggs of different sizes on a bed of their growth
+    static string[] Eggs(System.Random r)
+    {
+        int wide = r.Next(24, 36), tall = 20;
+        var g = Canvas(wide, tall);
+        for (int n = r.Next(3, 6), k = 0; k < n; k++)
+        {
+            float rx = r.Next(3, 7), ry = rx * 1.3f + r.Next(0, 3), cx = r.Next((int)rx, wide - (int)rx), cy = tall - 3 - ry;
+            for (int y = 0; y < tall; y++)
+                for (int x = 0; x < wide; x++)
+                {
+                    float dx = (x - cx) / rx, dy = (y - cy) / ry, d = dx * dx + dy * dy;
+                    if (d > 1) continue;
+                    float core = (x - cx + rx * .25f) * (x - cx + rx * .25f) / (rx * rx) + (y - cy + ry * .2f) * (y - cy + ry * .2f) / (ry * ry);
+                    g[y, x] = d > .7f ? 'e' : core < .12f ? 'y' : 'o';
+                }
+        }
+        for (int x = 0; x < wide; x++) for (int y = tall - 2 - (x % 5 == 0 ? 1 : 0); y < tall; y++) g[y, x] = 'm';
+        return Picture(g);
+    }
 
     // id -> colour and glow; 1 and 14 take the level's rock colour and 4 its accent (see PaintDecor)
     static readonly (char ch, Color col, float glow)[] DecorPalette = {
@@ -185,28 +270,18 @@ public partial class Game
         ('v', new Color(.04f, .04f, .06f), 0),           // vent
         ('i', new Color(.42f, .40f, .44f), 0),           // pipe
         ('e', new Color(.55f, .40f, .50f), 0),           // egg shell
-        ('y', new Color(.80f, .95f, .30f), .5f),         // egg, glowing inside
+        ('y', new Color(.80f, .95f, .30f), .35f),        // egg, the glowing heart
         ('w', new Color(.85f, .65f, .10f), 0),           // warning yellow
         ('k', new Color(.06f, .06f, .07f), 0),           // warning black
         ('c', new Color(.10f, .09f, .12f), 0),           // cable
         ('m', new Color(.30f, .12f, .25f), 0),           // membrane, the creatures' growth
         ('q', default, 0),                               // rock, lit edge
+        ('h', new Color(.66f, .64f, .70f), 0),           // pipe, lit top
+        ('j', new Color(.20f, .19f, .23f), 0),           // pipe, underside
+        ('o', new Color(.36f, .46f, .20f), .08f),        // egg flesh, seen through the shell
     };
     static readonly MapKind[] Organic = { MapKind.Hollow, MapKind.Biodome, MapKind.Geode, MapKind.Asteroid, MapKind.Comet, MapKind.Mine };
 
-    static readonly string[] StalactiteArt = {
-        "rrrrrrrrrrrrrrrrrrrr",
-        "rrrrqrrrrrrrrrqrrrrr",
-        ".rrrqrr..rrrrrqrrr..",
-        ".rrqrr...rrrrqrrr...",
-        "..rqr.....rrqrr.....",
-        "..rqr.....rrqr......",
-        "...q.......rqr......",
-        "...q.......rq.......",
-        "...........rq.......",
-        "............q.......",
-        "............q.......",
-    };
     static string[] Flip(string[] art) { var a = (string[])art.Clone(); Array.Reverse(a); return a; }
 
     static readonly DecorDef[] Decor = {
@@ -223,56 +298,17 @@ public partial class Game
             "fpwkwkwkwkwkwkpf",
             "fppppppppppppppf",
             "ffffffffffffffff" } },
-        new DecorDef { name = "pipe run", weight = 2, kinds = Built, anchor = Anchor.Ceiling, art = new[] {
-            "..f.........f.........f.......",
-            "..f.........f.........f.......",
-            "iiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
-            "iiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
-            "cccccccccccccccccccccccccccccc",
-            "....c.....................c...",
-            ".....c...................c....",
-            "......cc...............cc.....",
-            "........ccc.........ccc.......",
-            "...........ccccccccc.........." } },
-        new DecorDef { name = "blast door", kinds = Built, anchor = Anchor.Floor, art = new[] {
-            "ffffffffffffffff",
-            "fkwwkkwwkkwwkkwf",
-            "fppppppppppppppf",
-            "fppppppppppppppf",
-            "fppppppppppppppf",
-            "fpppppfvvfpppppf",
-            "fpppppfvvfpppppf",
-            "fppppppppppppppf",
-            "fppppppppppppppf",
-            "ffffffffffffffff",
-            "fppppppppppppppf",
-            "fppppppppppppppf",
-            "fpppppplpppppppf",
-            "fppppppppppppppf",
-            "fppppppppppppppf",
-            "fppppppppppppppf",
-            "fwkkwwkkwwkkwwkf",
-            "ffffffffffffffff" } },
-        new DecorDef { name = "creature eggs", weight = 2, kinds = Organic, minLayer = 1, anchor = Anchor.Floor, art = new[] {
-            ".....eee........",
-            "....eyyye.......",
-            "...eyyyyye......",
-            "...eyyyyye..eee.",
-            "...eyyyyye.eyyye",
-            "...eyyyyye.eyyye",
-            "....eyyye..eyyye",
-            "..ee.eee....eee.",
-            ".eyye..mm..mm...",
-            ".eyye.mmmmmmmm..",
-            "mmeemmmmmmmmmmmm" } },
-        new DecorDef { name = "stalactites", weight = 3, kinds = Dug, anchor = Anchor.Ceiling, art = StalactiteArt },
-        new DecorDef { name = "stalagmites", weight = 2, kinds = Dug, anchor = Anchor.Floor, art = Flip(StalactiteArt) },
+        new DecorDef { name = "pipe run", weight = 2, kinds = Built, anchor = Anchor.Ceiling, make = Pipes },
+        new DecorDef { name = "blast door", kinds = Built, anchor = Anchor.Floor, make = Door },
+        new DecorDef { name = "creature eggs", weight = 2, kinds = Organic, minLayer = 1, anchor = Anchor.Floor, make = Eggs },
+        new DecorDef { name = "stalactites", weight = 3, kinds = Dug, anchor = Anchor.Ceiling, make = Stalactites },
+        new DecorDef { name = "stalagmites", weight = 2, kinds = Dug, anchor = Anchor.Floor, make = r => Flip(Stalactites(r)) },
     };
 
     // the palette's level colours: rock from the kind's rock, light strips in its accent
     void PaintDecor()
     {
-        var cols = new Vector4[16];
+        var cols = new Vector4[32];                       // the size of _DecorCol in Terrain.cginc
         for (int i = 1; i < DecorPalette.Length; i++)
         {
             var (ch, c, glow) = DecorPalette[i];
@@ -287,9 +323,10 @@ public partial class Game
     static byte DecorId(char ch) { for (int i = 1; i < DecorPalette.Length; i++) if (DecorPalette[i].ch == ch) return (byte)i; return 0; }
 
     // a few decor pictures in the room around c (half sizes in metres), on its floor, from its ceiling or on the open wall
-    void PlaceDecor(Vector2 c, float halfW, float halfH, int count)
+    // hall: a built room with a back wall; in a cave, wall pictures would float in the dark
+    void PlaceDecor(Vector2 c, float halfW, float halfH, int count, bool hall)
     {
-        var pool = new List<DecorDef>(Array.FindAll(Decor, d => d.minLayer <= depth && (d.kinds == null || Array.IndexOf(d.kinds, mapKind) >= 0)));
+        var pool = new List<DecorDef>(Array.FindAll(Decor, d => d.minLayer <= depth && (d.kinds == null || Array.IndexOf(d.kinds, mapKind) >= 0) && (hall || d.anchor != Anchor.Wall)));
         int total = 0; foreach (var d in pool) total += d.weight;
         if (total == 0) return;
         for (int n = 0; n < count; n++)
@@ -297,45 +334,77 @@ public partial class Game
             {
                 int pick = Rand(0, total); var def = pool[0];
                 foreach (var d in pool) { if (pick < d.weight) { def = d; break; } pick -= d.weight; }
-                int x = Cell(c.x + Span(-halfW, halfW) * .8f), y = Cell(c.y + Span(-halfH, halfH) * .6f), tall = def.art.Length, top;
+                var art = ArtOf(def, rng);
+                int x = Cell(c.x + Span(-halfW, halfW) * .8f), y = Cell(c.y + Span(-halfH, halfH) * .6f), tall = art.Length, top;
                 if (world.Blocks(x, y, 0)) continue;
                 if (def.anchor == Anchor.Floor) { int g = Scan(x, y, -1, 120); if (g < 0) continue; top = g + tall; }
                 else if (def.anchor == Anchor.Ceiling) { int g = Scan(x, y, 1, 120); if (g < 0) continue; top = g; }
                 else top = y + tall / 2;
-                if (StampDecor(world, def, x, top)) break;
+                if (StampDecor(world, art, x, top)) break;
             }
     }
 
     // paints a decor picture centred on x with its top row at top; false when it would cover other decor
-    static bool StampDecor(World w, DecorDef d, int x, int top)
+    static bool StampDecor(World w, string[] art, int x, int top)
     {
-        int wide = d.art[0].Length, x0 = x - wide / 2;
-        for (int j = 0; j < d.art.Length; j++) for (int i = 0; i < wide; i++) if (w.DecorAt(x0 + i, top - j) != 0) return false;
-        for (int j = 0; j < d.art.Length; j++)
+        int wide = art[0].Length, x0 = x - wide / 2;
+        for (int j = 0; j < art.Length; j++) for (int i = 0; i < wide; i++) if (w.DecorAt(x0 + i, top - j) != 0) return false;
+        for (int j = 0; j < art.Length; j++)
             for (int i = 0; i < wide; i++)
-                if (d.art[j][i] != '.') w.SetDecor(x0 + i, top - j, DecorId(d.art[j][i]));
+                if (art[j][i] != '.') w.SetDecor(x0 + i, top - j, DecorId(art[j][i]));
         return true;
     }
 
-    // self-test: decor pictures are well formed and painting one changes no cell of the world
+    // self-test: decor pictures (drawn ones, twenty times each) are well formed and painting one changes no cell of the world
     public static bool DecorCheck(out string note)
     {
         var bad = new List<string>();
+        var r = new System.Random(4);
+        if (DecorPalette.Length > 32) bad.Add("the decor palette outgrew _DecorCol");
         foreach (var d in Decor)
-            foreach (var row in d.art)
+            for (int n = 0; n < (d.make != null ? 20 : 1); n++)
             {
-                if (row.Length != d.art[0].Length) bad.Add(d.name + " has rows of different lengths");
-                foreach (char ch in row) if (ch != '.' && DecorId(ch) == 0) bad.Add(d.name + " uses '" + ch + "'");
+                var art = ArtOf(d, r);
+                foreach (var row in art)
+                {
+                    if (row.Length != art[0].Length) bad.Add(d.name + " has rows of different lengths");
+                    foreach (char ch in row) if (ch != '.' && DecorId(ch) == 0) bad.Add(d.name + " uses '" + ch + "'");
+                }
             }
         var w = new World(40, 40, 1, 2);
         w.Fill(0, 0, 0, 39, 5, 0, Mat.Rock); w.Fill(10, 6, 0, 20, 12, 0, Mat.Water);
         var before = new Mat[40 * 40]; for (int i = 0; i < before.Length; i++) before[i] = w.Get(i % 40, i / 40, 0);
-        bool painted = StampDecor(w, Decor[0], 16, 20), again = StampDecor(w, Decor[0], 18, 21);
+        bool painted = StampDecor(w, Decor[0].art, 16, 20), again = StampDecor(w, Decor[0].art, 18, 21);
         int changed = 0; for (int i = 0; i < before.Length; i++) if (w.Get(i % 40, i / 40, 0) != before[i]) changed++;
         if (!painted || again) bad.Add("decor painted " + painted + ", painted over itself " + again);
         if (changed > 0) bad.Add(changed + " cells changed under decor");
         note = bad.Count == 0 ? Decor.Length + " decor pictures are well formed, and painting one left every cell as it was" : string.Join("; ", bad);
         return bad.Count == 0;
+    }
+
+    // for the harness (--showroom): every prop on a flat floor and every decor picture above them, lit, around the player
+    public void Showroom()
+    {
+        int cx = World.C(player.pos.x), fy = World.C(player.pos.y), half = Cell(17), high = Cell(8);
+        world.Fill(cx - half, fy - 6, 0, cx + half, fy - 1, 0, Mat.Rock);
+        world.Fill(cx - half, fy, 0, cx + half, fy + high, 0, Mat.Air);
+        for (int x = cx - half; x <= cx + half; x++) for (int y = fy; y <= fy + high; y++) world.SetDecor(x, y, 0);
+        const int gap = 6, middle = 34;                                // between props, and left free for the player
+        int row = middle - gap; foreach (var p in Props) row += p.art[0].Length + gap;
+        int at = cx - row / 2;
+        for (int i = 0; i < Props.Length; i++)
+        {
+            int wide = Props[i].art[0].Length;
+            if (i == Props.Length / 2) at += middle - gap;
+            StampProp(world, Props[i], at + wide / 2, fy, Props[i].contents == null ? Mat.Air : Props[i].contents[0]);
+            at += wide + gap;
+        }
+        var arts = Array.ConvertAll(Decor, d => ArtOf(d, rng));
+        row = -8; foreach (var a in arts) row += a[0].Length + 8;
+        at = cx - row / 2;
+        foreach (var a in arts) { StampDecor(world, a, at + a[0].Length / 2, fy + Cell(7)); at += a[0].Length + 8; }
+        for (int k = -2; k <= 2; k++) AddLight(P(player.pos.x + k * 6, player.pos.y + 4), Color.white, 11);
+        world.WakeAll();
     }
 
     List<PropDef> PropsHere() => new List<PropDef>(Array.FindAll(Props, p => p.minLayer <= depth && (p.kinds == null || Array.IndexOf(p.kinds, mapKind) >= 0)));
@@ -357,13 +426,15 @@ public partial class Game
     }
 
     // stamps a prop centred on x with its bottom (above any sunk rows) on row floor; false, and nothing written, when it doesn't fit:
-    // its box above the floor must be open and most of its width must stand on something
+    // its box above the floor must be open, most of its width must stand on something, and it must not bridge a gap wider
+    // than three cells (so it never caps a shaft)
     static bool StampProp(World w, PropDef d, int x, int floor, Mat contents)
     {
-        int wide = d.art[0].Length, tall = d.art.Length, x0 = x - wide / 2, top = floor - d.sink + tall - 1, held = 0;
+        int wide = d.art[0].Length, tall = d.art.Length, x0 = x - wide / 2, top = floor - d.sink + tall - 1, held = 0, gap = 0;
         for (int i = 0; i < wide; i++)
         {
-            if (w.Blocks(x0 + i, floor - 1, 0)) held++;
+            if (w.Blocks(x0 + i, floor - 1, 0)) { held++; gap = 0; }
+            else if (++gap > 3) return false;
             for (int y = floor; y <= top; y++) { var k = World.Info[(int)w.Get(x0 + i, y, 0)].kind; if (k == Kind.Solid || k == Kind.Powder || k == Kind.Liquid || !w.In(x0 + i, y, 0)) return false; }
         }
         if (held * 10 < wide * 7) return false;

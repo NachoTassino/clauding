@@ -289,7 +289,7 @@ public partial class World
             if (o == Mat.O2Tank || o == Mat.CryoTank) { if (rng.Next(14) == 0) { Rupture(X, Y, Z); return true; } Wake(x, y, z); continue; }
             if (Info[(int)o].kind == Kind.Solid || Info[(int)o].kind == Kind.Powder)
             {
-                if (o == Mat.Hull || o == Mat.Crystal || o == Mat.Glass || o == Mat.Obsidian) continue;
+                if (o == Mat.Hull || o == Mat.Crystal || o == Mat.Glass || o == Mat.Obsidian || o == Mat.Drum) continue;     // drums are lined: acid ships in them
                 if (o == Mat.Metal) { if (rng.Next(14) == 0) Set(X, Y, Z, Mat.Rust); else Wake(x, y, z); continue; }      // plating rusts before it dissolves
                 if (rng.Next(14) == 0)
                 {

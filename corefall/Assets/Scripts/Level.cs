@@ -169,6 +169,7 @@ public partial class Game
         foreach (var p in L.side) rooms.Add(L.at[p.x, p.y]);
         var last = L.at[L.path[L.path.Count - 1].x, Rows - 1];
         var exit = new Vector2(last.x, 4);
+        var furnish = new List<(Vector2 c, float hw, float hh)>();      // each room's centre and half size, for its props and decor
         for (int i = 0; i < rooms.Count; i++)
         {
             var c = rooms[i];
@@ -204,14 +205,19 @@ public partial class Game
             }
             if (!rect && mapKind != MapKind.Hollow) for (int j = 0; j < 3; j++) Dig(c + Random.insideUnitCircle.normalized * (size + .25f), .35f, Mat.Crystal, m => m != Mat.Air);
             if (mapKind == MapKind.Asteroid) Dress(i, c, size); else Furnish(i, c, size, hw, hh, floorY);
-            PlaceProps(c, rect ? hw : size, rect ? Rand(2, 4) : Rand(1, 3));
-            PlaceDecor(c, rect ? hw : size, rect ? hh : size, Rand(2, 5));
+            furnish.Add((c, rect ? hw : size, rect ? hh : size));
             AddLight(P(c.x, c.y + 1.2f), Lamp(i), 12);
         }
         // the ways between rooms go in after the furniture, so a deck plate or a planter never plugs a shaft
         Tunnel(depth == 0 ? new Vector2(spawn.x + inward * 11, top - .5f) : spawn, rooms[0], true);
         foreach (var (a, b) in L.links) Tunnel(L.at[a.x, a.y], L.at[b.x, b.y]);
         Tunnel(last, exit + Vector2.up * 2, true);
+        // props and decor after the tunnels, so no tunnel cuts one in half (a prop never stands over a gap, so it plugs nothing)
+        foreach (var (c, hw, hh) in furnish)
+        {
+            PlaceProps(c, hw, rect ? Rand(2, 4) : Rand(1, 3));
+            PlaceDecor(c, hw, hh, Rand(2, 5), rect);
+        }
 
         // landing site
         if (depth > 0)
