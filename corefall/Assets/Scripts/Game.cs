@@ -230,7 +230,7 @@ public partial class Game : MonoBehaviour
         if (input.jump && p.flight > 0 && (jetHold > .12f || !p.onGround))
         {
             p.vel.y = Mathf.MoveTowards(p.vel.y, Player.FlyUp, (Player.Gravity + 40) * dt);
-            p.flight = Mathf.Max(0, p.flight - dt);
+            if (!infiniteJet) p.flight = Mathf.Max(0, p.flight - dt);
             jet.volume = quiet ? 0 : Mathf.MoveTowards(jet.volume, .55f, dt * 9);
             if (Random.value < .7f) Spark(p.pos + p.up * .9f - Forward * .35f, new Color(1f, .6f, .2f), -p.up * 5 + Random.insideUnitSphere, .25f, .09f);
         }
@@ -377,7 +377,7 @@ public partial class Game : MonoBehaviour
     // ---------- damage ----------
     public void Hurt(Actor a, float amount, string cause, bool hit = true)
     {
-        if (a.dead || amount <= 0) return;
+        if (a.dead || amount <= 0 || a == player && godMode) return;
         if (hit && a != player && player.bloody > 0 && Random.value < .15f) amount *= 5;
         a.hp -= amount;
         if (hit)

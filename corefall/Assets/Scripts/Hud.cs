@@ -334,7 +334,7 @@ public partial class Game
 
     void DebugPanel(float W)
     {
-        var p = new Rect(W / 2 - 300, 110, 600, 470);
+        var p = new Rect(W / 2 - 300, 110, 600, 520);
         Box(p, A(Ink, .95f)); Box(new Rect(p.x, p.y - 44, p.width, 44), Pink);
         Label(new Rect(p.x + 18, p.y - 44, 400, 44), "DEBUG", Sized(head, TextAnchor.MiddleLeft, 24), Ink);
         Label(new Rect(p.x + 330, p.y - 44, 250, 44), "F1 / ESC to close", Sized(text, TextAnchor.MiddleRight, 13), Ink);
@@ -365,7 +365,15 @@ public partial class Game
         Label(new Rect(p.x + 20, p.y + 350, 560, 110), "BUILD LEVEL makes a fresh level (a new seed every press) for the layer and kind picked above.\n"
             + "SAFE DECK goes to the rest stop after the picked layer; its lift leads to the next one.\n"
             + "Either way you arrive alive and at full health; your gear is kept.", text, A(Bone, .8f));
+
+        Label(new Rect(p.x + 20, p.y + 462, 560, 20), "TEST OPTIONS", Sized(head, TextAnchor.MiddleLeft, 14), Acid);
+        var god = new Rect(p.x + 20, p.y + 484, 276, 30); var jet = new Rect(p.x + 304, p.y + 484, 276, 30);
+        if (GUI.Button(god, "IMMORTAL: " + (godMode ? "ON" : "OFF"), button)) godMode = !godMode;
+        if (GUI.Button(jet, "INFINITE JETPACK: " + (infiniteJet ? "ON" : "OFF"), button)) infiniteJet = !infiniteJet;
+        if (godMode) Frame(god, Acid, 3);
+        if (infiniteJet) Frame(jet, Acid, 3);
     }
+    public bool godMode, infiniteJet;                          // debug panel: no damage to the player; the jetpack never runs out (until switched off)
 
     // kind -1 is a random kind from the layer's list
     public void DebugJump(int layer, int kind, bool deck)
