@@ -445,6 +445,7 @@ public class Harness : MonoBehaviour
         var kindLayer = new[] { 0, 1, 1, 2, 1, 1, 0, 2, 2, 3 };           // asteroid, derelict, mine, hollow, reactor, wreck, comet, biodome, geode, foundry
         var marker = new (Mat m, int n)[] { (Mat.Air, 0), (Mat.Glass, 20), (Mat.Ore, 200), (Mat.Air, 0), (Mat.RadOre, 20), (Mat.Metal, 3000), (Mat.Ice, 2000), (Mat.Moss, 100), (Mat.Crystal, 300), (Mat.Lava, 100) };
         var folder = Path.GetDirectoryName(path);
+        int loose = 0, cuts = 0, built = 0;                                // landmarks that had to stand loose in a hall; plugged shortcuts; builds counted
         var sheet = new Color32[240 * 5 * 330 * 2];
         for (int k = 0; k < 10; k++)
         {
@@ -464,6 +465,9 @@ public class Harness : MonoBehaviour
                 if (!Reach(lw, p.pos, game.ExitPos)) maps.Add(label + " has no way to the exit");
                 if (Count(lw, Mat.Glass) == 0) maps.Add(label + " has no vault or crate");
                 if (marker[k].n > 0 && Count(lw, marker[k].m) < marker[k].n) maps.Add(label + " lacks " + marker[k].m);
+                if (game.landmark == null) maps.Add(label + " has no landmark");
+                else if (game.landmark.EndsWith("(loose)")) loose++;
+                cuts += game.shortcuts; if (k != 3) built++;
                 if (again == 0)
                 {
                     var tex = new Texture2D(lw.W / 2, lw.H / 2); var px = new Color32[tex.width * tex.height];
@@ -487,7 +491,27 @@ public class Harness : MonoBehaviour
                 if (!Reach(game.world, p.pos, game.ExitPos)) maps.Add("layer " + (d + 1) + " (" + Game.KindNames[(int)game.mapKind] + ") has no way to the exit");
             }
         Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of map, four seeds each, and a random kind on every layer: a walkable way from the landing to the exit and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
+            + "; every kind holds its landmark (" + loose + " of 40 had to stand loose in a hall) and the " + built + " built outside the hollow asteroid share " + cuts + " plugged shortcuts"
             + "; two maps of one kind overlap " + Mathf.RoundToInt(meanAlike * 100) + "% beyond chance on average (most " + Mathf.RoundToInt(alike[alike.Count - 1] * 100) + "%); " + game.rebuilds + " levels rebuilt for want of a way down");
+
+        // modifiers: none on layer 1; each does what it says and still leaves a way to the exit
+        var modNotes = new List<string>(); var modBad = new List<string>();
+        game.forceKind = (int)MapKind.Derelict;
+        game.forceMod = -2; int onLayer1 = 0;
+        for (int again = 0; again < 8; again++) { game.depth = 0; game.LoadLevel(); if (game.mod != Mod.None) onLayer1++; }
+        if (onLayer1 > 0) modBad.Add("a modifier came up on layer 1");
+        foreach (var (md, mname, mlayer) in Game.Mods)
+        {
+            game.forceMod = (int)md; game.depth = mlayer; game.LoadLevel();
+            if (game.mod != md) { modBad.Add(mname + " was not applied"); continue; }
+            if (!Reach(game.world, p.pos, game.ExitPos)) modBad.Add(mname + " leaves no way to the exit");
+            if (md == Mod.Flooded) { int wet = Count(game.world, Mat.Water); if (wet < 3000) modBad.Add("flooded holds only " + wet + " water"); else modNotes.Add(wet + " water cells flooded"); }
+            if (md == Mod.Blackout && game.lightScale >= 1) modBad.Add("blackout did not dim the lamps");
+            if (md == Mod.LowGravity && game.gravScale >= 1) modBad.Add("low gravity did not lower gravity");
+            if (md == Mod.Tremors) { int gone = game.world.Destroyed; game.Quake(); if (game.world.Destroyed <= gone) modBad.Add("a tremor took nothing out of the ceiling"); else modNotes.Add("a tremor took " + (game.world.Destroyed - gone) + " cells"); }
+        }
+        game.forceMod = -2; game.forceKind = -1;
+        Add("modifiers", modBad.Count == 0, modBad.Count == 0 ? "none on layer 1 (8 builds); flooded, blackout, low gravity and tremors each apply and leave a way down (" + string.Join(", ", modNotes) + ")" : "failed: " + string.Join("; ", modBad));
 
         // the layer sets the difficulty, whatever the kind: no creature turns up before its layer, and deeper layers hold more of them
         var early = new List<string>(); int shallowCount = 0, deepCount = 0;

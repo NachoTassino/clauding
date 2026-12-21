@@ -56,6 +56,7 @@ public partial class Game
         lamps.Clear();
         levelRoot = new GameObject("Level").transform;
         scenery.Clear(); reserved.Clear();
+        mod = Mod.None; lightScale = gravScale = 1; landmark = null; shortcuts = 0;
     }
 
     int Rand(int a, int b) => rng.Next(a, b);
@@ -75,7 +76,7 @@ public partial class Game
     {
         float grey = (c.r + c.g + c.b) / 3;
         c = Color.Lerp(c, new Color(grey, grey, grey * 1.08f), .65f);            // lamps only hint at their colour
-        lamps.Add(((Vector2)p, c * Mathf.Min(1.4f, intensity * .6f), range));
+        lamps.Add(((Vector2)p, c * Mathf.Min(1.4f, intensity * .6f) * lightScale, range));
     }
 
     readonly List<(Vector2 at, Color color, float range)> lamps = new List<(Vector2, Color, float)>();
@@ -113,6 +114,7 @@ public partial class Game
         surface = depth == 0 ? Cell(top) - 6 : 0;
 
         mapKind = kind;
+        StartMod();
         bool rect = IsRect(mapKind);
         var spawn = new Vector2(0, depth == 0 ? top : tall - 8);
         var L = MakeLayout(spawn.y - 9, 12);
@@ -181,12 +183,17 @@ public partial class Game
                 Block(c.x - hw, c.y - hh, c.x + hw, c.y + hh, Mat.Air);
                 reserved.Add(new Rect(c.x - hw - 1, c.y - hh - 1, hw * 2 + 2, hh * 2 + 2));
                 size = Mathf.Min(hw, 5f); floorY = c.y - hh;
+                Shape(i, c, hw, hh, floorY);
             }
             else if (mapKind == MapKind.Hollow) { Dig(c, 4, Mat.Air); Island(c); size = 4f; floorY = c.y - .2f; }      // cells outside the cavity still get a pocket
             else
             {
-                Dig(c, size, Mat.Air); Dig(c + Vector2.right * size * .8f, size * .75f, Mat.Air); Dig(c + Vector2.left * size * .8f, size * .75f, Mat.Air);
-                floorY = c.y - size + 1;
+                if (rng.NextDouble() < .6) { Wander(c, size); floorY = Floor(c.x, c.y); }
+                else
+                {
+                    Dig(c, size, Mat.Air); Dig(c + Vector2.right * size * .8f, size * .75f, Mat.Air); Dig(c + Vector2.left * size * .8f, size * .75f, Mat.Air);
+                    floorY = c.y - size + 1;
+                }
             }
             if (i % 2 == 0)
             {
@@ -213,6 +220,7 @@ public partial class Game
         Tunnel(depth == 0 ? new Vector2(spawn.x + inward * 11, top - .5f) : spawn, rooms[0], true);
         foreach (var (a, b) in L.links) Tunnel(L.at[a.x, a.y], L.at[b.x, b.y]);
         Tunnel(last, exit + Vector2.up * 2, true);
+        if (mapKind != MapKind.Hollow) foreach (var (a, b) in L.shortcuts) Shortcut(L.at[a.x, a.y], L.at[b.x, b.y]);
         // props and decor after the tunnels, so no tunnel cuts one in half (a prop never stands over a gap, so it plugs nothing)
         foreach (var (c, hw, hh) in furnish)
         {
@@ -253,7 +261,8 @@ public partial class Game
         foreach (var (s, cell, door) in L.claimed)
             if (BuildStructure(s, L.at[cell.x, cell.y], door == null ? (Vector2?)null : L.at[door.Value.x, door.Value.y], ref heartAt)) placed.Add(s);
         for (int s = 0; s < Structures.Length; s++)
-            if (Structures[s].required && !placed.Contains(s)) StructureFallback(s, rooms, ref heartAt);     // e.g. no room for a vault: a sealed crate in a hall
+            if (Applies(s) && Structures[s].required && !placed.Contains(s)) StructureFallback(s, rooms, ref heartAt);     // e.g. no room for a vault: a sealed crate in a hall
+        ApplyMod(furnish);
 
         w.WakeAll();
         Decorate(spawn, rooms);
@@ -282,7 +291,7 @@ public partial class Game
 
         if (depth == 3) Spawn(EnemyType.Warden, exitPos + Vector3.up * 3, 1);
         else AddPickup(Pick.Portal, exitPos);
-        Say("Layer " + (depth + 1) + ": " + LayerNames[depth] + " - " + KindNames[(int)mapKind], 5);
+        Say("Layer " + (depth + 1) + ": " + LayerNames[depth] + " - " + KindNames[(int)mapKind] + (mod == Mod.None ? "" : " (" + ModName + ")"), 5);
     }
 
     // The rest stop between layers: restore, shop, one perk, and a place to rebuild emitters.

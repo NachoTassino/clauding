@@ -163,6 +163,7 @@ public partial class Game : MonoBehaviour
         if (simClock > .066f) simClock = 0;
         world.Fly(dt);
         foreach (var f in world.Flyers) vfx.Cell(f.pos, World.Info[(int)f.m].color);
+        UpdateMod(dt);
         world.Roll(Mathf.Min(dt, 1f / 30));
         UpdateChunks();
 
@@ -216,7 +217,7 @@ public partial class Game : MonoBehaviour
         p.vel.z = 0;
 
         float buoy = p.inLiquid ? (input.crouch ? .7f : input.jump ? .9f : 1.2f) : 0;
-        p.vel.y -= Player.Gravity * (1 - buoy) * dt;
+        p.vel.y -= Player.Gravity * gravScale * (1 - buoy) * dt;
         if (p.inLiquid) { float drag = Mathf.Pow(.95f, dt * 60); p.vel *= drag; }
         if (input.jumpDown && p.onGround) p.vel.y = Player.JumpSpeed;
         jetHold = input.jump ? jetHold + dt : 0;
@@ -684,7 +685,7 @@ public partial class Game : MonoBehaviour
             {
                 e.vel.x = Mathf.MoveTowards(e.vel.x, wish.x * spd, 25 * dt);
                 e.vel.z = Mathf.MoveTowards(e.vel.z, wish.z * spd, 25 * dt);
-                e.vel.y = Mathf.Max(e.vel.y - Player.Gravity * (e.inLiquid ? .1f : 1) * dt, -Player.MaxFall);
+                e.vel.y = Mathf.Max(e.vel.y - Player.Gravity * gravScale * (e.inLiquid ? .1f : 1) * dt, -Player.MaxFall);
                 if (e.onGround && e.blocked && e.alert) e.vel.y = 9;
             }
             e.blocked = false;

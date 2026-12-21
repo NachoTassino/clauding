@@ -88,7 +88,7 @@ public partial class Game
         public CellUse[,] use = new CellUse[Cols, Rows];
         public Vector2[,] at = new Vector2[Cols, Rows];
         public List<Vector2Int> path = new List<Vector2Int>(), side = new List<Vector2Int>();
-        public List<(Vector2Int a, Vector2Int b)> links = new List<(Vector2Int, Vector2Int)>();
+        public List<(Vector2Int a, Vector2Int b)> links = new List<(Vector2Int, Vector2Int)>(), shortcuts = new List<(Vector2Int, Vector2Int)>();
         public List<(int structure, Vector2Int cell, Vector2Int? door)> claimed = new List<(int, Vector2Int, Vector2Int?)>();
     }
 
@@ -125,7 +125,7 @@ public partial class Game
         }
         for (int s = 0; s < Structures.Length; s++)
         {
-            if (!Structures[s].required && rng.NextDouble() >= Structures[s].chance) continue;
+            if (!Applies(s) || !Structures[s].required && rng.NextDouble() >= Structures[s].chance) continue;
             if (rock.Count == 0) break;
             var pick = rock.FindAll(p => PathBeside(p) != null);
             var cell = (pick.Count > 0 ? pick : rock)[rng.Next(pick.Count > 0 ? pick.Count : rock.Count)];
@@ -148,17 +148,19 @@ public partial class Game
                 if (joined.Count > 1 && rng.NextDouble() < .3) L.links.Add((joined[1], p));       // a second way in: a loop
             }
         }
+        // shortcuts: two path rooms side by side that the walk only joins the long way round get a second, plugged way
+        for (int i = 0; i < L.path.Count; i++)
+            for (int j = i + 3; j < L.path.Count; j++)
+                if (Mathf.Abs(L.path[i].x - L.path[j].x) + Mathf.Abs(L.path[i].y - L.path[j].y) == 1 && rng.NextDouble() < .75) L.shortcuts.Add((L.path[i], L.path[j]));
         return L;
     }
 
     void Shuffle<T>(List<T> list) { for (int i = list.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (list[i], list[j]) = (list[j], list[i]); } }
 
     // ---------- structures ----------
-    // Set pieces a level holds. A required one claims a cell off the main path before any side room is grown, so every
-    // level has it; the others take a free cell when their chance comes up. To make a structure mandatory, set required.
-    static readonly (string name, bool required, float chance)[] Structures = {
-        ("heart vault", true, 1f),
-    };
+    // Set pieces a level holds (the list is in Variety.cs: the heart vault, and each kind's landmark). A required one claims a cell
+    // off the main path before any side room is grown, so every level has it; the others take a free cell when their chance comes up.
+    // To make a structure mandatory, set required.
 
     // builds structure s in its cell; false when the spot is taken (a cave or a hall is there), so the fallback runs instead
     bool BuildStructure(int s, Vector2 at, Vector2? door, ref Vector2 heartAt)
@@ -172,19 +174,22 @@ public partial class Game
             if (away == 0 || k == 14) return false;
             at.x += away * .5f;
         }
-        switch (Structures[s].name)
+        if (Structures[s].name == "heart vault")
         {
-            case "heart vault":
-                BuildVault(at, door, door == null ? 0 : Mathf.Sign(at.x - door.Value.x));
-                heartAt = at; return true;
+            BuildVault(at, door, door == null ? 0 : Mathf.Sign(at.x - door.Value.x));
+            heartAt = at; return true;
         }
-        return false;
+        BuildLandmark(System.Array.Find(Landmarks, l => l.name == Structures[s].name), at, door, door == null ? 0 : Mathf.Sign(at.x - door.Value.x));
+        landmark = Structures[s].name; return true;
     }
 
-    // where a required structure goes when its cell could not take it
+    // where a required structure goes when its cell could not take it: the heart in a crate, a landmark's vessel loose in a side room
     void StructureFallback(int s, List<Vector2> rooms, ref Vector2 heartAt)
     {
-        if (Structures[s].name == "heart vault") heartAt = BuildCrate(rooms[rng.Next(1, rooms.Count)]);
+        if (Structures[s].name == "heart vault") { heartAt = BuildCrate(rooms[rng.Next(1, rooms.Count)]); return; }
+        var room = rooms[rng.Next(1, rooms.Count)]; float x = room.x + 3.5f;
+        Vessel(System.Array.Find(Landmarks, l => l.name == Structures[s].name), x, Floor(x, room.y));
+        landmark = Structures[s].name + " (loose)";
     }
 
     // a walkable way between two points (feet positions), through cells that do not block

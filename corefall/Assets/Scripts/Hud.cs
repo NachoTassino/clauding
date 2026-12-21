@@ -338,7 +338,7 @@ public partial class Game
         Box(p, A(Ink, .95f)); Box(new Rect(p.x, p.y - 44, p.width, 44), Pink);
         Label(new Rect(p.x + 18, p.y - 44, 400, 44), "DEBUG", Sized(head, TextAnchor.MiddleLeft, 24), Ink);
         Label(new Rect(p.x + 330, p.y - 44, 250, 44), "F1 / ESC to close", Sized(text, TextAnchor.MiddleRight, 13), Ink);
-        Label(new Rect(p.x + 20, p.y + 12, 560, 20), "Now: " + (inDeck ? "safe deck after layer " + (depth + 1) : "layer " + (depth + 1) + " " + LayerNames[depth] + " - " + KindNames[(int)mapKind]), text, Bone);
+        Label(new Rect(p.x + 20, p.y + 12, 560, 20), "Now: " + (inDeck ? "safe deck after layer " + (depth + 1) : "layer " + (depth + 1) + " " + LayerNames[depth] + " - " + KindNames[(int)mapKind] + (mod == Mod.None ? "" : " (" + ModName + ")")), text, Bone);
 
         Label(new Rect(p.x + 20, p.y + 44, 200, 20), "LAYER", Sized(head, TextAnchor.MiddleLeft, 14), Acid);
         for (int i = 0; i < 4; i++)
