@@ -51,10 +51,10 @@ public partial class World
         void P(Mat m, float slide, int slump, int term, float splash)
             => t[(int)m] = new Motion { visc = 1, keep = 0, slide = slide, slump = slump, terminal = term, splash = splash, reach = 1 };
         //                     visc  keep  bounce reach term spray stick splash
-        L(Mat.Water,           1f,   .78f, .45f,  6,   6,   .40f, 0,    1f);
-        L(Mat.Acid,            .92f, .76f, .35f,  6,   6,   .35f, 0,    .9f);
-        L(Mat.Cryo,            .95f, .76f, .35f,  6,   6,   .35f, 0,    .9f);
-        L(Mat.Hydrazine,       .8f,  .70f, .25f,  4,   5,   .25f, .05f, .8f);
+        L(Mat.Water,           1f,   .78f, .45f,  6,   6,   .18f, 0,    1f);
+        L(Mat.Acid,            .92f, .76f, .35f,  6,   6,   .16f, 0,    .9f);
+        L(Mat.Cryo,            .95f, .76f, .35f,  6,   6,   .16f, 0,    .9f);
+        L(Mat.Hydrazine,       .8f,  .70f, .25f,  4,   5,   .12f, .05f, .8f);
         L(Mat.Oil,             .6f,  .55f, .15f,  3,   5,   .18f, .12f, .55f);
         L(Mat.Blood,           .5f,  .45f, .1f,   3,   4,   .12f, .3f,  .45f);
         L(Mat.Sludge,          .28f, .22f, 0f,    2,   3,   .04f, .45f, .25f);
@@ -73,6 +73,20 @@ public partial class World
 
     bool Free(int x, int y, int z) { var k = Info[(int)Get(x, y, z)].kind; return k == Kind.Empty || k == Kind.Gas || k == Kind.Fire; }
 
+    // what is drawn at an empty cell: a free-falling drop below it is drawn stretched up over as many cells as it fell last step,
+    // so a stream reads as a stream and not as dots
+    public Mat Streak(int x, int y)
+    {
+        for (int d = 1; d <= 6; d++)
+        {
+            var under = Get(x, y - d, 0);
+            if (under == Mat.Air) continue;
+            if (Info[(int)under].kind != Kind.Liquid || !Free(x, y - d - 1, 0)) return Mat.Air;
+            return d <= Math.Max(2, (int)life[Id(x, y - d, 0)]) ? under : Mat.Air;
+        }
+        return Mat.Air;
+    }
+
     // ---------- falling and landing ----------
     // falling gathers speed (life holds it, in cells per step); on landing what it carried turns sideways, or flies up as drops
     bool Fall(int x, int y, int z, Mat m)
@@ -90,7 +104,6 @@ public partial class World
         int i = Id(x, y, z), speed = life[i];
         var mo = Motions[(int)m]; bool liquid = Info[(int)m].kind == Kind.Liquid;
         int n = Math.Min(speed + 1, mo.terminal);
-        if (liquid && mo.stick >= .4f && Get(x, y + 1, z) == m && rng.NextDouble() < .85) n = 1;      // a thick liquid hangs together in a strand: it is only pulled down slowly
         if (liquid && Free(x, y - 1, z))
         {
             // a thick liquid beside a wall hangs there a while
@@ -99,7 +112,8 @@ public partial class World
             if (n >= 3 && rng.NextDouble() < mo.spray * .3f * n / mo.terminal)
             {
                 int dx = rng.Next(2) * 2 - 1;
-                if (!Blocks(x + dx, y, z) && TryMove(x, y, z, dx, -1, 0)) { life[Id(x + dx, y - 1, z)] = (byte)n; return true; }
+                bool edge = Get(x + dx, y + 1, z) != m;                                  // only the body's sides shed spray (the row above has not moved yet this step)
+                if (edge && !Blocks(x + dx, y, z) && TryMove(x, y, z, dx, -1, 0)) { life[Id(x + dx, y - 1, z)] = (byte)n; return true; }
             }
         }
         int fell = 0; bool sank = false;
@@ -107,6 +121,14 @@ public partial class World
         {
             fell++;
             if (Info[(int)Get(x, y - fell + 1, z)].kind == Kind.Liquid) { sank = true; break; }
+        }
+        // caught up with its own body falling below: it rides along at that speed instead of landing on it (which frays a falling mass from the inside)
+        int ry = y - fell;
+        if (liquid && !sank && fell < n && Get(x, ry - 1, z) == m && life[Id(x, ry - 1, z)] > 0)
+        {
+            life[Id(x, ry, z)] = (byte)Math.Max(1, Math.Min(n, life[Id(x, ry - 1, z)] + 1));
+            Wake(x, ry, z);
+            return true;
         }
         if (fell > 0)
         {
@@ -130,7 +152,7 @@ public partial class World
             if (Blocks(x + side, y, z)) side = -side;
             vx[i] = (sbyte)(side * run);
             if (run > 0) Wake(x, y, z);
-            if (speed >= 4 && rng.NextDouble() < mo.splash * (speed - 3) * .2f) Drop(x, y, z, m, speed, 1f);
+            if (speed >= 4 && rng.NextDouble() < mo.splash * (speed - 3) * .07f) Drop(x, y, z, m, speed, 1f);       // a few drops fly; most of it runs
         }
         else if (speed >= 3 && rng.NextDouble() < mo.splash * .3f) Drop(x, y, z, m, speed, .6f);      // a grain bounces off the pile
     }

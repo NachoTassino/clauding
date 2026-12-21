@@ -181,16 +181,9 @@ public partial class World
                     else if (i < w - 1 && seen[k + 1] == Mat.Air) fx = 1;
                     else fx = Mathf.Sin((y0 + j) * .11f + (x0 + i) * .023f) * .6f;          // slow currents in a resting pool
                 }
-                // falling liquid is drawn as a streak a few cells long, so a stream doesn't read as separate dots
+                // falling liquid is drawn as a streak as long as its fall speed, so a stream doesn't read as separate dots
                 bool streak = false;
-                if (m == Mat.Air)
-                    for (int d = 1; d <= 3 && j - d > 0 && !streak; d++)
-                    {
-                        var under = seen[k - d * w];
-                        if (under == Mat.Air) continue;
-                        if (Info[(int)under].kind != Kind.Liquid || seen[k - (d + 1) * w] != Mat.Air) break;
-                        streak = true; soft = under; fy = -1;
-                    }
+                if (m == Mat.Air) { var s = Streak(x0 + i, y0 + j); if (s != Mat.Air) { streak = true; soft = s; fy = -1; } }
                 cellPx[k] = new Color32((byte)hard, (byte)soft, (byte)depth, (byte)(drop ? 255 : 0));
                 shapePx[k] = new Color32((byte)(solid ? 255 : 0), (byte)(liquid || streak ? 255 : 0), (byte)(inside[k] * 255 / 120), (byte)(kind == Kind.Gas || kind == Kind.Fire ? 255 : 0));
                 flowPx[k] = new Color32((byte)(128 + fx * 127), (byte)(128 + fy * 127), DecorAt(x0 + i, y0 + j), 0);      // b: background decor

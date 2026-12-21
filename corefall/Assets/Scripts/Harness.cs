@@ -306,14 +306,16 @@ public class Harness : MonoBehaviour
         var tank = new World(40, 60, 1, 1);                    // a slab of water dropped into a basin
         tank.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); tank.Fill(0, 0, 0, 0, 59, 0, Mat.Hull); tank.Fill(39, 0, 0, 39, 59, 0, Mat.Hull);
         tank.Fill(18, 30, 0, 21, 49, 0, Mat.Water); tank.WakeAll();
-        for (int i = 0; i < 3; i++) { tank.Step(); tank.Fly(1 / 30f); }
-        int whole = 0;                                          // the longest unbroken run in each column it fell in
+        int whole = 0, strayed = 0;                             // mid-fall: the longest unbroken run in each column it fell in, and drops shed off its sides
+        for (int i = 0; i < 6; i++) { tank.Step(); tank.Fly(1 / 30f); }
         for (int x = 18; x < 22; x++)
             for (int h = 1, run = 0, best = 0; h < 60; h++)
             {
                 run = tank.Get(x, h, 0) == Mat.Water ? run + 1 : 0;
                 if (run > best) { best = run; whole++; }
             }
+        for (int x = 1; x < 39; x++) for (int h = 1; h < 60; h++) if ((x < 18 || x > 21) && tank.Get(x, h, 0) == Mat.Water) strayed++;
+        strayed += tank.Flyers.Count;
         int firstLoss = -1;
         World.NoDrops = true;
         var plain = new World(40, 60, 1, 1); plain.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); plain.Fill(0, 0, 0, 0, 59, 0, Mat.Hull); plain.Fill(39, 0, 0, 39, 59, 0, Mat.Hull);
@@ -333,7 +335,7 @@ public class Harness : MonoBehaviour
             for (int h = 1; h < 60; h++) if (tank.Get(x, h, 0) == Mat.Water) { drops++; tall = h; }
             low = Mathf.Min(low, tall); high = Mathf.Max(high, tall);
         }
-        Add("liquids", whole < 70 && drops == 80 && high - low <= 1, "the falling slab frayed into spray instead of dropping as one block (longest unbroken run " + whole + " of 80), none was lost (" + drops + ") and it settled level (depth " + low + " to " + high + "; " + tank.Flyers.Count + " still in the air, first loss at step " + firstLoss + "; without flung drops " + plainWater + ")");
+        Add("liquids", whole >= 60 && strayed > 0 && drops == 80 && high - low <= 1, "the falling slab held together as one body (longest unbroken runs " + whole + " of 80) yet shed " + strayed + " drops off its sides, so it is no rigid block; none was lost (" + drops + ") and it settled level (depth " + low + " to " + high + "; " + tank.Flyers.Count + " still in the air, first loss at step " + firstLoss + "; without flung drops " + plainWater + ")");
 
         // thick liquids hold their shape and creep; coarse powder holds a steeper heap than fine
         int Spread(Mat m)
@@ -354,6 +356,31 @@ public class Harness : MonoBehaviour
         float sandSlope = Slope(Mat.Sand), rubbleSlope = Slope(Mat.Rubble);
         Add("viscosity", wide > thick * 1.4f && thick >= slag && rubbleSlope > sandSlope * 1.3f,
             "after 60 steps a 6x6 block spread to " + wide + " cells as water, " + thick + " as sludge and " + slag + " as slag; a heap of rubble is " + rubbleSlope.ToString("0.00") + " high per half-width, sand " + sandSlope.ToString("0.00"));
+
+        // a liquid stays one body: few water cells with none of their own around them (stream, burst tank), and a falling slab of sludge has no holes inside
+        float Alone(World lw)
+        {
+            int all = 0, lone = 0;
+            for (int ax = 1; ax < lw.W - 1; ax++) for (int ay = 1; ay < lw.H - 1; ay++)
+            {
+                if (lw.Get(ax, ay, 0) != Mat.Water) continue;
+                all++; bool kin = false;
+                for (int a = -1; a <= 1 && !kin; a++) for (int b = -1; b <= 1; b++) if ((a != 0 || b != 0) && lw.Get(ax + a, ay + b, 0) == Mat.Water) { kin = true; break; }
+                if (!kin) lone++;
+            }
+            return all == 0 ? 0 : (float)lone / all;
+        }
+        var stream = Lab.Stream("s", Mat.Water, null); stream.Advance(240);
+        var burst = Lab.Slab("t", Mat.Water, null); burst.Advance(36);
+        var goo = Lab.Slab("g", Mat.Sludge, null); goo.Advance(40);
+        float lonely = (Alone(stream.w) + Alone(burst.w)) / 2; int holes = 0;
+        for (int gx = 2; gx < 62; gx++)
+        {
+            int top = -1, bottom = -1;
+            for (int gy = 4; gy < goo.w.H; gy++) if (goo.w.Get(gx, gy, 0) == Mat.Sludge) { if (bottom < 0) bottom = gy; top = gy; }
+            for (int gy = bottom + 1; bottom >= 0 && gy < top; gy++) if (goo.w.Get(gx, gy, 0) != Mat.Sludge) holes++;
+        }
+        Add("cohesion", lonely < .03f && holes < 12, Mathf.RoundToInt(lonely * 100) + "% of the water in a stream and a burst tank is lone drops; a falling slab of sludge has " + holes + " holes inside");
 
         // a piece of rock cut loose falls as one body: a short fall settles back into cells, a long one crumbles
         var settled = Lab.Slabfall("short", 14, null); bool sawChunk = false;

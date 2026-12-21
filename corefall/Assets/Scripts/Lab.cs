@@ -80,7 +80,7 @@ public static class Lab
             if (x < 0 || y < 0 || x >= w.W || y >= w.H) return;
             for (int a = 0; a < scale; a++) for (int b = 0; b < scale; b++) pix[(oy + y * scale + b) * stride + ox + x * scale + a] = c;
         }
-        for (int y = 0; y < w.H; y++) for (int x = 0; x < w.W; x++) Dot(x, y, Colour(w.Get(x, y, 0)));
+        for (int y = 0; y < w.H; y++) for (int x = 0; x < w.W; x++) { var m = w.Get(x, y, 0); Dot(x, y, Colour(m == Mat.Air ? w.Streak(x, y) : m)); }      // streaks as the game draws them
         foreach (var f in w.Flyers) Dot(World.C(f.pos.x), World.C(f.pos.y), Colour(f.m));
         foreach (var k in w.Chunks) { w.Raster(k, k.angle, list); foreach (var (x, y, m) in list) Dot(x, y, Colour(m)); }
     }
