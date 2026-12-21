@@ -19,7 +19,8 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 | `Actors.cs` | `Controls`, `Actor` (movement and collision), `Player` (movement constants), `EnemyType` (all creature stats), `Enemy` |
 | `Hud.cs` | `OnGUI` interface, inventory, `Under` (name under the cursor), material names `MatName`, debug panel `DebugPanel/DebugJump` (F1, toggled in `Game.ReadInput`) |
 | `Models.cs` | Procedural 3D models: runner `BuildAstronaut`, creatures `Build*`, `BuildPickup`, scenery `BuildCraft/Beacon/Cable`, particles `Spark` |
-| `Forge.cs` | Mesh toolkit the models use (box, loft, lathe, tube, skinned parts) |
+| `Forge.cs` | Mesh toolkit the models use (box, loft, lathe, tube, skinned parts); everything it builds goes on `Pixels.Layer` |
+| `Pixels.cs` | Draws all models pixelated: one art pixel per world cell (`Pixels.Cell`), on the rock's grid, with a 1 px outline (`Pixels.shader`). Light steps and colours of models are in `Thing.shader`, which uses the terrain's light map so models share the level's lamps and shadows |
 | `Rig.cs` | Skeleton animation `Rig`, `Limb`, `Spring`, and `Corpse` |
 | `Icons.cs` | Spell, perk and status icons drawn from distance functions; add a drawing here for every new spell tag |
 | `Sound.cs` | Synthesised effects and music; `Sound.Cast(spell)` picks a cast sound by `Fx` |
@@ -30,7 +31,7 @@ Everything is code: no art, sound or model files. Models are built in `Models.cs
 Editor: `Assets/Editor/CraftBuild.cs` (`CraftBuild.Build`, makes `Assets/Scenes/Main.unity` and builds).
 
 ## Shaders: `Assets/Resources/`
-`Terrain.shader` + `Terrain.cginc` (the world: solids, liquids, gas haze; materials are looked up by the numeric `Mat` id, special cases for ids 1-9, 12-14, 17), `TerrainLight.shader` (light map), `TerrainMirror.shader` (reflections), `Drop.shader` (falling liquid), `Post.shader` (camera effect), `Thing.shader` (models), `Glow.shader` (projectiles, particles), `Text.shader`. Fonts in `Resources/Fonts/`.
+`Terrain.shader` + `Terrain.cginc` (the world: solids, liquids, gas haze; materials are looked up by the numeric `Mat` id, special cases for ids 1-9, 12-14, 17), `TerrainLight.shader` (light map), `TerrainMirror.shader` (reflections), `Drop.shader` (falling liquid), `Post.shader` (camera effect), `Thing.shader` (models: level light map, hard light steps, no Unity lights), `Pixels.shader` (lays the models' low-res picture over the world, 1 px outline), `Glow.shader` (projectiles, particles), `Text.shader`. Fonts in `Resources/Fonts/`.
 
 ## Not source
 `Build/` built game (`Game.exe`, ignored by git). `Library/ Logs/ UserSettings/ shots/ ref/` ignored by git (`ref/moodboard` is the art reference). `Backup3D/` the earlier 3D version, its own copy of sources and build. `Logs/before-*` are manual snapshots of old source. `ProjectSettings/ Packages/` Unity config.

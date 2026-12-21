@@ -65,6 +65,8 @@ public class Harness : MonoBehaviour
         var cam = new GameObject("lineup cam").AddComponent<Camera>();
         cam.orthographic = true; cam.depth = 50; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(.05f, .05f, .07f);
         cam.nearClipPlane = .1f; cam.farClipPlane = 80; cam.allowHDR = true;
+        cam.gameObject.AddComponent<Pixels>();               // seen exactly as in play: one art pixel per cell, just bigger on screen
+        Shader.SetGlobalFloat("_StudioLight", 1);
         IEnumerator Shoot(string file)
         {
             for (int i = 0; i < 30; i++) yield return null;

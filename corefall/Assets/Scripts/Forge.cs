@@ -299,6 +299,7 @@ public class Forge
         }
         foreach (var w in words)
         {
+            if (w.height < Pixels.Cell * 3) continue;          // under three art pixels tall it only reads as specks
             var go = new GameObject("t", typeof(MeshRenderer), typeof(TextMesh));
             go.transform.SetParent(w.bone ? w.bone : root.transform, false);
             go.transform.localPosition = w.pos; go.transform.localRotation = w.rot;
@@ -314,6 +315,7 @@ public class Forge
             go.GetComponent<MeshFilter>().sharedMesh = Card();
             go.GetComponent<MeshRenderer>().sharedMaterial = Print(d.tex);
         }
+        foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Pixels.Layer;   // drawn pixelated
         return root;
     }
 

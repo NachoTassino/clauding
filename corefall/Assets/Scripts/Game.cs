@@ -50,6 +50,7 @@ public partial class Game : MonoBehaviour
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.renderingPath = RenderingPath.Forward; cam.allowHDR = true; cam.allowMSAA = false;
         look = cam.gameObject.AddComponent<Look>();
+        cam.gameObject.AddComponent<Pixels>();
         RenderSettings.fog = false;                              // the camera effect draws it
         RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
         RenderSettings.customReflectionTexture = Look.Studio();
@@ -270,6 +271,7 @@ public partial class Game : MonoBehaviour
         if (input.altDown)
         {
             var go = Shard(Paint(World.Info[(int)f.mat].color, .5f, .2f, .9f));
+            go.layer = Pixels.Layer;
             go.transform.localScale = Vector3.one * .34f;
             shots.Add(new Projectile { splash = new Flask { mat = f.mat, amount = f.amount }, pos = Muzzle, vel = AimDir * 14 + Vector3.up * 3, life = 4, owner = player, go = go });
             player.flasks[player.selected - 4] = null;
