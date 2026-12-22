@@ -165,7 +165,7 @@ public partial class Game
         foreach (var p in Perks) if (player.perks.Contains(p.id)) { Tag(new Rect(W - 164, y + 4, 150, 18), p.name.ToUpperInvariant(), A(Ink, .85f), Acid, pix); Icon(new Rect(W - 194, y, 26, 26), "perk:" + p.id); y += 28; }
 
         // bottom left: where you are
-        string place = (inLab ? "DEBUG ROOM" : inDeck ? "SAFE DECK" : LayerNames[depth].ToUpperInvariant());
+        string place = (matter != null ? "PHYSICS ROOM" : inLab ? "DEBUG ROOM" : inDeck ? "SAFE DECK" : LayerNames[depth].ToUpperInvariant());
         int metres = Mathf.RoundToInt(DepthHere);                                 // under this planetoid's ground
         Box(new Rect(14, H - 94, 274, 48), Acid);
         Label(new Rect(24, H - 90, 260, 22), place, head, Ink);
@@ -343,7 +343,7 @@ public partial class Game
 
     void DebugPanel(float W)
     {
-        var p = new Rect(W / 2 - 300, 110, 600, 566);
+        var p = new Rect(W / 2 - 300, 110, 600, 604);
         Box(p, A(Ink, .95f)); Box(new Rect(p.x, p.y - 44, p.width, 44), Pink);
         Label(new Rect(p.x + 18, p.y - 44, 400, 44), "DEBUG", Sized(head, TextAnchor.MiddleLeft, 24), Ink);
         Label(new Rect(p.x + 330, p.y - 44, 250, 44), "F1 / ESC to close", Sized(text, TextAnchor.MiddleRight, 13), Ink);
@@ -381,6 +381,8 @@ public partial class Game
         if (GUI.Button(jet, "INFINITE JETPACK: " + (infiniteJet ? "ON" : "OFF"), button)) infiniteJet = !infiniteJet;
         if (GUI.Button(new Rect(p.x + 20, p.y + 522, 560, 32), "DEBUG ROOM: every material, and a gun that sprays them", button))
         { player.dead = false; player.hp = player.maxHp; deathCause = ""; state = State.Playing; LoadLab(); }
+        if (GUI.Button(new Rect(p.x + 20, p.y + 560, 560, 32), "PHYSICS ROOM (prototype): speed, air and heat", button))
+        { player.dead = false; player.hp = player.maxHp; deathCause = ""; state = State.Playing; LoadPhysicsRoom(); }
         if (godMode) Frame(god, Acid, 3);
         if (infiniteJet) Frame(jet, Acid, 3);
     }

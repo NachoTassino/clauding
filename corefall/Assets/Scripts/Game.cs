@@ -183,6 +183,7 @@ public partial class Game : MonoBehaviour
         foreach (var b in blasts.ToArray()) { blasts.Remove(b); Explode(Loc(b.at), b.radius, b.radius * 16, 9, .25f, null, 4e5f); }
         simClock += dt;
         world.SetFocus(World.C(player.pos.x), World.C(player.pos.y), 450);       // the screen is about 190 cells from the player to its corner (World.Prune)
+        if (matter != null) { UpdateMatter(dt); simClock = 0; }
         for (int i = 0; simClock >= .033f && i < 2; i++) { world.Step(); simClock -= .033f; }
         if (simClock > .066f) simClock = 0;
         world.Fly(dt);
@@ -292,7 +293,7 @@ public partial class Game : MonoBehaviour
         p.rig.crouch = Mathf.MoveTowards(p.rig.crouch, input.crouch && p.onGround ? 1 : 0, dt * 7);
         if (p.selected < 4) UseEmitter(p.emitters[p.selected]);
         else UseFlask(p.flasks[p.selected - 4], dt);
-        if (input.kick) Kick();
+        if (input.kick) { if (matter != null) RoomBlast(); else Kick(); }
         UpdateStatusModel(p);
     }
 
@@ -317,7 +318,7 @@ public partial class Game : MonoBehaviour
     void UseFlask(Flask f, float dt)
     {
         if (f == null) return;
-        if (f.gun) { if (input.altDown) state = State.Matter; else if (input.fire) Spray(f.mat); return; }
+        if (f.gun) { if (input.altDown) state = State.Matter; else if (input.fire) { if (matter != null) Pump(f.mat); else Spray(f.mat); } return; }
         // holding a flask in liquid scoops it up
         var scoop = player.pos + player.up * .3f; int x = World.C(scoop.x), y = World.C(scoop.y);
         var m = world.Get(x, y, 0);

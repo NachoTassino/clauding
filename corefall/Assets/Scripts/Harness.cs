@@ -899,6 +899,43 @@ public class Harness : MonoBehaviour
             Add("hanging", spikes > 0 && lanterns > 0 && fell, said);
         }
 
+        // the prototype simulation (Matter.cs): water levels out, slag boils it and crusts, a blast and a falling body throw it
+        {
+            var said = new List<string>(); bool fine = true;
+            void Check(bool ok, string what) { said.Add((ok ? "" : "NOT ") + what); fine &= ok; }
+            Matter Tank(int w, int h) { var t = new Matter(w, h, 5); for (int x = 0; x < w; x++) t.Set(x, 0, Mat.Hull); for (int y = 0; y < h; y++) { t.Set(0, y, Mat.Hull); t.Set(w - 1, y, Mat.Hull); } return t; }
+            void Pool(Matter t, Mat what, int x0, int y0, int x1, int y1) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) t.Set(x, y, what); }
+            int Highest(Matter t, Mat what, int x0, int x1) { for (int y = t.H - 1; y >= 0; y--) for (int x = x0; x <= x1; x++) if (t.Get(x, y) == what) return y; return 0; }
+            var flat = Tank(80, 70); Pool(flat, Mat.Water, 1, 1, 20, 30); for (int k = 0; k < 500; k++) flat.Step();
+            Check(flat.Count(Mat.Water) == 600 && Highest(flat, Mat.Water, 1, 78) < 16, "a column of water levels out (" + Highest(flat, Mat.Water, 1, 78) + " high, " + flat.Count(Mat.Water) + " of 600)");
+            var hot = Tank(60, 60); Pool(hot, Mat.Lava, 1, 1, 58, 4); Pool(hot, Mat.Water, 10, 20, 50, 30); int steam = 0; for (int k = 0; k < 240; k++) { hot.Step(); steam = Mathf.Max(steam, hot.Count(Mat.Steam)); }
+            Check(steam > 30 && hot.Count(Mat.Basalt) > 10, "slag boils water and crusts over (" + steam + " steam, " + hot.Count(Mat.Basalt) + " basalt)");
+            var bang = Tank(100, 90); Pool(bang, Mat.Water, 1, 1, 98, 15); for (int k = 0; k < 60; k++) bang.Step();
+            int was = Highest(bang, Mat.Water, 30, 70); bang.Blast(50, 8, 25); float push = bang.Pressure(50, 8); int crest = was; for (int k = 0; k < 40; k++) { bang.Step(); crest = Mathf.Max(crest, Highest(bang, Mat.Water, 1, 98)); }
+            Check(crest > was + 12 && push > 3, "a blast throws the pool up " + (crest - was) + " cells with a pressure of " + push.ToString("0"));
+            var dive = Tank(100, 90); Pool(dive, Mat.Water, 1, 1, 98, 20); for (int k = 0; k < 60; k++) dive.Step();
+            int level = Highest(dive, Mat.Water, 1, 98), poured2 = dive.Count(Mat.Water), top = level;
+            for (int k = 0; k < 40; k++) { int fy = Mathf.Max(3, 45 - k * 2); dive.Body(46, fy, 54, fy + 24, 0, -2); dive.Step(); top = Mathf.Max(top, Highest(dive, Mat.Water, 1, 98)); }
+            Check(top > level + 6 && dive.Count(Mat.Water) == poured2, "a body diving in splashes " + (top - level) + " cells up and loses none");
+
+            game.LoadPhysicsRoom();
+            var room = game.matter; game.godMode = true;
+            void Shot(string name) { var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(path), name), t.EncodeToPNG()); Destroy(t); }
+            yield return Seconds(2.5f); yield return new WaitForEndOfFrame(); Shot("room.png");
+            int surfaceWas = Highest(room, Mat.Water, 130, 265);
+            p.pos = new Vector3((24 + 232) * World.S, (24 + 110) * World.S, p.pos.z); p.vel = Vector3.zero;
+            int splash = surfaceWas; float slowest = 0;
+            for (int f = 0; f < 90; f++) { float t0 = Time.realtimeSinceStartup; yield return null; slowest = Mathf.Max(slowest, Time.realtimeSinceStartup - t0); splash = Mathf.Max(splash, Highest(room, Mat.Water, 130, 265)); if (f == 38) { yield return new WaitForEndOfFrame(); Shot("room-splash.png"); } }
+            Check(splash > surfaceWas + 5, "jumping in the pool raises a splash of " + (splash - surfaceWas) + " cells");
+            game.aimAt = new Vector3((24 + 330) * World.S, (24 + 20) * World.S, p.pos.z); input.kick = true;
+            yield return Seconds(.25f); yield return new WaitForEndOfFrame(); Shot("room-blast.png");
+            var clock = new System.Diagnostics.Stopwatch(); clock.Start(); for (int k = 0; k < 60; k++) room.Step(); clock.Stop();
+            Check(clock.Elapsed.TotalMilliseconds / 60 < 8, "one step of the room takes " + (clock.Elapsed.TotalMilliseconds / 60).ToString("0.0") + " ms (slowest frame " + Mathf.RoundToInt(slowest * 1000) + " ms)");
+            game.godMode = false; game.DebugJump(1, -1, true);
+            Check(game.matter == null, "leaving drops the prototype");
+            Add("physics-room", fine, string.Join("; ", said));
+        }
+
         // the debug panel's jump: straight to layer 4 as a foundry, then to the deck after layer 2, alive each time
         p.dead = true; game.state = State.Dead;
         game.DebugJump(3, (int)MapKind.Foundry, false);

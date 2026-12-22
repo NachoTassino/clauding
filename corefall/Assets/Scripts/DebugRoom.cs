@@ -78,7 +78,7 @@ public partial class Game
 
     void LeaveLab()
     {
-        inLab = false;
+        inLab = false; matter = null;
         if (player?.flasks[0] == null || !player.flasks[0].gun) return;
         player.flasks[0] = kept;
         if (player.selected == 4 && kept == null) player.selected = 0;
@@ -112,7 +112,7 @@ public partial class Game
 
     void MatterMenu(float W)
     {
-        var list = Loose().ToList();
+        var list = matter != null ? RoomMaterials.ToList() : Loose().ToList();      // the physics room has its own
         var p = new Rect(W / 2 - 330, 110, 660, 20 + (list.Count + 3) / 4 * 40);
         Box(p, A(Ink, .95f)); Box(new Rect(p.x, p.y - 44, p.width, 44), Acid);
         Label(new Rect(p.x + 18, p.y - 44, 400, 44), "MATERIAL GUN", Sized(head, TextAnchor.MiddleLeft, 24), Ink);
