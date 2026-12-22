@@ -39,7 +39,7 @@ Agregar un material es agregar una fila.
 
 No hay partículas aparte: **cada celda suelta lleva su velocidad en dos direcciones** dentro de la grilla. La gana por gravedad, un golpe fuerte la convierte en empuje lateral y en salpicadura, y se la pasa a lo que toca, amortiguada y con tope. La viscosidad y la cohesión son dos números más en la tabla de materiales.
 
-Cuando un cuerpo o el jugador ocupa celdas con líquido o polvo:
+Cuando un cuerpo o el jugador ocupa celdas con líquido (o un cuerpo ocupa polvo):
 1. La materia pasa a las celdas que el cuerpo acaba de dejar libres, sin velocidad.
 2. Si no alcanza, va a la celda libre más cercana. **Nunca se borra.**
 3. Solo salpica si el golpe supera una velocidad mayor que la de correr, y la gota sale con una fracción de esa velocidad, con tope.
@@ -57,7 +57,13 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 
 ## Jugador
 
-Control propio, **no** un cuerpo rígido (así es en Noita). Desplaza materia con las mismas reglas, empuja cajas, flota y la corriente lo arrastra.
+Control propio, **no** un cuerpo rígido (así es en Noita). Misma gravedad que todo, con su propio peso por celda (3).
+
+- **La arena no se corre:** camina sobre ella. Solo el líquido se desplaza, y nunca se borra.
+- **No camina sobre el agua:** flota hundido (5 de 7 filas). En aceite se hunde.
+- Caminar no salpica; solo un golpe más rápido que correr.
+- La corriente lo arrastra. Empujar cajas llega con la etapa 3.
+- Teclas: A y D para moverse, espacio para saltar y nadar hacia arriba, G lo lleva al mouse (para probar).
 
 ## Reacciones
 

@@ -10,6 +10,8 @@ public class App : MonoBehaviour
     public const float CellsPerMetre = 10;          // for Box2D, which likes objects of about a metre
 
     public Cells grid;
+    public Player player;
+    bool jumped;
     Texture2D picture, wood;
     Color32[] pixels;
     float clock;
@@ -36,15 +38,18 @@ public class App : MonoBehaviour
         if (SelfTest.Wanted) gameObject.AddComponent<SelfTest>().app = this;
     }
 
-    // a floor, walls, two basins and two ledges
+    // a floor, walls, two basins and two ledges; on the left, a puddle and a bank of sand up to the pool
     public void Reset()
     {
         grid = new Cells(W, H, 7);
         void Fill(int x0, int y0, int x1, int y1, Mat m) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) grid.Set(x, y, m); }
         Fill(0, 0, W - 1, 11, Mat.Rock); Fill(0, 0, 3, H - 1, Mat.Rock); Fill(W - 4, 0, W - 1, H - 1, Mat.Rock);
-        Fill(120, 12, 127, 70, Mat.Rock); Fill(258, 12, 265, 70, Mat.Rock); Fill(128, 12, 257, 50, Mat.Water);
+        Fill(120, 12, 127, 70, Mat.Rock); Fill(258, 12, 265, 70, Mat.Rock); Fill(128, 12, 257, 60, Mat.Water);
         Fill(330, 12, 335, 45, Mat.Rock); Fill(336, 12, 422, 30, Mat.Oil);
         Fill(4, 120, 90, 125, Mat.Rock); Fill(200, 160, 300, 165, Mat.Rock); Fill(220, 166, 280, 195, Mat.Sand);
+        Fill(32, 12, 33, 14, Mat.Rock); Fill(67, 12, 68, 14, Mat.Rock); Fill(34, 12, 66, 14, Mat.Water);
+        for (int x = 70; x < 120; x++) Fill(x, 12, x, Mathf.Min(x - 58, 61), Mat.Sand);
+        player = new Player(grid, 14, 12);
 
         foreach (var b in boxes) b.Destroy();
         boxes.Clear();
@@ -71,7 +76,14 @@ public class App : MonoBehaviour
         return body;
     }
 
-    public void Step() { grid.Step(); Physics.Simulate(1f / 60); }
+    // one step of 1/60 s: the player first, then the grid around it, then Box2D
+    public void Step(int walk = 0, bool swim = false)
+    {
+        player.Step(walk, jumped, swim);
+        jumped = false;
+        grid.Step();
+        Physics.Simulate(1f / 60);
+    }
 
     void Update()
     {
@@ -85,10 +97,14 @@ public class App : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha4)) brush = Mat.Oil;
         if (Input.GetKeyDown(KeyCode.B)) DropBox(cell);
         if (Input.GetKeyDown(KeyCode.C)) Reset();
+        if (Input.GetKeyDown(KeyCode.G)) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
+        int walk = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
+        jumped |= Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
+        bool swim = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
         radius = Mathf.Clamp(radius + (int)Mathf.Sign(Input.mouseScrollDelta.y) * (Input.mouseScrollDelta.y == 0 ? 0 : 2), 1, 30);
 
         clock = Mathf.Min(clock + Time.deltaTime, 3f / 60);
-        while (clock >= 1f / 60) { clock -= 1f / 60; Step(); }
+        while (clock >= 1f / 60) { clock -= 1f / 60; Step(walk, swim); }
     }
 
     // a round brush; thin matter is sprinkled, so it pours
@@ -100,7 +116,7 @@ public class App : MonoBehaviour
             {
                 if (x * x + y * y > radius * radius || Random.value > density) continue;
                 var there = grid.Get(cx + x, cy + y);
-                if (m == Mat.Air ? there != Mat.Air : there == Mat.Air) grid.Set(cx + x, cy + y, m);
+                if (m == Mat.Air ? there != Mat.Air && there != Mat.Actor : there == Mat.Air) grid.Set(cx + x, cy + y, m);
                 if (m == Mat.Air) grid.Wake(cx + x, cy + y);
             }
     }
@@ -152,6 +168,6 @@ public class App : MonoBehaviour
             }
         }
         GUI.Label(new Rect(x + 8, y + 6, W * scale - 16, 44),
-            "1 rock  2 sand  3 water  4 oil   |   LMB paint  RMB erase  wheel size   |   B box  C reset\nbrush: " + Core.Material.All[(int)brush].name + " (" + radius + ")");
+            "A D walk  SPACE jump / swim  G player to mouse   |   1 rock  2 sand  3 water  4 oil  LMB paint  RMB erase  wheel size   |   B box  C reset\nbrush: " + Core.Material.All[(int)brush].name + " (" + radius + ")");
     }
 }

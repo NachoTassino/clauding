@@ -149,6 +149,66 @@ public class SelfTest : MonoBehaviour
         Add("the blow depends on what falls", water > thin * 3 / 2, "spray over a water pool: water " + water + ", oil " + thin);
     }
 
+    void Body()
+    {
+        void Walk(Cells g, Player p, int steps, int way = 0, bool swim = false) { for (int i = 0; i < steps; i++) { p.Step(way, false, swim); g.Step(); } }
+        int Highest(Cells g, Mat m) { for (int y = g.H - 1; y >= 0; y--) for (int x = 0; x < g.W; x++) if (g.Get(x, y) == m) return y; return 0; }
+
+        var flat = Box(400, 100); var runner = new Player(flat, 20, 1);
+        Walk(flat, runner, 10); float x0 = runner.X; Walk(flat, runner, 60, 1); float ran = runner.X - x0;
+        Walk(flat, runner, 30); float top = 0; runner.Step(0, true, true);
+        for (int i = 0; i < 60; i++) { runner.Step(0, false, false); flat.Step(); top = Mathf.Max(top, runner.Y - 1); }
+        Add("player runs and jumps", ran > 140 && ran < 160 && top > 11 && top < 16 && runner.Y == 1,
+            ran.ToString("0") + " cells in a second, jumps " + top.ToString("0.0"));
+
+        int Stairs(int high) { var g = Box(200, 100); Fill(g, Mat.Rock, 50, 1, 199, high); var p = new Player(g, 20, 1); Walk(g, p, 60, 1); return (int)p.X; }
+        int over = Stairs(4), stopped = Stairs(5);
+        Add("player climbs steps of 4, not 5", over > 100 && stopped < 50, "after a second at x " + over + " and " + stopped);
+
+        var bed = Box(200, 100); Fill(bed, Mat.Sand, 1, 1, 198, 10); var walker = new Player(bed, 40, 11);
+        var before = (byte[])bed.mat.Clone(); int low = 99, up = 0, moved = 0;
+        for (int i = 0; i < 80; i++) { walker.Step(i < 40 ? 1 : -1, false, false); bed.Step(); low = Mathf.Min(low, (int)walker.Y); up = Mathf.Max(up, (int)walker.Y); }
+        for (int i = 0; i < before.Length; i++) if ((before[i] == (byte)Mat.Sand) != (bed.mat[i] == (byte)Mat.Sand)) moved++;
+        Add("player walks on sand without moving it", low == 11 && up == 11 && moved == 0, "feet at " + low + ".." + up + ", " + moved + " sand cells changed");
+
+        var puddle = Box(200, 100); Fill(puddle, Mat.Rock, 38, 1, 39, 3); Fill(puddle, Mat.Rock, 101, 1, 102, 3); Fill(puddle, Mat.Water, 40, 1, 100, 3);
+        var wader = new Player(puddle, 10, 1); Walk(puddle, wader, 30); int wet = puddle.Count(Mat.Water), drop = 0;
+        for (int i = 0; i < 70; i++) { wader.Step(1, false, false); puddle.Step(); drop = Mathf.Max(drop, Highest(puddle, Mat.Water)); }
+        Add("walking through a puddle splashes nothing", puddle.Count(Mat.Water) == wet && drop <= 7 && wader.X > 100,
+            "water " + puddle.Count(Mat.Water) + "/" + wet + ", never above row " + drop + " (the puddle is 3)");
+
+        // into a pool 60 deep, from just above it and from high up
+        bool floats = true, kept = true; var rests = new List<string>(); var thrown = new List<int>();
+        foreach (var from in new[] { 66, 200 })
+        {
+            var g = Box(100, 260); Fill(g, Mat.Water, 1, 1, 98, 60); var p = new Player(g, 48, from); int count = g.Count(Mat.Water), splash = 0;
+            for (int i = 0; i < 90; i++) { p.Step(0, false, false); g.Step(); splash = Mathf.Max(splash, Highest(g, Mat.Water) - 60); }
+            Walk(g, p, 600);
+            floats &= p.Y > 50 && p.Y < 58; kept &= g.Count(Mat.Water) == count; thrown.Add(splash); rests.Add(p.Y.ToString("0.0"));
+        }
+        Add("player floats low in water", floats && kept, "surface at 62, feet at " + string.Join(" and ", rests) + (kept ? ", no water lost" : ", WATER LOST"));
+        Add("only a hard fall splashes", thrown[0] <= 4 && thrown[1] >= 10, "from just above " + thrown[0] + " cells up, from 138 up " + thrown[1]);
+
+        var deep = Box(100, 260); Fill(deep, Mat.Oil, 1, 1, 98, 60); var sinker = new Player(deep, 48, 66); int oil = deep.Count(Mat.Oil);
+        Walk(deep, sinker, 600); float bottom = sinker.Y; Walk(deep, sinker, 40, 0, true);
+        Add("player sinks in oil and can swim up", bottom == 1 && sinker.Y > 15 && deep.Count(Mat.Oil) == oil, "rests at " + bottom + ", after 40 steps of swimming " + sinker.Y.ToString("0"));
+
+        var dam = Box(300, 100); var swept = new Player(dam, 70, 1); Fill(dam, Mat.Water, 1, 1, 60, 50); Walk(dam, swept, 120);
+        Add("a current carries the player", swept.X > 80, "a broken dam moved him from 70 to " + swept.X.ToString("0"));
+
+        // the sandbox itself: from the start through the puddle, up the sand, into the pool and out on the far side
+        app.Reset();
+        var room = app.grid; var me = app.player; Walk(room, me, 30);
+        int sand = room.Count(Mat.Sand), water = room.Count(Mat.Water), steps = 0;
+        while (steps < 600 && me.X < 112) { me.Step(1, false, false); room.Step(); steps++; }
+        me.Step(1, true, true); room.Step();
+        while (steps < 2400 && me.X < 248) { me.Step(1, false, false); room.Step(); steps++; }
+        Walk(room, me, 60); float swimming = me.Submerged;
+        for (int i = 0; i < 1200 && me.X < 266; i++) { me.Step(1, i % 40 == 0, true); room.Step(); }
+        Add("across the sandbox: sand, pool and out", swimming > .5f && me.X >= 266 && room.Count(Mat.Sand) == sand && room.Count(Mat.Water) == water && room.Count(Mat.Actor) == 28,
+            "submerged " + swimming.ToString("0.00") + " in the pool, ends at x " + me.X.ToString("0") + ", sand " + room.Count(Mat.Sand) + "/" + sand + ", water " + room.Count(Mat.Water) + "/" + water);
+    }
+
     IEnumerator Start()
     {
         yield return null;
@@ -156,6 +216,7 @@ public class SelfTest : MonoBehaviour
         {
             Matter();
             Pour();
+            Body();
             app.Reset();
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 300; i++) app.grid.Step();

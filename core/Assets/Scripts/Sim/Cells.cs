@@ -66,6 +66,19 @@ namespace Core
         public int Count(Mat m) { int n = 0; foreach (var c in mat) if (c == (byte)m) n++; return n; }
         public int Awake { get { int n = 0; foreach (var r in next) if (!r.Empty) n++; return n; } }
 
+        // what the player needs to know of the grid, and how it moves matter out of its way
+        public Kind KindAt(int x, int y) => In(x, y) ? KindOf(mat[y * W + x]) : Kind.Static;
+        // cells a step a liquid cell is running sideways: what a blow gave it, or one cell while it runs for somewhere lower
+        public float FlowAt(int x, int y) { if (!In(x, y)) return 0; int i = y * W + x; return vx[i] + (roamed[i] == 0 ? side[i] : 0); }
+
+        // the matter at (x, y) and at (X, Y) change places, and the one that lands at (X, Y) leaves with this velocity
+        public void Carry(int x, int y, int X, int Y, float sideways, float up)
+        {
+            if (!In(x, y) || !In(X, Y)) return;
+            int b = Swap(x, y, X, Y);
+            vx[b] = sideways; vy[b] = up; side[b] = 0; roamed[b] = 0; alone[b] = false;
+        }
+
         // the cell and what touches it must be looked at again next step
         public void Wake(int x, int y) => Mark(x - 1, y - 1, x + 1, y + 1);
 
