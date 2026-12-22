@@ -68,6 +68,42 @@ public class SelfTest : MonoBehaviour
         }
         Add("all fall alike", falls.TrueForAll(n => n > 55 && n < 75), "200 cells: sand " + falls[0] + ", water " + falls[1] + ", oil " + falls[2] + " steps");
 
+
+        // a body in the air falls as one: the same square all the way down
+        var shapes = new List<string>(); bool compact = true;
+        foreach (var m in new[] { Mat.Sand, Mat.Water, Mat.Oil })
+        {
+            var air = Box(120, 220); Fill(air, m, 40, 160, 79, 199); Run(air, 45);
+            int x0 = 999, x1 = 0, y0 = 999, y1 = 0; for (int y = 1; y < 220; y++) for (int x = 1; x < 119; x++) if (air.Get(x, y) == m) { x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y0 = Mathf.Min(y0, y); y1 = Mathf.Max(y1, y); }
+            compact &= x1 - x0 == 39 && y1 - y0 == 39; shapes.Add(m + " " + (x1 - x0 + 1) + "x" + (y1 - y0 + 1));
+        }
+        Add("a body falls in one piece", compact, "40x40 after 45 steps: " + string.Join(", ", shapes));
+
+        // oil dives further the harder it hits, comes back up, and the water under it ends flat
+        int Dives(int up, out int trapped)
+        {
+            var g = Box(160, 260); Fill(g, Mat.Water, 1, 1, 158, 50); Run(g, 60); Fill(g, Mat.Oil, 77, 51 + up, 82, 56 + up);
+            int deepest = 0;
+            for (int k = 0; k < 2500; k++)
+            {
+                g.Step();
+                if (k < 240) for (int y = 1; y < 50; y++) { bool found = false; for (int x = 1; x < 159 && !found; x++) found = g.Get(x, y) == Mat.Oil; if (found) { deepest = Mathf.Max(deepest, 50 - y); break; } }
+            }
+            trapped = 0; for (int x = 1; x < 159; x++) { int top = Top(g, x, Mat.Water); for (int y = 1; y < top; y++) if (g.Get(x, y) == Mat.Oil) trapped++; }
+            return deepest;
+        }
+        int near = Dives(10, out int under1), far = Dives(150, out int under2);
+        Add("oil dives and comes back up", far >= near + 8 && under1 == 0 && under2 == 0, "from 10 cells " + near + " deep, from 150 cells " + far + " deep; " + (under1 + under2) + " cells left under water");
+
+        var splash = Box(160, 260); Fill(splash, Mat.Water, 1, 1, 158, 50); Run(splash, 60); Fill(splash, Mat.Water, 65, 140, 94, 169);
+        int thrown = 0; for (int k = 0; k < 200; k++) { splash.Step(); for (int y = 200; y > 55; y--) { bool found = false; for (int x = 1; x < 159 && !found; x++) found = Mathf.Abs(x - 80) > 30 && splash.Get(x, y) == Mat.Water; if (found) { thrown = Mathf.Max(thrown, y - 50); break; } } }
+        Run(splash, 900);
+        Add("a mass splashes and calms down", thrown >= 8 && thrown < 90 && splash.Awake == 0, "water thrown " + thrown + " cells up beside the impact, " + splash.Awake + " blocks awake 900 steps later");
+
+        var rest = Box(200, 200); Fill(rest, Mat.Sand, 20, 120, 60, 170); Fill(rest, Mat.Water, 80, 100, 130, 180); Fill(rest, Mat.Oil, 140, 60, 180, 130); Fill(rest, Mat.Rock, 90, 60, 120, 63);
+        Run(rest, 1500);
+        int hanging = 0; for (int y = 2; y < 200; y++) for (int x = 1; x < 199; x++) { var c = rest.Get(x, y); if (c != Mat.Air && c != Mat.Rock && rest.Get(x, y - 1) == Mat.Air) hanging++; }
+        Add("nothing left hanging", hanging == 0 && rest.Awake == 0, hanging + " cells with air under them, " + rest.Awake + " blocks awake");
     }
 
     IEnumerator Start()
@@ -91,6 +127,10 @@ public class SelfTest : MonoBehaviour
 
         app.Reset();
         for (int i = 0; i < 40; i++) app.grid.Step();
+        // for the picture: a mass of water over the pool and a blob of oil beside it, caught as they hit
+        for (int y = 150; y < 185; y++) for (int x = 140; x < 175; x++) app.grid.Set(x, y, Mat.Water);
+        for (int y = 170; y < 200; y++) for (int x = 210; x < 240; x++) app.grid.Set(x, y, Mat.Oil);
+        for (int i = 0; i < 52; i++) app.grid.Step();
         app.DropBox(new Vector2(250, 225)); app.DropBox(new Vector2(40, 200));
         for (int i = 0; i < 30; i++) app.Step();
         yield return new WaitForEndOfFrame();

@@ -31,7 +31,7 @@ namespace Core
             new Material("rock",  Kind.Static,  10,    0,    0,    0,        0x5a5563, 22),
             new Material("sand",  Kind.Powder,  6,     0,    0,    0,        0xc9a86a, 26),
             new Material("water", Kind.Liquid,  4,     8,    .06f, .15f,     0x2f6fd6, 8),
-            new Material("oil",   Kind.Liquid,  1,     3,    .3f,  .6f,      0x4a3420, 8),
+            new Material("oil",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x4a3420, 8),
         };
     }
 }

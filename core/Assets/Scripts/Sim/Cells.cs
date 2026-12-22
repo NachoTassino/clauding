@@ -12,11 +12,11 @@ namespace Core
         public const int Block = 64;
         public const float Pull = 350f / 3600;   // gravity, the same for everything: 350 cells/s2 (Noita) in cells per step per step
         const float Fastest = 8;                 // cells a step: nothing falls faster
-        const float Upmost = 2.2f;               // ...and nothing is thrown up faster than this
+        const float Upmost = 1.7f;               // ...and nothing is thrown up faster than this
         const float Widest = 4;                  // ...or runs sideways faster than this
         const float Strike = 2;                  // a landing this fast is a blow
         const float Plunge = 1;                  // speed it takes to push into another liquid
-        const float Moving = .5f;                // falling faster than this, a cell is something to follow, not to land on
+        const float Moving = .01f;               // falling at all, a cell is something to follow, not to land on
         const int Sight = 48;                    // how far a liquid looks sideways for somewhere lower
         const byte Restless = 120;               // steps a liquid with nowhere to fall keeps wandering on a level before it settles
 
@@ -144,6 +144,8 @@ namespace Core
             // what is below is falling too: go on with it, instead of landing on it in mid air
             if (y > 0 && (beneath == Kind.Liquid || beneath == Kind.Powder) && vy[i - W] < -Moving) { vy[i] = vy[i - W]; Wake(x, y); return; }
             if (beneath == Kind.Liquid && under != m && v >= Plunge) { Dive(x, y, i, v); return; }
+            // caught up with its own kind inside another liquid: it pushes the cell ahead, so a mass dives deeper than a drop
+            if (v >= Plunge && under == m && In(x, y - 2) && Wet(x, y - 1, m)) vy[i - W] = -v * .8f;
             if (v >= Strike) Land(x, y, i, v, beneath);
             vy[i] = 0;
             if (Glide(x, y, i, kind)) return;
@@ -156,18 +158,17 @@ namespace Core
             Settle(x, y, i, kind);
         }
 
-        // viscosity: a liquid cell takes on some of the speed of its own kind around it
+        // viscosity: a liquid cell takes on some of the sideways speed of its own kind around it (never the falling speed: that
+        // would mix cells already moved this step with ones that have not, and pull a falling body apart)
         void Share(int x, int y, int i, Material info)
         {
-            float sx = 0, sy = 0; int n = 0;
+            float sum = 0; int n = 0;
             byte m = mat[i];
-            if (x > 0 && mat[i - 1] == m) { sx += vx[i - 1]; sy += vy[i - 1]; n++; }
-            if (x < W - 1 && mat[i + 1] == m) { sx += vx[i + 1]; sy += vy[i + 1]; n++; }
-            if (y > 0 && mat[i - W] == m) { sx += vx[i - W]; sy += vy[i - W]; n++; }
-            if (y < H - 1 && mat[i + W] == m) { sx += vx[i + W]; sy += vy[i + W]; n++; }
-            if (n == 0) return;
-            vx[i] += (sx / n - vx[i]) * info.viscosity;
-            vy[i] += (sy / n - vy[i]) * info.viscosity;
+            if (x > 0 && mat[i - 1] == m) { sum += vx[i - 1]; n++; }
+            if (x < W - 1 && mat[i + 1] == m) { sum += vx[i + 1]; n++; }
+            if (y > 0 && mat[i - W] == m) { sum += vx[i - W]; n++; }
+            if (y < H - 1 && mat[i + W] == m) { sum += vx[i + W]; n++; }
+            if (n > 0) vx[i] += (sum / n - vx[i]) * info.viscosity;
         }
 
         // through the air: the speed builds up, the same for every material
@@ -199,7 +200,7 @@ namespace Core
             float s = vx[i];
             var info = Material.All[mat[i]];
             if (!Air(x, y - 1)) s *= kind == Kind.Powder ? .6f : .94f - info.viscosity * .2f;
-            else s *= .995f;
+            else s *= .97f;
             s = Math.Max(-Widest, Math.Min(Widest, s));
             if (Math.Abs(s) < .25f) { vx[i] = 0; return false; }
 
@@ -230,19 +231,49 @@ namespace Core
                 byte under = mat[i - W];
                 if (KindOf(under) != Kind.Liquid || under == m) break;
                 i = Swap(x, y, x, y - 1); y--;
-                v -= .2f * Material.All[under].density / Material.All[m].density;
+                Expel(x, y + 1, v, m);
+                v -= .1f * Material.All[under].density / Material.All[m].density;
             }
             vy[i] = -Math.Max(0, v);
             Wake(x, y);
         }
 
+        bool Wet(int x, int y, byte m)
+        {
+            bool Other(int X, int Y) => In(X, Y) && mat[Y * W + X] != m && KindOf(mat[Y * W + X]) == Kind.Liquid;
+            return Other(x - 1, y) || Other(x + 1, y) || Other(x, y - 1);
+        }
+
+        // the liquid a diving cell has just pushed up does not climb through whatever is coming behind: it leaves to the side,
+        // to the nearest open surface, and is thrown up there. That is the splash around the point of impact
+        void Expel(int x, int y, float v, byte diver)
+        {
+            int way = (Roll() & 1) == 0 ? 1 : -1;
+            for (int turn = 0; turn < 2; turn++, way = -way)
+                for (int k = 1; k <= Sight; k++)
+                {
+                    int X = x + way * k;
+                    if (!In(X, y) || KindOf(mat[y * W + X]) == Kind.Static) break;
+                    int Y = y;
+                    while (Y < y + 12 && In(X, Y) && KindOf(mat[Y * W + X]) == Kind.Liquid && mat[Y * W + X] != diver) Y++;
+                    if (!Air(X, Y) || Y == 0 || KindOf(mat[(Y - 1) * W + X]) != Kind.Liquid || mat[(Y - 1) * W + X] == diver) continue;
+                    int j = Swap(x, y, X, Y);
+                    vy[j] = Math.Min(Upmost, v * (.1f + .2f * Chance()));
+                    vx[j] = way * v * .15f * Chance();
+                    return;
+                }
+        }
+
         // a blow: what fell runs out sideways, and a liquid it struck is shoved up around the point
         void Land(int x, int y, int i, float v, Kind beneath)
         {
-            // out towards where there is room, so the edges of a mass burst outwards; by chance when both sides are alike
+            // out towards where there is room, so the edges of a mass burst outwards and its inside stays put
             bool left = Air(x - 1, y), right = Air(x + 1, y);
-            float way = left != right ? (right ? 1 : -1) : (Roll() & 1) == 0 ? 1 : -1;
-            vx[i] += way * v * (KindOf(mat[i]) == Kind.Liquid ? .45f : .2f);
+            if (left || right)
+            {
+                float way = left != right ? (right ? 1 : -1) : (Roll() & 1) == 0 ? 1 : -1;
+                vx[i] += way * v * (KindOf(mat[i]) == Kind.Liquid ? .3f : .15f);
+            }
             if (beneath == Kind.Liquid) Shove(x, y - 1, v, Material.All[mat[i]].density);
         }
 
@@ -262,7 +293,7 @@ namespace Core
                     if (KindOf(mat[j]) != Kind.Liquid) break;
                     if (!Air(X, Y + 1) || Chance() > .35f) continue;
                     float up = v * weight * .07f / (1 + k * .3f);
-                    vy[j] = Math.Min(Upmost, Math.Max(vy[j], 0) + up);
+                    vy[j] = Math.Min(Upmost * (.5f + .5f * Chance()), Math.Max(vy[j], 0) + up);      // no two drops alike
                     vx[j] += dir * up * .4f;
                     Wake(X, Y);
                 }
@@ -283,7 +314,7 @@ namespace Core
                 int far = 0; bool drop = false;
                 for (int k = 1; k <= Sight; k++)
                 {
-                    if (!Air(x + dir * k, y)) break;
+                    if (!Yields(m, x + dir * k, y)) break;      // through air, or through a lighter liquid: water levels under oil
                     far = k;
                     if (Yields(m, x + dir * k, y - 1)) { drop = true; break; }
                 }
