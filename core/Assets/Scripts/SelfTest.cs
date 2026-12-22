@@ -1,0 +1,91 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using Core;
+using UnityEngine;
+
+// --self-test <report.json>: the promises of the design, checked, plus a picture of the sandbox next to the report.
+public class SelfTest : MonoBehaviour
+{
+    [Serializable] class Check { public string name; public bool passed; public string detail; }
+    [Serializable] class Report { public List<Check> checks = new List<Check>(); }
+
+    public App app;
+    static string Arg
+    {
+        get { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "--self-test"); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
+    }
+    public static bool Wanted => Arg != null;
+
+    readonly Report report = new Report();
+    void Add(string name, bool passed, string detail) => report.checks.Add(new Check { name = name, passed = passed, detail = detail });
+
+    static Cells Box(int w, int h)
+    {
+        var g = new Cells(w, h, 5);
+        for (int x = 0; x < w; x++) g.Set(x, 0, Mat.Rock);
+        for (int y = 0; y < h; y++) { g.Set(0, y, Mat.Rock); g.Set(w - 1, y, Mat.Rock); }
+        return g;
+    }
+    static void Fill(Cells g, Mat m, int x0, int y0, int x1, int y1) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) g.Set(x, y, m); }
+    static void Run(Cells g, int steps) { for (int i = 0; i < steps; i++) g.Step(); }
+    static int Top(Cells g, int x, Mat m) { for (int y = g.H - 1; y >= 0; y--) if (g.Get(x, y) == m) return y; return 0; }
+    static float Height(Cells g, Mat m) { long sum = 0; int n = 0; for (int y = 0; y < g.H; y++) for (int x = 0; x < g.W; x++) if (g.Get(x, y) == m) { sum += y; n++; } return n == 0 ? 0 : sum / (float)n; }
+
+    void Matter()
+    {
+        var keep = Box(200, 150); Fill(keep, Mat.Sand, 20, 80, 60, 120); Fill(keep, Mat.Water, 80, 60, 140, 130); Fill(keep, Mat.Oil, 150, 40, 190, 90);
+        int sand = keep.Count(Mat.Sand), water = keep.Count(Mat.Water), oil = keep.Count(Mat.Oil);
+        Run(keep, 900);
+        Add("nothing lost", keep.Count(Mat.Sand) == sand && keep.Count(Mat.Water) == water && keep.Count(Mat.Oil) == oil,
+            "sand " + keep.Count(Mat.Sand) + "/" + sand + ", water " + keep.Count(Mat.Water) + "/" + water + ", oil " + keep.Count(Mat.Oil) + "/" + oil);
+
+        var pile = Box(201, 150); Fill(pile, Mat.Sand, 90, 40, 110, 120); Run(pile, 900);
+        int height = Top(pile, 100, Mat.Sand), wide = 0; for (int x = 1; x < 200; x++) if (pile.Get(x, 1) == Mat.Sand) wide++;
+        Add("sand heaps", height > 15 && wide > height * 1.4f && wide < height * 2.8f, "a heap " + height + " high and " + wide + " wide");
+
+        var flat = Box(200, 150); Fill(flat, Mat.Water, 1, 1, 60, 90); Run(flat, 1500);
+        int low = 999, high = 0; for (int x = 1; x < 199; x++) { int t = Top(flat, x, Mat.Water); low = Mathf.Min(low, t); high = Mathf.Max(high, t); }
+        Add("water levels", high - low <= 3, "surface between " + low + " and " + high);
+        Run(flat, 600);
+        Add("still water sleeps", flat.Awake == 0, flat.Awake + " blocks still awake");
+
+        var layers = Box(100, 120); Fill(layers, Mat.Oil, 1, 1, 98, 20); Fill(layers, Mat.Water, 1, 21, 98, 40); Run(layers, 1500);
+        Add("oil floats", Height(layers, Mat.Oil) > Height(layers, Mat.Water) + 10, "oil sits " + (Height(layers, Mat.Oil) - Height(layers, Mat.Water)).ToString("0") + " cells above water");
+
+        var dam = Box(120, 100); Fill(dam, Mat.Rock, 60, 1, 63, 70); Fill(dam, Mat.Water, 1, 1, 59, 60); Run(dam, 600);
+        int past = 0; for (int y = 1; y < 100; y++) for (int x = 64; x < 119; x++) if (dam.Get(x, y) == Mat.Water) past++;
+        Add("rock holds", past == 0, past + " cells of water got through");
+    }
+
+    IEnumerator Start()
+    {
+        yield return null;
+        try
+        {
+            Matter();
+            app.Reset();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 300; i++) app.grid.Step();
+            double ms = clock.Elapsed.TotalMilliseconds / 300;
+            Add("speed", ms < 8, ms.ToString("0.00") + " ms a step while the sandbox settles");
+
+            var box = app.DropBox(new Vector2(60, 200));
+            for (int i = 0; i < 240; i++) App.Physics.Simulate(1f / 60);
+            float y = box.position.y * App.CellsPerMetre;
+            Add("box2d", Mathf.Abs(y - 132) < 1.5f, "a 12 cell box dropped on the ledge at 126 rests with its centre at " + y.ToString("0.0"));
+        }
+        catch (Exception e) { Add("no exceptions", false, e.ToString()); }
+
+        app.Reset();
+        for (int i = 0; i < 40; i++) app.grid.Step();
+        app.DropBox(new Vector2(250, 225)); app.DropBox(new Vector2(40, 200));
+        for (int i = 0; i < 30; i++) app.Step();
+        yield return new WaitForEndOfFrame();
+        var shot = ScreenCapture.CaptureScreenshotAsTexture();
+        File.WriteAllBytes(Path.ChangeExtension(Arg, ".png"), shot.EncodeToPNG());
+        File.WriteAllText(Arg, JsonUtility.ToJson(report, true));
+        Application.Quit(report.checks.TrueForAll(c => c.passed) ? 0 : 1);
+    }
+}
