@@ -4,7 +4,7 @@ using UnityEngine;
 // Every level is a strip of a planetoid rolled into a cylinder: gravity is straight down, the two sides are one (the world's x wraps),
 // the ground is on top and the goal line (the portal) runs along the bottom. Sizes are metres.
 //  - walk off one side and you come in from the other; whatever is far from the player is moved to its near image (Game.Localize)
-//  - its rock is laid down by depth (0 at the ground, 1 at the goal line): the Strata table says what is buried where
+//  - what lies in its rock is its kind's palette, by depth (0 at the ground, 1 at the goal line): see Palette()
 //  - hard rock (Mat.Bedrock) runs in veins along the strata, only deep, near the goal line: no starting tool breaks it, so a dig
 //    straight down does not pay
 //  - a station's town of halls hangs under the landing; rows of caves lead sideways and down to the goal line
@@ -63,10 +63,10 @@ public partial class Game
         }
     }
 
-    // the body: rock, the kind's two other rocks by noise (the low one near the ground, the second one deeper), natural caves.
+    // the body: one host rock and its natural caves (what else lies in it: LayStrata, after everything is carved).
     // Caves are read from noise whose lookup point is first pushed about by other noise (domain warping), so no edge is straight or
     // round; with rules.passage the caves are winding passages (a ridge of the noise) rather than blobs (Caves.cs)
-    void LayRock(Mat rock, Mat second, Mat low)
+    void LayRock(Mat rock)
     {
         var w = world; float off = Rand(0, 1000), warp = rules.warp;
         bool icy = mapKind == MapKind.Asteroid || mapKind == MapKind.Comet;
@@ -82,11 +82,10 @@ public partial class Game
                 float f = 1 - y / g;
                 float wx = x + (N(x, y + 13, .045f) - .5f) * 2 * warp, wy = y + (N(x, y + 71, .045f) - .5f) * 2 * warp;
                 float n = N(wx, wy, rules.passage > 0 ? .055f : .12f) + (N(x, y + 40, .45f) - .5f) * .16f;
-                float m = N(x + 77, y, .24f) + (N(x, y + 9, 1.1f) - .5f) * .1f;
                 bool cave = y < g - 1.2f && f > .04f && (rules.passage > 0 ? Mathf.Abs(n - .5f) < rules.passage : n > theme.cave);
                 Mat mat = cave ? Mat.Air
                     : icy && g - y < .2f + N(x * 3, 5, .9f) * .25f ? Mat.Snow                       // snow lies on an icy crust
-                    : m > Mathf.Lerp(.72f, .6f, f) ? second : m < Mathf.Lerp(.42f, .24f, f) ? low : rock;
+                    : rock;
                 if (mat != Mat.Air) w.Fill(X, Y, 0, X, Y, 0, mat);
             }
         });
@@ -133,63 +132,133 @@ public partial class Game
 
     // a random point between two depths, even over the area
     Vector2 InBand(float from, float to) => new Vector2(Span(0, width), Span(depthM * (1 - to), depthM * (1 - from)));
-    float BandArea(float from, float to) => width * depthM * (to - from);
 
     // ---------- what is buried where ----------
-    // Each row puts pockets of a material between two depths (0 the ground, 1 the core): `per` of them for every 1000 m² of that band,
-    // and `perLayer` more for each layer down (hazards grow with depth). A vein is a string of pockets along the strata.
-    // A slot is the kind's own material (its liquids and gases); Fixed uses `mat`.
-    enum Source { Fixed, Liquid, Liquid2, Gas, Gas2 }
-    struct Stratum { public Mat mat; public Source source; public float from, to, per, perLayer, min, max; public bool vein; }
-    static Stratum Row(Mat m, float from, float to, float per, float min, float max, bool vein = false, float perLayer = 0, Source source = Source.Fixed) =>
-        new Stratum { mat = m, source = source, from = from, to = to, per = per, perLayer = perLayer, min = min, max = max, vein = vein };
+    // As in Noita nothing is sprinkled: a map is one host rock, plus the few materials of its palette, each lying one way:
+    //  Skin   patches of the rock's face, along the cave walls (`max` metres deep)
+    //  Mass   big bodies of another rock
+    //  Vein   strings of blobs along the strata
+    //  Pocket sealed in the rock: only where the whole blob and a rim round it are rock (powders, gases, slag)
+    //  Pool   a bowl sunk into a floor, only where rock closes it below and to the sides: liquids rest where they are put
+    // One chance for each `every` x `every` metres between two depths (0 ground, 1 goal line), so finds are spaced, not clumped
+    // or bare. `min`, `max`: the radius in metres. A new material is one row.
+    enum Lie { Skin, Mass, Vein, Pocket, Pool }
+    struct Stratum { public Mat mat; public Lie lie; public float from, to, every, chance, min, max; }
+    static Stratum Row(Mat m, Lie lie, float from, float to, float every, float chance, float min, float max) =>
+        new Stratum { mat = m, lie = lie, from = from, to = to, every = every, chance = chance, min = min, max = max };
 
-    static readonly Stratum[] Strata = {
-        Row(Mat.Ice,        0,   .3f,  3,   .4f, .9f, vein: true),            // the crust: ice and loose regolith, frozen gas
-        Row(Mat.Regolith,   0,   .25f, 4,   .6f, 1.4f),
-        Row(Mat.DryIce,     0,   .35f, 2.5f, .35f, 1f),
-        Row(Mat.MethaneIce, 0,   .35f, 2.5f, .35f, 1f),
-        Row(Mat.Sand,       .05f, .5f, 6,   .6f, 1.6f),
-        Row(Mat.Air,        .1f, .65f, 4,   .8f, 2.4f, source: Source.Liquid),    // the kind's liquids: the first higher up, the second deeper
-        Row(Mat.Air,        .35f, .9f, 3,   .8f, 2.2f, source: Source.Liquid2),
-        Row(Mat.Air,        .1f, .6f,  2.5f, .5f, 1.3f, source: Source.Gas),
-        Row(Mat.Air,        .4f, .9f,  1.5f, .5f, 1.3f, source: Source.Gas2),
-        Row(Mat.Ore,        .15f, .95f, 7,  .25f, .6f, vein: true),           // the mantle: ore runs in veins
-        Row(Mat.Thermite,   .3f, .9f,  .5f, .5f, 1.1f, perLayer: .35f),
-        Row(Mat.Lift,       .4f, .8f,  .6f, .5f, 1f),
-        Row(Mat.Crystal,    .55f, 1,   2,   .2f, .5f, vein: true),            // the deep: crystal, radioactive ore, basalt and slag near the core
-        Row(Mat.RadOre,     .6f, 1,    .4f, .3f, .6f, vein: true, perLayer: .4f),
-        Row(Mat.Basalt,     .75f, 1,   3,   1f, 2.5f),
-        Row(Mat.Lava,       .82f, .97f, 2.5f, 1f, 2.2f),
-    };
-
-    Mat SlotMat(Stratum s) => s.source == Source.Liquid ? theme.liquid : s.source == Source.Liquid2 ? theme.liquid2 : s.source == Source.Gas ? theme.gas : s.source == Source.Gas2 ? theme.gas2 : s.mat;
-    static bool Diggable(Mat m) => m != Mat.Air && m != Mat.Bedrock && m != Mat.Hull;
-
-    void Bury(Mat m, Vector2 at, float size, bool vein)
+    // the palette of a kind that has none of its own: its theme's rocks, liquids and gases, and what every body holds
+    IEnumerable<Stratum> Palette()
     {
-        if (!vein)                                                  // a lump of three overlapping balls, so no pocket is a perfect circle
+        if (rules.strata != null) { foreach (var s in rules.strata) yield return s; yield break; }
+        float hazard = 1 + .15f * depth;                                  // hazards grow with depth
+        yield return Row(theme.low,     Lie.Skin,   0,     1,    9,  .4f,        0,    .6f);
+        yield return Row(theme.second,  Lie.Mass,   .35f,  1,    24, .5f,        2.5f, 6);
+        yield return Row(theme.liquid,  Lie.Pool,   .05f,  .65f, 15, .7f,        1.2f, 2.6f);
+        yield return Row(theme.liquid2, Lie.Pool,   .4f,   .95f, 17, .6f,        1.2f, 2.4f);
+        yield return Row(theme.gas,     Lie.Pocket, .1f,   .6f,  20, .5f,        .8f,  1.6f);
+        yield return Row(theme.gas2,    Lie.Pocket, .45f,  .9f,  24, .5f,        .8f,  1.6f);
+        yield return Row(Mat.Ore,       Lie.Vein,   .15f,  .95f, 13, .7f,        .25f, .55f);
+        yield return Row(Mat.Crystal,   Lie.Vein,   .55f,  1,    17, .5f,        .2f,  .45f);
+        yield return Row(Mat.RadOre,    Lie.Vein,   .6f,   1,    30, .3f * hazard, .3f, .55f);
+        yield return Row(Mat.Lava,      Lie.Pocket, .82f,  .97f, 14, .5f * hazard, 1,   2);
+        switch (mapKind)
         {
-            Dig(at, size * .8f, m, Diggable);
-            for (int k = 0; k < 2; k++) Dig(at + Random.insideUnitCircle.normalized * size * .6f, size * Span(.5f, .75f), m, Diggable);
-            return;
+            case MapKind.Derelict: yield return Row(Mat.Scrap, Lie.Pocket, .05f, .95f, 16, .7f, .5f, 1.2f); yield return Row(Mat.Sulfur, Lie.Pocket, .2f, .9f, 26, .6f, .5f, 1); break;
+            case MapKind.Mine:     yield return Row(Mat.Ore, Lie.Vein, .05f, .95f, 9, .6f, .4f, 1); yield return Row(Mat.Thermite, Lie.Pocket, .3f, .9f, 24, .3f * hazard, .5f, 1); break;
+            case MapKind.Brittle:  yield return Row(Mat.Amber, Lie.Vein, .2f, .95f, 22, .5f, .3f, .7f); yield return Row(Mat.Sand, Lie.Pocket, .05f, .5f, 17, .6f, .6f, 1.4f); break;
+            case MapKind.Reactor:  yield return Row(Mat.Ash, Lie.Skin, .3f, 1, 12, .3f, 0, .5f); yield return Row(Mat.Scrap, Lie.Pocket, .1f, .9f, 22, .6f, .5f, 1.2f); break;
+            case MapKind.Wreck:    yield return Row(Mat.Scrap, Lie.Pocket, .05f, .95f, 16, .7f, .5f, 1.2f); yield return Row(Mat.Sulfur, Lie.Pocket, .2f, .9f, 28, .6f, .4f, 1); break;
+            case MapKind.Comet:    yield return Row(Mat.Snow, Lie.Skin, 0, .5f, 8, .5f, 0, .8f); yield return Row(Mat.DryIce, Lie.Mass, .1f, .8f, 22, .5f, 1, 2.6f); yield return Row(Mat.MethaneIce, Lie.Mass, .3f, .9f, 24, .5f, 1, 2.6f); break;
+            case MapKind.Biodome:  yield return Row(Mat.Moss, Lie.Skin, 0, 1, 7, .6f, 0, .4f); yield return Row(Mat.Amber, Lie.Vein, .1f, .9f, 18, .6f, .3f, .7f); yield return Row(Mat.Spores, Lie.Pocket, .2f, .9f, 20, .5f, .6f, 1.4f); break;
+            case MapKind.Geode:    yield return Row(Mat.Crystal, Lie.Vein, .05f, 1, 10, .7f, .3f, .8f); yield return Row(Mat.Amber, Lie.Mass, .2f, .9f, 22, .4f, .8f, 1.6f); break;
+            case MapKind.Foundry:  yield return Row(Mat.Ash, Lie.Skin, 0, 1, 10, .4f, 0, .7f); yield return Row(Mat.Sulfur, Lie.Pocket, .2f, .9f, 24, .5f, .4f, 1); break;
         }
-        var dir = new Vector2(rng.Next(2) * 2 - 1, Span(-.5f, .5f)).normalized;      // along the strata
-        for (int k = Rand(3, 7); k > 0; k--) { Dig(at, size * Span(.6f, 1f), m, Diggable); at += dir * size * 1.4f + Random.insideUnitCircle * size * .5f; }
     }
 
-    void LayStrata()
+    bool HostRock(Mat m) => m == palRock || m == theme.second || m == theme.low;
+
+    void LayStrata(Vector2 spawn)
     {
-        foreach (var s in rules.strata ?? Strata)
+        foreach (var s in Palette())
         {
-            int n = Mathf.RoundToInt(BandArea(s.from, s.to) / 1000 * (s.per + s.perLayer * depth));
-            var m = SlotMat(s);
-            for (int i = 0; i < n; i++) Bury(m, InBand(s.from, s.to), Span(s.min, s.max), s.vein);
+            if (s.lie == Lie.Skin) { Skin(s); continue; }
+            int across = Mathf.Max(1, Mathf.RoundToInt(width / s.every));       // a whole number round the cylinder
+            float sx = width / across, sy = s.every * (s.lie == Lie.Pool ? .6f : 1);
+            for (float y = depthM * (1 - s.to); y < depthM * (1 - s.from); y += sy)
+                for (int i = 0; i < across; i++)
+                {
+                    if (rng.NextDouble() >= s.chance) continue;
+                    float r = Span(s.min, s.max);
+                    Vector2 Spot() => new Vector2((i + Span(.1f, .9f)) * sx, y + Span(.1f, .9f) * sy);
+                    var at = Spot();
+                    if (s.lie == Lie.Pool)                                      // a pool needs a floor to sit in: a few goes
+                        for (int tries = 0; tries < 12; tries++, at = Spot())
+                        { if ((Mathf.Abs(Lap(at.x - spawn.x)) > 12 || at.y < spawn.y - 12) && Pool(s.mat, at, r)) break; }
+                    else if (s.lie == Lie.Pocket) { if (Sealed(at, r + .5f)) Blob(s.mat, at, r, r * .8f); }
+                    else if (s.lie == Lie.Mass) Blob(s.mat, at, r * 1.3f, r * .8f);
+                    else
+                    {
+                        var along = new Vector2(rng.Next(2) * 2 - 1, Span(-.4f, .4f)).normalized;
+                        for (int k = Rand(2, 6); k > 0; k--, at += along * r * 2) Blob(s.mat, at, r * 1.5f, r);
+                    }
+                }
         }
-        for (int i = 0; i < rules.radOre; i++) Bury(Mat.RadOre, InBand(.6f, .95f), Span(.3f, .5f), false);      // a special find
-        // each kind's own deposits (the counts were written for a 64 x 88 m map: scaled to this body's area)
-        float per = width * depthM / (64 * 88);
-        KindDeposits((m, n, a, b) => { for (int i = 0, k = Mathf.RoundToInt(n * per); i < k; i++) Dig(InBand(.05f, .95f), Span(a, b), m, Diggable); });
+    }
+
+    // an uneven ellipse of m in place of host rock
+    void Blob(Mat m, Vector2 at, float rx, float ry)
+    {
+        int cx = Cell(at.x), cy = Cell(at.y), ax = Mathf.Max(1, Cell(rx)), ay = Mathf.Max(1, Cell(ry));
+        for (int x = -ax - ax / 3; x <= ax + ax / 3; x++) for (int y = -ay - ay / 3; y <= ay + ay / 3; y++)
+        {
+            float u = (float)x / ax, v = (float)y / ay, edge = .65f + .7f * Mathf.PerlinNoise(at.x + x * .11f, at.y + y * .11f);
+            if (u * u + v * v <= edge * edge && HostRock(world.Get(cx + x, cy + y, 0))) world.Set(cx + x, cy + y, 0, m);
+        }
+    }
+
+    bool Sealed(Vector2 at, float r)
+    {
+        int cx = Cell(at.x), cy = Cell(at.y), n = Cell(r * 1.35f);
+        for (int x = -n; x <= n; x += 2) for (int y = -n; y <= n; y += 2) if (x * x + y * y <= n * n && !HostRock(world.Get(cx + x, cy + y, 0))) return false;
+        return true;
+    }
+
+    // a bowl of liquid sunk into the floor under a point in the open: its surface level with the lowest of the floor across it
+    bool Pool(Mat m, Vector2 at, float half)
+    {
+        int cx = Cell(at.x), top = Cell(at.y), w = Cell(half), deep = Cell(half * .55f), lip = Cell(.3f);
+        if (world.Get(cx, top, 0) != Mat.Air) return false;
+        int FloorAt(int x) { int y = top; while (y > 1 && top - y < 150 && world.Get(x, y, 0) == Mat.Air) y--; return y; }
+        int first = FloorAt(cx), level = first;
+        for (int x = cx - w - lip; x <= cx + w + lip; x++) level = Mathf.Min(level, FloorAt(x));
+        if (first - level > Cell(.8f) || level - deep - lip < 1) return false;
+        for (int x = cx - w - lip; x <= cx + w + lip; x++) for (int y = level - deep - lip; y <= level; y++)
+            if (!HostRock(world.Get(x, y, 0))) return false;                  // it would leak
+        for (int x = -w; x <= w; x++)
+        {
+            float u = (float)x / w; int d = Mathf.RoundToInt(deep * Mathf.Sqrt(1 - u * u));
+            for (int y = level - d; y <= level; y++) world.Set(cx + x, y, 0, m);
+            for (int y = level + 1; y <= first && HostRock(world.Get(cx + x, y, 0)); y++) world.Set(cx + x, y, 0, Mat.Air);
+        }
+        return true;
+    }
+
+    void Skin(Stratum s)
+    {
+        const int step = 4;
+        var d = world.Distance(step, m => m == Mat.Air, out int gw, out int gh);
+        float o = Rand(0, 1000), least = Mathf.Lerp(.7f, .3f, s.chance), f = 1 / s.every;
+        int y0 = Mathf.Max(0, Cell(depthM * (1 - s.to))), y1 = Mathf.Min(gh * step, Cell(depthM * (1 - s.from)));
+        EachRow(y0, y1, Y =>
+        {
+            for (int X = 0; X < gw * step; X++)
+            {
+                float near = d[Y / step * gw + X / step];
+                if (near > s.max || world.Get(X, Y, 0) != palRock) continue;
+                if (PN(X * World.S, Y * World.S, f, f, o, o) > least) world.Fill(X, Y, 0, X, Y, 0, s.mat);
+            }
+        });
     }
 
     // ---------- rows of caves ----------

@@ -130,9 +130,8 @@ public partial class Game
         ceilingY = groundMax + 9;
         var spawn = new Vector2(width / 2, top);
 
-        LayRock(rock, second, low);
+        LayRock(rock);
         LayHardRock();
-        LayStrata();
 
         // the layout: a station's town of halls under the landing, then rings of caves round and down to the core
         var L = new Layout();
@@ -182,13 +181,7 @@ public partial class Game
                     floorY = c.y - size + 1;
                 }
             }
-            if (i % 2 == 0)
-            {
-                if (hall) Dig(new Vector2(c.x + Span(-hw * .5f, hw * .5f), c.y - hh), Span(1.5f, 2.4f), i % 4 == 0 ? liquid : liquid2, m => m != Mat.Air);
-                else if (rules.pools != null) Dig(new Vector2(c.x + Span(-size, size) * .6f, floorY + .1f), Span(.9f, 1.5f), rules.pools[(i / 2) % rules.pools.Length], m => m != Mat.Air);      // a pool sunk in the floor
-                else Dig(c + Vector2.down * size, size * .7f, i % 4 == 0 ? liquid : liquid2, m => m != Mat.Air);
-            }
-            else if (rules.deck)
+            if (i % 2 == 1 && rules.deck)
             {
                 Block(c.x - 3, floorY, c.x + 3, floorY + .35f, Mat.Metal);          // a wrecked deck plate (the props go on it below)
                 if (i % 4 == 1)      // a room that still holds its air
@@ -228,8 +221,10 @@ public partial class Game
         Block(0, 0, width, .3f, Mat.Crystal);
         exitPos = P(lastAt.x, .3f);
         for (float lx = 20; lx < width; lx += 40) AddLight(P(lx, 2.2f), Acid, 14);
+        Widen();                                                                                        // no squeezes (Caves.cs); weathering after it roughs the new walls
         if (rules.passage > 0 || rules.bore > 0) SmoothWalls(2, 3);                                     // before props and pits go on the floors
         if (rules.lavaPits > 0) LavaPits(rooms, L.path.Count, L.side.Count, rules.lavaPits);
+        LayStrata(spawn);                                                                               // on the finished caves, so nothing is cut open
 
         // props and decor after the tunnels, so no tunnel cuts one in half (a prop never stands over a gap, so it plugs nothing)
         foreach (var (c, hw, hh, hall) in furnish)
@@ -244,6 +239,7 @@ public partial class Game
             if (Applies(s) && Structures[s].required && !placed.Contains(s)) StructureFallback(s, rooms, ref heartAt);     // e.g. no room for a vault: a sealed crate in a hall
         ApplyMod(furnish.ConvertAll(f => (f.c, f.hw, f.hh)));
 
+        ClearWay(spawn);                                  // one wide way down, whatever got in it (Caves.cs)
         w.CheckMounts();                                // what later building cut the hold from goes before play (Mounts.cs)
         w.WakeAll();
         Decorate(spawn, rooms);

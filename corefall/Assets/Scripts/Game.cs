@@ -251,9 +251,9 @@ public partial class Game : MonoBehaviour
         p.vel.x += (wish.x * speed - p.vel.x) * k;
         p.vel.z = 0;
 
-        float buoy = p.inLiquid ? (input.crouch ? .7f : input.jump ? .9f : 1.2f) : 0;
+        float buoy = p.inLiquid ? (input.crouch ? .7f : input.jump ? .9f : 1.2f) : 0;      // Noita's: idle floats, down dives
         p.vel.y -= Player.Gravity * gravScale * (1 - buoy) * dt;
-        if (p.inLiquid) { float drag = Mathf.Pow(.95f, dt * 60); p.vel *= drag; }
+        if (p.inLiquid) { float drag = Mathf.Pow(.95f, dt * 60); p.vel *= drag; p.vel.x *= Mathf.Pow(.9f, dt * 60); }
         if (input.jumpDown && p.onGround) p.vel.y = Player.JumpSpeed;
         jetHold = input.jump ? jetHold + dt : 0;
         if (input.jump && p.flight > 0 && (jetHold > .12f || !p.onGround))
@@ -360,18 +360,14 @@ public partial class Game : MonoBehaviour
         var enemy = a as Enemy;
         bool fireProof = enemy != null ? enemy.type.fireProof : player.perks.Contains("fireproof");
         bool acidProof = enemy != null ? enemy.type.acidProof : player.perks.Contains("acidproof");
-        ulong seen = 0; int liquid = 0;                                       // seen: a bit per material around the body
+        ulong seen = 0;                                                       // seen: a bit per material around the body
         for (float h = .15f; h < a.height; h += .45f)
         {
             var q = a.pos + a.up * h;
-            for (int i = 0; i < 5; i++)
-            {
-                var m = world.At(q + a.right * (i == 1 ? a.half : i == 2 ? -a.half : 0) + new Vector3(0, 0, i == 3 ? a.half : i == 4 ? -a.half : 0));
-                if (World.Info[(int)m].kind == Kind.Liquid) liquid++;
-                seen |= 1UL << (int)m;
-            }
+            for (int i = -1; i <= 1; i++) seen |= 1UL << (int)world.At(q + a.right * (i * a.half));
         }
-        a.inLiquid = liquid >= 3;
+        // as in Noita one point decides swimming, above the middle: a body floats with that much of it under, not on top
+        a.inLiquid = World.Info[(int)world.At(a.pos + a.up * (a.height * .55f))].kind == Kind.Liquid;
         a.headUnder = World.Info[(int)world.At(a.Head)].kind == Kind.Liquid;
         float dmg = Soak(a, seen, fireProof, acidProof, dt, out string cause);
         if (a.burning > 0 && Random.value < 8 * dt) { Spark(a.Mid + Random.insideUnitSphere * .5f, new Color(1f, .5f, .1f), a.up * 2, .4f, .12f); if (a.oiled > 0) world.Put(a.pos, Mat.Fire); }

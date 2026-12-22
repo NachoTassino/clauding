@@ -178,7 +178,7 @@ public partial class Game
         for (int k = 0; k < 3; k++)
         {
             int x = World.C(player.pos.x) + Rand(-90, 90), ceil = Scan(x, World.C(player.Mid.y), 1, 150);
-            if (ceil >= 0) world.Carve(Loc(World.Center(x, ceil + 1, 0)), 1.1f, 3);
+            if (ceil >= 0) world.Shake(Loc(World.Center(x, ceil + 1, 0)), 1.1f);
         }
         PlayAt(Sound.Boom, player.pos);
         Say("The rock shudders.", 2);

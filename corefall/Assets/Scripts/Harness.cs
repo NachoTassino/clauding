@@ -261,6 +261,32 @@ public class Harness : MonoBehaviour
 
     IEnumerator Seconds(float s) { for (float t = 0; t < s; t += Mathf.Min(Time.deltaTime, 1f / 30)) yield return null; }
 
+    // is there a way from a to b that stays this far from anything solid? got: how far down it reaches, 0 to 1
+    static bool Roomy(World w, Vector3 a, Vector3 b, out float got)
+    {
+        const int step = 4; const float radius = 1.3f;
+        var d = w.Clearance(step, out int gw, out int gh);
+        float cell = step * World.S;
+        int sx = w.Wx(World.C(a.x)) / step % gw, sy = (World.C(a.y + 1.5f)) / step, ty = World.C(b.y + radius + .2f) / step;
+        while (sy < gh - 1 && d[sy * gw + sx] < radius) sy++;
+        var seen = new bool[gw * gh]; var queue = new Queue<int>(); queue.Enqueue(sy * gw + sx); seen[sy * gw + sx] = true;
+        int lowest = sy;
+        while (queue.Count > 0)
+        {
+            int i = queue.Dequeue(), x = i % gw, y = i / gw;
+            lowest = Mathf.Min(lowest, y);
+            if (y <= ty) { got = 1; return true; }
+            for (int n = 0; n < 4; n++)
+            {
+                int X = (x + (n == 0 ? 1 : n == 1 ? -1 : 0) + gw) % gw, Y = y + (n == 2 ? 1 : n == 3 ? -1 : 0);
+                if (Y < 0 || Y >= gh || seen[Y * gw + X] || d[Y * gw + X] < radius) continue;
+                seen[Y * gw + X] = true; queue.Enqueue(Y * gw + X);
+            }
+        }
+        got = (sy - lowest) / (float)Mathf.Max(1, sy - ty);
+        return false;
+    }
+
     IEnumerator SelfTest(string path)
     {
         var report = new Report();
@@ -371,8 +397,8 @@ public class Harness : MonoBehaviour
         if (inIce < inRock * 2) bad.Add("a blast breaks brittle matter farther than rock (ice " + inIce + " cells, rock " + inRock + ")");
         var shade = Chamber(60, 30); shade.Fill(1, 1, 0, 58, 28, 0, Mat.Rock); shade.Fill(34, 1, 0, 36, 28, 0, Mat.Bedrock); shade.Carve(World.Center(30, 15, 0), 1.2f, 3);
         if (shade.Get(40, 15, 0) != Mat.Rock) bad.Add("bedrock shadows the rock behind it from a blast");
-        // a falling metal block smashes the glass floor it lands on instead of stopping on it
-        var drop = Chamber(40, 80); drop.Fill(1, 1, 0, 38, 3, 0, Mat.Glass); drop.Fill(15, 40, 0, 24, 48, 0, Mat.Metal); drop.Fill(19, 49, 0, 20, 78, 0, Mat.Rock);
+        // a falling (brittle) block smashes the glass floor it lands on instead of stopping on it
+        var drop = Chamber(40, 80); drop.Fill(1, 1, 0, 38, 3, 0, Mat.Glass); drop.Fill(15, 40, 0, 24, 48, 0, Mat.Rust); drop.Fill(19, 49, 0, 20, 78, 0, Mat.Rock);
         drop.Carve(World.Center(20, 50, 0), .1f, 2);
         for (int k = 0; k < 240; k++) { drop.Step(); drop.Roll(1f / 60); }
         if (Count(drop, Mat.Glass) > 60) bad.Add("a falling block breaks the glass under it (" + Count(drop, Mat.Glass) + " of 114 cells left)");
@@ -483,12 +509,19 @@ public class Harness : MonoBehaviour
         // a piece of rock cut loose falls as one body: a short fall settles back into cells, a long one crumbles
         var settled = Lab.Slabfall("short", 14, null); bool sawChunk = false;
         for (int t = 0; t < 400; t++) { settled.Advance(t + 1); sawChunk |= settled.w.Chunks.Count > 0; }
-        int metalBack = 0, scrapBack = 0; for (int cx = 0; cx < 64; cx++) for (int cy = 0; cy < settled.w.H; cy++) { var sm = settled.w.Get(cx, cy, 0); if (sm == Mat.Metal) metalBack++; if (sm == Mat.Scrap) scrapBack++; }
+        int metalBack = 0, scrapBack = 0; for (int cx = 0; cx < 64; cx++) for (int cy = 0; cy < settled.w.H; cy++) { var sm = settled.w.Get(cx, cy, 0); if (sm == Mat.Rust) metalBack++; if (sm == Mat.Scrap) scrapBack++; }
         var crumbled = Lab.Slabfall("long", 56, null);
         for (int t = 0; t < 600; t++) crumbled.Advance(t + 1);
-        int grit = 0, plates = 0; for (int cx = 0; cx < 64; cx++) for (int cy = 0; cy < crumbled.w.H; cy++) { var cm = crumbled.w.Get(cx, cy, 0); if (cm == Mat.Rubble) grit++; if (cm == Mat.Metal) plates++; }
+        int grit = 0, plates = 0; for (int cx = 0; cx < 64; cx++) for (int cy = 0; cy < crumbled.w.H; cy++) { var cm = crumbled.w.Get(cx, cy, 0); if (cm == Mat.Snow) grit++; if (cm == Mat.Rust) plates++; }
         Add("chunks", sawChunk && settled.w.Chunks.Count == 0 && metalBack >= 56 && crumbled.w.Chunks.Count == 0 && grit > 50 && plates < 20,
-            "a slab with its pillar blasted away fell as a body (" + sawChunk + "), a short fall set it back as " + metalBack + " of 64 plate cells (" + scrapBack + " scrap, " + settled.w.Chunks.Count + " still moving" + (settled.w.Chunks.Count > 0 ? ": speed " + settled.w.Chunks[0].vel + " spin " + settled.w.Chunks[0].omega + " calm " + settled.w.Chunks[0].calm + " at " + settled.w.Chunks[0].pos : "") + ") and a long one broke it into " + grit + " cells of rubble (" + plates + " plates left whole)");
+            "a slab with its pillar blasted away fell as a body (" + sawChunk + "), a short fall set it back as " + metalBack + " of 64 plate cells (" + scrapBack + " scrap, " + settled.w.Chunks.Count + " still moving" + (settled.w.Chunks.Count > 0 ? ": speed " + settled.w.Chunks[0].vel + " spin " + settled.w.Chunks[0].omega + " calm " + settled.w.Chunks[0].calm + " at " + settled.w.Chunks[0].pos : "") + ") and a long one broke it into " + grit + " cells of snow (" + plates + " plates left whole)");
+
+        // rock is held by the wall behind: with its pillar gone it stays where it is
+        var shelf = new World(64, 48, 5); shelf.Fill(0, 0, 0, 63, 3, 0, Mat.Rock); shelf.Fill(30, 4, 0, 32, 24, 0, Mat.Rock); shelf.Fill(16, 25, 0, 47, 30, 0, Mat.Rock);
+        shelf.WakeAll();
+        for (int sy = 4; sy <= 24; sy += 3) shelf.Carve(World.Center(31, sy, 0), 3 * World.S, 3);
+        bool moved = false; for (int t = 0; t < 120; t++) { shelf.Step(); shelf.Roll(1 / 30f); moved |= shelf.Chunks.Count > 0; }
+        Add("held", !moved && shelf.Get(20, 27, 0) == Mat.Rock && shelf.Get(44, 27, 0) == Mat.Rock && shelf.Get(31, 10, 0) != Mat.Rock, "a rock slab whose pillar was blasted away stays put (moved " + moved + ")");
 
         var pit = new World(40, 40, 3);                     // a blast in a sand pit: the sand is thrown out and comes back down as cells
         pit.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); pit.Fill(0, 0, 0, 0, 39, 0, Mat.Hull); pit.Fill(39, 0, 0, 39, 39, 0, Mat.Hull); pit.Fill(10, 1, 0, 29, 6, 0, Mat.Sand);
@@ -508,11 +541,11 @@ public class Harness : MonoBehaviour
         rg = Ring(40, 30); rg.Fill(10, 1, 0, 10, 8, 0, Mat.Hull); rg.Fill(30, 1, 0, 30, 8, 0, Mat.Hull); rg.Fill(0, 1, 0, 1, 6, 0, Mat.Water); Run(rg, 400);
         int west = 0, all = 0; for (int wx = 0; wx < 40; wx++) for (int wy = 1; wy < 30; wy++) if (rg.Get(wx, wy, 0) == Mat.Water) { all++; if (wx >= 30) west++; }
         if (all != 12 || west < 3) cyl.Add("water does not run across the seam (" + west + " of " + all + " cells came over)");
-        rg = Ring(60, 40); rg.Fill(0, 1, 0, 2, 5, 0, Mat.Metal); rg.Fill(-6, 6, 0, 9, 8, 0, Mat.Metal);          // a slab on a pillar, across the seam
+        rg = Ring(60, 40); rg.Fill(0, 1, 0, 2, 5, 0, Mat.Rock); rg.Fill(-6, 6, 0, 9, 8, 0, Mat.Rust);          // a brittle slab on a rock pillar, across the seam
         rg.WakeAll(); rg.Carve(World.Center(1, 3, 0), 3 * World.S, 3);
         bool slabMoved = false; for (int t = 0; t < 600; t++) { rg.Step(); rg.Roll(1 / 30f); slabMoved |= rg.Chunks.Count > 0; }
-        int plate = Count(rg, Mat.Metal);
-        if (!slabMoved || rg.Chunks.Count > 0 || plate < 44 || rg.Get(0, 7, 0) == Mat.Metal) cyl.Add("a slab across the seam fell as one piece (moved " + slabMoved + ", " + plate + " plate cells left of 48)");
+        int plate = Count(rg, Mat.Rust);
+        if (!slabMoved || rg.Chunks.Count > 0 || plate < 44 || rg.Get(0, 7, 0) == Mat.Rust) cyl.Add("a slab across the seam fell as one piece (moved " + slabMoved + ", " + plate + " plate cells left of 48)");
 
         Add("props", Game.PropsCheck(out string propNote), propNote);
         Add("decor", Game.DecorCheck(out string decorNote), decorNote);
@@ -582,7 +615,7 @@ public class Harness : MonoBehaviour
         bool[] Open(World ow)            // inside the ground only: the open sky above every strip is the same
         {
             var o = new bool[ow.W * ow.H]; int top = World.C(game.Depth - 6);
-            for (int y = 0; y < top; y++) for (int x = 0; x < ow.W; x++) o[y * ow.W + x] = !ow.Blocks(x, y, 0);
+            for (int y = World.C(4.5f); y < top; y++) for (int x = 0; x < ow.W; x++) o[y * ow.W + x] = !ow.Blocks(x, y, 0);      // above the goal strip, the same on every map
             return o;
         }
         // overlap beyond what two unrelated maps of the same openness would share by chance: 0 unrelated, 1 identical
@@ -593,6 +626,8 @@ public class Harness : MonoBehaviour
             float pa = (float)na / a.Length, pb = (float)nb / a.Length, chance = pa * pb / (pa + pb - pa * pb), iou = any == 0 ? 1 : (float)both / any;
             return (iou - chance) / (1 - chance);
         }
+        var tight = new List<string>();
+        var liquidNotes = new List<int>();
         var maps = new List<string>();
         var alike = new List<float>();
         const int Tile = 160, Big = 300;                                   // the planetoids are drawn square: a small tile per seed, a big one per kind
@@ -630,6 +665,15 @@ public class Harness : MonoBehaviour
                 Picture(lw, variety, Tile * 10, k * Tile, (3 - again) * Tile, Tile, Tile, Mathf.CeilToInt(lw.W / (float)Tile));
                 if (Count(lw, Mat.Bedrock) < 200) maps.Add(label + " has no hard rock"); else hard++;
                 if (!Reach(lw, p.pos, game.ExitPos)) maps.Add(label + " has no way to the exit");
+                int wet = 0, adrift = 0;
+                for (int lx = 0; lx < lw.W; lx++) for (int ly = 8 * 15; ly < lw.H - 1; ly++)
+                {
+                    if (World.Info[(int)lw.Get(lx, ly, 0)].kind != Kind.Liquid) continue;
+                    wet++; if (lw.Get(lx, ly - 1, 0) == Mat.Air) adrift++;
+                }
+                if (adrift > wet / 50 + 20) tight.Add(label + " (" + adrift + " of " + wet + " liquid cells hang in the air)");
+                liquidNotes.Add(wet);
+                if (!Roomy(lw, p.pos, game.ExitPos, out float got)) tight.Add(label + " (" + Mathf.RoundToInt(got * 100) + "% of the way down)");
                 if (Count(lw, Mat.Glass) == 0) maps.Add(label + " has no vault or crate");
                 if (marker[k].n > 0 && Count(lw, marker[k].m) < marker[k].n) maps.Add(label + " lacks " + marker[k].m);
                 if (k == 0) foreach (var ct in game.LevelCreatures()) if (ct != EnemyType.Mite && ct != EnemyType.Drifter && ct != EnemyType.Spitter) maps.Add(label + " holds a creature a first level should not: " + ct.name);
@@ -730,6 +774,23 @@ public class Harness : MonoBehaviour
         float camGap = Mathf.Abs(game.cam.transform.position.x - p.pos.x);
         if (p.pos.x < lap + 1f || !p.onGround || camGap > 9) cyl.Add("walking over the seam stopped at x " + p.pos.x.ToString("0.0") + " of " + lap.ToString("0.0") + " (ground " + p.onGround + ", camera " + camGap.ToString("0.0") + " m off)");
         Add("cylinder", cyl.Count == 0, cyl.Count == 0 ? "cells repeat every lap; sand, water and a slab on a pillar behave across the seam; the ground meets itself (" + seamDiff + " cells differ at the seam, " + usual + " elsewhere); the player walks over it with the camera following" : "failed: " + string.Join("; ", cyl));
+
+        Add("headroom", tight.Count == 0, tight.Count == 0 ? "a way 2.6 m wide or more leads from the landing to the goal line on every map, and its liquids rest (cells per map: " + string.Join(", ", liquidNotes) + ")" : "wrong on: " + string.Join(", ", tight));
+
+        // swimming, as in Noita: the body floats part under, and pressing down dives
+        {
+            var sw = game.world; int px = World.C(p.pos.x), py = World.C(p.pos.y) + 4;
+            for (int sx = px - 20; sx <= px + 20; sx++) for (int sy = py - 45; sy <= py + 30; sy++)
+                sw.Set(sx, sy, 0, sx <= px - 19 || sx >= px + 19 || sy <= py - 44 ? Mat.Hull : sy <= py - 6 ? Mat.Water : Mat.Air);
+            float top = (py - 5) * World.S;
+            p.pos = new Vector3((px + .5f) * World.S, (py - 4) * World.S, p.pos.z); p.vel = Vector3.zero;
+            input.move = Vector2.zero; input.jump = input.jumpDown = input.crouch = false;
+            yield return Seconds(4);
+            float under = top - p.pos.y; bool stood = p.onGround;
+            input.crouch = true; yield return Seconds(1.5f); input.crouch = false;
+            float dived = top - p.pos.y;
+            Add("swim", under > .4f && under < 1.3f && !stood && dived > under + .4f, "floats with " + under.ToString("0.00") + " m of 1.7 under water (standing " + stood + "), dives to " + dived.ToString("0.00") + " m");
+        }
 
         // the debug panel's jump: straight to layer 4 as a foundry, then to the deck after layer 2, alive each time
         p.dead = true; game.state = State.Dead;

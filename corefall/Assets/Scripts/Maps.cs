@@ -259,7 +259,7 @@ public partial class Game
         b = Near(a, b);                                 // the short way round the cylinder
         if (dug || !IsRect(mapKind))
         {
-            if (rules.tunnel > 0 || rules.bore > 0) { float wh = rules.tunnel > 0 ? rules.tunnel : rules.bore; Worm(a, b, wh * .9f, wh * 1.25f); }
+            if (rules.tunnel > 0 || rules.bore > 0) { float wh = rules.tunnel > 0 ? rules.tunnel : rules.bore; Worm(a, b, Mathf.Max(wh * .9f, Headroom / 2), Mathf.Max(wh * 1.25f, Headroom / 2 + .4f)); }
             else for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(a, b, t) + Random.insideUnitCircle * .35f, 2.1f, Mat.Air);
             return;
         }
@@ -368,24 +368,6 @@ public partial class Game
                 if (i % 3 == 1) Block(c.x + 3, floorY, c.x + 3.9f, floorY + .9f, Mat.Thermite);
                 break;
             }
-        }
-    }
-
-    // extra deposits that go with the kind
-    void KindDeposits(System.Action<Mat, int, float, float> put)
-    {
-        switch (mapKind)
-        {
-            case MapKind.Asteroid: put(Mat.Snow, 16, .8f, 2f); put(Mat.Amber, 6, .3f, .7f); break;
-            case MapKind.Derelict: put(Mat.Scrap, 30, .5f, 1.2f); put(Mat.Sulfur, 12, .4f, 1f); break;
-            case MapKind.Mine: put(Mat.Ore, 70, .5f, 1.4f); put(Mat.Sulfur, 10, .4f, 1f); put(Mat.Thermite, 6, .5f, 1f); put(Mat.RadOre, 4, .3f, .6f); break;
-            case MapKind.Brittle: put(Mat.Glass, 30, .5f, 1.2f); put(Mat.Rust, 25, .5f, 1.2f); put(Mat.Amber, 8, .3f, .7f); break;
-            case MapKind.Reactor: put(Mat.Scrap, 12, .5f, 1.2f); put(Mat.Ash, 10, .8f, 1.8f); break;
-            case MapKind.Wreck: put(Mat.Scrap, 30, .5f, 1.2f); put(Mat.Sulfur, 8, .4f, 1f); break;
-            case MapKind.Comet: put(Mat.DryIce, 20, .5f, 1.4f); put(Mat.MethaneIce, 20, .5f, 1.4f); put(Mat.Cryo, 14, .6f, 1.4f); put(Mat.Snow, 20, .8f, 1.8f); break;
-            case MapKind.Biodome: put(Mat.Spores, 10, .6f, 1.4f); put(Mat.Amber, 10, .3f, .8f); put(Mat.Sulfur, 6, .4f, 1f); break;
-            case MapKind.Geode: put(Mat.Crystal, 40, .3f, .8f); put(Mat.Amber, 20, .3f, .8f); break;
-            case MapKind.Foundry: put(Mat.Ash, 30, 1f, 2.4f); put(Mat.Sulfur, 10, .4f, 1f); break;
         }
     }
 }

@@ -23,8 +23,7 @@ public partial class Game
         public bool dugEntrance;                   // the landing has a way in somebody already dug
         public int radOre;                         // pockets of radioactive ore placed on purpose (a special find)
         public int lavaPits;                       // pits of lava sunk in the floors of side rooms
-        public Mat[] pools;                        // what the pools in room floors hold, by room; null: the theme's liquids
-        public Stratum[] strata;                   // what is buried where; null: the shared Strata table
+        public Stratum[] strata;                   // what is buried where; null: built from the theme (Planet.cs Palette)
         public float bore;                         // > 0: the tunnels between open rooms are worms of this half height (m) and the walls are smoothed and weathered
         public bool deck = true;                   // a wrecked deck plate and a room that still holds its air on every other floor
         public float hardFrom = .55f;              // bedrock boulders lie between this depth (0 ground, 1 goal line) and .9
@@ -52,19 +51,18 @@ public partial class Game
                 fauna = new[] { EnemyType.Mite, EnemyType.Drifter, EnemyType.Spitter }, creatures = 5, wakeRange = 6,
                 passage = .05f, warp = 12, tunnel = 1.5f, groundAmp = 12, ambient = .5f, roomLamps = false, deck = false,
                 emittersMin = 3, emittersMax = 5, looseSpells = false, dugEntrance = true, radOre = 2, lavaPits = 2,
-                pools = new[] { Mat.Water, Mat.Oil },
                 strata = new[] {
-                    Row(Mat.Ice,      0,   .3f,  3,   .4f, .9f, vein: true),
-                    Row(Mat.Regolith, 0,   .25f, 4,   .6f, 1.4f),
-                    Row(Mat.Snow,     0,   .2f,  2,   .5f, 1.2f),
-                    Row(Mat.Sand,     .05f, .5f, 6,   .6f, 1.6f),                           // powders to dig under and bring down
-                    Row(Mat.Air,      .1f, .6f,  4,   .8f, 2.2f, source: Source.Liquid),   // water
-                    Row(Mat.Oil,      .2f, .7f,  2.5f, .6f, 1.5f),
-                    Row(Mat.Air,      .1f, .6f,  1.2f, .5f, 1.1f, source: Source.Gas2),    // a sealed pocket of methane
-                    Row(Mat.Lava,     .55f, .95f, 1.2f, .9f, 1.8f),                        // the lava pits are in the floors; these are buried ones
-                    Row(Mat.Ore,      .2f, .95f, 5,   .25f, .6f, vein: true),              // shines: light in the dark
-                    Row(Mat.Crystal,  .1f, .95f, 2,   .2f, .5f),
-                    Row(Mat.Basalt,   .7f, 1,    2,   1f, 2.2f),
+                    Row(Mat.Regolith, Lie.Skin,   0,    .5f,  8,  .5f, 0,    .9f),
+                    Row(Mat.Snow,     Lie.Skin,   0,    .15f, 7,  .5f, 0,    .5f),
+                    Row(Mat.Ice,      Lie.Mass,   0,    .35f, 22, .5f, 1.5f, 3.5f),
+                    Row(Mat.Sand,     Lie.Pocket, .05f, .5f,  13, .7f, .7f,  1.6f),          // to dig under and bring down
+                    Row(Mat.Water,    Lie.Pool,   .05f, .7f,  14, .8f, 1.4f, 2.8f),
+                    Row(Mat.Oil,      Lie.Pool,   .35f, .8f,  22, .6f, 1.2f, 2),
+                    Row(Mat.Methane,  Lie.Pocket, .1f,  .6f,  24, .5f, .7f,  1.2f),
+                    Row(Mat.Lava,     Lie.Pocket, .6f,  .95f, 20, .5f, .9f,  1.8f),          // the lava pits are in the floors; these are buried ones
+                    Row(Mat.Ore,      Lie.Vein,   .1f,  .95f, 12, .7f, .25f, .55f),          // shines: light in the dark
+                    Row(Mat.Crystal,  Lie.Vein,   .1f,  .95f, 20, .6f, .2f,  .45f),
+                    Row(Mat.Basalt,   Lie.Mass,   .7f,  1,    20, .5f, 1.5f, 4),
                 },
             };
             // The brittle asteroid: an open one, burnt by volatile gases until its rock held heat but not force. Mostly ice, glass and rust
@@ -74,19 +72,6 @@ public partial class Game
             {
                 fauna = new[] { EnemyType.Drifter }, deck = false, plug = Mat.Ice, bore = 2f, warp = 16,
                 hardFrom = .7f, hardReach = .3f, hardAmount = .4f,
-                strata = new[] {
-                    Row(Mat.Glass,   0,    1,    4,   .5f, 1.4f),                             // lumps of glass and rust in the ice
-                    Row(Mat.Rust,    .1f,  1,    3,   .5f, 1.3f),
-                    Row(Mat.Air,     .1f,  .7f,  3,   .8f, 2f,   source: Source.Gas),         // methane sealed in the ice
-                    Row(Mat.Air,     .3f,  .9f,  2,   .6f, 1.5f, source: Source.Gas2),        // hydrogen
-                    Row(Mat.Air,     .1f,  .6f,  3,   .8f, 2f,   source: Source.Liquid),      // water that thaws out
-                    Row(Mat.Oil,     .2f,  .8f,  1.5f, .6f, 1.4f),
-                    Row(Mat.Sand,    .05f, .5f,  3,   .6f, 1.4f),
-                    Row(Mat.Ore,     .2f,  .95f, 4,   .25f, .6f, vein: true),
-                    Row(Mat.Crystal, .3f,  1,    2,   .2f, .5f),
-                    Row(Mat.RadOre,  .6f,  1,    .4f, .3f, .6f, vein: true, perLayer: .4f),
-                    Row(Mat.Lava,    .8f,  .97f, 1.5f, 1f, 2f),
-                },
             };
         }
         return ruleList[(int)k];

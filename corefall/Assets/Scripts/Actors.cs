@@ -52,8 +52,15 @@ public class Actor
     {
         blocked = false;
         bool wasGround = onGround; onGround = false;
-        // buried (sand, cooled lava): push up and out
-        if (Collides(w, pos)) { pos += up * dt * 3; vel = Vector3.zero; return; }
+        // overlapped (a settled piece, sand, cooled lava): step out to the nearest free spot; buried deeper than that, dig up slowly
+        if (Collides(w, pos))
+        {
+            vel = Vector3.zero;
+            for (float r = World.S; r <= 1.6f; r += World.S)
+                foreach (var side in new[] { up, -right, right, up - right, up + right, -up })
+                    if (!Collides(w, pos + side * r)) { pos += side * r; return; }
+            pos += up * dt * 3; return;
+        }
         Vector3 d = vel * dt;
         int n = Mathf.Max(1, Mathf.CeilToInt(d.magnitude / .2f));
         d /= n;

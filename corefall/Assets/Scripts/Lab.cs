@@ -50,15 +50,15 @@ public static class Lab
         return new Run { name = name, w = w, frames = frames, feed = t => { if (t % 2 == 0 && t < 400) { w.Set(31, 46, 0, m); w.Set(32, 46, 0, m); } } };
     }
 
-    // a rock slab on a pillar; the pillar is blasted away and the slab falls `drop` cells
+    // a brittle slab (ice, rust on top) on a rock pillar; the pillar is blasted away and the slab falls `drop` cells
     public static Run Slabfall(string name, int drop, int[] frames)
     {
         var w = new World(64, 24 + drop, 5);
         w.Fill(0, 0, 0, 63, 3, 0, Mat.Rock); w.Fill(0, 0, 0, 1, w.H - 1, 0, Mat.Hull); w.Fill(62, 0, 0, 63, w.H - 1, 0, Mat.Hull); w.Fill(0, w.H - 2, 0, 63, w.H - 1, 0, Mat.Hull);
         int top = 4 + drop;
         w.Fill(30, 4, 0, 32, top, 0, Mat.Rock);              // the pillar
-        w.Fill(16, top + 1, 0, 47, top + 6, 0, Mat.Rock);     // the slab
-        w.Fill(16, top + 7, 0, 47, top + 8, 0, Mat.Metal);
+        w.Fill(16, top + 1, 0, 47, top + 6, 0, Mat.Ice);      // the slab
+        w.Fill(16, top + 7, 0, 47, top + 8, 0, Mat.Rust);
         w.WakeAll();
         var run = new Run { name = name, w = w, frames = frames };
         run.feed = t => { if (t == 6) for (int y = 4; y <= top; y += 3) w.Carve(World.Center(31, y, 0), 3 * World.S, 3); };      // the whole pillar goes

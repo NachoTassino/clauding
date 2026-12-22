@@ -10,6 +10,7 @@ public enum Kind { Empty, Solid, Powder, Liquid, Gas, Fire }
 public struct MatInfo
 {
     public Kind kind; public Color color; public int durability; public bool flammable; public float density, glow, hp;      // hp: how much of a blast's energy the cell uses up (1 normal; less is brittle)
+    public bool Brittle => hp < 1;      // the only solids that fall when cut loose: the rest is held by the wall behind
     public MatInfo(Kind k, float r, float g, float b, float a = 1, int dur = 0, bool flam = false, float den = 0, float glow = 0, float hp = 1)
     { kind = k; color = new Color(r, g, b, a); durability = dur; flammable = flam; density = den; this.glow = glow; this.hp = hp; }
 }
@@ -31,13 +32,13 @@ public partial class World
         new MatInfo(Kind.Solid, .75f,.99f,.02f, dur:2, glow:1.6f),   // crystal
         new MatInfo(Kind.Solid, 1f,.72f,.10f, dur:2, glow:.5f),  // ore
         new MatInfo(Kind.Solid, 1f,.33f,0f, dur:1, flam:true, glow:.12f),   // hydrazine tank
-        new MatInfo(Kind.Powder, .82f,.78f,.68f, dur:1, den:5),
-        new MatInfo(Kind.Liquid, .06f,.30f,1f, .55f, den:2),
-        new MatInfo(Kind.Liquid, .09f,.05f,.07f, .93f, flam:true, den:1.5f),
-        new MatInfo(Kind.Liquid, .72f,1f,.02f, .72f, den:2.5f),
-        new MatInfo(Kind.Liquid, 1f,.30f,.01f, den:4, glow:2.4f),   // molten slag
-        new MatInfo(Kind.Liquid, .42f,.01f,.05f, .86f, den:2.1f),
-        new MatInfo(Kind.Liquid, .36f,.48f,.10f, .85f, den:2.2f),
+        new MatInfo(Kind.Powder, .82f,.78f,.68f, dur:1, den:6),
+        new MatInfo(Kind.Liquid, .06f,.30f,1f, .55f, den:4),
+        new MatInfo(Kind.Liquid, .09f,.05f,.07f, .93f, flam:true, den:1),
+        new MatInfo(Kind.Liquid, .72f,1f,.02f, .72f, den:2.9f),
+        new MatInfo(Kind.Liquid, 1f,.30f,.01f, den:6, glow:2.4f),   // molten slag
+        new MatInfo(Kind.Liquid, .42f,.01f,.05f, .86f, den:4.1f),
+        new MatInfo(Kind.Liquid, .36f,.48f,.10f, .85f, den:3),
         new MatInfo(Kind.Fire, 1f,.42f,.04f, .85f),
         new MatInfo(Kind.Gas, .22f,.20f,.27f, .30f),
         new MatInfo(Kind.Gas, .80f,.84f,.92f, .24f),
@@ -47,28 +48,28 @@ public partial class World
         new MatInfo(Kind.Gas, .75f,.75f,.80f, .20f, den:1.6f),                // carbon dioxide
         new MatInfo(Kind.Gas, .72f,.50f,1f, .70f, den:.05f, glow:2f),         // plasma
         new MatInfo(Kind.Powder, .75f,.38f,.28f, dur:1, flam:true, den:6, glow:.1f),   // thermite
-        new MatInfo(Kind.Liquid, .45f,.85f,1f, .62f, den:1.8f),               // cryo coolant
-        new MatInfo(Kind.Liquid, .80f,.45f,.85f, .80f, flam:true, den:1.7f, glow:.3f), // hydrazine
+        new MatInfo(Kind.Liquid, .45f,.85f,1f, .62f, den:3.5f),               // cryo coolant
+        new MatInfo(Kind.Liquid, .80f,.45f,.85f, .80f, flam:true, den:2.5f, glow:.3f), // hydrazine
         new MatInfo(Kind.Liquid, .55f,1f,.90f, .70f, den:-1f, glow:.4f),      // lift gel
         new MatInfo(Kind.Solid, .86f,.90f,.95f, dur:1),                       // dry ice
         new MatInfo(Kind.Solid, .62f,.80f,.70f, dur:1),                       // methane ice
         new MatInfo(Kind.Solid, .40f,.90f,.20f, dur:2, glow:1.2f),            // radioactive ore
         new MatInfo(Kind.Solid, .35f,.62f,.80f, dur:1),                       // oxygen tank
         new MatInfo(Kind.Solid, .70f,.85f,.95f, dur:1),                       // cryo tank
-        new MatInfo(Kind.Powder, .90f,.94f,1f, dur:1, den:3),                 // snow: melts to water near heat
+        new MatInfo(Kind.Powder, .90f,.94f,1f, dur:1, den:8),                 // snow: melts to water near heat
         new MatInfo(Kind.Solid, .19f,.15f,.18f, dur:3),                       // basalt: what slag sets into
         new MatInfo(Kind.Solid, .09f,.05f,.15f, dur:3, glow:.18f),            // obsidian: slag quenched by water
         new MatInfo(Kind.Solid, .55f,.27f,.13f, dur:1, hp:.5f),                       // rust: metal after acid
-        new MatInfo(Kind.Powder, .50f,.44f,.40f, dur:1, den:6),               // scrap metal, conducts
+        new MatInfo(Kind.Powder, .50f,.44f,.40f, dur:1, den:8),               // scrap metal, conducts
         new MatInfo(Kind.Solid, .30f,.58f,.12f, dur:1, flam:true, glow:.10f), // moss
         new MatInfo(Kind.Gas, .85f,1f,.45f, .20f, flam:true, den:.6f, glow:.7f), // spores
         new MatInfo(Kind.Solid, 1f,.60f,.06f, dur:2, glow:.5f),               // amber
-        new MatInfo(Kind.Powder, .95f,.88f,.16f, dur:1, flam:true, den:4, glow:.08f), // sulfur
-        new MatInfo(Kind.Powder, .30f,.29f,.32f, dur:1, den:3),               // ash
+        new MatInfo(Kind.Powder, .95f,.88f,.16f, dur:1, flam:true, den:6, glow:.08f), // sulfur
+        new MatInfo(Kind.Powder, .30f,.29f,.32f, dur:1, den:3.5f),               // ash
         new MatInfo(Kind.Solid, .60f,.86f,.95f, dur:1, glow:.04f, hp:.5f),            // glass: sand that met heat
         new MatInfo(Kind.Solid, .45f,.60f,.72f, dur:1),                      // drum: a barrel's painted shell, any shot opens it
         new MatInfo(Kind.Solid, .50f,.47f,.26f, dur:2),                       // crate: olive cargo plating
-        new MatInfo(Kind.Powder, .27f,.25f,.31f, dur:1, den:6),               // rubble: what a broken piece of rock falls to
+        new MatInfo(Kind.Powder, .27f,.25f,.31f, dur:1, den:8),               // rubble: what a broken piece of rock falls to
         new MatInfo(Kind.Solid, .17f,.13f,.26f, dur:4, glow:.03f),            // bedrock: pressed hard rock, past every starting tool (power 3)
     };                                                                        // _MatCol holds 64
 
@@ -351,6 +352,45 @@ public partial class World
     }
 
     // ---------- generation ----------
+    // How much room there is: metres from each block to the nearest one holding a solid cell
+    public float[] Clearance(int step, out int gw, out int gh) => Distance(step, m => Info[(int)m].kind == Kind.Solid, out gw, out gh);
+
+    // On a grid of step x step blocks: metres from each block to the nearest one holding a cell `to` says yes to (0 for those).
+    // Two sweeps each way of a chamfer distance, round the cylinder.
+    public float[] Distance(int step, Func<Mat, bool> to, out int gw, out int gh)
+    {
+        int w = gw = W / step, h = gh = H / step;
+        var d = new float[w * h];
+        for (int i = 0; i < d.Length; i++) d[i] = 1e4f;
+        for (int y = 0; y < h * step; y++) for (int x = 0; x < w * step; x++)
+            if (to(cells[y * W + x])) d[y / step * w + x / step] = 0;
+        void Near(int x, int y, int dx, int dy, float cost)
+        {
+            int X = x + dx, Y = y + dy;
+            if (wrap) X = (X + w) % w; else if (X < 0 || X >= w) return;
+            if (Y >= 0 && Y < h && d[Y * w + X] + cost < d[y * w + x]) d[y * w + x] = d[Y * w + X] + cost;
+        }
+        for (int again = 0; again < 2; again++)
+        {
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { Near(x, y, -1, 0, 1); Near(x, y, 0, -1, 1); Near(x, y, -1, -1, 1.41f); Near(x, y, 1, -1, 1.41f); }
+            for (int y = h - 1; y >= 0; y--) for (int x = w - 1; x >= 0; x--) { Near(x, y, 1, 0, 1); Near(x, y, 0, 1, 1); Near(x, y, 1, 1, 1.41f); Near(x, y, -1, 1, 1.41f); }
+        }
+        for (int i = 0; i < d.Length; i++) if (d[i] > 0) d[i] = (d[i] - .5f) * step * S;
+        return d;
+    }
+
+    // a tremor: the solids in the ball come down as rubble (plating, hull and hard rock stay)
+    public void Shake(Vector3 p, float radius)
+    {
+        int r = Mathf.CeilToInt(radius / S), cx = C(p.x), cy = C(p.y);
+        for (int x = cx - r; x <= cx + r; x++) for (int y = cy - r; y <= cy + r; y++)
+        {
+            var m = Get(x, y, 0);
+            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r || Info[(int)m].kind != Kind.Solid || Info[(int)m].durability > 2) continue;
+            Destroyed++; NoteRemoved(x, y); Set(x, y, 0, Rubble_(m));
+        }
+    }
+
     public void Fill(int x0, int y0, int z0, int x1, int y1, int z1, Mat m)
     {
         if (m == Mat.RadOre) HasRad = true;

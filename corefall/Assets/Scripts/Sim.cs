@@ -113,6 +113,8 @@ public partial class World
             // heavier things sink through lighter liquid; a liquid lighter than the one above it (lift gel) rises through it
             bool sink = kb == Kind.Liquid && (dy < 0 ? density[(int)ma] > density[(int)mb] : dy > 0 && ka == Kind.Liquid && density[(int)ma] < density[(int)mb]);
             if (!open && !sink) return false;
+            // as in Noita most tries to change places are turned down, so layers part bit by bit
+            if (sink && Next(4) != 0) { Wake(x, y, z); return false; }
             cells[a] = mb; cells[b] = ma;
             byte l = life[a]; life[a] = life[b]; life[b] = l;
             sbyte v = vx[a]; vx[a] = vx[b]; vx[b] = v;

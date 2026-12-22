@@ -43,6 +43,61 @@ public partial class Game
         }
     }
 
+    public const float Headroom = 1.75f * 1.7f;          // every way through is this wide: 1.75 times the player's height
+
+    // Finds the middle line of every passage narrower than Headroom (where the room stops growing across it) and digs it out to size.
+    // Gaps the player could not squeeze into are left as cracks; plating and glass are never dug.
+    void Widen()
+    {
+        const int step = 4;
+        var d = world.Clearance(step, out int gw, out int gh);
+        float cell = step * World.S, half = Headroom / 2;
+        int top = Mathf.Min(gh - 1, Mathf.RoundToInt((groundMax - 2) / cell));
+        var narrow = new List<Vector2>();
+        for (int y = 1; y < top; y++) for (int x = 0; x < gw; x++)
+        {
+            float c = d[y * gw + x];
+            if (c < .65f || c >= half || (y + .5f) * cell > Ground((x + .5f) * cell) - 2) continue;
+            bool Crest(int dx, int dy) { float a = d[(y + dy) * gw + (x + dx + gw) % gw], b = d[(y - dy) * gw + (x - dx + gw) % gw]; return c >= a && c >= b && (c > a || c > b); }
+            if (Crest(1, 0) || Crest(0, 1) || Crest(1, 1) || Crest(1, -1)) narrow.Add(new Vector2((x + .5f) * cell, (y + .5f) * cell));
+        }
+        foreach (var at in narrow) Dig(at, half + .1f + .35f * Mathf.PerlinNoise(at.x * .3f, at.y * .3f),      // uneven, not a string of beads
+             Mat.Air, m => World.Info[(int)m].kind == Kind.Solid && m != Mat.Metal && m != Mat.Glass);
+    }
+
+    // Guarantees one way Headroom wide from the landing to the goal line, whatever got put in it: the route that needs the least
+    // digging is found (open places cost 1 a block, tight ones 6, rock 20) and its tight places are dug out.
+    void ClearWay(Vector2 from)
+    {
+        const int step = 4;
+        var d = world.Clearance(step, out int gw, out int gh);
+        var plated = world.Distance(step, m => m == Mat.Hull, out _, out _);      // hull is never dug: the way keeps clear of it
+        float cell = step * World.S, half = Headroom / 2;
+        int start = Mathf.Clamp(Mathf.RoundToInt((from.y + 1.5f) / cell), 0, gh - 1) * gw + world.Wx(World.C(from.x)) / step % gw;
+        var cost = new int[gw * gh]; var came = new int[gw * gh];
+        for (int i = 0; i < cost.Length; i++) cost[i] = int.MaxValue;
+        var queue = new Queue<int>[21]; for (int i = 0; i < queue.Length; i++) queue[i] = new Queue<int>();       // a bucket for each cost
+        queue[0].Enqueue(start); cost[start] = 0; came[start] = -1;
+        int waiting = 1, end = -1;
+        for (int now = 0; waiting > 0 && end < 0; now++)
+            while (queue[now % 21].Count > 0 && end < 0)
+            {
+                int i = queue[now % 21].Dequeue(); waiting--;
+                if (cost[i] != now) continue;
+                int x = i % gw, y = i / gw;
+                if ((y + .5f) * cell < GoalH) { end = i; break; }
+                for (int n = 0; n < 4; n++)
+                {
+                    int X = (x + (n == 0 ? 1 : n == 1 ? -1 : 0) + gw) % gw, Y = y + (n == 2 ? 1 : n == 3 ? -1 : 0);
+                    if (Y < 0 || Y >= gh || plated[Y * gw + X] < half) continue;
+                    int j = Y * gw + X, c = now + (d[j] >= half ? 1 : d[j] > 0 ? 6 : 20);
+                    if (c < cost[j]) { cost[j] = c; came[j] = i; queue[c % 21].Enqueue(j); waiting++; }
+                }
+            }
+        for (int i = end; i >= 0; i = came[i])
+            if (d[i] < half) Dig(new Vector2((i % gw + .5f) * cell, (i / gw + .5f) * cell), half + .15f, Mat.Air, m => World.Info[(int)m].kind == Kind.Solid && m != Mat.Hull);
+    }
+
     // takes the nubs and holes off the rock the level is made of, then weathers its walls: `rough` passes of noise that eat into the
     // rock in some places and grow it in others (the same noise each pass, so the bumps deepen into lumps a few cells wide).
     // Only the level's own rock is touched: ore, crystal, plating and the rest stay as they were.
@@ -134,9 +189,9 @@ public partial class Game
     void DugEntrance(float mouthX, Vector2 firstRoom)
     {
         var at = FloorNear(new Vector2(mouthX, depthM + 8)); float gy = at.y;
-        Worm(new Vector2(mouthX, gy + .8f), firstRoom, rules.tunnel * .95f, rules.tunnel * 1.2f, .6f);
-        Block(mouthX - 2f, gy - .3f, mouthX - 1.6f, gy + 2.9f, Mat.Metal); Block(mouthX + 1.6f, gy - .3f, mouthX + 2f, gy + 2.9f, Mat.Metal);
-        Block(mouthX - 2f, gy + 2.9f, mouthX + 2f, gy + 3.3f, Mat.Metal);
+        Worm(new Vector2(mouthX, gy + .8f), firstRoom, Mathf.Max(rules.tunnel * .95f, Headroom / 2), Mathf.Max(rules.tunnel * 1.2f, Headroom / 2 + .4f), .6f);
+        Block(mouthX - 2f, gy - .3f, mouthX - 1.6f, gy + 3.3f, Mat.Metal); Block(mouthX + 1.6f, gy - .3f, mouthX + 2f, gy + 3.3f, Mat.Metal);
+        Block(mouthX - 2f, gy + 3.3f, mouthX + 2f, gy + 3.7f, Mat.Metal);
         AddLight(P(mouthX, gy + 2.2f), new Color(1f, .75f, .4f), 8, 1.3f);
         PlaceProps(new Vector2(mouthX - 4.5f, gy), 1.5f, 2);
         for (int k = 0; k < 3; k++) Dig(new Vector2(mouthX + Span(-4, 4), gy + .1f), Span(.3f, .6f), Mat.Scrap, m => m == Mat.Air);

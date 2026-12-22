@@ -104,7 +104,8 @@ public partial class World
 
     public static bool NoDrops;                              // the harness switches flung drops off to see what they change
 
-    static bool Rigid(Mat m) => Info[(int)m].kind == Kind.Solid && m != Mat.Hull && m != Mat.Bedrock;
+    static bool Rigid(Mat m) => Info[(int)m].kind == Kind.Solid && Info[(int)m].Brittle;
+    static bool Firm(Mat m) => Info[(int)m].kind == Kind.Solid && !Info[(int)m].Brittle;      // never falls, and holds what touches it
 
     // what a rigid cell turns into when its piece breaks up
     public static Mat Rubble_(Mat m)
@@ -121,7 +122,7 @@ public partial class World
 
     void NoteRemoved(int x, int y) { if (In(x, y, 0)) check.Add(y * W + Wx(x)); }
 
-    // after the step: any rigid group beside a removed cell that no longer reaches the world's frame is cut loose
+    // after the step: any brittle group beside a removed cell that no longer touches firm matter or the world's frame is cut loose
     void Supports()
     {
         if (check.Count == 0) return;
@@ -147,8 +148,8 @@ public partial class World
                     {
                         int j = (cy + D8[k, 1]) * W + Wx(cx + D8[k, 0]);
                         if (mark[j] == markId) continue;
-                        if (mark[j] == -markId || cells[j] == Mat.Hull || cells[j] == Mat.Bedrock) { anchored = true; break; }      // hard rock holds like plating
-                        if (Info[(int)cells[j]].kind != Kind.Solid) continue;
+                        if (mark[j] == -markId || Firm(cells[j])) { anchored = true; break; }
+                        if (!Rigid(cells[j])) continue;
                         mark[j] = markId; flood.Add(j);
                     }
                     if (flood.Count > AnchorSize) anchored = true;
