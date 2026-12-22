@@ -83,13 +83,6 @@ namespace Core
         public byte Tone(int x, int y) => In(x, y) ? shade[y * W + x] : (byte)0;
         public void Set(int x, int y, Mat m, byte tone) { Set(x, y, m); if (In(x, y)) shade[y * W + x] = tone; }
 
-        // sand that stands, grain on grain, on rock: what a rigid body can rest on. Sand lying on a body is not
-        public bool Bedded(int x, int y)
-        {
-            while (y >= 0 && Get(x, y) == Mat.Sand) y--;
-            return y < 0 || Get(x, y) == Mat.Rock;
-        }
-
         const float Splashing = 154f / 60;       // only a hit faster than the player runs throws drops
         const float Highest = 1.8f;              // ...and none rises faster than this
 

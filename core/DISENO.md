@@ -55,8 +55,8 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 - El terreno fijo cercano se convierte en bordes de colisión, y solo se rehace si cambió.
 - Flotan según su densidad contra la del líquido que los rodea.
 - Se parten cortándolos con la goma. Las partes de menos de 6 píxeles se vuelven polvo y desaparecen.
-- El pincel de madera (tecla 5) dibuja la forma; al soltar el botón queda suelta.
-- El jugador empuja una caja chica y no una grande, y se para encima.
+- **La madera del terreno no cae**, igual que la roca (tecla 5 para dibujarla). Una caja o una tabla es un objeto aparte, hecho del mismo material.
+- El jugador empuja una caja chica y no una grande, y se para encima. Pesa sobre lo que pisa (250, el triple de sus 84) y no lo arrastra.
 
 ## Jugador
 

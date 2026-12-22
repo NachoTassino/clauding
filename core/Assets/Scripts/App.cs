@@ -14,7 +14,6 @@ public class App : MonoBehaviour
     bool jumped;
     Texture2D picture;
     public Bodies bodies;
-    readonly List<(int x, int y)> planks = new List<(int x, int y)>();   // wood being painted, not yet a body
     Color32[] pixels;
     float clock;
     Mat brush = Mat.Water;
@@ -42,7 +41,6 @@ public class App : MonoBehaviour
     public void Reset()
     {
         bodies?.Clear();
-        planks.Clear();
         grid = new Cells(W, H, 7);
         void Fill(int x0, int y0, int x1, int y1, Mat m) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) grid.Set(x, y, m); }
         Fill(0, 0, W - 1, 11, Mat.Rock); Fill(0, 0, 3, H - 1, Mat.Rock); Fill(W - 4, 0, W - 1, H - 1, Mat.Rock);
@@ -75,7 +73,6 @@ public class App : MonoBehaviour
         if (SelfTest.Wanted) return;
         var cell = MouseCell();
         if (Input.GetMouseButton(0)) Paint(cell, brush, brush == Mat.Rock || brush == Mat.Wood ? 1f : .35f);
-        else if (planks.Count > 0) { bodies.Adopt(planks); planks.Clear(); }       // let go: the drawing comes loose
         if (Input.GetMouseButton(1)) { Paint(cell, Mat.Air, 1); bodies.Cut(cell, radius); }
         if (Input.GetKeyDown(KeyCode.Alpha1)) brush = Mat.Rock;
         if (Input.GetKeyDown(KeyCode.Alpha2)) brush = Mat.Sand;
@@ -104,11 +101,7 @@ public class App : MonoBehaviour
             {
                 if (x * x + y * y > radius * radius || Random.value > density) continue;
                 var there = grid.Get(cx + x, cy + y);
-                if (m == Mat.Air ? there != Mat.Air && there != Mat.Actor : there == Mat.Air)
-                {
-                    grid.Set(cx + x, cy + y, m);
-                    if (m == Mat.Wood && grid.In(cx + x, cy + y)) planks.Add((cx + x, cy + y));
-                }
+                if (m == Mat.Air ? there != Mat.Air && there != Mat.Actor : there == Mat.Air) grid.Set(cx + x, cy + y, m);
                 if (m == Mat.Air) grid.Wake(cx + x, cy + y);
             }
     }

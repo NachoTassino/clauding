@@ -10,6 +10,7 @@ namespace Core
     {
         public const int Wide = 4, Tall = 7;
         public const float Weight = 3;                   // per cell: more than oil, less than water, so it floats low in water and sinks in oil
+        public const float Load = 250;                   // what it weighs on an object it stands on: at its own 84 it felt like paper
         public const float Run = 154f / 60, Jump = 95f / 60;       // cells a step (Noita)
         const int Stair = 4;                             // the highest step walked up
         const float Stroke = 50f / 60;                   // speed of a swimming stroke, up or down
@@ -104,9 +105,11 @@ namespace Core
                 if (!walled && Math.Abs(left - right) >= 2) push += (left - right) / (float)Tall * .8f;
             }
 
-            // walking against wood: whoever moves the bodies reads this and shoves
+            // walking against wood too high to step on: whoever moves the objects reads this and shoves
             Push = 0;
-            if (walk != 0 && !Fits(cx + walk, cy))
+            bool blocked = walk != 0 && !Fits(cx + walk, cy);
+            for (int up = 1; up <= Stair && blocked; up++) blocked = !(Fits(cx, cy + up) && Fits(cx + walk, cy + up));
+            if (blocked)
                 for (int dy = 0; dy < Tall && Push == 0; dy++)
                 {
                     int x = walk > 0 ? cx + Wide : cx - 1;

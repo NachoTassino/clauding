@@ -3,8 +3,9 @@ using Core;
 using Unity.U2D.Physics;
 using UnityEngine;
 
-// The rigid bodies of wood: pixel drawings that Box2D moves. Every step they push and are pushed, and are then written back into
-// the grid as Mat.Wood, moving the loose matter they cover out of the way. Rock and bedded sand are what they collide with.
+// The objects made of wood: pixel drawings that Box2D moves. Every step they push and are pushed, and are then written back into
+// the grid as Mat.Wood, moving the loose matter they cover out of the way. They are not the terrain: wood that belongs to no
+// object stands still, like rock, and objects collide with it, with rock and with bedded sand.
 public class Bodies
 {
     public class Body
@@ -19,17 +20,16 @@ public class Bodies
     const float Unit = App.CellsPerMetre;
     const float Gravity = 350 / Unit;          // m/s2
     const float Shove = 150;                   // the player's push: moves a small crate, not a big one
-    const float ShoveSpeed = 5;                // m/s, and no faster than this
+    const float ShoveSpeed = 3;                // m/s, and no faster than this
     const int Crumb = 6;                       // a cut-off part smaller than this turns to dust
 
     public readonly List<Body> list = new List<Body>();
     readonly Cells grid;
     readonly Dictionary<int, (PhysicsBody body, long hash)> ground = new Dictionary<int, (PhysicsBody, long)>();
-    readonly bool[] solid;
-    PhysicsBody actor;                         // the player, so that wood cannot go through him
-    bool hasActor;
+    readonly bool[] solid;                     // the terrain: what stands still
+    readonly bool[] owned;                     // the wood that is an object's, not the terrain's
 
-    public Bodies(Cells grid) { this.grid = grid; solid = new bool[grid.W * grid.H]; }
+    public Bodies(Cells grid) { this.grid = grid; solid = new bool[grid.W * grid.H]; owned = new bool[grid.W * grid.H]; }
 
     public void Clear()
     {
@@ -37,8 +37,6 @@ public class Bodies
         list.Clear();
         foreach (var g in ground.Values) g.body.Destroy();
         ground.Clear();
-        if (hasActor) actor.Destroy();
-        hasActor = false;
     }
 
     public Body Drop(Vector2 centre, int w, int h)
@@ -48,33 +46,6 @@ public class Bodies
             for (int x = 0; x < w; x++) shape.Add(x, y, (byte)Random.Range(0, 256));
         shape.Weigh();
         return Create(shape, centre, PhysicsRotate.identity, Vector2.zero, 0);
-    }
-
-    // wood painted in the grid becomes bodies, one for each connected part
-    public void Adopt(ICollection<(int x, int y)> painted)
-    {
-        int x0 = int.MaxValue, y0 = int.MaxValue, x1 = -1, y1 = -1;
-        foreach (var (x, y) in painted)
-        {
-            if (grid.Get(x, y) != Mat.Wood) continue;
-            x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y0 = Mathf.Min(y0, y); y1 = Mathf.Max(y1, y);
-        }
-        if (x1 < 0) return;
-        var all = new Shape(x1 - x0 + 1, y1 - y0 + 1);
-        foreach (var (x, y) in painted)
-            if (grid.Get(x, y) == Mat.Wood) all.Add(x - x0, y - y0, grid.Tone(x, y));
-        foreach (var (part, px, py) in all.Parts())
-        {
-            if (part.Count < Crumb)
-            {
-                for (int y = 0; y < part.H; y++)
-                    for (int x = 0; x < part.W; x++) if (part.Has(x, y)) grid.Set(x0 + px + x, y0 + py + y, Mat.Air);
-                continue;
-            }
-            var body = Create(part, new Vector2(x0 + px + part.Mx, y0 + py + part.My), PhysicsRotate.identity, Vector2.zero, 0);
-            for (int y = 0; y < part.H; y++)
-                for (int x = 0; x < part.W; x++) if (part.Has(x, y)) body.cells.Add((x0 + px + x, y0 + py + y));
-        }
     }
 
     // the eraser takes pixels out of the bodies; what is no longer joined goes its own way
@@ -161,7 +132,11 @@ public class Bodies
 
     void Lift(Body b)
     {
-        foreach (var (x, y) in b.cells) if (grid.Get(x, y) == Mat.Wood) grid.Set(x, y, Mat.Air);
+        foreach (var (x, y) in b.cells)
+        {
+            owned[y * grid.W + x] = false;
+            if (grid.Get(x, y) == Mat.Wood) grid.Set(x, y, Mat.Air);
+        }
         b.cells.Clear();
     }
 
@@ -174,8 +149,8 @@ public class Bodies
         {
             var there = grid.Get(x, y);
             if (there == Mat.Rock || there == Mat.Actor) continue;
-            if (there == Mat.Wood && !mine.Contains((x, y))) continue;          // another body's
-            if (there == Mat.Sand && grid.Bedded(x, y)) continue;              // what it rests on stays
+            if (there == Mat.Wood && !mine.Contains((x, y))) continue;          // the terrain, or another object
+            if (there == Mat.Sand && solid[y * grid.W + x]) continue;          // the bedded sand it rests on stays
             taken.Add((x, y)); tones.Add(tone);
         }
         if (taken.Count == b.cells.Count)
@@ -197,6 +172,7 @@ public class Bodies
             var (x, y) = taken[i];
             if (grid.Get(x, y) != Mat.Air) continue;                            // there was nowhere to put it: better a gap
             grid.Set(x, y, Mat.Wood, tones[i]);
+            owned[y * grid.W + x] = true;
             b.cells.Add((x, y));
         }
     }
@@ -250,37 +226,55 @@ public class Bodies
         b.physics.angularDamping = .05f + 4 * b.wet;
     }
 
-    // the player: wood stops against him, he shoves what he walks into and weighs on what he stands on
+    // the player is not in Box2D, where he would be something no wood can move and would drag whatever he stands on. Instead:
+    // he shoves what blocks his way, weighs on what he stands on, and what comes down on him or runs into him stops there
     void Meet(Player player)
     {
-        var target = new Vector2(player.Cx + Player.Wide * .5f, player.Cy + Player.Tall * .5f) / Unit;
-        if (!hasActor)
+        var centre = new Vector2(player.Cx + Player.Wide * .5f, player.Cy + Player.Tall * .5f);
+        Body under = null;
+        int held = 0; float feet = 0;
+        for (int dx = 0; dx < Player.Wide; dx++)
         {
-            var def = PhysicsBodyDefinition.defaultDefinition;
-            def.type = PhysicsBody.BodyType.Kinematic;
-            def.position = target;
-            actor = App.Physics.CreateBody(def);
-            actor.CreateShape(PolygonGeometry.CreateBox(new Vector2(Player.Wide - 1, Player.Tall - 1) / Unit, 0, false));
-            hasActor = true;
+            var b = Holding(player.Cx + dx, player.Cy - 1);
+            if (b == null || under != null && b != under) continue;
+            under = b; held++; feet += player.Cx + dx + .5f;
         }
-        var move = target - actor.position;
-        if (move.sqrMagnitude > 1) { actor.position = target; move = Vector2.zero; }       // it was carried there, not walked
-        actor.linearVelocity = move * 60;
+        if (under != null)
+            under.physics.ApplyForce(new Vector2(0, -Player.Load / (Unit * Unit) * Gravity), new Vector2(feet / held, player.Cy) / Unit, true);
 
         if (player.Push != 0)
         {
             var b = Holding(player.PushX, player.PushY);
-            if (b != null && b.physics.linearVelocity.x * player.Push < ShoveSpeed)
+            if (b != null && b != under && b.physics.linearVelocity.x * player.Push < ShoveSpeed)
                 b.physics.ApplyForceToCenter(new Vector2(player.Push * Shove, 0), true);
         }
-        for (int dx = 0; dx < Player.Wide; dx++)
+
+        foreach (var b in list)
         {
-            var b = Holding(player.Cx + dx, player.Cy - 1);
-            if (b == null) continue;
-            var press = new Vector2(0, -Player.Weight * Player.Wide * Player.Tall / (Unit * Unit) * Gravity);
-            b.physics.ApplyForce(press, new Vector2(player.Cx + dx + .5f, player.Cy) / Unit, true);
-            break;
+            int depth = b == under ? 0 : Depth(b, player);          // how far up from its feet the object reaches into him
+            if (depth == 0) continue;
+            var (p, _, _) = Pose(b);
+            var v = b.physics.linearVelocity;
+            if (p.y > centre.y + Player.Tall * .5f)
+            {
+                // it rests on his head: he carries its weight
+                if (v.y < 0) v.y = 0;
+                b.physics.position += new Vector2(0, (Player.Tall - depth + 1) / Unit);        // back out of the head
+                b.physics.ApplyForceToCenter(new Vector2(0, b.physics.mass * Gravity), true);
+            }
+            else if (v.x * (centre.x - p.x) > 0) v.x = 0;
+            b.physics.linearVelocity = v;
         }
+    }
+
+    // 0 when it is not inside him; otherwise 1 + the lowest row of his it reaches
+    int Depth(Body b, Player player)
+    {
+        int lowest = 0;
+        foreach (var (x, y, _) in Cover(b))
+            if (x >= player.Cx && x < player.Cx + Player.Wide && y >= player.Cy && y < player.Cy + Player.Tall)
+                lowest = lowest == 0 ? y - player.Cy + 1 : Mathf.Min(lowest, y - player.Cy + 1);
+        return lowest;
     }
 
     public Body Holding(int x, int y)
@@ -299,7 +293,8 @@ public class Bodies
             for (int y = 0; y < grid.H; y++)
             {
                 var m = grid.Get(x, y);
-                under = m == Mat.Rock || m == Mat.Sand && under;
+                bool fixture = m == Mat.Rock || m == Mat.Wood && !owned[y * grid.W + x];
+                under = fixture || m == Mat.Sand && under;       // sand holds only if it stands on something that does
                 solid[y * grid.W + x] = under;
             }
         }

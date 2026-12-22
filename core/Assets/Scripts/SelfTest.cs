@@ -246,12 +246,32 @@ public class SelfTest : MonoBehaviour
         crate = bodies.Drop(new Vector2(60, 80), 12, 12); Run(600);
         Add("wood sinks in oil", Cy(crate) < 10, "centre at " + Cy(crate).ToString("0.0"));
 
-        New(120, 100);
-        var drawn = new List<(int x, int y)>();
-        for (int y = 40; y < 56; y++) for (int x = 40; x < 66; x++) if (x < 46 || y < 46) { g.Set(x, y, Mat.Wood); drawn.Add((x, y)); }
-        bodies.Adopt(drawn); Run(240);
-        Add("wood painted with the brush comes loose and falls", bodies.list.Count == 1 && Cy(bodies.list[0]) < 20 && Speed(bodies.list[0]) < .1f,
-            bodies.list.Count + " body of " + drawn.Count + " cells, centre at " + (bodies.list.Count > 0 ? Cy(bodies.list[0]).ToString("0") : "-"));
+        New(120, 100); Fill(g, Mat.Wood, 30, 40, 89, 45); int terrain = g.Count(Mat.Wood);
+        crate = bodies.Drop(new Vector2(60, 75), 12, 12); Run(240);
+        bool stood = true; for (int y = 40; y <= 45; y++) for (int x = 30; x <= 89; x++) stood &= g.Get(x, y) == Mat.Wood;
+        Add("wooden terrain stays put and holds a crate", stood && bodies.list.Count == 1 && Mathf.Abs(Cy(crate) - 52) < 1 && g.Count(Mat.Wood) == terrain + 144,
+            "the ledge " + (stood ? "did not move" : "MOVED") + ", the crate rests with its centre at " + Cy(crate).ToString("0.0"));
+
+        // standing on what floats: it sinks under him, and neither slides nor runs away
+        float Under(int w, int h, out float drift, out float feet)
+        {
+            New(240, 140); Fill(g, Mat.Water, 1, 1, 238, 50);
+            var raft = bodies.Drop(new Vector2(120, 55), w, h); Run(500);
+            float x0 = Cx(raft), y0 = Cy(raft);
+            var man = new Player(g, (int)x0 - 2, (int)(y0 + h / 2f) + 2); Run(240, man);
+            drift = Cx(raft) - x0; feet = man.Y - (Cy(raft) + h / 2f);
+            float before = Cx(raft); Run(3, man, 1); Run(60, man); drift = Mathf.Max(Mathf.Abs(drift), Mathf.Abs(Cx(raft) - before));
+            return y0 - Cy(raft);
+        }
+        float plankSinks = Under(44, 5, out float slid, out float over), boxSinks = Under(24, 12, out float slid2, out float over2);
+        Add("the player weighs on what floats and does not drag it", plankSinks > 1 && boxSinks > 1 && slid < 2 && slid2 < 2 && Mathf.Abs(over) < 2 && Mathf.Abs(over2) < 2,
+            "a plank sinks " + plankSinks.ToString("0.0") + " and a crate " + boxSinks.ToString("0.0") + " cells; they drift " + slid.ToString("0.0") + " and " + slid2.ToString("0.0"));
+
+        New(120, 120);
+        var below = new Player(g, 58, 1); Run(5, below);
+        crate = bodies.Drop(new Vector2(60, 40), 12, 12); Run(180, below);
+        Add("a crate that falls on him stays on his head", Mathf.Abs(Cy(crate) - 14) < 2 && below.Y == 1 && below.X > 57 && below.X < 59 && g.Count(Mat.Actor) == 28,
+            "crate centre at " + Cy(crate).ToString("0.0") + " over a player whose head ends at 8");
 
         New(120, 80);
         var plank = bodies.Drop(new Vector2(60, 4), 60, 6); Run(60);
