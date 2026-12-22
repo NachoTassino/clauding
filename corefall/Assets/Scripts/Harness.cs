@@ -80,7 +80,7 @@ public class Harness : MonoBehaviour
             for (int i = 0; i < 50; i++) { game.player.hp = game.player.maxHp; yield return null; }    // let it land and the liquids move
             if (r == 2)                                        // the second shot of each level catches a blast just after it goes off
             {
-                game.Explode(game.player.pos + new Vector3(2.5f, .3f, 0), 1.4f, 0, 2, .2f, null);
+                game.Explode(game.player.pos + new Vector3(2.5f, .3f, 0), 1.4f, 0, 10, .2f, null);
                 for (int i = 0; i < 9; i++) { game.player.hp = game.player.maxHp; yield return null; }
             }
             yield return new WaitForEndOfFrame();
@@ -150,7 +150,7 @@ public class Harness : MonoBehaviour
             yield return Frames(w, "frames walking and firing", 600, true);
             var census = w.Census(); var top = new List<KeyValuePair<Mat, int>>(census); top.Sort((a, b) => b.Value - a.Value);
             lines.Add("  awake when idle, by material: " + string.Join(", ", top.GetRange(0, Math.Min(8, top.Count)).Select(e => e.Key + " " + e.Value)));
-            var p = game.player.pos; game.Explode(p + new Vector3(2.5f, .3f, 0), 3f, 0, 2, .2f, null);
+            var p = game.player.pos; game.Explode(p + new Vector3(2.5f, .3f, 0), 3f, 0, 10, .2f, null);
             lines.Add("  after blast: " + Run(w, 120));
             int cx = World.C(p.x), cy = World.C(p.y);
             for (int x = -45; x < 45; x++) for (int y = 20; y < 110; y++) if (!w.Blocks(cx + x, cy + y, 0)) w.Set(cx + x, cy + y, 0, Mat.Water);
@@ -334,7 +334,7 @@ public class Harness : MonoBehaviour
         Add("act", game.shotsFired > before && hurt > 0, "cast " + (game.shotsFired - before) + " times, dealt " + hurt.ToString("0") + " damage to a " + target.type.name + " " + Vector3.Distance(p.pos, target.pos).ToString("0.0") + " m away");
 
         int destroyed = game.world.Destroyed;
-        game.Explode(p.pos + new Vector3(4, -.5f, 0), 2f, 0, 3, 0, null);
+        game.Explode(p.pos + new Vector3(4, -.5f, 0), 2f, 0, 11, 0, null);
         Add("destroy", game.world.Destroyed > destroyed, "a blast removed " + (game.world.Destroyed - destroyed) + " blocks");
 
         var w = new World(16, 16, 1);
@@ -386,21 +386,21 @@ public class Harness : MonoBehaviour
         if (Count(ice, Mat.DryIce) != 0 || Count(ice, Mat.MethaneIce) != 0) bad.Add("heat sublimates dry ice and methane ice");
 
         var tnk = Chamber(20, 12); tnk.Fill(5, 1, 0, 8, 4, 0, Mat.O2Tank); Run(tnk, 1);
-        tnk.Carve(World.Center(6, 2, 0), .3f, 1);
+        tnk.Carve(World.Center(6, 2, 0), .3f, 10);
         Run(tnk, 2);
         if (Count(tnk, Mat.O2Tank) != 0 || Count(tnk, Mat.Oxygen) < 10) bad.Add("a broken tank releases its oxygen");
 
         // a blast pays each cell's toughness: it breaks more brittle matter than rock, and bedrock in its way shadows what lies behind
-        var hardW = Chamber(60, 60); hardW.Fill(1, 1, 0, 58, 58, 0, Mat.Rock); hardW.Carve(World.Center(30, 30, 0), .5f, 3);
-        var softW = Chamber(60, 60); softW.Fill(1, 1, 0, 58, 58, 0, Mat.Ice); softW.Carve(World.Center(30, 30, 0), .5f, 3);
+        var hardW = Chamber(60, 60); hardW.Fill(1, 1, 0, 58, 58, 0, Mat.Rock); hardW.Carve(World.Center(30, 30, 0), .5f, 11, 0, false, 2e5f);
+        var softW = Chamber(60, 60); softW.Fill(1, 1, 0, 58, 58, 0, Mat.Ice); softW.Carve(World.Center(30, 30, 0), .5f, 11, 0, false, 2e5f);
         int inRock = 58 * 58 - Count(hardW, Mat.Rock), inIce = 58 * 58 - Count(softW, Mat.Ice);
         var mountBad = MountCheck(); if (mountBad != null) bad.Add(mountBad);
         if (inIce < inRock * 2) bad.Add("a blast breaks brittle matter farther than rock (ice " + inIce + " cells, rock " + inRock + ")");
-        var shade = Chamber(60, 30); shade.Fill(1, 1, 0, 58, 28, 0, Mat.Rock); shade.Fill(34, 1, 0, 36, 28, 0, Mat.Bedrock); shade.Carve(World.Center(30, 15, 0), 1.2f, 3);
+        var shade = Chamber(60, 30); shade.Fill(1, 1, 0, 58, 28, 0, Mat.Rock); shade.Fill(34, 1, 0, 36, 28, 0, Mat.Bedrock); shade.Carve(World.Center(30, 15, 0), 1.2f, 11);
         if (shade.Get(40, 15, 0) != Mat.Rock) bad.Add("bedrock shadows the rock behind it from a blast");
         // a falling (brittle) block smashes the glass floor it lands on instead of stopping on it
         var drop = Chamber(40, 80); drop.Fill(1, 1, 0, 38, 3, 0, Mat.Glass); drop.Fill(15, 40, 0, 24, 48, 0, Mat.Rust); drop.Fill(19, 49, 0, 20, 78, 0, Mat.Rock);
-        drop.Carve(World.Center(20, 50, 0), .1f, 2);
+        drop.Carve(World.Center(20, 50, 0), .1f, 11);
         for (int k = 0; k < 240; k++) { drop.Step(); drop.Roll(1f / 60); }
         if (Count(drop, Mat.Glass) > 60) bad.Add("a falling block breaks the glass under it (" + Count(drop, Mat.Glass) + " of 114 cells left)");
 
@@ -541,7 +541,7 @@ public class Harness : MonoBehaviour
         var settled = Lab.Slabfall("short", 14, null); bool sawChunk = false;
         for (int t = 0; t < 400; t++) { settled.Advance(t + 1); sawChunk |= settled.w.Chunks.Count > 0; }
         int metalBack = 0, scrapBack = 0; for (int cx = 0; cx < 64; cx++) for (int cy = 0; cy < settled.w.H; cy++) { var sm = settled.w.Get(cx, cy, 0); if (sm == Mat.Rust) metalBack++; if (sm == Mat.Scrap) scrapBack++; }
-        var crumbled = Lab.Slabfall("long", 56, null);
+        var crumbled = Lab.Slabfall("long", 90, null);
         for (int t = 0; t < 600; t++) crumbled.Advance(t + 1);
         int grit = 0, plates = 0; for (int cx = 0; cx < 64; cx++) for (int cy = 0; cy < crumbled.w.H; cy++) { var cm = crumbled.w.Get(cx, cy, 0); if (cm == Mat.Snow) grit++; if (cm == Mat.Rust) plates++; }
         Add("chunks", sawChunk && settled.w.Chunks.Count == 0 && metalBack >= 56 && crumbled.w.Chunks.Count == 0 && grit > 50 && plates < 20,
@@ -550,7 +550,7 @@ public class Harness : MonoBehaviour
         // rock is held by the wall behind: with its pillar gone it stays where it is
         var shelf = new World(64, 48, 5); shelf.Fill(0, 0, 0, 63, 3, 0, Mat.Rock); shelf.Fill(30, 4, 0, 32, 24, 0, Mat.Rock); shelf.Fill(16, 25, 0, 47, 30, 0, Mat.Rock);
         shelf.WakeAll();
-        for (int sy = 4; sy <= 24; sy += 3) shelf.Carve(World.Center(31, sy, 0), 3 * World.S, 3);
+        for (int sy = 4; sy <= 24; sy += 3) shelf.Carve(World.Center(31, sy, 0), 3 * World.S, 11);
         bool moved = false; for (int t = 0; t < 120; t++) { shelf.Step(); shelf.Roll(1 / 30f); moved |= shelf.Chunks.Count > 0; }
         Add("held", !moved && shelf.Get(20, 27, 0) == Mat.Rock && shelf.Get(44, 27, 0) == Mat.Rock && shelf.Get(31, 10, 0) != Mat.Rock, "a rock slab whose pillar was blasted away stays put (moved " + moved + ")");
 
@@ -573,7 +573,7 @@ public class Harness : MonoBehaviour
         int west = 0, all = 0; for (int wx = 0; wx < 40; wx++) for (int wy = 1; wy < 30; wy++) if (rg.Get(wx, wy, 0) == Mat.Water) { all++; if (wx >= 30) west++; }
         if (all != 12 || west < 3) cyl.Add("water does not run across the seam (" + west + " of " + all + " cells came over)");
         rg = Ring(60, 40); rg.Fill(0, 1, 0, 2, 5, 0, Mat.Rock); rg.Fill(-6, 6, 0, 9, 8, 0, Mat.Rust);          // a brittle slab on a rock pillar, across the seam
-        rg.WakeAll(); rg.Carve(World.Center(1, 3, 0), 3 * World.S, 3);
+        rg.WakeAll(); rg.Carve(World.Center(1, 3, 0), 3 * World.S, 11);
         bool slabMoved = false; for (int t = 0; t < 600; t++) { rg.Step(); rg.Roll(1 / 30f); slabMoved |= rg.Chunks.Count > 0; }
         int plate = Count(rg, Mat.Rust);
         if (!slabMoved || rg.Chunks.Count > 0 || plate < 44 || rg.Get(0, 7, 0) == Mat.Rust) cyl.Add("a slab across the seam fell as one piece (moved " + slabMoved + ", " + plate + " plate cells left of 48)");
@@ -863,7 +863,7 @@ public class Harness : MonoBehaviour
               {
                   int bx = -1, by = -1; for (int cx = 0; cx < lab.W && bx < 0; cx++) for (int cy = 0; cy < lab.H; cy++) if (lab.Get(cx, cy, 0) == what) { bx = cx; by = cy; break; }
                   if (bx < 0) { told.Add(what + " already gone"); continue; }
-                  if (World.Info[(int)what].flammable) lab.Ignite(bx, by, 0); else game.Explode(World.Center(bx, by, 0), 1, 0, 3, 0, null);
+                  if (World.Info[(int)what].flammable) lab.Ignite(bx, by, 0); else game.Explode(World.Center(bx, by, 0), 1, 0, 11, 0, null);
                   float slowest = 0; for (int f = 0; f < 90; f++) { float t0 = Time.realtimeSinceStartup; yield return null; slowest = Mathf.Max(slowest, Time.realtimeSinceStartup - t0); }
                   smooth &= slowest < .25f; told.Add(what + " slowest frame " + Mathf.RoundToInt(slowest * 1000) + " ms");
               }
@@ -871,6 +871,26 @@ public class Harness : MonoBehaviour
             game.DebugJump(1, -1, true);
             Add("debug-room", absent.Count == 0 && eaten == 0 && gases > 500 && sprayed > 50 && gun.gun && p.flasks[0] == keptFlask && !game.inLab,
                 "missing: " + (absent.Count == 0 ? "none" : string.Join(", ", absent)) + "; plating lost in 8 s: " + eaten + "; methane still caged: " + gases + "; the gun sprayed " + sprayed + " cells of sand; flask given back " + (p.flasks[0] == keptFlask));
+        }
+
+        // level 1: loose rock hangs from the cave ceilings; a dart near the root of a spike brings down what is under the break,
+        // the stub stays on the ceiling and a lantern at the tip goes out
+        {
+            game.forceKind = (int)MapKind.Asteroid; game.depth = 0; game.LoadLevel(); game.forceKind = -1;
+            var lw = game.world; int spikes = game.hangers.Count, lanterns = game.LanternCount;
+            int Hung(int cx, int from, int to) { int n = 0; for (int x = cx - 4; x <= cx + 4; x++) for (int y = from; y < to; y++) if (lw.Get(x, y, 0) == Mat.LooseRock) n++; return n; }
+            var said = spikes + " spikes, " + lanterns + " lanterns"; bool fell = false;
+            if (spikes > 0)
+            {
+                var at = game.hangers[0];
+                int below = Hung(at.x, at.y - 34, at.y - 11), stub = Hung(at.x, at.y - 1, at.y + 3);
+                lw.Carve(World.Center(at.x, at.y - 6, 0), .3f, 8, 0, false, 4e5f);
+                lw.WakeAll(); for (int k = 0; k < 90; k++) { lw.Step(); lw.Roll(1f / 60); }
+                int stays = Hung(at.x, at.y - 1, at.y + 3), left = Hung(at.x, at.y - 34, at.y - 11);
+                fell = below > 30 && left < below / 5 && stays > 0 && game.LanternCount < lanterns;
+                said += "; under the break " + below + " cells, " + left + " after; stub " + stub + " -> " + stays + "; lanterns lit " + game.LanternCount;
+            }
+            Add("hanging", spikes > 0 && lanterns > 0 && fell, said);
         }
 
         // the debug panel's jump: straight to layer 4 as a foundry, then to the deck after layer 2, alive each time

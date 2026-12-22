@@ -4,15 +4,19 @@ using UnityEngine;
 
 public enum Mat : byte { Air, Rock, Regolith, Metal, Hull, Ice, Fungus, Crystal, Ore, Tank, Sand, Water, Oil, Acid, Lava, Blood, Sludge, Fire, Smoke, Steam,
     Oxygen, Hydrogen, Methane, CO2, Plasma, Thermite, Cryo, Hydrazine, Lift, DryIce, MethaneIce, RadOre, O2Tank, CryoTank,
-    Snow, Basalt, Obsidian, Rust, Scrap, Moss, Spores, Amber, Sulfur, Ash, Glass, Drum, Crate, Rubble, Bedrock }
+    Snow, Basalt, Obsidian, Rust, Scrap, Moss, Spores, Amber, Sulfur, Ash, Glass, Drum, Crate, Rubble, Bedrock, LooseRock }
 public enum Kind { Empty, Solid, Powder, Liquid, Gas, Fire }
+// What holds a solid up (Noita's solid_static_type). Fixed never falls and holds what touches it; Breaks holds until it is cut loose from
+// fixed matter; Loose is a thing standing on something: only what is under it holds it.
+public enum Support { Fixed, Breaks, Loose }
 
 public struct MatInfo
 {
-    public Kind kind; public Color color; public int durability; public bool flammable; public float density, glow, hp;      // hp: how much of a blast's energy the cell uses up (1 normal; less is brittle)
-    public bool Brittle => hp < 1;      // the only solids that fall when cut loose: the rest is held by the wall behind
-    public MatInfo(Kind k, float r, float g, float b, float a = 1, int dur = 0, bool flam = false, float den = 0, float glow = 0, float hp = 1)
-    { kind = k; color = new Color(r, g, b, a); durability = dur; flammable = flam; density = den; this.glow = glow; this.hp = hp; }
+    public Kind kind; public Color color; public int durability; public bool flammable; public float density, glow, hp;
+    // hp: how much of a blast's energy a cell uses up; durability: what a tool must reach to break it at all (both as in Noita)
+    public Support support; public bool brittle;      // brittle: a fast piece or a hard landing goes through it
+    public MatInfo(Kind k, float r, float g, float b, float a = 1, int dur = 0, bool flam = false, float den = 0, float glow = 0, float hp = 1000, Support support = Support.Fixed, bool brittle = false)
+    { kind = k; color = new Color(r, g, b, a); durability = dur; flammable = flam; density = den; this.glow = glow; this.hp = hp; this.support = support; this.brittle = brittle; }
 }
 
 // Cell world, one cell thick (z is always 0): terrain, falling powder, flowing liquids, gases, fire and their reactions.
@@ -23,16 +27,16 @@ public partial class World
 
     public static readonly MatInfo[] Info = {
         new MatInfo(Kind.Empty, 0,0,0,0),
-        new MatInfo(Kind.Solid, .23f,.22f,.29f, dur:2),          // rock
-        new MatInfo(Kind.Solid, .31f,.22f,.27f, dur:1),          // regolith
-        new MatInfo(Kind.Solid, .66f,.66f,.70f, dur:3),          // metal
-        new MatInfo(Kind.Solid, .15f,.15f,.19f, dur:99),         // hull
-        new MatInfo(Kind.Solid, .72f,.80f,.93f, dur:1, hp:.5f),          // ice
-        new MatInfo(Kind.Solid, .70f,.03f,.44f, dur:1, flam:true, glow:.12f),
-        new MatInfo(Kind.Solid, .75f,.99f,.02f, dur:2, glow:1.6f),   // crystal
-        new MatInfo(Kind.Solid, 1f,.72f,.10f, dur:2, glow:.5f),  // ore
-        new MatInfo(Kind.Solid, 1f,.33f,0f, dur:1, flam:true, glow:.12f),   // hydrazine tank
-        new MatInfo(Kind.Powder, .82f,.78f,.68f, dur:1, den:6),
+        new MatInfo(Kind.Solid, .23f,.22f,.29f, dur:10, hp:100000, support:Support.Fixed),      // rock
+        new MatInfo(Kind.Solid, .31f,.22f,.27f, dur:10, hp:19000, support:Support.Fixed),      // regolith
+        new MatInfo(Kind.Solid, .66f,.66f,.70f, dur:11, hp:130000, support:Support.Fixed),      // metal
+        new MatInfo(Kind.Solid, .15f,.15f,.19f, dur:99, hp:1000000, support:Support.Fixed),      // hull
+        new MatInfo(Kind.Solid, .72f,.80f,.93f, dur:0, hp:10000, support:Support.Breaks, brittle:true),      // ice
+        new MatInfo(Kind.Solid, .70f,.03f,.44f, flam:true, glow:.12f, dur:0, hp:2000, support:Support.Breaks),
+        new MatInfo(Kind.Solid, .75f,.99f,.02f, glow:1.6f, dur:10, hp:100000, support:Support.Breaks),      // crystal
+        new MatInfo(Kind.Solid, 1f,.72f,.10f, glow:.5f, dur:10, hp:2000, support:Support.Fixed),      // ore
+        new MatInfo(Kind.Solid, 1f,.33f,0f, flam:true, glow:.12f, dur:8, hp:5000, support:Support.Loose),      // hydrazine tank
+        new MatInfo(Kind.Powder, .82f,.78f,.68f, den:6, dur:4, hp:800),
         new MatInfo(Kind.Liquid, .06f,.30f,1f, .55f, den:4),
         new MatInfo(Kind.Liquid, .09f,.05f,.07f, .93f, flam:true, den:1),
         new MatInfo(Kind.Liquid, .72f,1f,.02f, .72f, den:4.6f),
@@ -47,30 +51,31 @@ public partial class World
         new MatInfo(Kind.Gas, .55f,.85f,.45f, .16f, flam:true, den:.5f),      // methane
         new MatInfo(Kind.Gas, .75f,.75f,.80f, .20f, den:1.6f),                // carbon dioxide
         new MatInfo(Kind.Gas, .72f,.50f,1f, .70f, den:.05f, glow:2f),         // plasma
-        new MatInfo(Kind.Powder, .75f,.38f,.28f, dur:1, flam:true, den:6, glow:.1f),   // thermite
+        new MatInfo(Kind.Powder, .75f,.38f,.28f, flam:true, den:6, glow:.1f, dur:0, hp:1000),      // thermite
         new MatInfo(Kind.Liquid, .45f,.85f,1f, .62f, den:1.1f),               // cryo coolant
         new MatInfo(Kind.Liquid, .80f,.45f,.85f, .80f, flam:true, den:4.05f, glow:.3f), // hydrazine
         new MatInfo(Kind.Liquid, .55f,1f,.90f, .70f, den:-1f, glow:.4f),      // lift gel
-        new MatInfo(Kind.Solid, .86f,.90f,.95f, dur:1),                       // dry ice
-        new MatInfo(Kind.Solid, .62f,.80f,.70f, dur:1),                       // methane ice
-        new MatInfo(Kind.Solid, .40f,.90f,.20f, dur:2, glow:1.2f),            // radioactive ore
-        new MatInfo(Kind.Solid, .35f,.62f,.80f, dur:1),                       // oxygen tank
-        new MatInfo(Kind.Solid, .70f,.85f,.95f, dur:1),                       // cryo tank
-        new MatInfo(Kind.Powder, .90f,.94f,1f, dur:1, den:3.5f),              // snow: melts to water near heat
-        new MatInfo(Kind.Solid, .19f,.15f,.18f, dur:3),                       // basalt: what slag sets into
-        new MatInfo(Kind.Solid, .09f,.05f,.15f, dur:3, glow:.18f),            // obsidian: slag quenched by water
-        new MatInfo(Kind.Solid, .55f,.27f,.13f, dur:1, hp:.5f),                       // rust: metal after acid
-        new MatInfo(Kind.Powder, .50f,.44f,.40f, dur:1, den:8),               // scrap metal, conducts
-        new MatInfo(Kind.Solid, .30f,.58f,.12f, dur:1, flam:true, glow:.10f), // moss
+        new MatInfo(Kind.Solid, .86f,.90f,.95f, dur:0, hp:10000, support:Support.Breaks),      // dry ice
+        new MatInfo(Kind.Solid, .62f,.80f,.70f, dur:0, hp:10000, support:Support.Breaks),      // methane ice
+        new MatInfo(Kind.Solid, .40f,.90f,.20f, glow:1.2f, dur:10, hp:20000, support:Support.Fixed),      // radioactive ore
+        new MatInfo(Kind.Solid, .35f,.62f,.80f, dur:8, hp:5000, support:Support.Loose),      // oxygen tank
+        new MatInfo(Kind.Solid, .70f,.85f,.95f, dur:8, hp:5000, support:Support.Loose),      // cryo tank
+        new MatInfo(Kind.Powder, .90f,.94f,1f, den:3.5f, dur:0, hp:1000),      // snow: melts to water near heat
+        new MatInfo(Kind.Solid, .19f,.15f,.18f, dur:10, hp:200000, support:Support.Fixed),      // basalt: what slag sets into
+        new MatInfo(Kind.Solid, .09f,.05f,.15f, glow:.18f, dur:11, hp:200000, support:Support.Fixed),      // obsidian: slag quenched by water
+        new MatInfo(Kind.Solid, .55f,.27f,.13f, dur:8, hp:5000, support:Support.Breaks, brittle:true),      // rust: metal after acid
+        new MatInfo(Kind.Powder, .50f,.44f,.40f, den:8, dur:8, hp:1000),      // scrap metal, conducts
+        new MatInfo(Kind.Solid, .30f,.58f,.12f, flam:true, glow:.10f, dur:0, hp:200, support:Support.Breaks),      // moss
         new MatInfo(Kind.Gas, .85f,1f,.45f, .20f, flam:true, den:.6f, glow:.7f), // spores
-        new MatInfo(Kind.Solid, 1f,.60f,.06f, dur:2, flam:true, glow:.5f),               // amber
-        new MatInfo(Kind.Powder, .95f,.88f,.16f, dur:1, flam:true, den:6, glow:.08f), // sulfur
-        new MatInfo(Kind.Powder, .30f,.29f,.32f, dur:1, den:3.5f),               // ash
-        new MatInfo(Kind.Solid, .60f,.86f,.95f, dur:1, glow:.04f, hp:.5f),            // glass: sand that met heat
-        new MatInfo(Kind.Solid, .45f,.60f,.72f, dur:1),                      // drum: a barrel's painted shell, any shot opens it
-        new MatInfo(Kind.Solid, .50f,.47f,.26f, dur:2, flam:true),            // crate: olive cargo plating
-        new MatInfo(Kind.Powder, .27f,.25f,.31f, dur:1, den:8),               // rubble: what a broken piece of rock falls to
-        new MatInfo(Kind.Solid, .17f,.13f,.26f, dur:4, glow:.03f),            // bedrock: pressed hard rock, past every starting tool (power 3)
+        new MatInfo(Kind.Solid, 1f,.60f,.06f, flam:true, glow:.5f, dur:10, hp:30000, support:Support.Breaks),      // amber
+        new MatInfo(Kind.Powder, .95f,.88f,.16f, flam:true, den:6, glow:.08f, dur:0, hp:1000),      // sulfur
+        new MatInfo(Kind.Powder, .30f,.29f,.32f, den:3.5f, dur:0, hp:200),      // ash
+        new MatInfo(Kind.Solid, .60f,.86f,.95f, glow:.04f, dur:0, hp:10000, support:Support.Breaks, brittle:true),      // glass: sand that met heat
+        new MatInfo(Kind.Solid, .45f,.60f,.72f, dur:8, hp:5000, support:Support.Loose),      // drum: a barrel's painted shell, any shot opens it
+        new MatInfo(Kind.Solid, .50f,.47f,.26f, flam:true, dur:9, hp:3000, support:Support.Loose),      // crate: olive cargo plating
+        new MatInfo(Kind.Powder, .27f,.25f,.31f, den:8, dur:4, hp:2000),      // rubble: what a broken piece of rock falls to
+        new MatInfo(Kind.Solid, .17f,.13f,.26f, glow:.03f, dur:12, hp:200000, support:Support.Fixed),      // bedrock: pressed hard rock, past every starting tool (durability 11)
+        new MatInfo(Kind.Solid, .34f,.27f,.30f, dur:0, hp:15000, support:Support.Breaks),     // loose rock: holds until something breaks it, then falls
     };                                                                        // _MatCol holds 64
 
     public readonly int W, H;
@@ -253,14 +258,15 @@ public partial class World
         return n;
     }
 
-    // Breaks what a blast reaches; returns the number of ore voxels freed. As in Noita a blast is a fan of rays: each carries energy and pays
-    // a cell's toughness (MatInfo.hp) to pass, so brittle matter (ice, glass, rust) breaks farther out, a hard layer shadows what is behind
-    // it, and the edge is ragged: not a ball. A cell the tool is too weak for stops the ray. brittleOnly: a crush, which breaks only brittle matter.
-    public int Carve(Vector3 p, float radius, int power, float fireChance = 0, bool brittleOnly = false)
+    // Breaks what a blast reaches; returns the number of ore voxels freed. As in Noita a blast is a fan of rays: each goes as far as the radius
+    // and pays every cell's hp out of its energy, so soft matter gives way where rock stops it, a hard layer shadows what is behind it and the
+    // edge is ragged. A cell whose durability is over the tool's `power` stops the ray. brittleOnly: a crush, which breaks only brittle matter.
+    public const float CellsPerNoitaPixel = 1.5f;      // Noita's hp is per pixel of its world; our cells are smaller
+    public int Carve(Vector3 p, float radius, int power, float fireChance = 0, bool brittleOnly = false, float energy = 4e6f)
     {
         int ore = 0, r = Mathf.CeilToInt(radius / S), x0 = C(p.x), y0 = C(p.y);
         if (r >= 3) { lastBlast = new Vector2(p.x, p.y) / S; lastBlastRadius = r; }          // pieces this cuts loose are shoved away from here
-        Rays(p, radius, power, brittleOnly); foreach (int i in broken) ore += Shatter(i % W, i / W, 0, fireChance);      // the solids
+        Rays(p, radius, power, brittleOnly, energy); foreach (int i in broken) ore += Shatter(i % W, i / W, 0, fireChance);      // the solids
         for (int x = x0 - r; x <= x0 + r; x++) for (int y = y0 - r; y <= y0 + r; y++)      // the rest: what a blast lights
         {
             const int z = 0;
@@ -275,25 +281,30 @@ public partial class World
 
     readonly HashSet<int> broken = new HashSet<int>();
 
-    // the cells a blast breaks: rays out to twice the radius (the reach in the softest matter), half a cell a step, each spending its energy
-    void Rays(Vector3 p, float radius, int power, bool brittleOnly)
+    // the cells a blast breaks: rays out to the radius, half a cell a step, each spending its energy on the solids it enters
+    void Rays(Vector3 p, float radius, int power, bool brittleOnly, float energy)
     {
         broken.Clear();
         float R = radius / S, px = p.x / S, py = p.y / S;
         int n = Mathf.Max(8, Mathf.CeilToInt(R * 16));
         for (int i = 0; i < n; i++)
         {
-            float a = (i + (float)rng.NextDouble()) * 2 * Mathf.PI / n, dx = Mathf.Cos(a) * .5f, dy = Mathf.Sin(a) * .5f, e = R * (.9f + .2f * (float)rng.NextDouble()), x = px, y = py;
-            for (int s = 0; e > 0 && s < 4000; s++)
+            float a = (i + (float)rng.NextDouble()) * 2 * Mathf.PI / n, dx = Mathf.Cos(a) * .5f, dy = Mathf.Sin(a) * .5f, reach = R * (.9f + .2f * (float)rng.NextDouble()), e = energy, x = px, y = py;
+            int last = -1;
+            for (int s = 0; reach > 0 && s < 4000; s++, reach -= .5f)
             {
                 x += dx; y += dy;
                 int X = Mathf.FloorToInt(x), Y = Mathf.FloorToInt(y);
                 if (!In(X, Y, 0)) break;
+                int at = Id(X, Y, 0);
+                if (at == last) continue;
+                last = at;
                 var info = Info[(int)Get(X, Y, 0)];
-                bool hard = info.kind == Kind.Solid || info.kind == Kind.Powder;
-                if (hard && (info.durability > power || brittleOnly && info.hp >= 1)) break;
-                e -= .5f * (hard ? info.hp : 1);
-                if (e >= 0 && hard) broken.Add(Id(X, Y, 0));
+                if (info.kind != Kind.Solid && info.kind != Kind.Powder) continue;
+                if (info.durability > power || brittleOnly && !info.brittle) break;
+                broken.Add(at);                                // the last cell a ray can pay for in part still breaks
+                e -= info.hp / CellsPerNoitaPixel;
+                if (e <= 0) break;
             }
         }
     }
@@ -409,7 +420,7 @@ public partial class World
         for (int x = cx - r; x <= cx + r; x++) for (int y = cy - r; y <= cy + r; y++)
         {
             var m = Get(x, y, 0);
-            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r || Info[(int)m].kind != Kind.Solid || Info[(int)m].durability > 2) continue;
+            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r || Info[(int)m].kind != Kind.Solid || Info[(int)m].durability > 10) continue;
             Destroyed++; NoteRemoved(x, y); Set(x, y, 0, Rubble_(m));
         }
     }

@@ -179,8 +179,8 @@ public partial class Game : MonoBehaviour
     {
         runTime += dt;
         Localize();
-        foreach (var t in litTanks.ToArray()) { litTanks.Remove(t); Explode(Loc(t), 2.2f, 40, 2, .5f, null); }
-        foreach (var b in blasts.ToArray()) { blasts.Remove(b); Explode(Loc(b.at), b.radius, b.radius * 16, 1, .25f, null); }
+        foreach (var t in litTanks.ToArray()) { litTanks.Remove(t); Explode(Loc(t), 2.2f, 40, 10, .5f, null); }
+        foreach (var b in blasts.ToArray()) { blasts.Remove(b); Explode(Loc(b.at), b.radius, b.radius * 16, 9, .25f, null, 4e5f); }
         simClock += dt;
         world.SetFocus(World.C(player.pos.x), World.C(player.pos.y), 450);       // the screen is about 190 cells from the player to its corner (World.Prune)
         for (int i = 0; simClock >= .033f && i < 2; i++) { world.Step(); simClock -= .033f; }
@@ -273,7 +273,7 @@ public partial class Game : MonoBehaviour
         p.vel.y = Mathf.Max(p.vel.y, -Player.MaxFall);
         bool landed = !p.onGround; float fell = -p.vel.y;
         p.Move(world, dt);
-        if (landed && p.onGround && fell > 13) { world.Carve(p.pos - p.up * .2f, .45f, 1, 0, true); PlayAt(Sound.Hit, p.pos); }      // a hard landing cracks brittle ground
+        if (landed && p.onGround && fell > 13) { world.Carve(p.pos - p.up * .2f, .9f, 8, 0, true, 1e5f); PlayAt(Sound.Hit, p.pos); }      // a hard landing cracks brittle ground
         if (world.wrap) Ceiling(p);
         else p.pos = new Vector3(Mathf.Clamp(p.pos.x, .8f, world.W * World.S - .8f), Mathf.Min(p.pos.y, world.H * World.S), Plane);
         p.airTime = p.onGround ? 0 : p.airTime + dt;
@@ -362,7 +362,7 @@ public partial class Game : MonoBehaviour
         var p = player.Mid + Forward * .9f;
         foreach (var e in enemies.ToArray())
             if (Vector3.Distance(e.Mid, p) < .9f + e.type.size) { e.Push(Forward * 9 + player.up * 4); Hurt(e, 3, "kicked"); }
-        world.Carve(p, .45f, 1);
+        world.Carve(p, .45f, 1, 0, false, 1e5f);
         vfx.Play("kick", p, Forward, Color.white);
     }
 
@@ -431,14 +431,14 @@ public partial class Game : MonoBehaviour
         for (int i = 0; i < 150; i++) world.Put(e.Mid + Random.insideUnitSphere * e.type.size * 1.4f, Mat.Blood);
         vfx.Play("death", e.Mid, e.up, e.type.color, Mathf.Max(1, e.type.size * 2));
         if (player.perks.Contains("vampire") && Vector3.Distance(e.pos, player.pos) < 5) player.hp = Mathf.Min(player.maxHp, player.hp + 6);
-        if (e.type.explodes) Explode(e.Mid, 2f, 30, 2, .3f, null);
+        if (e.type.explodes) Explode(e.Mid, 2f, 30, 10, .3f, null, 1e6f);
         if (e.type == EnemyType.Warden) OpenCore();
     }
 
-    public void Explode(Vector3 p, float radius, float damage, int power, float fire, Actor owner)
+    public void Explode(Vector3 p, float radius, float damage, int power, float fire, Actor owner, float energy = 4e6f)
     {
         world.Throw(p, radius * 1.8f, 5 + radius * 3);         // loose sand and liquid around the blast is flung out first
-        int ore = world.Carve(p, radius, power, fire);
+        int ore = world.Carve(p, radius, power, fire, false, energy);
         if (ore > 0) DropGold(p, ore * 5);
         var all =new List<Actor>(enemies.ToArray()) { player };
         foreach (var a in all)
@@ -505,8 +505,8 @@ public partial class Game : MonoBehaviour
             {
                 if (HitActors(p)) return true;
                 if ((s.fx & Fx.Fire) != 0) { world.Ignite(World.C(p.pos.x), World.C(p.pos.y), World.C(p.pos.z)); if (Random.value < .35f) world.Put(p.pos, Mat.Plasma); }
-                if ((s.fx & Fx.Void) != 0) world.Carve(p.pos, s.radius, s.power);
-                else if ((s.fx & Fx.Drill) != 0) { int ore = world.Carve(p.pos, s.radius, s.power); if (ore > 0) DropGold(p.pos, ore * 5); }
+                if ((s.fx & Fx.Void) != 0) world.Carve(p.pos, s.radius, s.power, 0, false, s.energy);
+                else if ((s.fx & Fx.Drill) != 0) { int ore = world.Carve(p.pos, s.radius, s.power, 0, false, s.energy); if (ore > 0) DropGold(p.pos, ore * 5); }
                 if ((s.fx & Fx.Electric) != 0 && World.Conductive(m)) { Shock(p.pos, s.damage, p.owner); return true; }
             }
             if (world.Solid(p.pos))
@@ -610,10 +610,10 @@ public partial class Game : MonoBehaviour
                 if (!player.Collides(world, at + back * d - player.up * .5f)) { player.pos = at + back * d - player.up * .5f; player.vel = Vector3.zero; Play(Sound.Portal, .5f); break; }
         }
         float fire = (s.fx & Fx.Fire) != 0 ? .35f : s.radius >= 1.5f ? .12f : 0;
-        if (s.radius >= 1.5f && (s.fx & Fx.Void) == 0) Explode(at, s.radius, s.damage, s.power, fire, p.owner);
+        if (s.radius >= 1.5f && (s.fx & Fx.Void) == 0) Explode(at, s.radius, s.damage, s.power, fire, p.owner, s.energy);
         else if (s.radius > 0 && (s.fx & Fx.Void) == 0)
         {
-            int ore = world.Carve(at + p.vel.normalized * .25f, Mathf.Min(s.radius, .7f), s.power, fire);
+            int ore = world.Carve(at + p.vel.normalized * .25f, Mathf.Min(s.radius, .7f), s.power, fire, false, s.energy);
             if (ore > 0) DropGold(at, ore * 5);
             vfx.Play("hit", at, -p.vel, s.spell.color);
             PlayAt(Sound.Hit, at);
@@ -686,7 +686,7 @@ public partial class Game : MonoBehaviour
                     var aim = player.Mid + e.up * (spell.gravity * dist * dist / (2 * t.shotSpeed * t.shotSpeed)) - e.Head;
                     int volley = t == EnemyType.Warden ? (e.hp < e.maxHp * .5f ? 7 : 3) : 1;
                     for (int i = 0; i < volley; i++)
-                        Fire(new Shot { spell = spell, damage = t.shotDamage, speed = t.shotSpeed, life = 2.5f, radius = spell.radius, spread = 3, fx = spell.fx & ~Fx.Trigger, power = 1, bounces = spell.bounces > 0 ? 1 : 0 },
+                        Fire(new Shot { spell = spell, damage = t.shotDamage, speed = t.shotSpeed, life = 2.5f, radius = spell.radius, spread = 3, fx = spell.fx & ~Fx.Trigger, power = 8, energy = 1e5f, bounces = spell.bounces > 0 ? 1 : 0 },
                              e.Head + aim.normalized * (t.size + .3f), Quaternion.Euler(0, 0, (i - volley / 2) * 9) * aim.normalized, e);
                     e.rig.Shoot();
                     PlayAt(Sound.EnemyShot, e.pos);

@@ -55,7 +55,7 @@ public partial class Game
         world?.Destroy();
         lamps.Clear();
         levelRoot = new GameObject("Level").transform;
-        scenery.Clear(); reserved.Clear();
+        scenery.Clear(); reserved.Clear(); hangers.Clear(); lanternCount = 0;
         mod = Mod.None; lightScale = gravScale = 1; landmark = null; shortcuts = 0;
     }
 
@@ -241,6 +241,7 @@ public partial class Game
         ApplyMod(furnish.ConvertAll(f => (f.c, f.hw, f.hh)));
 
         ClearWay(spawn);                                  // one wide way down, whatever got in it (Caves.cs)
+        if (mapKind == MapKind.Asteroid) Hangers(furnish);
         w.CheckMounts();                                // what later building cut the hold from goes before play (Mounts.cs)
         w.WakeAll();
         Decorate(spawn, rooms);

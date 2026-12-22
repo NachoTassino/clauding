@@ -161,7 +161,7 @@ public partial class Game
         bool stood = StampProp(w, Props[0], 20, 2, Mat.Water);
         if (!stood) bad.Add("a barrel would not stand on a flat floor");
         if (StampProp(w, Props[0], 22, 2, Mat.Water)) bad.Add("a barrel was stamped into another");
-        w.Carve(World.Center(16, 4, 0), 2 * World.S, 1);                // a shot through the barrel's side, low down
+        w.Carve(World.Center(16, 4, 0), 2 * World.S, 10);                // a shot through the barrel's side, low down
         w.WakeAll();
         for (int i = 0; i < 120; i++) w.Step();
         int spilled = 0; for (int x = 1; x < 16; x++) for (int y = 2; y < 20; y++) if (w.Get(x, y, 0) == Mat.Water) spilled++;
@@ -383,6 +383,7 @@ public partial class Game
             if (hold[i] < 0) continue;
             var host = world.Get(hold[i] % world.W, hold[i] / world.W, 0);
             if (host == Mat.Hull || host == Mat.Bedrock || World.Info[(int)host].kind != Kind.Solid) host = palRock;
+            if (host == Mat.Rock) host = Mat.LooseRock;             // spikes are the loose kind: they break off
             for (int j = 0; j < art.Length; j++)
             {
                 if (art[j][i] == '.') continue;
@@ -406,10 +407,30 @@ public partial class Game
         }
     }
 
+    // a lantern hung by its ring from one cell: its light and its picture go when the cell does, and its oil spills
+    class HungLantern { public (Vector2, Color, float) light; }
+    public int LanternCount => lanternCount; int lanternCount;
+    static readonly string[] Lantern = { "..c..", ".kkk.", ".kyk.", ".kyk.", ".kkk." };
+    void HangLantern(int x, int tip)
+    {
+        if (!StampDecor(world, Lantern, x, tip - 1, Wc)) return;
+        AddLight(P(x * World.S, (tip - 4) * World.S), new Color(1f, .7f, .3f), 6, 1.4f);
+        var pics = new List<int>();
+        for (int j = 0; j < Lantern.Length; j++) for (int i = 0; i < 5; i++) if (Lantern[j][i] != '.') { var cell = Wc(x - 2 + i, tip - 1 - j); pics.Add(cell.y * world.W + cell.x); }
+        lanternCount++;
+        var root = Wc(x, tip);
+        world.Hold(new[] { root.y * world.W + root.x }, pics.ToArray(), new HungLantern { light = lamps[lamps.Count - 1] });
+    }
+
     // a mount lost its hold: the picture goes, and where it falls (a pipe run) some of it comes down as loose matter
     void DecorLost(Mount m, bool sweep)
     {
         var def = m.owner as DecorDef;
+        if (m.owner is HungLantern lantern)
+        {
+            lamps.Remove(lantern.light); lanternCount--;
+            if (!sweep) for (int k = 0; k < m.pics.Length; k += 4) world.Shed(m.pics[k], Mat.Oil);
+        }
         foreach (int p in m.pics) { world.ClearDecor(p); if (!sweep && def != null && def.falls && p % 3 == 0) world.Shed(p, def.debris); }
         if (sweep) decorStats[(int)mapKind, 1]++;
     }

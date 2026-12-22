@@ -184,6 +184,43 @@ public partial class Game
         Dig(new Vector2(cx, cy), .5f, rng.Next(2) == 0 ? theme.gas : theme.gas2, m => m == Mat.Glass);
     }
 
+    // Spikes of loose rock hanging from cave ceilings, every other one with a lantern at its tip: break one near its root and what is under
+    // the break comes down, while the stub stays, still joined to the fixed rock (Physics.cs)
+    public readonly List<Vector2Int> hangers = new List<Vector2Int>();      // the root of each, in cells
+    void Hangers(List<(Vector2 c, float hw, float hh, bool hall)> rooms)
+    {
+        foreach (var (c, hw, _, hall) in rooms)
+        {
+            if (hall) continue;
+            for (int n = 0, tries = 0; n < 2 && tries < 40; tries++)
+            {
+                int x = Cell(c.x + Span(-hw, hw)), y = Cell(c.y), top = y;
+                if (world.Get(x, y, 0) != Mat.Air) continue;
+                while (top < y + 150 && world.Get(x, top, 0) == Mat.Air) top++;
+                var host = world.Get(x, top, 0);
+                if (host != Mat.Rock && host != Mat.Regolith) continue;
+                int len = Rand(24, 36), half = Rand(2, 4), tip = top - len;
+                if (!AllAir(x - 12, tip - 40, x + 12, top - 8)) continue;      // it never narrows a way through
+                for (int dx = -half; dx <= half; dx++)
+                {
+                    int roof = top - 7;
+                    while (roof < top + 14 && world.Get(x + dx, roof, 0) == Mat.Air) roof++;
+                    for (int yy = tip + Mathf.Abs(dx) * len / (half + 2); yy < roof; yy++)
+                        if (world.Get(x + dx, yy, 0) == Mat.Air) world.Fill(x + dx, yy, 0, x + dx, yy, 0, Mat.LooseRock);
+                }
+                hangers.Add(new Vector2Int(x, top - 3));
+                if (n % 2 == 0) HangLantern(x, tip);
+                n++;
+            }
+        }
+    }
+
+    bool AllAir(int x0, int y0, int x1, int y1)
+    {
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) if (world.Get(x, y, 0) != Mat.Air) return false;
+        return true;
+    }
+
     // the way in somebody dug before you: a worm from the mouth down to the first room, with a lamp,
     // a couple of props and scrap left about
     void DugEntrance(float mouthX, Vector2 firstRoom)

@@ -251,7 +251,7 @@ public partial class Game
     }
 
     static string MatName(Mat m) =>
-        m == Mat.Lava ? "molten slag" : m == Mat.O2Tank ? "oxygen tank" : m == Mat.CryoTank ? "cryo tank" : m == Mat.CO2 ? "carbon dioxide"
+        m == Mat.LooseRock ? "loose rock" : m == Mat.Lava ? "molten slag" : m == Mat.O2Tank ? "oxygen tank" : m == Mat.CryoTank ? "cryo tank" : m == Mat.CO2 ? "carbon dioxide"
         : m == Mat.Lift ? "lift gel" : m == Mat.DryIce ? "dry ice" : m == Mat.MethaneIce ? "methane ice" : m == Mat.RadOre ? "radioactive ore"
         : m == Mat.Cryo ? "cryo coolant" : m.ToString().ToLowerInvariant();
 

@@ -61,7 +61,7 @@ public static class Lab
         w.Fill(16, top + 7, 0, 47, top + 8, 0, Mat.Rust);
         w.WakeAll();
         var run = new Run { name = name, w = w, frames = frames };
-        run.feed = t => { if (t == 6) for (int y = 4; y <= top; y += 3) w.Carve(World.Center(31, y, 0), 3 * World.S, 3); };      // the whole pillar goes
+        run.feed = t => { if (t == 6) for (int y = 4; y <= top; y += 3) w.Carve(World.Center(31, y, 0), 3 * World.S, 11); };      // the whole pillar goes
         return run;
     }
 

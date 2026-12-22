@@ -28,7 +28,7 @@ public partial class World
         Sel(Mat m, Tag t) { this.m = m; this.t = t; }
         public static implicit operator Sel(Mat m) => new Sel(m, Tag.None);
         public static implicit operator Sel(Tag t) => new Sel(Same, t);
-        public IEnumerable<Mat> Each() { if (t == Tag.None) yield return m; else for (int i = 0; i <= (int)Mat.Bedrock; i++) if (Has((Mat)i, t)) yield return (Mat)i; }
+        public IEnumerable<Mat> Each() { if (t == Tag.None) yield return m; else for (int i = 0; i < Info.Length; i++) if (Has((Mat)i, t)) yield return (Mat)i; }
     }
 
     static bool Has(Mat m, Tag t)
@@ -152,7 +152,7 @@ public partial class World
     public static string ReactionCheck()
     {
         BuildReactions();
-        int rows = 0, end = (int)Mat.Bedrock;
+        int rows = 0, end = Info.Length - 1;
         for (int a = 0; a < Mats; a++)
             for (int b = 0; b < Mats; b++)
             {

@@ -104,8 +104,8 @@ public partial class World
 
     public static bool NoDrops;                              // the harness switches flung drops off to see what they change
 
-    static bool Rigid(Mat m) => Info[(int)m].kind == Kind.Solid && Info[(int)m].Brittle;
-    static bool Firm(Mat m) => Info[(int)m].kind == Kind.Solid && !Info[(int)m].Brittle;      // never falls, and holds what touches it
+    static bool Rigid(Mat m) => Info[(int)m].kind == Kind.Solid && Info[(int)m].support != Support.Fixed;
+    static bool Firm(Mat m) => Info[(int)m].kind == Kind.Solid && Info[(int)m].support == Support.Fixed;      // never falls, and holds what touches it
 
     // what a rigid cell turns into when its piece breaks up
     public static Mat Rubble_(Mat m)
@@ -122,7 +122,7 @@ public partial class World
 
     void NoteRemoved(int x, int y) { if (In(x, y, 0)) check.Add(y * W + Wx(x)); }
 
-    // after the step: any brittle group beside a removed cell that no longer touches firm matter or the world's frame is cut loose
+    // after the step: any group of breakable or loose solids beside a removed cell that fixed matter or the world's frame no longer holds is cut loose
     void Supports()
     {
         if (check.Count == 0) return;
@@ -148,7 +148,8 @@ public partial class World
                     {
                         int j = (cy + D8[k, 1]) * W + Wx(cx + D8[k, 0]);
                         if (mark[j] == markId) continue;
-                        if (mark[j] == -markId || Firm(cells[j])) { anchored = true; break; }
+                        // a loose thing is held only from below; anything else by whatever fixed matter touches it
+                        if (mark[j] == -markId || Firm(cells[j]) && (Info[(int)cells[c]].support != Support.Loose || D8[k, 1] < 0)) { anchored = true; break; }
                         if (!Rigid(cells[j])) continue;
                         mark[j] = markId; flood.Add(j);
                     }
@@ -239,7 +240,7 @@ public partial class World
                     var r = new Vector2(cs * e.x - sn * e.y, sn * e.x + cs * e.y); var q = k.pos + r;
                     int cx = Mathf.FloorToInt(q.x), cy = Mathf.FloorToInt(q.y);
                     if (!Blocks(cx, cy, 0)) continue;
-                    if (fast && Info[(int)Get(cx, cy, 0)].hp < 1) { smash.Add(new Vector2(cx, cy)); continue; }      // brittle: it gives way instead of stopping the piece
+                    if (fast && Info[(int)Get(cx, cy, 0)].brittle) { smash.Add(new Vector2(cx, cy)); continue; }      // brittle: it gives way instead of stopping the piece
                     var n = Vector2.zero;
                     for (int d = 0; d < 8; d++) if (!Blocks(cx + D8[d, 0], cy + D8[d, 1], 0)) n += new Vector2(D8[d, 0], D8[d, 1]);
                     if (n.sqrMagnitude < .01f) n = k.vel.sqrMagnitude > 1 ? -k.vel : Vector2.up;
@@ -249,7 +250,7 @@ public partial class World
                 if (smash.Count > 0)
                 {
                     float spd = k.vel.magnitude * S;
-                    foreach (var sm in smash) Carve(Center((int)sm.x, (int)sm.y, 0), .3f + spd * .02f, 1, 0, true);
+                    foreach (var sm in smash) Carve(Center((int)sm.x, (int)sm.y, 0), .6f + spd * .04f, 8, 0, true);
                     k.vel *= .85f; k.omega *= .9f;
                 }
                 if (contacts.Count == 0) continue;
