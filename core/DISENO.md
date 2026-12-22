@@ -1,0 +1,91 @@
+# Núcleo nuevo: diseño
+
+**Objetivo:** que agua, arena, fuego, cajas y el jugador se sientan como en Noita. Se aprueba haciendo lo mismo en los dos, lado a lado. No entra nada más hasta que se sienta bien.
+
+El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
+
+## Medidas (tomadas de tu Noita)
+
+- Pantalla de **427 × 242 celdas**; una celda es un píxel de Noita. Se amplía en números enteros.
+- **60 pasos por segundo.**
+- Jugador: caja de 4 × 7 celdas, corre a 154 celdas/s, salta a 95, gravedad 350 celdas/s². Sube escalones de hasta 4.
+
+## Materiales: ocho, más el vapor como producto
+
+| Material | Clase | Densidad | Caída (Noita) | Particular |
+|---|---|---|---|---|
+| Roca | fija | 10 | — | no se mueve |
+| Arena | polvo | 6 | 0,9 | forma montículos |
+| Agua | líquido | 4 | 1,5 | corre lejos de costado |
+| Aceite | líquido | 1 | 0,5 | flota, arde |
+| Lava | líquido | 6 | 0,2 | viscosa (avanza muy poco) |
+| Madera | cuerpo rígido | 6 | Box2D | se parte, arde |
+| Fuego | fuego | — | sube | se contagia a lo que arde |
+| Humo | gas | 1 | sube | dura unos segundos |
+
+Agregar un material es agregar una fila.
+
+## La grilla
+
+- Cada celda guarda material, velocidad de caída, vida y su propio tono (el grano viaja con la celda).
+- Bloques de 64 × 64 que solo se calculan si algo cambió.
+- Se recorre de abajo hacia arriba. En escritorio, los bloques en paralelo en damero.
+- **Sin aire ni temperatura.** Noita no los usa, y eran la causa de que todo saliera volando.
+- Polvo: cae o resbala en diagonal. Líquido: cae, resbala y corre de costado. Gas: sube. Lo más denso se hunde.
+
+## Lo que evita que las partículas vuelen
+
+Una partícula es una celda que sale de la grilla, vuela y vuelve. Solo hay dos formas de crearla: **un golpe fuerte** o **una explosión**.
+
+Cuando un cuerpo o el jugador ocupa celdas con líquido o polvo:
+1. La materia pasa a las celdas que el cuerpo acaba de dejar libres, sin velocidad.
+2. Si no alcanza, va a la celda libre más cercana. **Nunca se borra.**
+3. Solo salpica si el golpe supera una velocidad mayor que la de correr, y la gota sale con una fracción de esa velocidad, con tope.
+
+Caminar por el agua no genera ninguna partícula. Los valores de arranque se ajustan jugando.
+
+## Cuerpos rígidos
+
+- Motor: el **Box2D de tu Unity** (`Unity.U2D.Physics`, verificado en la 6000.7 instalada).
+- Un cuerpo es un dibujo de píxeles. De su contorno salen los polígonos de colisión.
+- Cada paso: se saca de la grilla, se mueve y se vuelve a escribir; lo que tapa se desplaza con las reglas de arriba.
+- Al romperse, cada parte conectada pasa a ser un cuerpo, con la velocidad y el giro que le corresponden. Los pedacitos quedan como partículas.
+- El terreno fijo cercano se convierte en bordes de colisión, y solo se rehace si cambió.
+- Flotan según su densidad contra la del líquido que los rodea.
+
+## Jugador
+
+Control propio, **no** un cuerpo rígido (así es en Noita). Desplaza materia con las mismas reglas, empuja cajas, flota y la corriente lo arrastra.
+
+## Reacciones
+
+Una tabla de contacto con probabilidad:
+- agua + lava → roca y vapor;
+- fuego + algo que arde, con aire al lado → más fuego y humo;
+- el agua apaga el fuego.
+
+## Orden de cada paso
+
+cuerpos fuera de la grilla → Box2D → cuerpos a la grilla (desplazando) → jugador → grilla → partículas → daño y roturas → dibujo
+
+## Código
+
+Proyecto aparte en `core/`. La simulación es C# sin nada de Unity (grilla, reglas, partículas, materiales). Unity solo pone Box2D, pantalla y teclado. Armas, mapas, enemigos, sonido e interfaz quedan afuera.
+
+## Cómo se aprueba
+
+**Lado a lado con Noita:** saltar a una pileta, caminar por un charco, volcar arena, cortar una tabla, tirar una caja al agua, prender aceite, echar agua en lava.
+
+**Pruebas automáticas:** zambullirse no pierde ni una celda; caminar no crea partículas; ninguna partícula supera el tope; partir un cuerpo conserva sus píxeles.
+
+## Etapas (probás cada una antes de seguir)
+
+0. Una caja con Box2D en la versión web. Es el riesgo principal y se descarta primero.
+1. Grilla con roca, arena, agua y aceite, y un pincel.
+2. Jugador y desplazamiento.
+3. Madera como cuerpo rígido: flota, se parte.
+4. Fuego, humo, lava y vapor.
+
+---
+
+Dos ideas tomadas de proyectos abiertos (sin usar su código): desplazar hacia las celdas recién liberadas, y salpicar solo sobre un umbral.
