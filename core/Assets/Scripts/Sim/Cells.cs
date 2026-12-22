@@ -8,7 +8,7 @@ namespace Core
     // of it is made or lost.
     // Only blocks of 64 x 64 where something changed are computed, and within them only the rectangle that changed.
     // shortcut: one thread; run the blocks in a checkerboard on several when a room bigger than a screen needs it.
-    public sealed class Cells
+    public sealed partial class Cells
     {
         public const int Block = 64;
         public const float Pull = 350f / 3600;   // gravity, the same for everything: 350 cells/s2 (Noita) in cells per step per step
@@ -39,7 +39,7 @@ namespace Core
         {
             W = w; H = h; this.seed = seed | 1;
             mat = new byte[w * h]; shade = new byte[w * h]; vx = new float[w * h]; vy = new float[w * h];
-            stamp = new byte[w * h]; roamed = new byte[w * h]; side = new sbyte[w * h]; alone = new bool[w * h];
+            life = new byte[w * h]; stamp = new byte[w * h]; roamed = new byte[w * h]; side = new sbyte[w * h]; alone = new bool[w * h];
             bw = (w + Block - 1) / Block; bh = (h + Block - 1) / Block;
             now = new Rect[bw * bh]; next = new Rect[bw * bh];
             for (int i = 0; i < now.Length; i++) now[i] = next[i] = Rect.None;
@@ -52,7 +52,13 @@ namespace Core
 
         public bool In(int x, int y) => x >= 0 && y >= 0 && x < W && y < H;
         public Mat Get(int x, int y) => In(x, y) ? (Mat)mat[y * W + x] : Mat.Rock;
-        bool Air(int x, int y) => In(x, y) && mat[y * W + x] == (byte)Mat.Air;
+        // nothing in the way of matter: air, or a gas or a flame, which change places with what comes
+        bool Open(int x, int y)
+        {
+            if (!In(x, y)) return false;
+            var kind = KindOf(mat[y * W + x]);
+            return kind == Kind.Empty || kind == Kind.Gas || kind == Kind.Fire;
+        }
         static Kind KindOf(byte m) => Material.All[m].kind;
 
         public void Set(int x, int y, Mat m)
@@ -60,6 +66,7 @@ namespace Core
             if (!In(x, y)) return;
             int i = y * W + x;
             mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false;
+            life[i] = (byte)(m == Mat.Fire ? 12 + Roll() % 24 : m == Mat.Smoke ? 50 + Roll() % 70 : m == Mat.Steam ? 110 + Roll() % 100 : 0);
             Wake(x, y);
             Mark(x - Sight, y, x + Sight, y + 1);
         }
@@ -126,12 +133,12 @@ namespace Core
                     int u = X + dx, v = Y + dy;
                     if (next >= homeless.Count || !In(u, v) || Math.Abs(u - middle) > 48 || v < low - 10 || v > high + 60 || !seen.Add((u, v))) continue;
                     if (inside(u, v) || KindAt(u, v) == Kind.Liquid) { queue.Enqueue((u, v)); continue; }
-                    if (Get(u, v) != Mat.Air || Get(u, v - 1) == Mat.Air && !inside(u, v - 1)) continue;
+                    if (Get(u, v) != Mat.Air || inside(u, v - 1) || Get(u, v - 1) == Mat.Air) continue;     // nor onto its own top
                     var from = homeless[next++];
                     float sideways = 0, up = 0;
                     if (hit > Splashing && KindAt(from.x, from.y) == Kind.Liquid && Chance() < .7f)
                     {
-                        float thick = 1 - 1.5f * Material.All[(int)Get(from.x, from.y)].viscosity;
+                        float thick = Math.Max(.05f, 1 - 1.5f * Material.All[(int)Get(from.x, from.y)].viscosity);
                         up = Math.Min(Highest, hit * (.2f + .3f * Chance()) * thick);
                         sideways = (u < middle ? -1 : 1) * hit * .2f * Chance() * thick;
                     }
@@ -167,7 +174,8 @@ namespace Core
 
         public void Step()
         {
-            frame++;
+            // the stamps start over with the count, or one from 256 steps ago would pass for this step's and put its cell to sleep
+            if (++frame == 0) { Array.Clear(stamp, 0, stamp.Length); frame = 1; }
             phase = frame * .618034f % 1;
             var t = now; now = next; next = t;
             for (int i = 0; i < next.Length; i++) next[i] = Rect.None;
@@ -182,9 +190,12 @@ namespace Core
                     for (int k = 0; k <= r.x1 - r.x0; k++)
                     {
                         int x = leftward ? r.x1 - k : r.x0 + k, i = y * W + x;
+                        if (stamp[i] == frame) continue;
+                        if (life[i] != 0 && Material.All[mat[i]].burns != 0) Burn(x, y, i);
                         var kind = KindOf(mat[i]);
-                        if (kind != Kind.Powder && kind != Kind.Liquid || stamp[i] == frame) continue;
-                        Move(x, y, i, kind);
+                        if (kind == Kind.Powder || kind == Kind.Liquid) Move(x, y, i, kind);
+                        else if (kind == Kind.Fire) Flame(x, y, i);
+                        else if (kind == Kind.Gas) Drift(x, y, i);
                     }
                 }
             }
@@ -195,7 +206,7 @@ namespace Core
         {
             if (!In(x, y)) return false;
             var there = mat[y * W + x];
-            if (there == (byte)Mat.Air) return true;
+            if (Open(x, y)) return true;
             return KindOf(there) == Kind.Liquid && Material.All[m].density > Material.All[there].density;
         }
 
@@ -204,7 +215,7 @@ namespace Core
             int a = y * W + x, b = Y * W + X;
             (mat[a], mat[b]) = (mat[b], mat[a]); (shade[a], shade[b]) = (shade[b], shade[a]);
             (vx[a], vx[b]) = (vx[b], vx[a]); (vy[a], vy[b]) = (vy[b], vy[a]);
-            (side[a], side[b]) = (side[b], side[a]); (roamed[a], roamed[b]) = (roamed[b], roamed[a]); (alone[a], alone[b]) = (alone[b], alone[a]);
+            (side[a], side[b]) = (side[b], side[a]); (roamed[a], roamed[b]) = (roamed[b], roamed[a]); (alone[a], alone[b]) = (alone[b], alone[a]); (life[a], life[b]) = (life[b], life[a]);
             stamp[a] = stamp[b] = frame;
             Wake(x, y); Wake(X, Y);
             // the hole left behind may be the drop that liquid far along the row above was waiting for
@@ -215,12 +226,13 @@ namespace Core
         void Move(int x, int y, int i, Kind kind)
         {
             byte m = mat[i]; var info = Material.All[m];
+            if (m == (byte)Mat.Lava && Lava(x, y)) return;
             if (kind == Kind.Liquid) Share(x, y, i, info);
             vy[i] = Math.Max(vy[i] - Pull, -Fastest);
 
             if (vy[i] > 0) { Climb(x, y, i, kind); return; }
             float v = -vy[i];
-            if (Air(x, y - 1)) { Fall(x, y, i, kind, v); return; }
+            if (Open(x, y - 1)) { Fall(x, y, i, kind, v); return; }
 
             byte under = y > 0 ? mat[i - W] : (byte)Mat.Rock;
             var beneath = KindOf(under);
@@ -257,7 +269,7 @@ namespace Core
             // what falls as a mass rounds alike and keeps its shape; loose grains each their own way, or they fall in stripes
             // (at least one cell: a hole is filled at once, or liquids keep seams in them)
             int want = Math.Max(1, alone[i] ? (int)(v + (phase + shade[i] * .381966f) % 1) : Whole(v)), to = y;
-            while (y - to < want && Air(x, to - 1)) to--;
+            while (y - to < want && Open(x, to - 1)) to--;
             if (to != y) i = Swap(x, y, x, to);
             vy[i] = -v;
             roamed[i] = 0;
@@ -269,7 +281,7 @@ namespace Core
         void Climb(int x, int y, int i, Kind kind)
         {
             int want = Whole(vy[i]), to = y;
-            while (to - y < want && Air(x, to + 1)) to++;
+            while (to - y < want && Open(x, to + 1)) to++;
             if (to != y) i = Swap(x, y, x, to);
             if (to - y < want) vy[i] = 0;
             Glide(x, to, i, kind);
@@ -281,13 +293,13 @@ namespace Core
         {
             float s = vx[i];
             var info = Material.All[mat[i]];
-            if (!Air(x, y - 1)) s *= kind == Kind.Powder ? .6f : .94f - info.viscosity * .2f;
+            if (!Open(x, y - 1)) s *= kind == Kind.Powder ? .6f : .94f - info.viscosity * .2f;
             else s *= .97f;
             s = Math.Max(-Widest, Math.Min(Widest, s));
             if (Math.Abs(s) < .25f) { vx[i] = 0; return false; }
 
             int dir = s > 0 ? 1 : -1, want = Math.Max(1, Whole(Math.Abs(s))), k = 0;
-            while (k < want && Air(x + dir * (k + 1), y)) k++;
+            while (k < want && Open(x + dir * (k + 1), y)) k++;
             if (k < want)
             {
                 int X = x + dir * (k + 1);
@@ -306,7 +318,7 @@ namespace Core
         static float Kick(byte falls, byte struck)
         {
             var a = Material.All[falls]; var b = Material.All[struck];
-            return 2f * a.density / (a.density + b.density) * (1 - 1.5f * b.viscosity);
+            return 2f * a.density / (a.density + b.density) * Math.Max(.05f, 1 - 1.5f * b.viscosity);
         }
 
         // momentum takes a falling cell into a liquid, pushing what it meets out to the side, slower with every cell: the heavier the
@@ -346,7 +358,7 @@ namespace Core
                     // up through resting liquid only: not into what is still coming down, nor on top of what is already flying up
                     // (that would build a tower out of the splash)
                     while (Y < y + 40 && Y < H && KindOf(mat[Y * W + X]) == Kind.Liquid && Math.Abs(vy[Y * W + X]) <= Moving) Y++;
-                    if (!Air(X, Y) || Y == 0 || KindOf(mat[(Y - 1) * W + X]) != Kind.Liquid || Math.Abs(vy[(Y - 1) * W + X]) > Moving) continue;
+                    if (!Open(X, Y) || Y == 0 || KindOf(mat[(Y - 1) * W + X]) != Kind.Liquid || Math.Abs(vy[(Y - 1) * W + X]) > Moving) continue;
                     int j = Swap(x, y, X, Y);
                     vy[j] = Math.Min(Upmost * kick, v * (.33f + .3f * (Chance() - .5f) * spread) * kick);
                     vx[j] = way * v * .2f * Chance() * kick;
@@ -358,11 +370,11 @@ namespace Core
         void Land(int x, int y, int i, float v, Kind beneath)
         {
             // out towards where there is room, so the edges of a mass burst outwards and its inside stays put
-            bool left = Air(x - 1, y), right = Air(x + 1, y);
+            bool left = Open(x - 1, y), right = Open(x + 1, y);
             if (left || right)
             {
                 float way = left != right ? (right ? 1 : -1) : (Roll() & 1) == 0 ? 1 : -1;
-                vx[i] += way * v * (KindOf(mat[i]) == Kind.Liquid ? .3f : .15f) * (1 - 1.5f * Material.All[mat[i]].viscosity);
+                vx[i] += way * v * (KindOf(mat[i]) == Kind.Liquid ? .3f : .15f) * Math.Max(.05f, 1 - 1.5f * Material.All[mat[i]].viscosity);
             }
             if (beneath == Kind.Liquid) Shove(x, y - 1, v, mat[i]);
         }
@@ -381,7 +393,7 @@ namespace Core
                     while (Y < s + 3 && Y + 1 < H && KindOf(mat[(Y + 1) * W + X]) == Kind.Liquid) Y++;
                     int j = Y * W + X;
                     if (KindOf(mat[j]) != Kind.Liquid) break;
-                    if (!Air(X, Y + 1) || Chance() > .35f) continue;
+                    if (!Open(X, Y + 1) || Chance() > .35f) continue;
                     float kick = Kick(falls, mat[j]), up = v * .4f * kick / (1 + k * .3f);
                     vy[j] = Math.Min(Upmost * kick * (.5f + .5f * Chance()), Math.Max(vy[j], 0) + up);      // no two drops alike
                     vx[j] += dir * up * .4f;
@@ -397,7 +409,7 @@ namespace Core
             for (int turn = 0; turn < 2; turn++, dir = -dir)
                 if (Yields(m, x + dir, y - 1))
                 {
-                    bool off = Air(x + dir, y - 1);
+                    bool off = Open(x + dir, y - 1);
                     int k = Swap(x, y, x + dir, y - 1);
                     if (off) { vy[k] = -Chance() * 1.5f; alone[k] = true; }      // each grain leaves at its own speed, or a stream falls in slabs
                     return;
@@ -418,11 +430,12 @@ namespace Core
                 // with no drop in sight, a cell lying on liquid still wanders a while: that is what flattens a gentle slope
                 bool roams = !drop && !pressed && roamed[i] < Restless && y > 0 && mat[(y - 1) * W + x] == m;
                 if (far == 0 || !drop && !pressed && !roams) continue;
+                if (Chance() < info.viscosity * info.viscosity) { Wake(x, y); return; }     // what is thick takes its time
                 int go = Math.Min(far, roams ? 1 + (int)(Roll() % (uint)info.flow) : info.flow);
                 if (Chance() < info.cohesion && Leaves(x + dir * go, y, m, x, y)) continue;      // it holds on to the rest
                 int j = Swap(x, y, x + dir * go, y);
                 side[j] = (sbyte)dir;
-                if (Air(x + dir * go, y - 1)) { vy[j] = -Chance() * 1.5f; alone[j] = true; }
+                if (Open(x + dir * go, y - 1)) { vy[j] = -Chance() * 1.5f; alone[j] = true; }
                 roamed[j] = drop ? (byte)0 : (byte)(roamed[j] + 1);
                 return;
             }

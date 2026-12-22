@@ -13,6 +13,7 @@ public class Bodies
         public PhysicsBody physics;
         public Shape shape;
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
+        internal List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public float wet;                                                   // the share of it under liquid
         internal float level = float.NaN;                                   // where it takes the surface around it to be
     }
@@ -65,19 +66,45 @@ public class Bodies
                     var w = new Vector2(p.x + cos * dx - sin * dy, p.y + sin * dx + cos * dy);
                     if ((w - at).sqrMagnitude <= (radius + .5f) * (radius + .5f)) { shape.Remove(u, v); cut = true; }
                 }
-            if (!cut) continue;
-            Lift(b);
-            list.RemoveAt(i);
-            float spin = b.physics.angularVelocity;
-            var turn = b.physics.rotation;
-            foreach (var (part, px, py) in shape.Parts())
+            if (cut) Remake(i);
+        }
+    }
+
+    // a body that has lost pixels, to the eraser or to fire: each part still joined becomes a body of its own, moving as it was
+    void Remake(int i)
+    {
+        var b = list[i];
+        var (p, cos, sin) = Pose(b);
+        var shape = b.shape;
+        Lift(b);
+        list.RemoveAt(i);
+        float spin = b.physics.angularVelocity;
+        var turn = b.physics.rotation;
+        foreach (var (part, px, py) in shape.Parts())
+        {
+            if (part.Count < Crumb) continue;
+            float dx = px + part.Mx - shape.Mx, dy = py + part.My - shape.My;
+            var centre = new Vector2(p.x + cos * dx - sin * dy, p.y + sin * dx + cos * dy);
+            Create(part, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin);
+        }
+        b.physics.Destroy();
+    }
+
+    // what the grid did to a body's cells since the last step: fire spreading over them, and eating some
+    void Scorch()
+    {
+        for (int i = list.Count - 1; i >= 0; i--)
+        {
+            var b = list[i];
+            bool lost = false;
+            for (int k = 0; k < b.cells.Count; k++)
             {
-                if (part.Count < Crumb) continue;
-                float dx = px + part.Mx - shape.Mx, dy = py + part.My - shape.My;
-                var centre = new Vector2(p.x + cos * dx - sin * dy, p.y + sin * dx + cos * dy);
-                Create(part, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin);
+                var (x, y) = b.cells[k];
+                int pixel = b.pixels[k];
+                if (grid.Get(x, y) == Mat.Wood) b.shape.burn[pixel] = (byte)grid.Life(x, y);
+                else { b.shape.Remove(pixel % b.shape.W, pixel / b.shape.W); lost = true; }
             }
-            b.physics.Destroy();
+            if (lost) Remake(i);
         }
     }
 
@@ -105,24 +132,25 @@ public class Bodies
     static (Vector2 p, float cos, float sin) Pose(Body b) => (b.physics.position * Unit, b.physics.rotation.cos, b.physics.rotation.sin);
 
     // the cells whose middle falls inside the drawing where the body now is
-    List<(int x, int y, byte tone)> Cover(Body b)
+    List<(int x, int y, int pixel)> Cover(Body b)
     {
         var (p, cos, sin) = Pose(b);
         var s = b.shape;
         float reach = Mathf.Sqrt(s.W * s.W + s.H * s.H);
-        var found = new List<(int, int, byte)>();
+        var found = new List<(int, int, int)>();
         for (int y = Mathf.FloorToInt(p.y - reach); y <= p.y + reach; y++)
             for (int x = Mathf.FloorToInt(p.x - reach); x <= p.x + reach; x++)
             {
                 float dx = x + .5f - p.x, dy = y + .5f - p.y;
                 int u = Mathf.FloorToInt(cos * dx + sin * dy + s.Mx), v = Mathf.FloorToInt(-sin * dx + cos * dy + s.My);
-                if (grid.In(x, y) && s.Has(u, v)) found.Add((x, y, s.tone[v * s.W + u]));
+                if (grid.In(x, y) && s.Has(u, v)) found.Add((x, y, v * s.W + u));
             }
         return found;
     }
 
     public void Step(Player player)
     {
+        Scorch();
         if (list.Count > 0) Ground();
         foreach (var b in list) Float(b);
         if (player != null) Meet(player);
@@ -132,32 +160,35 @@ public class Bodies
 
     void Lift(Body b)
     {
-        foreach (var (x, y) in b.cells)
+        for (int k = 0; k < b.cells.Count; k++)
         {
+            var (x, y) = b.cells[k];
             owned[y * grid.W + x] = false;
-            if (grid.Get(x, y) == Mat.Wood) grid.Set(x, y, Mat.Air);
+            if (grid.Get(x, y) != Mat.Wood) continue;
+            b.shape.burn[b.pixels[k]] = (byte)grid.Life(x, y);
+            grid.Set(x, y, Mat.Air);
         }
-        b.cells.Clear();
+        b.cells.Clear(); b.pixels.Clear();
     }
 
     void Write(Body b)
     {
         var mine = new HashSet<(int, int)>(b.cells);
         var taken = new List<(int x, int y)>();
-        var tones = new List<byte>();
-        foreach (var (x, y, tone) in Cover(b))
+        var pixels = new List<int>();
+        foreach (var (x, y, pixel) in Cover(b))
         {
             var there = grid.Get(x, y);
             if (there == Mat.Rock || there == Mat.Actor) continue;
             if (there == Mat.Wood && !mine.Contains((x, y))) continue;          // the terrain, or another object
             if (there == Mat.Sand && solid[y * grid.W + x]) continue;          // the bedded sand it rests on stays
-            taken.Add((x, y)); tones.Add(tone);
+            taken.Add((x, y)); pixels.Add(pixel);
         }
         if (taken.Count == b.cells.Count)
         {
             bool same = true;
             for (int i = 0; i < taken.Count && same; i++) same = taken[i] == b.cells[i] && grid.Get(taken[i].x, taken[i].y) == Mat.Wood;
-            if (same) return;                                                   // unmoved: leave the water around it asleep
+            if (same) { b.pixels = pixels; return; }                            // unmoved: leave the water around it asleep
         }
 
         var now = new HashSet<(int, int)>(taken);
@@ -171,9 +202,10 @@ public class Bodies
         {
             var (x, y) = taken[i];
             if (grid.Get(x, y) != Mat.Air) continue;                            // there was nowhere to put it: better a gap
-            grid.Set(x, y, Mat.Wood, tones[i]);
+            grid.Set(x, y, Mat.Wood, b.shape.tone[pixels[i]]);
+            grid.SetLife(x, y, b.shape.burn[pixels[i]]);
             owned[y * grid.W + x] = true;
-            b.cells.Add((x, y));
+            b.cells.Add((x, y)); b.pixels.Add(pixels[i]);
         }
     }
 

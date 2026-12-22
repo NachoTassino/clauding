@@ -8,7 +8,7 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 
 - Pantalla de **427 × 242 celdas**; una celda es un píxel de Noita. Se amplía en números enteros.
 - **60 pasos por segundo.**
-- Jugador: caja de 4 × 7 celdas, corre a 154 celdas/s, salta a 95, gravedad 350 celdas/s². Sube escalones de hasta 4.
+- Jugador: caja de 4 × 7 celdas, corre a 90 celdas/s (Noita: 154, quedaba demasiado rápido), salta a 95, gravedad 350 celdas/s². Sube escalones de hasta 4.
 
 ## Materiales: ocho, más el vapor como producto
 
@@ -74,7 +74,11 @@ Control propio, **no** un cuerpo rígido (así es en Noita). Misma gravedad que 
 Una tabla de contacto con probabilidad:
 - agua + lava → roca y vapor;
 - fuego + algo que arde, con aire al lado → más fuego y humo;
-- el agua apaga el fuego.
+- el agua apaga el fuego (el agua debajo no: el aceite flotando arde);
+- la lava enciende lo que arde;
+- el vapor, al rato, vuelve a ser agua.
+
+El fuego y la lava todavía no le hacen daño al jugador: no hay vida en el plan.
 
 ## Orden de cada paso
 

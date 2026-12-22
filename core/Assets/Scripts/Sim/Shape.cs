@@ -9,12 +9,13 @@ namespace Core
         public readonly int W, H;
         public readonly bool[] full;
         public readonly byte[] tone;              // each pixel keeps its own shade wherever the body goes
+        public readonly byte[] burn;              // and its own fire, as Cells.life has it
         public int Count { get; private set; }
         public float Mx, My;                      // centre of mass, in pixels from the bottom left corner
 
         public Shape(int w, int h)
         {
-            W = w; H = h; full = new bool[w * h]; tone = new byte[w * h];
+            W = w; H = h; full = new bool[w * h]; tone = new byte[w * h]; burn = new byte[w * h];
         }
 
         public void Add(int x, int y, byte shade) { if (!full[y * W + x]) Count++; full[y * W + x] = true; tone[y * W + x] = shade; }
@@ -51,7 +52,11 @@ namespace Core
                     Look(x - 1, y); Look(x + 1, y); Look(x, y - 1); Look(x, y + 1);
                 }
                 var part = new Shape(x1 - x0 + 1, y1 - y0 + 1);
-                foreach (var i in cells) part.Add(i % W - x0, i / W - y0, tone[i]);
+                foreach (var i in cells)
+                {
+                    part.Add(i % W - x0, i / W - y0, tone[i]);
+                    part.burn[(i / W - y0) * part.W + i % W - x0] = burn[i];
+                }
                 part.Weigh();
                 parts.Add((part, x0, y0));
             }

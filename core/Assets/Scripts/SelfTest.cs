@@ -158,12 +158,12 @@ public class SelfTest : MonoBehaviour
         Walk(flat, runner, 10); float x0 = runner.X; Walk(flat, runner, 60, 1); float ran = runner.X - x0;
         Walk(flat, runner, 30); float top = 0; runner.Step(0, true, true);
         for (int i = 0; i < 60; i++) { runner.Step(0, false, false); flat.Step(); top = Mathf.Max(top, runner.Y - 1); }
-        Add("player runs and jumps", ran > 140 && ran < 160 && top > 11 && top < 16 && runner.Y == 1,
+        Add("player runs and jumps", ran > 80 && ran < 95 && top > 11 && top < 16 && runner.Y == 1,
             ran.ToString("0") + " cells in a second, jumps " + top.ToString("0.0"));
 
         int Stairs(int high) { var g = Box(200, 100); Fill(g, Mat.Rock, 50, 1, 199, high); var p = new Player(g, 20, 1); Walk(g, p, 60, 1); return (int)p.X; }
         int over = Stairs(4), stopped = Stairs(5);
-        Add("player climbs steps of 4, not 5", over > 100 && stopped < 50, "after a second at x " + over + " and " + stopped);
+        Add("player climbs steps of 4, not 5", over > 90 && stopped < 50, "after a second at x " + over + " and " + stopped);
 
         var bed = Box(200, 100); Fill(bed, Mat.Sand, 1, 1, 198, 10); var walker = new Player(bed, 40, 11);
         var before = (byte[])bed.mat.Clone(); int low = 99, up = 0, moved = 0;
@@ -173,7 +173,7 @@ public class SelfTest : MonoBehaviour
 
         var puddle = Box(200, 100); Fill(puddle, Mat.Rock, 38, 1, 39, 3); Fill(puddle, Mat.Rock, 101, 1, 102, 3); Fill(puddle, Mat.Water, 40, 1, 100, 3);
         var wader = new Player(puddle, 10, 1); Walk(puddle, wader, 30); int wet = puddle.Count(Mat.Water), drop = 0;
-        for (int i = 0; i < 70; i++) { wader.Step(1, false, false); puddle.Step(); drop = Mathf.Max(drop, Highest(puddle, Mat.Water)); }
+        for (int i = 0; i < 100; i++) { wader.Step(1, false, false); puddle.Step(); drop = Mathf.Max(drop, Highest(puddle, Mat.Water)); }
         Add("walking through a puddle splashes nothing", puddle.Count(Mat.Water) == wet && drop <= 7 && wader.X > 100,
             "water " + puddle.Count(Mat.Water) + "/" + wet + ", never above row " + drop + " (the puddle is 3)");
 
@@ -316,6 +316,51 @@ public class SelfTest : MonoBehaviour
         Add("the player gets across with the wood there", me.X >= 266, "at x " + me.X.ToString("0") + " after " + (n / 60f).ToString("0") + " s, plank at " + Cx(app.bodies.list[1]).ToString("0") + "," + Cy(app.bodies.list[1]).ToString("0"));
     }
 
+    void Fire()
+    {
+        var pool = Box(120, 100); Fill(pool, Mat.Oil, 1, 1, 118, 8); int rock = pool.Count(Mat.Rock); pool.Ignite(10, 8);
+        int flames = 0, smoke = 0;
+        for (int i = 0; i < 3000; i++) { pool.Step(); flames = Mathf.Max(flames, pool.Count(Mat.Fire)); if (i % 30 == 0) smoke = Mathf.Max(smoke, pool.Count(Mat.Smoke)); }
+        Add("oil burns away with flames and smoke, and it all clears", pool.Count(Mat.Oil) == 0 && flames > 30 && smoke > 30 && pool.Count(Mat.Fire) + pool.Count(Mat.Smoke) == 0 && pool.Awake == 0 && pool.Count(Mat.Rock) == rock,
+            "oil left " + pool.Count(Mat.Oil) + ", at most " + flames + " flames and " + smoke + " smoke, " + pool.Awake + " blocks awake after 50 s");
+
+        var film = Box(120, 100); Fill(film, Mat.Water, 1, 1, 118, 10); Fill(film, Mat.Oil, 1, 11, 118, 13); Run(film, 100); int oil = film.Count(Mat.Oil); film.Ignite(10, 13); film.Ignite(11, 13); Run(film, 2400);
+        Add("oil burns floating on water", film.Count(Mat.Oil) < oil / 10, film.Count(Mat.Oil) + " of " + oil + " left after 40 s");
+
+        var beam = Box(120, 100); Fill(beam, Mat.Wood, 20, 20, 99, 25); beam.Ignite(20, 22); Run(beam, 300); int early = beam.Count(Mat.Wood); Run(beam, 3600);
+        Add("fire creeps along wooden terrain and eats it", early > 420 && beam.Count(Mat.Wood) < 40, early + " of 480 left after 5 s, " + beam.Count(Mat.Wood) + " after 65 s");
+
+        var wet = Box(120, 100); Fill(wet, Mat.Wood, 20, 1, 99, 10); wet.Ignite(60, 10); Run(wet, 40); int lit = wet.Burning; Fill(wet, Mat.Water, 30, 40, 90, 70); Run(wet, 240);
+        Add("water puts fire out", lit > 0 && wet.Burning == 0 && wet.Count(Mat.Wood) > 700, lit + " cells alight, then " + wet.Burning + "; wood " + wet.Count(Mat.Wood) + " of 800");
+
+        var quench = Box(120, 100); Fill(quench, Mat.Water, 1, 1, 118, 20); Fill(quench, Mat.Lava, 40, 50, 80, 60); int water = quench.Count(Mat.Water), stone = quench.Count(Mat.Rock), steam = 0;
+        for (int i = 0; i < 2400; i++) { quench.Step(); if (i % 10 == 0) steam = Mathf.Max(steam, quench.Count(Mat.Steam)); }
+        Add("lava in water turns to rock and steam, and the steam comes back as water", quench.Count(Mat.Rock) > stone + 100 && steam > 30 && Mathf.Abs(quench.Count(Mat.Water) - water) < water / 20,
+            (quench.Count(Mat.Rock) - stone) + " rock, up to " + steam + " steam, water " + quench.Count(Mat.Water) + " of " + water);
+
+        int Reach(Mat m) { var g = Box(200, 100); Fill(g, m, 1, 1, 30, 30); Run(g, 60); int r = 0; for (int x = 1; x < 199; x++) if (g.Get(x, 1) == m) r = x; return r; }
+        int lava = Reach(Mat.Lava), flood = Reach(Mat.Water);
+        Add("lava runs slowly", lava > 30 && lava < flood * .6f, "in one second lava reaches " + lava + ", water " + flood);
+
+        var post = Box(120, 100); Fill(post, Mat.Wood, 40, 1, 45, 20); Fill(post, Mat.Lava, 1, 1, 39, 8); Run(post, 600);
+        Add("lava sets wood alight", post.Count(Mat.Wood) < 120 && (post.Burning > 0 || post.Count(Mat.Wood) < 100), post.Count(Mat.Wood) + " of 120 wood left, " + post.Burning + " alight");
+
+        var haze = Box(60, 100); Fill(haze, Mat.Smoke, 10, 10, 50, 30); Fill(haze, Mat.Sand, 20, 60, 40, 70); int sand = haze.Count(Mat.Sand); Run(haze, 120);
+        int floor = 0; for (int x = 1; x < 59; x++) if (haze.Get(x, 1) == Mat.Sand) floor++;
+        Add("sand falls through smoke", floor > 10 && haze.Count(Mat.Sand) == sand, "grains on the floor " + floor + ", sand " + haze.Count(Mat.Sand) + "/" + sand);
+
+        // an object on fire is eaten away
+        var yard = Box(160, 100); var bodies = new Bodies(yard);
+        bodies.Drop(new Vector2(60, 7), 12, 12);
+        for (int i = 0; i < 60; i++) { bodies.Step(null); yard.Step(); }
+        for (int x = 54; x < 66; x++) yard.Ignite(x, 1);
+        int parts = 1;
+        for (int i = 0; i < 3600; i++) { bodies.Step(null); yard.Step(); parts = Mathf.Max(parts, bodies.list.Count); }
+        int pixels = 0; foreach (var b in bodies.list) pixels += b.shape.Count;
+        Add("a crate on fire burns up", pixels < 40 && yard.Count(Mat.Wood) <= pixels + 4, pixels + " of 144 pixels left, in " + bodies.list.Count + " bodies (at most " + parts + " at once)");
+        bodies.Clear();
+    }
+
     IEnumerator Start()
     {
         yield return null;
@@ -324,6 +369,7 @@ public class SelfTest : MonoBehaviour
             Matter();
             Pour();
             Body();
+            Fire();
             app.Reset();
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 300; i++) app.grid.Step();
@@ -344,6 +390,11 @@ public class SelfTest : MonoBehaviour
         // for the picture: a mass of water over the pool and a blob of oil beside it, caught as they hit
         for (int y = 150; y < 185; y++) for (int x = 140; x < 175; x++) app.grid.Set(x, y, Mat.Water);
         for (int y = 170; y < 200; y++) for (int x = 210; x < 240; x++) app.grid.Set(x, y, Mat.Oil);
+        // and fire: the oil basin alight, lava running into the puddle and against the sand, the far crate burning
+        for (int x = 345; x < 415; x++) app.grid.Ignite(x, 30);
+        for (int y = 40; y < 75; y++) for (int x = 40; x < 70; x++) app.grid.Set(x, y, Mat.Lava);
+        for (int i = 0; i < 240; i++) app.Step();
+        for (int x = 280; x < 312; x++) for (int y = 12; y < 26; y++) app.grid.Ignite(x, y);
         for (int i = 0; i < 52; i++) app.grid.Step();
         app.DropBox(new Vector2(250, 225)); app.DropBox(new Vector2(40, 200));
         for (int i = 0; i < 30; i++) app.Step();

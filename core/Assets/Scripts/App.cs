@@ -79,6 +79,8 @@ public class App : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha3)) brush = Mat.Water;
         if (Input.GetKeyDown(KeyCode.Alpha4)) brush = Mat.Oil;
         if (Input.GetKeyDown(KeyCode.Alpha5)) brush = Mat.Wood;
+        if (Input.GetKeyDown(KeyCode.Alpha6)) brush = Mat.Lava;
+        if (Input.GetKeyDown(KeyCode.Alpha7)) brush = Mat.Fire;
         if (Input.GetKeyDown(KeyCode.B)) DropBox(cell);
         if (Input.GetKeyDown(KeyCode.C)) Reset();
         if (Input.GetKeyDown(KeyCode.G)) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
@@ -102,6 +104,7 @@ public class App : MonoBehaviour
                 if (x * x + y * y > radius * radius || Random.value > density) continue;
                 var there = grid.Get(cx + x, cy + y);
                 if (m == Mat.Air ? there != Mat.Air && there != Mat.Actor : there == Mat.Air) grid.Set(cx + x, cy + y, m);
+                else if (m == Mat.Fire) grid.Ignite(cx + x, cy + y);          // the torch lights what it touches
                 if (m == Mat.Air) grid.Wake(cx + x, cy + y);
             }
     }
@@ -129,7 +132,11 @@ public class App : MonoBehaviour
 
     void Draw()
     {
-        for (int i = 0; i < pixels.Length; i++) pixels[i] = Colour(grid.mat[i], grid.shade[i]);
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            pixels[i] = Colour(grid.mat[i], grid.shade[i]);
+            if (grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), Random.Range(.4f, 1f));      // glowing embers
+        }
         picture.SetPixels32(pixels);
         picture.Apply(false);
     }
@@ -144,6 +151,6 @@ public class App : MonoBehaviour
             GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
         }
         GUI.Label(new Rect(x + 8, y + 6, W * scale - 16, 44),
-            "A D walk  SPACE jump / swim up  S swim down  G player to mouse   |   1 rock  2 sand  3 water  4 oil  5 wood  LMB paint  RMB erase / cut  wheel size   |   B crate  C reset\nbrush: " + Core.Material.All[(int)brush].name + " (" + radius + ")");
+            "A D walk  SPACE jump / swim up  S swim down  G player to mouse   |   1 rock  2 sand  3 water  4 oil  5 wood  6 lava  7 fire  LMB paint  RMB erase / cut  wheel size   |   B crate  C reset\nbrush: " + Core.Material.All[(int)brush].name + " (" + radius + ")");
     }
 }

@@ -2,9 +2,9 @@
 // The files in Sim/ use nothing from Unity, so the simulation can be tested and moved on its own.
 namespace Core
 {
-    public enum Mat : byte { Air, Rock, Sand, Water, Oil, Actor, Wood }
+    public enum Mat : byte { Air, Rock, Sand, Water, Oil, Actor, Wood, Lava, Fire, Smoke, Steam }
 
-    public enum Kind : byte { Empty, Static, Powder, Liquid }
+    public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Fire }
 
     public readonly struct Material
     {
@@ -17,9 +17,12 @@ namespace Core
         public readonly float cohesion;     // 0..1: how often a cell refuses to leave the rest of its liquid behind
         public readonly uint color;         // 0xRRGGBB
         public readonly int grain;          // how much the tone varies from cell to cell
+        public readonly int burns;          // 0: it does not burn; otherwise what there is of it to burn, about twice that many steps
+        public readonly float catching;     // how readily fire beside it takes hold
 
-        Material(string name, Kind kind, float density, int flow, float viscosity, float cohesion, uint color, int grain)
+        Material(string name, Kind kind, float density, int flow, float viscosity, float cohesion, uint color, int grain, int burns = 0, float catching = 0)
         {
+            this.burns = burns; this.catching = catching;
             this.name = name; this.kind = kind; this.density = density; this.flow = flow;
             this.viscosity = viscosity; this.cohesion = cohesion; this.color = color; this.grain = grain;
         }
@@ -31,9 +34,13 @@ namespace Core
             new Material("rock",  Kind.Static,  10,    0,    0,    0,        0x5a5563, 22),
             new Material("sand",  Kind.Powder,  6,     0,    0,    0,        0xc9a86a, 26),
             new Material("water", Kind.Liquid,  4,     8,    .06f, .15f,     0x2f6fd6, 8),
-            new Material("oil",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x4a3420, 8),
+            new Material("oil",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x4a3420, 8, 60, .6f),
             new Material("player",Kind.Static,  3,     0,    0,    0,        0xf2efe6, 0),     // the cells the player stands on: see Player
-            new Material("wood",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30),    // a rigid body's cells; lighter than water, so it floats
+            new Material("wood",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30, 200, .25f),    // a rigid body's cells; lighter than water, so it floats
+            new Material("lava",  Kind.Liquid,  6,     1,    .92f, .6f,      0xf2681c, 70),
+            new Material("fire",  Kind.Fire,    0,     0,    0,    0,        0xffa526, 120),
+            new Material("smoke", Kind.Gas,     0,     0,    0,    0,        0x4c484e, 16),
+            new Material("steam", Kind.Gas,     0,     0,    0,    0,        0xb9c6d4, 24),
         };
     }
 }

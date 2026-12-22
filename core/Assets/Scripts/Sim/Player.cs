@@ -11,7 +11,7 @@ namespace Core
         public const int Wide = 4, Tall = 7;
         public const float Weight = 3;                   // per cell: more than oil, less than water, so it floats low in water and sinks in oil
         public const float Load = 250;                   // what it weighs on an object it stands on: at its own 84 it felt like paper
-        public const float Run = 154f / 60, Jump = 95f / 60;       // cells a step (Noita)
+        public const float Run = 90f / 60, Jump = 95f / 60;        // cells a step. The jump is Noita's; running at its 154 was too fast
         const int Stair = 4;                             // the highest step walked up
         const float Stroke = 50f / 60;                   // speed of a swimming stroke, up or down
 
