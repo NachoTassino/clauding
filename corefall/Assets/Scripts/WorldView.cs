@@ -59,6 +59,7 @@ public partial class World
 
     public void Destroy()
     {
+        Unpin();                 // the old arrays are collectable at once, not when the finalizer gets to them
         if (!view) return;
         Object.Destroy(view); Object.Destroy(quad); Object.Destroy(drops.gameObject);
         foreach (var o in new Object[] { surfaceMat, mirrorMat, lightMat, cellTex, shapeTex, flowTex, spreadTex, lightTex }) if (o) Object.Destroy(o);
