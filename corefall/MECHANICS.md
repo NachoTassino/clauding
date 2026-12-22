@@ -140,14 +140,15 @@ Original game inspired by how Noita plays. Values marked *estimated* did not com
 | cell size | 0.067 m | *estimated* |
 | material step | 0.033 s | *estimated* |
 | blast strength | dirt 1, rock 2, metal 3, hull unbreakable  | *estimated* |
-| reactions | lava+water=obsidian+steam; acid eats solids (metal rusts first, glass and obsidian resist); water puts fire out; ice melts; sand and liquids fall  | *estimated* |
-| flame | needs oxygen beside it or a fuel that carries its own (hydrazine, thermite, hydrazine tanks); in vacuum a flame lasts a few steps. Oil, fungus and methane only light next to oxygen | *estimated* |
+| reactions | lava+water=obsidian+steam; acid eats solids (metal rusts first, glass and obsidian resist) and water thins it away; water rarely puts a flame out; ice melts; sand and liquids fall. The full liquid list is in `REACCIONES.md`  | *estimated* |
+| liquid weight | slag, acid, blood, hydrazine, water, sludge, cryo, oil: heaviest first; snow floats on water  | *estimated* |
+| flame | needs oxygen beside it or a fuel that carries its own (hydrazine, thermite, hydrazine tanks); in vacuum a flame lasts a few steps. Oil also burns with nothing but vacuum above it; fungus and methane only light next to oxygen, except against slag | *estimated* |
 | oxygen | fills the odd rooms of each layer; a flame in it eats the whole atmosphere; with hydrogen it detonates  | *estimated* |
 | hydrazine | burns anywhere and detonates; acid lights it on contact  | *estimated* |
 | thermite | powder; once lit becomes molten slag that melts plating and lights its neighbours, then sets to rock  | *estimated* |
 | cryo coolant | freezes water and blood, quenches slag and plasma, boils away on heat; chills creatures (half speed, 1.5 hp/s, 4 hp/s when wet)  | *estimated* |
 | plasma | short-lived hot gas: lights fuel, melts ice, sublimes dry ice and methane ice, melts thin rock and plating; water and coolant quench it (steam); 14 hp/s  | *estimated* |
-| slag | slag from thermite cools to basalt after 4 to 8 s; level lava never cools; sand beside slag or plasma fuses to glass  | *estimated* |
+| slag | slag from thermite cools to basalt after 4 to 8 s, is not quenched by water, and burns only a few cells into rock or plating; level lava never cools; sand beside slag or plasma fuses to glass  | *estimated* |
 | snow | powder that lies on the surface of an asteroid or comet on layer 1; melts to water near plasma or slag  | *estimated* |
 | kind materials | each kind has its own rock, liquids, gases and deposits (`Themes` and `KindDeposits` in `Maps.cs`); e.g. derelict: metal, hydrazine, hydrogen, scrap; foundry: basalt, lava, ash; a plain asteroid rolls one of four looks per level: frost, refinery, bloom or molten  | *estimated* |
 | map kinds | each level is one of ten kinds, any of them on any layer, never the same twice in a row: asteroid core, derelict station, mining outpost, hollow asteroid, reactor complex, freighter wreck, comet nucleus, biodome, crystal geode, foundry; stations and workings are straight halls joined by corridors, the rest is carved round  | *estimated* |

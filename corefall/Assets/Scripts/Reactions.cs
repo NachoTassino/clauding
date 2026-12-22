@@ -67,6 +67,13 @@ public partial class World
         Rule(Mat.Lava, Mat.Cryo, 1, outA: Mat.Rock, outB: Mat.Steam);
         Rule(Mat.Lava, Mat.Sand, 12, outB: Mat.Glass);
         Rule(Mat.Lava, Mat.Oxygen, 8, outB: Mat.Fire);
+        // what burns or breaks against slag, air or not
+        foreach (var fuel in new[] { Mat.Oil, Mat.Moss, Mat.Fungus, Mat.Crate, Mat.Amber, Mat.Sulfur }) Rule(Mat.Lava, fuel, 25, outB: Mat.Fire);
+        Rule(Mat.Lava, Mat.Acid, 2, outA: Mat.Obsidian, spent: 4, outB: Mat.Smoke);
+        Rule(Mat.Lava, Mat.DryIce, 1, outA: Mat.Basalt, spent: 4, outB: Mat.CO2);
+        Rule(Mat.Lava, Mat.Scrap, 40, outB: Mat.Lava);
+        Rule(Mat.Lava, Mat.O2Tank, 40, act: Do.Rupture, stop: true);
+        Rule(Mat.Lava, Mat.CryoTank, 40, act: Do.Rupture, stop: true);
         // plasma: a short burst of heat, quenched by water and coolant, that melts plating and fuses sand
         Rule(Mat.Plasma, Tag.Boils, 1, outA: Mat.Air, outB: Mat.Steam);
         Rule(Mat.Plasma, Mat.Cryo, 1, outA: Mat.Air, outB: Mat.Steam);
@@ -89,32 +96,55 @@ public partial class World
         Rule(Mat.RadOre, Mat.DryIce, 50, outB: Mat.CO2);
         Rule(Mat.RadOre, Mat.MethaneIce, 50, outB: Mat.Methane);
         Rule(Mat.RadOre, Mat.Cryo, 50, outB: Mat.Steam);
-        // fire: boiled off by water, smothered by coolant and carbon dioxide, spreads through the air and into fuel (how readily: below)
-        Rule(Mat.Fire, Mat.Water, 1, outA: Mat.Steam);
+        // water: thins blood and hydrazine, turns ash to sludge, crusts snow into ice and boils off volatile ice (freezing as it does)
+        Rule(Mat.Water, Mat.Blood, 60, outB: Mat.Water);
+        Rule(Mat.Water, Mat.Hydrazine, 40, outB: Mat.Water);
+        Rule(Mat.Water, Mat.Ash, 40, outB: Mat.Sludge);
+        Rule(Mat.Water, Mat.Snow, 60, outB: Mat.Ice);        // a crust, not a melt: melting would chain through a whole snowfield
+        Rule(Mat.Water, Mat.DryIce, 10, outA: Mat.Ice, spent: 2, outB: Mat.CO2);
+        Rule(Mat.Water, Mat.MethaneIce, 30, outA: Mat.Ice, spent: 2, outB: Mat.Methane);
+        // fire: water turns to steam on it but seldom puts it out; smothered by coolant and carbon dioxide, spreads through the air and into fuel
+        Rule(Mat.Fire, Mat.Water, 2, outA: Mat.Smoke, spent: 3, outB: Mat.Steam);
+        Rule(Mat.Fire, Mat.Blood, 6, outA: Mat.Smoke, spent: 2, outB: Mat.Ash);
         Rule(Mat.Fire, Mat.Cryo, 1, outA: Mat.Air);
         Rule(Mat.Fire, Mat.CO2, 1, outA: Mat.Air);
         Rule(Mat.Fire, Mat.Ice, 10, outB: Mat.Water);
         Rule(Mat.Fire, Mat.Oxygen, 3, outB: Mat.Fire);            // the whole atmosphere goes up
         Rule(Mat.Fire, Mat.Oil, 3, act: Do.Ignite);
-        foreach (var gas in new[] { Mat.Hydrogen, Mat.Methane, Mat.Hydrazine, Mat.Thermite }) Rule(Mat.Fire, gas, 2, act: Do.Ignite);
+        Rule(Mat.Fire, Mat.Thermite, 60, act: Do.Ignite);        // an open flame is rarely hot enough
+        foreach (var gas in new[] { Mat.Hydrogen, Mat.Methane, Mat.Hydrazine }) Rule(Mat.Fire, gas, 2, act: Do.Ignite);
         Rule(Mat.Fire, Tag.Fuel, 14, act: Do.Ignite);
         // ice melts beside fire and slag
         Rule(Mat.Ice, Mat.Fire, 8, outA: Mat.Water);
         Rule(Mat.Ice, Mat.Lava, 8, outA: Mat.Water);
-        // acid: lights hydrazine, bursts tanks, rusts plating before it dissolves it, eats most else and is sometimes spent doing it
+        // acid: thinned by water, lights hydrazine, bursts tanks, rusts plating (giving off hydrogen), eats most else and is sometimes spent doing it
+        Rule(Mat.Acid, Mat.Water, 30, outA: Mat.Water, spent: 2, outB: Mat.Steam);
+        Rule(Mat.Acid, Mat.Blood, 14, outA: Mat.Smoke, spent: 4, outB: Mat.Ash);
+        Rule(Mat.Acid, Mat.Ice, 14, outA: Mat.Water, spent: 4, outB: Mat.Water);
+        Rule(Mat.Acid, Mat.Snow, 14, outA: Mat.Water, spent: 4, outB: Mat.Water);
+        Rule(Mat.Acid, Mat.Ash, 6, outA: Mat.Water, spent: 3, outB: Mat.CO2);
+        Rule(Mat.Acid, Mat.Scrap, 14, outA: Mat.Hydrogen, spent: 3, outB: Mat.Air, stop: true);
         Rule(Mat.Acid, Mat.Hydrazine, 1, act: Do.Ignite);
         Rule(Mat.Acid, Mat.O2Tank, 14, act: Do.Rupture, stop: true);
         Rule(Mat.Acid, Mat.CryoTank, 14, act: Do.Rupture, stop: true);
-        Rule(Mat.Acid, Mat.Metal, 14, outB: Mat.Rust);
+        Rule(Mat.Acid, Mat.Metal, 14, outA: Mat.Hydrogen, spent: 6, outB: Mat.Rust);
         Rule(Mat.Acid, Tag.Corrodible, 14, outA: Mat.Smoke, spent: 3, outB: Mat.Air, stop: true);
         // cryo coolant: freezes what it touches and is used up doing it; quenches slag, fire and plasma
-        Rule(Mat.Cryo, Mat.Water, 2, outA: Mat.Air, spent: 3, outB: Mat.Ice);
+        Rule(Mat.Cryo, Mat.Water, 2, outA: Mat.Steam, spent: 3, outB: Mat.Ice);
         Rule(Mat.Cryo, Mat.Blood, 2, outA: Mat.Air, spent: 3, outB: Mat.Ice);
         Rule(Mat.Cryo, Mat.Lava, 1, outA: Mat.Steam, outB: Mat.Rock);
         Rule(Mat.Cryo, Mat.Fire, 1, outA: Mat.Steam, spent: 3, outB: Mat.Air);
         Rule(Mat.Cryo, Mat.Plasma, 1, outA: Mat.Steam, spent: 3, outB: Mat.Air);
-        // steam turns back to water on anything cold
-        Rule(Mat.Steam, Tag.Cold, 1, outA: Mat.Water);
+        Rule(Mat.Cryo, Mat.Oil, 20, outA: Mat.Steam);
+        Rule(Mat.Cryo, Mat.Acid, 4, outA: Mat.Steam, spent: 3, outB: Mat.Ice);
+        Rule(Mat.Cryo, Mat.Hydrazine, 4, outA: Mat.Steam, spent: 3, outB: Mat.Ice);
+        Rule(Mat.Cryo, Mat.Steam, 2, outB: Mat.Snow);
+        Rule(Mat.Cryo, Mat.CO2, 6, outA: Mat.Air, spent: 3, outB: Mat.DryIce);
+        Rule(Mat.Cryo, Mat.Methane, 6, outA: Mat.Air, spent: 3, outB: Mat.MethaneIce);
+        // rust breaks hydrazine down into gas and is left as clean metal, so one skin of rust cannot drain a whole pool
+        Rule(Mat.Rust, Mat.Hydrazine, 10, outA: Mat.Metal, outB: Mat.Hydrogen);
+        // steam turns back to water on anything cold, slowly enough to be seen
+        Rule(Mat.Steam, Tag.Cold, 30, outA: Mat.Water);
     }
 
     // for the harness: every row makes sense (materials exist, odds are real, the actor is marked reactive)

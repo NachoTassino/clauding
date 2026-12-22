@@ -12,13 +12,24 @@
 
 Química real como base para los materiales reales. Si la realidad no muestra nada, manda la jugabilidad (como en Noita): tiene que verse una interacción creíble. Primero los líquidos contra todo; los gases después.
 
+## Implementado el 2026-12-22
+
+La propuesta de abajo está en el juego (tabla en `Reactions.cs`, densidades en `World.cs`), con estas diferencias:
+
+- **Afuera a propósito:** barro (W7), óxido por agua (W12), N₂ que se evapora (N4).
+- **W9:** el agua no derrite el hielo y a la nieve le forma una costra de hielo. Derretir encadenaba y podía licuar un cometa entero.
+- **W10, W11:** el agua que hierve hielo seco o de metano puede congelarse, para que no lo consuma todo.
+- **H2:** el óxido queda como metal limpio, así una capa de óxido no vacía una pileta de hidracina.
+- **O1:** el fuego sigue pasando al petróleo como antes (1 en 3); con 1 en 8 la llama moría a mitad del charco.
+- **Termita:** lo que funde queda más frío que ella y se apaga a pocas celdas. Antes un grano se comía casi toda una roca de prueba (2951 de 2964 celdas).
+
 ## Líquidos: realidad contra juego actual
 
 Fuente: conocimiento general, **sin verificar en la web**. Las filas de ácido, hidracina y termita las escribí sin el subagente (su búsqueda se cortó).
 
 Densidad hoy (mayor se hunde): Lava 6, Blood 4.1, Water 4, Cryo 3.5, Sludge 3, Acid 2.9, Hydrazine 2.5, Oil 1.
 
-| # | Par | En la realidad | Hoy en el juego |
+| # | Par | En la realidad | En el juego, antes de implementar |
 |---|---|---|---|
 | D1 | Densidades | De liviano a pesado: N₂ líquido ≈ petróleo, agua ≈ hidracina, sangre, ácido concentrado, lava | Ácido e hidracina flotan sobre el agua; el N₂ queda muy por encima del petróleo |
 | W1 | Agua + lava | Hierve; costra negra arriba | Obsidiana + vapor |

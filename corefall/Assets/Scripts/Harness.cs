@@ -361,9 +361,10 @@ public class Harness : MonoBehaviour
         var oxy = Chamber(24, 12); oxy.Fill(1, 1, 0, 22, 10, 0, Mat.Oxygen); oxy.Set(12, 5, 0, Mat.Fire); int o2 = Count(oxy, Mat.Oxygen); Run(oxy, 12);
         if (Count(vac, Mat.Fire) != 0 || Count(oxy, Mat.Oxygen) >= o2 - 20) bad.Add("flame in vacuum / in oxygen");
 
-        var oil = Chamber(24, 8); oil.Fill(2, 1, 0, 10, 2, 0, Mat.Oil); oil.Set(11, 1, 0, Mat.Lava); Run(oil, 40);
+        var oil = Chamber(24, 8); oil.Fill(2, 1, 0, 10, 2, 0, Mat.Oil); oil.Set(11, 1, 0, Mat.Lava); Run(oil, 600);
         var hyd = Chamber(24, 8); hyd.Fill(2, 1, 0, 10, 2, 0, Mat.Hydrazine); hyd.Set(11, 1, 0, Mat.Lava); int booms = 0; hyd.Blast = (pt, r) => booms++; Run(hyd, 40);
-        if (Count(oil, Mat.Oil) != 18 || Count(hyd, Mat.Hydrazine) > 6 || booms == 0) bad.Add("oil stays out in vacuum, hydrazine burns and detonates (" + Count(oil, Mat.Oil) + " oil, " + Count(hyd, Mat.Hydrazine) + " hydrazine, " + booms + " blasts)");
+        var drowned = Chamber(8, 8); drowned.Fill(1, 1, 0, 6, 6, 0, Mat.Oil); drowned.Ignite(3, 2, 0);      // no open top: nothing to burn with
+        if (Count(drowned, Mat.Oil) != 36 || Count(oil, Mat.Oil) > 6 || Count(hyd, Mat.Hydrazine) > 6 || booms == 0) bad.Add("oil burns off an open top and not under itself, hydrazine burns and detonates (" + Count(oil, Mat.Oil) + " oil, " + Count(hyd, Mat.Hydrazine) + " hydrazine, " + booms + " blasts)");
 
         var mix = Chamber(24, 12); mix.Fill(1, 1, 0, 22, 4, 0, Mat.Oxygen); mix.Fill(1, 5, 0, 22, 8, 0, Mat.Hydrogen); int bangs = 0; mix.Blast = (pt, r) => bangs++; mix.Set(12, 4, 0, Mat.Fire); Run(mix, 30);
         if (bangs == 0 || Count(mix, Mat.Hydrogen) >= 88) bad.Add("hydrogen and oxygen explode");
@@ -410,11 +411,37 @@ public class Harness : MonoBehaviour
         int Top(World c, int x) { for (int gy = 58; gy > 0; gy--) if (c.Get(x, gy, 0) == Mat.Sand) return gy; return -1; }
         Run(lod, 14); int nearAt = Top(lod, 5), farAt = Top(lod, 360); Run(lod, 200);
         if (nearAt >= farAt - 10 || Top(lod, 360) > 3) bad.Add("far cells fall slower than near ones but still land (near at " + nearAt + ", far at " + farAt + " after 14 steps, far at " + Top(lod, 360) + " after 200)");
+        // contact pairs, side by side in a two-cell chamber: the second material must change (a flame is put back when it dies)
+        bool Changes(Mat a, Mat b)
+        {
+            var c = Chamber(4, 3); c.Set(1, 1, 0, a); c.Set(2, 1, 0, b);
+            for (int k = 0; k < 4000; k++)
+            {
+                c.Step();
+                if (Count(c, b) == 0) return true;
+                if (a == Mat.Fire && Count(c, a) == 0) c.Set(c.Get(1, 1, 0) == b ? 2 : 1, 1, 0, a);
+            }
+            return false;
+        }
+        foreach (var (ma, mb) in new[] { (Mat.Water, Mat.Blood), (Mat.Water, Mat.Hydrazine), (Mat.Water, Mat.Ash), (Mat.Water, Mat.Snow), (Mat.Water, Mat.DryIce), (Mat.Water, Mat.MethaneIce),
+            (Mat.Acid, Mat.Blood), (Mat.Acid, Mat.Ice), (Mat.Acid, Mat.Snow), (Mat.Acid, Mat.Ash), (Mat.Acid, Mat.Scrap),
+            (Mat.Lava, Mat.Oil), (Mat.Lava, Mat.Moss), (Mat.Lava, Mat.Crate), (Mat.Lava, Mat.Amber), (Mat.Lava, Mat.Sulfur), (Mat.Lava, Mat.Acid), (Mat.Lava, Mat.DryIce), (Mat.Lava, Mat.Scrap), (Mat.Lava, Mat.O2Tank), (Mat.Lava, Mat.CryoTank),
+            (Mat.Oil, Mat.Cryo), (Mat.Cryo, Mat.Acid), (Mat.Cryo, Mat.Hydrazine), (Mat.Cryo, Mat.CO2), (Mat.Cryo, Mat.Methane), (Mat.Rust, Mat.Hydrazine), (Mat.Fire, Mat.Blood), (Mat.Fire, Mat.Thermite) })
+            if (!Changes(ma, mb)) bad.Add(ma + " and " + mb + " do not react");
+        foreach (var (ma, mb) in new[] { (Mat.Water, Mat.Metal), (Mat.Water, Mat.Ice), (Mat.Water, Mat.Regolith), (Mat.Cryo, Mat.Air) })      // left out on purpose: they would take the level apart
+        {
+            var c = Chamber(4, 3); c.Set(1, 1, 0, ma); c.Set(2, 1, 0, mb); Run(c, 2000);
+            if (Count(c, ma) == 0 || mb != Mat.Air && Count(c, mb) == 0) bad.Add(ma + " and " + mb + " are meant to leave each other alone");
+        }
+        var thin = Chamber(4, 3); thin.Set(1, 1, 0, Mat.Acid); thin.Set(2, 1, 0, Mat.Water); Run(thin, 600);      // one of the two boils off
+        if (Count(thin, Mat.Acid) + Count(thin, Mat.Water) != 1) bad.Add("water thins acid and some boils off");
+        var doused = Chamber(16, 6); doused.Set(5, 1, 0, Mat.Thermite); doused.Ignite(5, 1, 0); doused.Fill(6, 1, 0, 9, 1, 0, Mat.Water); Run(doused, 30);
+        if (Count(doused, Mat.Obsidian) != 0) bad.Add("water does not quench burning slag");
         var tableBad = World.ReactionCheck(); if (tableBad != null) bad.Add(tableBad);
         var stainBad = game.StatusCheck(); if (stainBad != null) bad.Add("status: " + stainBad);
         var eat = Chamber(14, 6); eat.Fill(1, 1, 0, 5, 1, 0, Mat.Rock); eat.Fill(8, 1, 0, 12, 1, 0, Mat.Glass); eat.Fill(1, 2, 0, 12, 2, 0, Mat.Acid); Run(eat, 400);
         if (Count(eat, Mat.Rock) >= 5 || Count(eat, Mat.Glass) != 5) bad.Add("acid eats rock but spares glass (" + Count(eat, Mat.Rock) + " of 5 rock, " + Count(eat, Mat.Glass) + " of 5 glass)");
-        Add("reactions", bad.Count == 0, bad.Count == 0 ? "flame needs oxygen or its own oxidiser; hydrazine, thermite, hydrogen and oxygen burn and explode; cryo, plasma, slag, ice, lift gel, tanks and current react with each other" : "failed: " + string.Join("; ", bad));
+        Add("reactions", bad.Count == 0, bad.Count == 0 ? "oil burns off an open top, other fuel needs oxygen or its own oxidiser; hydrazine, thermite, hydrogen and oxygen burn and explode; water, acid, cryo, slag and rust react by contact; ice, metal and soil are left alone by water" : "failed: " + string.Join("; ", bad));
 
         var fresh = new List<string>();                         // the layer materials
         var snow = Chamber(14, 5); snow.Fill(2, 1, 0, 11, 1, 0, Mat.Snow); for (int gx = 2; gx <= 7; gx++) snow.Set(gx, 2, 0, Mat.Plasma); Run(snow, 40);      // Set, not Fill: plasma needs its lifetime
@@ -425,6 +452,10 @@ public class Harness : MonoBehaviour
         if (Count(rust, Mat.Rust) == 0) fresh.Add("acid rusts metal");
         Run(thm, 300);
         if (Count(thm, Mat.Basalt) == 0) fresh.Add("burnt thermite sets as basalt");
+        var crag = Chamber(80, 40); crag.Fill(1, 1, 0, 78, 38, 0, Mat.Rock); crag.Set(40, 20, 0, Mat.Thermite); crag.Ignite(40, 20, 0); Run(crag, 3000);
+        int cragGone = 78 * 38 - Count(crag, Mat.Rock); if (cragGone > 120) fresh.Add("one grain of burning thermite in rock burns out by itself (" + cragGone + " cells of rock gone)");
+        var burnPlate = Chamber(20, 12); burnPlate.Fill(1, 1, 0, 18, 2, 0, Mat.Metal); burnPlate.Fill(7, 3, 0, 12, 5, 0, Mat.Thermite); burnPlate.Ignite(9, 3, 0); Run(burnPlate, 900);
+        if (36 - Count(burnPlate, Mat.Metal) < 4) fresh.Add("a thermite burn eats into plating (" + (36 - Count(burnPlate, Mat.Metal)) + " cells)");
         Add("layer-materials", fresh.Count == 0, fresh.Count == 0 ? "snow melts, sand fuses to glass, acid rusts metal, slag sets as basalt and water-quenched slag as obsidian" : "failed: " + string.Join("; ", fresh));
 
         var tank = new World(40, 60, 1);                    // a slab of water dropped into a basin

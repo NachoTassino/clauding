@@ -35,7 +35,7 @@ public partial class World
         new MatInfo(Kind.Powder, .82f,.78f,.68f, dur:1, den:6),
         new MatInfo(Kind.Liquid, .06f,.30f,1f, .55f, den:4),
         new MatInfo(Kind.Liquid, .09f,.05f,.07f, .93f, flam:true, den:1),
-        new MatInfo(Kind.Liquid, .72f,1f,.02f, .72f, den:2.9f),
+        new MatInfo(Kind.Liquid, .72f,1f,.02f, .72f, den:4.6f),
         new MatInfo(Kind.Liquid, 1f,.30f,.01f, den:6, glow:2.4f),   // molten slag
         new MatInfo(Kind.Liquid, .42f,.01f,.05f, .86f, den:4.1f),
         new MatInfo(Kind.Liquid, .36f,.48f,.10f, .85f, den:3),
@@ -48,27 +48,27 @@ public partial class World
         new MatInfo(Kind.Gas, .75f,.75f,.80f, .20f, den:1.6f),                // carbon dioxide
         new MatInfo(Kind.Gas, .72f,.50f,1f, .70f, den:.05f, glow:2f),         // plasma
         new MatInfo(Kind.Powder, .75f,.38f,.28f, dur:1, flam:true, den:6, glow:.1f),   // thermite
-        new MatInfo(Kind.Liquid, .45f,.85f,1f, .62f, den:3.5f),               // cryo coolant
-        new MatInfo(Kind.Liquid, .80f,.45f,.85f, .80f, flam:true, den:2.5f, glow:.3f), // hydrazine
+        new MatInfo(Kind.Liquid, .45f,.85f,1f, .62f, den:1.1f),               // cryo coolant
+        new MatInfo(Kind.Liquid, .80f,.45f,.85f, .80f, flam:true, den:4.05f, glow:.3f), // hydrazine
         new MatInfo(Kind.Liquid, .55f,1f,.90f, .70f, den:-1f, glow:.4f),      // lift gel
         new MatInfo(Kind.Solid, .86f,.90f,.95f, dur:1),                       // dry ice
         new MatInfo(Kind.Solid, .62f,.80f,.70f, dur:1),                       // methane ice
         new MatInfo(Kind.Solid, .40f,.90f,.20f, dur:2, glow:1.2f),            // radioactive ore
         new MatInfo(Kind.Solid, .35f,.62f,.80f, dur:1),                       // oxygen tank
         new MatInfo(Kind.Solid, .70f,.85f,.95f, dur:1),                       // cryo tank
-        new MatInfo(Kind.Powder, .90f,.94f,1f, dur:1, den:8),                 // snow: melts to water near heat
+        new MatInfo(Kind.Powder, .90f,.94f,1f, dur:1, den:3.5f),              // snow: melts to water near heat
         new MatInfo(Kind.Solid, .19f,.15f,.18f, dur:3),                       // basalt: what slag sets into
         new MatInfo(Kind.Solid, .09f,.05f,.15f, dur:3, glow:.18f),            // obsidian: slag quenched by water
         new MatInfo(Kind.Solid, .55f,.27f,.13f, dur:1, hp:.5f),                       // rust: metal after acid
         new MatInfo(Kind.Powder, .50f,.44f,.40f, dur:1, den:8),               // scrap metal, conducts
         new MatInfo(Kind.Solid, .30f,.58f,.12f, dur:1, flam:true, glow:.10f), // moss
         new MatInfo(Kind.Gas, .85f,1f,.45f, .20f, flam:true, den:.6f, glow:.7f), // spores
-        new MatInfo(Kind.Solid, 1f,.60f,.06f, dur:2, glow:.5f),               // amber
+        new MatInfo(Kind.Solid, 1f,.60f,.06f, dur:2, flam:true, glow:.5f),               // amber
         new MatInfo(Kind.Powder, .95f,.88f,.16f, dur:1, flam:true, den:6, glow:.08f), // sulfur
         new MatInfo(Kind.Powder, .30f,.29f,.32f, dur:1, den:3.5f),               // ash
         new MatInfo(Kind.Solid, .60f,.86f,.95f, dur:1, glow:.04f, hp:.5f),            // glass: sand that met heat
         new MatInfo(Kind.Solid, .45f,.60f,.72f, dur:1),                      // drum: a barrel's painted shell, any shot opens it
-        new MatInfo(Kind.Solid, .50f,.47f,.26f, dur:2),                       // crate: olive cargo plating
+        new MatInfo(Kind.Solid, .50f,.47f,.26f, dur:2, flam:true),            // crate: olive cargo plating
         new MatInfo(Kind.Powder, .27f,.25f,.31f, dur:1, den:8),               // rubble: what a broken piece of rock falls to
         new MatInfo(Kind.Solid, .17f,.13f,.26f, dur:4, glow:.03f),            // bedrock: pressed hard rock, past every starting tool (power 3)
     };                                                                        // _MatCol holds 64
@@ -146,6 +146,13 @@ public partial class World
         Blast?.Invoke(Center(x, y, z), radius);
     }
 
+    // open above: vacuum, flame, smoke or oxygen in one of the three cells over it
+    bool Vented(int x, int y)
+    {
+        for (int dx = -1; dx <= 1; dx++) { var o = Get(x + dx, y + 1, 0); if (o == Mat.Air || o == Mat.Fire || o == Mat.Smoke || o == Mat.Oxygen) return true; }
+        return false;
+    }
+
     public void Ignite(int x, int y, int z)
     {
         Mat m = Get(x, y, z);
@@ -159,7 +166,7 @@ public partial class World
             case Mat.Hydrogen:
                 if (!Oxidized(x, y, z)) return;
                 Set(x, y, z, rng.Next(2) == 0 ? Mat.Steam : Mat.Fire); Boom(x, y, z, 1.6f); return;
-            default: if (Oxidized(x, y, z)) Set(x, y, z, Mat.Fire); return;      // oil, fungus and methane need an atmosphere
+            default: if (Oxidized(x, y, z) || m == Mat.Oil && Vented(x, y)) Set(x, y, z, Mat.Fire); return;      // oil burns off an open top; the rest needs oxygen
         }
     }
 

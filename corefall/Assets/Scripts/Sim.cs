@@ -292,20 +292,24 @@ public partial class World
             int i = Id(x, y, z);
             bool molten = heat[i] > 0;
             if (molten) { if (--heat[i] == 0) { Set(x, y, z, Mat.Basalt); return true; } Wake(x, y, z); }
+            if (molten)                                     // burning slag is not quenched: water beside it flashes off and it burns on
+                for (int n = 0; n < 4; n++) if (Get(x + Nx(n), y + Ny(n), z) == Mat.Water) Set(x + Nx(n), y + Ny(n), z, Mat.Steam);
             if (Contact(x, y, z, Mat.Lava)) return true;
-            if (molten)
+            if (molten && heat[i] > Chill)                  // what it melts is that much cooler, so a burn runs out a few cells from its fire
                 for (int n = 0; n < 4; n++)
                 {
                     int X = x + Nx(n), Y = y + Ny(n), Z = z;
                     Mat o = Get(X, Y, Z);
-                    if (o == Mat.Metal && Next(40) == 0) HotSlag(X, Y, Z);      // a thermite burn eats through plating
-                    else if ((o == Mat.Rock || o == Mat.Regolith) && Next(120) == 0) HotSlag(X, Y, Z);
+                    if (o == Mat.Metal && Next(40) == 0) HotSlag(X, Y, Z, heat[i] - Chill);      // a thermite burn eats through plating
+                    else if ((o == Mat.Rock || o == Mat.Regolith) && Next(120) == 0) HotSlag(X, Y, Z, heat[i] - Chill);
                 }
             return false;
         }
 
         // a cell turns to hot slag that stays molten for a few seconds, then sets as rock
-        void HotSlag(int x, int y, int z) { Set(x, y, z, Mat.Lava); if (In(x, y, 0)) heat[Id(x, y, 0)] = (byte)Next(140, 250); }
+        const int Chill = 50;
+        void HotSlag(int x, int y, int z) => HotSlag(x, y, z, Next(140, 250));
+        void HotSlag(int x, int y, int z, int warmth) { Set(x, y, z, Mat.Lava); if (In(x, y, 0)) heat[Id(x, y, 0)] = (byte)warmth; }
 
         // The contact reactions of the cell at x,y,z (Mat m). True when it was used up or the row stops it there: nothing more to do with it.
         bool Contact(int x, int y, int z, Mat m)
@@ -343,8 +347,8 @@ public partial class World
             if (life[i] == 0) { Set(x, y, z, Next(3) == 0 ? Mat.Smoke : Mat.Air); return; }
             life[i]--;
             if (Contact(x, y, z, Mat.Fire)) return;                 // put out by water, coolant or carbon dioxide; it lights what is beside it (Reactions.cs)
-            bool fed = false;                       // oxygen beside it, or fuel that carries its own
-            for (int n = 0; n < 4 && !fed; n++) { Mat o = Get(x + Nx(n), y + Ny(n), z); fed = o == Mat.Oxygen || SelfOx(o); }
+            bool fed = false;                       // oxygen beside it, oil (it burns off its open top), or fuel that carries its own
+            for (int n = 0; n < 4 && !fed; n++) { Mat o = Get(x + Nx(n), y + Ny(n), z); fed = o == Mat.Oxygen || o == Mat.Oil || SelfOx(o); }
             if (!fed) life[i] = (byte)(life[i] > 7 ? life[i] - 7 : 0);      // in vacuum a flame is a flash
             if (Next(18) == 0) TryMove(x, y, z, 0, 1, 0);
             Wake(x, y, z);
