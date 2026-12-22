@@ -20,9 +20,9 @@ public class Bodies
 
     const float Unit = App.CellsPerMetre;
     const float Gravity = 350 / Unit;          // m/s2
-    const float Shove = 150;                   // the player's push: moves a small crate, not a big one
-    const float ShoveSpeed = 3;                // m/s, and no faster than this
-    const int Crumb = 6;                       // a cut-off part smaller than this turns to dust
+    const float Shove = 1100;                  // the player's push: moves a crate his own height, not one twice that
+    const float ShoveSpeed = 6;                // m/s, and no faster than this
+    const int Crumb = 24;                       // a cut-off part smaller than this turns to dust
 
     public readonly List<Body> list = new List<Body>();
     readonly Cells grid;
@@ -319,16 +319,13 @@ public class Bodies
     // rock and bedded sand near the bodies, as rectangles for Box2D, rebuilt block by block only when they change
     void Ground()
     {
-        for (int x = 0; x < grid.W; x++)
+        // row by row from the bottom, straight over the array: this runs every step
+        int w = grid.W;
+        for (int i = 0; i < solid.Length; i++)
         {
-            bool under = true;
-            for (int y = 0; y < grid.H; y++)
-            {
-                var m = grid.Get(x, y);
-                bool fixture = m == Mat.Rock || m == Mat.Wood && !owned[y * grid.W + x];
-                under = fixture || m == Mat.Sand && under;       // sand holds only if it stands on something that does
-                solid[y * grid.W + x] = under;
-            }
+            var m = (Mat)grid.mat[i];
+            solid[i] = m == Mat.Rock || m == Mat.Wood && !owned[i]
+                || m == Mat.Sand && (i < w || solid[i - w]);       // sand holds only if it stands on something that does
         }
         const int B = Cells.Block;
         for (int by = 0; by * B < grid.H; by++)

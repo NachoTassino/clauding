@@ -6,9 +6,9 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 
 ## Medidas (tomadas de tu Noita)
 
-- Pantalla de **427 × 242 celdas**; una celda es un píxel de Noita. Se amplía en números enteros.
+- Área de **854 × 484 celdas**: el doble de ancho y de alto que la imagen de Noita (427 × 242), vista toda a la vez. Se amplía en números enteros.
 - **60 pasos por segundo.**
-- Jugador: caja de 4 × 7 celdas, corre a 90 celdas/s (Noita: 154, quedaba demasiado rápido), salta a 95, gravedad 350 celdas/s². Sube escalones de hasta 4.
+- Jugador: caja de 16 × 30 celdas, corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12. Pesa 1200 sobre lo que pisa; las cajas son de 32 × 32.
 
 ## Materiales: ocho, más el vapor como producto
 
@@ -56,14 +56,14 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 - Flotan según su densidad contra la del líquido que los rodea.
 - Se parten cortándolos con la goma. Las partes de menos de 6 píxeles se vuelven polvo y desaparecen.
 - **La madera del terreno no cae**, igual que la roca (tecla 5 para dibujarla). Una caja o una tabla es un objeto aparte, hecho del mismo material.
-- El jugador empuja una caja chica y no una grande, y se para encima. Pesa sobre lo que pisa (250, el triple de sus 84) y no lo arrastra.
+- El jugador empuja una caja chica y no una grande, y se para encima. Pesa sobre lo que pisa (1200) y no lo arrastra.
 
 ## Jugador
 
 Control propio, **no** un cuerpo rígido (así es en Noita). Misma gravedad que todo, con su propio peso por celda (3).
 
 - **La arena no se corre:** camina sobre ella. Solo el líquido se desplaza, y nunca se borra.
-- **No camina sobre el agua:** flota hundido (5 de 7 filas). En aceite se hunde.
+- **No camina sobre el agua:** flota hundido (unas tres cuartas partes bajo la superficie). En aceite se hunde.
 - Caminar no salpica; solo un golpe más rápido que correr.
 - La corriente lo arrastra. Empujar cajas llega con la etapa 3.
 - Con la tecla abajo se hunde a voluntad mientras la mantenga.

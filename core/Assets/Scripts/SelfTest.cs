@@ -158,12 +158,12 @@ public class SelfTest : MonoBehaviour
         Walk(flat, runner, 10); float x0 = runner.X; Walk(flat, runner, 60, 1); float ran = runner.X - x0;
         Walk(flat, runner, 30); float top = 0; runner.Step(0, true, true);
         for (int i = 0; i < 60; i++) { runner.Step(0, false, false); flat.Step(); top = Mathf.Max(top, runner.Y - 1); }
-        Add("player runs and jumps", ran > 80 && ran < 95 && top > 11 && top < 16 && runner.Y == 1,
+        Add("player runs and jumps", ran > 165 && ran < 190 && top > 27 && top < 35 && runner.Y == 1,
             ran.ToString("0") + " cells in a second, jumps " + top.ToString("0.0"));
 
         int Stairs(int high) { var g = Box(200, 100); Fill(g, Mat.Rock, 50, 1, 199, high); var p = new Player(g, 20, 1); Walk(g, p, 60, 1); return (int)p.X; }
-        int over = Stairs(4), stopped = Stairs(5);
-        Add("player climbs steps of 4, not 5", over > 90 && stopped < 50, "after a second at x " + over + " and " + stopped);
+        int over = Stairs(12), stopped = Stairs(13);
+        Add("player climbs steps of 12, not 13", over > 150 && stopped < 36, "after a second at x " + over + " and " + stopped);
 
         var bed = Box(200, 100); Fill(bed, Mat.Sand, 1, 1, 198, 10); var walker = new Player(bed, 40, 11);
         var before = (byte[])bed.mat.Clone(); int low = 99, up = 0, moved = 0;
@@ -174,7 +174,7 @@ public class SelfTest : MonoBehaviour
         var puddle = Box(200, 100); Fill(puddle, Mat.Rock, 38, 1, 39, 3); Fill(puddle, Mat.Rock, 101, 1, 102, 3); Fill(puddle, Mat.Water, 40, 1, 100, 3);
         var wader = new Player(puddle, 10, 1); Walk(puddle, wader, 30); int wet = puddle.Count(Mat.Water), drop = 0;
         for (int i = 0; i < 100; i++) { wader.Step(1, false, false); puddle.Step(); drop = Mathf.Max(drop, Highest(puddle, Mat.Water)); }
-        Add("walking through a puddle splashes nothing", puddle.Count(Mat.Water) == wet && drop <= 7 && wader.X > 100,
+        Add("walking through a puddle splashes nothing", puddle.Count(Mat.Water) == wet && drop <= 12 && wader.X > 100,
             "water " + puddle.Count(Mat.Water) + "/" + wet + ", never above row " + drop + " (the puddle is 3)");
 
         // into a pool 60 deep, from just above it and from high up
@@ -184,14 +184,14 @@ public class SelfTest : MonoBehaviour
             var g = Box(100, 260); Fill(g, Mat.Water, 1, 1, 98, 60); var p = new Player(g, 48, from); int count = g.Count(Mat.Water), splash = 0;
             for (int i = 0; i < 90; i++) { p.Step(0, false, false); g.Step(); splash = Mathf.Max(splash, Highest(g, Mat.Water) - 60); }
             Walk(g, p, 600);
-            floats &= p.Y > 50 && p.Y < 58; kept &= g.Count(Mat.Water) == count; thrown.Add(splash); rests.Add(p.Y.ToString("0.0"));
+            floats &= p.Y > 35 && p.Y < 50; kept &= g.Count(Mat.Water) == count; thrown.Add(splash); rests.Add(p.Y.ToString("0.0"));
         }
-        Add("player floats low in water", floats && kept, "surface at 62, feet at " + string.Join(" and ", rests) + (kept ? ", no water lost" : ", WATER LOST"));
-        Add("only a hard fall splashes", thrown[0] <= 4 && thrown[1] >= 10, "from just above " + thrown[0] + " cells up, from 138 up " + thrown[1]);
+        Add("player floats low in water", floats && kept, "water 60 deep (65 with him in it), feet at " + string.Join(" and ", rests) + (kept ? ", no water lost" : ", WATER LOST"));
+        Add("only a hard fall splashes", thrown[0] <= 14 && thrown[1] >= thrown[0] + 15, "from just above " + thrown[0] + " cells up, from 138 up " + thrown[1]);
 
         var deep = Box(100, 260); Fill(deep, Mat.Oil, 1, 1, 98, 60); var sinker = new Player(deep, 48, 66); int oil = deep.Count(Mat.Oil);
         Walk(deep, sinker, 600); float bottom = sinker.Y; Walk(deep, sinker, 40, 0, true);
-        Add("player sinks in oil and can swim up", bottom == 1 && sinker.Y > 15 && deep.Count(Mat.Oil) == oil, "rests at " + bottom + ", after 40 steps of swimming " + sinker.Y.ToString("0"));
+        Add("player sinks in oil and can swim up", bottom == 1 && sinker.Y > 30 && deep.Count(Mat.Oil) == oil, "rests at " + bottom + ", after 40 steps of swimming " + sinker.Y.ToString("0"));
 
         var lake = Box(100, 200); Fill(lake, Mat.Water, 1, 1, 98, 60); var diver = new Player(lake, 48, 60); Walk(lake, diver, 300);
         float afloat = diver.Y; for (int i = 0; i < 40; i++) { diver.Step(0, false, false, true); lake.Step(); }
@@ -199,7 +199,7 @@ public class SelfTest : MonoBehaviour
         Add("the down key dives, letting go floats back up", under < afloat - 20 && Mathf.Abs(diver.Y - afloat) < 3,
             "afloat at " + afloat.ToString("0") + ", after 40 steps down " + under.ToString("0") + ", let go " + diver.Y.ToString("0"));
 
-        var dam = Box(300, 100); var swept = new Player(dam, 70, 1); Fill(dam, Mat.Water, 1, 1, 60, 50); Walk(dam, swept, 120);
+        var dam = Box(300, 110); var swept = new Player(dam, 70, 1); Fill(dam, Mat.Water, 1, 1, 60, 95); Walk(dam, swept, 120);
         Add("a current carries the player", swept.X > 80, "a broken dam moved him from 70 to " + swept.X.ToString("0"));
 
         // the sandbox itself: from the start through the puddle, up the sand, into the pool and out on the far side
@@ -207,12 +207,11 @@ public class SelfTest : MonoBehaviour
         app.bodies.Clear();
         var room = app.grid; var me = app.player; Walk(room, me, 30);
         int sand = room.Count(Mat.Sand), water = room.Count(Mat.Water), steps = 0;
-        while (steps < 600 && me.X < 112) { me.Step(1, false, false); room.Step(); steps++; }
-        me.Step(1, true, true); room.Step();
-        while (steps < 2400 && me.X < 248) { me.Step(1, false, false); room.Step(); steps++; }
+        while (steps < 600 && me.X < 104) { me.Step(1, false, false); room.Step(); steps++; }
+        while (steps < 2400 && me.X < 240) { me.Step(1, false, false); room.Step(); steps++; }
         Walk(room, me, 60); float swimming = me.Submerged;
         for (int i = 0; i < 1200 && me.X < 266; i++) { me.Step(1, i % 40 == 0, true); room.Step(); }
-        Add("across the sandbox: sand, pool and out", swimming > .5f && me.X >= 266 && room.Count(Mat.Sand) == sand && room.Count(Mat.Water) == water && room.Count(Mat.Actor) == 28,
+        Add("across the sandbox: sand, pool and out", swimming > .5f && me.X >= 266 && room.Count(Mat.Sand) == sand && room.Count(Mat.Water) == water && room.Count(Mat.Actor) == Player.Wide * Player.Tall,
             "submerged " + swimming.ToString("0.00") + " in the pool, ends at x " + me.X.ToString("0") + ", sand " + room.Count(Mat.Sand) + "/" + sand + ", water " + room.Count(Mat.Water) + "/" + water);
     }
 
@@ -255,23 +254,23 @@ public class SelfTest : MonoBehaviour
         // standing on what floats: it sinks under him, and neither slides nor runs away
         float Under(int w, int h, out float drift, out float feet)
         {
-            New(240, 140); Fill(g, Mat.Water, 1, 1, 238, 50);
-            var raft = bodies.Drop(new Vector2(120, 55), w, h); Run(500);
+            New(360, 160); Fill(g, Mat.Water, 1, 1, 358, 50);
+            var raft = bodies.Drop(new Vector2(180, 55), w, h); Run(500);
             float x0 = Cx(raft), y0 = Cy(raft);
-            var man = new Player(g, (int)x0 - 2, (int)(y0 + h / 2f) + 2); Run(240, man);
+            var man = new Player(g, (int)x0 - Player.Wide / 2, (int)(y0 + h / 2f) + 2); Run(240, man);
             drift = Cx(raft) - x0; feet = man.Y - (Cy(raft) + h / 2f);
             float before = Cx(raft); Run(3, man, 1); Run(60, man); drift = Mathf.Max(Mathf.Abs(drift), Mathf.Abs(Cx(raft) - before));
             return y0 - Cy(raft);
         }
-        float plankSinks = Under(44, 5, out float slid, out float over), boxSinks = Under(24, 12, out float slid2, out float over2);
-        Add("the player weighs on what floats and does not drag it", plankSinks > 1 && boxSinks > 1 && slid < 2 && slid2 < 2 && Mathf.Abs(over) < 2 && Mathf.Abs(over2) < 2,
+        float plankSinks = Under(88, 10, out float slid, out float over), boxSinks = Under(48, 24, out float slid2, out float over2);
+        Add("the player weighs on what floats and does not drag it", plankSinks > 2 && boxSinks > 3 && slid < 4 && slid2 < 4 && Mathf.Abs(over) < 3 && Mathf.Abs(over2) < 3,
             "a plank sinks " + plankSinks.ToString("0.0") + " and a crate " + boxSinks.ToString("0.0") + " cells; they drift " + slid.ToString("0.0") + " and " + slid2.ToString("0.0"));
 
-        New(120, 120);
+        New(140, 140);
         var below = new Player(g, 58, 1); Run(5, below);
-        crate = bodies.Drop(new Vector2(60, 40), 12, 12); Run(180, below);
-        Add("a crate that falls on him stays on his head", Mathf.Abs(Cy(crate) - 14) < 2 && below.Y == 1 && below.X > 57 && below.X < 59 && g.Count(Mat.Actor) == 28,
-            "crate centre at " + Cy(crate).ToString("0.0") + " over a player whose head ends at 8");
+        crate = bodies.Drop(new Vector2(66, 80), 32, 32); Run(180, below);
+        Add("a crate that falls on him stays on his head", Mathf.Abs(Cy(crate) - 47) < 3 && below.Y == 1 && below.X > 57 && below.X < 59 && g.Count(Mat.Actor) == Player.Wide * Player.Tall,
+            "crate centre at " + Cy(crate).ToString("0.0") + " over a player whose head ends at 31");
 
         New(120, 80);
         var plank = bodies.Drop(new Vector2(60, 4), 60, 6); Run(60);
@@ -280,19 +279,19 @@ public class SelfTest : MonoBehaviour
         Add("a cut plank comes apart", parts == 2 && pixels > 270 && pixels < 330 && g.Count(Mat.Wood) > pixels * .8f,
             parts + " parts with " + pixels + " of 360 pixels, " + g.Count(Mat.Wood) + " cells in the grid");
 
-        New(300, 80);
-        var light = bodies.Drop(new Vector2(60, 7), 12, 12); var heavy = bodies.Drop(new Vector2(200, 13), 24, 24);
-        var one = new Player(g, 40, 1); var two = new Player(g, 176, 1); Run(30, one);
+        New(500, 160);
+        var light = bodies.Drop(new Vector2(100, 17), 32, 32); var heavy = bodies.Drop(new Vector2(320, 33), 64, 64);
+        var one = new Player(g, 60, 1); var two = new Player(g, 270, 1); Run(30, one);
         float lx = Cx(light), hx = Cx(heavy);
         Run(120, one, 1); float moved = Cx(light) - lx;
         Run(120, two, 1); float budged = Cx(heavy) - hx;
-        Add("the player pushes a small crate, not a big one", moved > 20 && Mathf.Abs(budged) < 4,
+        Add("the player pushes a small crate, not a big one", moved > 40 && Mathf.Abs(budged) < 5,
             "in two seconds the small one moved " + moved.ToString("0") + " cells, the big one " + budged.ToString("0.0"));
 
         New(120, 100);
-        crate = bodies.Drop(new Vector2(60, 7), 12, 12); var up = new Player(g, 58, 30); Run(120, up);
-        Add("the player stands on a crate", up.Y > 11.5f && up.Y < 14 && Mathf.Abs(Cy(crate) - 7) < 1 && g.Count(Mat.Actor) == 28,
-            "his feet at " + up.Y.ToString("0.0") + " on a crate whose top is at 13");
+        crate = bodies.Drop(new Vector2(60, 17), 32, 32); var up = new Player(g, 52, 50); Run(120, up);
+        Add("the player stands on a crate", up.Y > 31.5f && up.Y < 34.5f && Mathf.Abs(Cy(crate) - 17) < 1 && g.Count(Mat.Actor) == Player.Wide * Player.Tall,
+            "his feet at " + up.Y.ToString("0.0") + " on a crate whose top is at 33");
 
         New(160, 160); Fill(g, Mat.Water, 1, 1, 158, 50); water = g.Count(Mat.Water);
         for (int i = 0; i < 4; i++) bodies.Drop(new Vector2(50 + i * 20, 90 + i * 8), 12, 12);
@@ -310,10 +309,11 @@ public class SelfTest : MonoBehaviour
         // the same way across as before, now with its wood there: the plank on the pool must not shut the player in
         app.Reset();
         var me = app.player; int n = 0;
-        while (n < 600 && me.X < 112) { app.Step(1); n++; }
-        me.Step(1, true, true);
+        while (n < 600 && me.X < 104) { app.Step(1); n++; }
+        while (n < 2400 && me.X < 240) { app.Step(1); n++; }
+        float soaked = me.Submerged;
         while (n < 2400 && me.X < 266) { if (n % 40 == 0) me.Step(1, true, true); app.Step(1, true); n++; }
-        Add("the player gets across with the wood there", me.X >= 266, "at x " + me.X.ToString("0") + " after " + (n / 60f).ToString("0") + " s, plank at " + Cx(app.bodies.list[1]).ToString("0") + "," + Cy(app.bodies.list[1]).ToString("0"));
+        Add("the player gets across with the wood there", me.X >= 266 && soaked > .3f, "at x " + me.X.ToString("0") + " after " + (n / 60f).ToString("0") + " s, plank at " + Cx(app.bodies.list[1]).ToString("0") + "," + Cy(app.bodies.list[1]).ToString("0"));
     }
 
     void Fire()
@@ -372,14 +372,17 @@ public class SelfTest : MonoBehaviour
             Fire();
             app.Reset();
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            for (int i = 0; i < 300; i++) app.grid.Step();
+            for (int i = 0; i < 300; i++) app.Step();
             double ms = clock.Elapsed.TotalMilliseconds / 300;
-            Add("speed", ms < 8, ms.ToString("0.00") + " ms a step while the sandbox settles");
+            clock.Restart();
+            for (int i = 0; i < 60; i++) app.Draw();
+            double draw = clock.Elapsed.TotalMilliseconds / 60;
+            Add("speed", ms + draw < 12, ms.ToString("0.0") + " ms a step (player, wood and grid) and " + draw.ToString("0.0") + " ms to draw, of 16.7 a frame has");
 
-            var box = app.DropBox(new Vector2(60, 200));
+            var box = app.DropBox(new Vector2(74, 200));
             for (int i = 0; i < 240; i++) app.Step();
             float y = box.physics.position.y * App.CellsPerMetre;
-            Add("box2d", Mathf.Abs(y - 132) < 1.5f, "a 12 cell crate dropped on the ledge at 126 rests with its centre at " + y.ToString("0.0"));
+            Add("box2d", Mathf.Abs(y - 142) < 2, "a 32 cell crate dropped on the ledge at 126 rests with its centre at " + y.ToString("0.0"));
             app.bodies.Clear();
             Wood();
         }

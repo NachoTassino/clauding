@@ -3,10 +3,10 @@ using Unity.U2D.Physics;
 using UnityEngine;
 using System.Collections.Generic;
 
-// The sandbox: one screen of 427 x 242 cells (Noita's picture), painted with the mouse. Unity gives the window, the input and Box2D.
+// The sandbox: one screen of 854 x 484 cells (Noita's picture, twice as wide and as tall), painted with the mouse. Unity gives the window, the input and Box2D.
 public class App : MonoBehaviour
 {
-    public const int W = 427, H = 242;
+    public const int W = 854, H = 484;
     public const float CellsPerMetre = 10;          // for Box2D, which likes objects of about a metre
 
     public Cells grid;
@@ -17,14 +17,20 @@ public class App : MonoBehaviour
     Color32[] pixels;
     float clock;
     Mat brush = Mat.Water;
-    int radius = 6;
-    const int Crate = 12;                            // cells
+    int radius = 12;
+    const int Crate = 32;                            // cells
 
     public static PhysicsWorld Physics => PhysicsWorld.defaultWorld;
 
     void Start()
     {
         Application.targetFrameRate = 60;
+        if (!SelfTest.Wanted)
+        {
+            // a window of whole pixels per cell, as large as the screen takes with room for the title and task bars
+            int fit = Mathf.Max(1, Mathf.Min(Display.main.systemWidth / W, (Display.main.systemHeight - 80) / H));
+            Screen.SetResolution(W * fit, H * fit, false);
+        }
         picture = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         pixels = new Color32[W * H];
         var cam = new GameObject("Camera").AddComponent<Camera>();
@@ -49,11 +55,17 @@ public class App : MonoBehaviour
         Fill(4, 120, 90, 125, Mat.Rock); Fill(200, 160, 300, 165, Mat.Rock); Fill(220, 166, 280, 195, Mat.Sand);
         Fill(32, 12, 33, 14, Mat.Rock); Fill(67, 12, 68, 14, Mat.Rock); Fill(34, 12, 66, 14, Mat.Water);
         for (int x = 70; x < 120; x++) Fill(x, 12, x, Mathf.Min(x - 58, 61), Mat.Sand);
+        // the rest of the room: a sand heap and wooden terrain at mid height, a deep pool on the right, oil and lava up high
+        Fill(440, 90, 580, 97, Mat.Rock); Fill(470, 98, 550, 140, Mat.Sand);
+        Fill(380, 200, 560, 209, Mat.Wood);
+        Fill(640, 12, 649, 122, Mat.Rock); Fill(423, 12, 428, 45, Mat.Rock); Fill(650, 12, 849, 110, Mat.Water);
+        Fill(120, 320, 330, 327, Mat.Rock); Fill(120, 328, 127, 350, Mat.Rock); Fill(323, 328, 330, 350, Mat.Rock); Fill(128, 328, 322, 342, Mat.Oil);
+        Fill(620, 320, 760, 327, Mat.Rock); Fill(620, 328, 627, 350, Mat.Rock); Fill(753, 328, 760, 350, Mat.Rock); Fill(628, 328, 752, 340, Mat.Lava);
         player = new Player(grid, 14, 12);
 
         bodies = new Bodies(grid);
         bodies.Drop(new Vector2(296, 12 + Crate / 2), Crate, Crate);       // one to push
-        bodies.Drop(new Vector2(190, 63), 44, 5);                          // a plank on the pool, to stand on or cut
+        bodies.Drop(new Vector2(190, 66), 72, 8);                          // a plank on the pool, to stand on or cut
         bodies.Drop(new Vector2(40, 126 + Crate / 2), Crate, Crate);
     }
 
@@ -88,7 +100,7 @@ public class App : MonoBehaviour
         jumped |= Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
         bool swim = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
         bool dive = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
-        radius = Mathf.Clamp(radius + (int)Mathf.Sign(Input.mouseScrollDelta.y) * (Input.mouseScrollDelta.y == 0 ? 0 : 2), 1, 30);
+        radius = Mathf.Clamp(radius + (int)Mathf.Sign(Input.mouseScrollDelta.y) * (Input.mouseScrollDelta.y == 0 ? 0 : 4), 1, 61);
 
         clock = Mathf.Min(clock + Time.deltaTime, 3f / 60);
         while (clock >= 1f / 60) { clock -= 1f / 60; Step(walk, swim, dive); }
@@ -122,6 +134,9 @@ public class App : MonoBehaviour
         return new Vector2((Input.mousePosition.x - x) / scale, (Input.mousePosition.y - y) / scale);
     }
 
+    // every material in every tone, worked out once
+    static Color32[] tones;
+
     static Color32 Colour(byte mat, byte shade)
     {
         var m = Core.Material.All[mat];
@@ -130,12 +145,17 @@ public class App : MonoBehaviour
             (byte)Mathf.Clamp((int)(m.color & 255) + tone, 0, 255), 255);
     }
 
-    void Draw()
+    public void Draw()
     {
+        if (tones == null)
+        {
+            tones = new Color32[Core.Material.All.Length * 256];
+            for (int i = 0; i < tones.Length; i++) tones[i] = Colour((byte)(i >> 8), (byte)i);
+        }
         for (int i = 0; i < pixels.Length; i++)
         {
-            pixels[i] = Colour(grid.mat[i], grid.shade[i]);
-            if (grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), Random.Range(.4f, 1f));      // glowing embers
+            pixels[i] = tones[grid.mat[i] << 8 | grid.shade[i]];
+            if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), Random.Range(.4f, 1f));      // glowing embers
         }
         picture.SetPixels32(pixels);
         picture.Apply(false);

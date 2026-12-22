@@ -3,17 +3,17 @@ using System.Collections.Generic;
 
 namespace Core
 {
-    // The player: a box of 4 x 7 cells with its own control, not a physics body (as in Noita). Rock and sand hold it up: sand is
+    // The player: a box of 16 x 30 cells with its own control, not a physics body (as in Noita). Rock and sand hold it up: sand is
     // never pushed aside. Liquid is moved out of its way, none of it erased. While it stands in the grid its cells are Mat.Actor,
     // which nothing flows into.
     public sealed class Player
     {
-        public const int Wide = 4, Tall = 7;
+        public const int Wide = 16, Tall = 30;
         public const float Weight = 3;                   // per cell: more than oil, less than water, so it floats low in water and sinks in oil
-        public const float Load = 250;                   // what it weighs on an object it stands on: at its own 84 it felt like paper
-        public const float Run = 90f / 60, Jump = 95f / 60;        // cells a step. The jump is Noita's; running at its 154 was too fast
-        const int Stair = 4;                             // the highest step walked up
-        const float Stroke = 50f / 60;                   // speed of a swimming stroke, up or down
+        public const float Load = 1200;                  // what it weighs on an object it stands on, against a crate of 32 x 32 at 2560
+        public const float Run = 180f / 60, Jump = 150f / 60;      // cells a step: 6 body widths a second, and a jump of about its own height
+        const int Stair = 12;                            // the highest step walked up
+        const float Stroke = 100f / 60;                   // speed of a swimming stroke, up or down
 
         public float X, Y, Vx, Vy;                       // the bottom left corner, in cells
         public bool Grounded { get; private set; }
@@ -105,14 +105,16 @@ namespace Core
                 if (!walled && Math.Abs(left - right) >= 2) push += (left - right) / (float)Tall * .8f;
             }
 
-            // walking against wood too high to step on: whoever moves the objects reads this and shoves
+            // walking against wood too high to step on, or about to in this step: whoever moves the objects reads this and shoves
             Push = 0;
-            bool blocked = walk != 0 && !Fits(cx + walk, cy);
-            for (int up = 1; up <= Stair && blocked; up++) blocked = !(Fits(cx, cy + up) && Fits(cx + walk, cy + up));
+            int ahead = 1;
+            while (walk != 0 && ahead <= 3 && Fits(cx + walk * ahead, cy)) ahead++;
+            bool blocked = walk != 0 && ahead <= 3;
+            for (int up = 1; up <= Stair && blocked; up++) blocked = !(Fits(cx, cy + up) && Fits(cx + walk * ahead, cy + up));
             if (blocked)
                 for (int dy = 0; dy < Tall && Push == 0; dy++)
                 {
-                    int x = walk > 0 ? cx + Wide : cx - 1;
+                    int x = walk > 0 ? cx + Wide + ahead - 1 : cx - ahead;
                     if (grid.Get(x, cy + dy) == Mat.Wood) { Push = walk; PushX = x; PushY = cy + dy; }
                 }
 

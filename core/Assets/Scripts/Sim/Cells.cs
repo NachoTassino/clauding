@@ -90,7 +90,7 @@ namespace Core
         public byte Tone(int x, int y) => In(x, y) ? shade[y * W + x] : (byte)0;
         public void Set(int x, int y, Mat m, byte tone) { Set(x, y, m); if (In(x, y)) shade[y * W + x] = tone; }
 
-        const float Splashing = 154f / 60;       // only a hit faster than the player runs throws drops
+        const float Splashing = 200f / 60;       // only a hit faster than the player runs throws drops
         const float Highest = 1.8f;              // ...and none rises faster than this
 
         // Something solid is about to take the cells `taken`, having just left the cells `left` (already empty). The loose matter
@@ -111,6 +111,7 @@ namespace Core
                 for (int i = 0; i < left.Count; i++)
                 {
                     var (X, Y) = left[i];
+                    if (Y > c.y + 2) continue;          // not heaped up behind: higher than that it looks for the surface instead
                     if (!Wet(X - 1, Y) && !Wet(X + 1, Y) && !Wet(X, Y - 1) && !Wet(X, Y + 1)) continue;
                     int d = Math.Abs(Y - c.y) * 100 + Math.Abs(X - c.x);
                     if (d < off) { off = d; best = i; }
@@ -133,7 +134,9 @@ namespace Core
                     int u = X + dx, v = Y + dy;
                     if (next >= homeless.Count || !In(u, v) || Math.Abs(u - middle) > 48 || v < low - 10 || v > high + 60 || !seen.Add((u, v))) continue;
                     if (inside(u, v) || KindAt(u, v) == Kind.Liquid) { queue.Enqueue((u, v)); continue; }
-                    if (Get(u, v) != Mat.Air || inside(u, v - 1) || Get(u, v - 1) == Mat.Air) continue;     // nor onto its own top
+                    // onto a surface: not on its own top, nor on the tip of a thread of water climbing its side
+                    bool Holds(int X, int Y) => !inside(X, Y) && Get(X, Y) != Mat.Air;
+                    if (Get(u, v) != Mat.Air || !Holds(u, v - 1) || !Holds(u - 1, v - 1) && !Holds(u + 1, v - 1)) continue;
                     var from = homeless[next++];
                     float sideways = 0, up = 0;
                     if (hit > Splashing && KindAt(from.x, from.y) == Kind.Liquid && Chance() < .7f)
