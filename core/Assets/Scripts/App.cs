@@ -118,14 +118,21 @@ public class App : MonoBehaviour
         return new Vector2((Input.mousePosition.x - x) / scale, (Input.mousePosition.y - y) / scale);
     }
 
+    static Color32 Colour(byte mat, byte shade)
+    {
+        var m = Core.Material.All[mat];
+        int tone = m.grain == 0 ? 0 : shade % m.grain - m.grain / 2;
+        return new Color32((byte)Mathf.Clamp((int)(m.color >> 16) + tone, 0, 255), (byte)Mathf.Clamp((int)(m.color >> 8 & 255) + tone, 0, 255),
+            (byte)Mathf.Clamp((int)(m.color & 255) + tone, 0, 255), 255);
+    }
+
     void Draw()
     {
-        for (int i = 0; i < pixels.Length; i++)
+        for (int i = 0; i < pixels.Length; i++) pixels[i] = Colour(grid.mat[i], grid.shade[i]);
+        foreach (var d in grid.flying)
         {
-            var m = Core.Material.All[grid.mat[i]];
-            int tone = m.grain == 0 ? 0 : grid.shade[i] % m.grain - m.grain / 2;
-            pixels[i] = new Color32((byte)Mathf.Clamp((int)(m.color >> 16) + tone, 0, 255), (byte)Mathf.Clamp((int)(m.color >> 8 & 255) + tone, 0, 255),
-                (byte)Mathf.Clamp((int)(m.color & 255) + tone, 0, 255), 255);
+            int x = Mathf.FloorToInt(d.x), y = Mathf.FloorToInt(d.y);
+            if (grid.In(x, y)) pixels[y * W + x] = Colour(d.mat, d.shade);
         }
         picture.SetPixels32(pixels);
         picture.Apply(false);

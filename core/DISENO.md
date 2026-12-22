@@ -12,16 +12,18 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 
 ## Materiales: ocho, más el vapor como producto
 
-| Material | Clase | Densidad | Caída (Noita) | Particular |
-|---|---|---|---|---|
-| Roca | fija | 10 | — | no se mueve |
-| Arena | polvo | 6 | 0,9 | forma montículos |
-| Agua | líquido | 4 | 1,5 | corre lejos de costado |
-| Aceite | líquido | 1 | 0,5 | flota, arde |
-| Lava | líquido | 6 | 0,2 | viscosa (avanza muy poco) |
-| Madera | cuerpo rígido | 6 | Box2D | se parte, arde |
-| Fuego | fuego | — | sube | se contagia a lo que arde |
-| Humo | gas | 1 | sube | dura unos segundos |
+| Material | Clase | Peso por celda | Particular |
+|---|---|---|---|
+| Roca | fija | 10 | no se mueve |
+| Arena | polvo | 6 | forma montículos |
+| Agua | líquido | 4 | corre lejos de costado |
+| Aceite | líquido | 1 | flota, arde |
+| Lava | líquido | 6 | viscosa (avanza muy poco) |
+| Madera | cuerpo rígido | 6 | se parte, arde |
+| Fuego | fuego | — | se contagia a lo que arde |
+| Humo | gas | 1 | dura unos segundos |
+
+**La gravedad es la misma para todo** (350 celdas/s²). El peso decide qué se hunde en qué, cuánto salpica al caer y con qué velocidad se hunde en un líquido.
 
 Agregar un material es agregar una fila.
 
@@ -35,7 +37,7 @@ Agregar un material es agregar una fila.
 
 ## Lo que evita que las partículas vuelen
 
-Una partícula es una celda que sale de la grilla, vuela y vuelve. Solo hay dos formas de crearla: **un golpe fuerte** o **una explosión**.
+Una partícula es una celda que sale de la grilla, vuela y vuelve. Solo hay dos formas de crearla: **un golpe fuerte** (incluida la materia que cae y golpea) o **una explosión**. Salen con velocidad y cantidad topadas.
 
 Cuando un cuerpo o el jugador ocupa celdas con líquido o polvo:
 1. La materia pasa a las celdas que el cuerpo acaba de dejar libres, sin velocidad.

@@ -57,6 +57,23 @@ public class SelfTest : MonoBehaviour
         var dam = Box(120, 100); Fill(dam, Mat.Rock, 60, 1, 63, 70); Fill(dam, Mat.Water, 1, 1, 59, 60); Run(dam, 600);
         int past = 0; for (int y = 1; y < 100; y++) for (int x = 64; x < 119; x++) if (dam.Get(x, y) == Mat.Water) past++;
         Add("rock holds", past == 0, past + " cells of water got through");
+
+        // the same gravity for everything: 200 cells in about 1.07 s
+        var falls = new List<int>();
+        foreach (var m in new[] { Mat.Sand, Mat.Water, Mat.Oil })
+        {
+            var shaft = Box(21, 260); shaft.Set(10, 201, m);
+            int steps = 0; while (steps < 600 && shaft.Get(9, 1) != m && shaft.Get(10, 1) != m && shaft.Get(11, 1) != m) { shaft.Step(); steps++; }
+            falls.Add(steps);
+        }
+        Add("all fall alike", falls.TrueForAll(n => n > 55 && n < 75), "200 cells: sand " + falls[0] + ", water " + falls[1] + ", oil " + falls[2] + " steps");
+
+        // a stream hitting a pool splashes, a little and not for long
+        var pool = Box(120, 200); Fill(pool, Mat.Water, 1, 1, 118, 30); Run(pool, 120);
+        int quiet = pool.flying.Count, most = 0, total = pool.Count(Mat.Water);
+        for (int k = 0; k < 400; k++) { if (k < 60) for (int x = 58; x <= 62; x++) pool.Set(x, 160, Mat.Water); pool.Step(); most = Mathf.Max(most, pool.flying.Count); }
+        Add("a landing splashes", quiet == 0 && most >= 3 && most < 150 && pool.flying.Count == 0 && pool.Count(Mat.Water) == total + 300,
+            most + " drops at most, " + pool.flying.Count + " left in the air, water " + pool.Count(Mat.Water) + "/" + (total + 300));
     }
 
     IEnumerator Start()
