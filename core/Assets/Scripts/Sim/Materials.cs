@@ -2,7 +2,7 @@
 // The files in Sim/ use nothing from Unity, so the simulation can be tested and moved on its own.
 namespace Core
 {
-    public enum Mat : byte { Air, Rock, Sand, Water, Oil, Actor }
+    public enum Mat : byte { Air, Rock, Sand, Water, Oil, Actor, Wood }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid }
 
@@ -33,6 +33,7 @@ namespace Core
             new Material("water", Kind.Liquid,  4,     8,    .06f, .15f,     0x2f6fd6, 8),
             new Material("oil",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x4a3420, 8),
             new Material("player",Kind.Static,  3,     0,    0,    0,        0xf2efe6, 0),     // the cells the player stands on: see Player
+            new Material("wood",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30),    // a rigid body's cells; lighter than water, so it floats
         };
     }
 }

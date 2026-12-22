@@ -12,21 +12,20 @@ namespace Core
         public const float Weight = 3;                   // per cell: more than oil, less than water, so it floats low in water and sinks in oil
         public const float Run = 154f / 60, Jump = 95f / 60;       // cells a step (Noita)
         const int Stair = 4;                             // the highest step walked up
-        const float Stroke = 50f / 60;                   // rising speed while swimming
-        const float Highest = 1.8f;                      // no drop it throws rises faster than this
+        const float Stroke = 50f / 60;                   // speed of a swimming stroke, up or down
 
         public float X, Y, Vx, Vy;                       // the bottom left corner, in cells
         public bool Grounded { get; private set; }
         public float Submerged { get; private set; }     // the share of its height in liquid
+        public int Cx => atX;                            // the cell of its bottom left corner as written in the grid
+        public int Cy => atY;
 
         readonly Cells grid;
         int atX, atY;                                    // where its cells are written
         bool written;
-        uint seed = 12345;
+        public int PushX, PushY, Push;                   // a cell of wood it is walking into, and which way; Push 0 when it is not
 
         public Player(Cells grid, int x, int y) { this.grid = grid; MoveTo(x, y); }
-
-        float Chance() { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return (seed & 0xffff) / 65536f; }
 
         public void MoveTo(int x, int y)
         {
@@ -55,8 +54,8 @@ namespace Core
             return true;
         }
 
-        // one step of 1/60 s. walk: -1, 0 or 1. jump: pressed just now. swim: the same key held
-        public void Step(int walk, bool jump, bool swim)
+        // one step of 1/60 s. walk: -1, 0 or 1. jump: pressed just now. swim: the same key held. dive: the down key held
+        public void Step(int walk, bool jump, bool swim, bool dive = false)
         {
             int cx = atX, cy = atY;
             // the liquid at both sides says how deep the player is, how heavy the liquid is and where it is going
@@ -90,7 +89,8 @@ namespace Core
             {
                 Vy += Cells.Pull * weight / Weight * s;          // lifted by the weight of the liquid it has pushed aside
                 Vy *= 1 - .12f * s;
-                if (swim) Vy = Math.Max(Vy, Stroke);
+                if (dive) Vy = Math.Min(Vy, -Stroke);            // swimming down, for as long as the key is held
+                else if (swim) Vy = Math.Max(Vy, Stroke);
                 else if (Math.Abs(Vy) < .15f && Math.Abs(rows - Tall * Weight / weight) <= 1) Vy = 0;     // afloat: at rest, not bobbing for ever
             }
             if (jump && (Grounded || s > 0 && s < 1)) Vy = Jump;
@@ -103,6 +103,15 @@ namespace Core
                 push = flow * s;
                 if (!walled && Math.Abs(left - right) >= 2) push += (left - right) / (float)Tall * .8f;
             }
+
+            // walking against wood: whoever moves the bodies reads this and shoves
+            Push = 0;
+            if (walk != 0 && !Fits(cx + walk, cy))
+                for (int dy = 0; dy < Tall && Push == 0; dy++)
+                {
+                    int x = walk > 0 ? cx + Wide : cx - 1;
+                    if (grid.Get(x, cy + dy) == Mat.Wood) { Push = walk; PushX = x; PushY = cy + dy; }
+                }
 
             bool stood = Grounded && Vy <= 0;
             float nx = X + Vx + push;
@@ -133,12 +142,12 @@ namespace Core
             if (cx != atX || cy != atY) Write(cx, cy, hit);
         }
 
-        // lifts the box out of the grid and writes it at (x, y). The loose matter it now covers changes places with the cells it
-        // leaves, or else comes out on the nearest open surface. Only a hit faster than running throws any of it
+        // lifts the box out of the grid and writes it at (x, y)
         void Write(int x, int y, float hit)
         {
             bool Inside(int X, int Y) => X >= x && X < x + Wide && Y >= y && Y < y + Tall;
             var left = new List<(int x, int y)>();
+            var taken = new List<(int x, int y)>(Wide * Tall);
             if (written)
                 for (int dy = 0; dy < Tall; dy++)
                     for (int dx = 0; dx < Wide; dx++)
@@ -146,71 +155,10 @@ namespace Core
                         grid.Set(atX + dx, atY + dy, Mat.Air);
                         if (!Inside(atX + dx, atY + dy)) left.Add((atX + dx, atY + dy));
                     }
-
-            bool Wet(int X, int Y) => !Inside(X, Y) && grid.KindAt(X, Y) == Kind.Liquid;
-            var caught = new List<(int x, int y)>();
             for (int dy = 0; dy < Tall; dy++)
-                for (int dx = 0; dx < Wide; dx++)
-                {
-                    var kind = grid.KindAt(x + dx, y + dy);
-                    if (kind == Kind.Liquid || kind == Kind.Powder) caught.Add((x + dx, y + dy));
-                }
-
-            var homeless = new List<(int x, int y)>();
-            foreach (var c in caught)
-            {
-                // a cell just left, if liquid touches it: the same row first
-                int best = -1, off = int.MaxValue;
-                for (int i = 0; i < left.Count; i++)
-                {
-                    var (X, Y) = left[i];
-                    if (!Wet(X - 1, Y) && !Wet(X + 1, Y) && !Wet(X, Y - 1) && !Wet(X, Y + 1)) continue;
-                    int d = Math.Abs(Y - c.y) * 100 + Math.Abs(X - c.x);
-                    if (d < off) { off = d; best = i; }
-                }
-                if (best < 0) { homeless.Add(c); continue; }
-                grid.Carry(c.x, c.y, left[best].x, left[best].y, 0, 0);
-                left.RemoveAt(best);
-            }
-
-            if (homeless.Count > 0)
-            {
-                // out through the liquid to where there is open air with something under it
-                var seen = new HashSet<(int, int)>(homeless);
-                var queue = new Queue<(int x, int y)>(homeless);
-                int next = 0;
-                while (queue.Count > 0 && next < homeless.Count)
-                {
-                    var (X, Y) = queue.Dequeue();
-                    foreach (var (dx, dy) in new[] { (0, 1), (1, 0), (-1, 0), (0, -1) })
-                    {
-                        int u = X + dx, v = Y + dy;
-                        if (next >= homeless.Count || Math.Abs(u - x) > 40 || v < y - 10 || v > y + 60 || !seen.Add((u, v))) continue;
-                        if (Inside(u, v) || grid.KindAt(u, v) == Kind.Liquid) { queue.Enqueue((u, v)); continue; }
-                        if (grid.Get(u, v) != Mat.Air || grid.Get(u, v - 1) == Mat.Air && !Inside(u, v - 1)) continue;
-                        var from = homeless[next++];
-                        float vx = 0, vy = 0;
-                        if (hit > Run && grid.KindAt(from.x, from.y) == Kind.Liquid && Chance() < .7f)
-                        {
-                            float thick = 1 - 1.5f * Material.All[(int)grid.Get(from.x, from.y)].viscosity;
-                            vy = Math.Min(Highest, hit * (.2f + .3f * Chance()) * thick);
-                            vx = (u < x + Wide / 2 ? -1 : 1) * hit * .2f * Chance() * thick;
-                        }
-                        grid.Carry(from.x, from.y, u, v, vx, vy);
-                        left.Remove((u, v));
-                    }
-                }
-                // nowhere open: into any of the cells just left, of which there are always enough
-                for (; next < homeless.Count && left.Count > 0; next++)
-                {
-                    grid.Carry(homeless[next].x, homeless[next].y, left[0].x, left[0].y, 0, 0);
-                    left.RemoveAt(0);
-                }
-                if (next < homeless.Count) return;        // no room at all: better not to be written than to erase matter
-            }
-
-            for (int dy = 0; dy < Tall; dy++)
-                for (int dx = 0; dx < Wide; dx++) grid.Set(x + dx, y + dy, Mat.Actor);
+                for (int dx = 0; dx < Wide; dx++) taken.Add((x + dx, y + dy));
+            if (!grid.MakeRoom(taken, Inside, left, x + Wide / 2, hit)) return;      // no room at all: better not to be written
+            foreach (var (X, Y) in taken) grid.Set(X, Y, Mat.Actor);
             atX = x; atY = y; written = true;
         }
     }

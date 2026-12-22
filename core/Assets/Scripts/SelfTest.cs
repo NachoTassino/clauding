@@ -193,11 +193,18 @@ public class SelfTest : MonoBehaviour
         Walk(deep, sinker, 600); float bottom = sinker.Y; Walk(deep, sinker, 40, 0, true);
         Add("player sinks in oil and can swim up", bottom == 1 && sinker.Y > 15 && deep.Count(Mat.Oil) == oil, "rests at " + bottom + ", after 40 steps of swimming " + sinker.Y.ToString("0"));
 
+        var lake = Box(100, 200); Fill(lake, Mat.Water, 1, 1, 98, 60); var diver = new Player(lake, 48, 60); Walk(lake, diver, 300);
+        float afloat = diver.Y; for (int i = 0; i < 40; i++) { diver.Step(0, false, false, true); lake.Step(); }
+        float under = diver.Y; Walk(lake, diver, 300);
+        Add("the down key dives, letting go floats back up", under < afloat - 20 && Mathf.Abs(diver.Y - afloat) < 3,
+            "afloat at " + afloat.ToString("0") + ", after 40 steps down " + under.ToString("0") + ", let go " + diver.Y.ToString("0"));
+
         var dam = Box(300, 100); var swept = new Player(dam, 70, 1); Fill(dam, Mat.Water, 1, 1, 60, 50); Walk(dam, swept, 120);
         Add("a current carries the player", swept.X > 80, "a broken dam moved him from 70 to " + swept.X.ToString("0"));
 
         // the sandbox itself: from the start through the puddle, up the sand, into the pool and out on the far side
         app.Reset();
+        app.bodies.Clear();
         var room = app.grid; var me = app.player; Walk(room, me, 30);
         int sand = room.Count(Mat.Sand), water = room.Count(Mat.Water), steps = 0;
         while (steps < 600 && me.X < 112) { me.Step(1, false, false); room.Step(); steps++; }
@@ -207,6 +214,86 @@ public class SelfTest : MonoBehaviour
         for (int i = 0; i < 1200 && me.X < 266; i++) { me.Step(1, i % 40 == 0, true); room.Step(); }
         Add("across the sandbox: sand, pool and out", swimming > .5f && me.X >= 266 && room.Count(Mat.Sand) == sand && room.Count(Mat.Water) == water && room.Count(Mat.Actor) == 28,
             "submerged " + swimming.ToString("0.00") + " in the pool, ends at x " + me.X.ToString("0") + ", sand " + room.Count(Mat.Sand) + "/" + sand + ", water " + room.Count(Mat.Water) + "/" + water);
+    }
+
+    void Wood()
+    {
+        // a box of rock to try the bodies in, with whatever each case pours into it
+        Cells g = null; Bodies bodies = null;
+        void New(int w, int h) { bodies?.Clear(); g = Box(w, h); bodies = new Bodies(g); }
+        void Run(int steps, Player p = null, int walk = 0) { for (int i = 0; i < steps; i++) { p?.Step(walk, false, false); bodies.Step(p); g.Step(); } }
+        float Cx(Bodies.Body b) => b.physics.position.x * App.CellsPerMetre;
+        float Cy(Bodies.Body b) => b.physics.position.y * App.CellsPerMetre;
+        float Speed(Bodies.Body b) => b.physics.linearVelocity.magnitude;
+
+        New(100, 100);
+        var crate = bodies.Drop(new Vector2(50, 40), 12, 12); Run(180);
+        Add("a crate rests on rock", Mathf.Abs(Cy(crate) - 7) < 1 && Speed(crate) < .1f && g.Count(Mat.Wood) == 144,
+            "centre at " + Cy(crate).ToString("0.0") + ", " + g.Count(Mat.Wood) + "/144 cells in the grid");
+
+        New(120, 120); Fill(g, Mat.Sand, 1, 1, 118, 20); int sand = g.Count(Mat.Sand);
+        crate = bodies.Drop(new Vector2(60, 60), 12, 12); Run(240);
+        Add("a crate rests on sand without digging in", Mathf.Abs(Cy(crate) - 27) < 1.5f && Speed(crate) < .1f && g.Count(Mat.Sand) == sand,
+            "centre at " + Cy(crate).ToString("0.0") + " on sand 20 deep, sand " + g.Count(Mat.Sand) + "/" + sand);
+
+        New(120, 160); Fill(g, Mat.Water, 1, 1, 118, 50); int water = g.Count(Mat.Water);
+        crate = bodies.Drop(new Vector2(60, 90), 12, 12); Run(900);
+        float depth = 51 - (Cy(crate) - 6);
+        Add("wood floats", depth > 4 && depth < 11 && Speed(crate) < .5f && g.Count(Mat.Water) == water,
+            "a 12 cell crate sits " + depth.ToString("0.0") + " deep, water " + g.Count(Mat.Water) + "/" + water);
+
+        New(120, 160); Fill(g, Mat.Oil, 1, 1, 118, 50);
+        crate = bodies.Drop(new Vector2(60, 80), 12, 12); Run(600);
+        Add("wood sinks in oil", Cy(crate) < 10, "centre at " + Cy(crate).ToString("0.0"));
+
+        New(120, 100);
+        var drawn = new List<(int x, int y)>();
+        for (int y = 40; y < 56; y++) for (int x = 40; x < 66; x++) if (x < 46 || y < 46) { g.Set(x, y, Mat.Wood); drawn.Add((x, y)); }
+        bodies.Adopt(drawn); Run(240);
+        Add("wood painted with the brush comes loose and falls", bodies.list.Count == 1 && Cy(bodies.list[0]) < 20 && Speed(bodies.list[0]) < .1f,
+            bodies.list.Count + " body of " + drawn.Count + " cells, centre at " + (bodies.list.Count > 0 ? Cy(bodies.list[0]).ToString("0") : "-"));
+
+        New(120, 80);
+        var plank = bodies.Drop(new Vector2(60, 4), 60, 6); Run(60);
+        bodies.Cut(new Vector2(Cx(plank), Cy(plank)), 5); Run(120);
+        int parts = bodies.list.Count, pixels = 0; foreach (var b in bodies.list) pixels += b.shape.Count;
+        Add("a cut plank comes apart", parts == 2 && pixels > 270 && pixels < 330 && g.Count(Mat.Wood) > pixels * .8f,
+            parts + " parts with " + pixels + " of 360 pixels, " + g.Count(Mat.Wood) + " cells in the grid");
+
+        New(300, 80);
+        var light = bodies.Drop(new Vector2(60, 7), 12, 12); var heavy = bodies.Drop(new Vector2(200, 13), 24, 24);
+        var one = new Player(g, 40, 1); var two = new Player(g, 176, 1); Run(30, one);
+        float lx = Cx(light), hx = Cx(heavy);
+        Run(120, one, 1); float moved = Cx(light) - lx;
+        Run(120, two, 1); float budged = Cx(heavy) - hx;
+        Add("the player pushes a small crate, not a big one", moved > 20 && Mathf.Abs(budged) < 4,
+            "in two seconds the small one moved " + moved.ToString("0") + " cells, the big one " + budged.ToString("0.0"));
+
+        New(120, 100);
+        crate = bodies.Drop(new Vector2(60, 7), 12, 12); var up = new Player(g, 58, 30); Run(120, up);
+        Add("the player stands on a crate", up.Y > 11.5f && up.Y < 14 && Mathf.Abs(Cy(crate) - 7) < 1 && g.Count(Mat.Actor) == 28,
+            "his feet at " + up.Y.ToString("0.0") + " on a crate whose top is at 13");
+
+        New(160, 160); Fill(g, Mat.Water, 1, 1, 158, 50); water = g.Count(Mat.Water);
+        for (int i = 0; i < 4; i++) bodies.Drop(new Vector2(50 + i * 20, 90 + i * 8), 12, 12);
+        int woodLow = 576; for (int i = 0; i < 600; i++) { Run(1); if (i > 300) woodLow = Mathf.Min(woodLow, g.Count(Mat.Wood)); }
+        Add("crates falling into water lose nothing", g.Count(Mat.Water) == water && woodLow > 500,
+            "water " + g.Count(Mat.Water) + "/" + water + ", at least " + woodLow + " of 576 wood cells once settled");
+        bodies.Clear();
+
+        app.Reset();
+        for (int i = 0; i < 900; i++) app.Step();
+        var told = new List<string>(); bool calm = true;
+        foreach (var b in app.bodies.list) { told.Add(Cx(b).ToString("0") + "," + Cy(b).ToString("0") + " at " + Speed(b).ToString("0.0") + " m/s"); calm &= Speed(b) < 1; }
+        Add("the sandbox with its wood settles", calm && app.bodies.list.Count == 3, "bodies at " + string.Join("  ", told));
+
+        // the same way across as before, now with its wood there: the plank on the pool must not shut the player in
+        app.Reset();
+        var me = app.player; int n = 0;
+        while (n < 600 && me.X < 112) { app.Step(1); n++; }
+        me.Step(1, true, true);
+        while (n < 2400 && me.X < 266) { if (n % 40 == 0) me.Step(1, true, true); app.Step(1, true); n++; }
+        Add("the player gets across with the wood there", me.X >= 266, "at x " + me.X.ToString("0") + " after " + (n / 60f).ToString("0") + " s, plank at " + Cx(app.bodies.list[1]).ToString("0") + "," + Cy(app.bodies.list[1]).ToString("0"));
     }
 
     IEnumerator Start()
@@ -224,9 +311,11 @@ public class SelfTest : MonoBehaviour
             Add("speed", ms < 8, ms.ToString("0.00") + " ms a step while the sandbox settles");
 
             var box = app.DropBox(new Vector2(60, 200));
-            for (int i = 0; i < 240; i++) App.Physics.Simulate(1f / 60);
-            float y = box.position.y * App.CellsPerMetre;
-            Add("box2d", Mathf.Abs(y - 132) < 1.5f, "a 12 cell box dropped on the ledge at 126 rests with its centre at " + y.ToString("0.0"));
+            for (int i = 0; i < 240; i++) app.Step();
+            float y = box.physics.position.y * App.CellsPerMetre;
+            Add("box2d", Mathf.Abs(y - 132) < 1.5f, "a 12 cell crate dropped on the ledge at 126 rests with its centre at " + y.ToString("0.0"));
+            app.bodies.Clear();
+            Wood();
         }
         catch (Exception e) { Add("no exceptions", false, e.ToString()); }
 

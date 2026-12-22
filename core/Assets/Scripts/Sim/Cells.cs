@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Core
 {
@@ -77,6 +78,81 @@ namespace Core
             if (!In(x, y) || !In(X, Y)) return;
             int b = Swap(x, y, X, Y);
             vx[b] = sideways; vy[b] = up; side[b] = 0; roamed[b] = 0; alone[b] = false;
+        }
+
+        public byte Tone(int x, int y) => In(x, y) ? shade[y * W + x] : (byte)0;
+        public void Set(int x, int y, Mat m, byte tone) { Set(x, y, m); if (In(x, y)) shade[y * W + x] = tone; }
+
+        // sand that stands, grain on grain, on rock: what a rigid body can rest on. Sand lying on a body is not
+        public bool Bedded(int x, int y)
+        {
+            while (y >= 0 && Get(x, y) == Mat.Sand) y--;
+            return y < 0 || Get(x, y) == Mat.Rock;
+        }
+
+        const float Splashing = 154f / 60;       // only a hit faster than the player runs throws drops
+        const float Highest = 1.8f;              // ...and none rises faster than this
+
+        // Something solid is about to take the cells `taken`, having just left the cells `left` (already empty). The loose matter
+        // there changes places with the cells left, or else comes out on the nearest open surface: none of it is erased.
+        // False when there is no room for all of it
+        public bool MakeRoom(List<(int x, int y)> taken, Func<int, int, bool> inside, List<(int x, int y)> left, int middle, float hit)
+        {
+            bool Wet(int X, int Y) => !inside(X, Y) && KindAt(X, Y) == Kind.Liquid;
+            var homeless = new List<(int x, int y)>();
+            int low = int.MaxValue, high = int.MinValue;
+            foreach (var c in taken)
+            {
+                low = Math.Min(low, c.y); high = Math.Max(high, c.y);
+                var kind = KindAt(c.x, c.y);
+                if (kind != Kind.Liquid && kind != Kind.Powder) continue;
+                // a cell just left, if liquid touches it: the same row first
+                int best = -1, off = int.MaxValue;
+                for (int i = 0; i < left.Count; i++)
+                {
+                    var (X, Y) = left[i];
+                    if (!Wet(X - 1, Y) && !Wet(X + 1, Y) && !Wet(X, Y - 1) && !Wet(X, Y + 1)) continue;
+                    int d = Math.Abs(Y - c.y) * 100 + Math.Abs(X - c.x);
+                    if (d < off) { off = d; best = i; }
+                }
+                if (best < 0) { homeless.Add(c); continue; }
+                Carry(c.x, c.y, left[best].x, left[best].y, 0, 0);
+                left.RemoveAt(best);
+            }
+            if (homeless.Count == 0) return true;
+
+            // out through the liquid to where there is open air with something under it
+            var seen = new HashSet<(int, int)>(homeless);
+            var queue = new Queue<(int x, int y)>(homeless);
+            int next = 0;
+            while (queue.Count > 0 && next < homeless.Count)
+            {
+                var (X, Y) = queue.Dequeue();
+                foreach (var (dx, dy) in new[] { (0, 1), (1, 0), (-1, 0), (0, -1) })
+                {
+                    int u = X + dx, v = Y + dy;
+                    if (next >= homeless.Count || !In(u, v) || Math.Abs(u - middle) > 48 || v < low - 10 || v > high + 60 || !seen.Add((u, v))) continue;
+                    if (inside(u, v) || KindAt(u, v) == Kind.Liquid) { queue.Enqueue((u, v)); continue; }
+                    if (Get(u, v) != Mat.Air || Get(u, v - 1) == Mat.Air && !inside(u, v - 1)) continue;
+                    var from = homeless[next++];
+                    float sideways = 0, up = 0;
+                    if (hit > Splashing && KindAt(from.x, from.y) == Kind.Liquid && Chance() < .7f)
+                    {
+                        float thick = 1 - 1.5f * Material.All[(int)Get(from.x, from.y)].viscosity;
+                        up = Math.Min(Highest, hit * (.2f + .3f * Chance()) * thick);
+                        sideways = (u < middle ? -1 : 1) * hit * .2f * Chance() * thick;
+                    }
+                    Carry(from.x, from.y, u, v, sideways, up);
+                    left.Remove((u, v));
+                }
+            }
+            // nowhere open: into whatever cells were just left
+            for (; next < homeless.Count && left.Count > 0; next++)
+            {
+                Carry(homeless[next].x, homeless[next].y, left[0].x, left[0].y, 0, 0);
+                left.RemoveAt(0);
+            }
+            return next == homeless.Count;
         }
 
         // the cell and what touches it must be looked at again next step

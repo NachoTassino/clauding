@@ -19,7 +19,7 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 | Agua | líquido | 4 | corre lejos de costado |
 | Aceite | líquido | 1 | flota, arde |
 | Lava | líquido | 6 | viscosa (avanza muy poco) |
-| Madera | cuerpo rígido | 6 | se parte, arde |
+| Madera | cuerpo rígido | 2,5 | flota en agua, se hunde en aceite, se parte, arde |
 | Fuego | fuego | — | se contagia a lo que arde |
 | Humo | gas | 1 | dura unos segundos |
 
@@ -54,6 +54,9 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 - Al romperse, cada parte conectada pasa a ser un cuerpo, con la velocidad y el giro que le corresponden. Los pedacitos quedan como partículas.
 - El terreno fijo cercano se convierte en bordes de colisión, y solo se rehace si cambió.
 - Flotan según su densidad contra la del líquido que los rodea.
+- Se parten cortándolos con la goma. Las partes de menos de 6 píxeles se vuelven polvo y desaparecen.
+- El pincel de madera (tecla 5) dibuja la forma; al soltar el botón queda suelta.
+- El jugador empuja una caja chica y no una grande, y se para encima.
 
 ## Jugador
 
@@ -63,7 +66,8 @@ Control propio, **no** un cuerpo rígido (así es en Noita). Misma gravedad que 
 - **No camina sobre el agua:** flota hundido (5 de 7 filas). En aceite se hunde.
 - Caminar no salpica; solo un golpe más rápido que correr.
 - La corriente lo arrastra. Empujar cajas llega con la etapa 3.
-- Teclas: A y D para moverse, espacio para saltar y nadar hacia arriba, G lo lleva al mouse (para probar).
+- Con la tecla abajo se hunde a voluntad mientras la mantenga.
+- Teclas: A y D para moverse, espacio para saltar y nadar hacia arriba, S para nadar hacia abajo, G lo lleva al mouse (para probar).
 
 ## Reacciones
 
