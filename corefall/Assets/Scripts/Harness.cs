@@ -116,6 +116,22 @@ public class Harness : MonoBehaviour
             string split = string.Format(" [order {0:0.0}, cells {1:0.0}, supports {2:0.0}]", ms(0), ms(1), ms(2));
             return string.Format("{0:0.0} ms mean, {1:0.0} p95, {2:0.0} worst, {3} awake at the start and {4} at the end", t.Average(), t[(int)(t.Count * .95)], t[t.Count - 1], woke, w.Pending) + split;
         }
+        // whole frames with no frame cap: standing, then walking and firing
+        IEnumerator Frames(World w, string label, int frames, bool busy)
+        {
+            var t = new List<double>(); var sw = System.Diagnostics.Stopwatch.StartNew(); Array.Clear(w.Spent, 0, 3); Array.Clear(w.Drawn, 0, 3);
+            for (int i = 0; i < frames; i++)
+            {
+                game.player.hp = game.player.maxHp;
+                if (busy) { game.input.move = new Vector2(i / 90 % 2 == 0 ? 1 : -1, 0); game.input.fire = true; }
+                sw.Restart(); yield return null; t.Add(sw.Elapsed.TotalMilliseconds);
+            }
+            game.input.move = Vector2.zero; game.input.fire = false;
+            t.Sort();
+            double per(long ticks) => ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frames;
+            lines.Add(string.Format("  {0}: {1:0.0} ms mean, {2:0.0} p95, {3:0.0} worst | per frame: sim {4:0.0}, survey {5:0.0}, glow+upload {6:0.0}, draw setup {7:0.0}",
+                label, t.Average(), t[(int)(t.Count * .95)], t[t.Count - 1], per(w.Spent[0] + w.Spent[1] + w.Spent[2]), per(w.Drawn[0]), per(w.Drawn[1]), per(w.Drawn[2])));
+        }
         foreach (var s in only.Split(','))
         {
             int kind = int.Parse(s);
@@ -124,10 +140,14 @@ public class Harness : MonoBehaviour
             double load = sw.Elapsed.TotalMilliseconds;
             var w = game.world;
             lines.Add(Game.KindNames[kind] + ": " + w.W + " x " + w.H + " cells, generated in " + Mathf.RoundToInt((float)load) + " ms, " + GC.GetTotalMemory(false) / 1048576 + " MB managed");
-            yield return null;
+            Application.targetFrameRate = -1;
+            lines.Add("  screen " + Screen.width + " x " + Screen.height + ", " + SystemInfo.graphicsDeviceName);
+            yield return Frames(w, "frames just after loading", 300, false);
             lines.Add("  just built:  " + Run(w, 120));
             for (int i = 0; i < 40 && w.Pending > 300; i++) { for (int k = 0; k < 20; k++) w.Step(); yield return null; }      // let it settle
             lines.Add("  idle:        " + Run(w, 120));
+            yield return Frames(w, "frames settled, standing", 600, false);
+            yield return Frames(w, "frames walking and firing", 600, true);
             var census = w.Census(); var top = new List<KeyValuePair<Mat, int>>(census); top.Sort((a, b) => b.Value - a.Value);
             lines.Add("  awake when idle, by material: " + string.Join(", ", top.GetRange(0, Math.Min(8, top.Count)).Select(e => e.Key + " " + e.Value)));
             var p = game.player.pos; game.Explode(p + new Vector3(2.5f, .3f, 0), 3f, 0, 2, .2f, null);

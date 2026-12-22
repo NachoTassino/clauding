@@ -229,11 +229,14 @@ public partial class World
     }
 
     // ---------- each frame ----------
+    public readonly long[] Drawn = new long[3];       // timer ticks: surveying the cells, spreading glow and uploading, the rest (--perf)
     public void Paint(Vector2 centre, float halfW, float halfH, Style st, List<(Vector2 at, Color color, float range)> lamps, List<Vector4> actors, float time, float z)
     {
         int ox = C(centre.x - halfW) - 2, oy = C(centre.y - halfH) - 2;
         int w = Mathf.CeilToInt(halfW * 2 / S) + 5, h = Mathf.CeilToInt(halfH * 2 / S) + 5;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         Survey(ox - Pad, oy - Pad, w + Pad * 2, h + Pad * 2);
+        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
         Data(ref cellTex, dw, dh, FilterMode.Point).SetPixels32(cellPx); cellTex.Apply(false);
         Data(ref shapeTex, dw, dh, FilterMode.Bilinear).SetPixels32(shapePx); shapeTex.Apply(false);
         Data(ref flowTex, dw, dh, FilterMode.Bilinear).SetPixels32(flowPx); flowTex.Apply(false);
@@ -249,6 +252,7 @@ public partial class World
         Spread(gw, gh);
         Data(ref spreadTex, gw, gh, FilterMode.Bilinear, TextureFormat.RGBAHalf).SetPixels(spread); spreadTex.Apply(false);
 
+        long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
         // the sixteen lamps that matter most to this screen
         var near = new List<(float far, Vector2 at, Color color, float range)>();
         foreach (var (at, color, range) in lamps)
@@ -291,6 +295,7 @@ public partial class World
         view.transform.position = new Vector3((ox + w * .5f) * S, (oy + h * .5f) * S, z);
         view.transform.localScale = new Vector3(w * S, h * S, 1);
         Pour(z - 4);
+        Drawn[0] += t1 - t0; Drawn[1] += t2 - t1; Drawn[2] += System.Diagnostics.Stopwatch.GetTimestamp() - t2;
     }
 
     // drops off falling liquid, and splashes where it lands
