@@ -792,6 +792,14 @@ public class Harness : MonoBehaviour
             Add("swim", under > .4f && under < 1.3f && !stood && dived > under + .4f, "floats with " + under.ToString("0.00") + " m of 1.7 under water (standing " + stood + "), dives to " + dived.ToString("0.00") + " m");
         }
 
+        // a piece that settles over the player puts them out of it instead of holding them
+        {
+            var bw = game.world; var at = p.pos; int px = World.C(at.x), py = World.C(at.y);
+            for (int sx = px - 4; sx <= px + 4; sx++) for (int sy = py + 12; sy <= py + 30; sy++) bw.Set(sx, sy, 0, Mat.Rock);
+            yield return Seconds(1);
+            Add("unstuck", !p.Collides(bw, p.pos), "rock set over the player's upper body: they end up clear of it, " + Vector3.Distance(at, p.pos).ToString("0.00") + " m away");
+        }
+
         // the debug panel's jump: straight to layer 4 as a foundry, then to the deck after layer 2, alive each time
         p.dead = true; game.state = State.Dead;
         game.DebugJump(3, (int)MapKind.Foundry, false);
