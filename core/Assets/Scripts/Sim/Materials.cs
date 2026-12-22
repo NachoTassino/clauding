@@ -2,7 +2,7 @@
 // The files in Sim/ use nothing from Unity, so the simulation can be tested and moved on its own.
 namespace Core
 {
-    public enum Mat : byte { Air, Rock, Sand, Water, Oil, Actor, Wood, Lava, Fire, Smoke, Steam }
+    public enum Mat : byte { Air, Rock, Sand, Water, Oil, Actor, Wood, Lava, Fire, Smoke, Steam, Acid, Fumes, Gunpowder, Ice, Metal, Molten, Filings }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Fire }
 
@@ -41,6 +41,13 @@ namespace Core
             new Material("fire",  Kind.Fire,    0,     0,    0,    0,        0xffa526, 120),
             new Material("smoke", Kind.Gas,     0,     0,    0,    0,        0x4c484e, 16),
             new Material("steam", Kind.Gas,     0,     0,    0,    0,        0xb9c6d4, 24),
+            new Material("acid",  Kind.Liquid,  2.9f,  6,    .1f,  .1f,      0x86e02e, 36),
+            new Material("gas",   Kind.Gas,     0,     0,    0,    0,        0x93a84a, 30,  0,   1),      // flammable
+            new Material("gunpowder", Kind.Powder, 7,  0,    0,    0,        0x77716a, 70,  0,   1),
+            new Material("ice",   Kind.Static,  6,     0,    0,    0,        0xaadcf2, 18),
+            new Material("metal", Kind.Static,  8,     0,    0,    0,        0x93a3b5, 10),
+            new Material("molten metal", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 56),
+            new Material("metal sand", Kind.Powder, 8, 0,    0,    0,        0x7d8b9a, 48),
         };
     }
 }

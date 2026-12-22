@@ -66,7 +66,8 @@ namespace Core
             if (!In(x, y)) return;
             int i = y * W + x;
             mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false;
-            life[i] = (byte)(m == Mat.Fire ? 12 + Roll() % 24 : m == Mat.Smoke ? 50 + Roll() % 70 : m == Mat.Steam ? 110 + Roll() % 100 : 0);
+            life[i] = (byte)(m == Mat.Fire ? 12 + Roll() % 24 : m == Mat.Smoke ? 50 + Roll() % 70 : m == Mat.Steam ? 110 + Roll() % 100
+                : m == Mat.Fumes ? 200 + Roll() % 56 : m == Mat.Molten ? 150 + Roll() % 100 : 0);
             Wake(x, y);
             Mark(x - Sight, y, x + Sight, y + 1);
         }
@@ -180,6 +181,7 @@ namespace Core
             // the stamps start over with the count, or one from 256 steps ago would pass for this step's and put its cell to sleep
             if (++frame == 0) { Array.Clear(stamp, 0, stamp.Length); frame = 1; }
             phase = frame * .618034f % 1;
+            blasts.Clear();
             var t = now; now = next; next = t;
             for (int i = 0; i < next.Length; i++) next[i] = Rect.None;
             bool leftward = (frame & 1) == 0;
@@ -195,6 +197,13 @@ namespace Core
                         int x = leftward ? r.x1 - k : r.x0 + k, i = y * W + x;
                         if (stamp[i] == frame) continue;
                         if (life[i] != 0 && Material.All[mat[i]].burns != 0) Burn(x, y, i);
+                        else if (life[i] != 0 && mat[i] == (byte)Mat.Gunpowder)
+                        {
+                            // its fuse is burning down
+                            if (--life[i] == 0) { Explode(x, y); continue; }
+                            Wake(x, y);
+                        }
+                        else if (mat[i] == (byte)Mat.Ice) Ice(x, y);
                         var kind = KindOf(mat[i]);
                         if (kind == Kind.Powder || kind == Kind.Liquid) Move(x, y, i, kind);
                         else if (kind == Kind.Fire) Flame(x, y, i);
@@ -230,6 +239,8 @@ namespace Core
         {
             byte m = mat[i]; var info = Material.All[m];
             if (m == (byte)Mat.Lava && Lava(x, y)) return;
+            if (m == (byte)Mat.Acid && Acid(x, y)) return;
+            if (m == (byte)Mat.Molten && Molten(x, y, i)) return;
             if (kind == Kind.Liquid) Share(x, y, i, info);
             vy[i] = Math.Max(vy[i] - Pull, -Fastest);
 

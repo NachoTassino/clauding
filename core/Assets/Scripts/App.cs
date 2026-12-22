@@ -84,7 +84,7 @@ public class App : MonoBehaviour
     {
         if (SelfTest.Wanted) return;
         var cell = MouseCell();
-        if (Input.GetMouseButton(0)) Paint(cell, brush, brush == Mat.Rock || brush == Mat.Wood ? 1f : .35f);
+        if (Input.GetMouseButton(0)) Paint(cell, brush, Core.Material.All[(int)brush].kind == Kind.Static ? 1f : .35f);
         if (Input.GetMouseButton(1)) { Paint(cell, Mat.Air, 1); bodies.Cut(cell, radius); }
         if (Input.GetKeyDown(KeyCode.Alpha1)) brush = Mat.Rock;
         if (Input.GetKeyDown(KeyCode.Alpha2)) brush = Mat.Sand;
@@ -93,6 +93,11 @@ public class App : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha5)) brush = Mat.Wood;
         if (Input.GetKeyDown(KeyCode.Alpha6)) brush = Mat.Lava;
         if (Input.GetKeyDown(KeyCode.Alpha7)) brush = Mat.Fire;
+        if (Input.GetKeyDown(KeyCode.Alpha8)) brush = Mat.Acid;
+        if (Input.GetKeyDown(KeyCode.Alpha9)) brush = Mat.Gunpowder;
+        if (Input.GetKeyDown(KeyCode.Alpha0)) brush = Mat.Ice;
+        if (Input.GetKeyDown(KeyCode.M)) brush = Mat.Metal;
+        if (Input.GetKeyDown(KeyCode.V)) brush = Mat.Fumes;
         if (Input.GetKeyDown(KeyCode.B)) DropBox(cell);
         if (Input.GetKeyDown(KeyCode.C)) Reset();
         if (Input.GetKeyDown(KeyCode.G)) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
@@ -171,6 +176,6 @@ public class App : MonoBehaviour
             GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
         }
         GUI.Label(new Rect(x + 8, y + 6, W * scale - 16, 44),
-            "A D walk  SPACE jump / swim up  S swim down  G player to mouse   |   1 rock  2 sand  3 water  4 oil  5 wood  6 lava  7 fire  LMB paint  RMB erase / cut  wheel size   |   B crate  C reset\nbrush: " + Core.Material.All[(int)brush].name + " (" + radius + ")");
+            "A D walk  SPACE jump / swim up  S swim down  G player to mouse   |   1 rock  2 sand  3 water  4 oil  5 wood  6 lava  7 fire  8 acid  9 gunpowder  0 ice  M metal  V gas   |   B crate  C reset\nLMB paint  RMB erase / cut  wheel size   |   brush: " + Core.Material.All[(int)brush].name + " (" + radius + ")");
     }
 }

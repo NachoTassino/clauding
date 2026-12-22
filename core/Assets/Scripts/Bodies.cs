@@ -23,6 +23,7 @@ public class Bodies
     const float Shove = 1100;                  // the player's push: moves a crate his own height, not one twice that
     const float ShoveSpeed = 6;                // m/s, and no faster than this
     const int Crumb = 24;
+    const float BlastPush = 1.2f, BlastTop = 9;       // m/s that one grain's explosion adds, and no body is thrown faster than the second
     const float Upright = 50;                  // how hard the liquid turns a crate flat: enough to hold it, not to ignore a player on its edge                       // a cut-off part smaller than this turns to dust
 
     public readonly List<Body> list = new List<Body>();
@@ -154,6 +155,7 @@ public class Bodies
         Scorch();
         if (list.Count > 0) Ground();
         foreach (var b in list) Float(b);
+        Blasted();
         if (player != null) Meet(player);
         App.Physics.Simulate(1f / 60);
         foreach (var b in list) Write(b);
@@ -179,10 +181,9 @@ public class Bodies
         var pixels = new List<int>();
         foreach (var (x, y, pixel) in Cover(b))
         {
-            var there = grid.Get(x, y);
-            if (there == Mat.Rock || there == Mat.Actor) continue;
-            if (there == Mat.Wood && !mine.Contains((x, y))) continue;          // the terrain, or another object
-            if (there == Mat.Sand && solid[y * grid.W + x]) continue;          // the bedded sand it rests on stays
+            var kind = grid.KindAt(x, y);
+            if (kind == Kind.Static && !mine.Contains((x, y))) continue;       // the terrain, the player, or another object
+            if (kind == Kind.Powder && solid[y * grid.W + x]) continue;        // the bedded sand it rests on stays
             taken.Add((x, y)); pixels.Add(pixel);
         }
         if (taken.Count == b.cells.Count)
@@ -274,6 +275,21 @@ public class Bodies
         b.physics.ApplyTorque(inertia * Mathf.Clamp01(2 * b.wet) * (-Upright * off - 8 * spin), true);
     }
 
+    // explosions knock the objects about; the wood they break off is already gone from the grid
+    void Blasted()
+    {
+        foreach (var (x, y, r) in grid.blasts)
+            foreach (var b in list)
+            {
+                var (p, _, _) = Pose(b);
+                var away = p - new Vector2(x, y);
+                if (away.magnitude > 2 * r + Mathf.Max(b.shape.W, b.shape.H) * .5f) continue;
+                var v = b.physics.linearVelocity + (away.normalized + new Vector2(0, .6f)) * BlastPush;
+                b.physics.linearVelocity = Vector2.ClampMagnitude(v, BlastTop);
+                b.physics.awake = true;
+            }
+    }
+
     // the player is not in Box2D, where he would be something no wood can move and would drag whatever he stands on. Instead:
     // he shoves what blocks his way, weighs on what he stands on, and what comes down on him or runs into him stops there
     void Meet(Player player)
@@ -340,8 +356,9 @@ public class Bodies
         for (int i = 0; i < solid.Length; i++)
         {
             var m = (Mat)grid.mat[i];
-            solid[i] = m == Mat.Rock || m == Mat.Wood && !owned[i]
-                || m == Mat.Sand && (i < w || solid[i - w]);       // sand holds only if it stands on something that does
+            var kind = Core.Material.All[(int)m].kind;
+            solid[i] = kind == Kind.Static && m != Mat.Actor && !owned[i]
+                || kind == Kind.Powder && (i < w || solid[i - w]);       // a powder holds only if it stands on something that does
         }
         const int B = Cells.Block;
         for (int by = 0; by * B < grid.H; by++)

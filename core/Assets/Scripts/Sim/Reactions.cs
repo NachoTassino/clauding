@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+
+namespace Core
+{
+    // What the materials do to each other on contact (fire and lava are in Heat.cs).
+    public sealed partial class Cells
+    {
+        // the explosions of the last step, for whoever moves what is not in the grid
+        public readonly List<(int x, int y, int r)> blasts = new List<(int x, int y, int r)>();
+
+        // acid burns water, metal, rock, sand and wood: what it eats comes off as flammable gas, and the acid is partly used up.
+        // True when this cell of acid is gone
+        bool Acid(int x, int y)
+        {
+            for (int k = 0; k < 8; k++)
+            {
+                int X = x + Ax[k], Y = y + Ay[k];
+                if (!In(X, Y)) continue;
+                var there = (Mat)mat[Y * W + X];
+                float bite = there == Mat.Water ? .06f : there == Mat.Metal || there == Mat.Filings ? .03f
+                    : there == Mat.Wood ? .03f : there == Mat.Sand || there == Mat.Gunpowder ? .02f : there == Mat.Rock || there == Mat.Ice ? .006f : 0;
+                if (bite == 0) continue;
+                Wake(x, y);                                                // stay at it while there is something to eat
+                if (Chance() >= bite) continue;
+                Set(X, Y, Mat.Fumes);
+                if (Chance() < .5f) { Set(x, y, Mat.Fumes); return true; }
+            }
+            // left in the open it slowly gives off gas
+            if (Get(x, y + 1) == Mat.Air && Chance() < .0005f) Set(x, y + 1, Mat.Fumes);
+            return false;
+        }
+
+        // ice chills the water beside it, and freezes it where the water also meets air: a skin that creeps over a pool
+        void Ice(int x, int y)
+        {
+            for (int k = 0; k < 8; k++)
+            {
+                int X = x + Ax[k], Y = y + Ay[k];
+                if (Get(X, Y) != Mat.Water || Get(X, Y + 1) != Mat.Air && Get(X - 1, Y) != Mat.Air && Get(X + 1, Y) != Mat.Air) continue;
+                Wake(x, y);
+                if (Chance() < .008f) Set(X, Y, Mat.Ice);
+            }
+        }
+
+        // molten metal: it heats like lava, water quenches it into metal sand and steam, and in the air it sets again in a while.
+        // True when it is no longer molten
+        bool Molten(int x, int y, int i)
+        {
+            for (int k = 0; k < 8; k++)
+            {
+                int X = x + Ax[k], Y = y + Ay[k];
+                if (!In(X, Y)) continue;
+                if (mat[Y * W + X] == (byte)Mat.Water) { Set(X, Y, Mat.Steam); Set(x, y, Mat.Filings); return true; }
+                Heat(X, Y);
+                if (Material.All[mat[Y * W + X]].burns != 0 && Chance() < .1f) Ignite(X, Y);
+            }
+            Wake(x, y);
+            if (Chance() < .25f && --life[i] == 0) { Set(x, y, Mat.Metal); return true; }
+            return false;
+        }
+
+        // what a flame, lava or molten metal does to a neighbour that needs no more than the heat
+        void Heat(int x, int y)
+        {
+            if (!In(x, y)) return;
+            var there = (Mat)mat[y * W + x];
+            if (there == Mat.Fumes || there == Mat.Gunpowder) Ignite(x, y);
+            else if (there == Mat.Ice && Chance() < .4f) Set(x, y, Mat.Water);
+        }
+
+        // gunpowder going off: it throws the loose matter around it, breaks wood, melts ice and sets the rest of the powder off a
+        // moment later, so a pile goes up as a chain. Rock and metal stand
+        void Explode(int cx, int cy)
+        {
+            int r = 5 + (int)(Roll() % 4);
+            Set(cx, cy, Mat.Fire);
+            blasts.Add((cx, cy, r));
+            for (int dy = -r - 3; dy <= r + 3; dy++)
+                for (int dx = -r - 3; dx <= r + 3; dx++)
+                {
+                    int x = cx + dx, y = cy + dy, d2 = dx * dx + dy * dy;
+                    if (!In(x, y) || d2 > (r + 3) * (r + 3)) continue;
+                    int i = y * W + x;
+                    var m = (Mat)mat[i];
+                    if (d2 > r * r) { if (Material.All[mat[i]].burns != 0 && Chance() < .1f) Ignite(x, y); continue; }
+                    var kind = KindOf(mat[i]);
+                    if (m == Mat.Gunpowder) { if (life[i] == 0) { life[i] = (byte)(1 + Roll() % 4); Wake(x, y); } }
+                    else if (m == Mat.Fumes) Set(x, y, Mat.Fire);
+                    else if (m == Mat.Wood) { if (Chance() < .5f) Set(x, y, Mat.Fire); else Ignite(x, y); }
+                    else if (m == Mat.Ice) Set(x, y, Mat.Water);
+                    else if (m == Mat.Air) { float roll = Chance(); if (roll < .12f) Set(x, y, Mat.Fire); else if (roll < .15f) Set(x, y, Mat.Smoke); }
+                    else if ((kind == Kind.Powder || kind == Kind.Liquid) && Chance() < .6f)
+                    {
+                        float far = (float)Math.Sqrt(d2) + .5f, push = 1.2f + 2 * Chance();
+                        vx[i] = dx / far * push; vy[i] = dy / far * push + .8f; side[i] = 0; alone[i] = true;
+                        if (Material.All[mat[i]].burns != 0 && Chance() < .15f) Ignite(x, y);
+                        Wake(x, y);
+                    }
+                }
+        }
+    }
+}

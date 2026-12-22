@@ -376,6 +376,62 @@ public class SelfTest : MonoBehaviour
         bodies.Clear();
     }
 
+    void Chemistry()
+    {
+        var vat = Box(200, 120); Fill(vat, Mat.Water, 1, 1, 198, 30); Run(vat, 60); Fill(vat, Mat.Acid, 80, 60, 119, 79);
+        int water = vat.Count(Mat.Water), gas = 0;
+        for (int i = 0; i < 600; i++) { vat.Step(); if (i % 10 == 0) gas = Mathf.Max(gas, vat.Count(Mat.Fumes)); }
+        Add("acid burns water into gas and is used up", water - vat.Count(Mat.Water) > 800 && gas > 500 && vat.Count(Mat.Acid) < 80,
+            (water - vat.Count(Mat.Water)) + " water eaten, up to " + gas + " gas, acid left " + vat.Count(Mat.Acid) + " of 800");
+
+        var tank = Box(120, 100); Fill(tank, Mat.Metal, 20, 1, 99, 12); Fill(tank, Mat.Acid, 30, 13, 89, 30); gas = 0;
+        for (int i = 0; i < 1200; i++) { tank.Step(); if (i % 10 == 0) gas = Mathf.Max(gas, tank.Count(Mat.Fumes)); }
+        Add("acid burns metal into gas", tank.Count(Mat.Metal) < 500 && gas > 20, tank.Count(Mat.Metal) + " of 960 metal left, up to " + gas + " gas");
+
+        var roof = Box(120, 100); Fill(roof, Mat.Rock, 20, 60, 99, 64); Fill(roof, Mat.Fumes, 30, 30, 89, 50); Run(roof, 90);
+        int low = 99, under = 0; for (int y = 59; y > 0; y--) for (int x = 20; x < 100; x++) if (roof.Get(x, y) == Mat.Fumes) { low = y; if (y == 59) under = x; }
+        int pooled = roof.Count(Mat.Fumes); roof.Ignite(under, 59); Run(roof, 60);
+        Add("gas pools under a ceiling and goes up all at once", low > 30 && pooled > 1000 && roof.Count(Mat.Fumes) < pooled / 10,
+            pooled + " gas, none below row " + low + "; a second after a spark " + roof.Count(Mat.Fumes));
+
+        var keg = Box(200, 120); Fill(keg, Mat.Gunpowder, 20, 1, 140, 8); Fill(keg, Mat.Sand, 141, 1, 170, 6); Fill(keg, Mat.Rock, 60, 30, 100, 34); Fill(keg, Mat.Wood, 30, 16, 50, 19);
+        int sand = keg.Count(Mat.Sand), stone = keg.Count(Mat.Rock), wood = keg.Count(Mat.Wood); keg.Ignite(20, 8);
+        int burnt = -1; for (int i = 1; i <= 2400; i++) { keg.Step(); if (burnt < 0 && keg.Count(Mat.Gunpowder) == 0) burnt = i; }
+        Add("gunpowder goes up in a chain, throws sand, breaks wood, not rock",
+            burnt > 3 && burnt < 180 && keg.Count(Mat.Sand) == sand && keg.Count(Mat.Rock) == stone && keg.Count(Mat.Wood) < wood && keg.Awake == 0,
+            "all gone in " + burnt + " steps, sand " + keg.Count(Mat.Sand) + "/" + sand + ", rock " + keg.Count(Mat.Rock) + "/" + stone + ", wood " + keg.Count(Mat.Wood) + "/" + wood + ", " + keg.Awake + " blocks awake");
+
+        var block = Box(120, 100); Fill(block, Mat.Ice, 40, 1, 79, 20);
+        for (int i = 0; i < 10; i++) { Fill(block, Mat.Fire, 45, 21, 75, 23); Run(block, 20); }
+        Add("fire melts ice into water", block.Count(Mat.Ice) < 790 && block.Count(Mat.Water) > 10, "ice " + block.Count(Mat.Ice) + " of 800, water " + block.Count(Mat.Water));
+
+        var pond = Box(200, 100); Fill(pond, Mat.Water, 1, 1, 198, 10); Fill(pond, Mat.Ice, 90, 11, 110, 14); int ice = pond.Count(Mat.Ice); Run(pond, 2400);
+        Add("ice freezes the surface of water beside it", pond.Count(Mat.Ice) > ice + 30, "from " + ice + " to " + pond.Count(Mat.Ice) + " in 40 s");
+
+        var thaw = Box(120, 100); Fill(thaw, Mat.Ice, 60, 1, 80, 20); Fill(thaw, Mat.Lava, 1, 1, 59, 30); Run(thaw, 900);
+        Add("lava melts ice", thaw.Count(Mat.Ice) < 300, "ice " + thaw.Count(Mat.Ice) + " of 420");
+
+        var forge = Box(120, 100); Fill(forge, Mat.Metal, 60, 1, 80, 20); Fill(forge, Mat.Lava, 1, 1, 59, 30); int melt = 0;
+        for (int i = 0; i < 900; i++) { forge.Step(); if (i % 10 == 0) melt = Mathf.Max(melt, forge.Count(Mat.Molten)); }
+        Add("lava melts metal", forge.Count(Mat.Metal) < 300 && melt > 100, "metal " + forge.Count(Mat.Metal) + " of 420, up to " + melt + " molten");
+
+        var mould = Box(120, 100); Fill(mould, Mat.Molten, 20, 1, 60, 8); int cast = mould.Count(Mat.Molten); Run(mould, 1500);
+        var quench = Box(120, 100); Fill(quench, Mat.Water, 1, 1, 118, 20); Fill(quench, Mat.Molten, 50, 40, 69, 49); int poured = quench.Count(Mat.Molten); Run(quench, 600);
+        Add("molten metal sets in air and turns to metal sand in water", mould.Count(Mat.Metal) == cast && quench.Count(Mat.Filings) == poured,
+            "set " + mould.Count(Mat.Metal) + " of " + cast + "; sand " + quench.Count(Mat.Filings) + " of " + poured);
+
+        // a crate beside a charge is thrown
+        var range = Box(300, 120); var things = new Bodies(range);
+        var crate = things.Drop(new Vector2(120, 17), 32, 32);
+        for (int i = 0; i < 60; i++) { things.Step(null); range.Step(); }
+        float x0 = crate.physics.position.x * App.CellsPerMetre;
+        Fill(range, Mat.Gunpowder, 80, 1, 100, 10); range.Ignite(80, 10);
+        float fast = 0; for (int i = 0; i < 180; i++) { things.Step(null); range.Step(); foreach (var b in things.list) fast = Mathf.Max(fast, b.physics.linearVelocity.magnitude); }
+        float thrown = things.list.Count > 0 ? things.list[0].physics.position.x * App.CellsPerMetre - x0 : 0;
+        Add("an explosion throws a crate", thrown > 15 && fast < 12, "moved " + thrown.ToString("0") + " cells, never faster than " + fast.ToString("0.0") + " m/s, " + things.list.Count + " bodies");
+        things.Clear();
+    }
+
     IEnumerator Start()
     {
         yield return null;
@@ -385,6 +441,7 @@ public class SelfTest : MonoBehaviour
             Pour();
             Body();
             Fire();
+            Chemistry();
             app.Reset();
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 300; i++) app.Step();
@@ -415,6 +472,13 @@ public class SelfTest : MonoBehaviour
         for (int x = 280; x < 312; x++) for (int y = 12; y < 26; y++) app.grid.Ignite(x, y);
         for (int i = 0; i < 52; i++) app.grid.Step();
         app.DropBox(new Vector2(250, 225)); app.DropBox(new Vector2(40, 200));
+        // the new materials, up in the empty part of the room
+        for (int y = 210; y < 230; y++) for (int x = 390; x < 430; x++) app.grid.Set(x, y, Mat.Ice);
+        for (int y = 210; y < 218; y++) for (int x = 470; x < 550; x++) app.grid.Set(x, y, Mat.Metal);
+        for (int y = 240; y < 262; y++) for (int x = 490; x < 530; x++) app.grid.Set(x, y, Mat.Acid);
+        for (int y = 98; y < 150; y++) for (int x = 380; x < 420; x++) app.grid.Set(x, y, Mat.Gunpowder);
+        for (int i = 0; i < 90; i++) app.Step();
+        app.grid.Ignite(400, 98); for (int x = 380; x < 420; x++) app.grid.Ignite(x, 99);
         for (int i = 0; i < 30; i++) app.Step();
         yield return new WaitForEndOfFrame();
         var shot = ScreenCapture.CaptureScreenshotAsTexture();

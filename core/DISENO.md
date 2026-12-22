@@ -10,7 +10,7 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 - **60 pasos por segundo.**
 - Jugador: caja de 16 × 30 celdas, corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12. Pesa 1200 sobre lo que pisa; las cajas son de 32 × 32.
 
-## Materiales: ocho, más el vapor como producto
+## Materiales: los ocho del principio (más el vapor) y cinco que se agregaron
 
 | Material | Clase | Peso por celda | Particular |
 |---|---|---|---|
@@ -22,6 +22,16 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 | Madera | cuerpo rígido | 2,5 | flota en agua, se hunde en aceite, se parte, arde |
 | Fuego | fuego | — | se contagia a lo que arde |
 | Humo | gas | 1 | dura unos segundos |
+
+Agregados el 2026-12-22, con sus reacciones (las de Noita salvo donde se dice):
+
+| Material | Clase | Reacciones |
+|---|---|---|
+| Ácido | líquido, 2,9 | quema **agua** (esto no es de Noita, lo pidió el usuario), metal, roca, arena, madera, hielo y pólvora; lo quemado sale como gas y el ácido se gasta |
+| Gas inflamable | gas | sube, se junta bajo los techos; una chispa lo quema todo de golpe |
+| Pólvora | polvo, 7 | fuego o lava la encienden; explota en cadena: lanza materia y cajas, rompe madera, derrite hielo; no rompe roca ni metal |
+| Hielo | sólido fijo | fuego lo derrite en agua, lava lo evapora; congela la superficie del agua que toca |
+| Metal | sólido fijo | la lava lo derrite (en Noita pide un fuego más fuerte); el metal derretido fragua solo en el aire y en agua se vuelve arena de metal y vapor |
 
 **La gravedad es la misma para todo** (350 celdas/s²). El peso decide qué se hunde en qué, cuánto salpica al caer y con qué velocidad se hunde en un líquido.
 

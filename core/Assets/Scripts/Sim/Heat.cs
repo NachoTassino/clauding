@@ -16,6 +16,8 @@ namespace Core
         {
             if (!In(x, y)) return;
             int i = y * W + x, burns = Material.All[mat[i]].burns;
+            if (mat[i] == (byte)Mat.Fumes) { Set(x, y, Mat.Fire); return; }              // gas goes up all at once
+            if (mat[i] == (byte)Mat.Gunpowder) { if (life[i] == 0) { life[i] = (byte)(2 + Roll() % 6); Wake(x, y); } return; }
             if (burns == 0 || life[i] != 0) return;
             life[i] = (byte)burns;
             Wake(x, y);
@@ -65,6 +67,7 @@ namespace Core
         {
             for (int k = 1; k < 8; k++)
                 if (Ay[k] >= 0 && Get(x + Ax[k], y + Ay[k]) == Mat.Water) { Set(x, y, Chance() < .2f ? Mat.Steam : Mat.Air); return; }
+            for (int k = 0; k < 8; k++) Heat(x + Ax[k], y + Ay[k]);
             Spread(x, y, .7f);
             shade[i] = (byte)Roll();
             if (--life[i] == 0) { Set(x, y, Chance() < .25f ? Mat.Smoke : Mat.Air); return; }
@@ -99,6 +102,10 @@ namespace Core
                 if (!In(X, Y)) continue;
                 var there = mat[Y * W + X];
                 if (there == (byte)Mat.Water) { Set(X, Y, Mat.Steam); Set(x, y, Mat.Rock); return true; }
+                // lava flashes ice to steam: as water it would freeze the lava to rock and shield the rest of the ice
+                if (there == (byte)Mat.Ice) { near = true; if (Chance() < .08f) Set(X, Y, Mat.Steam); continue; }
+                Heat(X, Y);
+                if (there == (byte)Mat.Metal || there == (byte)Mat.Filings) { near = true; if (Chance() < .01f) Set(X, Y, Mat.Molten); }
                 if (Material.All[there].burns == 0 || life[Y * W + X] != 0) continue;
                 near = true;
                 if (Chance() < .1f) Ignite(X, Y);
