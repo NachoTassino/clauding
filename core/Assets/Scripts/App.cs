@@ -129,11 +129,6 @@ public class App : MonoBehaviour
     void Draw()
     {
         for (int i = 0; i < pixels.Length; i++) pixels[i] = Colour(grid.mat[i], grid.shade[i]);
-        foreach (var d in grid.flying)
-        {
-            int x = Mathf.FloorToInt(d.x), y = Mathf.FloorToInt(d.y);
-            if (grid.In(x, y)) pixels[y * W + x] = Colour(d.mat, d.shade);
-        }
         picture.SetPixels32(pixels);
         picture.Apply(false);
     }

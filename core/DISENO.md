@@ -37,7 +37,7 @@ Agregar un material es agregar una fila.
 
 ## Lo que evita que las partículas vuelen
 
-Una partícula es una celda que sale de la grilla, vuela y vuelve. Solo hay dos formas de crearla: **un golpe fuerte** (incluida la materia que cae y golpea) o **una explosión**. Salen con velocidad y cantidad topadas.
+No hay partículas aparte: **cada celda suelta lleva su velocidad en dos direcciones** dentro de la grilla. La gana por gravedad, un golpe fuerte la convierte en empuje lateral y en salpicadura, y se la pasa a lo que toca, amortiguada y con tope. La viscosidad y la cohesión son dos números más en la tabla de materiales.
 
 Cuando un cuerpo o el jugador ocupa celdas con líquido o polvo:
 1. La materia pasa a las celdas que el cuerpo acaba de dejar libres, sin velocidad.

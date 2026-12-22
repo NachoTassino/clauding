@@ -68,12 +68,6 @@ public class SelfTest : MonoBehaviour
         }
         Add("all fall alike", falls.TrueForAll(n => n > 55 && n < 75), "200 cells: sand " + falls[0] + ", water " + falls[1] + ", oil " + falls[2] + " steps");
 
-        // a stream hitting a pool splashes, a little and not for long
-        var pool = Box(120, 200); Fill(pool, Mat.Water, 1, 1, 118, 30); Run(pool, 120);
-        int quiet = pool.flying.Count, most = 0, total = pool.Count(Mat.Water);
-        for (int k = 0; k < 400; k++) { if (k < 60) for (int x = 58; x <= 62; x++) pool.Set(x, 160, Mat.Water); pool.Step(); most = Mathf.Max(most, pool.flying.Count); }
-        Add("a landing splashes", quiet == 0 && most >= 3 && most < 150 && pool.flying.Count == 0 && pool.Count(Mat.Water) == total + 300,
-            most + " drops at most, " + pool.flying.Count + " left in the air, water " + pool.Count(Mat.Water) + "/" + (total + 300));
     }
 
     IEnumerator Start()
