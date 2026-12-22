@@ -884,7 +884,13 @@ public class Harness : MonoBehaviour
             {
                 var at = game.hangers[0];
                 int below = Hung(at.x, at.y - 34, at.y - 11), stub = Hung(at.x, at.y - 1, at.y + 3);
+                void Snap(string name) { var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(path), name), t.EncodeToPNG()); Destroy(t); }
+                bool immortal = game.godMode; game.godMode = true;
+                var stand = World.Center(at.x - 30, at.y - 30, 0); p.pos = new Vector3(stand.x, stand.y, p.pos.z); p.vel = Vector3.zero; p.flight = p.flightMax;
+                yield return Seconds(1); yield return new WaitForEndOfFrame(); Snap("hang-before.png");
                 lw.Carve(World.Center(at.x, at.y - 6, 0), .3f, 8, 0, false, 4e5f);
+                yield return Seconds(.25f); yield return new WaitForEndOfFrame(); Snap("hang-after.png");
+                game.godMode = immortal;
                 lw.WakeAll(); for (int k = 0; k < 90; k++) { lw.Step(); lw.Roll(1f / 60); }
                 int stays = Hung(at.x, at.y - 1, at.y + 3), left = Hung(at.x, at.y - 34, at.y - 11);
                 fell = below > 30 && left < below / 5 && stays > 0 && game.LanternCount < lanterns;

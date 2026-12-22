@@ -13,73 +13,21 @@ Shader "Corefall/Terrain" {
       struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
       v2f vert(appdata_base v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.uv = v.texcoord.xy; return o; }
 
-      // ---------- procedural materials ----------
+      // ---------- materials: their own pixel art (TerrainSkin.cs), read by the world cell so it stays put ----------
+      UNITY_DECLARE_TEX2DARRAY(_Skin);
+      float _EdgeKind[64];                                   // 0 nothing, 1 stone, 2 built, 3 organic, 4 ice
       float2 Bent(float2 q) { return q + (float2(Noise(q / 90).r, Noise(q / 90 + .29).r) - .5) * 22; }
-      // relief in cells: cracks and lumps for rock, plates and seams for built things
-      float Bump(float2 q, int m) {
-        if (m == 7 && _Deck > .5) return 0;                                    // on the deck, crystal is a light strip
-        if (m == 1 || m == 2) return saturate(Noise(Bent(q) / 83).b * 2.2) * 2.7 + saturate(Noise(Bent(q) / 33).b * 2.5) * 1.3 + Noise(q / 96).r * 2 + Noise(q / 23).r * .8;
-        if (m == 3) { float2 g = float2(q.x + step(1, fmod(floor(q.y / 9), 2)) * 11, q.y); float2 c = abs(frac(g / float2(22, 9)) - .5) * float2(22, 9); return saturate(min(11 - c.x, 4.5 - c.y)) * 1.2; }
-        if (m == 4) { float2 c = abs(frac(q / 24) - .5) * 24; float2 r = abs(c - 9); return saturate((12 - max(c.x, c.y)) * .6) * 1.6 + saturate(1.3 - length(r)); }
-        if (m == 5) return Noise(q / 90).r * 4;
-        if (m == 6) return saturate(Noise(q / 34).r * 3 - 1) * 3;
-        if (m == 7) return Noise(q / 46).b * 6 + Noise(q / 17).b * 2;
-        if (m == 8) return saturate(Noise(q / 22).b * 3) * 2.2;
-        if (m == 9) return sin(frac(q.x / 15) * 3.14159) * 4;
-        return Noise(q / 19).a * .9 + Noise(q / 60).r * 2;
-      }
+      float4 Skin(float2 q, int m) { return UNITY_SAMPLE_TEX2DARRAY_LOD(_Skin, float3(floor(q) / 64 + .5 / 64, m), 0); }
 
       // colour of the material; w is added as glow
       float4 Albedo(float2 q, int m) {
-        float3 c = _MatCol[m].rgb; float glow = 0;
-        float grain = Noise(q / 64).a, soft = Noise(q / 160).r, turb = Noise(q / 55).g;
-        if (m == 1 || m == 2) {
-          c *= _Tint.rgb * 1.55;
-          c *= .55 + soft * .7 + (turb - .5) * .3 + (grain - .5) * .22;
-          c *= 1 - .45 * saturate(1 - Noise(Bent(q) / 83).b * 9) * step(.42, Noise(q / 140).r);                         // cracks
-          c *= 1 + .14 * sin((q.y + Noise(q / 210).r * 60) * .23);                  // strata
-          c += step(.982, grain) * .12;
-          float band = frac(q.y * _CellSize * .55 + Noise(q / 330).r * 3.4);
-          if (m == 1 && abs(band - .5) < .014) { c = _Lines.rgb * .62; glow = .06; }  // survey lines, as on the 3D rock
-        }
-        else if (m == 3) {                                                                                     // steel plates: seams every few cells
-          float2 g = float2(q.x + step(1, fmod(floor(q.y / 9), 2)) * 11, q.y);
-          c *= .62 + Noise(floor(g / float2(22, 9)) * .173).r * .3 + (grain - .5) * .06;
-          if (fmod(g.y, 9) < 1 || fmod(g.x, 22) < 1) c *= .6;
-        }
-        else if (m == 4) {
-          c *= .9 + Noise(floor(q / 24) * .137).r * .5;
-          float2 l = frac(q / 24) * 24;
-          if (Hash(floor(q / 24)) > .9 && all(l > 4) && all(l < 20)) c = _Lines.rgb * (fmod(floor(l.x + l.y), 8) < 4 ? .12 : .7);
-        }
-        else if (m == 5) c *= .72 + soft * .5 + saturate(1 - Noise(q / 52).b * 8) * .35;
-        else if (m == 6) { float blot = Noise(q / 34).r; c *= .3 + blot * 1.1; glow = step(.62, blot) * .2; }
-        else if (m == 7 && _Deck > .5) glow = .3;
-        else if (m == 7) { float facet = Noise(q / 46).b; c *= .5 + facet * 1.1; glow = .08 + facet * .42 + step(.975, grain) * .6; }
-        else if (m == 8) { c *= .6 + Noise(q / 22).b; glow = step(.975, Hash(floor(q) + floor(_Now * 3) * 17)) * 1.2; }
-        else if (m == 9) glow = .08;                                    // fuel tank: its bands are in the prop's picture, not the world's grid
-        else if (m == 35) c *= .8 + .3 * step(.5, frac(q.x / 36 + Noise(q / 200).r)) + (grain - .5) * .2;           // basalt: columns
-        else if (m == 36) { c *= .7 + Noise(q / 40).b * .8; glow = step(.985, grain) * .5; }                        // obsidian
-        else if (m == 37) c *= .55 + Noise(q / 14).b * 1.0 + (turb - .5) * .3;                                      // rust: blotchy
-        else if (m == 39) { float blot = Noise(q / 26).r; c *= .5 + blot * 1.0; glow = step(.7, blot) * .12; }       // moss
-        else if (m == 41) { c *= .75 + Noise(q / 30).b * .6; glow = .35 + soft * .3; }                              // amber
-        else if (m == 45) c *= .85 + grain * .25 - step(.93, grain) * .3;                                         // drum: worn paint
-        else if (m == 46) c *= .8 + Noise(q / 14).b * .35 + (grain - .5) * .1;                                    // crate: scuffed plating
-        else if (m == 47) c *= .65 + grain * .7 + Noise(q / 12).b * .3;                                          // rubble: loose grit
-        else if (m == 44) { c *= .85 + Noise(q / 90).r * .3; glow = .08 + step(.96, grain) * .5; }                  // glass
-        else c *= .72 + grain * .5 + (turb - .5) * .3;
+        float4 t = Skin(q, m);
+        float3 c = t.rgb; float glow = t.a * 2;
+        if (m == 1 || m == 2 || m == 49) c *= _Tint.rgb * 1.55;                     // rock takes the level's cast
+        c *= .9 + Noise(q / 160).r * .22;                                           // broad patches, so the tile never shows
+        if (m == 7 && _Deck > .5) glow = .3;                                        // on the deck, crystal is a light strip
+        if (m == 8) glow += step(.985, Hash(floor(q) + floor(_Now * 3) * 17));
         return float4(c, glow);
-      }
-
-      float2 Gloss(int m) {                                    // sharpness, strength
-        if (m == 3) return float2(28, .9);
-        if (m == 4) return float2(20, .45);
-        if (m == 5) return float2(48, 1.1);
-        if (m == 7) return float2(36, 1.4);
-        if (m == 8 || m == 9) return float2(24, .8);
-        if (m == 36 || m == 44) return float2(44, 1.3);
-        if (m == 41) return float2(30, .9);
-        return float2(9, .1);
       }
 
       // which way most of the light comes from
@@ -166,10 +114,10 @@ Shader "Corefall/Terrain" {
           float2 b = p - _Centre.xy * .45;
           float h = WallHeight(b);
           float3 n = normalize(float3(h - WallHeight(b + float2(1.5, 0)), h - WallHeight(b + float2(0, 1.5)), .28));
-          c = float3(.13, .11, .17) * (.35 + _Tint.rgb) * (.55 + h * .5);
+          c = Skin(b, 1).rgb * (.25 + _Tint.rgb * .75) * (.6 + h * .4);      // the rock of the wall behind, in its own texture
           c = Shade(c, n, light * .38 + .26, from, float2(8, .02));
           float2 b2 = p - _Centre.xy * .2;                    // a second, deeper layer seen through the gaps
-          if (h < 1.05) c = float3(.05, .04, .08) * (.35 + _Tint.rgb) * (.6 + WallHeight(b2 * 1.7) * .5) * (.7 + light * .5);
+          if (h < 1.05) c = Skin(b2, 49).rgb * (.1 + _Tint.rgb * .3) * (.6 + WallHeight(b2 * 1.7) * .5) * (.7 + light * .5);
           else c *= .75 + .25 * saturate((h - 1.05) * 4);
         }
         // the front terrain shades what is behind it
@@ -204,11 +152,21 @@ Shader "Corefall/Terrain" {
           int m = (int)(cell.r + .5); if (m == 0) m = 1;
           float4 a = Albedo(p, m);                             // the material's texture, sampled at the cell: it stays put
           col = Shade(a.rgb, float3(0, 0, 1), light, from, float2(9, 0));
-          // edges: a lit top where the rock meets open air, darker sides and undersides
+          // edges, as stamps: a dark contour where the matter meets the open, a lit crust on top, and ragged patches just inside
           float2 u = UpCell(p), s = float2(u.y, -u.x);
           bool up = SolidCell(c + u), down = SolidCell(c - u), left = SolidCell(c - s), right = SolidCell(c + s);
-          if (!up) col = col * 1.3 + light * .08;
-          else if (!down || !left || !right) col *= .72;
+          int kind = (int)(_EdgeKind[m] + .5);
+          bool deeper = SolidCell(c + u * 2) && SolidCell(c - u * 2) && SolidCell(c - s * 2) && SolidCell(c + s * 2);
+          float stamp = Hash(floor((c + float2(0, floor(c.x / 3))) / 2) + m);
+          if (!up) col = kind == 2 ? col * 1.45 + light * .1 : col * (1.2 + .35 * step(.6, Hash(c))) + light * .08;
+          else if (!down || !left || !right) col *= kind == 0 ? .85 : .48;       // the contour
+          else if (!deeper && kind != 0) {
+            if (kind == 2) col *= .8;
+            else if (stamp < .28) col *= .68;
+            else if (stamp > .86) col *= 1.25;
+            if (kind == 3 && Hash(c + 7) > .8) col = col * 1.3 + a.rgb * .2;    // growth at the rim
+            if (kind == 4 && !SolidCell(c + u * 2)) col = col * 1.25 + .05;      // frost
+          }
           col *= lerp(1, .82, saturate(shape.b * 12 / 10 - .2));   // the heart of the rock a touch darker
           col *= Contact(p);
           // props (barrels, crates, tanks) never sink fully into the dark: they are what you read a room by
@@ -221,6 +179,18 @@ Shader "Corefall/Terrain" {
           // the wall behind is dim and greyed, so what is solid always reads against it
           bool sky = _Surface > 0 && Rise(p) > 6;
           if (!sky) col = lerp(col, dot(col, .333), .45) * .5;
+          // edge stamps that reach into the open (looks only: nothing to walk into)
+          [unroll] for (int k = 1; k <= 3; k++) {
+            bool above = SolidCell(c + float2(0, k)), below = k == 1 && SolidCell(c - float2(0, 1));
+            if (!above && !below) continue;
+            float2 host = above ? c + float2(0, k) : c - float2(0, 1);
+            int hm = (int)(Cell(host + .5).r + .5); int kind = (int)(_EdgeKind[hm] + .5);
+            float h = Hash(float2(host.x, host.y) * 1.37);
+            bool grows = (above && kind == 3 && h > .72 && k <= 1 + h * 10 % 3) || (above && kind == 4 && h > .8 && k <= 1 + h * 10 % 3)
+                      || (above && kind == 1 && h > .86 && k == 1) || (below && kind == 1 && h > .8);
+            if (grows) col = Albedo(host + .5, hm).rgb * (.25 + light * .55 + _Ambient.rgb * .3) * (above ? .7 : 1);
+            if (above || grows) break;
+          }
           // background decor (panels, eggs, stalactites): in front of the wall, behind everything solid, lit a little less than the rock
           int d = (int)(tex2Dlod(_Flow, float4((c - _Data.xy + .5) / _Data.zw, 0, 0)).b * 255 + .5);
           if (d > 0) {

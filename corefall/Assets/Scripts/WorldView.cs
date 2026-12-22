@@ -21,6 +21,7 @@ public partial class World
     readonly Vector4[] lampPos = new Vector4[16], lampCol = new Vector4[16], actorPos = new Vector4[12];
 
     static Texture2D noiseTex;
+    static Texture2DArray skinTex;
 
     public void BuildView()
     {
@@ -29,6 +30,9 @@ public partial class World
         lightMat = new Material(Resources.Load<Shader>("TerrainLight"));
         if (!noiseTex) noiseTex = MakeNoise();
         Shader.SetGlobalTexture("_Noise", noiseTex);
+        if (!skinTex) skinTex = TerrainSkin.Build();
+        Shader.SetGlobalTexture("_Skin", skinTex);
+        Shader.SetGlobalFloatArray("_EdgeKind", TerrainSkin.Edges());
         var cols = new Vector4[64];                    // the size of _MatCol in Terrain.cginc
         for (int i = 0; i < Info.Length; i++) cols[i] = new Vector4(Info[i].color.r, Info[i].color.g, Info[i].color.b, Info[i].color.a);
         Shader.SetGlobalVectorArray("_MatCol", cols);
