@@ -77,9 +77,7 @@ public partial class World
     readonly byte[] life;
     readonly sbyte[] vx;                   // sideways speed of a moving liquid, cells per step (life is the fall speed)
     readonly byte[] heat;                 // how long a slag cell stays molten (0 = permanently hot, like a lava lake)
-    readonly bool[] queued;
     readonly int[] stamp; int tick;        // the step in which a cell last moved
-    List<int> active = new List<int>(), next = new List<int>();
     readonly System.Random rng;
     public Action<Vector3> TankLit;
     public Action<Vector3, float> Blast;   // something detonated: centre and radius in metres
@@ -92,12 +90,13 @@ public partial class World
     public World(int w, int h, int d, int seed)
     {
         W = w; H = h; D = d;
-        cells = new Mat[w * h * d]; life = new byte[cells.Length]; vx = new sbyte[cells.Length]; heat = new byte[cells.Length]; queued = new bool[cells.Length]; stamp = new int[cells.Length];
+        cells = new Mat[w * h * d]; life = new byte[cells.Length]; vx = new sbyte[cells.Length]; heat = new byte[cells.Length]; stamp = new int[cells.Length];
         rng = new System.Random(seed);
         flat = d == 1;
         BuildReactions();
         decor = new byte[w * h];
         anch = new byte[w * h * d];
+        BuildSim(seed);
     }
 
     // background decor: a picture behind the cells, never simulated and never in the way (0: none; ids are Game.DecorPalette's)
@@ -126,178 +125,13 @@ public partial class World
     static bool SelfOx(Mat m) => m == Mat.Hydrazine || m == Mat.Thermite || m == Mat.Tank;
     public static bool Conductive(Mat m) => m == Mat.Water || m == Mat.Blood || m == Mat.Sludge || m == Mat.Acid || m == Mat.Lava || m == Mat.Plasma || m == Mat.Metal || m == Mat.Scrap;
 
-    public void Set(int x, int y, int z, Mat m)
-    {
-        if (flat) z = 0;
-        if (!In(x, y, z)) return;
-        int i = Id(x, y, z);
-        cells[i] = m; heat[i] = 0; vx[i] = 0;
-        if (anch[i] != 0 && !Hard(m)) Release(i, false);          // something hung from this cell (Mounts.cs)
-        life[i] = m == Mat.Fire ? (byte)rng.Next(12, 45) : m == Mat.Smoke || m == Mat.Steam ? (byte)rng.Next(30, 90) : m == Mat.Plasma ? (byte)rng.Next(10, 26) : (byte)0;
-        if (m == Mat.RadOre) HasRad = true;
-        Touch(x, y, z);
-    }
     public void Put(Vector3 p, Mat m) { int x = C(p.x), y = C(p.y), z = flat ? 0 : C(p.z); if (In(x, y, z) && !Blocks(x, y, z)) Set(x, y, z, m); }
-
-    void Wake(int x, int y, int z)
-    {
-        if (!In(x, y, z)) return;
-        int i = Id(x, y, z);
-        var k = Info[(int)cells[i]].kind;
-        if (queued[i] || k == Kind.Empty || (k == Kind.Solid && !reactive[(int)cells[i]])) return;
-        queued[i] = true; next.Add(i);
-    }
 
     static readonly int[,] N6 = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
     static readonly int[,] D8 = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } };
 
-    void Touch(int x, int y, int z)
-    {
-        Wake(x, y, z);
-        for (int n = 0; n < 6; n++) Wake(x + N6[n, 0], y + N6[n, 1], z + N6[n, 2]);
-        Wake(x - 1, y + 1, z); Wake(x + 1, y + 1, z);      // whatever could now slide in from above
-    }
-
-    // Not everything awake is worth a step now. Cells that are empty by now are dropped; cells far from the player (SetFocus) run only every
-    // FarEvery-th step and are carried over meanwhile, so the rest of the planetoid settles slowly while you are elsewhere (Noita simulates
-    // only the areas near the player too). Without a focus (the harness's chambers) everything runs every step.
-    int focusX, focusY, focusRange; const int FarEvery = 4;
-    public void SetFocus(int x, int y, int range) { focusX = x; focusY = y; focusRange = range; }
-
-    void Prune(List<int> run)
-    {
-        long reach = (long)focusRange * focusRange; int keep = 0;
-        for (int n = 0; n < run.Count; n++)
-        {
-            int i = run[n];
-            if (Info[(int)cells[i]].kind == Kind.Empty) continue;
-            if (focusRange > 0)
-            {
-                long dx = Dx(focusX, i % W), dy = i / (W * D) - focusY;
-                if (dx * dx + dy * dy > reach && (i + tick) % FarEvery != 0) { if (!queued[i]) { queued[i] = true; next.Add(i); } continue; }
-            }
-            run[keep++] = i;
-        }
-        run.RemoveRange(keep, run.Count - keep);
-    }
-
-    public int Pending => next.Count;                 // cells awake for the next step (the harness's measure of the work)
-
-    public void Step()
-    {
-        var run = next; next = active; active = run; next.Clear();
-        foreach (int i in run) queued[i] = false;
-        Prune(run);
-        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-        run.Sort();     // index order is bottom row first, so a falling body moves together instead of tearing into spray
-        long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
-        tick++;
-        foreach (int i in run)
-        {
-            if (stamp[i] == tick) continue;               // already moved this step
-            int x = i % W, z = i / W % D, y = i / (W * D);
-            Mat m = cells[i];
-            switch (Info[(int)m].kind)
-            {
-                case Kind.Powder: if (!Fall(x, y, z, m)) Slide(x, y, z, m); break;
-                case Kind.Liquid: if (m == Mat.Lift) Lift(x, y, z); else if (!React(x, y, z, m)) { if (flat) Pour(x, y, z, m); else Flow(x, y, z, m); } break;
-                case Kind.Fire: Burn(x, y, z); break;
-                case Kind.Gas: Drift(x, y, z, m); break;
-                case Kind.Solid: if (reactive[(int)m]) Contact(x, y, z, m); break;      // ice thaws, radioactive ore warms what is frozen
-            }
-        }
-        long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
-        Supports();
-        long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
-        Spent[0] += t1 - t0; Spent[1] += t2 - t1; Spent[2] += t3 - t2;
-    }
-
-    public readonly long[] Spent = new long[3];       // timer ticks spent ordering, running the cells and finding cut-loose pieces (the harness's profile)
-
-    // what is awake for the next step, by material (the harness's profile)
-    public Dictionary<Mat, int> Census() { var c = new Dictionary<Mat, int>(); foreach (int i in next) { c.TryGetValue(cells[i], out int n); c[cells[i]] = n + 1; } return c; }
-
-    bool TryMove(int x, int y, int z, int dx, int dy, int dz)
-    {
-        int X = x + dx, Y = y + dy, Z = z + dz;
-        if (!In(X, Y, Z)) return false;
-        int a = Id(x, y, z), b = Id(X, Y, Z);
-        var ma = Info[(int)cells[a]]; var mb = Info[(int)cells[b]];
-        bool open = mb.kind == Kind.Empty || mb.kind == Kind.Gas || mb.kind == Kind.Fire;
-        // heavier things sink through lighter liquid; a liquid lighter than the one above it (lift gel) rises through it
-        bool sink = mb.kind == Kind.Liquid && (dy < 0 ? ma.density > mb.density : dy > 0 && ma.kind == Kind.Liquid && ma.density < mb.density);
-        if (!open && !sink) return false;
-        (cells[a], cells[b]) = (cells[b], cells[a]);
-        (life[a], life[b]) = (life[b], life[a]);
-        (vx[a], vx[b]) = (vx[b], vx[a]);
-        (heat[a], heat[b]) = (heat[b], heat[a]);
-        stamp[a] = stamp[b] = tick;
-        Touch(x, y, z); Touch(X, Y, Z);
-        return true;
-    }
-
-    // liquid in a world with depth (the harness's small cubes); the game's one-slice worlds use Pour
-    void Flow(int x, int y, int z, Mat m)
-    {
-        if (Fall(x, y, z, m)) return;
-        if (Slide(x, y, z, m)) return;
-        if (m == Mat.Lava && rng.Next(4) != 0) { Wake(x, y, z); return; }
-        // how far it runs in one step: thin liquids level quickly, thick ones creep
-        int reach = !flat || m == Mat.Lava ? 1 : m == Mat.Oil || m == Mat.Sludge || m == Mat.Blood ? 3 : 7;
-        bool pressed = Info[(int)Get(x, y + 1, z)].kind == Kind.Liquid;
-        int s = rng.Next(4);
-        for (int n = 0; n < 4; n++)
-        {
-            int k = (s + n) % 4, dx = k == 0 ? 1 : k == 1 ? -1 : 0, dz = k == 2 ? 1 : k == 3 ? -1 : 0, go = 0;
-            // only spread towards a drop (or out from under more liquid), so flat pools come to rest
-            for (int r = 1, far = flat ? 64 : 10; r <= far; r++)
-            {
-                var there = Info[(int)Get(x + dx * r, y, z + dz * r)].kind;
-                if (there != Kind.Empty && there != Kind.Gas) break;
-                var under = Info[(int)Get(x + dx * r, y - 1, z + dz * r)].kind;
-                bool drop = under == Kind.Empty || under == Kind.Gas;
-                if (r <= reach && (pressed || drop)) go = r;
-                if (drop) { if (go == 0) go = reach; break; }
-            }
-            if (go > 0 && TryMove(x, y, z, dx * go, 0, dz * go)) return;
-        }
-        // a cell at the edge of a step stays awake: the drop it needs may open further along
-        bool Open(int X) { var k = Info[(int)Get(X, y, z)].kind; return k == Kind.Empty || k == Kind.Gas; }
-        if (flat && (Open(x - 1) || Open(x + 1))) Wake(x, y, z);
-    }
-
-    // lift gel falls upward: it climbs through gas and heavier liquid and spreads out under a ceiling
-    void Lift(int x, int y, int z)
-    {
-        if (TryMove(x, y, z, 0, 1, 0)) return;
-        int s = rng.Next(2) * 2 - 1;
-        if (!Blocks(x + s, y + 1, z) && TryMove(x, y, z, s, 1, 0)) return;
-        if (!Blocks(x - s, y + 1, z) && TryMove(x, y, z, -s, 1, 0)) return;
-        if (rng.Next(3) == 0 && Blocks(x + s, y + 1, z) && Info[(int)Get(x + s, y, z)].kind == Kind.Empty) TryMove(x, y, z, s, 0, 0);
-    }
-
-    // liquids with a reaction of their own; true when the cell changed and has nothing more to do
-    bool React(int x, int y, int z, Mat m) => m == Mat.Lava ? Slag(x, y, z) : Contact(x, y, z, m);      // the rest is the table in Reactions.cs
-
-    // slag: molten slag from a thermite burn cools to rock after a while, a lava lake never does; while molten it eats plating and rock
-    bool Slag(int x, int y, int z)
-    {
-        int i = Id(x, y, z);
-        bool molten = heat[i] > 0;
-        if (molten) { if (--heat[i] == 0) { Set(x, y, z, Mat.Basalt); return true; } Wake(x, y, z); }
-        if (Contact(x, y, z, Mat.Lava)) return true;
-        if (molten)
-            for (int n = 0; n < 6; n++)
-            {
-                Mat o = Get(x + N6[n, 0], y + N6[n, 1], z + N6[n, 2]);
-                if (o == Mat.Metal && rng.Next(40) == 0) HotSlag(x + N6[n, 0], y + N6[n, 1], z + N6[n, 2]);      // a thermite burn eats through plating
-                else if ((o == Mat.Rock || o == Mat.Regolith) && rng.Next(120) == 0) HotSlag(x + N6[n, 0], y + N6[n, 1], z + N6[n, 2]);
-            }
-        return false;
-    }
-
     // a cell turns to hot slag that stays molten for a few seconds, then sets as rock
-    void HotSlag(int x, int y, int z) { Set(x, y, z, Mat.Lava); heat[Id(x, y, flat ? 0 : z)] = (byte)rng.Next(140, 250); }
+    void HotSlag(int x, int y, int z) { Set(x, y, z, Mat.Lava); if (In(x, y, flat ? 0 : z)) heat[Id(x, y, flat ? 0 : z)] = (byte)rng.Next(140, 250); }
 
     bool Oxidized(int x, int y, int z)
     {
@@ -332,70 +166,6 @@ public partial class World
     }
 
     static int Spread(Mat o) => o == Mat.Oil ? 3 : o == Mat.Hydrogen || o == Mat.Methane || o == Mat.Hydrazine || o == Mat.Thermite ? 2 : 14;
-
-    void Burn(int x, int y, int z)
-    {
-        int i = Id(x, y, z);
-        if (life[i] == 0) { Set(x, y, z, rng.Next(3) == 0 ? Mat.Smoke : Mat.Air); return; }
-        life[i]--;
-        if (Contact(x, y, z, Mat.Fire)) return;                 // put out by water, coolant or carbon dioxide; it lights what is beside it (Reactions.cs)
-        bool fed = false;                       // oxygen beside it, or fuel that carries its own
-        for (int n = 0; n < 6 && !fed; n++) { Mat o = Get(x + N6[n, 0], y + N6[n, 1], z + N6[n, 2]); fed = o == Mat.Oxygen || SelfOx(o); }
-        if (!fed) life[i] = (byte)(life[i] > 7 ? life[i] - 7 : 0);      // in vacuum a flame is a flash
-        if (rng.Next(18) == 0) TryMove(x, y, z, 0, 1, 0);
-        Wake(x, y, z);
-    }
-
-    // steam and smoke rise and thin out; steam turns back to water on anything cold
-    void Rise(int x, int y, int z)
-    {
-        int i = Id(x, y, z);
-        if (life[i] == 0) { Set(x, y, z, Mat.Air); return; }
-        life[i]--;
-        if (Contact(x, y, z, cells[i])) return;                    // steam turns back to water on anything cold (Reactions.cs)
-        if (!TryMove(x, y, z, 0, 1, 0)) { int k = rng.Next(4); TryMove(x, y, z, k == 0 ? 1 : k == 1 ? -1 : 0, 0, k == 2 ? 1 : k == 3 ? -1 : 0); }
-        Wake(x, y, z);
-    }
-
-    // gas: spreads into empty space (hydrogen and methane upwards, carbon dioxide down), and sleeps once nothing around it is free
-    void Drift(int x, int y, int z, Mat m)
-    {
-        if (m == Mat.Smoke || m == Mat.Steam) { Rise(x, y, z); return; }
-        if (m == Mat.Plasma) { Glow(x, y, z); return; }
-        float lean = m == Mat.Hydrogen ? .75f : m == Mat.Methane ? .5f : m == Mat.CO2 ? -.6f : 0;
-        if (lean != 0 && rng.NextDouble() < Math.Abs(lean))
-        {
-            int dy = lean > 0 ? 1 : -1, s = rng.Next(3) - 1;
-            for (int n = 0; n < 3; n++) if (Roam(x, y, z, (s + n + 1) % 3 - 1, dy)) return;
-        }
-        int start = rng.Next(8);
-        for (int n = 0; n < 8; n++) if (Roam(x, y, z, D8[(start + n) % 8, 0], D8[(start + n) % 8, 1])) return;
-    }
-
-    bool Roam(int x, int y, int z, int dx, int dy)
-    {
-        Mat self = Get(x, y, z), to = Get(x + dx, y + dy, z);
-        var k = Info[(int)to].kind;
-        if (k == Kind.Gas && to != self && to != Mat.Smoke && to != Mat.Steam)      // lighter gas rises through heavier, heavier sinks through lighter
-        {
-            float d = Info[(int)to].density - Info[(int)self].density;
-            if (!(dy > 0 && d > .3f || dy < 0 && d < -.3f)) return false;
-        }
-        else if (k != Kind.Empty) return false;
-        return TryMove(x, y, z, dx, dy, 0);
-    }
-
-    // plasma: a short-lived burst of heat that lights fuel, melts plating and ice, and is quenched by water and coolant
-    void Glow(int x, int y, int z)
-    {
-        int i = Id(x, y, z);
-        if (life[i] == 0) { Set(x, y, z, Mat.Air); return; }
-        life[i]--;
-        if (Contact(x, y, z, Mat.Plasma)) return;
-        int k = rng.Next(4);
-        if (!Roam(x, y, z, k == 0 ? 1 : k == 1 ? -1 : 0, k >= 2 ? 1 : 0)) Roam(x, y, z, 0, 1);
-        Wake(x, y, z);
-    }
 
     // a pressure tank bursts: the whole tank becomes its contents, and some of it is thrown clear
     void Rupture(int x, int y, int z)

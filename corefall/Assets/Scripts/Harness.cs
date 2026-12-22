@@ -384,10 +384,10 @@ public class Harness : MonoBehaviour
         var wire = Chamber(14, 4); wire.Fill(1, 1, 0, 12, 1, 0, Mat.Water); wire.Fill(1, 2, 0, 3, 2, 0, Mat.Metal);
         var live = wire.Conduct(World.Center(6, 1, 0), 100);
         if (live.Count < 14 || !wire.Wired(live, World.Center(2, 2, 0))) bad.Add("current runs through water and metal (" + live.Count + " cells)");
-        var lod = Chamber(80, 60); lod.SetFocus(5, 40, 15); lod.Fill(5, 45, 0, 5, 45, 0, Mat.Sand); lod.Fill(75, 45, 0, 75, 45, 0, Mat.Sand);
+        var lod = Chamber(400, 60); lod.SetFocus(5, 40, 15); lod.Fill(5, 45, 0, 5, 45, 0, Mat.Sand); lod.Fill(360, 45, 0, 360, 45, 0, Mat.Sand);
         int Top(World c, int x) { for (int gy = 58; gy > 0; gy--) if (c.Get(x, gy, 0) == Mat.Sand) return gy; return -1; }
-        Run(lod, 14); int nearAt = Top(lod, 5), farAt = Top(lod, 75); Run(lod, 200);
-        if (nearAt >= farAt - 10 || Top(lod, 75) > 3) bad.Add("far cells fall slower than near ones but still land (near at " + nearAt + ", far at " + farAt + " after 14 steps, far at " + Top(lod, 75) + " after 200)");
+        Run(lod, 14); int nearAt = Top(lod, 5), farAt = Top(lod, 360); Run(lod, 200);
+        if (nearAt >= farAt - 10 || Top(lod, 360) > 3) bad.Add("far cells fall slower than near ones but still land (near at " + nearAt + ", far at " + farAt + " after 14 steps, far at " + Top(lod, 360) + " after 200)");
         var tableBad = World.ReactionCheck(); if (tableBad != null) bad.Add(tableBad);
         var stainBad = game.StatusCheck(); if (stainBad != null) bad.Add("status: " + stainBad);
         var eat = Chamber(14, 6); eat.Fill(1, 1, 0, 5, 1, 0, Mat.Rock); eat.Fill(8, 1, 0, 12, 1, 0, Mat.Glass); eat.Fill(1, 2, 0, 12, 2, 0, Mat.Acid); Run(eat, 400);
@@ -684,12 +684,27 @@ public class Harness : MonoBehaviour
             ? "every kind on layers 1 and 3: only unlocked creatures, " + shallowCount + " creatures on layer 1 against " + deepCount + " on layer 3"
             : "too early: " + string.Join(", ", early));
 
+        // the step runs in blocks on all cores: matter crossing block edges and the seam is neither lost nor doubled
+        {
+            var bw = new World(400, 200, 1, 7) { wrap = true };
+            bw.Fill(0, 0, 0, 399, 3, 0, Mat.Rock);
+            for (int ledge = 30; ledge < 400; ledge += 90) bw.Fill(ledge, 60, 0, ledge + 40, 62, 0, Mat.Rock);
+            for (int bx = -60; bx < 340; bx++) for (int by = 100; by < 150; by++) bw.Set(bx, by, 0, (bx + 60) / 50 % 2 == 0 ? Mat.Water : Mat.Sand);
+            int Matter() { int n = bw.Flyers.Count; for (int x = 0; x < bw.W; x++) for (int y = 0; y < bw.H; y++) { var m = bw.Get(x, y, 0); if (m == Mat.Water || m == Mat.Sand) n++; } return n; }
+            int poured = Matter();
+            for (int step = 0; step < 500; step++) bw.Step();
+            int left = Matter(), neverFell = 0;
+            for (int x = 0; x < bw.W; x++) for (int yy = 110; yy < bw.H; yy++) if (bw.Get(x, yy, 0) != Mat.Air) neverFell++;
+            if (left != poured) cyl.Add("stepping in blocks turned " + poured + " cells of water and sand into " + left);
+            if (neverFell > 0) cyl.Add(neverFell + " cells never fell: a block was not run");
+        }
+
         // the strip is seamless: columns either side of the seam differ no more than any others, and the player walks over it and on
         game.forceKind = (int)MapKind.Asteroid; game.depth = 0; game.LoadLevel();
         var cyw = game.world; float lap = cyw.W * World.S;
         int Diff(int xa, int xb) { int n = 0; for (int dy = 0; dy < cyw.H; dy++) if (cyw.Blocks(xa, dy, 0) != cyw.Blocks(xb, dy, 0)) n++; return n; }
         int seamDiff = Diff(cyw.W - 1, 0), usual = 0; for (int xx = 100; xx < 140; xx++) usual += Diff(xx, xx + 1); usual /= 40;
-        if (seamDiff > usual * 2 + 6) cyl.Add("the sground has a seam: neighbouring columns differ in " + seamDiff + " cells there, " + usual + " elsewhere");
+        if (seamDiff > usual * 2 + 6) cyl.Add("the ground has a seam: neighbouring columns differ in " + seamDiff + " cells there, " + usual + " elsewhere");
         int sgx = cyw.W - 40, sground = 0; for (int gy = cyw.H - 1; gy > 0; gy--) if (cyw.Blocks(sgx, gy, 0)) { sground = gy; break; }
         cyw.Fill(sgx, sground - 3, 0, sgx + 79, sground, 0, Mat.Rock); cyw.Fill(sgx, sground + 1, 0, sgx + 79, sground + 30, 0, Mat.Air);
         p.pos = new Vector3((sgx + 4) * World.S, (sground + 1) * World.S + .05f, p.pos.z); p.vel = Vector3.zero;
@@ -699,7 +714,7 @@ public class Harness : MonoBehaviour
         input.move = Vector2.zero;
         yield return Seconds(.3f);
         float camGap = Mathf.Abs(game.cam.transform.position.x - p.pos.x);
-        if (p.pos.x < lap + 1f || !p.onGround || camGap > 9) cyl.Add("walking over the seam stopped at x " + p.pos.x.ToString("0.0") + " of " + lap.ToString("0.0") + " (sground " + p.onGround + ", camera " + camGap.ToString("0.0") + " m off)");
+        if (p.pos.x < lap + 1f || !p.onGround || camGap > 9) cyl.Add("walking over the seam stopped at x " + p.pos.x.ToString("0.0") + " of " + lap.ToString("0.0") + " (ground " + p.onGround + ", camera " + camGap.ToString("0.0") + " m off)");
         Add("cylinder", cyl.Count == 0, cyl.Count == 0 ? "cells repeat every lap; sand, water and a slab on a pillar behave across the seam; the ground meets itself (" + seamDiff + " cells differ at the seam, " + usual + " elsewhere); the player walks over it with the camera following" : "failed: " + string.Join("; ", cyl));
 
         // the debug panel's jump: straight to layer 4 as a foundry, then to the deck after layer 2, alive each time

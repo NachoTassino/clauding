@@ -4,7 +4,7 @@ using System.Collections.Generic;
 // What touching does. Every reaction between two materials is one row of the table in BuildReactions (after Noita's materials.xml
 // reactions): when a cell of A has B beside it, one time in `odds` per look, B becomes outB, A becomes outA (one time in `spent`), and an
 // action may follow (light it, melt it, burst it). A new material only needs its rows, and the engine (Contact) already runs them: the
-// cell rules of Fall, Pour and Drift in Physics.cs are the only other place that decides what a cell does.
+// cell rules in Sim.cs are the only other place that decides what a cell does.
 //   - Rows name a material or a Tag, so "everything that boils" or "everything acid eats" is written once.
 //   - One row per pair; the first one written wins, so specific rows go before general ones.
 //   - A cell with a row for a neighbour stays awake while it is beside it, so the reaction is tried again next step.
@@ -13,7 +13,7 @@ public enum Do : byte { None, Ignite, Slag, Rupture }
 
 public partial class World
 {
-    struct Reaction { public int odds, spent; public Mat outA, outB; public Do act; public bool stop; }
+    struct Reaction { public int odds, spent; public Mat outA, outB; public Do act; public byte stop; }
 
     const Mat Same = (Mat)255;                                   // "leave it as it is"
     const int Mats = 64;                                         // the table is Mats x Mats (the shader palette holds 64)
@@ -53,7 +53,7 @@ public partial class World
             {
                 int at = (int)ma * Mats + (int)mb;
                 if (pair[at].odds != 0) continue;                // the first row for a pair wins
-                pair[at] = new Reaction { odds = odds, spent = spent, outA = outA, outB = outB, act = act, stop = stop };
+                pair[at] = new Reaction { odds = odds, spent = spent, outA = outA, outB = outB, act = act, stop = (byte)(stop ? 1 : 0) };
                 reactive[(int)ma] = true;
             }
     }
@@ -115,39 +115,6 @@ public partial class World
         Rule(Mat.Cryo, Mat.Plasma, 1, outA: Mat.Steam, spent: 3, outB: Mat.Air);
         // steam turns back to water on anything cold
         Rule(Mat.Steam, Tag.Cold, 1, outA: Mat.Water);
-    }
-
-    // The contact reactions of the cell at x,y,z (Mat m). True when it was used up or the row stops it there: nothing more to do with it.
-    bool Contact(int x, int y, int z, Mat m)
-    {
-        if (!reactive[(int)m]) return false;
-        bool waiting = false;
-        for (int n = 0, ends = flat ? 4 : 6; n < ends; n++)
-        {
-            int X = x + N6[n, 0], Y = y + N6[n, 1], Z = z + N6[n, 2];
-            var r = pair[(int)m * Mats + (int)Get(X, Y, Z)];
-            if (r.odds == 0) continue;
-            if (r.odds > 1 && rng.Next(r.odds) != 0) { waiting = true; continue; }
-            if (r.outB != Same)
-            {
-                var was = Info[(int)Get(X, Y, Z)].kind;
-                Set(X, Y, Z, r.outB);
-                var now = Info[(int)r.outB].kind;
-                if ((was == Kind.Solid || was == Kind.Powder) && now != Kind.Solid && now != Kind.Powder) { if (r.outB == Mat.Air) Destroyed++; NoteRemoved(X, Y); }   // what it held up may fall
-            }
-            switch (r.act)
-            {
-                case Do.Ignite: Ignite(X, Y, Z); break;
-                case Do.Slag: HotSlag(X, Y, Z); break;
-                case Do.Rupture: Rupture(X, Y, Z); break;
-            }
-            bool used = r.outA != Same && (r.spent <= 1 || rng.Next(r.spent) == 0);
-            if (used) Set(x, y, z, r.outA);
-            if (used || r.stop) return true;
-            waiting = true;
-        }
-        if (waiting) Wake(x, y, z);
-        return false;
     }
 
     // for the harness: every row makes sense (materials exist, odds are real, the actor is marked reactive)
