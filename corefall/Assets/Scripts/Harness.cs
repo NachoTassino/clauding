@@ -252,9 +252,10 @@ public class Harness : MonoBehaviour
             for (int i = 0; i < 300 && !File.Exists(shot); i++) yield return null;
             yield return new WaitForSecondsRealtime(.5f);
         }
-        Application.Quit();
+        Application.Quit(exitCode);
     }
 
+    int exitCode;
     [Serializable] class Step { public string step; public bool passed; public string detail; }
     [Serializable] class Report { public int version = 1; public List<Step> steps = new List<Step>(); }
 
@@ -310,18 +311,13 @@ public class Harness : MonoBehaviour
         game.Explode(p.pos + new Vector3(4, -.5f, 0), 2f, 0, 3, 0, null);
         Add("destroy", game.world.Destroyed > destroyed, "a blast removed " + (game.world.Destroyed - destroyed) + " blocks");
 
-        var w = new World(8, 8, 8, 1);
-        w.Fill(0, 0, 0, 7, 0, 7, Mat.Hull);
-        w.Set(3, 5, 3, Mat.Sand); w.Set(5, 5, 5, Mat.Water); w.Set(1, 1, 1, Mat.Lava); w.Set(2, 1, 1, Mat.Water);
+        var w = new World(16, 16, 1);
+        w.Fill(0, 0, 0, 15, 0, 0, Mat.Hull);
+        w.Set(9, 12, 0, Mat.Sand); w.Set(13, 5, 0, Mat.Water); w.Set(1, 1, 0, Mat.Lava); w.Set(2, 1, 0, Mat.Water);
         for (int i = 0; i < 20; i++) w.Step();
         int sand = 0, water = 0;
-        for (int x = 0; x < 8; x++) for (int z = 0; z < 8; z++) { if (w.Get(x, 1, z) == Mat.Sand) sand++; if (w.Get(x, 1, z) == Mat.Water) water++; }
-        var flat = new World(8, 16, 1, 1);                    // the one-slice world the game is played in
-        flat.Fill(0, 0, 0, 7, 0, 0, Mat.Hull);
-        flat.Set(3, 12, 0, Mat.Sand);
-        for (int i = 0; i < 8; i++) flat.Step();              // falling starts slowly
-        bool landed = flat.Get(3, 1, 0) == Mat.Sand && flat.Get(3, 1, 7) == Mat.Sand;
-        Add("materials", sand == 1 && water == 1 && w.Get(1, 1, 1) == Mat.Obsidian && landed, "sand and water fell to the floor, also in the flat world; lava met water and turned to obsidian");
+        for (int x = 0; x < 16; x++) { if (w.Get(x, 1, 0) == Mat.Sand) sand++; if (w.Get(x, 1, 0) == Mat.Water) water++; }
+        Add("materials", sand == 1 && water == 1 && w.Get(1, 1, 0) == Mat.Obsidian, "sand and water fell to the floor; lava met water and turned to obsidian (" + sand + " sand, " + water + " water on the floor)");
 
         // space materials: each pair is run in a small sealed chamber and checked for what it should turn into
         string DecorAudit() { var s = new List<string>(); for (int k = 0; k < 10; k++) if (Game.decorStats[k, 0] > 0) s.Add(Game.KindNames[k] + " " + Game.decorStats[k, 1] + "/" + Game.decorStats[k, 0]); return string.Join(", ", s); }
@@ -330,7 +326,7 @@ public class Harness : MonoBehaviour
             foreach (int hx in new[] { 5, 9, 12, 15 }) m.Hold(new[] { 3 * 20 + hx }, new[] { 4 * 20 + hx }, null);
             m.Set(5, 3, 0, Mat.Air); m.Set(9, 3, 0, Mat.Water); m.Set(12, 3, 0, Mat.Ice); m.Fill(15, 3, 0, 15, 3, 0, Mat.Air); m.CheckMounts();
             return n == 3 && s == 1 ? null : "mounts: " + n + " lost (want 3: broken, melted and swept), " + s + " by the sweep (want 1)"; }
-        World Chamber(int cw, int ch) { var c = new World(cw, ch, 1, 7); c.Fill(0, 0, 0, cw - 1, 0, 0, Mat.Hull); c.Fill(0, ch - 1, 0, cw - 1, ch - 1, 0, Mat.Hull); c.Fill(0, 0, 0, 0, ch - 1, 0, Mat.Hull); c.Fill(cw - 1, 0, 0, cw - 1, ch - 1, 0, Mat.Hull); return c; }
+        World Chamber(int cw, int ch) { var c = new World(cw, ch, 7); c.Fill(0, 0, 0, cw - 1, 0, 0, Mat.Hull); c.Fill(0, ch - 1, 0, cw - 1, ch - 1, 0, Mat.Hull); c.Fill(0, 0, 0, 0, ch - 1, 0, Mat.Hull); c.Fill(cw - 1, 0, 0, cw - 1, ch - 1, 0, Mat.Hull); return c; }
         int Count(World c, Mat m) { int n = 0; for (int gx = 0; gx < c.W; gx++) for (int gy = 0; gy < c.H; gy++) if (c.Get(gx, gy, 0) == m) n++; return n; }
         void Run(World c, int steps) { c.WakeAll(); for (int k = 0; k < steps; k++) c.Step(); }
         var bad = new List<string>();
@@ -405,7 +401,7 @@ public class Harness : MonoBehaviour
         if (Count(thm, Mat.Basalt) == 0) fresh.Add("burnt thermite sets as basalt");
         Add("layer-materials", fresh.Count == 0, fresh.Count == 0 ? "snow melts, sand fuses to glass, acid rusts metal, slag sets as basalt and water-quenched slag as obsidian" : "failed: " + string.Join("; ", fresh));
 
-        var tank = new World(40, 60, 1, 1);                    // a slab of water dropped into a basin
+        var tank = new World(40, 60, 1);                    // a slab of water dropped into a basin
         tank.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); tank.Fill(0, 0, 0, 0, 59, 0, Mat.Hull); tank.Fill(39, 0, 0, 39, 59, 0, Mat.Hull);
         tank.Fill(18, 30, 0, 21, 49, 0, Mat.Water); tank.WakeAll();
         int whole = 0, strayed = 0;                             // mid-fall: the longest unbroken run in each column it fell in, and drops shed off its sides
@@ -420,7 +416,7 @@ public class Harness : MonoBehaviour
         strayed += tank.Flyers.Count;
         int firstLoss = -1;
         World.NoDrops = true;
-        var plain = new World(40, 60, 1, 1); plain.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); plain.Fill(0, 0, 0, 0, 59, 0, Mat.Hull); plain.Fill(39, 0, 0, 39, 59, 0, Mat.Hull);
+        var plain = new World(40, 60, 1); plain.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); plain.Fill(0, 0, 0, 0, 59, 0, Mat.Hull); plain.Fill(39, 0, 0, 39, 59, 0, Mat.Hull);
         plain.Fill(18, 30, 0, 21, 49, 0, Mat.Water); plain.WakeAll();
         for (int i = 0; i < 300; i++) { plain.Step(); plain.Fly(1 / 30f); }
         int plainWater = 0; for (int gx = 1; gx < 39; gx++) for (int gy = 1; gy < 60; gy++) if (plain.Get(gx, gy, 0) == Mat.Water) plainWater++;
@@ -494,7 +490,7 @@ public class Harness : MonoBehaviour
         Add("chunks", sawChunk && settled.w.Chunks.Count == 0 && metalBack >= 56 && crumbled.w.Chunks.Count == 0 && grit > 50 && plates < 20,
             "a slab with its pillar blasted away fell as a body (" + sawChunk + "), a short fall set it back as " + metalBack + " of 64 plate cells (" + scrapBack + " scrap, " + settled.w.Chunks.Count + " still moving" + (settled.w.Chunks.Count > 0 ? ": speed " + settled.w.Chunks[0].vel + " spin " + settled.w.Chunks[0].omega + " calm " + settled.w.Chunks[0].calm + " at " + settled.w.Chunks[0].pos : "") + ") and a long one broke it into " + grit + " cells of rubble (" + plates + " plates left whole)");
 
-        var pit = new World(40, 40, 1, 3);                     // a blast in a sand pit: the sand is thrown out and comes back down as cells
+        var pit = new World(40, 40, 3);                     // a blast in a sand pit: the sand is thrown out and comes back down as cells
         pit.Fill(0, 0, 0, 39, 0, 0, Mat.Hull); pit.Fill(0, 0, 0, 0, 39, 0, Mat.Hull); pit.Fill(39, 0, 0, 39, 39, 0, Mat.Hull); pit.Fill(10, 1, 0, 29, 6, 0, Mat.Sand);
         pit.Throw(World.Center(20, 3, 0), 6 * World.S, 6);
         int thrown = pit.Flyers.Count;
@@ -504,7 +500,7 @@ public class Harness : MonoBehaviour
 
         // the cylinder: x wraps, so what straddles the seam behaves as one thing
         var cyl = new List<string>();
-        World Ring(int rw, int rh) { var c = new World(rw, rh, 1, 5) { wrap = true }; c.Fill(0, 0, 0, rw - 1, 0, 0, Mat.Hull); return c; }
+        World Ring(int rw, int rh) { var c = new World(rw, rh, 5) { wrap = true }; c.Fill(0, 0, 0, rw - 1, 0, 0, Mat.Hull); return c; }
         var rg = Ring(40, 40); rg.Set(-1, 5, 0, Mat.Rock);
         if (rg.Get(39, 5, 0) != Mat.Rock || rg.Get(79, 5, 0) != Mat.Rock || rg.Get(-41, 5, 0) != Mat.Rock) cyl.Add("cells do not repeat every W");
         rg = Ring(40, 40); rg.Set(0, 20, 0, Mat.Sand); rg.Set(39, 20, 0, Mat.Sand); Run(rg, 80);
@@ -521,7 +517,25 @@ public class Harness : MonoBehaviour
         Add("props", Game.PropsCheck(out string propNote), propNote);
         Add("decor", Game.DecorCheck(out string decorNote), decorNote);
 
-        var pool = new World(20, 20, 1, 1);                    // what the terrain shaders are told about a pool and a fall
+        var fall = new World(40, 60, 9) { wrap = true };      // water falling across the seam, read by both copies of the rule
+        fall.Fill(0, 0, 0, 39, 0, 0, Mat.Hull);
+        for (int fx = -6; fx < 6; fx++) for (int fy = 40; fy < 52; fy++) fall.Set(fx, fy, 0, Mat.Water);
+        int apart = 0, streaks = 0;
+        for (int i = 0; i < 30; i++) { fall.Step(); apart += fall.CopiesDiffer(ref streaks); }
+        Add("copies", apart == 0 && streaks > 0, "the jobs' copy of Get and Streak answers as the plain one (" + apart + " differences, " + streaks + " streak cells)");
+
+        // the loading screen: the build waits until it has been drawn
+        bool ran = false; game.quiet = false;
+        game.Generate(() => ran = true);
+        game.quiet = true;
+        bool held = !ran;
+        yield return new WaitForEndOfFrame();
+        var banner = ScreenCapture.CaptureScreenshotAsTexture();
+        File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(path), "loading.png"), banner.EncodeToPNG()); Destroy(banner);
+        for (int i = 0; i < 4; i++) yield return null;
+        Add("loading", held && ran, "the level is built after the loading screen is drawn (waited " + held + ", built " + ran + ")");
+
+        var pool = new World(20, 20, 1);                    // what the terrain shaders are told about a pool and a fall
         pool.Fill(0, 0, 0, 19, 1, 0, Mat.Rock); pool.Fill(0, 2, 0, 19, 4, 0, Mat.Water); pool.Set(10, 12, 0, Mat.Water);
         pool.Survey(0, 0, 20, 20);
         bool surveyed = pool.CellData(5, 4).b == 0 && pool.CellData(5, 2).b == 2 && pool.CellData(5, 1).b == 63 && pool.CellData(10, 12).a == 255
@@ -616,7 +630,7 @@ public class Harness : MonoBehaviour
                 Picture(lw, variety, Tile * 10, k * Tile, (3 - again) * Tile, Tile, Tile, Mathf.CeilToInt(lw.W / (float)Tile));
                 if (Count(lw, Mat.Bedrock) < 200) maps.Add(label + " has no hard rock"); else hard++;
                 if (!Reach(lw, p.pos, game.ExitPos)) maps.Add(label + " has no way to the exit");
-                if (Count(lw, Mat.Glass) == 0) maps.Add(label + " has no vault or crate (" + game.note + ")");
+                if (Count(lw, Mat.Glass) == 0) maps.Add(label + " has no vault or crate");
                 if (marker[k].n > 0 && Count(lw, marker[k].m) < marker[k].n) maps.Add(label + " lacks " + marker[k].m);
                 if (k == 0) foreach (var ct in game.LevelCreatures()) if (ct != EnemyType.Mite && ct != EnemyType.Drifter && ct != EnemyType.Spitter) maps.Add(label + " holds a creature a first level should not: " + ct.name);
                 if (game.landmark == null) maps.Add(label + " has no landmark");
@@ -686,7 +700,7 @@ public class Harness : MonoBehaviour
 
         // the step runs in blocks on all cores: matter crossing block edges and the seam is neither lost nor doubled
         {
-            var bw = new World(400, 200, 1, 7) { wrap = true };
+            var bw = new World(400, 200, 7) { wrap = true };
             bw.Fill(0, 0, 0, 399, 3, 0, Mat.Rock);
             for (int ledge = 30; ledge < 400; ledge += 90) bw.Fill(ledge, 60, 0, ledge + 40, 62, 0, Mat.Rock);
             for (int bx = -60; bx < 340; bx++) for (int by = 100; by < 150; by++) bw.Set(bx, by, 0, (bx + 60) / 50 % 2 == 0 ? Mat.Water : Mat.Sand);
@@ -725,6 +739,7 @@ public class Harness : MonoBehaviour
         bool toDeck = game.depth == 1 && game.InDeck && game.state == State.Playing;
         Add("debug-jump", toLevel && toDeck, "debug panel jump: layer 4 foundry " + (toLevel ? "ok" : "wrong") + ", deck after layer 2 " + (toDeck ? "ok" : "wrong"));
 
+        exitCode = report.steps.TrueForAll(s => s.passed) ? 0 : 1;
         File.WriteAllText(path, JsonUtility.ToJson(report, true));
     }
 }

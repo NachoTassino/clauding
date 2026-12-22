@@ -10,8 +10,9 @@ public partial class Game
     Font wide, mono, dot, jp;
     void LoadFonts()
     {
-        wide = Resources.Load<Font>("Fonts/Wide"); mono = Resources.Load<Font>("Fonts/Mono");
-        dot = Resources.Load<Font>("Fonts/Dot"); jp = Resources.Load<Font>("Fonts/Jp");
+        // only fonts with a known licence (SIL OFL, see CREDITS.md): the heavy one doubles as the headline face, the mono one as the small print
+        jp = wide = Resources.Load<Font>("Fonts/Jp");
+        mono = dot = Resources.Load<Font>("Fonts/Mono");
     }
 
     static readonly Dictionary<(Color, float, float, float), Material> materials = new Dictionary<(Color, float, float, float), Material>();

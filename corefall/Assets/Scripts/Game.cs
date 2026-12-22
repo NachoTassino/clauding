@@ -85,8 +85,15 @@ public partial class Game : MonoBehaviour
         player.rig.onStep = () => Play(Sound.Step, .45f);
         player.rig.onLand = () => Play(Sound.Land, .7f);
         depth = 0; inDeck = false; runTime = 0; state = State.Playing; deathCause = "";
-        LoadLevel();
-        Say("A D move   W jump, jet   S crouch   LMB fire   E use   F kick   TAB bag", 14);
+        Generate(() => { LoadLevel(); Say("A D move   W jump, jet   S crouch   LMB fire   E use   F kick   TAB bag", 14); });
+    }
+
+    // Building a level blocks the only main thread for seconds, so the loading screen (Hud) is drawn first and the work runs two frames later.
+    System.Action pending; int pendingSince;
+    public void Generate(System.Action build)
+    {
+        if (quiet) build();                          // the harness wants the level at once
+        else { pending = build; pendingSince = Time.frameCount; }
     }
 
     public void Say(string text, float seconds = 4) { message = text; message_t = seconds; }
@@ -106,6 +113,11 @@ public partial class Game : MonoBehaviour
 
     void Update()
     {
+        if (pending != null)
+        {
+            if (Time.frameCount > pendingSince + 1) { var build = pending; pending = null; build(); }
+            return;
+        }
         float dt = Mathf.Min(Time.deltaTime, 1f / 30);
         if (!scripted) ReadInput();
         if (message_t > 0) message_t -= dt;
@@ -140,7 +152,8 @@ public partial class Game : MonoBehaviour
         input.move = new Vector2((Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0), 0);
         input.jump = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W);
         input.jumpDown |= Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W);
-        input.crouch = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.C) || Input.GetKey(KeyCode.LeftControl);
+        input.crouch = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.C)
+            || Application.platform != RuntimePlatform.WebGLPlayer && Input.GetKey(KeyCode.LeftControl);      // in a browser Ctrl+W closes the tab
         input.fire = Input.GetMouseButton(0);
         input.fireDown |= Input.GetMouseButtonDown(0);
         input.alt = Input.GetMouseButton(1);

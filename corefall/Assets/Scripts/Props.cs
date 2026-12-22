@@ -156,7 +156,7 @@ public partial class Game
                 foreach (char ch in row) if (ch != '.' && !(ch == '~' && p.contents != null) && !Legend.ContainsKey(ch)) bad.Add(p.name + " uses '" + ch + "'");
             }
         }
-        var w = new World(40, 30, 1, 5);
+        var w = new World(40, 30, 5);
         w.Fill(0, 0, 0, 39, 1, 0, Mat.Hull);
         bool stood = StampProp(w, Props[0], 20, 2, Mat.Water);
         if (!stood) bad.Add("a barrel would not stand on a flat floor");
@@ -443,7 +443,7 @@ public partial class Game
                     foreach (char ch in row) if (ch != '.' && DecorId(ch) == 0) bad.Add(d.name + " uses '" + ch + "'");
                 }
             }
-        var w = new World(40, 40, 1, 2);
+        var w = new World(40, 40, 2);
         w.Fill(0, 0, 0, 39, 5, 0, Mat.Rock); w.Fill(10, 6, 0, 20, 12, 0, Mat.Water);
         var before = new Mat[40 * 40]; for (int i = 0; i < before.Length; i++) before[i] = w.Get(i % 40, i / 40, 0);
         bool painted = StampDecor(w, Decor[0].art, 16, 20), again = StampDecor(w, Decor[0].art, 18, 21);

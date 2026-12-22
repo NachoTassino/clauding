@@ -89,6 +89,13 @@ public partial class Game
         float k = Screen.height / 720f, W = Screen.width / k, H = 720;
         GUI.matrix = Matrix4x4.Scale(new Vector3(k, k, 1));
         tip = "";
+        if (pending != null)
+        {
+            Box(new Rect(0, 0, W, H), Ink);
+            Label(new Rect(0, H / 2 - 50, W, 80), "GENERATING", huge, Acid);
+            Label(new Rect(0, H / 2 + 40, W, 26), "carving the planetoid - a few seconds", center, Bone);
+            return;
+        }
 
         // damage numbers
         foreach (var n in popups)
@@ -381,7 +388,7 @@ public partial class Game
         depth = layer;
         player.dead = false; player.hp = player.maxHp; deathCause = "";
         if (deck) LoadDeck();
-        else { forceKind = kind; LoadLevel(); forceKind = -1; }
+        else Generate(() => { forceKind = kind; LoadLevel(); forceKind = -1; });
         state = State.Playing;
     }
     public bool InDeck => inDeck;

@@ -6,7 +6,7 @@ The look follows the NULLSPEED moodboard. The world is simulated as flat cells (
 
 The mood is lonely and uneasy: muted lighting, a dark ambient score, and now and then a sound from somewhere out in the dark. All audio is synthesised in `Assets/Scripts/Sound.cs`.
 
-Run `Build/Game.exe`. The earlier third-person 3D version is kept at `Backup3D/Build/Game.exe`.
+Run `Build/Game.exe`.
 
 A / D move, W or Space jump and jet, S crouch, mouse aim, left click fire, right click throw flask, F kick, E use, Tab inventory, 1-8 or wheel switch, Esc pause, F1 debug panel (jump to any layer and map kind, or to the safe deck). Point the mouse at anything to see its name in the bottom left corner.
 

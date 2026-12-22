@@ -35,7 +35,7 @@ public class Actor
 
     public bool Collides(World w, Vector3 p)
     {
-        int x0 = World.C(p.x - half), x1 = World.C(p.x + half), y0 = World.C(p.y + .01f), y1 = World.C(p.y + height), z0 = w.D == 1 ? 0 : World.C(p.z - half), z1 = w.D == 1 ? 0 : World.C(p.z + half);
+        int x0 = World.C(p.x - half), x1 = World.C(p.x + half), y0 = World.C(p.y + .01f), y1 = World.C(p.y + height), z0 = 0, z1 = 0;
         for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++)
             if (w.Blocks(x, y, z)) return true;
         return false;

@@ -12,7 +12,7 @@ public partial class World
     {
         [NativeDisableUnsafePtrRestriction] public Mat* cells;
         [NativeDisableUnsafePtrRestriction] public byte* life, decor, kinds;
-        public int W, H, D;
+        public int W, H;
         public bool wrap;
 
         public int Wx(int x) { if (!wrap || (uint)x < (uint)W) return x; x %= W; return x < 0 ? x + W : x; }
@@ -20,7 +20,7 @@ public partial class World
         public Mat Get(int x, int y)
         {
             x = Wx(x);
-            return x >= 0 && y >= 0 && x < W && y < H ? cells[y * D * W + x] : (y >= H ? Mat.Air : Mat.Hull);
+            return x >= 0 && y >= 0 && x < W && y < H ? cells[y * W + x] : (y >= H ? Mat.Air : Mat.Hull);
         }
         public byte Decor(int x, int y) { x = Wx(x); return x >= 0 && y >= 0 && x < W && y < H ? decor[y * W + x] : (byte)0; }
 
@@ -35,12 +35,33 @@ public partial class World
                 if (Of(under) == Kind.Liquid)
                 {
                     var beyond = Of(Get(cx, y - d - 1));
-                    if ((beyond == Kind.Empty || beyond == Kind.Gas || beyond == Kind.Fire) && d <= System.Math.Max(2, (int)life[(y - d) * D * W + cx])) return under;
+                    if ((beyond == Kind.Empty || beyond == Kind.Gas || beyond == Kind.Fire) && d <= System.Math.Max(2, (int)life[(y - d) * W + cx])) return under;
                 }
                 break;
             }
             return Mat.Air;
         }
+    }
+
+    // for the harness: how many cells (and the images past the seam) the jobs' copy of Get and Streak answers differently
+    public unsafe int CopiesDiffer(ref int streaks)
+    {
+        int bad = 0;
+        fixed (Mat* c = cells) fixed (byte* l = life, d = decor)
+        {
+            var kindAt = KindTable();
+            fixed (byte* k = kindAt)
+            {
+                var copy = new Cells { cells = c, life = l, decor = d, kinds = k, W = W, H = H, wrap = wrap };
+                for (int y = 0; y < H; y++) for (int x = -2; x < W + 2; x++)
+                {
+                    var s = Streak(x, y);
+                    if (s != Mat.Air) streaks++;
+                    if (copy.Get(x, y) != Get(x, y, 0) || copy.Streak(x, y) != s) bad++;
+                }
+            }
+        }
+        return bad;
     }
 
     [BurstCompile]

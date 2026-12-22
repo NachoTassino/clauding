@@ -14,7 +14,7 @@ public struct MatInfo
     { kind = k; color = new Color(r, g, b, a); durability = dur; flammable = flam; density = den; this.glow = glow; this.hp = hp; }
 }
 
-// Cell world, one cell thick in play (D == 1): terrain, falling powder, flowing liquids, gases, fire and their reactions.
+// Cell world, one cell thick (z is always 0): terrain, falling powder, flowing liquids, gases, fire and their reactions.
 // Space rules: flame needs an oxidiser (oxygen, or a fuel that carries its own), heat comes from plasma and slag, cold from cryo and ice.
 public partial class World
 {
@@ -72,7 +72,7 @@ public partial class World
         new MatInfo(Kind.Solid, .17f,.13f,.26f, dur:4, glow:.03f),            // bedrock: pressed hard rock, past every starting tool (power 3)
     };                                                                        // _MatCol holds 64
 
-    public readonly int W, H, D;
+    public readonly int W, H;
     readonly Mat[] cells;
     readonly byte[] life;
     readonly sbyte[] vx;                   // sideways speed of a moving liquid, cells per step (life is the fall speed)
@@ -85,17 +85,14 @@ public partial class World
     public bool HasRad;                    // radioactive ore was placed somewhere
     readonly Dictionary<int, int> blastAt = new Dictionary<int, int>();
 
-    readonly bool flat;                    // a single slice: every depth reads as that slice
-
-    public World(int w, int h, int d, int seed)
+    public World(int w, int h, int seed)
     {
-        W = w; H = h; D = d;
-        cells = new Mat[w * h * d]; life = new byte[cells.Length]; vx = new sbyte[cells.Length]; heat = new byte[cells.Length]; stamp = new int[cells.Length];
+        W = w; H = h;
+        cells = new Mat[w * h]; life = new byte[cells.Length]; vx = new sbyte[cells.Length]; heat = new byte[cells.Length]; stamp = new int[cells.Length];
         rng = new System.Random(seed);
-        flat = d == 1;
         BuildReactions();
         decor = new byte[w * h];
-        anch = new byte[w * h * d];
+        anch = new byte[w * h];
         BuildSim(seed);
     }
 
@@ -112,9 +109,9 @@ public partial class World
     // the shortest signed distance from a to b along x, in cells
     public int Dx(int a, int b) { int d = b - a; if (!wrap) return d; d %= W; return d > W / 2 ? d - W : d < -W / 2 ? d + W : d; }
 
-    public bool In(int x, int y, int z) { if (wrap) x = Wx(x); return x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D; }
-    int Id(int x, int y, int z) { if (wrap) x = Wx(x); return (y * D + z) * W + x; }
-    public Mat Get(int x, int y, int z) { if (flat) z = 0; return In(x, y, z) ? cells[Id(x, y, z)] : (y >= H ? Mat.Air : Mat.Hull); }
+    public bool In(int x, int y, int z) { if (wrap) x = Wx(x); return x >= 0 && y >= 0 && z == 0 && x < W && y < H; }
+    int Id(int x, int y, int z) { if (wrap) x = Wx(x); return y * W + x; }
+    public Mat Get(int x, int y, int z) { z = 0; return In(x, y, z) ? cells[Id(x, y, z)] : (y >= H ? Mat.Air : Mat.Hull); }
     public static int C(float v) => Mathf.FloorToInt(v / S);
     public Mat At(Vector3 p) => Get(C(p.x), C(p.y), C(p.z));
     public bool Blocks(int x, int y, int z) { var k = Info[(int)Get(x, y, z)].kind; return k == Kind.Solid || k == Kind.Powder; }
@@ -125,13 +122,13 @@ public partial class World
     static bool SelfOx(Mat m) => m == Mat.Hydrazine || m == Mat.Thermite || m == Mat.Tank;
     public static bool Conductive(Mat m) => m == Mat.Water || m == Mat.Blood || m == Mat.Sludge || m == Mat.Acid || m == Mat.Lava || m == Mat.Plasma || m == Mat.Metal || m == Mat.Scrap;
 
-    public void Put(Vector3 p, Mat m) { int x = C(p.x), y = C(p.y), z = flat ? 0 : C(p.z); if (In(x, y, z) && !Blocks(x, y, z)) Set(x, y, z, m); }
+    public void Put(Vector3 p, Mat m) { int x = C(p.x), y = C(p.y), z = 0; if (In(x, y, z) && !Blocks(x, y, z)) Set(x, y, z, m); }
 
     static readonly int[,] N6 = { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 1, 0 }, { 0, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 } };
     static readonly int[,] D8 = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } };
 
     // a cell turns to hot slag that stays molten for a few seconds, then sets as rock
-    void HotSlag(int x, int y, int z) { Set(x, y, z, Mat.Lava); if (In(x, y, flat ? 0 : z)) heat[Id(x, y, flat ? 0 : z)] = (byte)rng.Next(140, 250); }
+    void HotSlag(int x, int y, int z) { Set(x, y, z, Mat.Lava); if (In(x, y, 0)) heat[Id(x, y, 0)] = (byte)rng.Next(140, 250); }
 
     bool Oxidized(int x, int y, int z)
     {
@@ -157,7 +154,7 @@ public partial class World
             case Mat.Tank: Set(x, y, z, Mat.Fire); TankLit?.Invoke(Center(x, y, z)); return;
             case Mat.Thermite: HotSlag(x, y, z); return;
             case Mat.Hydrazine:
-                Set(x, y, z, Mat.Fire); life[Id(x, y, flat ? 0 : z)] = (byte)rng.Next(40, 90); Boom(x, y, z, .9f); return;
+                Set(x, y, z, Mat.Fire); life[Id(x, y, 0)] = (byte)rng.Next(40, 90); Boom(x, y, z, .9f); return;
             case Mat.Hydrogen:
                 if (!Oxidized(x, y, z)) return;
                 Set(x, y, z, rng.Next(2) == 0 ? Mat.Steam : Mat.Fire); Boom(x, y, z, 1.6f); return;
@@ -171,14 +168,14 @@ public partial class World
     void Rupture(int x, int y, int z)
     {
         Mat tank = Get(x, y, z), content = tank == Mat.O2Tank ? Mat.Oxygen : Mat.Cryo;
-        var todo = new Stack<int>(); todo.Push(Id(x, y, flat ? 0 : z));
+        var todo = new Stack<int>(); todo.Push(Id(x, y, 0));
         void Push(int X, int Y) { if (In(X, Y, 0)) todo.Push(Id(X, Y, 0)); }
         int count = 0;
         while (todo.Count > 0 && count < 500)
         {
             int i = todo.Pop();
             if (cells[i] != tank) continue;
-            int cx = i % W, cy = i / (W * D);
+            int cx = i % W, cy = i / W;
             Set(cx, cy, 0, content); count++;
             Push(cx - 1, cy); Push(cx + 1, cy); Push(cx, cy - 1); Push(cx, cy + 1);
         }
@@ -200,7 +197,7 @@ public partial class World
         if (set.Count == 0) for (int n = 0; n < 4; n++) Try(x0 + D8[n, 0], y0 + D8[n, 1]);
         while (queue.Count > 0 && set.Count < limit)
         {
-            int i = queue.Dequeue(), x = i % W, y = i / (W * D);
+            int i = queue.Dequeue(), x = i % W, y = i / W;
             for (int n = 0; n < 8; n++) Try(x + D8[n, 0], y + D8[n, 1]);
         }
         return set;
@@ -213,7 +210,7 @@ public partial class World
     {
         foreach (int i in cellsHit)
         {
-            int x = i % W, y = i / (W * D);
+            int x = i % W, y = i / W;
             for (int n = 0; n < 4; n++) Ignite(x + D8[n, 0], y + D8[n, 1], 0);
         }
     }
@@ -237,22 +234,19 @@ public partial class World
     // it, and the edge is ragged: not a ball. A cell the tool is too weak for stops the ray. brittleOnly: a crush, which breaks only brittle matter.
     public int Carve(Vector3 p, float radius, int power, float fireChance = 0, bool brittleOnly = false)
     {
-        int ore = 0, r = Mathf.CeilToInt(radius / S), x0 = C(p.x), y0 = C(p.y), z0 = C(p.z);
+        int ore = 0, r = Mathf.CeilToInt(radius / S), x0 = C(p.x), y0 = C(p.y);
         if (r >= 3) { lastBlast = new Vector2(p.x, p.y) / S; lastBlastRadius = r; }          // pieces this cuts loose are shoved away from here
-        if (flat) { Rays(p, radius, power, brittleOnly); foreach (int i in broken) ore += Shatter(i % W, i / W, 0, fireChance); }
-        for (int x = x0 - r; x <= x0 + r; x++) for (int y = y0 - r; y <= y0 + r; y++) for (int z = Mathf.Max(0, z0 - r); z <= Mathf.Min(D - 1, z0 + r); z++)
+        Rays(p, radius, power, brittleOnly); foreach (int i in broken) ore += Shatter(i % W, i / W, 0, fireChance);      // the solids
+        for (int x = x0 - r; x <= x0 + r; x++) for (int y = y0 - r; y <= y0 + r; y++)      // the rest: what a blast lights
         {
+            const int z = 0;
             if (!In(x, y, z) || (Center(x, y, z) - p).sqrMagnitude > radius * radius) continue;
             var m = Get(x, y, z); var info = Info[(int)m];
-            if (info.kind == Kind.Solid || info.kind == Kind.Powder)
-            {
-                if (flat || brittleOnly || info.durability > power) continue;          // a flat world broke its solids with the rays above
-                ore += Shatter(x, y, z, fireChance);
-            }
-            else if (info.flammable && fireChance > 0) Ignite(x, y, z);
+            if (info.kind == Kind.Solid || info.kind == Kind.Powder) continue;
+            if (info.flammable && fireChance > 0) Ignite(x, y, z);
             else if (m == Mat.Air && rng.NextDouble() < fireChance * .4f) Set(x, y, z, Mat.Fire);
         }
-        return (ore + (flat ? 39 : 7)) / (flat ? 40 : 8);      // nuggets, not cells
+        return (ore + 39) / 40;      // nuggets, not cells
     }
 
     readonly HashSet<int> broken = new HashSet<int>();
@@ -367,7 +361,7 @@ public partial class World
     public void Ball(Vector3Int c, int r, Mat m, Func<Mat, bool> only = null)
     {
         if (m == Mat.RadOre) HasRad = true;
-        for (int x = c.x - r; x <= c.x + r; x++) for (int y = c.y - r; y <= c.y + r; y++) for (int z = Mathf.Max(0, c.z - r); z <= Mathf.Min(D - 1, c.z + r); z++)
+        for (int x = c.x - r; x <= c.x + r; x++) for (int y = c.y - r; y <= c.y + r; y++) for (int z = 0; z < 1; z++)
         {
             if (!In(x, y, z) || (x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) + (z - c.z) * (z - c.z) > r * r) continue;
             var cur = cells[Id(x, y, z)];
@@ -378,6 +372,6 @@ public partial class World
     // Called once after generation so loose material settles and reacts from the start.
     public void WakeAll()
     {
-        for (int y = 0; y < H; y++) for (int z = 0; z < D; z++) for (int x = 0; x < W; x++) Wake(x, y, z);
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) Wake(x, y, 0);
     }
 }

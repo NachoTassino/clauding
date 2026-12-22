@@ -77,7 +77,7 @@ public partial class World
     {
         // read-only, so the survey can call it from many threads at once
         int cx = wrap ? Wx(x) : x;
-        Mat Raw(int k) { int Y = y - k; return cx >= 0 && Y >= 0 && cx < W && Y < H ? cells[Y * D * W + cx] : (Y >= H ? Mat.Air : Mat.Hull); }
+        Mat Raw(int k) { int Y = y - k; return cx >= 0 && Y >= 0 && cx < W && Y < H ? cells[Y * W + cx] : (Y >= H ? Mat.Air : Mat.Hull); }
         var found = Mat.Air;
         for (int d = 1; d <= 6; d++)
         {
@@ -86,7 +86,7 @@ public partial class World
             if (Info[(int)under].kind == Kind.Liquid)
             {
                 var beyond = Info[(int)Raw(d + 1)].kind;
-                if ((beyond == Kind.Empty || beyond == Kind.Gas || beyond == Kind.Fire) && d <= Math.Max(2, (int)life[(y - d) * D * W + cx])) found = under;
+                if ((beyond == Kind.Empty || beyond == Kind.Gas || beyond == Kind.Fire) && d <= Math.Max(2, (int)life[(y - d) * W + cx])) found = under;
             }
             break;
         }
@@ -119,12 +119,12 @@ public partial class World
         }
     }
 
-    void NoteRemoved(int x, int y) { if (flat && In(x, y, 0)) check.Add(y * W + Wx(x)); }
+    void NoteRemoved(int x, int y) { if (In(x, y, 0)) check.Add(y * W + Wx(x)); }
 
     // after the step: any rigid group beside a removed cell that no longer reaches the world's frame is cut loose
     void Supports()
     {
-        if (!flat || check.Count == 0) return;
+        if (check.Count == 0) return;
         if (mark == null) mark = new int[cells.Length];
         markId++;
         var seeds = new List<int>(check); check.Clear();

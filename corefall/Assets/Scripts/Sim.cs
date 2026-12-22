@@ -32,8 +32,8 @@ public partial class World
         [NativeDisableUnsafePtrRestriction] public Motion* motions;
         [NativeDisableUnsafePtrRestriction] public Reaction* pairs;
         [NativeDisableUnsafePtrRestriction] public Event* events;
-        public int W, H, D, blocksX, tick;
-        public bool wrap, flat;
+        public int W, H, blocksX, tick;
+        public bool wrap;
         public uint seed;
 
         // ---------- chance (xorshift: each block gets its own stream each step, so a step does not depend on which core ran what) ----------
@@ -44,18 +44,17 @@ public partial class World
 
         // ---------- reading ----------
         int Wx(int x) { if (!wrap || (uint)x < (uint)W) return x; x %= W; return x < 0 ? x + W : x; }
-        bool In(int x, int y, int z) { x = Wx(x); return x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D; }
-        int Id(int x, int y, int z) => (y * D + z) * W + Wx(x);
-        public Mat Get(int x, int y, int z) { if (flat) z = 0; return In(x, y, z) ? cells[Id(x, y, z)] : (y >= H ? Mat.Air : Mat.Hull); }
+        bool In(int x, int y, int z) { x = Wx(x); return x >= 0 && y >= 0 && z == 0 && x < W && y < H; }
+        int Id(int x, int y, int z) => y * W + Wx(x);
+        public Mat Get(int x, int y, int z) { z = 0; return In(x, y, z) ? cells[Id(x, y, z)] : (y >= H ? Mat.Air : Mat.Hull); }
         Kind Of(Mat m) => (Kind)kinds[(int)m];
         Kind At(int x, int y, int z) => Of(Get(x, y, z));
         bool Blocks(int x, int y, int z) { var k = At(x, y, z); return k == Kind.Solid || k == Kind.Powder; }
         bool Free(int x, int y, int z) { var k = At(x, y, z); return k == Kind.Empty || k == Kind.Gas || k == Kind.Fire; }
 
-        // the six neighbours, in the order the rules look at them
+        // the four neighbours, in the order the rules look at them
         static int Nx(int n) => n == 0 ? 1 : n == 1 ? -1 : 0;
         static int Ny(int n) => n == 2 ? 1 : n == 3 ? -1 : 0;
-        static int Nz(int n) => n == 4 ? 1 : n == 5 ? -1 : 0;
         // the eight around in one slice: right, left, up, down, then the corners
         static int Dx8(int n) => n == 0 ? 1 : n == 1 ? -1 : n < 4 ? 0 : (n & 1) == 0 ? 1 : -1;
         static int Dy8(int n) => n < 2 ? 0 : n == 2 ? 1 : n == 3 ? -1 : n < 6 ? 1 : -1;
@@ -71,7 +70,7 @@ public partial class World
         {
             if (!In(x, y, z)) return;
             x = Wx(x);
-            int i = (y * D + z) * W + x;
+            int i = y * W + x;
             var m = cells[i]; var k = Of(m);
             if (nextFlag[i] != 0 || k == Kind.Empty || (k == Kind.Solid && reactive[(int)m] == 0)) return;
             nextFlag[i] = 1; nextAwake[y / Block * blocksX + blockOfX[x]] = 1;
@@ -80,14 +79,14 @@ public partial class World
         void Touch(int x, int y, int z)
         {
             Wake(x, y, z);
-            for (int n = 0; n < 6; n++) Wake(x + Nx(n), y + Ny(n), z + Nz(n));
+            for (int n = 0; n < 4; n++) Wake(x + Nx(n), y + Ny(n), z);
             Wake(x - 1, y + 1, z); Wake(x + 1, y + 1, z);      // whatever could now slide in from above
         }
 
         // the cell becomes m; false when it is outside the world
         public bool Write(int x, int y, int z, Mat m)
         {
-            if (flat) z = 0;
+            z = 0;
             if (!In(x, y, z)) return false;
             int i = Id(x, y, z);
             cells[i] = m; heat[i] = 0; vx[i] = 0;
@@ -99,7 +98,7 @@ public partial class World
         void Set(int x, int y, int z, Mat m)
         {
             if (!Write(x, y, z, m)) return;
-            int i = Id(x, y, flat ? 0 : z);
+            int i = Id(x, y, 0);
             if (anch[i] != 0) Emit(Happens.Release, i);          // something hung from this cell (Mounts.cs)
         }
 
@@ -132,7 +131,7 @@ public partial class World
                 case Kind.Powder: if (!Fall(x, y, z, m)) Slide(x, y, z, m); break;
                 case Kind.Liquid:
                     if (m == Mat.Lift) Lift(x, y, z);
-                    else if (!(m == Mat.Lava ? Slag(x, y, z) : Contact(x, y, z, m))) { if (flat) Pour(x, y, z, m); else Flow(x, y, z, m); }
+                    else if (!(m == Mat.Lava ? Slag(x, y, z) : Contact(x, y, z, m))) { Pour(x, y, z, m); }
                     break;
                 case Kind.Fire: Burn(x, y, z); break;
                 case Kind.Gas: Drift(x, y, z, m); break;
@@ -143,16 +142,6 @@ public partial class World
         // falling gathers speed (life holds it, in cells per step); on landing what it carried turns sideways, or flies up as drops
         bool Fall(int x, int y, int z, Mat m)
         {
-            if (!flat)
-            {
-                int down = 0;
-                while (down < 2 && TryMove(x, y - down, z, 0, -1, 0))
-                {
-                    down++;
-                    if (At(x, y - down + 1, z) == Kind.Liquid) break;      // sinking through a lighter liquid is slow
-                }
-                return down > 0;
-            }
             int i = Id(x, y, z), speed = life[i];
             var mo = motions[(int)m]; bool liquid = Of(m) == Kind.Liquid;
             int n = Math.Min(speed + 1, mo.terminal);
@@ -226,12 +215,13 @@ public partial class World
             int s = Next(4);
             for (int n = 0; n < 4; n++)
             {
-                int k = (s + n) % 4, dx = k == 0 ? 1 : k == 1 ? -1 : 0, dz = k == 2 ? 1 : k == 3 ? -1 : 0;
-                if (flat && dz != 0) continue;
-                if (Blocks(x + dx, y, z + dz)) continue;
-                if (flat && mo.slump > 1 && Blocks(x + dx, y - 2, z)) continue;      // coarse grains need a deeper drop to let go
-                if (!Blocks(x + dx, y - 1, z + dz) && mo.slide < 1 && NextDouble() > mo.slide) { Wake(x, y, z); return false; }
-                if (TryMove(x, y, z, dx, -1, dz)) return true;
+                int k = (s + n) % 4;
+                if (k > 1) continue;                 // two of the four tries are nothing, which makes a grain slower to let go
+                int dx = k == 0 ? 1 : -1;
+                if (Blocks(x + dx, y, z)) continue;
+                if (mo.slump > 1 && Blocks(x + dx, y - 2, z)) continue;      // coarse grains need a deeper drop to let go
+                if (!Blocks(x + dx, y - 1, z) && mo.slide < 1 && NextDouble() > mo.slide) { Wake(x, y, z); return false; }
+                if (TryMove(x, y, z, dx, -1, 0)) return true;
             }
             return false;
         }
@@ -284,33 +274,6 @@ public partial class World
             if (Free(x - 1, y, z) || Free(x + 1, y, z)) Wake(x, y, z);       // at the edge of a step: the drop it needs may open further along
         }
 
-        // liquid in a world with depth (the harness's small cubes); the game's one-slice worlds use Pour
-        void Flow(int x, int y, int z, Mat m)
-        {
-            if (Fall(x, y, z, m)) return;
-            if (Slide(x, y, z, m)) return;
-            if (m == Mat.Lava && Next(4) != 0) { Wake(x, y, z); return; }
-            // how far it runs in one step: thin liquids level quickly, thick ones creep
-            const int reach = 1;
-            bool pressed = At(x, y + 1, z) == Kind.Liquid;
-            int s = Next(4);
-            for (int n = 0; n < 4; n++)
-            {
-                int k = (s + n) % 4, dx = k == 0 ? 1 : k == 1 ? -1 : 0, dz = k == 2 ? 1 : k == 3 ? -1 : 0, go = 0;
-                // only spread towards a drop (or out from under more liquid), so flat pools come to rest
-                for (int r = 1; r <= 10; r++)
-                {
-                    var there = At(x + dx * r, y, z + dz * r);
-                    if (there != Kind.Empty && there != Kind.Gas) break;
-                    var under = At(x + dx * r, y - 1, z + dz * r);
-                    bool drop = under == Kind.Empty || under == Kind.Gas;
-                    if (r <= reach && (pressed || drop)) go = r;
-                    if (drop) { if (go == 0) go = reach; break; }
-                }
-                if (go > 0 && TryMove(x, y, z, dx * go, 0, dz * go)) return;
-            }
-        }
-
         // lift gel falls upward: it climbs through gas and heavier liquid and spreads out under a ceiling
         void Lift(int x, int y, int z)
         {
@@ -329,9 +292,9 @@ public partial class World
             if (molten) { if (--heat[i] == 0) { Set(x, y, z, Mat.Basalt); return true; } Wake(x, y, z); }
             if (Contact(x, y, z, Mat.Lava)) return true;
             if (molten)
-                for (int n = 0; n < 6; n++)
+                for (int n = 0; n < 4; n++)
                 {
-                    int X = x + Nx(n), Y = y + Ny(n), Z = z + Nz(n);
+                    int X = x + Nx(n), Y = y + Ny(n), Z = z;
                     Mat o = Get(X, Y, Z);
                     if (o == Mat.Metal && Next(40) == 0) HotSlag(X, Y, Z);      // a thermite burn eats through plating
                     else if ((o == Mat.Rock || o == Mat.Regolith) && Next(120) == 0) HotSlag(X, Y, Z);
@@ -340,16 +303,16 @@ public partial class World
         }
 
         // a cell turns to hot slag that stays molten for a few seconds, then sets as rock
-        void HotSlag(int x, int y, int z) { Set(x, y, z, Mat.Lava); if (In(x, y, flat ? 0 : z)) heat[Id(x, y, flat ? 0 : z)] = (byte)Next(140, 250); }
+        void HotSlag(int x, int y, int z) { Set(x, y, z, Mat.Lava); if (In(x, y, 0)) heat[Id(x, y, 0)] = (byte)Next(140, 250); }
 
         // The contact reactions of the cell at x,y,z (Mat m). True when it was used up or the row stops it there: nothing more to do with it.
         bool Contact(int x, int y, int z, Mat m)
         {
             if (reactive[(int)m] == 0) return false;
             bool waiting = false;
-            for (int n = 0, ends = flat ? 4 : 6; n < ends; n++)
+            for (int n = 0; n < 4; n++)
             {
-                int X = x + Nx(n), Y = y + Ny(n), Z = z + Nz(n);
+                int X = x + Nx(n), Y = y + Ny(n), Z = z;
                 var r = pairs[(int)m * Mats + (int)Get(X, Y, Z)];
                 if (r.odds == 0) continue;
                 if (r.odds > 1 && Next(r.odds) != 0) { waiting = true; continue; }
@@ -362,7 +325,7 @@ public partial class World
                         Emit(Happens.Removed, Id(X, Y, 0), r.outB);             // what it held up may fall
                 }
                 if (r.act == Do.Slag) HotSlag(X, Y, Z);
-                else if (r.act != Do.None && In(X, Y, flat ? 0 : Z)) Emit(r.act == Do.Ignite ? Happens.Ignite : Happens.Rupture, Id(X, Y, flat ? 0 : Z));
+                else if (r.act != Do.None && In(X, Y, 0)) Emit(r.act == Do.Ignite ? Happens.Ignite : Happens.Rupture, Id(X, Y, 0));
                 bool used = r.outA != Same && (r.spent <= 1 || Next(r.spent) == 0);
                 if (used) Set(x, y, z, r.outA);
                 if (used || r.stop != 0) return true;
@@ -379,7 +342,7 @@ public partial class World
             life[i]--;
             if (Contact(x, y, z, Mat.Fire)) return;                 // put out by water, coolant or carbon dioxide; it lights what is beside it (Reactions.cs)
             bool fed = false;                       // oxygen beside it, or fuel that carries its own
-            for (int n = 0; n < 6 && !fed; n++) { Mat o = Get(x + Nx(n), y + Ny(n), z + Nz(n)); fed = o == Mat.Oxygen || SelfOx(o); }
+            for (int n = 0; n < 4 && !fed; n++) { Mat o = Get(x + Nx(n), y + Ny(n), z); fed = o == Mat.Oxygen || SelfOx(o); }
             if (!fed) life[i] = (byte)(life[i] > 7 ? life[i] - 7 : 0);      // in vacuum a flame is a flash
             if (Next(18) == 0) TryMove(x, y, z, 0, 1, 0);
             Wake(x, y, z);
@@ -392,7 +355,7 @@ public partial class World
             if (life[i] == 0) { Set(x, y, z, Mat.Air); return; }
             life[i]--;
             if (Contact(x, y, z, cells[i])) return;                    // steam turns back to water on anything cold (Reactions.cs)
-            if (!TryMove(x, y, z, 0, 1, 0)) { int k = Next(4); TryMove(x, y, z, k == 0 ? 1 : k == 1 ? -1 : 0, 0, k == 2 ? 1 : k == 3 ? -1 : 0); }
+            if (!TryMove(x, y, z, 0, 1, 0)) { int k = Next(4); if (k < 2) TryMove(x, y, z, k == 0 ? 1 : -1, 0, 0); }
             Wake(x, y, z);
         }
 
@@ -451,16 +414,16 @@ public partial class World
             s.seed = Mix(s.seed, (uint)s.tick, (uint)block);
             int bx = block % s.blocksX, y0 = block / s.blocksX * Block, y1 = Math.Min(s.H, y0 + Block);
             int x0 = bx * s.W / s.blocksX, x1 = (bx + 1) * s.W / s.blocksX;
-            for (int y = y0; y < y1; y++) for (int z = 0; z < s.D; z++)
+            for (int y = y0; y < y1; y++)
             {
-                int row = (y * s.D + z) * s.W;
+                int row = y * s.W;
                 for (int x = x0; x < x1; x++)
                 {
                     int i = row + x;
                     if (s.nowFlag[i] == 0) continue;
                     s.nowFlag[i] = 0;
                     if (s.stamp[i] == s.tick) continue;               // already moved this step
-                    s.Cell(x, y, z);
+                    s.Cell(x, y, 0);
                 }
             }
         }
@@ -478,9 +441,9 @@ public partial class World
             var s = sim; int block = blocks[n];
             int bx = block % s.blocksX, y0 = block / s.blocksX * Block, y1 = Math.Min(s.H, y0 + Block);
             int x0 = bx * s.W / s.blocksX, x1 = (bx + 1) * s.W / s.blocksX;
-            for (int y = y0; y < y1; y++) for (int z = 0; z < s.D; z++)
+            for (int y = y0; y < y1; y++)
             {
-                int row = (y * s.D + z) * s.W;
+                int row = y * s.W;
                 for (int x = x0; x < x1; x++)
                 {
                     int i = row + x;
@@ -533,7 +496,7 @@ public partial class World
             cells = Pin(cells), life = Pin(life), heat = Pin(heat), anch = Pin(anch), kinds = Pin(kinds), reactive = Pin(reacts),
             vx = Pin(vx), stamp = Pin(stamp), eventCount = count, flyerRoom = count + 1, blockOfX = Pin(blockOfX), density = Pin(density),
             motions = Pin(Motions), pairs = Pin(pair), events = Pin(happened), nowFlag = Pin(flagA), nextFlag = Pin(flagB), nowAwake = Pin(awakeA), nextAwake = Pin(awakeB),
-            W = W, H = H, D = D, blocksX = blocksX, flat = flat, seed = Mix((uint)seed, 1, 2),
+            W = W, H = H, blocksX = blocksX, seed = Mix((uint)seed, 1, 2),
         };
     }
 
@@ -545,7 +508,7 @@ public partial class World
     {
         sim.wrap = wrap;
         if (!sim.Write(x, y, z, m)) return;
-        int i = Id(x, y, flat ? 0 : z);
+        int i = Id(x, y, 0);
         if (anch[i] != 0 && !Hard(m)) Release(i, false);          // something hung from this cell (Mounts.cs)
         if (m == Mat.RadOre) HasRad = true;
     }
@@ -615,7 +578,7 @@ public partial class World
         for (int e = 0; e < n; e++)
         {
             var ev = happened[e];
-            int x = ev.cell % W, z = ev.cell / W % D, y = ev.cell / (W * D);
+            int x = ev.cell % W, y = ev.cell / W, z = 0;
             switch (ev.what)
             {
                 case Happens.Removed: if (ev.m == Mat.Air) Destroyed++; NoteRemoved(x, y); break;
@@ -635,8 +598,8 @@ public partial class World
         {
             if (sim.nextAwake[block] == 0) continue;
             int bx = block % sim.blocksX, y0 = block / sim.blocksX * Block, y1 = Math.Min(H, y0 + Block);
-            for (int y = y0; y < y1; y++) for (int z = 0; z < D; z++) for (int x = bx * W / sim.blocksX; x < (bx + 1) * W / sim.blocksX; x++)
-                if (sim.nextFlag[(y * D + z) * W + x] != 0) found.Add((y * D + z) * W + x);
+            for (int y = y0; y < y1; y++) for (int x = bx * W / sim.blocksX; x < (bx + 1) * W / sim.blocksX; x++)
+                if (sim.nextFlag[y * W + x] != 0) found.Add(y * W + x);
         }
         return found;
     }

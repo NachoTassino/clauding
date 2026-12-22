@@ -23,7 +23,7 @@ public static class Lab
 
     public static World Basin(int cw, int ch, int floor = 3)
     {
-        var w = new World(cw, ch, 1, 11);
+        var w = new World(cw, ch, 11);
         w.Fill(0, 0, 0, cw - 1, floor, 0, Mat.Rock); w.Fill(0, 0, 0, 1, ch - 1, 0, Mat.Hull); w.Fill(cw - 2, 0, 0, cw - 1, ch - 1, 0, Mat.Hull);
         return w;
     }
@@ -53,7 +53,7 @@ public static class Lab
     // a rock slab on a pillar; the pillar is blasted away and the slab falls `drop` cells
     public static Run Slabfall(string name, int drop, int[] frames)
     {
-        var w = new World(64, 24 + drop, 1, 5);
+        var w = new World(64, 24 + drop, 5);
         w.Fill(0, 0, 0, 63, 3, 0, Mat.Rock); w.Fill(0, 0, 0, 1, w.H - 1, 0, Mat.Hull); w.Fill(62, 0, 0, 63, w.H - 1, 0, Mat.Hull); w.Fill(0, w.H - 2, 0, 63, w.H - 1, 0, Mat.Hull);
         int top = 4 + drop;
         w.Fill(30, 4, 0, 32, top, 0, Mat.Rock);              // the pillar

@@ -128,7 +128,7 @@ public partial class World
         fixed (Mat* all = cells, seenAt = seen) fixed (byte* lifeAt = life, decorAt = decor, kindAt = kinds, solid = solidAt) fixed (int* depth = inside)
         fixed (Color32* cellAt = cellPx, shapeAt = shapePx, flowAt = flowPx)
         {
-            var world = new Cells { cells = all, life = lifeAt, decor = decorAt, kinds = kindAt, W = W, H = H, D = D, wrap = wrap };
+            var world = new Cells { cells = all, life = lifeAt, decor = decorAt, kinds = kindAt, W = W, H = H, wrap = wrap };
             new ReadRows { world = world, x0 = x0, y0 = y0, w = w, seen = seenAt, solid = solid, inside = depth }.Schedule(h, 8).Complete();
             new Inside { w = w, h = h, inside = depth }.Schedule().Complete();
             new ShadeColumns { world = world, x0 = x0, y0 = y0, w = w, h = h, seen = seenAt, solidAt = solid, inside = depth, cellPx = cellAt, shapePx = shapeAt, flowPx = flowAt }.Schedule(w, 8).Complete();
@@ -156,7 +156,7 @@ public partial class World
     {
         fixed (Mat* all = cells) fixed (byte* kindAt = kinds) fixed (bool* wallAt = wall) fixed (Color* shineAt = shines, spreadAt = spread)
         {
-            var world = new Cells { cells = all, kinds = kindAt, W = W, H = H, D = D, wrap = wrap };
+            var world = new Cells { cells = all, kinds = kindAt, W = W, H = H, wrap = wrap };
             new GlowRows { world = world, x0 = dx0, y0 = dy0, gw = gw, shine = shineAt, spread = spreadAt, wall = (byte*)wallAt }.Schedule(gh, 4).Complete();
             new GlowSpread { gw = gw, gh = gh, spread = spreadAt, wall = (byte*)wallAt }.Schedule().Complete();
         }

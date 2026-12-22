@@ -29,7 +29,6 @@ public class Limb
 public class Rig : MonoBehaviour
 {
     public static Func<Vector3, bool> Solid;       // the voxel world, so feet find the ground
-    public static Func<Vector3, Vector3> Down = p => Vector3.down;      // which way is down at a point (towards a planetoid's core)
 
     public float aim, crouch, charge, seed;
     public bool grounded = true;
@@ -187,7 +186,7 @@ public class Corpse : MonoBehaviour
     {
         float dt = Mathf.Min(Time.deltaTime, 1f / 20);
         age += dt;
-        var down = Rig.Down(transform.position);
+        var down = Vector3.down;
         vel += down * 22 * dt;
         var next = transform.position + vel * dt;
         if (Rig.Solid != null && Rig.Solid(next - down * .12f))
@@ -201,7 +200,7 @@ public class Corpse : MonoBehaviour
         for (int i = 1; i < bones.Length; i++) if (bones[i]) bones[i].localRotation = Quaternion.Slerp(from[i], to[i], limp);
         float topple = Mathf.Clamp01(age * 2.2f);
         transform.rotation = Quaternion.Slerp(start, fallen, topple * topple);
-        if (age > 2.6f) { transform.localScale = size * Mathf.Clamp01((3.2f - age) / .6f); transform.position += Rig.Down(transform.position) * dt * .5f; }
+        if (age > 2.6f) { transform.localScale = size * Mathf.Clamp01((3.2f - age) / .6f); transform.position += Vector3.down * dt * .5f; }
         if (age > 3.2f) Destroy(gameObject);
     }
 }

@@ -138,7 +138,7 @@ public class Vfx : MonoBehaviour
             var p = live[i];
             p.age += dt;
             if (p.age >= p.life) { live[i] = live[live.Count - 1]; live.RemoveAt(live.Count - 1); continue; }
-            p.vel += (Vector2)Rig.Down(p.pos) * p.gravity * dt;          // towards a planetoid's core
+            p.vel += Vector2.down * p.gravity * dt;
             p.vel *= 1 / (1 + p.drag * dt);
             p.pos += p.vel * dt;
             float t = p.age / p.life;
