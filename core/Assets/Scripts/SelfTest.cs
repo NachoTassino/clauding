@@ -101,9 +101,52 @@ public class SelfTest : MonoBehaviour
         Add("a mass splashes and calms down", thrown >= 8 && thrown < 90 && splash.Awake == 0, "water thrown " + thrown + " cells up beside the impact, " + splash.Awake + " blocks awake 900 steps later");
 
         var rest = Box(200, 200); Fill(rest, Mat.Sand, 20, 120, 60, 170); Fill(rest, Mat.Water, 80, 100, 130, 180); Fill(rest, Mat.Oil, 140, 60, 180, 130); Fill(rest, Mat.Rock, 90, 60, 120, 63);
-        Run(rest, 3000);
+        Run(rest, 1500);
         int hanging = 0; for (int y = 2; y < 200; y++) for (int x = 1; x < 199; x++) { var c = rest.Get(x, y); if (c != Mat.Air && c != Mat.Rock && rest.Get(x, y - 1) == Mat.Air) hanging++; }
         Add("nothing left hanging", hanging == 0 && rest.Awake == 0, hanging + " cells with air under them, " + rest.Awake + " blocks awake");
+    }
+
+    // what a brush does, held still for ten seconds: once it is let go, no wall of loose matter may stay standing
+    void Pour()
+    {
+        int Walls(Mat m, int cx, int cy)
+        {
+            var g = Box(200, 220); var rnd = new System.Random(3);
+            Fill(g, Mat.Rock, 1, 120, 60, 123);
+            for (int k = 0; k < 600; k++)
+            {
+                for (int y = -12; y <= 12; y++)
+                    for (int x = -12; x <= 12; x++)
+                        if (x * x + y * y <= 144 && rnd.NextDouble() < .35 && g.Get(cx + x, cy + y) == Mat.Air) g.Set(cx + x, cy + y, m);
+                g.Step();
+            }
+            Run(g, 600);
+            int n = 0;
+            for (int y = 2; y < 219; y++)
+                for (int x = 2; x < 198; x++)
+                    if (g.Get(x, y) == m && g.Get(x, y - 1) == m && g.Get(x, y + 1) == m &&
+                        (g.Get(x - 1, y) == Mat.Air && g.Get(x - 1, y - 1) == Mat.Air || g.Get(x + 1, y) == Mat.Air && g.Get(x + 1, y - 1) == Mat.Air)) n++;
+            return n;
+        }
+        int sand = Walls(Mat.Sand, 52, 160), oil = Walls(Mat.Oil, 140, 190);
+        Add("poured matter leaves no walls", sand < 10 && oil < 10, "cells standing in a wall after pouring: sand " + sand + ", oil " + oil);
+
+        // the same mass from the same height into the same pool: what it throws up depends on what it is
+        long Spray(Mat m)
+        {
+            var g = Box(200, 200); Fill(g, Mat.Water, 1, 1, 198, 40); Run(g, 100); Fill(g, m, 88, 140, 111, 163);
+            long n = 0;
+            for (int k = 0; k < 150; k++)
+            {
+                g.Step();
+                for (int y = 46; y < 199; y++)
+                    for (int x = 1; x < 199; x++)
+                        if (Mathf.Abs(x - 100) > 16 && g.Get(x, y) != Mat.Air && g.Get(x, y) != Mat.Rock) n++;
+            }
+            return n;
+        }
+        long water = Spray(Mat.Water), thin = Spray(Mat.Oil);
+        Add("the blow depends on what falls", water > thin * 3 / 2, "spray over a water pool: water " + water + ", oil " + thin);
     }
 
     IEnumerator Start()
@@ -112,6 +155,7 @@ public class SelfTest : MonoBehaviour
         try
         {
             Matter();
+            Pour();
             app.Reset();
             var clock = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 300; i++) app.grid.Step();
