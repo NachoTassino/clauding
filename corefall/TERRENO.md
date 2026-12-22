@@ -2,6 +2,8 @@
 
 Fuentes: los archivos del Noita instalado en esta máquina (`data.wak`, solo lectura, para estudiar; no se copió ningún asset), su documentación de modding, la entrevista a Nolla en 80.lv y la wiki. **[V]** verificado, **[I]** inferencia.
 
+**Hecho el 2026-12-22:** etapas 1 (apoyo por material, roca floja colgante en el nivel 1), 4 (hp, dureza y potencia de armas con los números de Noita) y 6 (textura, bordes y pared propios). Pendientes: 2, 3 y 5. La tabla «Lado a lado» describe el juego de antes.
+
 ## Las tres capturas
 
 En Noita no hay una regla "si no tiene apoyo, cae". **Decide el material.** Dos rocas casi iguales pueden comportarse distinto.

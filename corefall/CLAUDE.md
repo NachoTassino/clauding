@@ -55,6 +55,7 @@ Editor: `Assets/Editor/CraftBuild.cs` (`CraftBuild.Build`, makes `Assets/Scenes/
 - A creature: stats `Actors.cs` `EnemyType`, model `Models.cs`, behaviour `Game.cs` `UpdateEnemies`.
 - Level layout and loot: `Level.cs` `LoadLevel`; per-layer room dressing `Dress`; the heart-cell vault `BuildVault` (placed through `Structures` in `Maps.cs`). Perks: `Level.cs` `Perks` and `Use`. Player movement numbers: `Actors.cs` `Player`.
 - UI text and layout: `Hud.cs`.
+- How a material looks (its pixel art and edge stamps): `TerrainSkin.cs` `Look`; what holds it up, its hp and durability: `World.cs` `Info`; a weapon's ray energy and max durability: `Magic.cs`.
 
 ## Build and test (no editor window; the Unity terms dialog blocks the GUI)
 ```

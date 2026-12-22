@@ -141,6 +141,8 @@ Original game inspired by how Noita plays. Values marked *estimated* did not com
 | material step | 0.033 s | *estimated* |
 | blast strength | dirt 1, rock 2, metal 3, hull unbreakable  | *estimated* |
 | reactions | lava+water=obsidian+steam; acid eats solids (metal rusts first, glass and obsidian resist) and water thins it away; water rarely puts a flame out; ice melts; sand and liquids fall. The full liquid list is in `REACCIONES.md`  | *estimated* |
+| falling | each material has its support: fixed (never falls), breaks (falls when cut loose from fixed matter), loose (held only from below) | Noita's `solid_static_type` |
+| digging | a blast ray spends each cell's hp out of the weapon's energy and stops at a durability over the weapon's; spark darts do not dig rock, frag charges do | Noita's numbers |
 | liquid weight | slag, acid, blood, hydrazine, water, sludge, cryo, oil: heaviest first; snow floats on water  | *estimated* |
 | flame | needs oxygen beside it or a fuel that carries its own (hydrazine, thermite, hydrazine tanks); in vacuum a flame lasts a few steps. Oil also burns with nothing but vacuum above it; fungus and methane only light next to oxygen, except against slag | *estimated* |
 | oxygen | fills the odd rooms of each layer; a flame in it eats the whole atmosphere; with hydrogen it detonates  | *estimated* |
