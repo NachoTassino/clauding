@@ -15,7 +15,9 @@ public class Bodies
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
         internal List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public float wet;                                                   // the share of it under liquid
-        internal float level = float.NaN;                                   // where it takes the surface around it to be
+        internal int joined;                                                // what it is joined to, in the last survey of the grid
+        internal float beyond;                                              // how much more it is under than the cells it holds say
+        internal readonly Dictionary<Mat, float> levels = new Dictionary<Mat, float>();     // where each liquid around it stands
     }
 
     const float Unit = App.CellsPerMetre;
@@ -29,11 +31,13 @@ public class Bodies
     public readonly List<Body> list = new List<Body>();
     readonly Cells grid;
     readonly Dictionary<int, (PhysicsBody body, long hash)> ground = new Dictionary<int, (PhysicsBody, long)>();
+    readonly Dictionary<int, float> beyond = new Dictionary<int, float>();       // for each set of joined liquid (see Cells.Joined)
+    readonly int[] mark;                       // the write in which each cell was last an object's: before it, and after it
+    int turn;
     const int Edge = -1;                       // the key in `ground` of the walls around the world
     readonly bool[] solid;                     // the terrain: what stands still
-    readonly bool[] owned;                     // the wood that is an object's, not the terrain's
 
-    public Bodies(Cells grid) { this.grid = grid; solid = new bool[grid.W * grid.H]; owned = new bool[grid.W * grid.H]; }
+    public Bodies(Cells grid) { this.grid = grid; solid = new bool[grid.W * grid.H]; mark = new int[grid.W * grid.H]; }
 
     public void Clear()
     {
@@ -166,6 +170,16 @@ public class Bodies
     {
         Scorch();
         if (list.Count > 0) Ground();
+        // the grid moves water by whole cells and an object moves smoothly: what each really puts aside, beyond its cells
+        beyond.Clear();
+        foreach (var b in list)
+        {
+            b.joined = 0;
+            for (int i = 0; i < b.cells.Count && b.joined == 0; i++) b.joined = grid.NodeAt(b.cells[i].x, b.cells[i].y);
+            if (b.joined == 0) continue;
+            int root = grid.Joined(b.joined, grid.H);
+            beyond.TryGetValue(root, out var sum); beyond[root] = sum + b.beyond;
+        }
         foreach (var b in list) Float(b);
         Blasted();
         if (player != null) Meet(player);
@@ -173,28 +187,31 @@ public class Bodies
         foreach (var b in list) Write(b);
     }
 
-    void Lift(Body b)
+    // takes it out of the grid; or, with `stay`, only out of the cells without that mark
+    void Lift(Body b, int stay = 0)
     {
         for (int k = 0; k < b.cells.Count; k++)
         {
             var (x, y) = b.cells[k];
-            owned[y * grid.W + x] = false;
-            if (grid.Get(x, y) != Mat.Wood) continue;
-            b.shape.burn[b.pixels[k]] = (byte)grid.Life(x, y);
-            grid.Set(x, y, Mat.Air);
+            int i = y * grid.W + x;
+            if (grid.Get(x, y) == Mat.Wood) b.shape.burn[b.pixels[k]] = (byte)grid.Life(x, y);
+            if (stay != 0 && mark[i] == stay) continue;
+            grid.held[i] = false;
+            if (grid.Get(x, y) == Mat.Wood) grid.Set(x, y, Mat.Air);
         }
         b.cells.Clear(); b.pixels.Clear();
     }
 
     void Write(Body b)
     {
-        var mine = new HashSet<(int, int)>(b.cells);
+        int mine = ++turn;
+        foreach (var (x, y) in b.cells) mark[y * grid.W + x] = mine;
         var taken = new List<(int x, int y)>();
         var pixels = new List<int>();
         foreach (var (x, y, pixel) in Cover(b))
         {
             var kind = grid.KindAt(x, y);
-            if (kind == Kind.Static && !mine.Contains((x, y))) continue;       // the terrain, the player, or another object
+            if (kind == Kind.Static && mark[y * grid.W + x] != mine) continue;       // the terrain, the player, or another object
             if (kind == Kind.Powder && solid[y * grid.W + x]) continue;        // the bedded sand it rests on stays
             taken.Add((x, y)); pixels.Add(pixel);
         }
@@ -205,72 +222,131 @@ public class Bodies
             if (same) { b.pixels = pixels; return; }                            // unmoved: leave the water around it asleep
         }
 
-        var now = new HashSet<(int, int)>(taken);
+        int now = ++turn;
+        foreach (var (x, y) in taken) mark[y * grid.W + x] = now;
         var left = new List<(int x, int y)>();
-        foreach (var c in b.cells) if (!now.Contains(c)) left.Add(c);
-        Lift(b);
+        foreach (var c in b.cells) if (mark[c.y * grid.W + c.x] != now) left.Add(c);
+        Lift(b, now);
         var (p, _, _) = Pose(b);
         float hit = -b.physics.linearVelocity.y * Unit / 60;
-        grid.MakeRoom(taken, (x, y) => now.Contains((x, y)), left, (int)p.x, hit);
+        grid.MakeRoom(taken, (x, y) => grid.In(x, y) && mark[y * grid.W + x] == now, left, (int)p.x, hit);
         for (int i = 0; i < taken.Count; i++)
         {
             var (x, y) = taken[i];
-            if (grid.Get(x, y) != Mat.Air) continue;                            // there was nowhere to put it: better a gap
-            grid.Set(x, y, Mat.Wood, b.shape.tone[pixels[i]]);
-            grid.SetLife(x, y, b.shape.burn[pixels[i]]);
-            owned[y * grid.W + x] = true;
+            byte tone = b.shape.tone[pixels[i]], burn = b.shape.burn[pixels[i]];
+            if (grid.Holds(x, y)) grid.shade[y * grid.W + x] = tone;            // it was there already: only another pixel of it
+            else if (grid.Get(x, y) == Mat.Air) grid.Set(x, y, Mat.Wood, tone);
+            else continue;                                                      // there was nowhere to put it: better a gap
+            if (grid.Life(x, y) != burn) grid.SetLife(x, y, burn);
+            grid.held[y * grid.W + x] = true;
             b.cells.Add((x, y)); b.pixels.Add(pixels[i]);
         }
     }
 
-    // Archimedes: each pixel below the surface around the body is pushed up by the weight of the liquid it has put aside
+    // Archimedes: each pixel below the level of the liquid the body is joined to is pushed up by the weight of what it has put aside
     void Float(Body b)
     {
-        int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;
-        foreach (var (x, y, _) in Cover(b)) { x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y0 = Mathf.Min(y0, y); y1 = Mathf.Max(y1, y); }
-
-        // the surface is read a little way off both ends: right against the body the water is what the body is moving
-        float sum = 0, weights = 0; int columns = 0;
-        for (int i = 0; i < 4 && x1 >= x0; i++)
+        int x0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue, joined = b.joined;
+        float more = b.joined != 0 && beyond.TryGetValue(grid.Joined(b.joined, grid.H), out var all) ? all : 0;
+        foreach (var (x, y) in b.cells)
         {
-            int x = i < 2 ? x0 - 2 - i * 4 : x1 + 2 + (i - 2) * 4, y = y0;
-            while (y <= y1 && grid.KindAt(x, y) != Kind.Liquid) y++;
-            if (y > y1) continue;
-            float weight = Core.Material.All[(int)grid.Get(x, y)].density;
-            while (y <= y1 + 1 && grid.KindAt(x, y) == Kind.Liquid) y++;
-            sum += y; weights += weight; columns++;
+            x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y1 = Mathf.Max(y1, y);
+        }
+        b.wet = 0; b.beyond = 0;
+        var found = new Dictionary<Mat, (float near, int nearColumns, float all, int columns, float loose)>();
+        // what lies on top of objects counts only when there is no other surface: then they are under it, all of them
+        for (int pass = 0; pass < 2 && joined != 0 && !Open(found); pass++)
+        {
+            found.Clear();
+            int root = grid.Joined(joined, y1 + 1);       // with what lies on it too
+            foreach (var f in grid.surfaces)
+            {
+                if (grid.Joined(f.node, y1 + 1) != root) continue;
+                found.TryGetValue(f.what, out var sum);
+                if (f.above && pass == 0 || f.below) { sum.loose += f.loose; found[f.what] = sum; continue; }
+                sum.all += f.level * f.columns.Count; sum.columns += f.columns.Count;
+                // the surface close by, so that it rides the waves
+                foreach (var (x, top) in f.columns) if (x >= x0 - 24 && x <= x1 + 24) { sum.near += top + 1; sum.nearColumns++; }
+                found[f.what] = sum;
+            }
+        }
+        foreach (var what in new List<Mat>(found.Keys)) if (found[what].columns == 0) found.Remove(what);
+        foreach (var what in new List<Mat>(b.levels.Keys)) if (!found.ContainsKey(what)) b.levels.Remove(what);
+        foreach (var pair in found)
+        {
+            var sum = pair.Value;
+            // by volume: what there is of it, what is on its way, and what the objects in it really put aside
+            float level = (sum.nearColumns > x1 - x0 ? sum.near / sum.nearColumns : sum.all / sum.columns) + (sum.loose + more) / sum.columns;
+            b.levels[pair.Key] = b.levels.TryGetValue(pair.Key, out var was) ? Mathf.Lerp(was, level, .3f) : level;
         }
 
-        if (columns > 0) grid.Balance(x0 - 1, x1 + 1, y0);
-        b.wet = 0;
-        if (columns == 0) b.level = float.NaN;
-        else
+        int open = 0;
+        foreach (var sum in found.Values) open += sum.columns;
+        if (found.Count > 0)
         {
-            float found = sum / columns, weight = weights / columns;
-            b.level = float.IsNaN(b.level) ? found : Mathf.Lerp(b.level, found, .15f);
+            // the heaviest liquid lies lowest: a pixel is in the heaviest one whose level it is under
+            var liquids = new List<(float level, float weight)>();
+            foreach (var pair in b.levels) liquids.Add((pair.Value, Core.Material.All[(int)pair.Key].density));
+            liquids.Sort((p, q) => q.weight.CompareTo(p.weight));
             var pose = Pose(b);
             var s = b.shape;
-            float under = 0;
+            float under = 0, force = 0;
             var at = Vector2.zero;
             for (int v = 0; v < s.H; v++)
                 for (int u = 0; u < s.W; u++)
                 {
                     if (!s.Has(u, v)) continue;
                     var w = World(pose, s, u + .5f, v + .5f);
-                    float part = Mathf.Clamp01(b.level - (w.y - .5f));
-                    under += part; at += w * part;
+                    float part = 0, lift = 0;
+                    foreach (var (level, weight) in liquids)
+                    {
+                        float reaches = Mathf.Max(part, Mathf.Clamp01(level - (w.y - .5f)));
+                        lift += (reaches - part) * weight; part = reaches;
+                    }
+                    under += part; force += lift; at += w * lift;
                 }
-            if (under > 0)
+            if (force > 0)
             {
                 b.wet = under / s.Count;
-                b.physics.ApplyForce(new Vector2(0, under * weight / (Unit * Unit) * Gravity), at / under / Unit, true);
+                float level = liquids[0].level;
+                foreach (var liquid in liquids) level = Mathf.Max(level, liquid.level);
+                b.beyond = under;
+                foreach (var (_, y) in b.cells) if (y + 1 <= level) b.beyond--; else if (y < level) b.beyond -= level - y;
+                b.physics.ApplyForce(new Vector2(0, force / (Unit * Unit) * Gravity), at / force / Unit, true);
             }
+        }
+        else if (Sealed(b))
+        {
+            // it closes the vessel like a piston: the liquid under it has nowhere to go, and so holds it up
+            b.wet = .5f;
+            b.physics.ApplyForceToCenter(new Vector2(0, b.physics.mass * Gravity), true);
         }
         b.physics.linearDamping = 2.5f * b.wet;
         // bobbing dies down fast, but the brake is capped, so it takes little from a plunge
-        if (b.wet > 0) b.physics.ApplyForceToCenter(new Vector2(0, -Mathf.Clamp(b.physics.linearVelocity.y, -1, 1) * b.physics.mass * 14 * b.wet), true);
+        // it is stronger where the liquid has only narrow gaps to get by through
+        float narrow = Mathf.Clamp(4f * (x1 - x0 + 1) / Mathf.Max(1, open), 1, 3.5f);
+        if (b.wet > 0) b.physics.ApplyForceToCenter(new Vector2(0, -Mathf.Clamp(b.physics.linearVelocity.y, -1, 1) * b.physics.mass * 14 * narrow * b.wet), true);
         b.physics.angularDamping = .05f + 4 * b.wet;
         if (b.wet > 0) Right(b);
+    }
+
+    static bool Open(Dictionary<Mat, (float near, int nearColumns, float all, int columns, float loose)> found)
+    {
+        foreach (var sum in found.Values) if (sum.columns > 0) return true;
+        return false;
+    }
+
+    // liquid under most of its underside, and no open surface joined to it
+    bool Sealed(Body b)
+    {
+        int below = 0, wet = 0;
+        foreach (var (x, y) in b.cells)
+        {
+            if (grid.Holds(x, y - 1)) continue;
+            below++;
+            if (grid.KindAt(x, y - 1) == Kind.Liquid) wet++;
+        }
+        return wet * 2 > below;
     }
 
     // Left to Archimedes a square of wood this light floats corner up. Here it is helped to lie flat, as one expects of a crate:
@@ -372,7 +448,7 @@ public class Bodies
         {
             var m = (Mat)grid.mat[i];
             var kind = Core.Material.All[(int)m].kind;
-            solid[i] = kind == Kind.Static && m != Mat.Actor && !owned[i]
+            solid[i] = kind == Kind.Static && m != Mat.Actor && !grid.held[i]
                 || kind == Kind.Powder && (i < w || solid[i - w]);       // a powder holds only if it stands on something that does
         }
         if (!ground.ContainsKey(Edge))

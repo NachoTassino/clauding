@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+
+namespace Core
+{
+    // Communicating vessels. A cell only falls and runs sideways, so by itself liquid never rises on the far side of an obstacle.
+    // Here the whole grid is swept to learn which liquid is joined with which, and at what heights its open surfaces stand; then
+    // some goes over from the higher ones to the lower. What floats reads its level from the same sweep.
+    // Objects and the player do not seal: this is a slice of a world with depth, and liquid passes in front of and behind them.
+    public sealed partial class Cells
+    {
+        public readonly bool[] held;             // the cells an object has written: wood, but not terrain
+
+        public bool Holds(int x, int y) => In(x, y) && held[y * W + x];
+
+        // a stretch of open surface along which the liquid can run freely by itself
+        public sealed class Surface
+        {
+            public Mat what;
+            public int node;                                        // what it is joined to (see Joined)
+            public readonly List<(int x, int top)> columns = new List<(int x, int top)>();
+            public float level;                                     // the mean height it stands at
+            public bool above, below;                               // it lies on top of an object, or in a hollow under one
+            public float loose;                                     // ...and the cells that will come down from there, or go to fill it
+        }
+        public readonly List<Surface> surfaces = new List<Surface>();
+
+        // Which cells are joined, and from what height: swept from the bottom up, two parts are joined at the row where they first
+        // meet. A tree whose links carry that row; `Joined` climbs only the links up to a height
+        readonly int[] node;                     // 0: neither liquid at rest nor an object
+        readonly List<int> parent = new List<int>(), since = new List<int>(), size = new List<int>();
+        readonly int[] spot;                     // 1 + the place in `spots` of the surface cell here
+        readonly List<(int x, int y)> spots = new List<(int x, int y)>();
+        readonly List<int> stretch = new List<int>();
+
+        public int Joined(int n, int height) { while (parent[n] != n && since[n] <= height) n = parent[n]; return n; }
+        public int NodeAt(int x, int y) => In(x, y) ? node[y * W + x] : 0;
+
+        void Join(int a, int b, int row)
+        {
+            a = Joined(a, row); b = Joined(b, row);
+            if (a == b) return;
+            if (size[a] > size[b]) (a, b) = (b, a);
+            parent[a] = b; since[a] = row; size[b] += size[a];
+        }
+
+        int Stretch(int s) { while (stretch[s] != s) s = stretch[s] = stretch[stretch[s]]; return s; }
+
+        void Survey()
+        {
+            parent.Clear(); since.Clear(); size.Clear(); parent.Add(0); since.Add(0); size.Add(0);
+            foreach (var (x, y) in spots) spot[y * W + x] = 0;
+            spots.Clear(); stretch.Clear(); surfaces.Clear();
+
+            for (int y = 0, i = 0; y < H; y++)
+                for (int x = 0; x < W; x++, i++)
+                {
+                    byte m = mat[i];
+                    bool passes = held[i] || m == (byte)Mat.Actor;
+                    if (!passes && (KindOf(m) != Kind.Liquid || Math.Abs(vy[i]) > Moving)) { node[i] = 0; continue; }
+                    int under = y > 0 && node[i - W] != 0 && (passes || mat[i - W] == m || held[i - W] || mat[i - W] == (byte)Mat.Actor) ? node[i - W] : 0;
+                    int beside = x > 0 && node[i - 1] != 0 && (passes || mat[i - 1] == m || held[i - 1] || mat[i - 1] == (byte)Mat.Actor) ? node[i - 1] : 0;
+                    if (under == 0 && beside == 0) { under = parent.Count; parent.Add(under); since.Add(0); size.Add(1); }
+                    else if (under == 0) under = beside;
+                    else if (beside != 0 && beside != under) Join(under, beside, y);
+                    node[i] = under;
+                    if (!passes && y + 1 < H && mat[i + W] != m && Yields(m, x, y + 1)) { stretch.Add(spots.Count); spots.Add((x, y)); spot[i] = spots.Count; }
+                }
+
+            // side by side, or down a drop with nothing in the way, it is one stretch: the liquid sees to that itself
+            for (int s = 0; s < spots.Count; s++)
+            {
+                var (x, y) = spots[s];
+                byte m = mat[y * W + x];
+                for (int X = x - 1; X <= x + 1; X += 2)
+                {
+                    int Y = y;
+                    while (Y > 0 && Yields(m, X, Y)) Y--;
+                    int other = In(X, Y) && mat[Y * W + X] == m ? spot[Y * W + X] : 0;
+                    if (other != 0) stretch[Stretch(s)] = Stretch(other - 1);
+                }
+            }
+
+            var found = new Dictionary<int, Surface>();
+            for (int s = 0; s < spots.Count; s++)
+            {
+                var (x, y) = spots[s];
+                int root = Stretch(s);
+                if (!found.TryGetValue(root, out var f)) { found[root] = f = new Surface { what = (Mat)mat[y * W + x], node = node[y * W + x] }; surfaces.Add(f); }
+                f.columns.Add((x, y)); f.level += y + 1;
+            }
+            foreach (var f in surfaces)
+            {
+                f.level /= f.columns.Count;
+                int above = 0, below = 0, lying = 0, hollow = 0;
+                foreach (var (x, y) in f.columns)
+                {
+                    int v = y; while (v > 0 && v > y - 24 && mat[v * W + x] == (byte)f.what) v--;
+                    if (held[v * W + x]) { above++; lying += y - v; }
+                    v = y + 1; while (v < H - 1 && v < y + 8 && Open(x, v)) v++;
+                    if (held[v * W + x]) { below++; hollow += v - y - 1; }
+                }
+                f.above = above * 2 > f.columns.Count; f.below = below * 2 > f.columns.Count;
+                f.loose = f.below ? -hollow : f.above ? lying : 0;
+            }
+        }
+
+        // from each stretch of surface to the lowest one it is joined to under its own height
+        void Even()
+        {
+            var groups = new Dictionary<(int, Mat), List<Surface>>();
+            foreach (var f in surfaces)
+            {
+                var key = (Joined(f.node, H), f.what);
+                if (!groups.TryGetValue(key, out var g)) groups[key] = g = new List<Surface>();
+                g.Add(f);
+            }
+            foreach (var g in groups.Values)
+            {
+                if (g.Count < 2) continue;
+                g.Sort((a, b) => a.level.CompareTo(b.level));
+                for (int i = g.Count - 1; i > 0; i--)
+                {
+                    var from = g[i];
+                    int height = (int)Math.Ceiling(from.level), root = Joined(from.node, height);
+                    for (int k = 0; k < i; k++)
+                    {
+                        var to = g[k];
+                        if (Joined(to.node, height) != root) continue;
+                        // what would have to go over for both to stand alike; a quarter of it now, less of what is thick
+                        float amount = (from.level - to.level) * from.columns.Count * to.columns.Count / (from.columns.Count + to.columns.Count);
+                        if (amount < 1) break;
+                        Pour(from, to, (int)Math.Max(1, Math.Min(24, amount * .25f * (1 - Material.All[(int)from.what].viscosity))));
+                        break;
+                    }
+                }
+            }
+        }
+
+        void Pour(Surface from, Surface to, int cells)
+        {
+            for (; cells > 0 && from.columns.Count > 0; cells--)
+            {
+                int a = 0, b = 0;
+                for (int i = 1; i < from.columns.Count; i++) if (from.columns[i].top > from.columns[a].top) a = i;
+                for (int i = 1; i < to.columns.Count; i++) if (to.columns[i].top < to.columns[b].top) b = i;
+                var (x, y) = from.columns[a]; var (X, Y) = to.columns[b];
+                if (y <= Y + 1 || Get(x, y) != from.what || !Yields((byte)from.what, X, Y + 1)) return;
+                Carry(x, y, X, Y + 1, 0, 0);
+                to.columns[b] = (X, Y + 1);
+                if (Get(x, y - 1) == from.what) from.columns[a] = (x, y - 1); else from.columns.RemoveAt(a);
+            }
+        }
+    }
+}

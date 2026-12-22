@@ -40,6 +40,7 @@ namespace Core
             W = w; H = h; this.seed = seed | 1;
             mat = new byte[w * h]; shade = new byte[w * h]; vx = new float[w * h]; vy = new float[w * h];
             life = new byte[w * h]; stamp = new byte[w * h]; roamed = new byte[w * h]; side = new sbyte[w * h]; alone = new bool[w * h];
+            held = new bool[w * h]; seen = new int[w * h]; node = new int[w * h]; spot = new int[w * h];
             bw = (w + Block - 1) / Block; bh = (h + Block - 1) / Block;
             now = new Rect[bw * bh]; next = new Rect[bw * bh];
             for (int i = 0; i < now.Length; i++) now[i] = next[i] = Rect.None;
@@ -90,6 +91,8 @@ namespace Core
 
         public void Set(int x, int y, Mat m, byte tone) { Set(x, y, m); if (In(x, y)) shade[y * W + x] = tone; }
 
+        readonly int[] seen;                     // the last search that came by each cell
+        int tour;
         const float Splashing = 200f / 60;       // only a hit faster than the player runs throws drops
         const float Highest = 1.8f;              // ...and none rises faster than this
 
@@ -103,6 +106,14 @@ namespace Core
             var homeless = new List<(int x, int y)>();
             int low = int.MaxValue, high = int.MinValue;
             var gas = new List<(int x, int y)>();
+            // the cells left, row by row, so that the nearest is found without going through them all
+            var rows = new Dictionary<int, List<int>>();
+            int first = int.MaxValue;
+            foreach (var (X, Y) in left)
+            {
+                if (!rows.TryGetValue(Y, out var row)) rows[Y] = row = new List<int>();
+                row.Add(X); first = Math.Min(first, Y);
+            }
             foreach (var c in taken) if (KindAt(c.x, c.y) == Kind.Powder) PushOut(c.x, c.y, inside);
             foreach (var c in taken)
             {
@@ -111,19 +122,26 @@ namespace Core
                 if (kind == Kind.Gas || kind == Kind.Fire) gas.Add(c);
                 if (kind != Kind.Liquid && kind != Kind.Powder) continue;
                 // a cell just left, if liquid touches it: the same row first
-                int best = -1, off = int.MaxValue;
-                for (int i = 0; i < left.Count; i++)
-                {
-                    var (X, Y) = left[i];
-                    if (Y > c.y + 2) continue;          // not heaped up behind: higher than that it looks for the surface instead
-                    if (!Wet(X - 1, Y) && !Wet(X + 1, Y) && !Wet(X, Y - 1) && !Wet(X, Y + 1)) continue;
-                    int d = Math.Abs(Y - c.y) * 100 + Math.Abs(X - c.x);
-                    if (d < off) { off = d; best = i; }
-                }
+                List<int> found = null; int best = -1, at = 0;
+                for (int away = 0; best < 0 && (away <= 2 || c.y - away >= first); away++)
+                    for (int up = 1; up >= -1; up -= 2)
+                    {
+                        at = c.y + up * away;
+                        // not heaped up behind: more than two rows higher, it looks for the surface instead
+                        if (up > 0 && away > 2 || !rows.TryGetValue(at, out found)) continue;
+                        for (int i = 0, off = int.MaxValue; i < found.Count; i++)
+                        {
+                            int X = found[i], d = Math.Abs(X - c.x);
+                            if (d < off && (Wet(X, at - 1) || Wet(X - 1, at) || Wet(X + 1, at) || Wet(X, at + 1))) { off = d; best = i; }
+                        }
+                        if (best >= 0) break;
+                    }
                 if (best < 0) { homeless.Add(c); continue; }
-                Carry(c.x, c.y, left[best].x, left[best].y, 0, 0);
-                left.RemoveAt(best);
+                Carry(c.x, c.y, found[best], at, 0, 0);
+                found.RemoveAt(best);
             }
+            left.Clear();
+            foreach (var row in rows) foreach (int X in row.Value) left.Add((X, row.Key));
             foreach (var c in gas)
             {
                 var (X, Y) = (c.x, high + 1);
@@ -133,32 +151,43 @@ namespace Core
             }
             if (homeless.Count == 0) return true;
 
-            // out through the liquid to where there is open air with something under it
-            var seen = new HashSet<(int, int)>(homeless);
+            // out through the liquid to the nearest open surfaces, as many as there are cells to place
+            tour++;
+            foreach (var (X, Y) in homeless) seen[Y * W + X] = tour;
             var queue = new Queue<(int x, int y)>(homeless);
-            int next = 0;
-            while (queue.Count > 0 && next < homeless.Count)
+            var open = new List<(int x, int y)>();
+            while (queue.Count > 0 && open.Count < homeless.Count)
             {
                 var (X, Y) = queue.Dequeue();
-                foreach (var (dx, dy) in new[] { (0, 1), (1, 0), (-1, 0), (0, -1) })
+                for (int k = 0; k < 4; k++)                 // up, right, left, down
                 {
-                    int u = X + dx, v = Y + dy;
-                    if (next >= homeless.Count || !In(u, v) || Math.Abs(u - middle) > 48 || v < low - 10 || v > high + 60 || !seen.Add((u, v))) continue;
+                    int u = X + (k == 1 ? 1 : k == 2 ? -1 : 0), v = Y + (k == 0 ? 1 : k == 3 ? -1 : 0);
+                    if (!In(u, v) || Math.Abs(u - middle) > 200 || v < low - 10 || v > high + 60 || seen[v * W + u] == tour) continue;
+                    seen[v * W + u] = tour;
                     if (inside(u, v) || KindAt(u, v) == Kind.Liquid) { queue.Enqueue((u, v)); continue; }
-                    // onto a surface: not on its own top, nor on the tip of a thread of water climbing its side
-                    bool Holds(int X, int Y) => !inside(X, Y) && Get(X, Y) != Mat.Air;
-                    if (Get(u, v) != Mat.Air || !Holds(u, v - 1) || !Holds(u - 1, v - 1) && !Holds(u + 1, v - 1)) continue;
-                    var from = homeless[next++];
-                    float sideways = 0, up = 0;
-                    if (hit > Splashing && KindAt(from.x, from.y) == Kind.Liquid && Chance() < .7f)
-                    {
-                        float thick = Math.Max(.05f, 1 - 1.5f * Material.All[(int)Get(from.x, from.y)].viscosity);
-                        up = Math.Min(Highest, hit * (.2f + .3f * Chance()) * thick);
-                        sideways = (u < middle ? -1 : 1) * hit * .2f * Chance() * thick;
-                    }
-                    Carry(from.x, from.y, u, v, sideways, up);
-                    left.Remove((u, v));
+                    // onto liquid or ground: not on top of an object, nor on the tip of a thread of water climbing its own side
+                    bool Firm(int X, int Y) => !inside(X, Y) && Get(X, Y) != Mat.Air;
+                    if (Get(u, v) == Mat.Air && Firm(u, v - 1) && !Holds(u, v - 1) && (Firm(u - 1, v - 1) || Firm(u + 1, v - 1))) open.Add((u, v));
                 }
+            }
+            // always onto the lowest, so that narrow gaps fill evenly
+            int next = 0;
+            for (; next < homeless.Count && open.Count > 0; next++)
+            {
+                int best = 0;
+                for (int i = 1; i < open.Count; i++) if (open[i].y < open[best].y) best = i;
+                var (u, v) = open[best];
+                var from = homeless[next];
+                float sideways = 0, up = 0;
+                if (hit > Splashing && KindAt(from.x, from.y) == Kind.Liquid && Chance() < .7f)
+                {
+                    float thick = Math.Max(.05f, 1 - 1.5f * Material.All[(int)Get(from.x, from.y)].viscosity);
+                    up = Math.Min(Highest, hit * (.2f + .3f * Chance()) * thick);
+                    sideways = (u < middle ? -1 : 1) * hit * .2f * Chance() * thick;
+                }
+                Carry(from.x, from.y, u, v, sideways, up);
+                left.Remove((u, v));
+                if (Get(u, v + 1) == Mat.Air && !inside(u, v + 1)) open[best] = (u, v + 1); else open.RemoveAt(best);
             }
             // nowhere open: into whatever cells were just left
             for (; next < homeless.Count && left.Count > 0; next++)
@@ -167,31 +196,6 @@ namespace Core
                 left.RemoveAt(0);
             }
             return next == homeless.Count;
-        }
-
-        // Liquid at both sides of something afloat, from column a to column b and down to row `low`, stands at one level: they are
-        // joined underneath. The grid has no pressure to do it, so here some goes over from the higher side to the lower
-        public void Balance(int a, int b, int low)
-        {
-            // past whatever other objects lie against it
-            while (Get(a, low) == Mat.Wood) a--;
-            while (Get(b, low) == Mat.Wood) b++;
-            // the way through: a row below that is all one liquid
-            int y = low - 1;
-            for (; y > low - 40; y--)
-            {
-                if (KindAt(a, y) != Kind.Liquid) continue;
-                int x = a; while (x <= b && Get(x, y) == Get(a, y)) x++;
-                if (x > b) break;
-            }
-            if (y <= low - 40) return;
-            var what = Get(a, y);
-            int Top(int x) { int v = y; while (KindAt(x, v) == Kind.Liquid) v++; return v; }
-            int left = Top(a), right = Top(b), gap = Math.Abs(left - right);
-            if (gap < 2) return;
-            int from = left > right ? a : b, to = left > right ? b : a, high = Math.Max(left, right) - 1, into = Math.Min(left, right);
-            while (Get(from, high) != what) high--;          // of the liquid that joins them: oil lying on top stays on its side
-            for (int n = Math.Min(4, gap / 2); n > 0 && high > y && Open(to, into); n--) Carry(from, high--, to, into++, 0, 0);
         }
 
         // a grain is pushed out on the side where it was met, the nearest one, and never through to the other: a plank that rises
@@ -264,6 +268,7 @@ namespace Core
                     }
                 }
             }
+            if ((frame & 1) == 0 && Awake > 0) { Survey(); Even(); }
         }
 
         // may a cell of `m` take the place of what is at (x, y)? Empty always; a liquid lighter than it too

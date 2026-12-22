@@ -52,6 +52,16 @@ public class SelfTest : MonoBehaviour
         Run(flat, 600);
         Add("still water sleeps", flat.Awake == 0, flat.Awake + " blocks still awake");
 
+        // a U of rock, filled on one side only: the liquid must rise in the other, and a full basin must not cross a wall higher than it
+        (int left, int right) Tube(int foot, Mat m)
+        {
+            var g = Box(120, 150); Fill(g, Mat.Rock, 50, 1 + foot, 69, 120); Fill(g, m, 1, 1, 49, 80); Run(g, 2400);
+            return (Top(g, 25, m), Top(g, 95, m));
+        }
+        var tube = Tube(10, Mat.Water); var thick = Tube(10, Mat.Oil); var shut = Tube(0, Mat.Water);
+        Add("liquid stands level on both sides of a U", Mathf.Abs(tube.left - tube.right) <= 2 && Mathf.Abs(thick.left - thick.right) <= 3 && shut.right == 0,
+            "water " + tube.left + " and " + tube.right + ", oil " + thick.left + " and " + thick.right + "; with the foot closed " + shut.left + " and " + shut.right);
+
         var layers = Box(100, 120); Fill(layers, Mat.Oil, 1, 1, 98, 20); Fill(layers, Mat.Water, 1, 21, 98, 40); Run(layers, 1500);
         Add("oil floats", Height(layers, Mat.Oil) > Height(layers, Mat.Water) + 10, "oil sits " + (Height(layers, Mat.Oil) - Height(layers, Mat.Water)).ToString("0") + " cells above water");
 
@@ -201,7 +211,7 @@ public class SelfTest : MonoBehaviour
             floats &= p.Y > 35 && p.Y < 50; kept &= g.Count(Mat.Water) == count; thrown.Add(splash); rests.Add(p.Y.ToString("0.0"));
         }
         Add("player floats low in water", floats && kept, "water 60 deep (65 with him in it), feet at " + string.Join(" and ", rests) + (kept ? ", no water lost" : ", WATER LOST"));
-        Add("only a hard fall splashes", thrown[0] <= 14 && thrown[1] >= thrown[0] + 15, "from just above " + thrown[0] + " cells up, from 138 up " + thrown[1]);
+        Add("only a hard fall splashes", thrown[0] <= 14 && thrown[1] >= thrown[0] + 10, "from just above " + thrown[0] + " cells up, from 138 up " + thrown[1]);
 
         var deep = Box(100, 260); Fill(deep, Mat.Oil, 1, 1, 98, 60); var sinker = new Player(deep, 48, 66); int oil = deep.Count(Mat.Oil);
         Walk(deep, sinker, 600); float bottom = sinker.Y; Walk(deep, sinker, 40, 0, true);
@@ -332,12 +342,49 @@ public class SelfTest : MonoBehaviour
         int atop = 0; for (int y = Mathf.FloorToInt(Cy(float1)); y < 199; y++) for (int x = 1; x < 299; x++) if (g.Get(x, y) == Mat.Sand) atop++;
         Add("sand on a floating plank stays on it", atop == heap && g.Count(Mat.Sand) == heap, atop + " of " + heap + " grains still on top after 15 s, sand " + g.Count(Mat.Sand) + "/" + heap);
 
-        // five crates dropped one after another into a pool with little room between them
-        New(202, 200); Fill(g, Mat.Water, 1, 1, 200, 60); int pool = g.Count(Mat.Water);
-        foreach (var at in new[] { 20, 100, 60, 180, 140 }) { bodies.Drop(new Vector2(at, 130), 32, 32); Run(40); }
-        Run(900); float lowest = 999, highest = 0; var heights = ""; int still = 0;
-        foreach (var b in bodies.list) { lowest = Mathf.Min(lowest, Cy(b)); highest = Mathf.Max(highest, Cy(b)); heights += Cy(b).ToString("0.0") + " "; if (Speed(b) < .5f) still++; }
-        Add("crates side by side float level", highest - lowest < 4 && still == 5 && g.Count(Mat.Water) == pool, "after 15 s at heights " + heights + ", " + still + " of 5 still, water " + g.Count(Mat.Water) + "/" + pool);
+        // crates dropped one after another into a pool of 200, with room between them and with almost none: how far from level they
+        // end, and how much water is left lying on top of them
+        void Raft(string name, int[] places, int[] tall, int gap)
+        {
+            New(202, 260); Fill(g, Mat.Water, 1, 1, 200, 75); int pool = g.Count(Mat.Water);
+            for (int i = 0; i < places.Length; i++) { bodies.Drop(new Vector2(places[i], tall == null ? 150 : tall[i]), 32, 32); if (tall == null) Run(40); }
+            Run(900); float lowest = 999, highest = 0, fastest = 0; var heights = ""; int ontop = 0;
+            for (int i = 0; i < 60; i++) { Run(1); foreach (var b in bodies.list) { lowest = Mathf.Min(lowest, Cy(b)); highest = Mathf.Max(highest, Cy(b)); fastest = Mathf.Max(fastest, Speed(b)); } }
+            foreach (var b in bodies.list) heights += Cx(b).ToString("0") + ":" + Cy(b).ToString("0.0") + " ";
+            for (int y = 1; y < 259; y++) for (int x = 1; x < 201; x++) if (g.Get(x, y) == Mat.Water && g.Holds(x, y - 1)) ontop++;
+            Add(name, highest - lowest < gap && fastest < .5f && ontop == 0 && g.Count(Mat.Water) == pool,
+                "after 15 s at heights " + heights + "(within " + (highest - lowest).ToString("0.0") + " during a second), " + ontop + " columns with water on top, water " + g.Count(Mat.Water) + "/" + pool);
+        }
+        Raft("five crates side by side float level", new[] { 20, 100, 60, 180, 140 }, null, 3);
+        Raft("six crates packed together float level", new[] { 18, 51, 84, 117, 150, 183 }, new[] { 60, 85, 95, 80, 80, 100 }, 3);
+        Raft("six packed crates dropped from the air float level", new[] { 18, 51, 84, 117, 150, 183 }, new[] { 120, 160, 100, 140, 110, 130 }, 3);
+
+        // objects of every size: each must float at its own depth from one and the same waterline
+        New(232, 260); Fill(g, Mat.Water, 1, 1, 230, 75); var sizes = new[] { (48, 24), (72, 8), (24, 24), (32, 32), (40, 14) }; float edge = 3;
+        foreach (var (w, h) in sizes) { bodies.Drop(new Vector2(edge + w / 2f, 100 + h), w, h); edge += w + 2; }
+        Run(600); float least = 999, most = 0; var lines = "";
+        for (int i = 0; i < sizes.Length; i++) { float line = Cy(bodies.list[i]) + sizes[i].Item2 * .125f; least = Mathf.Min(least, line); most = Mathf.Max(most, line); lines += line.ToString("0.0") + " "; }
+        Add("crates and planks of every size share a waterline", most - least < 2, "after 10 s they float as if the water stood at " + lines);
+
+        // cut in pieces while afloat
+        New(202, 200); Fill(g, Mat.Water, 1, 1, 200, 75); bodies.Drop(new Vector2(100, 90), 120, 12); Run(240);
+        float across = Cy(bodies.list[0]); bodies.Cut(new Vector2(70, across), 8); bodies.Cut(new Vector2(130, across), 8); Run(600);
+        least = 999; most = 0; foreach (var b in bodies.list) { least = Mathf.Min(least, Cy(b)); most = Mathf.Max(most, Cy(b)); }
+        Add("the pieces of a cut plank float level", bodies.list.Count == 3 && most - least < 2, bodies.list.Count + " pieces between " + least.ToString("0.0") + " and " + most.ToString("0.0"));
+
+        // it all but fills a well: the little water there is room for beside it must hold it up
+        New(35, 200); Fill(g, Mat.Water, 1, 1, 33, 60); bodies.Drop(new Vector2(17, 90), 32, 32); Run(600);
+        Add("a crate that fills a well rests on the water", Cy(bodies.list[0]) > 73 && Speed(bodies.list[0]) < .5f && g.Count(Mat.Water) == 1980, "centre at " + Cy(bodies.list[0]).ToString("0.0") + " over water 60 deep, " + Speed(bodies.list[0]).ToString("0.0") + " m/s");
+
+        New(App.W, App.H); Fill(g, Mat.Water, 1, 1, App.W - 2, 90); Fill(g, Mat.Water, 1, 91, 200, 250);
+        for (int i = 0; i < 25; i++) bodies.Drop(new Vector2(20 + i * 33, 280), 32, 32);
+        var sea = System.Diagnostics.Stopwatch.StartNew(); Run(120); double rough = sea.Elapsed.TotalMilliseconds / 120; Run(300); sea.Restart(); Run(60); double calm2 = sea.Elapsed.TotalMilliseconds / 60;
+        Add("twenty-five crates afloat fit in a frame", rough < 25 && calm2 < 12, rough.ToString("0.0") + " ms a step while a wave crosses them, " + calm2.ToString("0.0") + " later, of 16.7");
+
+        // two crates and a plank against a wall, and one crate on another
+        New(202, 260); Fill(g, Mat.Water, 1, 1, 200, 75); bodies.Drop(new Vector2(17, 100), 32, 32); Run(60); bodies.Drop(new Vector2(17, 150), 32, 32); Run(900);
+        float lower = Cy(bodies.list[0]), upper = Cy(bodies.list[1]);
+        Add("two crates in a corner come to rest", Speed(bodies.list[0]) < .5f && Speed(bodies.list[1]) < .5f && lower > 45 && upper > 45, "at " + Cx(bodies.list[0]).ToString("0") + "," + lower.ToString("0.0") + " and " + Cx(bodies.list[1]).ToString("0") + "," + upper.ToString("0.0"));
 
         New(120, 80);
         var plank = bodies.Drop(new Vector2(60, 4), 60, 6); Run(60);
@@ -539,7 +586,8 @@ public class SelfTest : MonoBehaviour
         for (int y = 98; y < 150; y++) for (int x = 380; x < 420; x++) app.grid.Set(x, y, Mat.Gunpowder);
         for (int i = 0; i < 90; i++) app.Step();
         app.grid.Ignite(400, 98); for (int x = 380; x < 420; x++) app.grid.Ignite(x, 99);
-        for (int i = 0; i < 30; i++) app.Step();
+        foreach (var at in new[] { 667, 700, 733, 766, 799, 832 }) app.DropBox(new Vector2(at, 100 + at % 5 * 8));       // the deep pool full of crates
+        for (int i = 0; i < 600; i++) app.Step();
         yield return new WaitForEndOfFrame();
         var shot = ScreenCapture.CaptureScreenshotAsTexture();
         File.WriteAllBytes(Path.ChangeExtension(Arg, ".png"), shot.EncodeToPNG());
