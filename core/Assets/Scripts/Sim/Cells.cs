@@ -239,7 +239,9 @@ namespace Core
         // a blow: what fell runs out sideways, and a liquid it struck is shoved up around the point
         void Land(int x, int y, int i, float v, Kind beneath)
         {
-            float way = (Roll() & 1) == 0 ? 1 : -1;
+            // out towards where there is room, so the edges of a mass burst outwards; by chance when both sides are alike
+            bool left = Air(x - 1, y), right = Air(x + 1, y);
+            float way = left != right ? (right ? 1 : -1) : (Roll() & 1) == 0 ? 1 : -1;
             vx[i] += way * v * (KindOf(mat[i]) == Kind.Liquid ? .45f : .2f);
             if (beneath == Kind.Liquid) Shove(x, y - 1, v, Material.All[mat[i]].density);
         }
