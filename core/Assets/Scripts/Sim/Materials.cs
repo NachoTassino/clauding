@@ -37,7 +37,7 @@ namespace Core
             new Material("oil",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x4a3420, 8, 60, .6f),
             new Material("player",Kind.Static,  3,     0,    0,    0,        0xf2efe6, 0),     // the cells the player stands on: see Player
             new Material("wood",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30, 200, .25f),    // a rigid body's cells; lighter than water, so it floats
-            new Material("lava",  Kind.Liquid,  6,     1,    .92f, .6f,      0xf2681c, 70),
+            new Material("lava",  Kind.Liquid,  6,     5,    .65f, .05f,      0xf2681c, 70),
             new Material("fire",  Kind.Fire,    0,     0,    0,    0,        0xffa526, 120),
             new Material("smoke", Kind.Gas,     0,     0,    0,    0,        0x4c484e, 16),
             new Material("steam", Kind.Gas,     0,     0,    0,    0,        0xb9c6d4, 24),

@@ -22,7 +22,8 @@ public class Bodies
     const float Gravity = 350 / Unit;          // m/s2
     const float Shove = 1100;                  // the player's push: moves a crate his own height, not one twice that
     const float ShoveSpeed = 6;                // m/s, and no faster than this
-    const int Crumb = 24;                       // a cut-off part smaller than this turns to dust
+    const int Crumb = 24;
+    const float Upright = 50;                  // how hard the liquid turns a crate flat: enough to hold it, not to ignore a player on its edge                       // a cut-off part smaller than this turns to dust
 
     public readonly List<Body> list = new List<Body>();
     readonly Cells grid;
@@ -256,6 +257,21 @@ public class Bodies
         // bobbing dies down fast, but the brake is capped, so it takes little from a plunge
         if (b.wet > 0) b.physics.ApplyForceToCenter(new Vector2(0, -Mathf.Clamp(b.physics.linearVelocity.y, -1, 1) * b.physics.mass * 14 * b.wet), true);
         b.physics.angularDamping = .05f + 4 * b.wet;
+        if (b.wet > 0) Right(b);
+    }
+
+    // Left to Archimedes a square of wood this light floats corner up. Here it is helped to lie flat, as one expects of a crate:
+    // a turn towards the nearest flat side, or for something long towards its long side, only while it is in a liquid
+    void Right(Body b)
+    {
+        var s = b.shape;
+        bool wide = s.W * 2 >= s.H * 3, tall = s.H * 2 >= s.W * 3;
+        float every = wide || tall ? Mathf.PI : Mathf.PI / 2, from = tall ? Mathf.PI / 2 : 0;
+        float angle = Mathf.Atan2(b.physics.rotation.sin, b.physics.rotation.cos);
+        float off = Mathf.Repeat(angle - from + every / 2, every) - every / 2;
+        float inertia = b.physics.mass * (s.W * s.W + s.H * s.H) / (12 * Unit * Unit);
+        float spin = b.physics.angularVelocity * Mathf.Deg2Rad;
+        b.physics.ApplyTorque(inertia * Mathf.Clamp01(2 * b.wet) * (-Upright * off - 8 * spin), true);
     }
 
     // the player is not in Box2D, where he would be something no wood can move and would drag whatever he stands on. Instead:

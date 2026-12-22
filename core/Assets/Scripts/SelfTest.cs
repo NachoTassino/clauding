@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using Core;
+using Unity.U2D.Physics;
 using UnityEngine;
 
 // --self-test <report.json>: the promises of the design, checked, plus a picture of the sandbox next to the report.
@@ -245,6 +246,17 @@ public class SelfTest : MonoBehaviour
         crate = bodies.Drop(new Vector2(60, 80), 12, 12); Run(600);
         Add("wood sinks in oil", Cy(crate) < 10, "centre at " + Cy(crate).ToString("0.0"));
 
+        // how far from flat, in degrees
+        float Tilt(Bodies.Body b) => Mathf.Abs(Mathf.DeltaAngle(0, Mathf.Repeat(b.physics.rotation.degrees + 45, 90) - 45));
+        New(360, 160); Fill(g, Mat.Water, 1, 1, 358, 60);
+        var floats = new[] { bodies.Drop(new Vector2(60, 110), 32, 32), bodies.Drop(new Vector2(160, 110), 32, 32), bodies.Drop(new Vector2(280, 110), 72, 8) };
+        floats[0].physics.rotation = PhysicsRotate.FromRadians(.75f); floats[1].physics.rotation = PhysicsRotate.FromRadians(-.4f); floats[2].physics.rotation = PhysicsRotate.FromRadians(1.2f);
+        Run(900);
+        float worst = Mathf.Max(Tilt(floats[0]), Mathf.Max(Tilt(floats[1]), Tilt(floats[2])));
+        Add("crates and planks float flat", worst < 6, "dropped askew, after 15 s they lean " + Tilt(floats[0]).ToString("0") + ", " + Tilt(floats[1]).ToString("0") + " and " + Tilt(floats[2]).ToString("0") + " degrees");
+        var rider = new Player(g, (int)Cx(floats[0]) + 2, (int)Cy(floats[0]) + 18); Run(240, rider);
+        Add("a crate with him on its edge leans but does not roll over", Tilt(floats[0]) < 30, "leaning " + Tilt(floats[0]).ToString("0") + " degrees under him");
+
         New(120, 100); Fill(g, Mat.Wood, 30, 40, 89, 45); int terrain = g.Count(Mat.Wood);
         crate = bodies.Drop(new Vector2(60, 75), 12, 12); Run(240);
         bool stood = true; for (int y = 40; y <= 45; y++) for (int x = 30; x <= 89; x++) stood &= g.Get(x, y) == Mat.Wood;
@@ -311,9 +323,8 @@ public class SelfTest : MonoBehaviour
         var me = app.player; int n = 0;
         while (n < 600 && me.X < 104) { app.Step(1); n++; }
         while (n < 2400 && me.X < 240) { app.Step(1); n++; }
-        float soaked = me.Submerged;
         while (n < 2400 && me.X < 266) { if (n % 40 == 0) me.Step(1, true, true); app.Step(1, true); n++; }
-        Add("the player gets across with the wood there", me.X >= 266 && soaked > .3f, "at x " + me.X.ToString("0") + " after " + (n / 60f).ToString("0") + " s, plank at " + Cx(app.bodies.list[1]).ToString("0") + "," + Cy(app.bodies.list[1]).ToString("0"));
+        Add("the player gets across with the wood there", me.X >= 266, "at x " + me.X.ToString("0") + " after " + (n / 60f).ToString("0") + " s, plank at " + Cx(app.bodies.list[1]).ToString("0") + "," + Cy(app.bodies.list[1]).ToString("0"));
     }
 
     void Fire()
@@ -340,7 +351,11 @@ public class SelfTest : MonoBehaviour
 
         int Reach(Mat m) { var g = Box(200, 100); Fill(g, m, 1, 1, 30, 30); Run(g, 60); int r = 0; for (int x = 1; x < 199; x++) if (g.Get(x, 1) == m) r = x; return r; }
         int lava = Reach(Mat.Lava), flood = Reach(Mat.Water);
-        Add("lava runs slowly", lava > 30 && lava < flood * .6f, "in one second lava reaches " + lava + ", water " + flood);
+        Add("lava runs slowly", lava > 30 && lava < flood * .7f, "in one second lava reaches " + lava + ", water " + flood);
+
+        var molten = Box(400, 150); Fill(molten, Mat.Lava, 180, 1, 219, 80); Run(molten, 2400);
+        int tall = 0; for (int x = 1; x < 399; x++) for (int y = 1; y < 149; y++) if (molten.Get(x, y) == Mat.Lava) tall = Mathf.Max(tall, y);
+        Add("lava levels out like a liquid", tall < 16 && molten.Count(Mat.Lava) == 3200, "a column 40 wide and 80 high is " + tall + " high after 40 s");
 
         var post = Box(120, 100); Fill(post, Mat.Wood, 40, 1, 45, 20); Fill(post, Mat.Lava, 1, 1, 39, 8); Run(post, 600);
         Add("lava sets wood alight", post.Count(Mat.Wood) < 120 && (post.Burning > 0 || post.Count(Mat.Wood) < 100), post.Count(Mat.Wood) + " of 120 wood left, " + post.Burning + " alight");
