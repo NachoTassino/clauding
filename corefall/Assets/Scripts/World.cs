@@ -159,7 +159,7 @@ public partial class World
         if (!Info[(int)m].flammable) return;
         switch (m)
         {
-            case Mat.Tank: Set(x, y, z, Mat.Fire); TankLit?.Invoke(Center(x, y, z)); return;
+            case Mat.Tank: LightTank(x, y); return;
             case Mat.Thermite: HotSlag(x, y, z); return;
             case Mat.Hydrazine:
                 Set(x, y, z, Mat.Fire); life[Id(x, y, 0)] = (byte)rng.Next(40, 90); Boom(x, y, z, .9f); return;
@@ -171,6 +171,22 @@ public partial class World
     }
 
     static int Spread(Mat o) => o == Mat.Oil ? 3 : o == Mat.Hydrogen || o == Mat.Methane || o == Mat.Hydrazine || o == Mat.Thermite ? 2 : 14;
+
+    // a fuel tank goes up whole, as one blast where it was lit (a blast for every cell of it froze the game)
+    void LightTank(int x, int y)
+    {
+        var todo = new Stack<int>(); todo.Push(Id(x, y, 0));
+        void Push(int X, int Y) { if (In(X, Y, 0)) todo.Push(Id(X, Y, 0)); }
+        while (todo.Count > 0)
+        {
+            int i = todo.Pop();
+            if (cells[i] != Mat.Tank) continue;
+            int cx = i % W, cy = i / W;
+            Set(cx, cy, 0, Mat.Fire);
+            Push(cx - 1, cy); Push(cx + 1, cy); Push(cx, cy - 1); Push(cx, cy + 1);
+        }
+        TankLit?.Invoke(Center(x, y, 0));
+    }
 
     // a pressure tank bursts: the whole tank becomes its contents, and some of it is thrown clear
     void Rupture(int x, int y, int z)
@@ -288,7 +304,7 @@ public partial class World
         var m = Get(x, y, z); var kind = Info[(int)m].kind;
         if (kind != Kind.Solid && kind != Kind.Powder) return 0;          // an earlier break in this blast (a tank letting go) already changed it
         Destroyed++; NoteRemoved(x, y);
-        if (m == Mat.Tank) { Set(x, y, z, Mat.Fire); TankLit?.Invoke(Center(x, y, z)); }
+        if (m == Mat.Tank) LightTank(x, y);
         else if (m == Mat.O2Tank || m == Mat.CryoTank) Rupture(x, y, z);
         else if (m == Mat.Thermite && fireChance > 0) HotSlag(x, y, z);
         else Set(x, y, z, rng.NextDouble() < fireChance ? Mat.Fire : Mat.Air);

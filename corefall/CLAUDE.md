@@ -63,4 +63,4 @@ Build\Game.exe --self-test Logs\selftest.json
 ```
 
 For itch.io: `-buildTarget WebGL -executeMethod CraftBuild.BuildWeb` writes `Build-web/` (no threads, no Burst there: guard any new `Task`/`Parallel` use with `UNITY_WEBGL`); zip its contents with `index.html` at the root. Zips go to `Release/` (ignored by git).
-Every step in the JSON should say `passed: true`. `CraftBuild.Build` rewrites `Assets/Scenes/Main.unity`; `git checkout` it if that is the only scene change. Commit before and after changes.
+Only level 1 (virgin asteroid) is under review for now: don't bend interactions to suit other levels; `--all-levels` runs their checks too. Every step in the JSON should say `passed: true`. `CraftBuild.Build` rewrites `Assets/Scenes/Main.unity`; `git checkout` it if that is the only scene change. Commit before and after changes.

@@ -423,12 +423,12 @@ public class Harness : MonoBehaviour
             }
             return false;
         }
-        foreach (var (ma, mb) in new[] { (Mat.Water, Mat.Blood), (Mat.Water, Mat.Hydrazine), (Mat.Water, Mat.Ash), (Mat.Water, Mat.Snow), (Mat.Water, Mat.DryIce), (Mat.Water, Mat.MethaneIce),
+        foreach (var (ma, mb) in new[] { (Mat.Water, Mat.Blood), (Mat.Water, Mat.Hydrazine), (Mat.Water, Mat.Ash), (Mat.Water, Mat.Snow), (Mat.Water, Mat.Ice), (Mat.Water, Mat.DryIce), (Mat.Water, Mat.MethaneIce),
             (Mat.Acid, Mat.Blood), (Mat.Acid, Mat.Ice), (Mat.Acid, Mat.Snow), (Mat.Acid, Mat.Ash), (Mat.Acid, Mat.Scrap),
             (Mat.Lava, Mat.Oil), (Mat.Lava, Mat.Moss), (Mat.Lava, Mat.Crate), (Mat.Lava, Mat.Amber), (Mat.Lava, Mat.Sulfur), (Mat.Lava, Mat.Acid), (Mat.Lava, Mat.DryIce), (Mat.Lava, Mat.Scrap), (Mat.Lava, Mat.O2Tank), (Mat.Lava, Mat.CryoTank),
             (Mat.Oil, Mat.Cryo), (Mat.Cryo, Mat.Acid), (Mat.Cryo, Mat.Hydrazine), (Mat.Cryo, Mat.CO2), (Mat.Cryo, Mat.Methane), (Mat.Rust, Mat.Hydrazine), (Mat.Fire, Mat.Blood), (Mat.Fire, Mat.Thermite) })
             if (!Changes(ma, mb)) bad.Add(ma + " and " + mb + " do not react");
-        foreach (var (ma, mb) in new[] { (Mat.Water, Mat.Metal), (Mat.Water, Mat.Ice), (Mat.Water, Mat.Regolith), (Mat.Cryo, Mat.Air) })      // left out on purpose: they would take the level apart
+        foreach (var (ma, mb) in new[] { (Mat.Water, Mat.Metal), (Mat.Water, Mat.Regolith), (Mat.Cryo, Mat.Air) })      // left out on purpose, as agreed: mud, rust and boil-off in vacuum
         {
             var c = Chamber(4, 3); c.Set(1, 1, 0, ma); c.Set(2, 1, 0, mb); Run(c, 2000);
             if (Count(c, ma) == 0 || mb != Mat.Air && Count(c, mb) == 0) bad.Add(ma + " and " + mb + " are meant to leave each other alone");
@@ -441,7 +441,7 @@ public class Harness : MonoBehaviour
         var stainBad = game.StatusCheck(); if (stainBad != null) bad.Add("status: " + stainBad);
         var eat = Chamber(14, 6); eat.Fill(1, 1, 0, 5, 1, 0, Mat.Rock); eat.Fill(8, 1, 0, 12, 1, 0, Mat.Glass); eat.Fill(1, 2, 0, 12, 2, 0, Mat.Acid); Run(eat, 400);
         if (Count(eat, Mat.Rock) >= 5 || Count(eat, Mat.Glass) != 5) bad.Add("acid eats rock but spares glass (" + Count(eat, Mat.Rock) + " of 5 rock, " + Count(eat, Mat.Glass) + " of 5 glass)");
-        Add("reactions", bad.Count == 0, bad.Count == 0 ? "oil burns off an open top, other fuel needs oxygen or its own oxidiser; hydrazine, thermite, hydrogen and oxygen burn and explode; water, acid, cryo, slag and rust react by contact; ice, metal and soil are left alone by water" : "failed: " + string.Join("; ", bad));
+        Add("reactions", bad.Count == 0, bad.Count == 0 ? "oil burns off an open top, other fuel needs oxygen or its own oxidiser; hydrazine, thermite, hydrogen and oxygen burn and explode; water, acid, cryo, slag and rust react by contact; metal and soil are left alone by water" : "failed: " + string.Join("; ", bad));
 
         var fresh = new List<string>();                         // the layer materials
         var snow = Chamber(14, 5); snow.Fill(2, 1, 0, 11, 1, 0, Mat.Snow); for (int gx = 2; gx <= 7; gx++) snow.Set(gx, 2, 0, Mat.Plasma); Run(snow, 40);      // Set, not Fill: plasma needs its lifetime
@@ -664,6 +664,8 @@ public class Harness : MonoBehaviour
         const int Tile = 160, Big = 300;                                   // the planetoids are drawn square: a small tile per seed, a big one per kind
         var variety = new Color32[Tile * 10 * Tile * 4];
         game.rebuilds = 0;
+        // only level 1 (the virgin asteroid) is under review for now; --all-levels brings the other kinds and layers back
+        int reviewed = Arg("--all-levels") != null ? 10 : 1;
         // each of the ten kinds is built on purpose (at a layer it can appear in) and the first of each is drawn; the sheet holds all ten
         void Picture(World pw, Color32[] pix, int stride, int ox, int oy, int tw, int th, int step)
         {
@@ -679,7 +681,7 @@ public class Harness : MonoBehaviour
         var folder = Path.GetDirectoryName(path);
         int loose = 0, cuts = 0, built = 0;                                // landmarks that had to stand loose in a hall; plugged shortcuts; builds counted
         var sheet = new Color32[Big * 5 * Big * 2]; int hard = 0;
-        for (int k = 0; k < 10; k++)
+        for (int k = 0; k < reviewed; k++)
         {
             bool[] prevOpen = null;
             for (int again = 0; again < 4; again++)
@@ -727,18 +729,20 @@ public class Harness : MonoBehaviour
         alike.Sort();
         float meanAlike = 0; foreach (var al in alike) meanAlike += al / alike.Count;
         game.forceKind = -1;                                               // and what a run really gets: a random kind for each layer
-        for (int d = 0; d < 4; d++)
+        for (int d = 0; d < (reviewed == 10 ? 4 : 1); d++)
             for (int again = 0; again < 3; again++)
             {
                 game.depth = d; game.LoadLevel();
                 if ((d == 0) != (game.mapKind == MapKind.Asteroid)) maps.Add("layer " + (d + 1) + " is a " + Game.KindNames[(int)game.mapKind] + ": the virgin asteroid is the first level and only that");
                 if (!Reach(game.world, p.pos, game.ExitPos)) maps.Add("layer " + (d + 1) + " (" + Game.KindNames[(int)game.mapKind] + ") has no way to the exit");
             }
-        Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of planetoid (" + Mathf.RoundToInt(game.Depth) + " m deep), four seeds each, and a random kind on every layer: a walkable way from the landing to the goal line, hard rock in all " + hard + ", and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
-            + "; every kind holds its landmark (" + loose + " of 40 had to stand loose in a hall) and the " + built + " levels share " + cuts + " plugged shortcuts"
+        Add("maps", maps.Count == 0, (maps.Count == 0 && reviewed == 1 ? "level 1 only: a walkable way to the goal line, hard rock, its landmark and its own creatures in four seeds" : maps.Count == 0 ? "ten kinds of planetoid (" + Mathf.RoundToInt(game.Depth) + " m deep), four seeds each, and a random kind on every layer: a walkable way from the landing to the goal line, hard rock in all " + hard + ", and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
+            + (reviewed == 1 ? "" : "; every kind holds its landmark (" + loose + " of 40 had to stand loose in a hall) and the " + built + " levels share " + cuts + " plugged shortcuts"
             + "; decor columns hung on solid cells and how many later building cut away (cut/hung), by kind: " + DecorAudit()
-            + "; two maps of one kind overlap " + Mathf.RoundToInt(meanAlike * 100) + "% beyond chance on average (most " + Mathf.RoundToInt(alike[alike.Count - 1] * 100) + "%); " + game.rebuilds + " levels rebuilt for want of a way down");
+            + "; two maps of one kind overlap " + Mathf.RoundToInt(meanAlike * 100) + "% beyond chance on average (most " + Mathf.RoundToInt(alike[alike.Count - 1] * 100) + "%); " + game.rebuilds + " levels rebuilt for want of a way down"));
 
+        if (reviewed == 10)
+        {
         // modifiers: none on layer 1; each does what it says and still leaves a way to the exit
         var modNotes = new List<string>(); var modBad = new List<string>();
         game.forceKind = (int)MapKind.Derelict;
@@ -772,6 +776,8 @@ public class Harness : MonoBehaviour
         Add("layers", early.Count == 0 && deepCount > shallowCount, early.Count == 0
             ? "every kind on layers 1 and 3: only unlocked creatures, " + shallowCount + " creatures on layer 1 against " + deepCount + " on layer 3"
             : "too early: " + string.Join(", ", early));
+
+        }
 
         // the step runs in blocks on all cores: matter crossing block edges and the seam is neither lost nor doubled
         {
@@ -850,6 +856,18 @@ public class Harness : MonoBehaviour
             var gun = p.flasks[0]; gun.mat = Mat.Sand; int labSand = counts[(int)Mat.Sand];
             game.aimAt = p.pos + new Vector3(4, 3); input.fire = true; yield return Seconds(1); input.fire = false; yield return Seconds(1);
             Tally(); int sprayed = counts[(int)Mat.Sand] - labSand;
+            // setting off the things in the room that go bang: one tank is one blast, and no frame may stall
+            { int lit = 0; var one = new World(40, 30, 3); one.TankLit = at => lit++; one.Fill(5, 5, 0, 24, 19, 0, Mat.Tank); one.Ignite(10, 10, 0);
+              var told = new List<string> { "a lit tank of 300 cells blew " + lit + " time(s)" }; bool smooth = lit == 1;
+              foreach (var what in new[] { Mat.Tank, Mat.O2Tank, Mat.CryoTank, Mat.Hydrazine, Mat.Thermite })
+              {
+                  int bx = -1, by = -1; for (int cx = 0; cx < lab.W && bx < 0; cx++) for (int cy = 0; cy < lab.H; cy++) if (lab.Get(cx, cy, 0) == what) { bx = cx; by = cy; break; }
+                  if (bx < 0) { told.Add(what + " already gone"); continue; }
+                  if (World.Info[(int)what].flammable) lab.Ignite(bx, by, 0); else game.Explode(World.Center(bx, by, 0), 1, 0, 3, 0, null);
+                  float slowest = 0; for (int f = 0; f < 90; f++) { float t0 = Time.realtimeSinceStartup; yield return null; slowest = Mathf.Max(slowest, Time.realtimeSinceStartup - t0); }
+                  smooth &= slowest < .25f; told.Add(what + " slowest frame " + Mathf.RoundToInt(slowest * 1000) + " ms");
+              }
+              Add("bursts", smooth, string.Join(", ", told)); }
             game.DebugJump(1, -1, true);
             Add("debug-room", absent.Count == 0 && eaten == 0 && gases > 500 && sprayed > 50 && gun.gun && p.flasks[0] == keptFlask && !game.inLab,
                 "missing: " + (absent.Count == 0 ? "none" : string.Join(", ", absent)) + "; plating lost in 8 s: " + eaten + "; methane still caged: " + gases + "; the gun sprayed " + sprayed + " cells of sand; flask given back " + (p.flasks[0] == keptFlask));

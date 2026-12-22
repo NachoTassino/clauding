@@ -96,13 +96,14 @@ public partial class World
         Rule(Mat.RadOre, Mat.DryIce, 50, outB: Mat.CO2);
         Rule(Mat.RadOre, Mat.MethaneIce, 50, outB: Mat.Methane);
         Rule(Mat.RadOre, Mat.Cryo, 50, outB: Mat.Steam);
-        // water: thins blood and hydrazine, turns ash to sludge, crusts snow into ice and boils off volatile ice (freezing as it does)
+        // water: thins blood and hydrazine, turns ash to sludge, melts snow and (slowly) ice, boils off volatile ice
         Rule(Mat.Water, Mat.Blood, 60, outB: Mat.Water);
         Rule(Mat.Water, Mat.Hydrazine, 40, outB: Mat.Water);
         Rule(Mat.Water, Mat.Ash, 40, outB: Mat.Sludge);
-        Rule(Mat.Water, Mat.Snow, 60, outB: Mat.Ice);        // a crust, not a melt: melting would chain through a whole snowfield
-        Rule(Mat.Water, Mat.DryIce, 10, outA: Mat.Ice, spent: 2, outB: Mat.CO2);
-        Rule(Mat.Water, Mat.MethaneIce, 30, outA: Mat.Ice, spent: 2, outB: Mat.Methane);
+        Rule(Mat.Water, Mat.Snow, 60, outB: Mat.Water);
+        Rule(Mat.Water, Mat.Ice, 600, outB: Mat.Water);
+        Rule(Mat.Water, Mat.DryIce, 10, outB: Mat.CO2);
+        Rule(Mat.Water, Mat.MethaneIce, 30, outB: Mat.Methane);
         // fire: water turns to steam on it but seldom puts it out; smothered by coolant and carbon dioxide, spreads through the air and into fuel
         Rule(Mat.Fire, Mat.Water, 2, outA: Mat.Smoke, spent: 3, outB: Mat.Steam);
         Rule(Mat.Fire, Mat.Blood, 6, outA: Mat.Smoke, spent: 2, outB: Mat.Ash);
@@ -141,8 +142,8 @@ public partial class World
         Rule(Mat.Cryo, Mat.Steam, 2, outB: Mat.Snow);
         Rule(Mat.Cryo, Mat.CO2, 6, outA: Mat.Air, spent: 3, outB: Mat.DryIce);
         Rule(Mat.Cryo, Mat.Methane, 6, outA: Mat.Air, spent: 3, outB: Mat.MethaneIce);
-        // rust breaks hydrazine down into gas and is left as clean metal, so one skin of rust cannot drain a whole pool
-        Rule(Mat.Rust, Mat.Hydrazine, 10, outA: Mat.Metal, outB: Mat.Hydrogen);
+        // rust breaks hydrazine down into gas
+        Rule(Mat.Rust, Mat.Hydrazine, 10, outB: Mat.Hydrogen);
         // steam turns back to water on anything cold, slowly enough to be seen
         Rule(Mat.Steam, Tag.Cold, 30, outA: Mat.Water);
     }

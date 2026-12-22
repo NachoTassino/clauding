@@ -17,9 +17,6 @@ Química real como base para los materiales reales. Si la realidad no muestra na
 La propuesta de abajo está en el juego (tabla en `Reactions.cs`, densidades en `World.cs`), con estas diferencias:
 
 - **Afuera a propósito:** barro (W7), óxido por agua (W12), N₂ que se evapora (N4).
-- **W9:** el agua no derrite el hielo y a la nieve le forma una costra de hielo. Derretir encadenaba y podía licuar un cometa entero.
-- **W10, W11:** el agua que hierve hielo seco o de metano puede congelarse, para que no lo consuma todo.
-- **H2:** el óxido queda como metal limpio, así una capa de óxido no vacía una pileta de hidracina.
 - **O1:** el fuego sigue pasando al petróleo como antes (1 en 3); con 1 en 8 la llama moría a mitad del charco.
 - **Termita:** lo que funde queda más frío que ella y se apaga a pocas celdas. Antes un grano se comía casi toda una roca de prueba (2951 de 2964 celdas).
 
