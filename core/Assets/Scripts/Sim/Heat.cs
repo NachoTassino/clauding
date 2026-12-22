@@ -26,8 +26,8 @@ namespace Core
         // the eight around a cell
         static readonly int[] Ax = { -1, 0, 1, -1, 1, -1, 0, 1 }, Ay = { -1, -1, -1, 0, 0, 1, 1, 1 };
 
-        // something alight: water over it puts it out, water beside it in a moment, without air it smothers; meanwhile it throws flames, passes the fire
-        // on and is used up
+        // something alight: water over it puts it out, water beside it in a moment, without air it smothers;
+        // meanwhile it throws flames, passes the fire on and is used up
         void Burn(int x, int y, int i)
         {
             bool breathes = false;

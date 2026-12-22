@@ -71,7 +71,7 @@ public class App : MonoBehaviour
 
     public Bodies.Body DropBox(Vector2 cell) => bodies.Drop(cell, Crate, Crate);
 
-    // one step of 1/60 s: the player first, then the grid around it, then Box2D
+    // one step of 1/60 s: the player first, then the objects and Box2D, then the grid
     public void Step(int walk = 0, bool swim = false, bool dive = false)
     {
         player.Step(walk, jumped, swim, dive);
@@ -84,8 +84,6 @@ public class App : MonoBehaviour
     {
         if (SelfTest.Wanted) return;
         var cell = MouseCell();
-        if (Input.GetMouseButton(0)) Paint(cell, brush, Core.Material.All[(int)brush].kind == Kind.Static ? 1f : .35f);
-        if (Input.GetMouseButton(1)) { Paint(cell, Mat.Air, 1); bodies.Cut(cell, radius); }
         if (Input.GetKeyDown(KeyCode.Alpha1)) brush = Mat.Rock;
         if (Input.GetKeyDown(KeyCode.Alpha2)) brush = Mat.Sand;
         if (Input.GetKeyDown(KeyCode.Alpha3)) brush = Mat.Water;
@@ -98,7 +96,7 @@ public class App : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Alpha0)) brush = Mat.Ice;
         if (Input.GetKeyDown(KeyCode.M)) brush = Mat.Metal;
         if (Input.GetKeyDown(KeyCode.V)) brush = Mat.Fumes;
-        if (Input.GetKeyDown(KeyCode.B)) DropBox(cell);
+        if (Input.GetKeyDown(KeyCode.B) && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) DropBox(cell);
         if (Input.GetKeyDown(KeyCode.C)) Reset();
         if (Input.GetKeyDown(KeyCode.G)) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
         int walk = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
@@ -108,7 +106,14 @@ public class App : MonoBehaviour
         radius = Mathf.Clamp(radius + (int)Mathf.Sign(Input.mouseScrollDelta.y) * (Input.mouseScrollDelta.y == 0 ? 0 : 4), 1, 61);
 
         clock = Mathf.Min(clock + Time.deltaTime, 3f / 60);
-        while (clock >= 1f / 60) { clock -= 1f / 60; Step(walk, swim, dive); }
+        while (clock >= 1f / 60)
+        {
+            clock -= 1f / 60;
+            // once a step, not once a frame, or a faster screen would pour more
+            if (Input.GetMouseButton(0)) Paint(cell, brush, Core.Material.All[(int)brush].kind == Kind.Static ? 1f : .35f);
+            if (Input.GetMouseButton(1)) { Paint(cell, Mat.Air, 1); bodies.Cut(cell, radius); }
+            Step(walk, swim, dive);
+        }
     }
 
     // a round brush; thin matter is sprinkled, so it pours

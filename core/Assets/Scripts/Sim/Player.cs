@@ -60,7 +60,7 @@ namespace Core
         {
             int cx = atX, cy = atY;
             // the liquid at both sides says how deep the player is, how heavy the liquid is and where it is going
-            int rows = 0, left = 0, right = 0, samples = 0; float weight = 0, flow = 0; bool walled = false;
+            int rows = 0, left = 0, right = 0, samples = 0; float weight = 0, flow = 0; int walls = 0;
             for (int dy = 0; dy < Tall; dy++)
             {
                 bool wet = false;
@@ -68,7 +68,7 @@ namespace Core
                 {
                     int x = side == 0 ? cx - 1 : cx + Wide, y = cy + dy;
                     var kind = grid.KindAt(x, y);
-                    if (kind == Kind.Static) walled = true;
+                    if (kind == Kind.Static) walls++;
                     if (kind != Kind.Liquid) continue;
                     wet = true; samples++;
                     if (side == 0) left++; else right++;
@@ -77,6 +77,10 @@ namespace Core
                 }
                 if (wet) rows++;
             }
+            // in a well as narrow as he is there is nothing at his sides: what he has pushed aside stands on his head
+            if (walls == 2 * Tall)
+                while (rows < Tall && grid.KindAt(cx + Wide / 2, cy + Tall + rows) == Kind.Liquid)
+                    { weight += Material.All[(int)grid.Get(cx + Wide / 2, cy + Tall + rows)].density; samples++; rows++; }
             float s = rows / (float)Tall;
             Submerged = s;
             if (samples > 0) { weight /= samples; flow /= samples; }
@@ -102,7 +106,7 @@ namespace Core
             if (s >= .5f)
             {
                 push = flow * s;
-                if (!walled && Math.Abs(left - right) >= 2) push += (left - right) / (float)Tall * .8f;
+                if (walls == 0 && Math.Abs(left - right) >= 2) push += (left - right) / (float)Tall * .8f;
             }
 
             // walking against wood too high to step on, or about to in this step: whoever moves the objects reads this and shoves

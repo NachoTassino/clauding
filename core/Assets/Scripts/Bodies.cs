@@ -22,13 +22,14 @@ public class Bodies
     const float Gravity = 350 / Unit;          // m/s2
     const float Shove = 1100;                  // the player's push: moves a crate his own height, not one twice that
     const float ShoveSpeed = 6;                // m/s, and no faster than this
-    const int Crumb = 24;
+    const int Crumb = 24;                      // a cut-off part smaller than this turns to dust
     const float BlastPush = 1.2f, BlastTop = 9;       // m/s that one grain's explosion adds, and no body is thrown faster than the second
-    const float Upright = 50;                  // how hard the liquid turns a crate flat: enough to hold it, not to ignore a player on its edge                       // a cut-off part smaller than this turns to dust
+    const float Upright = 50;                  // how hard the liquid turns a crate flat: enough to hold it, not to ignore a player on its edge
 
     public readonly List<Body> list = new List<Body>();
     readonly Cells grid;
     readonly Dictionary<int, (PhysicsBody body, long hash)> ground = new Dictionary<int, (PhysicsBody, long)>();
+    const int Edge = -1;                       // the key in `ground` of the walls around the world
     readonly bool[] solid;                     // the terrain: what stands still
     readonly bool[] owned;                     // the wood that is an object's, not the terrain's
 
@@ -57,16 +58,14 @@ public class Bodies
         for (int i = list.Count - 1; i >= 0; i--)
         {
             var b = list[i];
-            var (p, cos, sin) = Pose(b);
+            var pose = Pose(b);
             var shape = b.shape;
             bool cut = false;
             for (int v = 0; v < shape.H; v++)
                 for (int u = 0; u < shape.W; u++)
                 {
-                    if (!shape.Has(u, v)) continue;
-                    float dx = u + .5f - shape.Mx, dy = v + .5f - shape.My;
-                    var w = new Vector2(p.x + cos * dx - sin * dy, p.y + sin * dx + cos * dy);
-                    if ((w - at).sqrMagnitude <= (radius + .5f) * (radius + .5f)) { shape.Remove(u, v); cut = true; }
+                    if (!shape.Has(u, v) || (World(pose, shape, u + .5f, v + .5f) - at).sqrMagnitude > (radius + .5f) * (radius + .5f)) continue;
+                    shape.Remove(u, v); cut = true;
                 }
             if (cut) Remake(i);
         }
@@ -76,7 +75,7 @@ public class Bodies
     void Remake(int i)
     {
         var b = list[i];
-        var (p, cos, sin) = Pose(b);
+        var pose = Pose(b);
         var shape = b.shape;
         Lift(b);
         list.RemoveAt(i);
@@ -85,8 +84,7 @@ public class Bodies
         foreach (var (part, px, py) in shape.Parts())
         {
             if (part.Count < Crumb) continue;
-            float dx = px + part.Mx - shape.Mx, dy = py + part.My - shape.My;
-            var centre = new Vector2(p.x + cos * dx - sin * dy, p.y + sin * dx + cos * dy);
+            var centre = World(pose, shape, px + part.Mx, py + part.My);
             Create(part, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin);
         }
         b.physics.Destroy();
@@ -133,12 +131,26 @@ public class Bodies
 
     static (Vector2 p, float cos, float sin) Pose(Body b) => (b.physics.position * Unit, b.physics.rotation.cos, b.physics.rotation.sin);
 
+    // where in the grid a point of the drawing is
+    static Vector2 World((Vector2 p, float cos, float sin) pose, Shape s, float u, float v)
+    {
+        float dx = u - s.Mx, dy = v - s.My;
+        return new Vector2(pose.p.x + pose.cos * dx - pose.sin * dy, pose.p.y + pose.sin * dx + pose.cos * dy);
+    }
+
+    // how far from its centre of mass the drawing reaches
+    static float Reach(Shape s)
+    {
+        float x = Mathf.Max(s.Mx, s.W - s.Mx), y = Mathf.Max(s.My, s.H - s.My);
+        return Mathf.Sqrt(x * x + y * y) + 1;
+    }
+
     // the cells whose middle falls inside the drawing where the body now is
     List<(int x, int y, int pixel)> Cover(Body b)
     {
         var (p, cos, sin) = Pose(b);
         var s = b.shape;
-        float reach = Mathf.Sqrt(s.W * s.W + s.H * s.H);
+        float reach = Reach(s);
         var found = new List<(int, int, int)>();
         for (int y = Mathf.FloorToInt(p.y - reach); y <= p.y + reach; y++)
             for (int x = Mathf.FloorToInt(p.x - reach); x <= p.x + reach; x++)
@@ -235,7 +247,7 @@ public class Bodies
         {
             float found = sum / columns, weight = weights / columns;
             b.level = float.IsNaN(b.level) ? found : Mathf.Lerp(b.level, found, .15f);
-            var (p, cos, sin) = Pose(b);
+            var pose = Pose(b);
             var s = b.shape;
             float under = 0;
             var at = Vector2.zero;
@@ -243,8 +255,7 @@ public class Bodies
                 for (int u = 0; u < s.W; u++)
                 {
                     if (!s.Has(u, v)) continue;
-                    float dx = u + .5f - s.Mx, dy = v + .5f - s.My;
-                    var w = new Vector2(p.x + cos * dx - sin * dy, p.y + sin * dx + cos * dy);
+                    var w = World(pose, s, u + .5f, v + .5f);
                     float part = Mathf.Clamp01(b.level - (w.y - .5f));
                     under += part; at += w * part;
                 }
@@ -335,6 +346,9 @@ public class Bodies
     int Depth(Body b, Player player)
     {
         int lowest = 0;
+        var (p, _, _) = Pose(b);
+        float reach = Reach(b.shape);
+        if (p.x + reach < player.Cx || p.x - reach > player.Cx + Player.Wide || p.y + reach < player.Cy || p.y - reach > player.Cy + Player.Tall) return 0;
         foreach (var (x, y, _) in Cover(b))
             if (x >= player.Cx && x < player.Cx + Player.Wide && y >= player.Cy && y < player.Cy + Player.Tall)
                 lowest = lowest == 0 ? y - player.Cy + 1 : Mathf.Min(lowest, y - player.Cy + 1);
@@ -359,6 +373,17 @@ public class Bodies
             var kind = Core.Material.All[(int)m].kind;
             solid[i] = kind == Kind.Static && m != Mat.Actor && !owned[i]
                 || kind == Kind.Powder && (i < w || solid[i - w]);       // a powder holds only if it stands on something that does
+        }
+        if (!ground.ContainsKey(Edge))
+        {
+            // the edge of the world stops objects as it stops matter, even where the floor has been eaten away
+            var edge = PhysicsBodyDefinition.defaultDefinition;
+            edge.type = PhysicsBody.BodyType.Static;
+            var around = App.Physics.CreateBody(edge);
+            void Wall(float x, float y, float wide, float tall) => around.CreateShape(PolygonGeometry.CreateBox(new Vector2(wide, tall) / Unit, 0, new PhysicsTransform(new Vector2(x, y) / Unit), false));
+            Wall(w / 2f, -50, w + 200, 100); Wall(w / 2f, grid.H + 50, w + 200, 100);
+            Wall(-50, grid.H / 2f, 100, grid.H); Wall(w + 50, grid.H / 2f, 100, grid.H);
+            ground[Edge] = (around, 0);
         }
         const int B = Cells.Block;
         for (int by = 0; by * B < grid.H; by++)

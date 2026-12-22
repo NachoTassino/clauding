@@ -88,24 +88,26 @@ namespace Core
             vx[b] = sideways; vy[b] = up; side[b] = 0; roamed[b] = 0; alone[b] = false;
         }
 
-        public byte Tone(int x, int y) => In(x, y) ? shade[y * W + x] : (byte)0;
         public void Set(int x, int y, Mat m, byte tone) { Set(x, y, m); if (In(x, y)) shade[y * W + x] = tone; }
 
         const float Splashing = 200f / 60;       // only a hit faster than the player runs throws drops
         const float Highest = 1.8f;              // ...and none rises faster than this
 
         // Something solid is about to take the cells `taken`, having just left the cells `left` (already empty). The loose matter
-        // there changes places with the cells left, or else comes out on the nearest open surface: none of it is erased.
+        // there changes places with the cells left, or else comes out on the nearest open surface: none of it is erased. Gas and
+        // flames go to any cell left, or straight up.
         // False when there is no room for all of it
         public bool MakeRoom(List<(int x, int y)> taken, Func<int, int, bool> inside, List<(int x, int y)> left, int middle, float hit)
         {
             bool Wet(int X, int Y) => !inside(X, Y) && KindAt(X, Y) == Kind.Liquid;
             var homeless = new List<(int x, int y)>();
             int low = int.MaxValue, high = int.MinValue;
+            var gas = new List<(int x, int y)>();
             foreach (var c in taken)
             {
                 low = Math.Min(low, c.y); high = Math.Max(high, c.y);
                 var kind = KindAt(c.x, c.y);
+                if (kind == Kind.Gas || kind == Kind.Fire) gas.Add(c);
                 if (kind != Kind.Liquid && kind != Kind.Powder) continue;
                 // a cell just left, if liquid touches it: the same row first
                 int best = -1, off = int.MaxValue;
@@ -120,6 +122,13 @@ namespace Core
                 if (best < 0) { homeless.Add(c); continue; }
                 Carry(c.x, c.y, left[best].x, left[best].y, 0, 0);
                 left.RemoveAt(best);
+            }
+            foreach (var c in gas)
+            {
+                var (X, Y) = (c.x, high + 1);
+                if (left.Count > homeless.Count) { (X, Y) = left[left.Count - 1]; left.RemoveAt(left.Count - 1); }
+                else while (Y < H && Get(X, Y) != Mat.Air) Y++;
+                Carry(c.x, c.y, X, Y, 0, 0);
             }
             if (homeless.Count == 0) return true;
 

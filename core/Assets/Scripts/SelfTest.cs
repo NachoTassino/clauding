@@ -200,6 +200,15 @@ public class SelfTest : MonoBehaviour
         Add("the down key dives, letting go floats back up", under < afloat - 20 && Mathf.Abs(diver.Y - afloat) < 3,
             "afloat at " + afloat.ToString("0") + ", after 40 steps down " + under.ToString("0") + ", let go " + diver.Y.ToString("0"));
 
+        var cloud = Box(300, 200); Fill(cloud, Mat.Steam, 100, 1, 160, 40); var ghost = new Player(cloud, 60, 1);
+        int vapour = cloud.Count(Mat.Steam) + cloud.Count(Mat.Water); Walk(cloud, ghost, 40, 1); int kept2 = cloud.Count(Mat.Steam) + cloud.Count(Mat.Water);
+        Add("walking through steam erases none of it", kept2 == vapour && ghost.X > 150, "steam and water " + kept2 + "/" + vapour + ", he got to x " + ghost.X.ToString("0"));
+
+        var well = Box(120, 200); Fill(well, Mat.Rock, 1, 1, 49, 180); Fill(well, Mat.Rock, 66, 1, 118, 180); Fill(well, Mat.Water, 50, 1, 65, 100);
+        var stuck = new Player(well, 50, 110); int full = well.Count(Mat.Water); Walk(well, stuck, 600); float hangs = stuck.Y; Walk(well, stuck, 120, 0, true);
+        Add("he floats in a well of his own width", hangs > 60 && hangs < 95 && stuck.Y > hangs + 5 && well.Count(Mat.Water) == full,
+            "water 100 deep, feet at " + hangs.ToString("0") + ", swimming up " + stuck.Y.ToString("0") + ", water " + well.Count(Mat.Water) + "/" + full);
+
         var dam = Box(300, 110); var swept = new Player(dam, 70, 1); Fill(dam, Mat.Water, 1, 1, 60, 95); Walk(dam, swept, 120);
         Add("a current carries the player", swept.X > 80, "a broken dam moved him from 70 to " + swept.X.ToString("0"));
 
@@ -283,6 +292,26 @@ public class SelfTest : MonoBehaviour
         crate = bodies.Drop(new Vector2(66, 80), 32, 32); Run(180, below);
         Add("a crate that falls on him stays on his head", Mathf.Abs(Cy(crate) - 47) < 3 && below.Y == 1 && below.X > 57 && below.X < 59 && g.Count(Mat.Actor) == Player.Wide * Player.Tall,
             "crate centre at " + Cy(crate).ToString("0.0") + " over a player whose head ends at 31");
+
+        // the same fall in clear air and in a thick cloud: as many of its cells must show (a hard landing dips it into the floor a moment)
+        int Shown(bool cloudy, out int before, out int after)
+        {
+            New(200, 200); if (cloudy) { Fill(g, Mat.Smoke, 20, 1, 180, 45); Fill(g, Mat.Steam, 20, 46, 180, 90); }
+            before = g.Count(Mat.Steam) + g.Count(Mat.Water); bodies.Drop(new Vector2(100, 130), 32, 32);
+            int least = 9999; for (int i = 0; i < 120; i++) { Run(1); least = Mathf.Min(least, g.Count(Mat.Wood)); }
+            after = g.Count(Mat.Steam) + g.Count(Mat.Water); return least;
+        }
+        int clear = Shown(false, out _, out _), cloudy = Shown(true, out int vapour, out int vapourLeft);
+        Add("a crate in smoke and steam stays whole and erases none", cloudy >= clear && vapourLeft == vapour,
+            "never fewer than " + cloudy + " of 1024 cells, " + clear + " in clear air; steam and water " + vapourLeft + "/" + vapour);
+
+        New(200, 100); crate = bodies.Drop(new Vector2(100, 17), 32, 32); Run(30); for (int x = 60; x < 140; x++) g.Set(x, 0, Mat.Air); Run(200);
+        Add("a crate with the floor gone stops at the edge of the world", Mathf.Abs(Cy(crate) - 16) < 1.5f, "centre at " + Cy(crate).ToString("0.0"));
+
+        New(App.W, App.H); var crowd = new Player(g, 10, 1);
+        for (int i = 0; i < 30; i++) bodies.Drop(new Vector2(60 + i % 20 * 38, 30 + i / 20 * 40), 32, 32);
+        Run(200, crowd); var clock = System.Diagnostics.Stopwatch.StartNew(); Run(60, crowd); double each = clock.Elapsed.TotalMilliseconds / 60;
+        Add("thirty crates fit in a frame", each < 12, each.ToString("0.0") + " ms a step, of 16.7");
 
         New(120, 80);
         var plank = bodies.Drop(new Vector2(60, 4), 60, 6); Run(60);
@@ -460,6 +489,11 @@ public class SelfTest : MonoBehaviour
         }
         catch (Exception e) { Add("no exceptions", false, e.ToString()); }
 
+        // the report goes out before the picture, and the game closes even if the picture fails
+        File.WriteAllText(Arg, JsonUtility.ToJson(report, true));
+        bool pictured = false;
+        try
+        {
         app.Reset();
         for (int i = 0; i < 40; i++) app.grid.Step();
         // for the picture: a mass of water over the pool and a blob of oil beside it, caught as they hit
@@ -483,7 +517,8 @@ public class SelfTest : MonoBehaviour
         yield return new WaitForEndOfFrame();
         var shot = ScreenCapture.CaptureScreenshotAsTexture();
         File.WriteAllBytes(Path.ChangeExtension(Arg, ".png"), shot.EncodeToPNG());
-        File.WriteAllText(Arg, JsonUtility.ToJson(report, true));
-        Application.Quit(report.checks.TrueForAll(c => c.passed) ? 0 : 1);
+        pictured = true;
+        }
+        finally { Application.Quit(pictured && report.checks.TrueForAll(c => c.passed) ? 0 : 1); }
     }
 }

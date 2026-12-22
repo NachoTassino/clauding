@@ -7,3 +7,6 @@ Build-web/
 UserSettings/
 *.csproj
 *.sln*
+# made anew by every build (Build.cs)
+Assets/Scenes/
+Assets/Scenes.meta
