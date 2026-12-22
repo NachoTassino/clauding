@@ -44,6 +44,7 @@ public partial class Game
     // ---------- level building ----------
     void Clear()
     {
+        LeaveLab();
         foreach (var e in enemies) Destroy(e.model);
         foreach (var s in shots) Destroy(s.go);
         foreach (var k in pickups) Destroy(k.go);
@@ -64,7 +65,7 @@ public partial class Game
     {
         cam.backgroundColor = fog * .3f;
         var hue = fog / fog.maxColorComponent;
-        style = new World.Style { accent = accent, tint = Color.Lerp(Color.white, hue, .12f), ambient = Color.Lerp(new Color(.24f, .25f, .28f), hue, .05f) * (inDeck ? 1.9f : 1) * dark, surface = surface, deck = inDeck };
+        style = new World.Style { accent = accent, tint = Color.Lerp(Color.white, hue, .12f), ambient = Color.Lerp(new Color(.24f, .25f, .28f), hue, .05f) * (inDeck || inLab ? 1.9f : 1) * dark, surface = surface, deck = inDeck || inLab };
         Shader.SetGlobalColor("_Accent", accent);
         world.BuildView();
         track = tune;

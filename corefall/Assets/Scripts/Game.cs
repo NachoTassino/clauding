@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum State { Playing, Inventory, Paused, Dead, Won, Debug }
+public enum State { Playing, Inventory, Paused, Dead, Won, Debug, Matter }
 
 public partial class Game : MonoBehaviour
 {
@@ -146,6 +146,11 @@ public partial class Game : MonoBehaviour
             if (state == State.Debug) state = beforeDebug; else { beforeDebug = state; state = State.Debug; debugLayer = depth; }
             DropHeld(); return;
         }
+        if (state == State.Matter)                                                          // the material gun's menu
+        {
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetMouseButtonDown(1)) state = State.Playing;
+            input.move = Vector2.zero; input.jump = input.fire = input.alt = false; return;
+        }
         if (Input.GetKeyDown(KeyCode.Escape)) { state = state == State.Playing ? State.Paused : state == State.Paused || state == State.Inventory ? State.Playing : state; DropHeld(); }
         if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.I)) { state = state == State.Playing ? State.Inventory : state == State.Inventory ? State.Playing : state; DropHeld(); }
         if (Input.GetKeyDown(KeyCode.R) && (state == State.Dead || state == State.Won)) NewRun();
@@ -183,6 +188,7 @@ public partial class Game : MonoBehaviour
         world.Fly(dt);
         foreach (var f in world.Flyers) vfx.Cell(f.pos, World.Info[(int)f.m].color);
         UpdateMod(dt);
+        UpdateLab(dt);
         world.Roll(Mathf.Min(dt, 1f / 30));
         UpdateChunks();
 
@@ -259,7 +265,7 @@ public partial class Game : MonoBehaviour
         if (input.jump && p.flight > 0 && (jetHold > .12f || !p.onGround))
         {
             p.vel.y = Mathf.MoveTowards(p.vel.y, Player.FlyUp, (Player.Gravity + 40) * dt);
-            if (!infiniteJet) p.flight = Mathf.Max(0, p.flight - dt);
+            if (!infiniteJet && !inLab) p.flight = Mathf.Max(0, p.flight - dt);
             jet.volume = quiet ? 0 : Mathf.MoveTowards(jet.volume, .55f, dt * 9);
             if (Random.value < .7f) Spark(p.pos + p.up * .9f - Forward * .35f, new Color(1f, .6f, .2f), -p.up * 5 + Random.insideUnitSphere, .25f, .09f);
         }
@@ -311,6 +317,7 @@ public partial class Game : MonoBehaviour
     void UseFlask(Flask f, float dt)
     {
         if (f == null) return;
+        if (f.gun) { if (input.altDown) state = State.Matter; else if (input.fire) Spray(f.mat); return; }
         // holding a flask in liquid scoops it up
         var scoop = player.pos + player.up * .3f; int x = World.C(scoop.x), y = World.C(scoop.y);
         var m = world.Get(x, y, 0);
@@ -336,11 +343,16 @@ public partial class Game : MonoBehaviour
         else if (input.fire && f.amount > 0)
         {
             f.amount = Mathf.Max(0, f.amount - dt * 40);
-            var vel = AimDir * 9 + player.up * 1.5f + Random.insideUnitSphere * 1.2f;
-            var go = Shard(Glow(World.Info[(int)f.mat].color));
-            go.transform.localScale = Vector3.one * .16f;
-            shots.Add(new Projectile { drop = f.mat, pos = Muzzle, vel = vel, life = 3, owner = player, go = go });
+            Spray(f.mat);
         }
+    }
+
+    void Spray(Mat m)
+    {
+        var vel = AimDir * 9 + player.up * 1.5f + Random.insideUnitSphere * 1.2f;
+        var go = Shard(Glow(World.Info[(int)m].color));
+        go.transform.localScale = Vector3.one * .16f;
+        shots.Add(new Projectile { drop = m, pos = Muzzle, vel = vel, life = 3, owner = player, go = go });
     }
 
     void Kick()
@@ -383,7 +395,7 @@ public partial class Game : MonoBehaviour
     // ---------- damage ----------
     public void Hurt(Actor a, float amount, string cause, bool hit = true)
     {
-        if (a.dead || amount <= 0 || a == player && godMode) return;
+        if (a.dead || amount <= 0 || a == player && (godMode || inLab)) return;
         if (hit && a != player && player.bloody > 0 && Random.value < .15f) amount *= 5;
         a.hp -= amount;
         if (hit)

@@ -109,7 +109,7 @@ public class Player : Actor
     public int selected, gold, kills;
 }
 
-public class Flask { public Mat mat; public float amount; }
+public class Flask { public Mat mat; public float amount; public bool gun; }      // gun: the debug room's, never empties
 
 public class EnemyType
 {

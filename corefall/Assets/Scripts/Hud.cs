@@ -165,7 +165,7 @@ public partial class Game
         foreach (var p in Perks) if (player.perks.Contains(p.id)) { Tag(new Rect(W - 164, y + 4, 150, 18), p.name.ToUpperInvariant(), A(Ink, .85f), Acid, pix); Icon(new Rect(W - 194, y, 26, 26), "perk:" + p.id); y += 28; }
 
         // bottom left: where you are
-        string place = (inDeck ? "SAFE DECK" : LayerNames[depth].ToUpperInvariant());
+        string place = (inLab ? "DEBUG ROOM" : inDeck ? "SAFE DECK" : LayerNames[depth].ToUpperInvariant());
         int metres = Mathf.RoundToInt(DepthHere);                                 // under this planetoid's ground
         Box(new Rect(14, H - 94, 274, 48), Acid);
         Label(new Rect(24, H - 90, 260, 22), place, head, Ink);
@@ -177,7 +177,7 @@ public partial class Game
             var style = Sized(head, TextAnchor.MiddleCenter, 13);
             Tag(new Rect(14, H - 38, style.CalcSize(new GUIContent(under)).x + 20, 24), under, A(Ink, .85f), Bone, style);
         }
-        if (state == State.Playing && !inDeck)
+        if (state == State.Playing && !inDeck && !inLab)
         {
             var to = Loc(exitPos) - player.Mid;
             string way = (to.y < -3 ? "DOWN " : to.y > 3 ? "UP " : "") + (to.x > 3 ? "RIGHT" : to.x < -3 ? "LEFT" : "");
@@ -210,6 +210,8 @@ public partial class Game
         if (state == State.Inventory) Inventory(W);
         if (state == State.Paused) PauseMenu(W);
         if (state == State.Debug) DebugPanel(W);
+        if (inLab && state == State.Playing) LabNames(W, H);
+        if (state == State.Matter) MatterMenu(W);
         if (state == State.Dead || state == State.Won) EndScreen(W, H);
         if (tip != "")
         {
@@ -341,7 +343,7 @@ public partial class Game
 
     void DebugPanel(float W)
     {
-        var p = new Rect(W / 2 - 300, 110, 600, 520);
+        var p = new Rect(W / 2 - 300, 110, 600, 566);
         Box(p, A(Ink, .95f)); Box(new Rect(p.x, p.y - 44, p.width, 44), Pink);
         Label(new Rect(p.x + 18, p.y - 44, 400, 44), "DEBUG", Sized(head, TextAnchor.MiddleLeft, 24), Ink);
         Label(new Rect(p.x + 330, p.y - 44, 250, 44), "F1 / ESC to close", Sized(text, TextAnchor.MiddleRight, 13), Ink);
@@ -377,6 +379,8 @@ public partial class Game
         var god = new Rect(p.x + 20, p.y + 484, 276, 30); var jet = new Rect(p.x + 304, p.y + 484, 276, 30);
         if (GUI.Button(god, "IMMORTAL: " + (godMode ? "ON" : "OFF"), button)) godMode = !godMode;
         if (GUI.Button(jet, "INFINITE JETPACK: " + (infiniteJet ? "ON" : "OFF"), button)) infiniteJet = !infiniteJet;
+        if (GUI.Button(new Rect(p.x + 20, p.y + 522, 560, 32), "DEBUG ROOM: every material, and a gun that sprays them", button))
+        { player.dead = false; player.hp = player.maxHp; deathCause = ""; state = State.Playing; LoadLab(); }
         if (godMode) Frame(god, Acid, 3);
         if (infiniteJet) Frame(jet, Acid, 3);
     }

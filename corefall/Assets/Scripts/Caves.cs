@@ -184,14 +184,12 @@ public partial class Game
         Dig(new Vector2(cx, cy), .5f, rng.Next(2) == 0 ? theme.gas : theme.gas2, m => m == Mat.Glass);
     }
 
-    // the way in somebody dug before you: a worm from the mouth down to the first room, shored with a metal frame, with a lamp,
+    // the way in somebody dug before you: a worm from the mouth down to the first room, with a lamp,
     // a couple of props and scrap left about
     void DugEntrance(float mouthX, Vector2 firstRoom)
     {
         var at = FloorNear(new Vector2(mouthX, depthM + 8)); float gy = at.y;
         Worm(new Vector2(mouthX, gy + .8f), firstRoom, Mathf.Max(rules.tunnel * .95f, Headroom / 2), Mathf.Max(rules.tunnel * 1.2f, Headroom / 2 + .4f), .6f);
-        Block(mouthX - 2f, gy - .3f, mouthX - 1.6f, gy + 3.3f, Mat.Metal); Block(mouthX + 1.6f, gy - .3f, mouthX + 2f, gy + 3.3f, Mat.Metal);
-        Block(mouthX - 2f, gy + 3.3f, mouthX + 2f, gy + 3.7f, Mat.Metal);
         AddLight(P(mouthX, gy + 2.2f), new Color(1f, .75f, .4f), 8, 1.3f);
         PlaceProps(new Vector2(mouthX - 4.5f, gy), 1.5f, 2);
         for (int k = 0; k < 3; k++) Dig(new Vector2(mouthX + Span(-4, 4), gy + .1f), Span(.3f, .6f), Mat.Scrap, m => m == Mat.Air);

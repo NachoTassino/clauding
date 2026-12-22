@@ -761,8 +761,8 @@ public class Harness : MonoBehaviour
         game.forceKind = (int)MapKind.Asteroid; game.depth = 0; game.LoadLevel();
         var cyw = game.world; float lap = cyw.W * World.S;
         int Diff(int xa, int xb) { int n = 0; for (int dy = 0; dy < cyw.H; dy++) if (cyw.Blocks(xa, dy, 0) != cyw.Blocks(xb, dy, 0)) n++; return n; }
-        int seamDiff = Diff(cyw.W - 1, 0), usual = 0; for (int xx = 100; xx < 140; xx++) usual += Diff(xx, xx + 1); usual /= 40;
-        if (seamDiff > usual * 2 + 6) cyl.Add("the ground has a seam: neighbouring columns differ in " + seamDiff + " cells there, " + usual + " elsewhere");
+        int seamDiff = Diff(cyw.W - 1, 0), worst = 0, usual = 0; for (int xx = 100; xx < 500; xx += 10) { int dd = Diff(xx, xx + 1); usual += dd; worst = Mathf.Max(worst, dd); } usual /= 40;      // rough walls: some column pairs differ far more than the mean
+        if (seamDiff > worst + 6) cyl.Add("the ground has a seam: neighbouring columns differ in " + seamDiff + " cells there, at most " + worst + " elsewhere");
         int sgx = cyw.W - 40, sground = 0; for (int gy = cyw.H - 1; gy > 0; gy--) if (cyw.Blocks(sgx, gy, 0)) { sground = gy; break; }
         cyw.Fill(sgx, sground - 3, 0, sgx + 79, sground, 0, Mat.Rock); cyw.Fill(sgx, sground + 1, 0, sgx + 79, sground + 30, 0, Mat.Air);
         p.pos = new Vector3((sgx + 4) * World.S, (sground + 1) * World.S + .05f, p.pos.z); p.vel = Vector3.zero;
@@ -798,6 +798,30 @@ public class Harness : MonoBehaviour
             for (int sx = px - 4; sx <= px + 4; sx++) for (int sy = py + 12; sy <= py + 30; sy++) bw.Set(sx, sy, 0, Mat.Rock);
             yield return Seconds(1);
             Add("unstuck", !p.Collides(bw, p.pos), "rock set over the player's upper body: they end up clear of it, " + Vector3.Distance(at, p.pos).ToString("0.00") + " m away");
+        }
+
+        // the debug room: every material is there, its plating outlives all of them, and the gun sprays
+        {
+            var keptFlask = p.flasks[0];
+            game.LoadLab();
+            var lab = game.world;
+            var counts = new int[64]; void Tally() { System.Array.Clear(counts, 0, 64); for (int x = 0; x < lab.W; x++) for (int y = 0; y < lab.H; y++) counts[(int)lab.Get(x, y, 0)]++; }
+            Tally(); var absent = new List<Mat>(); foreach (Mat m in System.Enum.GetValues(typeof(Mat))) if (counts[(int)m] == 0) absent.Add(m);
+            int plating = counts[(int)Mat.Hull];
+            input.move = Vector2.zero; input.jump = input.fire = false;
+            yield return Seconds(8);
+            Tally(); int eaten = plating - counts[(int)Mat.Hull], gases = counts[(int)Mat.Methane];
+            yield return new WaitForEndOfFrame();
+            var shot = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(path), "lab.png"), shot.EncodeToPNG()); Destroy(shot);
+            void Shoot(string name) { var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(path), name), t.EncodeToPNG()); Destroy(t); }
+            game.state = State.Matter; yield return null; yield return new WaitForEndOfFrame(); Shoot("lab-menu.png"); game.state = State.Playing;
+            var home = p.pos; p.pos = new Vector3(20, lab.H * World.S - 6, p.pos.z); p.vel = Vector3.zero; yield return Seconds(1.5f); yield return new WaitForEndOfFrame(); Shoot("lab-gas.png"); p.pos = home; p.vel = Vector3.zero; yield return Seconds(.5f);
+            var gun = p.flasks[0]; gun.mat = Mat.Sand; int labSand = counts[(int)Mat.Sand];
+            game.aimAt = p.pos + new Vector3(4, 3); input.fire = true; yield return Seconds(1); input.fire = false; yield return Seconds(1);
+            Tally(); int sprayed = counts[(int)Mat.Sand] - labSand;
+            game.DebugJump(1, -1, true);
+            Add("debug-room", absent.Count == 0 && eaten == 0 && gases > 500 && sprayed > 50 && gun.gun && p.flasks[0] == keptFlask && !game.inLab,
+                "missing: " + (absent.Count == 0 ? "none" : string.Join(", ", absent)) + "; plating lost in 8 s: " + eaten + "; methane still caged: " + gases + "; the gun sprayed " + sprayed + " cells of sand; flask given back " + (p.flasks[0] == keptFlask));
         }
 
         // the debug panel's jump: straight to layer 4 as a foundry, then to the deck after layer 2, alive each time
