@@ -24,6 +24,7 @@ namespace Core
         public readonly byte[] mat, shade;       // shade: this grain's own tone, which travels with it
         readonly float[] vx, vy;                 // cells a step; vy grows upwards
         readonly byte[] stamp, roamed;
+        readonly bool[] alone;                   // came off a support by itself, so it rounds its own way (see Fall)
         readonly sbyte[] side;                   // which way a liquid last ran
         byte frame;
         float phase;                             // this step's rounding, the same for every cell, so what falls together stays together
@@ -37,7 +38,7 @@ namespace Core
         {
             W = w; H = h; this.seed = seed | 1;
             mat = new byte[w * h]; shade = new byte[w * h]; vx = new float[w * h]; vy = new float[w * h];
-            stamp = new byte[w * h]; roamed = new byte[w * h]; side = new sbyte[w * h];
+            stamp = new byte[w * h]; roamed = new byte[w * h]; side = new sbyte[w * h]; alone = new bool[w * h];
             bw = (w + Block - 1) / Block; bh = (h + Block - 1) / Block;
             now = new Rect[bw * bh]; next = new Rect[bw * bh];
             for (int i = 0; i < now.Length; i++) now[i] = next[i] = Rect.None;
@@ -57,7 +58,7 @@ namespace Core
         {
             if (!In(x, y)) return;
             int i = y * W + x;
-            mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0;
+            mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false;
             Wake(x, y);
             Mark(x - Sight, y, x + Sight, y + 1);
         }
@@ -121,7 +122,7 @@ namespace Core
             int a = y * W + x, b = Y * W + X;
             (mat[a], mat[b]) = (mat[b], mat[a]); (shade[a], shade[b]) = (shade[b], shade[a]);
             (vx[a], vx[b]) = (vx[b], vx[a]); (vy[a], vy[b]) = (vy[b], vy[a]);
-            (side[a], side[b]) = (side[b], side[a]); (roamed[a], roamed[b]) = (roamed[b], roamed[a]);
+            (side[a], side[b]) = (side[b], side[a]); (roamed[a], roamed[b]) = (roamed[b], roamed[a]); (alone[a], alone[b]) = (alone[b], alone[a]);
             stamp[a] = stamp[b] = frame;
             Wake(x, y); Wake(X, Y);
             // the hole left behind may be the drop that liquid far along the row above was waiting for
@@ -141,13 +142,13 @@ namespace Core
 
             byte under = y > 0 ? mat[i - W] : (byte)Mat.Rock;
             var beneath = KindOf(under);
-            // what is below is falling too: go on with it, instead of landing on it in mid air
-            if (y > 0 && (beneath == Kind.Liquid || beneath == Kind.Powder) && vy[i - W] < -Moving) { vy[i] = vy[i - W]; Wake(x, y); return; }
-            if (beneath == Kind.Liquid && under != m && v >= Plunge) { Dive(x, y, i, v); return; }
-            // caught up with its own kind inside another liquid: it pushes the cell ahead, so a mass dives deeper than a drop
-            if (v >= Plunge && under == m && In(x, y - 2) && Wet(x, y - 1, m)) vy[i - W] = -v * .8f;
+            // what is below is falling too: no landing in mid air. Keep the slower of the two speeds: cells that fall together stay
+            // together, while a grain that merely touches a faster one is not dragged up to its speed and glued to it
+            if (y > 0 && (beneath == Kind.Liquid || beneath == Kind.Powder) && vy[i - W] < -Moving) { vy[i] = Math.Max(vy[i], vy[i - W]); Wake(x, y); return; }
+            // into a liquid, its own kind or another, what comes fast enough goes in and pushes the liquid out of the way
+            if (beneath == Kind.Liquid && v >= (under == m ? Strike : Plunge)) { Dive(x, y, i, v); return; }
             if (v >= Strike) Land(x, y, i, v, beneath);
-            vy[i] = 0;
+            vy[i] = 0; alone[i] = false;
             if (Glide(x, y, i, kind)) return;
             // heavier resting on a lighter liquid: they trade places little by little
             if (beneath == Kind.Liquid && under != m && info.density > Material.All[under].density)
@@ -174,7 +175,9 @@ namespace Core
         // through the air: the speed builds up, the same for every material
         void Fall(int x, int y, int i, Kind kind, float v)
         {
-            int want = Whole(v), to = y;
+            // what falls as a mass rounds alike and keeps its shape; loose grains each their own way, or they fall in stripes
+            // (at least one cell: a hole is filled at once, or liquids keep seams in them)
+            int want = Math.Max(1, alone[i] ? (int)(v + (phase + shade[i] * .381966f) % 1) : Whole(v)), to = y;
             while (y - to < want && Air(x, to - 1)) to--;
             if (to != y) i = Swap(x, y, x, to);
             vy[i] = -v;
@@ -219,8 +222,8 @@ namespace Core
             return true;
         }
 
-        // momentum takes a falling cell into a different liquid, slower with every cell: the heavier the liquid is beside the cell,
-        // the sooner it stops. What is lighter is then pushed back up by the liquid around it
+        // momentum takes a falling cell into a liquid, pushing what it meets out to the side, slower with every cell: the heavier the
+        // liquid is beside the cell, the sooner it stops. What is lighter is then pushed back up by the liquid around it
         void Dive(int x, int y, int i, float v)
         {
             byte m = mat[i];
@@ -229,24 +232,19 @@ namespace Core
             while (want-- > 0 && y > 0 && v > 0)
             {
                 byte under = mat[i - W];
-                if (KindOf(under) != Kind.Liquid || under == m) break;
+                if (KindOf(under) != Kind.Liquid || vy[i - W] < -Moving) break;
                 i = Swap(x, y, x, y - 1); y--;
-                Expel(x, y + 1, v, m);
-                v -= .1f * Material.All[under].density / Material.All[m].density;
+                Expel(x, y + 1, v);
+                // among its own kind a cell is stopped sooner, or a single drop would bore to the bottom
+                v -= under == m ? .35f : .1f * Material.All[under].density / Material.All[m].density;
             }
             vy[i] = -Math.Max(0, v);
             Wake(x, y);
         }
 
-        bool Wet(int x, int y, byte m)
-        {
-            bool Other(int X, int Y) => In(X, Y) && mat[Y * W + X] != m && KindOf(mat[Y * W + X]) == Kind.Liquid;
-            return Other(x - 1, y) || Other(x + 1, y) || Other(x, y - 1);
-        }
-
         // the liquid a diving cell has just pushed up does not climb through whatever is coming behind: it leaves to the side,
         // to the nearest open surface, and is thrown up there. That is the splash around the point of impact
-        void Expel(int x, int y, float v, byte diver)
+        void Expel(int x, int y, float v)
         {
             int way = (Roll() & 1) == 0 ? 1 : -1;
             for (int turn = 0; turn < 2; turn++, way = -way)
@@ -255,8 +253,10 @@ namespace Core
                     int X = x + way * k;
                     if (!In(X, y) || KindOf(mat[y * W + X]) == Kind.Static) break;
                     int Y = y;
-                    while (Y < y + 12 && In(X, Y) && KindOf(mat[Y * W + X]) == Kind.Liquid && mat[Y * W + X] != diver) Y++;
-                    if (!Air(X, Y) || Y == 0 || KindOf(mat[(Y - 1) * W + X]) != Kind.Liquid || mat[(Y - 1) * W + X] == diver) continue;
+                    // up through resting liquid only: not into what is still coming down, nor on top of what is already flying up
+                    // (that would build a tower out of the splash)
+                    while (Y < y + 40 && Y < H && KindOf(mat[Y * W + X]) == Kind.Liquid && Math.Abs(vy[Y * W + X]) <= Moving) Y++;
+                    if (!Air(X, Y) || Y == 0 || KindOf(mat[(Y - 1) * W + X]) != Kind.Liquid || Math.Abs(vy[(Y - 1) * W + X]) > Moving) continue;
                     int j = Swap(x, y, X, Y);
                     vy[j] = Math.Min(Upmost, v * (.1f + .2f * Chance()));
                     vx[j] = way * v * .15f * Chance();
@@ -304,8 +304,14 @@ namespace Core
         {
             byte m = mat[i]; var info = Material.All[m];
             int dir = (Roll() & 1) == 0 ? 1 : -1;
-            if (Yields(m, x + dir, y - 1)) { Swap(x, y, x + dir, y - 1); return; }
-            if (Yields(m, x - dir, y - 1)) { Swap(x, y, x - dir, y - 1); return; }
+            for (int turn = 0; turn < 2; turn++, dir = -dir)
+                if (Yields(m, x + dir, y - 1))
+                {
+                    bool off = Air(x + dir, y - 1);
+                    int k = Swap(x, y, x + dir, y - 1);
+                    if (off) { vy[k] = -Chance() * 1.5f; alone[k] = true; }      // each grain leaves at its own speed, or a stream falls in slabs
+                    return;
+                }
             if (kind == Kind.Powder) return;
 
             if (side[i] != 0) dir = side[i];
@@ -326,6 +332,7 @@ namespace Core
                 if (Chance() < info.cohesion && Leaves(x + dir * go, y, m, x, y)) continue;      // it holds on to the rest
                 int j = Swap(x, y, x + dir * go, y);
                 side[j] = (sbyte)dir;
+                if (Air(x + dir * go, y - 1)) { vy[j] = -Chance() * 1.5f; alone[j] = true; }
                 roamed[j] = drop ? (byte)0 : (byte)(roamed[j] + 1);
                 return;
             }

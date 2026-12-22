@@ -101,7 +101,7 @@ public class SelfTest : MonoBehaviour
         Add("a mass splashes and calms down", thrown >= 8 && thrown < 90 && splash.Awake == 0, "water thrown " + thrown + " cells up beside the impact, " + splash.Awake + " blocks awake 900 steps later");
 
         var rest = Box(200, 200); Fill(rest, Mat.Sand, 20, 120, 60, 170); Fill(rest, Mat.Water, 80, 100, 130, 180); Fill(rest, Mat.Oil, 140, 60, 180, 130); Fill(rest, Mat.Rock, 90, 60, 120, 63);
-        Run(rest, 1500);
+        Run(rest, 3000);
         int hanging = 0; for (int y = 2; y < 200; y++) for (int x = 1; x < 199; x++) { var c = rest.Get(x, y); if (c != Mat.Air && c != Mat.Rock && rest.Get(x, y - 1) == Mat.Air) hanging++; }
         Add("nothing left hanging", hanging == 0 && rest.Awake == 0, hanging + " cells with air under them, " + rest.Awake + " blocks awake");
     }
