@@ -8,7 +8,7 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 
 - Área de **854 × 484 celdas**: el doble de ancho y de alto que la imagen de Noita (427 × 242), vista toda a la vez. Se amplía en números enteros.
 - **60 pasos por segundo.**
-- Jugador: caja de 16 × 30 celdas, corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12. Pesa 1200 sobre lo que pisa; las cajas son de 32 × 32.
+- Jugador: caja de 16 × 30 celdas, corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala. Pesa 1200 sobre lo que pisa; las cajas son de 32 × 32.
 
 ## Materiales: los ocho del principio (más el vapor) y cinco que se agregaron
 

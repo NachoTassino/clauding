@@ -166,6 +166,19 @@ public class SelfTest : MonoBehaviour
         int over = Stairs(12), stopped = Stairs(13);
         Add("player climbs steps of 12, not 13", over > 150 && stopped < 36, "after a second at x " + over + " and " + stopped);
 
+        // two seconds of walking up a slope, then five of walking and jumping at it: where he gets, and the most he rises in a step
+        (int walked, int jumpedTo, int most) Uphill(float rise)
+        {
+            var g = Box(400, 400); for (int x = 60; x < 399; x++) Fill(g, Mat.Rock, x, 1, x, (int)Mathf.Min(200, (x - 60) * rise));
+            var p = new Player(g, 20, 1); int most = 0, last = p.Cy;
+            for (int i = 0; i < 120; i++) { p.Step(1, false, false); most = Mathf.Max(most, p.Cy - last); last = p.Cy; }
+            int walked = p.Cy; for (int i = 0; i < 300; i++) p.Step(1, i % 5 == 0, false);
+            return (walked, p.Cy, most);
+        }
+        var easy = Uphill(1); var steep = Uphill(1.5f); var cliff = Uphill(4);
+        Add("he walks up 45 degrees and is stopped by anything steeper", easy.walked > 150 && steep.walked < 10 && steep.jumpedTo < 60 && cliff.walked < 10 && cliff.jumpedTo < 60 && Mathf.Max(easy.most, Mathf.Max(steep.most, cliff.most)) <= 4,
+            "walking gets him to " + easy.walked + " at 45 degrees, " + steep.walked + " at 56 and " + cliff.walked + " at 76; jumping too, " + steep.jumpedTo + " and " + cliff.jumpedTo + "; at most " + Mathf.Max(easy.most, Mathf.Max(steep.most, cliff.most)) + " up in a step");
+
         var bed = Box(200, 100); Fill(bed, Mat.Sand, 1, 1, 198, 10); var walker = new Player(bed, 40, 11);
         var before = (byte[])bed.mat.Clone(); int low = 99, up = 0, moved = 0;
         for (int i = 0; i < 80; i++) { walker.Step(i < 40 ? 1 : -1, false, false); bed.Step(); low = Mathf.Min(low, (int)walker.Y); up = Mathf.Max(up, (int)walker.Y); }

@@ -13,6 +13,7 @@ namespace Core
         public const float Load = 1200;                  // what it weighs on an object it stands on, against a crate of 32 x 32 at 2560
         public const float Run = 180f / 60, Jump = 150f / 60;      // cells a step: 6 body widths a second, and a jump of about its own height
         const int Stair = 12;                            // the highest step walked up
+        const int Lift = 4;                              // cells it rises in one step of time while walking up: a stair takes a moment
         const float Stroke = 100f / 60;                   // speed of a swimming stroke, up or down
 
         public float X, Y, Vx, Vy;                       // the bottom left corner, in cells
@@ -55,6 +56,19 @@ namespace Core
             return true;
         }
 
+        // how high it must step to go on from (x, y) towards dir; 0 when that is a wall. It takes as much level ground beyond as the
+        // step is high: so it climbs stairs, and slopes of up to 45 degrees, but anything steeper stops it
+        int Climb(int x, int y, int dir)
+        {
+            for (int up = 1; up <= Stair && Fits(x, y + up); up++)
+            {
+                int k = 1;
+                while (k <= up && Fits(x + dir * k, y + up)) k++;
+                if (k > up) return up;
+            }
+            return 0;
+        }
+
         // one step of 1/60 s. walk: -1, 0 or 1. jump: pressed just now. swim: the same key held. dive: the down key held
         public void Step(int walk, bool jump, bool swim, bool dive = false)
         {
@@ -86,6 +100,10 @@ namespace Core
             if (samples > 0) { weight /= samples; flow /= samples; }
 
             Grounded = !Fits(cx, cy - 1);
+            // held up by no more than the edge of something steeper than 45 degrees it finds no footing: it slides off, and cannot jump
+            int slip = 0;
+            for (int d = -1; d <= 1 && Grounded; d += 2)
+                if (Fits(cx + d, cy) && Fits(cx + 3 * d, cy - 4)) { slip = d; Grounded = false; }
             float want = walk * Run * (1 - .5f * s), grip = Grounded ? .7f : .35f;
             Vx += Math.Max(-grip, Math.Min(grip, want - Vx));
 
@@ -102,10 +120,10 @@ namespace Core
             Vy = Math.Max(-8, Vy);
 
             // carried along by a current, and by deeper liquid on one side than on the other
-            float push = 0;
+            float push = slip;
             if (s >= .5f)
             {
-                push = flow * s;
+                push += flow * s;
                 if (walls == 0 && Math.Abs(left - right) >= 2) push += (left - right) / (float)Tall * .8f;
             }
 
@@ -113,9 +131,7 @@ namespace Core
             Push = 0;
             int ahead = 1;
             while (walk != 0 && ahead <= 3 && Fits(cx + walk * ahead, cy)) ahead++;
-            bool blocked = walk != 0 && ahead <= 3;
-            for (int up = 1; up <= Stair && blocked; up++) blocked = !(Fits(cx, cy + up) && Fits(cx + walk * ahead, cy + up));
-            if (blocked)
+            if (walk != 0 && ahead <= 3 && Climb(cx + walk * (ahead - 1), cy, walk) == 0)
                 for (int dy = 0; dy < Tall && Push == 0; dy++)
                 {
                     int x = walk > 0 ? cx + Wide + ahead - 1 : cx - ahead;
@@ -124,19 +140,21 @@ namespace Core
 
             bool stood = Grounded && Vy <= 0;
             float nx = X + Vx + push;
-            int to = (int)Math.Floor(nx), dir = Math.Sign(to - cx);
+            int to = (int)Math.Floor(nx), dir = Math.Sign(to - cx), lift = Lift;
             while (cx != to)
             {
                 if (Fits(cx + dir, cy)) { cx += dir; continue; }
-                int up = 1;
-                while (up <= Stair && !(Fits(cx, cy + up) && Fits(cx + dir, cy + up))) up++;
-                if (up > Stair) { nx = cx; Vx = 0; break; }
-                cx += dir; cy += up; Y += up;
+                int up = Climb(cx, cy, dir), rise = Math.Min(up, lift);
+                cy += rise; Y += rise; lift -= rise;
+                if (rise > 0) Vy = Math.Max(Vy, 0);                   // the foot is on the step: it does not drop back
+                if (up > 0 && rise == up) { cx += dir; continue; }
+                nx = cx; if (up == 0) Vx = 0;                          // a wall; or the rest of the stair, in the next step
+                break;
             }
             X = nx;
             // walking down a slope it keeps its feet on the ground, or it could not jump from one
             if (stood && s < .5f && cx != atX && Fits(cx, cy - 1))
-                for (int down = 1; down <= Stair; down++)
+                for (int down = 1; down <= Math.Abs(cx - atX); down++)      // as steep as it climbs: off anything steeper it falls
                     if (!Fits(cx, cy - down - 1)) { cy -= down; Y -= down; break; }
                     else if (!Fits(cx, cy - down)) break;
 
