@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using System.Threading.Tasks;
+using Unity.Jobs;
 using UnityEngine;
 
 // Hands the cells around the camera to the graphics card, which draws them with depth, shadows and moving liquids.
@@ -117,78 +117,22 @@ public partial class World
             dw = w; dh = h; int n = w * h;
             seen = new Mat[n]; solidAt = new byte[n]; inside = new int[n]; cellPx = new Color32[n]; shapePx = new Color32[n]; flowPx = new Color32[n];
         }
-        // rows and columns are independent, so they are shared among the processor's cores
-        Parallel.For(0, h, j =>
-        {
-            for (int i = 0; i < w; i++)
-            {
-                int k = j * w + i; var m = Get(x0 + i, y0 + j, 0); var kind = Info[(int)m].kind;
-                seen[k] = m; solidAt[k] = (byte)(kind == Kind.Solid || kind == Kind.Powder ? 1 : 0);
-                inside[k] = solidAt[k] * 120;
-            }
-        });
-
-        // how far inside the rock each solid cell is: this is what rounds the edges
-        for (int j = 1; j < h - 1; j++) for (int k = j * w + 1, end = k + w - 2; k < end; k++)
-        {
-            int d = inside[k], o; if (d == 0) continue;
-            if ((o = inside[k - 1] + 10) < d) d = o; if ((o = inside[k - w] + 10) < d) d = o; if ((o = inside[k - w - 1] + 14) < d) d = o; if ((o = inside[k - w + 1] + 14) < d) d = o;
-            inside[k] = d;
-        }
-        for (int j = h - 2; j >= 1; j--) for (int k = j * w + w - 2, end = j * w + 1; k >= end; k--)
-        {
-            int d = inside[k], o; if (d == 0) continue;
-            if ((o = inside[k + 1] + 10) < d) d = o; if ((o = inside[k + w] + 10) < d) d = o; if ((o = inside[k + w + 1] + 14) < d) d = o; if ((o = inside[k + w - 1] + 14) < d) d = o;
-            inside[k] = d;
-        }
-
+        Read();
         falling.Clear();
-        var around = new[] { -w, -1, 1, w, -w - 1, -w + 1, w - 1, w + 1 };
-        Parallel.For(0, w, i =>
+        for (int k = 0; k < cellPx.Length; k++) if (cellPx[k].a == 255) falling.Add(k);
+    }
+
+    unsafe void Read()
+    {
+        int w = dw, h = dh, x0 = dx0, y0 = dy0;
+        fixed (Mat* all = cells, seenAt = seen) fixed (byte* lifeAt = life, decorAt = decor, kindAt = kinds, solid = solidAt) fixed (int* depth = inside)
+        fixed (Color32* cellAt = cellPx, shapeAt = shapePx, flowAt = flowPx)
         {
-            int below = Deep;                                  // depth of the cell above, walking down the column
-            Kind above = Kind.Empty;
-            for (int j = h - 1; j >= 0; j--)
-            {
-                int k = j * w + i; var m = seen[k]; var kind = Info[(int)m].kind;
-                bool solid = solidAt[k] == 1, liquid = kind == Kind.Liquid, fluid = !solid && kind != Kind.Empty;
-
-                int depth = Deep;
-                if (j < h - 1 && (solid || liquid))
-                {
-                    bool open = above == Kind.Empty || above == Kind.Gas || above == Kind.Fire;
-                    bool same = solid ? above == Kind.Solid || above == Kind.Powder : above == Kind.Liquid;
-                    depth = open ? 0 : same ? Mathf.Min(Deep, below + 1) : Deep;
-                }
-                below = depth; above = kind;
-
-                // matter bleeds one cell outwards so the warped, rounded edge still knows what it is made of
-                Mat hard = solid ? m : Mat.Air, soft = fluid ? m : Mat.Air;
-                if (i > 0 && i < w - 1 && j > 0 && j < h - 1)
-                    for (int a = 0; a < 8 && (hard == Mat.Air || soft == Mat.Air); a++)
-                    {
-                        var o = seen[k + around[a]];
-                        if (solidAt[k + around[a]] == 1) { if (hard == Mat.Air) hard = o; }
-                        else if (o != Mat.Air && soft == Mat.Air) soft = o;
-                    }
-
-                bool drop = liquid && j > 0 && seen[k - w] == Mat.Air;
-                float fx = 0, fy = 0;
-                if (liquid)
-                {
-                    if (drop) { fy = -1; lock (falling) falling.Add(k); }
-                    else if (i > 0 && seen[k - 1] == Mat.Air) fx = -1;
-                    else if (i < w - 1 && seen[k + 1] == Mat.Air) fx = 1;
-                    else fx = Mathf.Sin((y0 + j) * .11f + (x0 + i) * .023f) * .6f;          // slow currents in a resting pool
-                }
-                // falling liquid is drawn as a streak as long as its fall speed, so a stream doesn't read as separate dots
-                bool streak = false;
-                if (m == Mat.Air) { var s = Streak(x0 + i, y0 + j); if (s != Mat.Air) { streak = true; soft = s; fy = -1; } }
-                cellPx[k] = new Color32((byte)hard, (byte)soft, (byte)depth, (byte)(drop ? 255 : 0));
-                shapePx[k] = new Color32((byte)(solid ? 255 : 0), (byte)(liquid || streak ? 255 : 0), (byte)(inside[k] * 255 / 120), (byte)(kind == Kind.Gas || kind == Kind.Fire ? 255 : 0));
-                flowPx[k] = new Color32((byte)(128 + fx * 127), (byte)(128 + fy * 127), DecorAt(x0 + i, y0 + j), 0);      // b: background decor
-            }
-        });
+            var world = new Cells { cells = all, life = lifeAt, decor = decorAt, kinds = kindAt, W = W, H = H, D = D, wrap = wrap };
+            new ReadRows { world = world, x0 = x0, y0 = y0, w = w, seen = seenAt, solid = solid, inside = depth }.Schedule(h, 8).Complete();
+            new Inside { w = w, h = h, inside = depth }.Schedule().Complete();
+            new ShadeColumns { world = world, x0 = x0, y0 = y0, w = w, h = h, seen = seenAt, solidAt = solid, inside = depth, cellPx = cellAt, shapePx = shapeAt, flowPx = flowAt }.Schedule(w, 8).Complete();
+        }
     }
 
     static Texture2D Data(ref Texture2D t, int w, int h, FilterMode filter, TextureFormat format = TextureFormat.RGBA32)
@@ -205,31 +149,21 @@ public partial class World
         : m == Mat.Acid ? new Color(.25f, .5f, .02f) : m == Mat.Ore ? new Color(.35f, .24f, .04f) : m == Mat.Fungus ? new Color(.26f, .02f, .16f)
         : m == Mat.Amber ? new Color(.3f, .18f, .02f) : m == Mat.Spores ? new Color(.18f, .26f, .08f) : m == Mat.Obsidian ? new Color(.05f, .02f, .1f) : default;
 
-    void Spread(int gw, int gh)
+    static readonly Color[] shines = ShineTable();
+    static Color[] ShineTable() { var t = new Color[256]; for (int i = 0; i < t.Length; i++) t[i] = Shine((Mat)i); return t; }
+
+    unsafe void Glow(int gw, int gh)
     {
-        void Take(int i, int from, float k)
+        fixed (Mat* all = cells) fixed (byte* kindAt = kinds) fixed (bool* wallAt = wall) fixed (Color* shineAt = shines, spreadAt = spread)
         {
-            var c = spread[from] * k; var o = spread[i];
-            if (c.r > o.r) o.r = c.r; if (c.g > o.g) o.g = c.g; if (c.b > o.b) o.b = c.b;
-            spread[i] = o;
-        }
-        for (int pass = 0; pass < 2; pass++)
-        {
-            for (int y = 1; y < gh; y++) for (int x = 1; x < gw - 1; x++)
-            {
-                int i = y * gw + x; float k = wall[i] ? .78f : .93f, d = wall[i] ? .7f : .9f;
-                Take(i, i - 1, k); Take(i, i - gw, k); Take(i, i - gw - 1, d); Take(i, i - gw + 1, d);
-            }
-            for (int y = gh - 2; y >= 0; y--) for (int x = gw - 2; x >= 1; x--)
-            {
-                int i = y * gw + x; float k = wall[i] ? .78f : .93f, d = wall[i] ? .7f : .9f;
-                Take(i, i + 1, k); Take(i, i + gw, k); Take(i, i + gw + 1, d); Take(i, i + gw - 1, d);
-            }
+            var world = new Cells { cells = all, kinds = kindAt, W = W, H = H, D = D, wrap = wrap };
+            new GlowRows { world = world, x0 = dx0, y0 = dy0, gw = gw, shine = shineAt, spread = spreadAt, wall = (byte*)wallAt }.Schedule(gh, 4).Complete();
+            new GlowSpread { gw = gw, gh = gh, spread = spreadAt, wall = (byte*)wallAt }.Schedule().Complete();
         }
     }
 
     // ---------- each frame ----------
-    public readonly long[] Drawn = new long[3];       // timer ticks: surveying the cells, spreading glow and uploading, the rest (--perf)
+    public readonly long[] Drawn = new long[4];       // timer ticks: surveying the cells, uploading them, the glow grid, the rest (--perf)
     public void Paint(Vector2 centre, float halfW, float halfH, Style st, List<(Vector2 at, Color color, float range)> lamps, List<Vector4> actors, float time, float z)
     {
         int ox = C(centre.x - halfW) - 2, oy = C(centre.y - halfH) - 2;
@@ -241,15 +175,10 @@ public partial class World
         Data(ref shapeTex, dw, dh, FilterMode.Bilinear).SetPixels32(shapePx); shapeTex.Apply(false);
         Data(ref flowTex, dw, dh, FilterMode.Bilinear).SetPixels32(flowPx); flowTex.Apply(false);
 
+        long tu = System.Diagnostics.Stopwatch.GetTimestamp();
         int gw = dw / G + 1, gh = dh / G + 1;
         if (spread == null || spread.Length != gw * gh) { spread = new Color[gw * gh]; wall = new bool[gw * gh]; }
-        for (int y = 0; y < gh; y++) for (int x = 0; x < gw; x++)
-        {
-            var m = Get(dx0 + x * G + G / 2, dy0 + y * G + G / 2, 0); var kind = Info[(int)m].kind;
-            wall[y * gw + x] = kind == Kind.Solid || kind == Kind.Powder;
-            spread[y * gw + x] = Shine(m);
-        }
-        Spread(gw, gh);
+        Glow(gw, gh);
         Data(ref spreadTex, gw, gh, FilterMode.Bilinear, TextureFormat.RGBAHalf).SetPixels(spread); spreadTex.Apply(false);
 
         long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -295,7 +224,7 @@ public partial class World
         view.transform.position = new Vector3((ox + w * .5f) * S, (oy + h * .5f) * S, z);
         view.transform.localScale = new Vector3(w * S, h * S, 1);
         Pour(z - 4);
-        Drawn[0] += t1 - t0; Drawn[1] += t2 - t1; Drawn[2] += System.Diagnostics.Stopwatch.GetTimestamp() - t2;
+        Drawn[0] += t1 - t0; Drawn[1] += tu - t1; Drawn[2] += t2 - tu; Drawn[3] += System.Diagnostics.Stopwatch.GetTimestamp() - t2;
     }
 
     // drops off falling liquid, and splashes where it lands

@@ -119,7 +119,7 @@ public class Harness : MonoBehaviour
         // whole frames with no frame cap: standing, then walking and firing
         IEnumerator Frames(World w, string label, int frames, bool busy)
         {
-            var t = new List<double>(); var sw = System.Diagnostics.Stopwatch.StartNew(); Array.Clear(w.Spent, 0, 3); Array.Clear(w.Drawn, 0, 3);
+            var t = new List<double>(); var sw = System.Diagnostics.Stopwatch.StartNew(); Array.Clear(w.Spent, 0, 3); Array.Clear(w.Drawn, 0, 4);
             for (int i = 0; i < frames; i++)
             {
                 game.player.hp = game.player.maxHp;
@@ -129,8 +129,8 @@ public class Harness : MonoBehaviour
             game.input.move = Vector2.zero; game.input.fire = false;
             t.Sort();
             double per(long ticks) => ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / frames;
-            lines.Add(string.Format("  {0}: {1:0.0} ms mean, {2:0.0} p95, {3:0.0} worst | per frame: sim {4:0.0}, survey {5:0.0}, glow+upload {6:0.0}, draw setup {7:0.0}",
-                label, t.Average(), t[(int)(t.Count * .95)], t[t.Count - 1], per(w.Spent[0] + w.Spent[1] + w.Spent[2]), per(w.Drawn[0]), per(w.Drawn[1]), per(w.Drawn[2])));
+            lines.Add(string.Format("  {0}: {1:0.0} ms mean, {2:0.0} p95, {3:0.0} worst | per frame: sim {4:0.0}, survey {5:0.0}, upload {6:0.0}, glow {7:0.0}, draw setup {8:0.0}",
+                label, t.Average(), t[(int)(t.Count * .95)], t[t.Count - 1], per(w.Spent[0] + w.Spent[1] + w.Spent[2]), per(w.Drawn[0]), per(w.Drawn[1]), per(w.Drawn[2]), per(w.Drawn[3])));
         }
         foreach (var s in only.Split(','))
         {
