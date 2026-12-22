@@ -77,12 +77,9 @@ public partial class World
     // so a stream reads as a stream and not as dots
     public Mat Streak(int x, int y)
     {
-        // "below" is towards the core: the frame of Frame(), kept in locals, because the survey calls this from many threads at once and
-        // the shared frame fields are for the one thread that runs the cell rules
-        int rt = 0;
-        if (radial) { float dx = x + .5f - core.x, dy = y + .5f - core.y, ax = Math.Abs(dx), ay = Math.Abs(dy); if (ax + ay >= 1) rt = dither < ax / (ax + ay) ? (dx < 0 ? 1 : 3) : (dy > 0 ? 0 : 2); }
-        int sx = rt == 1 ? 1 : rt == 3 ? -1 : 0, sy = rt == 0 ? -1 : rt == 2 ? 1 : 0;      // one step below, on the grid
-        Mat Raw(int k) { int X = x + sx * k, Y = y + sy * k; return X >= 0 && Y >= 0 && X < W && Y < H ? cells[Y * D * W + X] : (radial || Y >= H ? Mat.Air : Mat.Hull); }
+        // read-only, so the survey can call it from many threads at once
+        int cx = wrap ? Wx(x) : x;
+        Mat Raw(int k) { int Y = y - k; return cx >= 0 && Y >= 0 && cx < W && Y < H ? cells[Y * D * W + cx] : (Y >= H ? Mat.Air : Mat.Hull); }
         var found = Mat.Air;
         for (int d = 1; d <= 6; d++)
         {
@@ -91,7 +88,7 @@ public partial class World
             if (Info[(int)under].kind == Kind.Liquid)
             {
                 var beyond = Info[(int)Raw(d + 1)].kind;
-                if ((beyond == Kind.Empty || beyond == Kind.Gas || beyond == Kind.Fire) && d <= Math.Max(2, (int)life[(y + sy * d) * D * W + x + sx * d])) found = under;
+                if ((beyond == Kind.Empty || beyond == Kind.Gas || beyond == Kind.Fire) && d <= Math.Max(2, (int)life[(y - d) * D * W + cx])) found = under;
             }
             break;
         }
@@ -177,7 +174,7 @@ public partial class World
         float v = speed * S * 30;                                              // metres per second
         var vel = new Vector2((rng.Next(2) * 2 - 1) * v * (.15f + (float)rng.NextDouble() * .35f), v * (.2f + (float)rng.NextDouble() * .3f)) * lively;
         Set(x, y, z, Mat.Air);
-        Flyers.Add(new Flyer { pos = Pos(x, y + up - 1, z), vel = Turn(vel), m = m });
+        Flyers.Add(new Flyer { pos = Center(x, y + up - 1, z), vel = vel, m = m });
     }
 
     bool Slide(int x, int y, int z, Mat m)
@@ -270,7 +267,7 @@ public partial class World
         }
     }
 
-    void NoteRemoved(int x, int y) { Fr(ref x, ref y); if (flat) check.Add(y * W + x); }
+    void NoteRemoved(int x, int y) { if (flat && In(x, y, 0)) check.Add(y * W + Wx(x)); }
 
     // after the step: any rigid group beside a removed cell that no longer reaches the world's frame is cut loose
     void Supports()
@@ -284,7 +281,7 @@ public partial class World
             int sx = s % W, sy = s / W;
             for (int n = 0; n < 8; n++)
             {
-                int x = sx + D8[n, 0], y = sy + D8[n, 1];
+                int x = Wx(sx + D8[n, 0]), y = sy + D8[n, 1];
                 if (!In(x, y, 0)) continue;
                 int start = y * W + x;
                 if (!Rigid(cells[start]) || mark[start] == markId || mark[start] == -markId) continue;
@@ -293,10 +290,10 @@ public partial class World
                 for (int h = 0; h < flood.Count && !anchored; h++)
                 {
                     int c = flood[h], cx = c % W, cy = c / W;
-                    if (cx == 0 || cy == 0 || cx == W - 1 || cy == H - 1) { anchored = true; break; }
+                    if (cy == 0 || cy == H - 1) { anchored = true; break; }      // the floor and the lid hold; the sides are the seam
                     for (int k = 0; k < 8; k++)
                     {
-                        int j = (cy + D8[k, 1]) * W + cx + D8[k, 0];
+                        int j = (cy + D8[k, 1]) * W + Wx(cx + D8[k, 0]);
                         if (mark[j] == markId) continue;
                         if (mark[j] == -markId || cells[j] == Mat.Hull || cells[j] == Mat.Bedrock) { anchored = true; break; }      // hard rock holds like plating
                         if (Info[(int)cells[j]].kind != Kind.Solid) continue;
@@ -317,12 +314,13 @@ public partial class World
             foreach (int c in idx) { Destroyed++; Set(c % W, c / W, 0, Rubble_(cells[c])); }       // crumbs fall as powder
             return;
         }
-        int x0 = W, y0 = H, x1 = 0, y1 = 0;
-        foreach (int c in idx) { int x = c % W, y = c / W; x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
+        int rx = idx[0] % W, x0 = int.MaxValue, y0 = H, x1 = int.MinValue, y1 = 0;
+        int Ux(int c) => rx + Dx(rx, c % W);                     // the cell's x next to the first one's: a piece may straddle the seam
+        foreach (int c in idx) { int x = Ux(c), y = c / W; x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
         var k = new Chunk { w = x1 - x0 + 1, h = y1 - y0 + 1, count = idx.Count };
         k.grid = new Mat[k.w, k.h];
         Vector2 sum = Vector2.zero;
-        foreach (int c in idx) { int gx = c % W - x0, gy = c / W - y0; k.grid[gx, gy] = cells[c]; sum += new Vector2(gx + .5f, gy + .5f); }
+        foreach (int c in idx) { int gx = Ux(c) - x0, gy = c / W - y0; k.grid[gx, gy] = cells[c]; sum += new Vector2(gx + .5f, gy + .5f); }
         k.com = sum / k.count;
         var edge = new List<Vector2>();
         for (int gx = 0; gx < k.w; gx++) for (int gy = 0; gy < k.h; gy++)
@@ -377,7 +375,7 @@ public partial class World
             float h = dt / sub, hit = 0; bool touching = false;
             for (int s = 0; s < sub; s++)
             {
-                k.vel += Down(k.pos) * Gravity * h;
+                k.vel += Vector2.down * Gravity * h;
                 if (Info[(int)Get(Mathf.FloorToInt(k.pos.x), Mathf.FloorToInt(k.pos.y), 0)].kind == Kind.Liquid) { k.vel *= 1 - 2.5f * h; k.omega *= 1 - 3 * h; }
                 k.pos += k.vel * h; k.angle += k.omega * h;
                 float cs = Mathf.Cos(k.angle), sn = Mathf.Sin(k.angle);
@@ -391,7 +389,7 @@ public partial class World
                     if (fast && Info[(int)Get(cx, cy, 0)].hp < 1) { smash.Add(new Vector2(cx, cy)); continue; }      // brittle: it gives way instead of stopping the piece
                     var n = Vector2.zero;
                     for (int d = 0; d < 8; d++) if (!Blocks(cx + D8[d, 0], cy + D8[d, 1], 0)) n += new Vector2(D8[d, 0], D8[d, 1]);
-                    if (n.sqrMagnitude < .01f) n = k.vel.sqrMagnitude > 1 ? -k.vel : -Down(k.pos);
+                    if (n.sqrMagnitude < .01f) n = k.vel.sqrMagnitude > 1 ? -k.vel : Vector2.up;
                     contacts.Add((r, n.normalized));
                     if (contacts.Count >= 64) break;
                 }
@@ -434,12 +432,12 @@ public partial class World
     {
         Raster(k, k.angle, scratch);
         int thrown = 0;
-        var u = UpStep((int)k.pos.x, (int)k.pos.y); var upv = -Down(k.pos);
+        var upv = Vector2.up;
         foreach (var (x, y, m) in scratch)
         {
             for (int up = 0; up < 6; up++)
             {
-                int X = x + u.x * up, Y = y + u.y * up;
+                int X = x, Y = y + up;
                 if (!In(X, Y, 0) || Blocks(X, Y, 0)) continue;
                 if (thrown < 40 && rng.Next(12) == 0 && Flyers.Count < MostFlyers)
                 {
@@ -461,14 +459,13 @@ public partial class World
         var first = new Vector2(.5f, .5f) - k.com; var p0 = k.pos + new Vector2(cs * first.x - sn * first.y, sn * first.x + cs * first.y);
         k.pos += new Vector2(Mathf.Floor(p0.x) + .5f - p0.x, Mathf.Floor(p0.y) + .5f - p0.y);        // cell centres land on cell centres
         Raster(k, angle, scratch);
-        var u = UpStep((int)k.pos.x, (int)k.pos.y);            // "up" is away from the core, on the nearest grid axis
-        bool Clear(int d) { foreach (var (x, y, _) in scratch) if (!In(x + u.x * d, y + u.y * d, 0) || Blocks(x + u.x * d, y + u.y * d, 0)) return false; return true; }
+        bool Clear(int d) { foreach (var (x, y, _) in scratch) if (!In(x, y + d, 0) || Blocks(x, y + d, 0)) return false; return true; }
         int lift = 0;                                           // the nudge that puts it right on the rock: down to touch, or up to clear it
         if (Clear(0)) while (lift > -4 && Clear(lift - 1)) lift--;
         else { lift = 1; while (lift < 6 && !Clear(lift)) lift++; }
         foreach (var (x0, y0, m) in scratch)
         {
-            int x = x0 + u.x * lift, y = y0 + u.y * lift;
+            int x = x0, y = y0 + lift;
             if (!In(x, y, 0) || Blocks(x, y, 0)) { if (In(x, y, 0)) Set(x, y, 0, Rubble_(m)); continue; }
             Set(x, y, 0, m);
         }

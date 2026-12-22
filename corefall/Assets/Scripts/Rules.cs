@@ -27,9 +27,9 @@ public partial class Game
         public Stratum[] strata;                   // what is buried where; null: the shared Strata table
         public float bore;                         // > 0: the tunnels between open rooms are worms of this half height (m) and the walls are smoothed and weathered
         public bool deck = true;                   // a wrecked deck plate and a room that still holds its air on every other floor
-        public float hardFrom = .15f;              // bedrock boulders lie between this depth (0 ground, 1 core) and .9
-        public float hardReach = .9f;              // bedrock veins reach out this far from the core, as a share of the radius
-        public float hardAmount = 1;               // how much bedrock there is, against the usual
+        public float hardFrom = .55f;              // bedrock boulders lie between this depth (0 ground, 1 goal line) and .9
+        public float hardReach = .45f;             // bedrock veins reach up this far from the goal line, as a share of the depth
+        public float hardAmount = .6f;             // how much bedrock there is, against the usual
         public Mat plug = Mat.Regolith;            // what fills a shortcut: whatever is easiest to break here
     }
 

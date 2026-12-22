@@ -172,10 +172,10 @@ public partial class Game
         }
         if (state == State.Playing && !inDeck)
         {
-            var to = exitPos - player.Mid;
+            var to = Loc(exitPos) - player.Mid;
             string way = (to.y < -3 ? "DOWN " : to.y > 3 ? "UP " : "") + (to.x > 3 ? "RIGHT" : to.x < -3 ? "LEFT" : "");
             var style = Sized(pix, TextAnchor.MiddleLeft, 11);
-            Tag(new Rect(14, H - 120, 274, 20), (depth == 3 ? "CORE " : "EXIT GATE ") + Mathf.RoundToInt(to.magnitude) + " M  " + way.Trim(), A(Ink, .85f), Acid, style);
+            Tag(new Rect(14, H - 120, 274, 20), (depth == 3 ? "CORE " : "GOAL LINE ") + Mathf.RoundToInt(to.magnitude) + " M  " + way.Trim(), A(Ink, .85f), Acid, style);
         }
         Tag(new Rect(W - 190, H - 34, 176, 20), "COREFALL // RUN 07", A(Ink, .8f), Bone, pix);
 

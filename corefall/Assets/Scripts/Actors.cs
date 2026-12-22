@@ -24,44 +24,20 @@ public class Actor
     public bool onGround, blocked, inLiquid, headUnder, flies, dead;
     public GameObject model;
     public Rig rig;
-    // the body's own frame: up is away from the planetoid's core (world up in a flat level). vel is kept in this frame
-    // (x along the ground, y up), so walking, jumping and gravity read the same anywhere on the planetoid
-    public Vector3 up = Vector3.up, right = Vector3.right;
+    // gravity is straight down: a body's up is the world's up
+    public Vector3 up => Vector3.up;
+    public Vector3 right => Vector3.right;
     public Vector3 Mid => pos + up * height * .5f;
     public Vector3 Head => pos + up * (height - .2f);
-    public Vector3 Local(Vector3 w) => new Vector3(Vector3.Dot(w, right), Vector3.Dot(w, up), 0);
-    public Vector3 ToWorld(Vector3 l) => right * l.x + up * l.y;
+    public Vector3 Local(Vector3 w) => new Vector3(w.x, w.y, 0);
+    public Vector3 ToWorld(Vector3 l) => new Vector3(l.x, l.y, 0);
     public void Push(Vector3 world) => vel += Local(world);
-    public void Orient(World w)
-    {
-        var u = -w.Down((Vector2)Mid / World.S);
-        var before = up;
-        up = new Vector3(u.x, u.y, 0); right = new Vector3(u.y, -u.x, 0);
-        if (Vector3.Dot(before, up) < .9999f && Collides(w, pos)) up = before;      // turning would wedge it in rock: keep the old frame this step
-        right = new Vector3(up.y, -up.x, 0);
-    }
 
     public bool Collides(World w, Vector3 p)
     {
-        if (up == Vector3.up || w.D != 1)
-        {
-            int x0 = World.C(p.x - half), x1 = World.C(p.x + half), y0 = World.C(p.y + .01f), y1 = World.C(p.y + height), z0 = w.D == 1 ? 0 : World.C(p.z - half), z1 = w.D == 1 ? 0 : World.C(p.z + half);
-            for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++)
-                if (w.Blocks(x, y, z)) return true;
-            return false;
-        }
-        // a turned box: sampled closer than a cell, so no cell slips between the samples
-        float step = World.S * .7f;
-        // the feet start a little higher when the body leans on the grid: its low corner would else dip into a flat run of cells and
-        // read as buried (shortcut: at most a cell and a half of overlap on a steep lean)
-        float lift = .01f + Mathf.Min(half * Mathf.Abs(up.x), World.S * 1.5f);
-        int nu = Mathf.CeilToInt(half * 2 / step), nv = Mathf.CeilToInt((height - lift) / step);
-        for (int i = 0; i <= nu; i++)
-            for (int j = 0; j <= nv; j++)
-            {
-                var q = p + right * (-half + half * 2 * i / nu) + up * (lift + (height - lift) * j / nv);
-                if (w.Blocks(World.C(q.x), World.C(q.y), 0)) return true;
-            }
+        int x0 = World.C(p.x - half), x1 = World.C(p.x + half), y0 = World.C(p.y + .01f), y1 = World.C(p.y + height), z0 = w.D == 1 ? 0 : World.C(p.z - half), z1 = w.D == 1 ? 0 : World.C(p.z + half);
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++)
+            if (w.Blocks(x, y, z)) return true;
         return false;
     }
 

@@ -89,6 +89,15 @@ public class Harness : MonoBehaviour
             ScreenCapture.CaptureScreenshot(path);
             for (int i = 0; i < 300 && !File.Exists(path); i++) yield return null;
         }
+        // the seam: the player stands on it, so the two sides of the world meet in the middle of the screen
+        var sw = game.world; int sx = sw.W - 2, sy = sw.H - 1; while (sy > 0 && !sw.Blocks(sx, sy, 0)) sy--;
+        game.player.pos = new Vector3(sw.W * World.S - .3f, (sy + 3) * World.S, game.player.pos.z); game.player.vel = Vector3.zero;
+        for (int i = 0; i < 60; i++) { game.player.hp = game.player.maxHp; yield return null; }
+        yield return new WaitForEndOfFrame();
+        string seam = Path.Combine(folder, "tour-" + Game.KindNames[kind].Replace(' ', '-').ToLower() + "-seam.png");
+        if (File.Exists(seam)) File.Delete(seam);
+        ScreenCapture.CaptureScreenshot(seam);
+        for (int i = 0; i < 300 && !File.Exists(seam); i++) yield return null;
     }
 
     // --perf <file>: how long the cell simulation takes on the real planetoid (run without --scale), in the cases that matter:
@@ -473,6 +482,22 @@ public class Harness : MonoBehaviour
         int back = 0; for (int px = 1; px < 39; px++) for (int py = 1; py < 40; py++) if (pit.Get(px, py, 0) == Mat.Sand) back++;
         Add("thrown", thrown > 10 && pit.Flyers.Count == 0 && back >= 120 - 2, "a blast threw " + thrown + " sand cells, all came down (" + pit.Flyers.Count + " in the air) and " + back + " of 120 are back in the grid");
 
+        // the cylinder: x wraps, so what straddles the seam behaves as one thing
+        var cyl = new List<string>();
+        World Ring(int rw, int rh) { var c = new World(rw, rh, 1, 5) { wrap = true }; c.Fill(0, 0, 0, rw - 1, 0, 0, Mat.Hull); return c; }
+        var rg = Ring(40, 40); rg.Set(-1, 5, 0, Mat.Rock);
+        if (rg.Get(39, 5, 0) != Mat.Rock || rg.Get(79, 5, 0) != Mat.Rock || rg.Get(-41, 5, 0) != Mat.Rock) cyl.Add("cells do not repeat every W");
+        rg = Ring(40, 40); rg.Set(0, 20, 0, Mat.Sand); rg.Set(39, 20, 0, Mat.Sand); Run(rg, 80);
+        if (rg.Get(0, 1, 0) != Mat.Sand || rg.Get(39, 1, 0) != Mat.Sand) cyl.Add("sand does not fall on both sides of the seam");
+        rg = Ring(40, 30); rg.Fill(10, 1, 0, 10, 8, 0, Mat.Hull); rg.Fill(30, 1, 0, 30, 8, 0, Mat.Hull); rg.Fill(0, 1, 0, 1, 6, 0, Mat.Water); Run(rg, 400);
+        int west = 0, all = 0; for (int wx = 0; wx < 40; wx++) for (int wy = 1; wy < 30; wy++) if (rg.Get(wx, wy, 0) == Mat.Water) { all++; if (wx >= 30) west++; }
+        if (all != 12 || west < 3) cyl.Add("water does not run across the seam (" + west + " of " + all + " cells came over)");
+        rg = Ring(60, 40); rg.Fill(0, 1, 0, 2, 5, 0, Mat.Metal); rg.Fill(-6, 6, 0, 9, 8, 0, Mat.Metal);          // a slab on a pillar, across the seam
+        rg.WakeAll(); rg.Carve(World.Center(1, 3, 0), 3 * World.S, 3);
+        bool slabMoved = false; for (int t = 0; t < 600; t++) { rg.Step(); rg.Roll(1 / 30f); slabMoved |= rg.Chunks.Count > 0; }
+        int plate = Count(rg, Mat.Metal);
+        if (!slabMoved || rg.Chunks.Count > 0 || plate < 44 || rg.Get(0, 7, 0) == Mat.Metal) cyl.Add("a slab across the seam fell as one piece (moved " + slabMoved + ", " + plate + " plate cells left of 48)");
+
         Add("props", Game.PropsCheck(out string propNote), propNote);
         Add("decor", Game.DecorCheck(out string decorNote), decorNote);
 
@@ -520,10 +545,10 @@ public class Harness : MonoBehaviour
         // every layer, three times over: a walkable way from the landing to the exit, its own materials, and a vault
         bool Reach(World rw, Vector3 pa, Vector3 pb) => game.Reachable(pa, pb);
         // how alike two maps are: the share of open cells they have in common (1 means the same caves in the same places)
-        bool[] Open(World ow)            // inside the ground only: the open space round every planetoid is the same
+        bool[] Open(World ow)            // inside the ground only: the open sky above every strip is the same
         {
-            var o = new bool[ow.W * ow.H]; float r = World.C(game.SurfaceR - 6); var cc = ow.core;
-            for (int y = 0; y < ow.H; y++) for (int x = 0; x < ow.W; x++) if ((new Vector2(x, y) - cc).sqrMagnitude < r * r) o[y * ow.W + x] = !ow.Blocks(x, y, 0);
+            var o = new bool[ow.W * ow.H]; int top = World.C(game.Depth - 6);
+            for (int y = 0; y < top; y++) for (int x = 0; x < ow.W; x++) o[y * ow.W + x] = !ow.Blocks(x, y, 0);
             return o;
         }
         // overlap beyond what two unrelated maps of the same openness would share by chance: 0 unrelated, 1 identical
@@ -542,6 +567,7 @@ public class Harness : MonoBehaviour
         // each of the ten kinds is built on purpose (at a layer it can appear in) and the first of each is drawn; the sheet holds all ten
         void Picture(World pw, Color32[] pix, int stride, int ox, int oy, int tw, int th, int step)
         {
+            th = Mathf.Min(th, pw.H / step);                 // the strip is wider than it is deep
             for (int gy = 0; gy < th; gy++) for (int gx = 0; gx < tw; gx++)
             {
                 var cc = World.Info[(int)pw.Get(gx * step, gy * step, 0)].color;
@@ -599,7 +625,7 @@ public class Harness : MonoBehaviour
                 if ((d == 0) != (game.mapKind == MapKind.Asteroid)) maps.Add("layer " + (d + 1) + " is a " + Game.KindNames[(int)game.mapKind] + ": the virgin asteroid is the first level and only that");
                 if (!Reach(game.world, p.pos, game.ExitPos)) maps.Add("layer " + (d + 1) + " (" + Game.KindNames[(int)game.mapKind] + ") has no way to the exit");
             }
-        Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of planetoid (radius " + Mathf.RoundToInt(game.SurfaceR) + " m), four seeds each, and a random kind on every layer: a walkable way from the landing to the exit at the core, hard rock in all " + hard + ", and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
+        Add("maps", maps.Count == 0, (maps.Count == 0 ? "ten kinds of planetoid (" + Mathf.RoundToInt(game.Depth) + " m deep), four seeds each, and a random kind on every layer: a walkable way from the landing to the goal line, hard rock in all " + hard + ", and a glass-fronted vault or crate in each" : "failed: " + string.Join("; ", maps))
             + "; every kind holds its landmark (" + loose + " of 40 had to stand loose in a hall) and the " + built + " levels share " + cuts + " plugged shortcuts"
             + "; decor columns hung on solid cells and how many later building cut away (cut/hung), by kind: " + DecorAudit()
             + "; two maps of one kind overlap " + Mathf.RoundToInt(meanAlike * 100) + "% beyond chance on average (most " + Mathf.RoundToInt(alike[alike.Count - 1] * 100) + "%); " + game.rebuilds + " levels rebuilt for want of a way down");
@@ -637,6 +663,24 @@ public class Harness : MonoBehaviour
         Add("layers", early.Count == 0 && deepCount > shallowCount, early.Count == 0
             ? "every kind on layers 1 and 3: only unlocked creatures, " + shallowCount + " creatures on layer 1 against " + deepCount + " on layer 3"
             : "too early: " + string.Join(", ", early));
+
+        // the strip is seamless: columns either side of the seam differ no more than any others, and the player walks over it and on
+        game.forceKind = (int)MapKind.Asteroid; game.depth = 0; game.LoadLevel();
+        var cyw = game.world; float lap = cyw.W * World.S;
+        int Diff(int xa, int xb) { int n = 0; for (int dy = 0; dy < cyw.H; dy++) if (cyw.Blocks(xa, dy, 0) != cyw.Blocks(xb, dy, 0)) n++; return n; }
+        int seamDiff = Diff(cyw.W - 1, 0), usual = 0; for (int xx = 100; xx < 140; xx++) usual += Diff(xx, xx + 1); usual /= 40;
+        if (seamDiff > usual * 2 + 6) cyl.Add("the sground has a seam: neighbouring columns differ in " + seamDiff + " cells there, " + usual + " elsewhere");
+        int sgx = cyw.W - 40, sground = 0; for (int gy = cyw.H - 1; gy > 0; gy--) if (cyw.Blocks(sgx, gy, 0)) { sground = gy; break; }
+        cyw.Fill(sgx, sground - 3, 0, sgx + 79, sground, 0, Mat.Rock); cyw.Fill(sgx, sground + 1, 0, sgx + 79, sground + 30, 0, Mat.Air);
+        p.pos = new Vector3((sgx + 4) * World.S, (sground + 1) * World.S + .05f, p.pos.z); p.vel = Vector3.zero;
+        yield return Seconds(.3f);
+        input.move = new Vector2(1, 0);
+        for (float t = 0; t < 2.5f && p.pos.x < lap + 1.5f; t += Mathf.Min(Time.deltaTime, 1f / 30)) yield return null;
+        input.move = Vector2.zero;
+        yield return Seconds(.3f);
+        float camGap = Mathf.Abs(game.cam.transform.position.x - p.pos.x);
+        if (p.pos.x < lap + 1f || !p.onGround || camGap > 9) cyl.Add("walking over the seam stopped at x " + p.pos.x.ToString("0.0") + " of " + lap.ToString("0.0") + " (sground " + p.onGround + ", camera " + camGap.ToString("0.0") + " m off)");
+        Add("cylinder", cyl.Count == 0, cyl.Count == 0 ? "cells repeat every lap; sand, water and a slab on a pillar behave across the seam; the ground meets itself (" + seamDiff + " cells differ at the seam, " + usual + " elsewhere); the player walks over it with the camera following" : "failed: " + string.Join("; ", cyl));
 
         // the debug panel's jump: straight to layer 4 as a foundry, then to the deck after layer 2, alive each time
         p.dead = true; game.state = State.Dead;

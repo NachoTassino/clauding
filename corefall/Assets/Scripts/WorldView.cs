@@ -274,7 +274,6 @@ public partial class World
         Shader.SetGlobalVector("_Centre", centre / S);
         Shader.SetGlobalFloat("_CellSize", S); Shader.SetGlobalFloat("_Depth", z); Shader.SetGlobalFloat("_Now", time);
         Shader.SetGlobalFloat("_Surface", st.surface); Shader.SetGlobalFloat("_Deck", st.deck ? 1 : 0);
-        Shader.SetGlobalVector("_Core", new Vector4(core.x, core.y, radial ? 1 : 0, 0));
         // sent as vectors: the terrain does its sums in the colours as authored
         Shader.SetGlobalVector("_Tint", (Vector4)st.tint); Shader.SetGlobalVector("_Lines", (Vector4)st.accent); Shader.SetGlobalVector("_Ambient", (Vector4)st.ambient);
         Shader.SetGlobalVectorArray("_Lamp", lampPos); Shader.SetGlobalVectorArray("_LampCol", lampCol); Shader.SetGlobalInt("_Lamps", count);

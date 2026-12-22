@@ -73,7 +73,6 @@ public partial class Game
     // a lamp in the light map, which lights the rock and the models alike
     void AddLight(Vector3 p, Color c, float range, float intensity = 1.7f)
     {
-        p = Fw(p);
         float grey = (c.r + c.g + c.b) / 3;
         c = Color.Lerp(c, new Color(grey, grey, grey * 1.08f), .65f);            // lamps only hint at their colour
         lamps.Add(((Vector2)p, c * Mathf.Min(1.4f, intensity * .6f) * lightScale, range));
@@ -83,14 +82,9 @@ public partial class Game
     static float Plane => World.S * .5f;                  // the depth everything solid lives at
     static Vector3 P(float x, float y, float z = 0) => new Vector3(x, y, Plane + z);
     static int Cell(float metres) => Mathf.RoundToInt(metres / World.S);
-    void Dig(Vector2 at, float radius, Mat m, System.Func<Mat, bool> only = null) { at = Fw(at); world.Ball(new Vector3Int(Cell(at.x), Cell(at.y), 0), Cell(radius), m, only); }
+    void Dig(Vector2 at, float radius, Mat m, System.Func<Mat, bool> only = null) { world.Ball(new Vector3Int(Cell(at.x), Cell(at.y), 0), Cell(radius), m, only); }
     void Block(float x0, float y0, float x1, float y1, Mat m) => FillCells(Cell(x0), Cell(y0), Cell(x1) - 1, Cell(y1) - 1, m);
-    // a box of cells in the room's frame (turned onto the world by quarter turns, so it stays a box)
-    void FillCells(int x0, int y0, int x1, int y1, Mat m)
-    {
-        var a = Fc(x0, y0); var b = Fc(x1, y1);
-        world.Fill(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), 0, Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y), 0, m);
-    }
+    void FillCells(int x0, int y0, int x1, int y1, Mat m) => world.Fill(Mathf.Min(x0, x1), Mathf.Min(y0, y1), 0, Mathf.Max(x0, x1), Mathf.Max(y0, y1), 0, m);
     float Span(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
     public string note;
@@ -122,22 +116,21 @@ public partial class Game
         Mat rock = palRock = look.rock, second = palSecond = look.second, low = look.low;
         Mat liquid = look.liquid, liquid2 = look.liquid2;
 
-        // the body (Planet.cs): a disk in open space, the landing on top, the exit at the core
-        radius = 100 * Scale;
-        float side = 2 * (radius + 26);
-        var w = world = new World(Cell(side), Cell(side), 1, rng.Next());
-        core = new Vector2(w.W / 2, w.H / 2) * World.S;
-        w.radial = true; w.core = core / World.S;
+        // the body (Planet.cs): a strip rolled into a cylinder, the landing on top, the goal line along the bottom
+        depthM = 100 * Scale;
+        width = Cell(630 * Scale) * World.S;
+        var w = world = new World(Cell(width), Cell(depthM + 26), 1, rng.Next());
+        w.wrap = true;
         w.TankLit = p => litTanks.Add(p);
         w.Blast = (p, r) => blasts.Add((p, r));
         w.Lost = DecorLost;
         w.Thud = (k, v) => PlayAt(v > 8 ? Sound.Boom : Sound.Hit, new Vector3(k.Centre.x, k.Centre.y, Plane));
         inDeck = false;
-        ShapeGround(90 * Mathf.Deg2Rad, rect ? 11 : 8, rules.groundAmp);
-        float top = core.y + radius;                                  // the landing's ground: level there
-        surface = Cell(radius) - 6;                                   // on a planetoid, the radius where open sky begins
-        ceilingR = Cell(groundMax + 9);
-        var spawn = new Vector2(core.x, top);
+        ShapeGround(width / 2, rect ? 11 : 8, rules.groundAmp);       // the landing is half a lap from the seam
+        float top = depthM;                                           // the landing's ground: level there
+        surface = Cell(depthM) - 6;                                   // the height where open sky begins
+        ceilingY = groundMax + 9;
+        var spawn = new Vector2(width / 2, top);
 
         LayRock(rock, second, low);
         LayHardRock();
@@ -145,21 +138,21 @@ public partial class Game
 
         // the layout: a station's town of halls under the landing, then rings of caves round and down to the core
         var L = new Layout();
-        float coreRoom = depth == 3 ? 9 : 6;
+        float bottom = GoalH + 8;                                     // the lowest row of rooms
         Rect town = default; int start = -1; int[] townFloor = null;
         if (rect)
         {
-            int cols = radius >= 70 ? 3 : 2, rows = radius >= 70 ? 3 : 2;
+            int cols = depthM >= 70 ? 3 : 2, rows = depthM >= 70 ? 3 : 2;
             float t0 = top - 9, t1 = t0 - (rows - 1) * 12;
-            var id = Grid(L, core.x, t0, t1, cols, rows);
-            town = new Rect(core.x - cols * 8 - 7, t1 - 8, cols * 16 + 14, top - t1 + 12);
+            var id = Grid(L, spawn.x, t0, t1, cols, rows);
+            town = new Rect(spawn.x - cols * 8 - 7, t1 - 8, cols * 16 + 14, top - t1 + 12);
             start = id[rng.Next(cols), 0];
             townFloor = new int[cols]; for (int c = 0; c < cols; c++) townFloor[c] = id[c, rows - 1];
         }
-        var rings = Rings(L, radius - 11, coreRoom + 6, 15, p => rect && town.Contains(p));
-        int Nearest(System.Func<int, bool> ok, Vector2 p) { int best = -1; float bd = float.MaxValue; for (int c = 0; c < L.at.Count; c++) if (ok(c)) { float d = (L.at[c] - p).sqrMagnitude; if (d < bd) { bd = d; best = c; } } return best; }
+        var rings = Rows(L, depthM - 11, bottom, 15, p => rect && town.Contains(p));
+        int Nearest(System.Func<int, bool> ok, Vector2 p) { int best = -1; float bd = float.MaxValue; for (int c = 0; c < L.at.Count; c++) if (ok(c)) { float d = Gap(L.at[c], p); if (d < bd) { bd = d; best = c; } } return best; }
         if (rect)                                                     // the town's lowest halls lead on into the first free ring below it
-            foreach (int c in townFloor) L.down[c] = Nearest(k => !L.hall[k] && L.use[k] == CellUse.Rock && L.at[k].y < town.yMin + 4 && Vector2.Distance(L.at[k], core) < Vector2.Distance(L.at[c], core) - 6, L.at[c]);
+            foreach (int c in townFloor) L.down[c] = Nearest(k => !L.hall[k] && L.use[k] == CellUse.Rock && L.at[k].y < town.yMin + 4 && L.at[k].y < L.at[c].y - 6, L.at[c]);
         else start = Nearest(k => rings.Count > 0 && rings[0].Contains(k), spawn);
         if (start < 0) start = L.Add(spawn + Vector2.down * 10, false, true);      // a body too small for any ring: one room under the landing
         Walk(L, start);
@@ -211,17 +204,16 @@ public partial class Game
             furnish.Add((c, hall ? hw : size, hall ? hh : size, hall));
             if (rules.roomLamps) AddLight(P(c.x, c.y + 1.2f), Lamp(i), 12);
         }
-        for (int i = 0; i < rooms.Count; i++) { int k = i; var c = rooms[k]; bool hall = rect && L.hall[cellOf[k]]; InRoom(c, () => Room(k, c, hall)); }
+        for (int i = 0; i < rooms.Count; i++) Room(i, rooms[i], rect && L.hall[cellOf[i]]);
 
         // the landing (a pad on the surface) or a station's gate; a bore or a shaft leads down to the first room
-        var exit = core;
-        float inward = rooms[0].x < spawn.x ? -1 : 1;
+        float inward = Lap(rooms[0].x - spawn.x) < 0 ? -1 : 1;
         if (rect) spawn = BuildGate(spawn, rooms[0]);
         else
         {
             Block(spawn.x - 7.5f, top - 3, spawn.x + 7, top, rock);
             if (rules.dugEntrance) DugEntrance(spawn.x + inward * 11, rooms[0]);
-            else for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(new Vector2(spawn.x + inward * 11, top + 1), rooms[0], t), 2.1f, Mat.Air);
+            else for (float t = 0; t <= 1; t += .012f) Dig(Vector2.Lerp(new Vector2(spawn.x + inward * 11, top + 1), Near(spawn, rooms[0]), t), 2.1f, Mat.Air);
         }
         AddLight(P(spawn.x, spawn.y + 2), new Color(.7f, .72f, 1f), 9, 1.2f);
         AddLight(P(spawn.x - 4, spawn.y + 1), Lamp(1), 8);
@@ -230,21 +222,20 @@ public partial class Game
         // the ways between rooms go in after the furniture, so a deck plate or a planter never plugs a shaft
         foreach (var (a, b) in L.links) Tunnel(L.at[a], L.at[b], !(L.hall[a] && L.hall[b]));
         var lastAt = L.at[last];
-        Tunnel(lastAt, core + (lastAt - core).normalized * (coreRoom - 1), true);
+        Tunnel(lastAt, new Vector2(lastAt.x, GoalH - 1), true);
         foreach (var (a, b) in L.shortcuts) Shortcut(L.at[a], L.at[b], !(L.hall[a] && L.hall[b]));
 
-        // the exit chamber round the core: a small sphere of plating at its heart, the gate standing on top of it
-        Dig(core, coreRoom, Mat.Air);
-        Dig(core, 2.4f, Mat.Hull);
-        exitPos = P(core.x, core.y + 2.4f + 1.3f);
-        AddLight(exitPos + Vector3.up * 2, Acid, 8);
-        AddLight(P(core.x, core.y - 4), Lamp(0), 7);
+        // the goal line: an open strip along the whole bottom with a glowing floor; crossing it ends the layer (Tick)
+        Block(0, 0, width, GoalH, Mat.Air);
+        Block(0, 0, width, .3f, Mat.Crystal);
+        exitPos = P(lastAt.x, .3f);
+        for (float lx = 20; lx < width; lx += 40) AddLight(P(lx, 2.2f), Acid, 14);
         if (rules.passage > 0 || rules.bore > 0) SmoothWalls(2, 3);                                     // before props and pits go on the floors
         if (rules.lavaPits > 0) LavaPits(rooms, L.path.Count, L.side.Count, rules.lavaPits);
 
         // props and decor after the tunnels, so no tunnel cuts one in half (a prop never stands over a gap, so it plugs nothing)
         foreach (var (c, hw, hh, hall) in furnish)
-            InRoom(c, () => { PlaceProps(c, hw, hall ? Rand(2, 4) : Rand(1, 3)); PlaceDecor(c, hw, hh, Rand(2, 5), hall); });
+        { PlaceProps(c, hw, hall ? Rand(2, 4) : Rand(1, 3)); PlaceDecor(c, hw, hh, Rand(2, 5), hall); }
 
         // a sealed vault holding the heart cell, with a glass bar you can see it through; break the glass to get in
         Vector2 heartAt = Vector2.zero;
@@ -264,7 +255,6 @@ public partial class Game
 
         player.pos = P(spawn.x, spawn.y + .05f);
         player.vel = Vector3.zero; player.burning = 0; aimAt = player.pos + new Vector3(4, 1.2f);
-        player.Orient(world); camRoll = 0;
         // from the second layer on you arrive through a gate that closes behind you; on the first the hauler sets you down
         if (depth > 0) { var gate = AddPickup(Pick.Arrival, player.pos + player.up * 1.3f - player.right * 1.8f); gate.life = 4; }
 
@@ -275,7 +265,7 @@ public partial class Game
             Spawn(pool[Rand(0, pool.Count)], FloorNear(rooms[Rand(1, rooms.Count)] + Random.insideUnitCircle * 3), 1 + .25f * depth);
         if (depth == 0 && rules.creatures < 0) Spawn(pool[0], FloorNear(spawn + new Vector2(inward * 13, 2)), 1);            // a first, mild one near the landing
 
-        AddPickup(Pick.Heart, FloorNear(heartAt) + UpAt(heartAt) * .8f);
+        AddPickup(Pick.Heart, FloorNear(heartAt) + Vector3.up * .8f);
         // loot favours side rooms, so straying off the walk pays
         var loot = new List<Vector2>(rooms.GetRange(L.path.Count, L.side.Count)); Shuffle(loot);
         var walk = rooms.GetRange(1, L.path.Count - 1); Shuffle(walk); loot.AddRange(walk);
@@ -284,12 +274,11 @@ public partial class Game
         for (int i = 0, total = emitters + (rules.looseSpells ? 2 : 0); i < total; i++)
         {
             var at = loot[i % loot.Count];
-            if (i < emitters) AddPickup(Pick.Emitter, FloorNear(at + Vector2.right * 1.6f) + UpAt(at) * .8f, emitter: Emitter.Random(depth, rng));
-            else AddPickup(Pick.Spell, FloorNear(at + Vector2.left * 1.6f) + UpAt(at) * .8f, spell: Spells.All[Rand(0, Spells.All.Length)]);
+            if (i < emitters) AddPickup(Pick.Emitter, FloorNear(at + Vector2.right * 1.6f) + Vector3.up * .8f, emitter: Emitter.Random(depth, rng));
+            else AddPickup(Pick.Spell, FloorNear(at + Vector2.left * 1.6f) + Vector3.up * .8f, spell: Spells.All[Rand(0, Spells.All.Length)]);
         }
 
         if (depth == 3) Spawn(EnemyType.Warden, exitPos + Vector3.up * 3, 1);
-        else AddPickup(Pick.Portal, exitPos);
         Say("Layer " + (depth + 1) + ": " + LayerNames[depth] + " - " + KindNames[(int)mapKind] + (mod == Mod.None ? "" : " (" + ModName + ")"), 5);
     }
 
@@ -326,11 +315,11 @@ public partial class Game
     // y (cells) of the first solid cell from (x, y) going up (dir 1) or down (dir -1); -1 when there is none within the limit
     int Scan(int x, int y, int dir, int limit = 200)
     {
-        for (int k = 0; k < limit; k++) { int Y = y + dir * k; var w = Fc(x, Y); if (!world.In(w.x, w.y, 0)) break; if (world.Blocks(w.x, w.y, 0)) return Y; }
+        for (int k = 0; k < limit; k++) { int Y = y + dir * k; var w = Wc(x, Y); if (!world.In(w.x, w.y, 0)) break; if (world.Blocks(w.x, w.y, 0)) return Y; }
         return -1;
     }
     float Floor(float x, float y) { int g = Scan(Cell(x), Cell(y), -1); return g < 0 ? y : (g + 1) * World.S; }
-    void Plate(float x0, float y0, float x1, float y1, Mat m) { for (int X = Cell(x0); X < Cell(x1); X++) for (int Y = Cell(y0); Y < Cell(y1); Y++) { var w = Fc(X, Y); if (world.Get(w.x, w.y, 0) == Mat.Air) world.Set(w.x, w.y, 0, m); } }
+    void Plate(float x0, float y0, float x1, float y1, Mat m) { for (int X = Cell(x0); X < Cell(x1); X++) for (int Y = Cell(y0); Y < Cell(y1); Y++) { var w = Wc(X, Y); if (world.Get(w.x, w.y, 0) == Mat.Air) world.Set(w.x, w.y, 0, m); } }
     // a pillar from the floor to the ceiling at x, if the cave there is not too tall
     void Column(float x, float y, Mat m, float half)
     {
@@ -364,7 +353,7 @@ public partial class Game
                     int ceil = Scan(X, Cell(c.y), 1); if (ceil < 0) continue;
                     for (int k = 1; k <= 7; k++)
                     {
-                        var w = Fc(X, ceil - k);
+                        var w = Wc(X, ceil - k);
                         if (world.Get(w.x, w.y, 0) == Mat.Air) world.Set(w.x, w.y, 0, k == 1 || k == 7 || X == a || X == b ? Mat.Metal : i % 2 == 0 ? Mat.Hydrazine : Mat.Water);
                     }
                 }
@@ -412,7 +401,7 @@ public partial class Game
         for (int i = 0; i < rooms.Count; i++)
         {
             var c = rooms[i];
-            if (Mathf.Abs(Vector2.SignedAngle(Vector2.up, c - core)) > 35) continue;      // 3D scenery stands upright: only rooms near the top
+            if (Mathf.Abs(Lap(c.x - spawn.x)) > 60) continue;      // 3D scenery is not drawn round the seam: only rooms near the landing
             BuildBeacon(FloorNear(c + new Vector2(Span(-2.5f, 2.5f), 0)) + Vector3.forward * .7f, Lamp(i));
             var top = P(c.x, c.y);
             while (!world.Solid(top) && top.y < c.y + 5) top.y += .2f;
@@ -430,8 +419,7 @@ public partial class Game
     {
         var e = new Enemy { type = t, pos = p, hp = t.hp * scale, maxHp = t.hp * scale, half = Mathf.Min(.7f, t.size * .8f), height = t.height, flies = t.flies };
         p.z = Plane; e.pos = p; e.think = Random.value; e.model = BuildEnemy(t); e.model.transform.position = p;
-        e.Orient(world);
-        e.model.transform.rotation = Upright(e.up) * Quaternion.Euler(0, Facing(t, Random.value < .5f ? -1 : 1), 0);
+        e.model.transform.rotation = Quaternion.Euler(0, Facing(t, Random.value < .5f ? -1 : 1), 0);
         e.rig = e.model.GetComponent<Rig>();
         enemies.Add(e);
         return e;
@@ -457,13 +445,12 @@ public partial class Game
 
     void DropGold(Vector3 p, int value)
     {
-        p = Fw(p);                                         // dropped by a room's builder: that room's frame
         int n = Mathf.Clamp(value / 5, 1, 8);
         for (int i = 0; i < n; i++)
         {
             var k = AddPickup(Pick.Gold, p + Random.insideUnitSphere * .2f);
             k.value = Mathf.Max(1, value / n); k.life = 15;
-            k.vel = Random.insideUnitSphere * 3 + UpAt(p) * 3;
+            k.vel = Random.insideUnitSphere * 3 + Vector3.up * 3;
         }
     }
 
@@ -482,29 +469,29 @@ public partial class Game
             {
                 k.life -= dt;
                 if (d < 2.5f) k.vel = (player.Mid - k.pos).normalized * 9;
-                else k.vel -= UpAt(k.pos) * 18 * dt;
+                else k.vel -= Vector3.up * 18 * dt;
                 var next = k.pos + k.vel * dt;
-                var u = UpAt(k.pos); float into = Vector3.Dot(k.vel, u);
+                var u = Vector3.up; float into = Vector3.Dot(k.vel, u);
                 if (world.Solid(next)) k.vel = (k.vel - u * into) * .4f - u * into * .3f; else k.pos = next;
                 k.pos.z = Plane; k.vel.z = 0;
-                k.go.transform.rotation = Upright(u) * Quaternion.Euler(0, k.age * 420, 0);
+                k.go.transform.rotation = Quaternion.Euler(0, k.age * 420, 0);
                 if (d < .7f) { player.gold += k.value * (player.perks.Contains("greed") ? 2 : 1); Play(Sound.Coin, .5f); Remove(k); continue; }
                 if (k.life <= 0) { Remove(k); continue; }
                 k.go.transform.position = k.pos;
                 continue;
             }
-            var up = UpAt(k.pos);
+            var up = Vector3.up;
             k.go.transform.position = k.pos + up * Mathf.Sin(runTime * 2 + k.pos.x) * .12f;
             if (k.type == Pick.Arrival)          // the gate you came through: it shrinks away and closes behind you
             {
                 k.life -= dt;
-                k.go.transform.SetPositionAndRotation(k.pos, Upright(up));
+                k.go.transform.SetPositionAndRotation(k.pos, Quaternion.identity);
                 k.go.transform.localScale = Vector3.one * Mathf.Min(grown, Mathf.Clamp01(k.life / .6f));
                 if (k.life <= 0) Remove(k);
                 continue;
             }
-            if (k.type == Pick.Portal) k.go.transform.SetPositionAndRotation(k.pos, Upright(up));
-            else k.go.transform.rotation = Upright(up) * Quaternion.Euler(0, Mathf.Sin(runTime * 1.2f + k.pos.z) * 40, Mathf.Sin(runTime * 1.7f + k.pos.x) * 5);
+            if (k.type == Pick.Portal) k.go.transform.SetPositionAndRotation(k.pos, Quaternion.identity);
+            else k.go.transform.rotation = Quaternion.Euler(0, Mathf.Sin(runTime * 1.2f + k.pos.z) * 40, Mathf.Sin(runTime * 1.7f + k.pos.x) * 5);
             if (d < best) { best = d; near = k; }
             if (d < 1.1f && k.type == Pick.Heart) { player.maxHp += 25; player.hp = player.maxHp; Say("Heart cell: +25 maximum health, fully healed."); Play(Sound.Pickup); Remove(k); }
             else if (d < 1.1f && k.type == Pick.Restore)
@@ -575,7 +562,7 @@ public partial class Game
 
     void UpdateEffects(float dt)
     {
-        for (int i = popups.Count - 1; i >= 0; i--) { popups[i].t -= dt; popups[i].pos += UpAt(popups[i].pos) * dt; if (popups[i].t <= 0) popups.RemoveAt(i); }
+        for (int i = popups.Count - 1; i >= 0; i--) { popups[i].t -= dt; popups[i].pos += Vector3.up * dt; if (popups[i].t <= 0) popups.RemoveAt(i); }
         flashLeft = Mathf.Max(0, flashLeft - dt);
     }
 }

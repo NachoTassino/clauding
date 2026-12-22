@@ -209,8 +209,8 @@ public partial class Game
     void StructureFallback(int s, List<Vector2> rooms, ref Vector2 heartAt)
     {
         var room = rooms[rng.Next(1, rooms.Count)];
-        if (Structures[s].name == "heart vault") { var at = Vector2.zero; InRoom(room, () => at = BuildCrate(room)); heartAt = at; return; }
-        InRoom(room, () => { float x = room.x - 3.5f; Vessel(System.Array.Find(Landmarks, l => l.name == Structures[s].name), x, Floor(x, room.y)); });
+        if (Structures[s].name == "heart vault") { heartAt = BuildCrate(room); return; }
+        { float x = room.x - 3.5f; Vessel(System.Array.Find(Landmarks, l => l.name == Structures[s].name), x, Floor(x, room.y)); }
         landmark = Structures[s].name + " (loose)";
     }
 
@@ -219,17 +219,18 @@ public partial class Game
     {
         var w = world;
         int[] dx = { 1, -1, 0, 0 }, dy = { 0, 0, 1, -1 };
-        int sx = World.C(a.x), sy = World.C(a.y + .1f), tx = World.C(b.x), ty = World.C(b.y + .1f);
+        int sx = w.Wx(World.C(a.x)), sy = World.C(a.y + .1f), tx = w.Wx(World.C(b.x)), ty = World.C(b.y + .1f);
         var seen = new bool[w.W * w.H]; var queue = new Queue<int>();
         queue.Enqueue(sy * w.W + sx); seen[sy * w.W + sx] = true;
         while (queue.Count > 0)
         {
             int i = queue.Dequeue(), cx = i % w.W, cy = i / w.W;
-            if (Mathf.Abs(cx - tx) <= 2 && Mathf.Abs(cy - ty) <= 2) return true;
+            if (Mathf.Abs(w.Dx(cx, tx)) <= 2 && Mathf.Abs(cy - ty) <= 2) return true;
             for (int n = 0; n < 4; n++)
             {
                 int nx = cx + dx[n], ny = cy + dy[n];
-                if (nx < 0 || ny < 0 || nx >= w.W || ny >= w.H || seen[ny * w.W + nx] || w.Blocks(nx, ny, 0)) continue;
+                nx = w.Wx(nx);
+                if (ny < 0 || ny >= w.H || seen[ny * w.W + nx] || w.Blocks(nx, ny, 0)) continue;
                 seen[ny * w.W + nx] = true; queue.Enqueue(ny * w.W + nx);
             }
         }
@@ -255,6 +256,7 @@ public partial class Game
     // joins two neighbouring rooms: a straight corridor in stations and workings, a rough bore everywhere else (and always when dug is set)
     void Tunnel(Vector2 a, Vector2 b, bool dug = false)
     {
+        b = Near(a, b);                                 // the short way round the cylinder
         if (dug || !IsRect(mapKind))
         {
             if (rules.tunnel > 0 || rules.bore > 0) { float wh = rules.tunnel > 0 ? rules.tunnel : rules.bore; Worm(a, b, wh * .9f, wh * 1.25f); }
@@ -273,7 +275,7 @@ public partial class Game
         Block(x - 1.9f, f, x + 1.9f, f + 2.5f, Mat.Metal);
         Block(x - 1.5f, f + .4f, x + 1.5f, f + 2.1f, Mat.Air);
         Block(x - .6f, f + 2.1f, x + .6f, f + 2.5f, Mat.Glass);
-        return Fw(new Vector2(x, f + 1.2f));
+        return new Vector2(x, f + 1.2f);
     }
 
     // a post in a hall that leaves the corridor band through its middle open, and a skylight kept off the shaft that enters from above

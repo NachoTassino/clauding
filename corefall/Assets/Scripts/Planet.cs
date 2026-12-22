@@ -1,52 +1,49 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Every level is a planetoid: a round body in space whose gravity pulls to its core (World.radial). Sizes are metres.
-//  - the ground rolls round it, flat at the landing on top; an invisible lid a few metres up keeps you near the surface
-//  - its rock is laid down by depth (0 at the ground, 1 at the core): the Strata table says what is buried where
-//  - hard rock (Mat.Bedrock) runs in veins along the strata: no starting tool breaks it, so a straight dig down does not pay
-//  - a station's town of halls hangs under the landing; rings of caves lead round and down to the exit at the core
-// Rooms are built in their own frame: down is the core's direction at the room, to the nearest quarter turn (InRoom).
+// Every level is a strip of a planetoid rolled into a cylinder: gravity is straight down, the two sides are one (the world's x wraps),
+// the ground is on top and the goal line (the portal) runs along the bottom. Sizes are metres.
+//  - walk off one side and you come in from the other; whatever is far from the player is moved to its near image (Game.Localize)
+//  - its rock is laid down by depth (0 at the ground, 1 at the goal line): the Strata table says what is buried where
+//  - hard rock (Mat.Bedrock) runs in veins along the strata, only deep, near the goal line: no starting tool breaks it, so a dig
+//    straight down does not pay
+//  - a station's town of halls hangs under the landing; rows of caves lead sideways and down to the goal line
+// All noise along x is periodic (PN), so no seam shows where the two sides meet.
 public partial class Game
 {
-    public static float Scale = 1;                      // 1: the real planetoid (100 m radius); test builds are smaller (--scale)
-    float radius;                                       // mean ground radius
-    Vector2 core;                                       // the centre, in metres
-    public int ceilingR;                                // the lid, in cells from the core
-    public float SurfaceR => radius;
-    public Vector2 Core => core;
+    public static float Scale = 1;                      // 1: the real strip (100 m of rock, 630 m round); test builds are smaller (--scale)
+    float depthM;                                       // from the mean ground down to the goal line
+    float width;                                        // the circumference: the world's width
+    public float ceilingY;                              // the lid, a few metres above the highest hill (nothing leaves into space)
+    const float GoalH = 4;                              // the goal strip along the bottom is this tall; below its top edge the layer is done
+    public float Depth => depthM;
     // how far under the ground the player is (metres), for the HUD
-    public float DepthHere => inDeck || world == null || !world.radial ? 0 : Mathf.Max(0, radius - Vector2.Distance(player.pos, core));
+    public float DepthHere => inDeck || world == null || !world.wrap ? 0 : Mathf.Max(0, depthM - player.pos.y);
 
-    // ---------- the room frame ----------
-    Vector2 fo; Vector2Int foC; int frot;              // origin (a cell centre, and that cell) and quarter turns; 0 outside a room
-    Vector2 Fw(Vector2 l)
+    // ---------- the cylinder ----------
+    float WrapX(float x) => Mathf.Repeat(x, width);
+    // `to` moved by whole laps to the image nearest `from`
+    Vector2 Near(Vector2 from, Vector2 to) => new Vector2(to.x + Mathf.Round((from.x - to.x) / width) * width, to.y);
+    float Lap(float d) => d - width * Mathf.Round(d / width);                    // a distance along x, the short way round
+    // a cell of the world for a cell asked for (x may lie outside the first lap)
+    Vector2Int Wc(int x, int y) => new Vector2Int(world.Wx(x), y);
+
+    // Perlin noise that repeats every `width` metres along x: the last stretch before the seam is cross-faded into the noise on the
+    // other side, so the two edges meet. fx, fy: noise units per metre; o: the offsets.
+    float PN(float x, float y, float fx, float fy, float ox, float oy)
     {
-        if (frot == 0) return l;
-        var d = l - fo;
-        return fo + (frot == 1 ? new Vector2(-d.y, d.x) : frot == 2 ? -d : new Vector2(d.y, -d.x));
-    }
-    Vector3 Fw(Vector3 l) { var p = Fw((Vector2)l); return new Vector3(p.x, p.y, l.z); }
-    Vector2Int Fc(int x, int y)
-    {
-        if (frot == 0) return new Vector2Int(x, y);
-        int a = x - foC.x, b = y - foC.y;
-        return foC + (frot == 1 ? new Vector2Int(-b, a) : frot == 2 ? new Vector2Int(-a, -b) : new Vector2Int(b, -a));
-    }
-    // builds a room centred on c with its down turned towards the core (the same quarter turns the cell rules use)
-    void InRoom(Vector2 c, System.Action build)
-    {
-        foC = new Vector2Int(Cell(c.x - World.S * .5f), Cell(c.y - World.S * .5f)); fo = World.Center(foC.x, foC.y, 0);
-        var u = world.UpStep(foC.x, foC.y);
-        frot = u.y > 0 ? 0 : u.x < 0 ? 1 : u.y < 0 ? 2 : 3;
-        try { build(); } finally { frot = 0; }
+        float P = width * fx, u = Mathf.Repeat(x * fx, P), band = Mathf.Min(P * .12f, 40f), e = P - band, v = y * fy + oy;
+        float a = Mathf.PerlinNoise(ox + P + u, v);
+        if (u < e) return a;
+        float t = (u - e) / band; t = t * t * (3 - 2 * t);
+        return Mathf.Lerp(a, Mathf.PerlinNoise(ox + u, v), t);
     }
 
     // ---------- the ground ----------
     float[] ground; const int GroundBins = 2048;
-    float Ground(float angle)
+    float Ground(float x)
     {
-        float t = Mathf.Repeat(angle / (2 * Mathf.PI), 1) * GroundBins; int i = (int)t % GroundBins;
+        float t = Mathf.Repeat(x / width, 1) * GroundBins; int i = (int)t % GroundBins;
         return Mathf.Lerp(ground[i], ground[(i + 1) % GroundBins], t - (int)t);
     }
     // rolling hills of up to `amp` metres (noise read round a circle, so it meets itself): the silhouette. Flat for `flat` metres
@@ -54,86 +51,79 @@ public partial class Game
     float groundMax;
     void ShapeGround(float landing, float flat, float amp)
     {
-        ground = new float[GroundBins]; float o = Rand(0, 1000), r1 = radius * .06f, r2 = radius * .6f, r3 = radius * .33f; groundMax = 0;
+        ground = new float[GroundBins]; float o = Rand(0, 1000), r1 = depthM * .06f, r2 = depthM * .6f, r3 = depthM * .33f; groundMax = 0;
         for (int i = 0; i < GroundBins; i++)
         {
             float a = i * 2 * Mathf.PI / GroundBins, c = Mathf.Cos(a), s = Mathf.Sin(a);
             float h = (Mathf.PerlinNoise(o + c * r1, o + s * r1) - .5f) * amp + (Mathf.PerlinNoise(50 + c * r2, 50 + s * r2) - .5f) * .8f
                 + (Mathf.PerlinNoise(150 + c * r3, 150 + s * r3) - .5f) * amp * .15f;
-            float along = Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, landing * Mathf.Rad2Deg)) * Mathf.Deg2Rad * radius;
-            ground[i] = radius + h * Mathf.Clamp01((along - flat) / 8);
+            float along = Mathf.Abs(Lap(i * width / GroundBins - landing));
+            ground[i] = depthM + h * Mathf.Clamp01((along - flat) / 8);
             groundMax = Mathf.Max(groundMax, ground[i]);
         }
     }
-
-    // depth at a point: 0 at the ground, 1 at the core (negative above the ground)
-    float DepthAt(float x, float y) { float dx = x - core.x, dy = y - core.y, d = Mathf.Sqrt(dx * dx + dy * dy), g = Ground(Mathf.Atan2(dy, dx)); return 1 - d / g; }
 
     // the body: rock, the kind's two other rocks by noise (the low one near the ground, the second one deeper), natural caves.
     // Caves are read from noise whose lookup point is first pushed about by other noise (domain warping), so no edge is straight or
     // round; with rules.passage the caves are winding passages (a ridge of the noise) rather than blobs (Caves.cs)
     void LayRock(Mat rock, Mat second, Mat low)
     {
-        var w = world; float off = Rand(0, 1000), top = groundMax + 1, warp = rules.warp;
+        var w = world; float off = Rand(0, 1000), warp = rules.warp;
         bool icy = mapKind == MapKind.Asteroid || mapKind == MapKind.Comet;
-        float N(float u, float v, float f) => Mathf.PerlinNoise(u * f + off, v * f + off * .7f);
-        for (int Y = 0; Y < w.H; Y++)
+        float N(float u, float v, float f) => PN(u, v, f, f, off, off * .7f);
+        int rows = Mathf.Min(w.H, Cell(groundMax + 1));
+        System.Threading.Tasks.Parallel.For(0, rows, Y =>               // rows are independent: each writes only its own cells
         {
-            float y = Y * World.S, dy = y - core.y;
+            float y = Y * World.S;
             for (int X = 0; X < w.W; X++)
             {
-                float x = X * World.S, dx = x - core.x, d2 = dx * dx + dy * dy;
-                if (d2 > top * top) continue;
-                float d = Mathf.Sqrt(d2), g = Ground(Mathf.Atan2(dy, dx));
-                if (d > g) continue;
-                float f = 1 - d / g;
-                float wx = x + (N(y + 13, x, .045f) - .5f) * 2 * warp, wy = y + (N(x, y + 71, .045f) - .5f) * 2 * warp;
-                float n = N(wx, wy, rules.passage > 0 ? .055f : .12f) + (N(y + 40, x, .45f) - .5f) * .16f;
-                float m = N(x + 77, y, .24f) + (N(y, x + 9, 1.1f) - .5f) * .1f;
-                bool cave = d < g - 1.2f && f > .04f && (rules.passage > 0 ? Mathf.Abs(n - .5f) < rules.passage : n > theme.cave);
+                float x = X * World.S, g = Ground(x);
+                if (y > g) continue;
+                float f = 1 - y / g;
+                float wx = x + (N(x, y + 13, .045f) - .5f) * 2 * warp, wy = y + (N(x, y + 71, .045f) - .5f) * 2 * warp;
+                float n = N(wx, wy, rules.passage > 0 ? .055f : .12f) + (N(x, y + 40, .45f) - .5f) * .16f;
+                float m = N(x + 77, y, .24f) + (N(x, y + 9, 1.1f) - .5f) * .1f;
+                bool cave = y < g - 1.2f && f > .04f && (rules.passage > 0 ? Mathf.Abs(n - .5f) < rules.passage : n > theme.cave);
                 Mat mat = cave ? Mat.Air
-                    : icy && g - d < .2f + N(x * 3, 5, .9f) * .25f ? Mat.Snow                       // snow lies on an icy crust
+                    : icy && g - y < .2f + N(x * 3, 5, .9f) * .25f ? Mat.Snow                       // snow lies on an icy crust
                     : m > Mathf.Lerp(.72f, .6f, f) ? second : m < Mathf.Lerp(.42f, .24f, f) ? low : rock;
                 if (mat != Mat.Air) w.Fill(X, Y, 0, X, Y, 0, mat);
             }
-        }
+        });
     }
 
     // ---------- hard rock ----------
-    // Veins that lie along the strata (noise stretched round the planetoid, thicker deeper), coming and going in patches, and
-    // boulders. They start under the crust and stop short of the core chamber. Tunnels and halls are cut through them later,
-    // so the way down passes where a vein is broken; the player has to find those gaps.
+    // Veins that lie along the strata (noise stretched along the ground, thicker deeper), coming and going in patches, and boulders.
+    // They lie only deep (rules.hardReach: how far up from the goal line, as a share of the depth) and start above the goal strip.
+    // Tunnels and halls are cut through them later, so the way down passes where a vein is broken; the player has to find those gaps.
     void LayHardRock()
     {
-        var w = world; float o = Rand(0, 1000), reach2 = radius * radius * rules.hardReach * rules.hardReach;
-        for (int Y = 0; Y < w.H; Y++)
+        var w = world; float o = Rand(0, 1000), reach = depthM * rules.hardReach;
+        int rows = Mathf.Min(w.H, Cell(reach + 1));
+        System.Threading.Tasks.Parallel.For(Cell(GoalH + 1), rows, Y =>
         {
-            float y = Y * World.S, dy = y - core.y;
+            float y = Y * World.S;
             for (int X = 0; X < w.W; X++)
             {
-                float x = X * World.S, dx = x - core.x, d2 = dx * dx + dy * dy;
-                if (d2 > reach2 || d2 < 100) continue;
+                float x = X * World.S;
                 var here = w.Get(X, Y, 0);
                 if (here == Mat.Air || here == Mat.Hull) continue;
-                float d = Mathf.Sqrt(d2), a = Mathf.Atan2(dy, dx), f = 1 - d / Ground(a);
+                float f = 1 - y / Ground(x);
                 if (f < .1f) continue;
-                float aw = a + (Mathf.PerlinNoise(o + x * .04f, y * .04f) - .5f) * .5f, dw = d + (Mathf.PerlinNoise(y * .05f, o + x * .05f) - .5f) * 10;      // bent, so no vein is an arc
-                float v = Mathf.PerlinNoise(o + aw * dw * .035f, o + dw * .16f);                // along the arc slowly, across it fast
-                float patch = Mathf.PerlinNoise(o * .5f + x * .025f, y * .025f + 300);
+                float xw = x + (PN(x, y, .04f, .04f, o, 0) - .5f) * 40, yw = y + (PN(x, y, .05f, .05f, 0, o) - .5f) * 10;      // bent, so no vein is straight
+                float v = PN(xw, yw, .035f, .16f, o, o);                // along the strata slowly, across them fast
+                float patch = PN(x, y, .025f, .025f, o * .5f, 300);
                 if (Mathf.Abs(v - .5f) < (.025f + .025f * f) * rules.hardAmount && patch > .5f - .12f * f) w.Fill(X, Y, 0, X, Y, 0, Mat.Bedrock);
             }
-        }
-        int boulders = Mathf.RoundToInt(Mathf.PI * radius * radius / 1000 * 3 * rules.hardAmount);
+        });
+        float band = (.9f - rules.hardFrom) / .75f;
+        int boulders = Mathf.RoundToInt(width * depthM / 1000 * 3 * rules.hardAmount * band);
         for (int i = 0; i < boulders; i++) Dig(InBand(rules.hardFrom, .9f), Span(.9f, 2.4f), Mat.Bedrock, m => m != Mat.Air);
     }
 
     // a random point between two depths, even over the area
-    Vector2 InBand(float from, float to)
-    {
-        float r0 = radius * (1 - to), r1 = radius * (1 - from), r = Mathf.Sqrt(Mathf.Lerp(r0 * r0, r1 * r1, (float)rng.NextDouble())), a = Span(0, 2 * Mathf.PI);
-        return core + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
-    }
-    float BandArea(float from, float to) { float r0 = radius * (1 - to), r1 = radius * (1 - from); return Mathf.PI * (r1 * r1 - r0 * r0); }
+    Vector2 InBand(float from, float to) => new Vector2(Span(0, width), Span(depthM * (1 - to), depthM * (1 - from)));
+    float BandArea(float from, float to) => width * depthM * (to - from);
 
     // ---------- what is buried where ----------
     // Each row puts pockets of a material between two depths (0 the ground, 1 the core): `per` of them for every 1000 m² of that band,
@@ -174,8 +164,7 @@ public partial class Game
             for (int k = 0; k < 2; k++) Dig(at + Random.insideUnitCircle.normalized * size * .6f, size * Span(.5f, .75f), m, Diggable);
             return;
         }
-        var outward = (at - core).normalized; var dir = new Vector2(outward.y, -outward.x) * (rng.Next(2) * 2 - 1);      // along the strata
-        dir = (dir + outward * Span(-.5f, .5f)).normalized;
+        var dir = new Vector2(rng.Next(2) * 2 - 1, Span(-.5f, .5f)).normalized;      // along the strata
         for (int k = Rand(3, 7); k > 0; k--) { Dig(at, size * Span(.6f, 1f), m, Diggable); at += dir * size * 1.4f + Random.insideUnitCircle * size * .5f; }
     }
 
@@ -189,39 +178,40 @@ public partial class Game
         }
         for (int i = 0; i < rules.radOre; i++) Bury(Mat.RadOre, InBand(.6f, .95f), Span(.3f, .5f), false);      // a special find
         // each kind's own deposits (the counts were written for a 64 x 88 m map: scaled to this body's area)
-        float per = Mathf.PI * radius * radius / (64 * 88);
+        float per = width * depthM / (64 * 88);
         KindDeposits((m, n, a, b) => { for (int i = 0, k = Mathf.RoundToInt(n * per); i < k; i++) Dig(InBand(.05f, .95f), Span(a, b), m, Diggable); });
     }
 
-    // ---------- rings of caves ----------
-    // From `outer` in to `inner` (radii), `spacing` apart; cells about 17 m apart round each ring. Cells near the top are upright
-    // (a built set piece may stand there). town: cells under a station's town, which stay rock.
-    List<List<int>> Rings(Layout L, float outer, float inner, float spacing, System.Func<Vector2, bool> town)
+    // ---------- rows of caves ----------
+    // From `top` down to `bottom` (heights), `spacing` apart; cells about 17 m apart along each row, which closes on itself round the
+    // cylinder. town: cells under a station's town, which stay rock.
+    List<List<int>> Rows(Layout L, float top, float bottom, float spacing, System.Func<Vector2, bool> town)
     {
-        var rings = new List<List<int>>();
-        for (float r = outer; r > inner; r -= spacing)
+        var rows = new List<List<int>>();
+        for (float y = top; y > bottom; y -= spacing)
         {
-            int n = Mathf.Max(3, Mathf.RoundToInt(2 * Mathf.PI * r / 17)); float a0 = Span(0, 2 * Mathf.PI);
-            var ring = new List<int>();
+            int n = Mathf.Max(3, Mathf.RoundToInt(width / 17)); float a0 = Span(0, width);
+            var row = new List<int>();
             for (int i = 0; i < n; i++)
             {
-                float a = a0 + (i + Span(-.2f, .2f)) * 2 * Mathf.PI / n, rr = r + Span(-2, 2);
-                var p = core + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * rr;
-                int id = L.Add(p, false, Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, 90)) < 35);
+                var p = new Vector2(WrapX(a0 + (i + Span(-.2f, .2f)) * width / n), y + Span(-2, 2));
+                int id = L.Add(p, false, true);
                 if (town(p)) L.use[id] = CellUse.Town;
-                ring.Add(id);
+                row.Add(id);
             }
-            for (int i = 0; i < n; i++) { L.left[ring[i]] = ring[(i + n - 1) % n]; L.right[ring[i]] = ring[(i + 1) % n]; }
-            rings.Add(ring);
+            for (int i = 0; i < n; i++) { L.left[row[i]] = row[(i + n - 1) % n]; L.right[row[i]] = row[(i + 1) % n]; }
+            rows.Add(row);
         }
-        int Nearest(List<int> among, Vector2 p) { int best = -1; float bd = float.MaxValue; foreach (int c in among) { float d = (L.at[c] - p).sqrMagnitude; if (d < bd) { bd = d; best = c; } } return best; }
-        for (int k = 0; k + 1 < rings.Count; k++)
+        int Nearest(List<int> among, Vector2 p) { int best = -1; float bd = float.MaxValue; foreach (int c in among) { float d = Gap(L.at[c], p); if (d < bd) { bd = d; best = c; } } return best; }
+        for (int k = 0; k + 1 < rows.Count; k++)
         {
-            foreach (int c in rings[k]) L.down[c] = Nearest(rings[k + 1], L.at[c]);
-            foreach (int c in rings[k + 1]) L.up[c] = Nearest(rings[k], L.at[c]);
+            foreach (int c in rows[k]) L.down[c] = Nearest(rows[k + 1], L.at[c]);
+            foreach (int c in rows[k + 1]) L.up[c] = Nearest(rows[k], L.at[c]);
         }
-        return rings;
+        return rows;
     }
+    // squared distance the short way round the cylinder
+    float Gap(Vector2 a, Vector2 b) { float dx = Lap(a.x - b.x), dy = a.y - b.y; return dx * dx + dy * dy; }
 
     // ---------- a station's gate ----------
     // on the surface over the town: a hall you land beside (or arrive in), open to the surface at both ends, with a shaft down to
@@ -242,10 +232,10 @@ public partial class Game
     }
 
 
-    // feet position on the first ground below a point (towards the core), or above it if the point is buried
+    // feet position on the first ground below a point, or above it if the point is buried
     Vector3 FloorNear(Vector2 at)
     {
-        var down = world.Down(at / World.S) * World.S; var p = at;
+        var down = Vector2.down * World.S; var p = at;
         bool Ground(Vector2 q) { int x = World.C(q.x), y = World.C(q.y); return world.Blocks(x, y, 0) || World.Info[(int)world.Get(x, y, 0)].kind == Kind.Liquid; }
         bool Stuck(Vector2 q) { for (int i = 0; i < 16; i++) { var h = q - down * i; if (world.Blocks(World.C(h.x), World.C(h.y), 0)) return true; } return false; }
         for (int k = 0; k < 600 && !Ground(p + down); k++) p += down;

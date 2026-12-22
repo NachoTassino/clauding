@@ -14,6 +14,7 @@ public partial class Game
     // a tunnel from a to b: steered towards b with noise (wander turns it), radius between r0 and r1 (metres)
     void Worm(Vector2 a, Vector2 b, float r0, float r1, float wander = .8f, Mat m = Mat.Air)
     {
+        b = Near(a, b);
         float seed = Rand(0, 1000), step = .3f;
         var p = a; var dir = (b - a).normalized;
         int guard = Mathf.CeilToInt(Vector2.Distance(a, b) / step * 3) + 30;
@@ -48,8 +49,8 @@ public partial class Game
     void SmoothWalls(int smooth, int rough)
     {
         var w = world; float o = Rand(0, 1000);
-        int x0 = Mathf.Max(1, Cell(core.x - groundMax - 2)), x1 = Mathf.Min(w.W - 2, Cell(core.x + groundMax + 2));
-        int y0 = Mathf.Max(1, Cell(core.y - groundMax - 2)), y1 = Mathf.Min(w.H - 2, Cell(core.y + groundMax + 2));
+        int x0 = 0, x1 = w.W - 1;                                       // all the way round: x wraps
+        int y0 = 1, y1 = Mathf.Min(w.H - 2, Cell(groundMax + 2));
         bool Host(Mat m) => m == palRock || m == palSecond || m == theme.low || m == Mat.Regolith || m == Mat.Ice;
         bool Solid(int x, int y) => World.Info[(int)w.Get(x, y, 0)].kind == Kind.Solid;
         var flips = new List<(int x, int y, Mat m)>();
@@ -76,7 +77,7 @@ public partial class Game
                         if (air) edge = Solid(x - 1, y) || Solid(x + 1, y) || Solid(x, y - 1) || Solid(x, y + 1);
                         else edge = w.Get(x - 1, y, 0) == Mat.Air || w.Get(x + 1, y, 0) == Mat.Air || w.Get(x, y - 1, 0) == Mat.Air || w.Get(x, y + 1, 0) == Mat.Air;
                         if (!edge) continue;
-                        float nz = Mathf.PerlinNoise(x * .12f + o, y * .12f + o);
+                        float nz = PN(x * World.S, y * World.S, 1.8f, 1.8f, o, o);
                         if (!air && nz > .58f) flips.Add((x, y, Mat.Air));
                         else if (air && nz < .42f) flips.Add((x, y, palRock));
                     }
@@ -94,7 +95,7 @@ public partial class Game
         for (int k = 0; k < count && k < from.Count; k++)
         {
             var c = from[k];
-            InRoom(c, () => { float x = c.x + Span(-1.5f, 1.5f); Dig(new Vector2(x, Floor(x, c.y) + .1f), Span(1f, 1.4f), Mat.Lava, m => m != Mat.Air); });
+            { float x = c.x + Span(-1.5f, 1.5f); Dig(new Vector2(x, Floor(x, c.y) + .1f), Span(1f, 1.4f), Mat.Lava, m => m != Mat.Air); }
         }
     }
 
@@ -132,7 +133,7 @@ public partial class Game
     // a couple of props and scrap left about
     void DugEntrance(float mouthX, Vector2 firstRoom)
     {
-        var at = FloorNear(new Vector2(mouthX, core.y + radius + 8)); float gy = at.y;
+        var at = FloorNear(new Vector2(mouthX, depthM + 8)); float gy = at.y;
         Worm(new Vector2(mouthX, gy + .8f), firstRoom, rules.tunnel * .95f, rules.tunnel * 1.2f, .6f);
         Block(mouthX - 2f, gy - .3f, mouthX - 1.6f, gy + 2.9f, Mat.Metal); Block(mouthX + 1.6f, gy - .3f, mouthX + 2f, gy + 2.9f, Mat.Metal);
         Block(mouthX - 2f, gy + 2.9f, mouthX + 2f, gy + 3.3f, Mat.Metal);

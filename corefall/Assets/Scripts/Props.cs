@@ -342,14 +342,14 @@ public partial class Game
                 foreach (var d in pool) { if (pick < d.weight) { def = d; break; } pick -= d.weight; }
                 var art = ArtOf(def, rng);
                 int x = Cell(c.x + Span(-halfW, halfW) * .8f), y = Cell(c.y + Span(-halfH, halfH) * .6f), tall = art.Length, top;
-                var here = Fc(x, y); if (world.Blocks(here.x, here.y, 0)) continue;
+                var here = Wc(x, y); if (world.Blocks(here.x, here.y, 0)) continue;
                 int[] hold = null;
                 if (def.anchor == Anchor.Floor) { int g = Scan(x, y, -1, 120); if (g < 0) continue; top = g + tall; }
                 else if (def.anchor == Anchor.Ceiling) { int g = Scan(x, y, 1, 120); if (g < 0) continue; top = g; }
                 else top = y + tall / 2;
                 if (def.anchor != Anchor.Wall && (art = Trim(art, def.anchor == Anchor.Ceiling, x, top, out hold)) == null) continue;
                 if (def.solid) { StampSolid(art, x, top, hold); break; }
-                if (StampDecor(world, art, x, top, Fc)) { if (hold != null) MountDecor(def, art, x, top, hold); break; }
+                if (StampDecor(world, art, x, top, Wc)) { if (hold != null) MountDecor(def, art, x, top, hold); break; }
             }
     }
 
@@ -363,7 +363,7 @@ public partial class Game
         {
             bool content = false; foreach (var row in art) if (row[i] != '.') { content = true; break; }
             if (content) have++;
-            var s = Fc(x0 + i, y);
+            var s = Wc(x0 + i, y);
             hold[i] = content && world.In(s.x, s.y, 0) && world.Blocks(s.x, s.y, 0) ? s.y * world.W + s.x : -1;
             if (hold[i] >= 0) kept++;
         }
@@ -386,7 +386,7 @@ public partial class Game
             for (int j = 0; j < art.Length; j++)
             {
                 if (art[j][i] == '.') continue;
-                var cell = Fc(x0 + i, top - j);
+                var cell = Wc(x0 + i, top - j);
                 if (world.Get(cell.x, cell.y, 0) == Mat.Air) world.Fill(cell.x, cell.y, 0, cell.x, cell.y, 0, host);
             }
         }
@@ -400,7 +400,7 @@ public partial class Game
         {
             if (hold[i] < 0) continue;
             var pics = new List<int>();
-            for (int j = 0; j < art.Length; j++) if (art[j][i] != '.') { var cell = Fc(x0 + i, top - j); pics.Add(cell.y * world.W + cell.x); }
+            for (int j = 0; j < art.Length; j++) if (art[j][i] != '.') { var cell = Wc(x0 + i, top - j); pics.Add(cell.y * world.W + cell.x); }
             world.Hold(new[] { hold[i] }, pics.ToArray(), def);
             decorStats[(int)mapKind, 0]++;
         }
@@ -493,7 +493,7 @@ public partial class Game
                 int pick = Rand(0, total); var def = pool[0];
                 foreach (var p in pool) { if (pick < p.weight) { def = p; break; } pick -= p.weight; }
                 int cx = Cell(c.x + Span(-halfWidth, halfWidth) * .8f), ground = Scan(cx, Cell(c.y), -1);
-                if (ground >= 0 && StampProp(world, def, cx, ground + 1, def.contents == null ? Mat.Air : def.contents[Rand(0, def.contents.Length)], Fc)) break;
+                if (ground >= 0 && StampProp(world, def, cx, ground + 1, def.contents == null ? Mat.Air : def.contents[Rand(0, def.contents.Length)], Wc)) break;
             }
     }
 

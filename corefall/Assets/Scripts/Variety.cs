@@ -80,6 +80,7 @@ public partial class Game
     // a second way between two rooms, with its middle filled in: you choose whether to dig
     void Shortcut(Vector2 a, Vector2 b, bool dug = false)
     {
+        b = Near(a, b);
         Tunnel(a, b, dug);
         var mid = IsRect(mapKind) && !dug ? new Vector2(b.x, (a.y + b.y) / 2) : (a + b) / 2;
         Dig(mid, 2.4f, PlugMat, m => m == Mat.Air);
@@ -167,21 +168,18 @@ public partial class Game
         for (int i = 1; i < halls.Count; i++)
         {
             var (c, hw, hh) = halls[i];
-            InRoom(c, () => Plate(c.x - hw - 1, c.y - hh, c.x + hw + 1, c.y - hh + 1.8f, water));
+            Plate(c.x - hw - 1, c.y - hh, c.x + hw + 1, c.y - hh + 1.8f, water);
         }
     }
 
     // the rock above gives way in a few places near the player
     public void Quake()
     {
-        InRoom(player.Mid, () =>                          // above is the player's up: away from the core on a planetoid
+        for (int k = 0; k < 3; k++)
         {
-            for (int k = 0; k < 3; k++)
-            {
-                int x = foC.x + Rand(-90, 90), ceil = Scan(x, foC.y, 1, 150);
-                if (ceil >= 0) { var c = Fc(x, ceil + 1); world.Carve(World.Center(c.x, c.y, 0), 1.1f, 3); }
-            }
-        });
+            int x = World.C(player.pos.x) + Rand(-90, 90), ceil = Scan(x, World.C(player.Mid.y), 1, 150);
+            if (ceil >= 0) world.Carve(Loc(World.Center(x, ceil + 1, 0)), 1.1f, 3);
+        }
         PlayAt(Sound.Boom, player.pos);
         Say("The rock shudders.", 2);
     }

@@ -58,7 +58,6 @@ public partial class Game : MonoBehaviour
         Sound.Init(); Icons.Prepare();
         for (int i = 0; i < voices.Length; i++) voices[i] = gameObject.AddComponent<AudioSource>();
         Rig.Solid = p => world != null && world.Solid(p);
-        Rig.Down = p => world == null ? Vector3.down : (Vector3)world.Down((Vector2)p / World.S);
         music = gameObject.AddComponent<AudioSource>(); music.loop = true; music.volume = .6f;
         jet = gameObject.AddComponent<AudioSource>(); jet.loop = true; jet.clip = Sound.Jet; jet.volume = 0;
         if (!quiet) jet.Play();
@@ -157,8 +156,9 @@ public partial class Game : MonoBehaviour
     void Tick(float dt)
     {
         runTime += dt;
-        foreach (var t in litTanks.ToArray()) { litTanks.Remove(t); Explode(t, 2.2f, 40, 2, .5f, null); }
-        foreach (var b in blasts.ToArray()) { blasts.Remove(b); Explode(b.at, b.radius, b.radius * 16, 1, .25f, null); }
+        Localize();
+        foreach (var t in litTanks.ToArray()) { litTanks.Remove(t); Explode(Loc(t), 2.2f, 40, 2, .5f, null); }
+        foreach (var b in blasts.ToArray()) { blasts.Remove(b); Explode(Loc(b.at), b.radius, b.radius * 16, 1, .25f, null); }
         simClock += dt;
         world.SetFocus(World.C(player.pos.x), World.C(player.pos.y), 450);       // the screen is about 190 cells from the player to its corner (World.Prune)
         for (int i = 0; simClock >= .033f && i < 2; i++) { world.Step(); simClock -= .033f; }
@@ -174,8 +174,23 @@ public partial class Game : MonoBehaviour
         UpdateEnemies(dt);
         UpdateShots(dt);
         UpdatePickups(dt);
+        if (!inDeck && world.wrap && depth < 3 && player.pos.y < GoalH * .75f) { Play(Sound.Portal); LoadDeck(); return; }      // across the goal line
         UpdateEffects(dt);
         PlaceCamera(dt);
+    }
+
+    // The world is a cylinder, and the player's x is never folded back: whatever lies more than half a lap from the player is moved to its
+    // other image, so every distance, shot and view is measured the short way round. Run once a frame, before anything reads positions.
+    float LapShift(float x) => Mathf.Round((player.pos.x - x) / (world.W * World.S)) * world.W * World.S;
+    Vector3 Loc(Vector3 p) { if (world.wrap) p.x += LapShift(p.x); return p; }
+    void Localize()
+    {
+        if (!world.wrap) return;
+        foreach (var e in enemies) e.pos.x += LapShift(e.pos.x);
+        foreach (var k in pickups) k.pos.x += LapShift(k.pos.x);
+        foreach (var s in shots) s.pos.x += LapShift(s.pos.x);
+        foreach (var p in popups) p.pos.x += LapShift(p.pos.x);
+        world.Localize(player.pos.x);
     }
 
     // pieces of terrain cut loose are drawn as the cells they cover and crush whatever they fall on
@@ -201,16 +216,12 @@ public partial class Game : MonoBehaviour
     // ---------- player ----------
     Vector3 Forward => player.right * facing;
     Vector3 Chest => player.pos + player.up * (player.rig.crouch > .5f ? .9f : 1.2f);
-    Vector3 UpAt(Vector3 p) => -(Vector3)world.Down((Vector2)p / World.S);
-    // a model stood upright on the planetoid: turned about the view axis so its up is the body's up
-    static Quaternion Upright(Vector3 up) => Quaternion.Euler(0, 0, Mathf.Atan2(-up.x, up.y) * Mathf.Rad2Deg);
     public Vector3 AimDir => ((Vector2)(aimAt - Chest)).sqrMagnitude > .01f ? (Vector3)((Vector2)(aimAt - Chest)).normalized : Forward;
 
     void UpdatePlayer(float dt)
     {
         var p = player;
         foreach (var e in p.emitters) e?.Tick(dt);
-        p.Orient(world);
         Environment(p, dt);
         if (state == State.Dead) return;
 
@@ -240,12 +251,12 @@ public partial class Game : MonoBehaviour
         bool landed = !p.onGround; float fell = -p.vel.y;
         p.Move(world, dt);
         if (landed && p.onGround && fell > 13) { world.Carve(p.pos - p.up * .2f, .45f, 1, 0, true); PlayAt(Sound.Hit, p.pos); }      // a hard landing cracks brittle ground
-        if (world.radial) Ceiling(p);
+        if (world.wrap) Ceiling(p);
         else p.pos = new Vector3(Mathf.Clamp(p.pos.x, .8f, world.W * World.S - .8f), Mathf.Min(p.pos.y, world.H * World.S), Plane);
         p.airTime = p.onGround ? 0 : p.airTime + dt;
         if (p.onGround) p.flight = Mathf.Min(p.flightMax, p.flight + Player.RechargeGround * dt);
         else if (!input.jump && p.airTime > Player.RechargeAirDelay) p.flight = Mathf.Min(p.flightMax, p.flight + Player.RechargeAir * dt);
-        if (!world.radial && p.pos.y < -5) Hurt(p, 9999, "lost to the void");
+        if (!world.wrap && p.pos.y < -5) Hurt(p, 9999, "lost to the void");
 
         // item switching
         int held_ = p.selected;
@@ -414,7 +425,7 @@ public partial class Game : MonoBehaviour
             if (a == player && player.perks.Contains("blastproof")) continue;
             Hurt(a, damage * f, "blown up");
         }
-        vfx.Play("explosion", p, UpAt(p), Color.white, radius / 2);
+        vfx.Play("explosion", p, Vector3.up, Color.white, radius / 2);
         PlayAt(Sound.Boom, p);
     }
 
@@ -449,7 +460,7 @@ public partial class Game : MonoBehaviour
     {
         p.life -= dt; p.age += dt;
         var s = p.shot;
-        p.vel -= UpAt(p.pos) * (s != null ? s.spell.gravity : 16) * dt;
+        p.vel -= Vector3.up * (s != null ? s.spell.gravity : 16) * dt;
         if (s != null && (s.fx & Fx.Homing) != 0)
         {
             Actor best = null; float bd = 100;
@@ -551,7 +562,7 @@ public partial class Game : MonoBehaviour
         foreach (int i in wired)
         {
             if (shown++ % 12 != 0) continue;
-            vfx.Play("shock", World.Center(i % world.W, i / world.W, 0), Vector3.up, Color.white);
+            vfx.Play("shock", Loc(World.Center(i % world.W, i / world.W, 0)), Vector3.up, Color.white);
         }
         Flash(p, new Color(.5f, .7f, 1f), 10);
     }
@@ -619,7 +630,6 @@ public partial class Game : MonoBehaviour
             if (e.dead) continue;
             float dist = (player.Mid - e.Mid).magnitude;
             if (dist > 26) continue;
-            e.Orient(world);
             var to = e.Local(player.Mid - e.Mid);              // the creature thinks in its own frame: x along the ground, y up
             Environment(e, dt);
             if (e.dead) continue;
@@ -682,11 +692,11 @@ public partial class Game : MonoBehaviour
             }
             e.blocked = false;
             e.Move(world, dt);
-            if (world.radial) Ceiling(e);
+            if (world.wrap) Ceiling(e);
             e.pos.z = Plane; e.vel.z = 0;
             e.model.transform.position = e.pos;
             var body = e.model.transform;
-            body.rotation = Quaternion.Slerp(body.rotation, Upright(e.up) * Quaternion.Euler(0, e.yaw, 0), 1 - Mathf.Exp(-10 * dt));
+            body.rotation = Quaternion.Slerp(body.rotation, Quaternion.Euler(0, e.yaw, 0), 1 - Mathf.Exp(-10 * dt));
             var gaze = e.Local(player.Mid - e.Mid);
             e.rig.grounded = t.flies || e.onGround;
             e.rig.aim = e.alert ? Mathf.Clamp(-Mathf.Atan2(gaze.y, new Vector2(gaze.x, gaze.z).magnitude) * Mathf.Rad2Deg, -55, 55) : 0;
@@ -702,45 +712,30 @@ public partial class Game : MonoBehaviour
     {
         float halfH = cam.orthographicSize, halfW = halfH * cam.aspect;
         var lean = Vector2.ClampMagnitude(aimAt - Chest, 8) * .18f;          // look a little toward the cursor
-        float x, y;
-        if (world.radial)
-        {
-            // the camera turns with the ground underfoot, so the core is always straight down on screen
-            var at = player.pos + player.up + (Vector3)lean; x = at.x; y = at.y;
-            camRoll = Mathf.LerpAngle(camRoll, Mathf.Atan2(-player.up.x, player.up.y) * Mathf.Rad2Deg, 1 - Mathf.Exp(-6 * dt));
-        }
-        else
-        {
-            float Inside(float v, float half, float size) => size > half * 2 ? Mathf.Clamp(v, half, size - half) : size / 2;
-            x = Inside(player.pos.x + lean.x, halfW, world.W * World.S);
-            y = Inside(player.pos.y + 1 + lean.y, halfH, world.H * World.S);
-            camRoll = 0;
-        }
+        float Inside(float v, float half, float size) => size > half * 2 ? Mathf.Clamp(v, half, size - half) : size / 2;
+        float x = world.wrap ? player.pos.x + lean.x : Inside(player.pos.x + lean.x, halfW, world.W * World.S);      // round the cylinder there is no edge to stop at
+        float y = Inside(player.pos.y + 1 + lean.y, halfH, world.H * World.S);
         float px = halfH * 2 / Screen.height;                                 // whole screen pixels, so cells don't crawl
-        cam.transform.SetPositionAndRotation(new Vector3(Mathf.Round(x / px) * px, Mathf.Round(y / px) * px, Plane - 20), Quaternion.Euler(0, 0, camRoll));
-        // what the turned view covers, on the world's axes (the terrain is drawn on the cell grid, never turned)
-        float cs = Mathf.Abs(Mathf.Cos(camRoll * Mathf.Deg2Rad)), sn = Mathf.Abs(Mathf.Sin(camRoll * Mathf.Deg2Rad));
-        float boxW = halfW * cs + halfH * sn, boxH = halfW * sn + halfH * cs;
+        cam.transform.SetPositionAndRotation(new Vector3(Mathf.Round(x / px) * px, Mathf.Round(y / px) * px, Plane - 20), Quaternion.identity);
 
         var aim = player.Local(aimAt - Chest);
         player.model.transform.position = player.pos;
         player.rig.aim = Mathf.Clamp(-Mathf.Atan2(aim.y, Mathf.Abs(aim.x)) * Mathf.Rad2Deg, -75, 75);
-        player.model.transform.rotation = Quaternion.Slerp(player.model.transform.rotation, Upright(player.up) * Quaternion.Euler(0, facing * 120, 0), 1 - Mathf.Exp(-14 * dt));
+        player.model.transform.rotation = Quaternion.Slerp(player.model.transform.rotation, Quaternion.Euler(0, facing * 120, 0), 1 - Mathf.Exp(-14 * dt));
 
-        frameLamps.Clear(); frameLamps.AddRange(lamps);
+        frameLamps.Clear();
+        foreach (var l in lamps) frameLamps.Add((world.wrap ? Near(new Vector2(x, y), l.at) : l.at, l.color, l.range));      // each lamp at its image nearest the view
         frameLamps.Add((player.Mid, new Color(.55f, .58f, .62f), 11));      // the suit light is the one thing you trust
         if (flashLeft > 0) frameLamps.Add((flash.at, flash.color * Mathf.Min(1.5f, flashLeft * 6), flash.range));
         feet.Clear(); feet.Add(new Vector4(player.pos.x, player.pos.y, .45f));
-        foreach (var e in enemies) if (Mathf.Abs(e.pos.x - x) < boxW + 1 && Mathf.Abs(e.pos.y - y) < boxH + 1) feet.Add(new Vector4(e.pos.x, e.pos.y, e.type.size));
-        world.Paint(cam.transform.position, boxW, boxH, style, frameLamps, feet, Time.time, Plane + 4);
+        foreach (var e in enemies) if (Mathf.Abs(e.pos.x - x) < halfW + 1 && Mathf.Abs(e.pos.y - y) < halfH + 1) feet.Add(new Vector4(e.pos.x, e.pos.y, e.type.size));
+        world.Paint(cam.transform.position, halfW, halfH, style, frameLamps, feet, Time.time, Plane + 4);
     }
-    float camRoll;
 
-    // the invisible ceiling a little above a planetoid's surface: the whole surface is open to walk, nothing leaves into space
+    // the invisible lid a little above the highest hill: the whole surface is open to walk, nothing leaves into space
     void Ceiling(Actor a)
     {
-        var off = (Vector2)a.pos - world.core * World.S; float far = off.magnitude, top = ceilingR * World.S;
-        if (far > top) { a.pos = (Vector3)(world.core * World.S + off / far * top); a.vel.y = Mathf.Min(a.vel.y, 0); }
+        if (a.pos.y > ceilingY) { a.pos.y = ceilingY; a.vel.y = Mathf.Min(a.vel.y, 0); }
         a.pos.z = Plane;
     }
 }
