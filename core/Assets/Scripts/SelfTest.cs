@@ -326,6 +326,12 @@ public class SelfTest : MonoBehaviour
         Run(200, crowd); var clock = System.Diagnostics.Stopwatch.StartNew(); Run(60, crowd); double each = clock.Elapsed.TotalMilliseconds / 60;
         Add("thirty crates fit in a frame", each < 12, each.ToString("0.0") + " ms a step, of 16.7");
 
+        // a heap on a plank afloat: the plank bobs under it for fifteen seconds, and none of it may go through
+        New(300, 200); Fill(g, Mat.Water, 1, 1, 298, 60); var float1 = bodies.Drop(new Vector2(150, 66), 72, 8); Run(120);
+        Fill(g, Mat.Sand, 140, 80, 160, 90); int heap = g.Count(Mat.Sand); Run(900);
+        int atop = 0; for (int y = Mathf.FloorToInt(Cy(float1)); y < 199; y++) for (int x = 1; x < 299; x++) if (g.Get(x, y) == Mat.Sand) atop++;
+        Add("sand on a floating plank stays on it", atop == heap && g.Count(Mat.Sand) == heap, atop + " of " + heap + " grains still on top after 15 s, sand " + g.Count(Mat.Sand) + "/" + heap);
+
         New(120, 80);
         var plank = bodies.Drop(new Vector2(60, 4), 60, 6); Run(60);
         bodies.Cut(new Vector2(Cx(plank), Cy(plank)), 5); Run(120);

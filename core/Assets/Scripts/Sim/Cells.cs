@@ -103,6 +103,7 @@ namespace Core
             var homeless = new List<(int x, int y)>();
             int low = int.MaxValue, high = int.MinValue;
             var gas = new List<(int x, int y)>();
+            foreach (var c in taken) if (KindAt(c.x, c.y) == Kind.Powder) PushOut(c.x, c.y, inside);
             foreach (var c in taken)
             {
                 low = Math.Min(low, c.y); high = Math.Max(high, c.y);
@@ -166,6 +167,24 @@ namespace Core
                 left.RemoveAt(0);
             }
             return next == homeless.Count;
+        }
+
+        // a grain is pushed out on the side where it was met, the nearest one, and never through to the other: a plank that rises
+        // under a heap lifts it. Where it comes out it changes places with the air or liquid beyond, past the grains in the way
+        void PushOut(int x, int y, Func<int, int, bool> inside)
+        {
+            int best = int.MaxValue, X = x, Y = y;
+            for (int k = 0; k < 4; k++)
+            {
+                int dx = k == 1 ? -1 : k == 2 ? 1 : 0, dy = k == 0 ? 1 : k == 3 ? -1 : 0, d = 1;
+                while (inside(x + dx * d, y + dy * d)) d++;
+                if (d >= best) continue;
+                int e = d;
+                while (KindAt(x + dx * e, y + dy * e) == Kind.Powder) e++;
+                if (KindAt(x + dx * e, y + dy * e) == Kind.Static) continue;
+                best = d; X = x + dx * e; Y = y + dy * e;
+            }
+            if (best < int.MaxValue) Carry(x, y, X, Y, 0, 0);
         }
 
         // the cell and what touches it must be looked at again next step
