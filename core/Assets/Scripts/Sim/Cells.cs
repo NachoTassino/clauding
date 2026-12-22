@@ -169,6 +169,31 @@ namespace Core
             return next == homeless.Count;
         }
 
+        // Liquid at both sides of something afloat, from column a to column b and down to row `low`, stands at one level: they are
+        // joined underneath. The grid has no pressure to do it, so here some goes over from the higher side to the lower
+        public void Balance(int a, int b, int low)
+        {
+            // past whatever other objects lie against it
+            while (Get(a, low) == Mat.Wood) a--;
+            while (Get(b, low) == Mat.Wood) b++;
+            // the way through: a row below that is all one liquid
+            int y = low - 1;
+            for (; y > low - 40; y--)
+            {
+                if (KindAt(a, y) != Kind.Liquid) continue;
+                int x = a; while (x <= b && Get(x, y) == Get(a, y)) x++;
+                if (x > b) break;
+            }
+            if (y <= low - 40) return;
+            var what = Get(a, y);
+            int Top(int x) { int v = y; while (KindAt(x, v) == Kind.Liquid) v++; return v; }
+            int left = Top(a), right = Top(b), gap = Math.Abs(left - right);
+            if (gap < 2) return;
+            int from = left > right ? a : b, to = left > right ? b : a, high = Math.Max(left, right) - 1, into = Math.Min(left, right);
+            while (Get(from, high) != what) high--;          // of the liquid that joins them: oil lying on top stays on its side
+            for (int n = Math.Min(4, gap / 2); n > 0 && high > y && Open(to, into); n--) Carry(from, high--, to, into++, 0, 0);
+        }
+
         // a grain is pushed out on the side where it was met, the nearest one, and never through to the other: a plank that rises
         // under a heap lifts it. Where it comes out it changes places with the air or liquid beyond, past the grains in the way
         void PushOut(int x, int y, Func<int, int, bool> inside)

@@ -332,6 +332,13 @@ public class SelfTest : MonoBehaviour
         int atop = 0; for (int y = Mathf.FloorToInt(Cy(float1)); y < 199; y++) for (int x = 1; x < 299; x++) if (g.Get(x, y) == Mat.Sand) atop++;
         Add("sand on a floating plank stays on it", atop == heap && g.Count(Mat.Sand) == heap, atop + " of " + heap + " grains still on top after 15 s, sand " + g.Count(Mat.Sand) + "/" + heap);
 
+        // five crates dropped one after another into a pool with little room between them
+        New(202, 200); Fill(g, Mat.Water, 1, 1, 200, 60); int pool = g.Count(Mat.Water);
+        foreach (var at in new[] { 20, 100, 60, 180, 140 }) { bodies.Drop(new Vector2(at, 130), 32, 32); Run(40); }
+        Run(900); float lowest = 999, highest = 0; var heights = ""; int still = 0;
+        foreach (var b in bodies.list) { lowest = Mathf.Min(lowest, Cy(b)); highest = Mathf.Max(highest, Cy(b)); heights += Cy(b).ToString("0.0") + " "; if (Speed(b) < .5f) still++; }
+        Add("crates side by side float level", highest - lowest < 4 && still == 5 && g.Count(Mat.Water) == pool, "after 15 s at heights " + heights + ", " + still + " of 5 still, water " + g.Count(Mat.Water) + "/" + pool);
+
         New(120, 80);
         var plank = bodies.Drop(new Vector2(60, 4), 60, 6); Run(60);
         bodies.Cut(new Vector2(Cx(plank), Cy(plank)), 5); Run(120);

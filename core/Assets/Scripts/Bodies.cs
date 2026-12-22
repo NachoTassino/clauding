@@ -241,6 +241,7 @@ public class Bodies
             sum += y; weights += weight; columns++;
         }
 
+        if (columns > 0) grid.Balance(x0 - 1, x1 + 1, y0);
         b.wet = 0;
         if (columns == 0) b.level = float.NaN;
         else
