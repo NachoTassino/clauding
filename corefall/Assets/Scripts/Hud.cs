@@ -324,7 +324,7 @@ public partial class Game
         Label(new Rect(p.x + 300, p.y - 56, 62, 56), "停止", kana, Ink);
         if (GUI.Button(new Rect(p.x + 40, p.y + 30, 300, 40), "CONTINUE", button)) state = State.Playing;
         if (GUI.Button(new Rect(p.x + 40, p.y + 80, 300, 40), "NEW RUN", button)) NewRun();
-        if (GUI.Button(new Rect(p.x + 40, p.y + 130, 300, 40), "QUIT", button)) Application.Quit();
+        if (Application.platform != RuntimePlatform.WebGLPlayer && GUI.Button(new Rect(p.x + 40, p.y + 130, 300, 40), "QUIT", button)) Application.Quit();
         Label(new Rect(p.x + 40, p.y + 196, 320, 100), "A D  move          W / SPACE  jump, jet\nS  crouch             mouse  aim and fire\nRMB  throw flask   F  kick\nE  use                 TAB  inventory", text, Bone);
     }
 

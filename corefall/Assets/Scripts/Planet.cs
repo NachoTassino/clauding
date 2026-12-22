@@ -72,7 +72,7 @@ public partial class Game
         bool icy = mapKind == MapKind.Asteroid || mapKind == MapKind.Comet;
         float N(float u, float v, float f) => PN(u, v, f, f, off, off * .7f);
         int rows = Mathf.Min(w.H, Cell(groundMax + 1));
-        System.Threading.Tasks.Parallel.For(0, rows, Y =>               // rows are independent: each writes only its own cells
+        EachRow(0, rows, Y =>                                             // rows are independent: each writes only its own cells
         {
             float y = Y * World.S;
             for (int X = 0; X < w.W; X++)
@@ -92,6 +92,16 @@ public partial class Game
         });
     }
 
+    // on all cores, except in the browser, which has only one thread and would never finish a parallel loop
+    static void EachRow(int from, int to, System.Action<int> row)
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        for (int y = from; y < to; y++) row(y);
+#else
+        System.Threading.Tasks.Parallel.For(from, to, row);
+#endif
+    }
+
     // ---------- hard rock ----------
     // Veins that lie along the strata (noise stretched along the ground, thicker deeper), coming and going in patches, and boulders.
     // They lie only deep (rules.hardReach: how far up from the goal line, as a share of the depth) and start above the goal strip.
@@ -100,7 +110,7 @@ public partial class Game
     {
         var w = world; float o = Rand(0, 1000), reach = depthM * rules.hardReach;
         int rows = Mathf.Min(w.H, Cell(reach + 1));
-        System.Threading.Tasks.Parallel.For(Cell(GoalH + 1), rows, Y =>
+        EachRow(Cell(GoalH + 1), rows, Y =>
         {
             float y = Y * World.S;
             for (int X = 0; X < w.W; X++)

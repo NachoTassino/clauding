@@ -95,7 +95,9 @@ public static class Sound
     public static void Init()
     {
         if (Zap) return;
-        for (int k = 0; k < 4; k++) Render(k);
+#if !UNITY_WEBGL || UNITY_EDITOR
+        for (int k = 0; k < 4; k++) Render(k);                 // all four songs ahead, off the main thread
+#endif
         // weapons
         { var f = new Filter(); var g = new Filter(); Zap = Make("zap", .28f, .4f, t => Fm(Sweep(t, 700, 110, .06f), 1.41f, 2.5f * Env(t, .001f, .07f)) * Env(t, .002f, .07f) * .7f + Sine(Sweep(t, 160, 48, .04f)) * Env(t, .002f, .09f) * .8f + f.High(Noise(), 4000) * Env(t, .001f, .008f) * .5f + g.Band(Noise(), 2400 * Mathf.Exp(-t * 9) + 400, 6) * Env(t, .004f, .08f) * .35f, .35f, .9f); }
         { var f = new Filter(); Rail = Make("rail", .8f, .52f, t => Drive(Sine(Sweep(t, 900, 34, .05f)) * Env(t, .001f, .28f), 2.5f) + (Sine(t * 1187) + Sine(t * 1733) * .7f + Sine(t * 2957) * .4f) * Env(t, .001f, .12f) * .14f + f.High(Noise(), 2500) * Env(t, .001f, .035f) * .8f, .6f, 1.9f); }
@@ -166,7 +168,11 @@ public static class Sound
     const int MusicRate = 22050;
     static readonly AudioClip[] songs = new AudioClip[4];
     static readonly Task<float[]>[] renders = new Task<float[]>[4];
+#if UNITY_WEBGL && !UNITY_EDITOR
+    static Task<float[]> Render(int depth) => renders[depth] ?? (renders[depth] = Task.FromResult(Compose(depth)));    // no threads in the browser: composed when first needed
+#else
     static Task<float[]> Render(int depth) => renders[depth] ?? (renders[depth] = Task.Run(() => Compose(depth)));
+#endif
     public static bool MusicReady(int depth) => Render(depth % 4).IsCompleted;
 
     // A minute of dark ambient, stereo, looping: a drone, slow uneasy chords, wind, far glints of melody, and lower down a slow pulse.

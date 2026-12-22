@@ -9,3 +9,5 @@ ref/
 shots/
 *.csproj
 *.sln*
+Build-web/
+Data/

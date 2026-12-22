@@ -61,4 +61,6 @@ Editor: `Assets/Editor/CraftBuild.cs` (`CraftBuild.Build`, makes `Assets/Scenes/
 "C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath C:\claudio-corefall\corefall -executeMethod CraftBuild.Build -logFile Logs\build.log
 Build\Game.exe --self-test Logs\selftest.json
 ```
+
+For itch.io: `-buildTarget WebGL -executeMethod CraftBuild.BuildWeb` writes `Build-web/` (no threads, no Burst there: guard any new `Task`/`Parallel` use with `UNITY_WEBGL`); zip its contents with `index.html` at the root. Zips go to `Release/` (ignored by git).
 Every step in the JSON should say `passed: true`. `CraftBuild.Build` rewrites `Assets/Scenes/Main.unity`; `git checkout` it if that is the only scene change. Commit before and after changes.

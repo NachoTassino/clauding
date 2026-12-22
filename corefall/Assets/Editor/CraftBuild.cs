@@ -5,7 +5,21 @@ using UnityEngine;
 
 public static class CraftBuild
 {
-    public static void Build()
+    public static void Build() { Setup(); Player("Build/Game.exe", BuildTarget.StandaloneWindows64); }
+
+    // the browser version (itch.io): a folder with index.html. One thread and no Burst there, so it runs slower than the download
+    public static void BuildWeb()
+    {
+        Setup();
+        PlayerSettings.defaultWebScreenWidth = 1280;
+        PlayerSettings.defaultWebScreenHeight = 720;
+        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+        PlayerSettings.WebGL.decompressionFallback = true;      // works whatever headers the host sends
+        PlayerSettings.WebGL.maximumMemorySize = 4032;          // the world alone takes about half a gigabyte
+        Player("Build-web", BuildTarget.WebGL);
+    }
+
+    static void Setup()
     {
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         new GameObject("Game").AddComponent<Game>();
@@ -29,7 +43,11 @@ public static class CraftBuild
         if (input != null) { input.intValue = 0; settings.ApplyModifiedPropertiesWithoutUndo(); }
         AssetDatabase.SaveAssets();
 
-        var report = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, "Build/Game.exe", BuildTarget.StandaloneWindows64, BuildOptions.None);
+    }
+
+    static void Player(string path, BuildTarget target)
+    {
+        var report = BuildPipeline.BuildPlayer(EditorBuildSettings.scenes, path, target, BuildOptions.None);
         if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 }

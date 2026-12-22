@@ -40,7 +40,11 @@ public partial class Game : MonoBehaviour
     void Start()
     {
         Application.runInBackground = true;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        Application.targetFrameRate = -1;                      // the browser paces the frames
+#else
         Application.targetFrameRate = 60;
+#endif
         QualitySettings.vSyncCount = 0;
         LoadFonts();
         cam = new GameObject("Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
