@@ -198,12 +198,16 @@ namespace Core
                 }
             }
             // always onto the lowest, so that narrow gaps fill evenly
+            // (row by row: what is left over after one goes to the row above it)
             int next = 0;
-            for (; next < homeless.Count && open.Count > 0; next++)
+            var levels = new List<int>[H + 1];
+            void Free(int X, int Y) => (levels[Y] ??= new List<int>()).Add(X);
+            int row0 = H;
+            foreach (var (X, Y) in open) { Free(X, Y); row0 = Math.Min(row0, Y); }
+            for (int v = row0, k = 0; next < homeless.Count && v < H; )
             {
-                int best = 0;
-                for (int i = 1; i < open.Count; i++) if (open[i].y < open[best].y) best = i;
-                var (u, v) = open[best];
+                if (levels[v] == null || k == levels[v].Count) { v++; k = 0; continue; }
+                int u = levels[v][k++];
                 var from = homeless[next];
                 float sideways = 0, up = 0;
                 if (hit > Splashing && KindAt(from.x, from.y) == Kind.Liquid && Chance() < .7f)
@@ -213,15 +217,12 @@ namespace Core
                     sideways = (u < middle ? -1 : 1) * hit * .2f * Chance() * thick;
                 }
                 Carry(from.x, from.y, u, v, sideways, up);
-                left.Remove((u, v));
-                if (Get(u, v + 1) == Mat.Air && !inside(u, v + 1)) open[best] = (u, v + 1); else open.RemoveAt(best);
+                if (Get(u, v + 1) == Mat.Air && !inside(u, v + 1)) Free(u, v + 1);
+                next++;
             }
             // nowhere open: into whatever cells were just left
-            for (; next < homeless.Count && left.Count > 0; next++)
-            {
-                Carry(homeless[next].x, homeless[next].y, left[0].x, left[0].y, 0, 0);
-                left.RemoveAt(0);
-            }
+            for (int i = 0; next < homeless.Count && i < left.Count; i++)
+                if (Get(left[i].x, left[i].y) == Mat.Air) { Carry(homeless[next].x, homeless[next].y, left[i].x, left[i].y, 0, 0); next++; }
             return next == homeless.Count;
         }
 

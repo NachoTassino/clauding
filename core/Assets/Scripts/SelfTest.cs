@@ -619,7 +619,7 @@ public class SelfTest : MonoBehaviour
         New(App.W, App.H); drawing.Clear(); for (int x = 300; x < 560; x++) for (int y = 200; y < 400; y++) if ((x - 430) * (x - 430) / 169f + (y - 300) * (y - 300) / 100f < 100) drawing[(x, y)] = 9;
         Fill(g, Mat.Water, 1, 1, App.W - 2, 80); var clock = System.Diagnostics.Stopwatch.StartNew(); bodies.Adopt(drawing, Mat.Rock); double born = clock.Elapsed.TotalMilliseconds;
         double worst = 0; for (int i = 0; i < 200; i++) { clock.Restart(); Run(1); worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds); }
-        Add("a huge object can be drawn", bodies.list.Count == 1 && born < 300, drawing.Count + " cells: " + born.ToString("0") + " ms to make, " + worst.ToString("0") + " ms its slowest step");
+        Add("a huge object can be drawn", bodies.list.Count == 1 && born < 60 && worst < 22, drawing.Count + " cells: " + born.ToString("0") + " ms to make, " + worst.ToString("0") + " ms its slowest step");
         bodies.Clear();
     }
 

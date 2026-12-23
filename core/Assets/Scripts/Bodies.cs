@@ -218,7 +218,7 @@ public class Bodies
             if (!beyond.TryGetValue(root, out var sum)) sum.top = float.MaxValue;
             beyond[root] = (sum.more + b.beyond, sum.wide + x1 - x0 + 1, Mathf.Min(sum.top, top), Mathf.Max(sum.bottom, bottom));
         }
-        foreach (var b in list) Float(b); 
+        foreach (var b in list) Float(b);
         var bears = new (float net, float turn, float load)[list.Count]; var middles = new float[list.Count];
         for (int i = 0; i < bears.Length; i++) middles[i] = Pose(list[i]).p.x;
         Parallel.For(0, bears.Length, i => bears[i] = Bears(list[i], middles[i]));
@@ -265,7 +265,6 @@ public class Bodies
             if (kind == Kind.Powder && solid[i]) continue;        // the bedded sand it rests on stays
             taken.Add((x, y)); pixels.Add(pixel);
         }
-       
         if (taken.Count == b.cells.Count)
         {
             bool same = true;
