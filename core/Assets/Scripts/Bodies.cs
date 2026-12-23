@@ -63,7 +63,7 @@ public partial class Bodies
     public Body Drop(Vector2 centre, int w, int h, Mat mat = Mat.Wood)
     {
         var shape = new Shape(w, h);
-        int skinX = Random.Range(0, Skin.W), skinY = Random.Range(0, Skin.H);          // each its own piece of the texture
+        int skinX = Random.Range(0, Skin.W), skinY = Random.Range(0, Mathf.Max(1, Skin.H - h));          // each its own piece of the texture
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++) shape.Add(x, y, Skin.Has((int)mat) ? Skin.At((int)mat, skinX + x, skinY + y) : (byte)Random.Range(0, 256));
         shape.Weigh();

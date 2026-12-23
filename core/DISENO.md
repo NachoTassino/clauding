@@ -211,7 +211,9 @@ Color medido en una captura del usuario de Noita: verde azulado muy apagado (49,
 
 ## Texturas de los sólidos
 
-Todos los sólidos tienen la suya: piedra, madera, metal, hielo (caras grandes con grietas claras y burbujas), vidrio (casi liso, con reflejos en diagonal), carbón (trozos con filos que brillan) y cristal (puntas altas e inclinadas). Una por material, de 1024 × 512 celdas (más grande que la sala, así que en pantalla no se repite), hecha por código al arrancar. El terreno la lee según dónde está la celda; un objeto se lleva su pedazo. Los bordes se aclaran arriba y se oscurecen abajo.
+Detalles **chicos**, de unas 4 a 12 celdas, para que hasta la forma más pequeña muestre varios enteros: el material tiene que parecer de eso, no recortado de una pintura grande. Elegidas por el usuario en una lámina de tres tamaños: piedra (piedritas), carbón, hielo y cristal en el más chico; madera (tablas de 12 a 35 × 4 a 6), metal (liso y gastado, sin placas) y vidrio en el intermedio. No llevan nada grande, salvo un cambio de luz casi invisible.
+
+Una por material, de 1024 × 512 celdas (más grande que la sala, así que no se repite), hecha por código al arrancar. El terreno la lee según dónde está la celda; un objeto se lleva su pedazo. Los bordes se aclaran arriba y se oscurecen abajo.
 
 ## Luz
 

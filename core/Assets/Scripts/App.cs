@@ -289,7 +289,7 @@ public class App : MonoBehaviour
         if (with == Tool.Place) { if (last == null && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) bodies.Drop(cell, placing); last = cell; return; }      // one for each click, in the room
         if (straight) cell = Straight(cell); else (anchor, along) = (null, Vector2.zero);
         var from = last ?? cell;
-        int hops = Mathf.Max(1, Mathf.CeilToInt((cell - from).magnitude / Mathf.Max(1, radius * .5f)));
+        int hops = Mathf.Max(1, Mathf.CeilToInt((cell - from).magnitude / Mathf.Max(1, Mathf.Min(radius * .5f, 2 * Mathf.Sqrt(radius)))));
         for (int i = 1; i <= hops; i++)
         {
             var at = Vector2.Lerp(from, cell, (float)i / hops);
@@ -325,7 +325,7 @@ public class App : MonoBehaviour
             for (int x = -radius; x <= radius; x++)
             {
                 var c = (cx + x, cy + y);
-                if (x * x + y * y > radius * radius || !grid.In(cx + x, cy + y) || sketch.ContainsKey(c) || grid.KindAt(cx + x, cy + y) == Kind.Static) continue;
+                if (x * x + y * y > radius * (radius + 1) || !grid.In(cx + x, cy + y) || sketch.ContainsKey(c) || grid.KindAt(cx + x, cy + y) == Kind.Static) continue;
                 sketch[c] = Skin.Has((int)brush) ? Skin.At((int)brush, cx + x, cy + y) : (byte)Random.Range(0, 256);
             }
     }
@@ -353,7 +353,7 @@ public class App : MonoBehaviour
         for (int y = -radius; y <= radius; y++)
             for (int x = -radius; x <= radius; x++)
             {
-                if (x * x + y * y > radius * radius || Random.value > density) continue;
+                if (x * x + y * y > radius * (radius + 1) || Random.value > density) continue;
                 var there = grid.Get(cx + x, cy + y);
                 if (m == Mat.Air ? there != Mat.Air && there != Mat.Actor : there == Mat.Air) grid.Set(cx + x, cy + y, m);
                 else if (m == Mat.Fire) grid.Ignite(cx + x, cy + y);          // the torch lights what it touches

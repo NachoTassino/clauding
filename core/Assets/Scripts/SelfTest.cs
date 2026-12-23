@@ -854,6 +854,17 @@ public partial class SelfTest : MonoBehaviour
         }
         app.straight = false; app.Use(new Vector2(500, 300), app.tool); app.straight = true; app.Use(new Vector2(530, 302), app.tool); app.Use(new Vector2(560, 320), app.tool); app.straight = false; app.Use(new Vector2(560, 340), app.tool); app.Finish();
         bool freed = app.grid.Get(560, 340) == Mat.Rock && app.grid.Get(560, 300) == Mat.Rock && app.grid.Get(545, 311) != Mat.Rock;
+        // and its sides are even: no teeth, with a brush of any size
+        int teeth = 0;
+        foreach (int size in new[] { 1, 4, 11, 24, 61 })
+        {
+            app.Wipe(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; app.radius = size; app.brush = Mat.Rock; app.straight = true;
+            for (int i = 0; i <= 10; i++) app.Use(new Vector2(200.5f + i * 40, 250.5f), app.tool);
+            app.Finish();
+            int row = 0; for (int y = 250; y < 330; y++) if (app.grid.Get(300, y) == Mat.Rock) row = y;
+            for (int x = 200; x < 600; x++) if (app.grid.Get(x, row) != Mat.Rock || app.grid.Get(x, row + 1) == Mat.Rock) teeth++;
+        }
+        app.straight = false; trued &= teeth == 0; lines.Add(teeth + " teeth along its sides");
         Add("with Shift a stroke is straight", trued && freed, string.Join("; ", lines) + (freed ? "; free again when let go" : "; NOT FREE AGAIN"));
         app.radius = 12;
     }
