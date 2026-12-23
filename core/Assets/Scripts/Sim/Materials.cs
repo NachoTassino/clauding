@@ -30,6 +30,7 @@ namespace Core
         public readonly float eaten;        // how readily acid bites it
         public readonly float stands;       // the share of an explosion's radius up to which the largest breaks it, if it is solid
         public readonly Mat loosens;        // what it comes apart into, when it set by itself and nothing holds it, or in an explosion; Air: it does not
+        public readonly float snaps;        // the blow that breaks it, in m/s for something of middling weight; 0: no blow does
         public readonly int resists;        // what a charge loses in each cell of it; 0 when it does not conduct
         public readonly byte lasts;         // steps it stays electrified
         public readonly byte life, spread;  // what it begins with, for what fades or sets by itself: so much, and up to so much more
@@ -37,12 +38,12 @@ namespace Core
         public readonly uint shines;        // the light it gives, 0xRRGGBB
 
         Material(string name, Kind kind, float density, int flow, float viscosity, float cohesion, uint color, int grain, int burns = 0, float catching = 0,
-            float harm = 0, float alight = 25, float eaten = 0, float stands = 1, Mat loosens = Mat.Air, int resists = 0, byte lasts = 10, byte life = 0, byte spread = 0, float hides = -1, uint shines = 0)
+            float harm = 0, float alight = 25, float eaten = 0, float stands = 1, Mat loosens = Mat.Air, float snaps = 0, int resists = 0, byte lasts = 10, byte life = 0, byte spread = 0, float hides = -1, uint shines = 0)
         {
             this.burns = burns; this.catching = catching;
             this.name = name; this.kind = kind; this.density = density; this.flow = flow;
             this.viscosity = viscosity; this.cohesion = cohesion; this.color = color; this.grain = grain;
-            this.harm = harm; this.alight = alight; this.eaten = eaten; this.stands = stands; this.loosens = loosens; this.resists = resists; this.lasts = lasts;
+            this.harm = harm; this.alight = alight; this.eaten = eaten; this.stands = stands; this.loosens = loosens; this.snaps = snaps; this.resists = resists; this.lasts = lasts;
             this.life = life; this.spread = spread; this.shines = shines;
             this.hides = hides >= 0 ? hides : kind == Kind.Liquid ? .58f : kind == Kind.Powder ? 1 : 0;
         }
@@ -64,11 +65,11 @@ namespace Core
             new Material("ácido",  Kind.Liquid,  2.9f,  6,    .1f,  .1f,      0x86e02e, 36, harm: 35, resists: 3, lasts: 18, hides: .66f),
             new Material("gas inflamable",   Kind.Gas,     0,     0,    0,    0,        0x93a84a, 30,  0,   1, life: 200, spread: 56),      // flammable
             new Material("pólvora", Kind.Powder, 7,  0,    0,    0,        0x77716a, 70,  0,   1, eaten: .02f),
-            new Material("hielo",   Kind.Static,  3.6f,     0,    0,    0,        0xaadcf2, 18, eaten: .006f, loosens: Mat.Water),
+            new Material("hielo",   Kind.Static,  3.6f,     0,    0,    0,        0xaadcf2, 18, eaten: .006f, loosens: Mat.Water, snaps: 17),
             new Material("metal", Kind.Static,  8,     0,    0,    0,        0x93a3b5, 10, eaten: .03f, stands: .25f, loosens: Mat.Filings, resists: 1, lasts: 138),
             new Material("metal derretido", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 56, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xff9e47),
             new Material("arena de metal", Kind.Powder, 8, 0,    0,    0,        0x7d8b9a, 48, eaten: .03f, resists: 1, lasts: 138),
-            new Material("vidrio", Kind.Static,  6,     0,    0,    0,        0x86b8b0, 14, loosens: Mat.Sand),      // no acid touches it, and it does not conduct
+            new Material("vidrio", Kind.Static,  6,     0,    0,    0,        0x86b8b0, 14, loosens: Mat.Sand, snaps: 7),      // no acid touches it, and it does not conduct
             new Material("cristal de energía", Kind.Static, 5, 0, 0, 0,       0x5b4a9c, 34),      // fills with electricity, then lets it all go
             new Material("vidrio derretido", Kind.Liquid, 5, 3, .7f, .2f,     0xf59a5a, 40, harm: 100, life: 150, spread: 100, hides: .88f, shines: 0xcc6629),
             new Material("mercurio", Kind.Liquid, 13,   8,    .03f, .3f,      0xc3c8d2, 44, resists: 1, lasts: 138, hides: .88f),      // the heaviest there is: metal and rock float on it

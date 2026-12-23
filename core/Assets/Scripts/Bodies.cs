@@ -22,6 +22,8 @@ public partial class Bodies
         internal (Vector2 p, float cos, float sin) placed; internal bool whole;      // where it was last written, and whether every pixel found its cell
         public float wet;                                                   // the share of it under liquid
         internal int joined;                                                // what it is joined to, in the last survey of the grid
+        internal int age;                                                   // steps since it was made
+        internal Vector2 before;                                            // its speed before the last step of Box2D
         internal float load;                                                // what lay on it in the last step
         internal float beyond;                                              // how much more it is under than the cells it holds say
         internal readonly Dictionary<Mat, float> levels = new Dictionary<Mat, float>();     // where each liquid around it stands
@@ -48,7 +50,7 @@ public partial class Bodies
     readonly bool[] solid;                     // the terrain: what stands still
     static readonly Kind[] Kinds = System.Array.ConvertAll(Core.Material.All, m => m.kind);
 
-    public Bodies(Cells grid) { this.grid = grid; solid = new bool[grid.W * grid.H]; mark = new int[grid.W * grid.H]; }
+    public Bodies(Cells grid) { this.grid = grid; var world = App.Physics; world.contactHitEventThreshold = Least; solid = new bool[grid.W * grid.H]; mark = new int[grid.W * grid.H]; }
 
     public void Clear()
     {
@@ -175,6 +177,7 @@ public partial class Bodies
         var body = new Body { physics = App.Physics.CreateBody(def), shape = shape, mat = mat, prop = prop };
         var of = PhysicsShapeDefinition.defaultDefinition;
         of.density = Core.Material.All[(int)mat].density;
+        of.hitEvents = true;
         foreach (var r in Shape.Cover(shape.Has, 0, 0, shape.W - 1, shape.H - 1))
         {
             var offset = new Vector2(r.x + r.w * .5f - shape.Mx, r.y + r.h * .5f - shape.My) / Unit;
@@ -246,7 +249,9 @@ public partial class Bodies
         Barrels();
         Attracted();
         if (player != null) Meet(player);
+        foreach (var b in list) { b.age++; b.before = b.physics.linearVelocity; }
         App.Physics.Simulate(1f / 60);
+        Struck();
         // where each now lies is worked out for all at once; writing them, one after another
         var poses = new (Vector2 p, float cos, float sin)[list.Count]; var covers = new List<(int x, int y, int pixel)>[list.Count];
         for (int i = 0; i < poses.Length; i++) poses[i] = Pose(list[i]);

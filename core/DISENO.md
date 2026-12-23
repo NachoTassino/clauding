@@ -100,6 +100,14 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 - **La madera del terreno no cae**, igual que la roca (tecla 5 para dibujarla). Una caja o una tabla es un objeto aparte, hecho del mismo material.
 - El jugador empuja una caja chica y no una grande, y se para encima. Pesa sobre lo que pisa (1200) y no lo arrastra.
 
+## Lo que se rompe con un golpe
+
+Vidrio y hielo (`Breaking.cs`; cuánto aguanta cada uno es `snaps` en la ficha: 7 y 17 m/s para algo de peso medio). Cuenta la velocidad del choque y el peso de lo que golpea. Las grietas salen del punto del golpe y llegan más lejos cuanto más fuerte: uno justo saca una esquina, uno fuerte lo destroza. Pedazos chicos cerca y grandes lejos, siempre con bordes quebrados. Un bloque de vidrio se rompe al caer de unas 10 celdas; uno de hielo, de unas 25 o más.
+
+- Los pedazos son objetos y se vuelven a romper mientras tengan 90 celdas o más. Los de menos de 24, y el ancho de las grietas, se hacen polvo: un tercio queda como arena o agua, el resto se pierde.
+- También se rompe lo fijo (ventanas, paredes de hielo) cuando lo golpea un objeto. Lo que golpea sigue con buena parte de su velocidad, y lo que queda sin apoyo se cae.
+- No los rompe el jugador al caer o chocar. El tanque de ácido tampoco se rompe a golpes: tiene su vida.
+
 ## Jugador
 
 Control propio, **no** un cuerpo rígido (así es en Noita). Misma gravedad que todo, con su propio peso por celda (3).

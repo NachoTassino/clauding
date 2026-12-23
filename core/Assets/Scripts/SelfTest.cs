@@ -1027,7 +1027,7 @@ public partial class SelfTest : MonoBehaviour
         {
             // all of them, or those named after --sections, so that several copies share them out
             var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Speed", Speed),
-                ("Wood", Wood), ("Objects", Objects), ("Meeting", Meeting), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", Tools), ("Barrels", Barrels), ("Chaos", Chaos) };
+                ("Wood", Wood), ("Objects", Objects), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", Tools), ("Barrels", Barrels), ("Chaos", Chaos) };
             var took = new List<string>(); var watch = new System.Diagnostics.Stopwatch();
             foreach (var part in parts)
             {
