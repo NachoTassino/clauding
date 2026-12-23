@@ -33,6 +33,28 @@ Agregados el 2026-12-22, con sus reacciones (las de Noita salvo donde se dice):
 | Hielo | sólido fijo | fuego lo derrite en agua, lava lo evapora; congela la superficie del agua que toca |
 | Metal | sólido fijo | la lava lo derrite (en Noita pide un fuego más fuerte); el metal derretido fragua solo en el aire y en agua se vuelve arena de metal y vapor |
 
+Agregados después, en tres tandas de cinco (más dos que salen de las reacciones: vidrio derretido y salmuera):
+
+| Material | Clase | Reacciones |
+|---|---|---|
+| Vidrio | sólido, 6 | el ácido no lo toca y no conduce; la lava y la termita lo derriten; una explosión lo vuelve arena |
+| Vidrio derretido | líquido, 5 | fragua como vidrio; en agua se quiebra en arena |
+| Cristal de energía | sólido, 5 | guarda la electricidad que recibe (brilla según cuánto tiene) y al llenarse la suelta toda de golpe |
+| Mercurio | líquido, 13 | lo más pesado: flotan hasta piedra y metal; conduce como el metal |
+| Líquido congelante | líquido, 3 | congela agua, fragua lava y metal, apaga fuego; se evapora solo, como frío |
+| Cemento | líquido, 6 | corre espeso y a los 8 segundos es piedra, también bajo el agua; pega lo que tenga adentro |
+| Sal | polvo, 5 | se disuelve en el agua que toca (un grano y una de agua dan dos de salmuera) y derrite hielo |
+| Salmuera | líquido, 4,2 | va debajo del agua, no se congela, conduce mejor; al hervir deja sal |
+| Sodio | polvo, 3,8 | quieto en seco, junto al fuego y en aceite; en agua, salmuera o ácido explota |
+| Carbón | sólido, 6 | le cuesta prender y arde unas cuatro veces lo que la madera |
+| Termita | polvo, 7 | derrite metal y vidrio, arde sin aire y bajo el agua; deja metal derretido |
+| Oxígeno | gas | se reparte; no arde solo, pero lo que arde a su lado va varias veces más rápido |
+| Gas pesado | gas | baja y llena los pozos; apaga lo que arde (la termita no); dura más de un minuto |
+| Vapor ácido | gas | sale del ácido caliente; come techos (vidrio no) y vuelve a caer como ácido |
+| Electricidad | energía | suelta: chispas que saltan a lo que conduce. Adentro (`charge`): corre por metal, arena de metal y mercurio, menos por salmuera y ácido, poco por agua; enciende lo que arde |
+| Frío | energía | cae como nieve: congela agua, fragua lo derretido, apaga fuego, condensa vapor; se gasta |
+| Magnetismo | energía | atrae arena de metal y objetos de metal mientras dura; el terreno de metal no se mueve |
+
 **La gravedad es la misma para todo** (350 celdas/s²). El peso decide qué se hunde en qué, cuánto salpica al caer y con qué velocidad se hunde en un líquido.
 
 Agregar un material es agregar una fila.
@@ -59,7 +81,7 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 ## Vocabulario (acordado con el usuario)
 
 - **Terreno:** sólidos fijos. **Materia suelta:** líquidos, polvos y gases. **Objetos** (cuerpos rígidos): dibujos de un sólido que se mueven. El jugador va aparte.
-- Categorías: sólidos, líquidos, polvos, gases y **energías** (fuego; más adelante electricidad): no pesan, duran poco y cambian la materia que tocan. Pueden ir sueltas (una llama) o dentro de un material (madera encendida).
+- Categorías: sólidos, líquidos, polvos, gases y **energías** (fuego, electricidad, frío y magnetismo): no pesan, duran poco y cambian la materia que tocan. Pueden ir sueltas (una llama) o dentro de un material (madera encendida).
 
 ## Cuerpos rígidos
 

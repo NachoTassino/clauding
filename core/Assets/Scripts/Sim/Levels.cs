@@ -59,8 +59,8 @@ namespace Core
                     // (the player does not stop it: he is not as deep as the world)
                     bool he = m == (byte)Mat.Actor;
                     if (!he && (KindOf(m) != Kind.Liquid || Math.Abs(vy[i]) > 1)) { node[i] = 0; continue; }
-                    int under = y > 0 && (he || mat[i - W] == m || mat[i - W] == (byte)Mat.Actor) ? node[i - W] : 0;
-                    int beside = x > 0 && (he || mat[i - 1] == m || mat[i - 1] == (byte)Mat.Actor) ? node[i - 1] : 0;
+                    int under = y > 0 && (he || Alike(mat[i - W], m) || mat[i - W] == (byte)Mat.Actor) ? node[i - W] : 0;
+                    int beside = x > 0 && (he || Alike(mat[i - 1], m) || mat[i - 1] == (byte)Mat.Actor) ? node[i - 1] : 0;
                     if (under == 0 && beside == 0) { under = parent.Count; parent.Add(under); since.Add(0); size.Add(1); }
                     else if (under == 0) under = beside;
                     else if (beside != 0 && beside != under) Join(under, beside, y);

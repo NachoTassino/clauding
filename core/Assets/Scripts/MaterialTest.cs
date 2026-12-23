@@ -27,7 +27,23 @@ namespace Core
             Electric();
             Cold();
             Hot();
+            Poured();
             Pairs();
+        }
+
+        // every liquid dumped on every other lies level a while later, and still. (Acid eats, and the ones that set are not here)
+        static void Poured()
+        {
+            var liquids = new[] { Mat.Water, Mat.Oil, Mat.Mercury, Mat.Brine }; var bad = new List<string>();
+            foreach (var a in liquids)
+                foreach (var b in liquids)
+                {
+                    var g = Box(163, 120); Fill(g, a, 1, 1, 161, 26); Run(g, 60); Fill(g, b, 56, 50, 106, 75); int was = g.Count(a) + (a == b ? 0 : g.Count(b)); Run(g, 600);
+                    int low = 999, high = 0;
+                    for (int x = 1; x < 162; x++) { int top = 100; while (top > 0 && g.KindAt(x, top) != Kind.Liquid) top--; low = Math.Min(low, top); high = Math.Max(high, top); }
+                    if (high - low > 1 || g.Awake > 0 || g.Count(a) + (a == b ? 0 : g.Count(b)) != was) bad.Add(b + " on " + a + " " + (high - low));
+                }
+            add("every liquid poured on every other lies level and still", bad.Count == 0, "16 cases, 10 s; " + string.Join(", ", bad));
         }
 
         // every two materials side by side, and one poured on the other: none makes matter out of nothing, and none keeps at it for ever
@@ -107,8 +123,11 @@ namespace Core
             for (int k = 0; k < 5; k++) { for (int y = 11; y < 22; y++) for (int x = 55; x <= 145; x++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, Mat.Frost); else g.Chill(x, y); Run(g, 20); }
             Run(g, 200); add("cold puts fire out", burning > 60 && g.Burning == 0 && g.Count(Mat.Fire) == 0, burning + " cells burning, then " + g.Burning);
 
+            g = Box(200, 200); Fill(g, Mat.Water, 1, 1, 198, 20); Fill(g, Mat.Frost, 80, 90, 120, 100); Run(g, 400); int fallen = g.Count(Mat.Ice);
+            add("cold let go high up reaches the ground", fallen > 60 && g.Count(Mat.Frost) == 0, fallen + " ice from 70 cells above");
+
             // the liquid does the same by contact, and evaporates to the last cell
-            g = Box(200, 100); Fill(g, Mat.Water, 1, 1, 198, 15); Run(g, 60); Fill(g, Mat.Freezing, 80, 30, 120, 40); int cold = g.Count(Mat.Freezing); Run(g, 300); ice = g.Count(Mat.Ice); Run(g, 5000);
+            g = Box(200, 100); Fill(g, Mat.Water, 1, 1, 198, 15); Run(g, 60); Fill(g, Mat.Freezing, 80, 30, 120, 40); int cold = g.Count(Mat.Freezing); Run(g, 300); ice = g.Count(Mat.Ice); Run(g, 12000);
             h = Box(200, 100); Fill(h, Mat.Lava, 1, 1, 198, 8); Run(h, 60); lava = h.Count(Mat.Lava); Fill(h, Mat.Freezing, 80, 30, 120, 40); Run(h, 600); rock = lava - h.Count(Mat.Lava);
             add("freezing liquid freezes water and lava and evaporates", ice > 100 && g.Count(Mat.Freezing) == 0 && g.Count(Mat.Frost) == 0 && g.Awake == 0 && rock > 60, "of " + cold + ": " + ice + " ice in 5 s, " + g.Count(Mat.Freezing) + " left, awake " + g.Awake + "; " + rock + " lava set");
 
@@ -116,6 +135,9 @@ namespace Core
             g = Box(200, 100); Fill(g, Mat.Water, 1, 1, 198, 15); Run(g, 60); Fill(g, Mat.Salt, 60, 40, 100, 50); int all = g.Count(Mat.Water) + g.Count(Mat.Salt), salt = g.Count(Mat.Salt); Run(g, 2400);
             add("salt dissolves, two of brine for each, and sinks", g.Count(Mat.Salt) == 0 && g.Count(Mat.Brine) == 2 * salt && g.Count(Mat.Water) + g.Count(Mat.Brine) == all && Height(g, Mat.Brine) < Height(g, Mat.Water) && g.Awake == 0,
                 salt + " salt, " + g.Count(Mat.Brine) + " brine at " + Height(g, Mat.Brine).ToString("0.0") + " under water at " + Height(g, Mat.Water).ToString("0.0") + ", awake " + g.Awake);
+            g = Box(120, 90); Fill(g, Mat.Water, 1, 1, 60, 14); Fill(g, Mat.Rock, 61, 1, 63, 25); Fill(g, Mat.Salt, 20, 30, 40, 45); Run(g, 1200); int floor = 99, crest = 0;
+            for (int x = 1; x <= 60; x++) { int top = 89; while (top > 0 && g.Get(x, top) != Mat.Water && g.Get(x, top) != Mat.Brine) top--; floor = Math.Min(floor, top); crest = Math.Max(crest, top); }
+            add("water with salt dissolving in it lies level", crest - floor <= 1, "between " + floor + " and " + crest);
             g = Box(200, 100); Fill(g, Mat.Ice, 60, 1, 120, 10); Fill(g, Mat.Salt, 60, 20, 120, 25); Run(g, 2400);
             h = Box(200, 100); Fill(h, Mat.Brine, 1, 1, 198, 15); Fill(h, Mat.Frost, 60, 25, 140, 35); Fill(h, Mat.Ice, 20, 16, 30, 18); Run(h, 600);
             add("salt melts ice, and brine does not freeze", g.Count(Mat.Ice) < 250 && g.Count(Mat.Brine) > 300 && h.Count(Mat.Ice) == 33, "ice left " + g.Count(Mat.Ice) + " of 610; brine and cold: " + h.Count(Mat.Ice) + " ice of 33 there was");

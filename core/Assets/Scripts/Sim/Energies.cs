@@ -62,7 +62,7 @@ namespace Core
             for (int k = 0; k < 8; k++)
                 if (Chill(x + Ax[k], y + Ay[k]) && Chance() < .3f) { Set(x, y, Mat.Air); return; }
             if (--life[i] == 0) { Set(x, y, Mat.Air); return; }
-            int way = Chance() < .4f ? 1 : (int)(Roll() & 7);
+            int way = Chance() < .7f ? 1 : (int)(Roll() & 7);
             if (In(x + Ax[way], y + Ay[way]) && Get(x + Ax[way], y + Ay[way]) == Mat.Air) Swap(x, y, x + Ax[way], y + Ay[way]);
         }
 
@@ -134,7 +134,7 @@ namespace Core
             for (int tries = 0; tries < 3; tries++)
             {
                 double angle = Chance() * 2 * Math.PI, dx = Math.Cos(angle), dy = Math.Sin(angle);
-                for (int d = 1; d <= 16; d++)
+                for (int d = 1; d <= 30; d++)
                 {
                     int X = x + (int)Math.Round(dx * d), Y = y + (int)Math.Round(dy * d);
                     if (Get(X, Y) == Mat.Air || Get(X, Y) == Mat.Spark) continue;

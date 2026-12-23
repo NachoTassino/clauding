@@ -663,6 +663,9 @@ public class SelfTest : MonoBehaviour
         New(300, 200); bodies.Drop(new Vector2(100, 17), 32, 32, Mat.Metal); Run(5); Fill(g, Mat.Thermite, 84, 34, 116, 44); g.Ignite(100, 44); Run(600); int metal = 0; foreach (var b in bodies.list) metal += b.shape.Count;
         New(300, 200); Fill(g, Mat.Rock, 60, 1, 63, 70); Fill(g, Mat.Rock, 137, 1, 140, 70); bodies.Drop(new Vector2(100, 17), 32, 32); Run(5); for (int x = 84; x < 116; x++) g.Ignite(x, 32); Run(60); int hot = g.Burning; Fill(g, Mat.Heavy, 64, 75, 136, 120); Run(400);
         Add("coal, thermite and heavy gas work on objects", coal > 850 && embers > 20 && ash < coal - 60 && metal < 900 && hot > 20 && g.Burning == 0, "coal " + coal + " of 1024 after 15 s with " + embers + " alight, " + ash + " after 55; metal " + metal + " of 1024 under thermite; crate " + hot + " cells alight, then " + g.Burning);
+        New(200, 200); Fill(g, Mat.Brine, 1, 1, 198, 40); Fill(g, Mat.Water, 1, 41, 198, 80); crate = bodies.Drop(new Vector2(100, 110), 32, 32); var raft = bodies.Drop(new Vector2(40, 110), 40, 10); Run(200); Fill(g, Mat.Salt, 150, 90, 180, 100); int wet = g.Count(Mat.Water) + g.Count(Mat.Brine) + g.Count(Mat.Salt); Run(1200);
+        float sway = Mathf.Max(crate.physics.linearVelocity.magnitude, raft.physics.linearVelocity.magnitude), lean = Mathf.Abs(Mathf.Atan2(crate.physics.rotation.sin, crate.physics.rotation.cos)) % (Mathf.PI / 2); lean = Mathf.Min(lean, Mathf.PI / 2 - lean) * Mathf.Rad2Deg;
+        Add("crates float where salt dissolves, flat and still", Cy(crate) > 80 && Cy(raft) > 75 && sway < .3f && lean < 2 && g.Count(Mat.Water) + g.Count(Mat.Brine) + g.Count(Mat.Salt) == wet, "at " + Cy(crate).ToString("0") + " and " + Cy(raft).ToString("0") + ", leaning " + lean.ToString("0.0") + ", " + sway.ToString("0.00") + " m/s; liquid and salt " + (g.Count(Mat.Water) + g.Count(Mat.Brine) + g.Count(Mat.Salt)) + "/" + wet);
         New(400, 250); Fill(g, Mat.Water, 1, 1, 398, 40); crate = bodies.Drop(new Vector2(200, 60), 32, 32); Run(300); float calm = Cx(crate), top = 0, quick = 0; Disc(Mat.Sodium, 170, 80, 8); int na = g.Count(Mat.Sodium);
         for (int i = 0; i < 300; i++) { Run(1); foreach (var b in bodies.list) { top = Mathf.Max(top, Mathf.Abs(Cx(b) - calm)); quick = Mathf.Max(quick, b.physics.linearVelocity.magnitude); } }
         Add("sodium in water throws a crate", top > 15 && quick > 3 && g.Count(Mat.Sodium) == 0, "moved " + top.ToString("0") + " cells, up to " + quick.ToString("0.0") + " m/s" + "; sodium " + g.Count(Mat.Sodium) + " of " + na);
@@ -799,38 +802,30 @@ public class SelfTest : MonoBehaviour
         bool pictured = false;
         try
         {
-        app.Reset();
-        for (int i = 0; i < 40; i++) app.grid.Step();
-        // for the picture: a mass of water over the pool and a blob of oil beside it, caught as they hit
-        for (int y = 150; y < 185; y++) for (int x = 140; x < 175; x++) app.grid.Set(x, y, Mat.Water);
-        for (int y = 170; y < 200; y++) for (int x = 210; x < 240; x++) app.grid.Set(x, y, Mat.Oil);
-        // and fire: the oil basin alight, lava running into the puddle and against the sand, the far crate burning
-        for (int x = 345; x < 415; x++) app.grid.Ignite(x, 30);
-        for (int y = 40; y < 75; y++) for (int x = 40; x < 70; x++) app.grid.Set(x, y, Mat.Lava);
-        for (int i = 0; i < 240; i++) app.Step();
-        for (int x = 280; x < 312; x++) for (int y = 12; y < 26; y++) app.grid.Ignite(x, y);
-        for (int i = 0; i < 52; i++) app.grid.Step();
-        app.DropBox(new Vector2(250, 225)); app.DropBox(new Vector2(40, 200));
-        // the new materials, up in the empty part of the room
-        for (int y = 210; y < 230; y++) for (int x = 390; x < 430; x++) app.grid.Set(x, y, Mat.Ice);
-        for (int y = 210; y < 218; y++) for (int x = 470; x < 550; x++) app.grid.Set(x, y, Mat.Metal);
-        for (int y = 240; y < 262; y++) for (int x = 490; x < 530; x++) app.grid.Set(x, y, Mat.Acid);
-        for (int y = 98; y < 150; y++) for (int x = 380; x < 420; x++) app.grid.Set(x, y, Mat.Gunpowder);
-        for (int i = 0; i < 90; i++) app.Step();
-        app.grid.Ignite(400, 98); for (int x = 380; x < 420; x++) app.grid.Ignite(x, 99);
-        foreach (var at in new[] { 667, 700, 733, 766, 799, 832 }) app.DropBox(new Vector2(at, 100 + at % 5 * 8));       // the deep pool full of crates
-        for (int i = 0; i < 400; i++) app.Step();
-        for (int k = 0; k < 6; k++) for (int y = 0; y < k * 3; y++) for (int x = 0; x < 16; x++) app.grid.Set(659 + k * 33 + x, 150 + y, Mat.Sand);       // more and more on each
-        for (int i = 0; i < 500; i++) app.Step();
-        int n = 0; app.loose = true; app.radius = 9;
-        foreach (var m in Solids)
+        // for the picture: a shelf for each of the newer materials, caught at work
+        app.Reset(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects;
+        var g = app.grid;
+        const int Wide = 169, Tall = 138;
+        (int x, int y) Shelf(int n) => (4 + n % 5 * Wide, 12 + (2 - n / 5) * Tall);
+        void Put(int n, Mat m, int x0, int y0, int x1, int y1) { var (x, y) = Shelf(n); for (int v = y0; v <= y1; v++) for (int u = x0; u <= x1; u++) if (g.Get(x + u, y + v) == Mat.Air) g.Set(x + u, y + v, m); }
+        for (int n = 0; n < 15; n++) { if (n < 10) Put(n, Mat.Rock, 0, -4, Wide - 1, -1); Put(n, Mat.Rock, 0, 0, 3, 60); Put(n, Mat.Rock, Wide - 4, 0, Wide - 1, 60); }
+        Put(0, Mat.Metal, 20, 50, 100, 53); Put(0, Mat.Metal, 97, 5, 100, 50); Put(0, Mat.Water, 4, 0, 164, 18);
+        Put(1, Mat.Mercury, 4, 0, 164, 30); Put(2, Mat.Crystal, 70, 30, 95, 55); Put(3, Mat.Glass, 40, 0, 43, 50); Put(3, Mat.Glass, 120, 0, 123, 50); Put(3, Mat.Glass, 44, 0, 119, 4); Put(3, Mat.Acid, 44, 5, 119, 40);
+        Put(4, Mat.Filings, 20, 0, 140, 6); Put(5, Mat.Water, 4, 0, 164, 20); Put(6, Mat.Lava, 4, 0, 164, 12); Put(7, Mat.Water, 4, 0, 164, 25); Put(8, Mat.Water, 4, 0, 164, 25);
+        Put(9, Mat.Sand, 70, 0, 100, 25); Put(10, Mat.Coal, 30, 0, 130, 25); Put(11, Mat.Metal, 4, 40, 164, 46); Put(12, Mat.Wood, 30, 0, 130, 14); Put(12, Mat.Oxygen, 4, 15, 164, 80); Put(13, Mat.Oil, 4, 0, 164, 15); Put(14, Mat.Lava, 4, 0, 164, 8); Put(14, Mat.Rock, 40, 90, 130, 97);
+        for (int i = 0; i < 60; i++) app.Step();
+        for (int k = 0; k < 3; k++) app.DropBox(new Vector2(Shelf(1).x + 40 + 45 * k, Shelf(1).y + 60), new[] { Mat.Rock, Mat.Metal, Mat.Wood }[k]);
+        app.DropBox(new Vector2(Shelf(4).x + 125, Shelf(4).y + 25), Mat.Metal);
+        for (int x = 0; x < Wide; x++) { g.Ignite(Shelf(10).x + x, Shelf(10).y + 25); g.Ignite(Shelf(13).x + x, Shelf(13).y + 15); } g.Ignite(Shelf(12).x + 80, Shelf(12).y + 14);
+        Put(6, Mat.Freezing, 60, 30, 110, 45); Put(7, Mat.Salt, 60, 50, 110, 75); Put(9, Mat.Cement, 60, 50, 110, 70); Put(11, Mat.Thermite, 65, 47, 105, 65); Put(14, Mat.Acid, 20, 20, 150, 32);
+        for (int i = 0; i < 320; i++)
         {
-            app.brush = m; float x = 420 + 60 * n++;
-            app.Use(new Vector2(x, 400), App.Tool.Draw); app.Use(new Vector2(x + 25, 430), App.Tool.Draw); app.Use(new Vector2(x + 28, 385), App.Tool.Draw);
-            if (m != Mat.Metal) app.Finish();
+            for (int k = 0; k < 4; k++) { g.Electrify(Shelf(2).x + 70 + (i + k * 6) % 26, Shelf(2).y + 30 + k * 8); Put(5, Mat.Frost, 20 + (i * 37 + k * 31) % 130, 90, 20 + (i * 37 + k * 31) % 130, 90); }
+            Put(0, Mat.Spark, 40, 75, 46, 75); var (mx, my) = Shelf(4); for (int y = -12; y <= 12; y++) for (int x = -12; x <= 12; x++) if (x * x + y * y < 144 && g.Get(mx + 80 + x, my + 60 + y) == Mat.Air) g.Set(mx + 80 + x, my + 60 + y, Mat.Magnet);
+            if (i == 130) g.Ignite(Shelf(11).x + 85, Shelf(11).y + 60); if (i == 285) Put(8, Mat.Sodium, 75, 28, 90, 38); if (i == 290) Put(13, Mat.Heavy, 90, 40, 160, 60);
+            app.Step();
         }
-        for (int i = 0; i < 12; i++) app.Step();
-        app.pointer = app.bar.buttons.Find(b => b.mat == Mat.Filings).place.center * app.bar.Scale;
+        app.pointer = app.bar.buttons.Find(b => b.mat == Mat.Thermite).place.center * app.bar.Scale;
         yield return new WaitForEndOfFrame();
         var shot = ScreenCapture.CaptureScreenshotAsTexture();
         File.WriteAllBytes(Path.ChangeExtension(Arg, ".png"), shot.EncodeToPNG());

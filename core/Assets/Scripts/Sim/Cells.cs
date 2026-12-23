@@ -70,7 +70,7 @@ namespace Core
             life[i] = (byte)(m == Mat.Fire ? 12 + Roll() % 24 : m == Mat.Smoke ? 50 + Roll() % 70 : m == Mat.Steam || m == Mat.AcidVapour ? 110 + Roll() % 100
                 : m == Mat.Fumes || m == Mat.Oxygen || m == Mat.Heavy ? 200 + Roll() % 56 : m == Mat.Molten || m == Mat.MoltenGlass ? 150 + Roll() % 100
                 : m == Mat.Spark ? 12 + Roll() % 14 : m == Mat.Magnet ? 20 + Roll() % 30
-                : m == Mat.Cement ? 200 + Roll() % 56 : m == Mat.Frost ? 40 + Roll() % 40 : 0);
+                : m == Mat.Cement ? 200 + Roll() % 56 : m == Mat.Frost ? 120 + Roll() % 80 : 0);
             Wake(x, y);
             Mark(x - Sight, y, x + Sight, y + 1);
         }
@@ -310,6 +310,9 @@ namespace Core
             return KindOf(there) == Kind.Liquid && Material.All[m].density > Material.All[there].density;
         }
 
+        // the same liquid, for what it holds on to and what it levels with: brine is only water with something in it
+        static bool Alike(byte a, byte b) => a == b || Wet((Mat)a) && Wet((Mat)b);
+
         int Swap(int x, int y, int X, int Y)
         {
             int a = y * W + x, b = Y * W + X;
@@ -338,7 +341,7 @@ namespace Core
             byte under = y > 0 ? mat[i - W] : (byte)Mat.Rock;
             var beneath = KindOf(under);
             // into a liquid, its own kind or another, what comes fast enough goes in and pushes the liquid out of the way
-            if (beneath == Kind.Liquid && v >= (under == m ? Strike : Plunge)) { Dive(x, y, i, v); return; }
+            if (beneath == Kind.Liquid && v >= (Alike(under, m) ? Strike : Plunge)) { Dive(x, y, i, v); return; }
             if (v >= Strike) Land(x, y, i, v, beneath);
             vy[i] = 0; alone[i] = false;
             if (Glide(x, y, i, kind)) return;
@@ -436,7 +439,7 @@ namespace Core
                 i = Swap(x, y, x, y - 1); y--;
                 Expel(x, y + 1, v, m);
                 // among its own kind a cell is stopped sooner, or a single drop would bore to the bottom
-                v -= (under == m ? .2f : .1f * Material.All[under].density / Material.All[m].density) + .6f * Material.All[under].viscosity;
+                v -= (Alike(under, m) ? .2f : .1f * Material.All[under].density / Material.All[m].density) + .6f * Material.All[under].viscosity;
             }
             vy[i] = -Math.Max(0, v);
             Wake(x, y);
@@ -527,9 +530,9 @@ namespace Core
                     far = k;
                     if (Yields(m, x + dir * k, y - 1)) { drop = true; break; }
                 }
-                bool pressed = In(x, y + 1) && mat[(y + 1) * W + x] == m;      // under its own weight it spreads anyway
+                bool pressed = In(x, y + 1) && (mat[(y + 1) * W + x] == m || Alike(mat[(y + 1) * W + x], m) && Open(x + dir, y));      // under its own weight it spreads anyway
                 // with no drop in sight, a cell lying on liquid still wanders a while: that is what flattens a gentle slope
-                bool roams = !drop && !pressed && roamed[i] < Restless && y > 0 && mat[(y - 1) * W + x] == m;
+                bool roams = !drop && !pressed && roamed[i] < Restless && y > 0 && Alike(mat[(y - 1) * W + x], m);
                 if (far == 0 || !drop && !pressed && !roams) continue;
                 if (Chance() < info.viscosity * info.viscosity) { Wake(x, y); return; }     // what is thick takes its time
                 int go = Math.Min(far, roams ? 1 + (int)(Roll() % (uint)info.flow) : info.flow);
@@ -547,20 +550,20 @@ namespace Core
         // would a cell of m at (X, Y) touch none of its own, apart from the place it comes from?
         bool Leaves(int X, int Y, byte m, int fromX, int fromY)
         {
-            bool Mine(int x, int y) => (x != fromX || y != fromY) && In(x, y) && mat[y * W + x] == m;
+            bool Mine(int x, int y) => (x != fromX || y != fromY) && In(x, y) && Alike(mat[y * W + x], m);
             return !Mine(X - 1, Y) && !Mine(X + 1, Y) && !Mine(X, Y - 1) && !Mine(X, Y + 1);
         }
 
         // a single cell left standing on a level surface walks over to its neighbour, so the surface is not left with teeth
         void Gather(int x, int y, byte m)
         {
-            if (y == 0 || mat[(y - 1) * W + x] != m || Get(x - 1, y) != Mat.Air || Get(x + 1, y) != Mat.Air) return;
+            if (y == 0 || !Alike(mat[(y - 1) * W + x], m) || Get(x - 1, y) != Mat.Air || Get(x + 1, y) != Mat.Air) return;
             for (int dir = -1; dir <= 1; dir += 2)
                 for (int k = 2; k <= Sight && In(x + dir * k, y); k++)
                 {
                     var there = mat[y * W + x + dir * k];
                     if (there == (byte)Mat.Air) continue;
-                    if (there == m) { Swap(x, y, x + dir * (k - 1), y); return; }
+                    if (Alike(there, m)) { Swap(x, y, x + dir * (k - 1), y); return; }
                     break;
                 }
         }
