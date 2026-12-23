@@ -5,7 +5,8 @@ namespace Core
     public enum Mat : byte { Air, Rock, Sand, Water, Oil, Actor, Wood, Lava, Fire, Smoke, Steam, Acid, Fumes, Gunpowder, Ice, Metal, Molten, Filings,
         Glass, Crystal, MoltenGlass, Mercury, Spark, Magnet,
         Freezing, Cement, Brine, Salt, Sodium, Frost,
-        Coal, Thermite, Oxygen, Heavy, AcidVapour }
+        Coal, Thermite, Oxygen, Heavy, AcidVapour,
+        Molecular }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
@@ -68,6 +69,7 @@ namespace Core
             new Material("oxígeno", Kind.Gas,    0,     0,    0,    0,        0x5f86b8, 26),
             new Material("gas pesado", Kind.Gas, 0,     0,    0,    0,        0x6d6256, 18),                 // sinks, and smothers fire
             new Material("vapor ácido", Kind.Gas, 0,    0,    0,    0,        0xb7dc7a, 30),
+            new Material("ácido molecular", Kind.Liquid, 4.5f, 4, .4f, .3f,        0xa39a1f, 44),      // eats faster than acid; hot, it gives off acid vapour
         };
     }
 }

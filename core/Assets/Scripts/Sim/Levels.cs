@@ -55,6 +55,7 @@ namespace Core
                 for (int x = 0; x < W; x++, i++)
                 {
                     byte m = mat[i];
+                    if (m == 0) { node[i] = 0; continue; }          // most of the room
                     // a stream in full fall joins nothing; what only stirs, or seeps down a gap, does
                     // (the player does not stop it: he is not as deep as the world)
                     bool he = m == (byte)Mat.Actor;

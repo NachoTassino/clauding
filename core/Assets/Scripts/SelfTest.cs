@@ -867,7 +867,7 @@ public class SelfTest : MonoBehaviour
         for (int k = 0; k < 3; k++) app.DropBox(new Vector2(Shelf(1).x + 40 + 45 * k, Shelf(1).y + 60), new[] { Mat.Rock, Mat.Metal, Mat.Wood }[k]);
         app.DropBox(new Vector2(Shelf(4).x + 125, Shelf(4).y + 25), Mat.Metal);
         for (int x = 0; x < Wide; x++) { g.Ignite(Shelf(10).x + x, Shelf(10).y + 25); g.Ignite(Shelf(13).x + x, Shelf(13).y + 15); } g.Ignite(Shelf(12).x + 80, Shelf(12).y + 14);
-        Put(6, Mat.Freezing, 60, 30, 110, 45); Put(7, Mat.Salt, 60, 50, 110, 75); Put(9, Mat.Cement, 60, 50, 110, 70); Put(11, Mat.Thermite, 65, 47, 105, 65); Put(14, Mat.Acid, 20, 20, 150, 32);
+        Put(6, Mat.Freezing, 60, 30, 110, 45); Put(7, Mat.Salt, 60, 50, 110, 75); Put(9, Mat.Cement, 60, 50, 110, 70); Put(11, Mat.Thermite, 65, 47, 105, 65); Put(14, Mat.Molecular, 20, 20, 150, 32);
         for (int i = 0; i < 320; i++)
         {
             for (int k = 0; k < 4; k++) { g.Electrify(Shelf(2).x + 70 + (i + k * 6) % 26, Shelf(2).y + 30 + k * 8); Put(5, Mat.Frost, 20 + (i * 37 + k * 31) % 130, 90, 20 + (i * 37 + k * 31) % 130, 90); }

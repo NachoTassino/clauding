@@ -12,7 +12,7 @@ namespace Core
         // what a loose material does to its neighbours before it moves. True when it is no longer there to move
         bool Reacts(int x, int y, int i, Mat m) => m switch
         {
-            Mat.Lava => Lava(x, y), Mat.Acid => Acid(x, y), Mat.Molten => Molten(x, y, i), Mat.MoltenGlass => Molten(x, y, i),
+            Mat.Lava => Lava(x, y), Mat.Acid => Acid(x, y), Mat.Molecular => Acid(x, y), Mat.Molten => Molten(x, y, i), Mat.MoltenGlass => Molten(x, y, i),
             Mat.Freezing => Freezing(x, y), Mat.Cement => Cement(x, y, i), Mat.Salt => Salt(x, y), Mat.Sodium => Sodium(x, y, i),
             _ => false
         };
@@ -68,7 +68,10 @@ namespace Core
         // True when this cell of acid is gone
         bool Acid(int x, int y)
         {
-            bool vapour = mat[y * W + x] == (byte)Mat.AcidVapour;             // it eats as acid does, slower, but not into water
+            // its vapour eats as it does, slower, and not into water; molecular acid, two and a half times as fast
+            var me = (Mat)mat[y * W + x];
+            bool vapour = me == Mat.AcidVapour;
+            float keen = vapour ? .5f : me == Mat.Molecular ? 2.5f : 1;
             for (int k = 0; k < 8; k++)
             {
                 int X = x + Ax[k], Y = y + Ay[k];
@@ -78,12 +81,12 @@ namespace Core
                     : there == Mat.Wood ? .03f : there == Mat.Sand || there == Mat.Gunpowder || there == Mat.Salt || there == Mat.Cement || there == Mat.Coal || there == Mat.Thermite ? .02f : there == Mat.Rock || there == Mat.Ice ? .006f : 0;
                 if (bite == 0) continue;
                 Wake(x, y);                                                // stay at it while there is something to eat
-                if (Chance() >= (vapour ? bite * .5f : bite)) continue;
+                if (Chance() >= bite * keen) continue;
                 Set(X, Y, Mat.Fumes);
                 if (Chance() < .5f) { Set(x, y, Mat.Fumes); return true; }
             }
             // left in the open it slowly gives off gas
-            if (!vapour && Get(x, y + 1) == Mat.Air && Chance() < .0005f) Set(x, y + 1, Mat.Fumes);
+            if (me == Mat.Acid && Get(x, y + 1) == Mat.Air && Chance() < .0005f) Set(x, y + 1, Mat.Fumes);
             return false;
         }
 
@@ -153,7 +156,8 @@ namespace Core
             var there = (Mat)mat[y * W + x];
             if (there == Mat.Fumes || there == Mat.Gunpowder) Ignite(x, y);
             else if (there == Mat.Ice && Chance() < .4f) Set(x, y, Mat.Water);
-            else if (there == Mat.Acid && Chance() < .05f) Set(x, y, Mat.AcidVapour);
+            else if (there == Mat.Molecular && Chance() < .05f) Set(x, y, Mat.AcidVapour);
+            else if (there == Mat.Acid && Chance() < .05f) Set(x, y, Mat.Fumes);
         }
 
         // gunpowder going off: it throws the loose matter around it, breaks wood, melts ice and sets the rest of the powder off a

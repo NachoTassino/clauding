@@ -39,7 +39,7 @@ public class App : MonoBehaviour
         // the newer ones, in the order they came
         (KeyCode.F1, "F1", Mat.Spark), (KeyCode.F2, "F2", Mat.Mercury), (KeyCode.F3, "F3", Mat.Crystal), (KeyCode.F4, "F4", Mat.Glass), (KeyCode.F5, "F5", Mat.Magnet),
         (KeyCode.F6, "F6", Mat.Frost), (KeyCode.F7, "F7", Mat.Freezing), (KeyCode.F8, "F8", Mat.Salt), (KeyCode.F9, "F9", Mat.Sodium), (KeyCode.F10, "F10", Mat.Cement),
-        (KeyCode.J, "J", Mat.Coal), (KeyCode.K, "K", Mat.Thermite), (KeyCode.L, "L", Mat.Oxygen), (KeyCode.O, "O", Mat.Heavy), (KeyCode.P, "P", Mat.AcidVapour),
+        (KeyCode.J, "J", Mat.Coal), (KeyCode.K, "K", Mat.Thermite), (KeyCode.L, "L", Mat.Oxygen), (KeyCode.O, "O", Mat.Heavy), (KeyCode.P, "P", Mat.AcidVapour), (KeyCode.U, "U", Mat.Molecular),
     };
     const int Crate = 32;                            // cells
 

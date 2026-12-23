@@ -104,15 +104,33 @@ namespace Core
             add("heavy gas fills a pit and smothers fire", kept == 800 && inside > 780 && alight > 50 && h.Burning == 0 && h.Count(Mat.Fire) == 0 && h.Count(Mat.Oil) > 100, inside + " of " + kept + " in the pit; " + alight + " cells of oil burning, then " + h.Burning + ", oil left " + h.Count(Mat.Oil));
             Run(g, 12000); add("heavy gas is gone in the end", g.Count(Mat.Heavy) == 0 && g.Awake == 0, g.Count(Mat.Heavy) + " left, awake " + g.Awake);
 
-            // acid vapour: off hot acid, it eats the ceiling, not glass, and comes down as acid
+            // acid vapour: off hot molecular acid, never off acid; it eats the ceiling, not glass, and comes down as acid
             int[] roof = new int[2]; int vapour = 0, drops = 0; at = 0;
             foreach (var m in new[] { Mat.Rock, Mat.Glass })
             {
                 g = Box(200, 100); Fill(g, m, 40, 60, 160, 64); int was = g.Count(m); Fill(g, Mat.AcidVapour, 60, 30, 140, 50); Run(g, 1500); roof[at++] = was - g.Count(m);
-                if (m == Mat.Glass) drops = g.Count(Mat.Acid);
+                if (m == Mat.Glass) drops = g.Count(Mat.Acid) + 10000 * g.Count(Mat.Molecular);
             }
-            g = Box(200, 100); Fill(g, Mat.Glass, 40, 1, 43, 40); Fill(g, Mat.Glass, 157, 1, 160, 40); Fill(g, Mat.Lava, 44, 1, 156, 6); Fill(g, Mat.Acid, 44, 7, 156, 12); for (int i = 0; i < 300; i++) { g.Step(); vapour = Math.Max(vapour, g.Count(Mat.AcidVapour)); }
-            add("hot acid gives off vapour, which eats rock and not glass and rains back", vapour > 100 && roof[0] > 15 && roof[1] == 0 && drops > 200, "up to " + vapour + " vapour; ate " + roof[0] + " of a rock ceiling, " + roof[1] + " of glass; " + drops + " drops of acid");
+            int[] most2 = new int[2], burnt = new int[2]; at = 0;
+            foreach (var m in new[] { Mat.Acid, Mat.Molecular })
+            {
+            g = Box(200, 100); Fill(g, Mat.Glass, 40, 1, 43, 40); Fill(g, Mat.Glass, 157, 1, 160, 40); Fill(g, Mat.Lava, 44, 1, 156, 6); Fill(g, m, 44, 7, 156, 12); for (int i = 0; i < 300; i++) { g.Step(); vapour = Math.Max(vapour, g.Count(Mat.AcidVapour)); burnt[at] = Math.Max(burnt[at], g.Count(Mat.Fumes) + g.Count(Mat.Fire)); }
+            most2[at++] = vapour; vapour = 0;
+            }
+            // molecular acid eats everything acid does, and faster; not glass
+            var slow = new List<string>(); int safe = 0;
+            foreach (var m in new[] { Mat.Rock, Mat.Wood, Mat.Metal, Mat.Sand, Mat.Ice, Mat.Coal, Mat.Water, Mat.Glass })
+            {
+                int[] eaten = new int[2]; at = 0;
+                foreach (var with in new[] { Mat.Acid, Mat.Molecular })
+                {
+                    g = Box(120, 80); Fill(g, m, 1, 1, 118, 30); int was = g.Count(m); Fill(g, with, 1, 31, 118, 40); Run(g, m == Mat.Water ? 8 : 60);      // in water both are soon spent
+                    eaten[at++] = was - g.Count(m);
+                }
+                if (m == Mat.Glass) safe = eaten[0] + eaten[1]; else if (eaten[1] < eaten[0] * 1.4f) slow.Add(m + " " + eaten[1] + " against " + eaten[0]);
+            }
+            add("molecular acid eats faster than acid, and not glass", slow.Count == 0 && safe == 0, "in a second, of glass " + safe + "; slower than it should: " + string.Join(", ", slow));
+            add("hot molecular acid gives off acid vapour and acid none; it eats rock, not glass, and comes down as acid", most2[0] == 0 && burnt[0] > 20 && most2[1] > 100 && roof[0] > 15 && roof[1] == 0 && drops > 200 && drops < 10000, "up to " + most2[1] + " vapour from molecular acid, " + most2[0] + " from acid, which gave " + burnt[0] + " of gas and flame; ate " + roof[0] + " of a rock ceiling, " + roof[1] + " of glass; " + drops + " drops of acid");
         }
 
         static void Cold()

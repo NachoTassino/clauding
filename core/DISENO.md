@@ -27,7 +27,7 @@ Agregados el 2026-12-22, con sus reacciones (las de Noita salvo donde se dice):
 
 | Material | Clase | Reacciones |
 |---|---|---|
-| Ácido | líquido, 2,9 | quema **agua** (esto no es de Noita, lo pidió el usuario), metal, roca, arena, madera, hielo y pólvora; lo quemado sale como gas y el ácido se gasta |
+| Ácido | líquido, 2,9 | quema **agua** (esto no es de Noita, lo pidió el usuario), metal, roca, arena, madera, hielo y pólvora; lo quemado sale como gas inflamable y el ácido se gasta; con fuego o lava el ácido mismo se vuelve gas inflamable |
 | Gas inflamable | gas | sube, se junta bajo los techos; una chispa lo quema todo de golpe |
 | Pólvora | polvo, 7 | fuego o lava la encienden; explota en cadena: lanza materia y cajas, rompe madera, derrite hielo; no rompe roca ni metal |
 | Hielo | sólido fijo | fuego lo derrite en agua, lava lo evapora; congela la superficie del agua que toca |
@@ -50,7 +50,8 @@ Agregados después, en tres tandas de cinco (más dos que salen de las reaccione
 | Termita | polvo, 7 | derrite metal y vidrio, arde sin aire y bajo el agua; deja metal derretido |
 | Oxígeno | gas | se reparte; no arde solo, pero lo que arde a su lado va varias veces más rápido |
 | Gas pesado | gas | baja y llena los pozos; apaga lo que arde (la termita no); dura más de un minuto |
-| Vapor ácido | gas | sale del ácido caliente; come techos (vidrio no) y vuelve a caer como ácido |
+| Ácido molecular | líquido, 4,5 | espeso; quema lo mismo que el ácido, 2,5 veces más rápido (vidrio no); calentado (fuego, lava, termita) larga vapor ácido |
+| Vapor ácido | gas | sale del ácido molecular caliente, **no del ácido común** (pedido del usuario: destrozaba el mapa); come techos (vidrio no) y cae como ácido |
 | Electricidad | energía | suelta: chispas que saltan a lo que conduce. Adentro (`charge`): corre por metal, arena de metal y mercurio, menos por salmuera y ácido, poco por agua; enciende lo que arde |
 | Frío | energía | cae como nieve: congela agua, fragua lo derretido, apaga fuego, condensa vapor; se gasta. Lo que se forma solo (hielo, piedra, metal, vidrio) se suelta si no se sostiene en nada; lo dibujado queda |
 | Magnetismo | energía | atrae arena de metal y objetos de metal mientras dura; el terreno de metal no se mueve |
