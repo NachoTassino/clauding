@@ -114,6 +114,19 @@ public class Veil
             else liquid = y < he.Cy ? above : grid.KindAt(he.Cx + Player.Wide / 2, y) == Kind.Liquid ? (int)grid.Get(he.Cx + Player.Wide / 2, y) : 0;
             above = liquid;
             Color c = tones[liquid << 8 | 128]; c.a = hides[liquid];
+            // gas is only a breath over him, the more the thicker it is around
+            if (liquid == 0)
+            {
+                int gas = 0, n = 0;
+                for (int v = y - 1; v <= y + 1; v++)
+                    for (int d = 1; d <= 6; d++)
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            int x = side < 0 ? he.Cx - d : he.Cx + Player.Wide - 1 + d;
+                            if (grid.KindAt(x, v) == Kind.Gas) { gas = (int)grid.Get(x, v); n++; }
+                        }
+                if (n > 0) { c = tones[gas << 8 | 128]; c.a = .3f * n / 36; }
+            }
             over[row] = c;
         }
         rows.SetPixels32(over);

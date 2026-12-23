@@ -157,15 +157,32 @@ namespace Core
                 Carry(c.x, c.y, found[best], at, 0, 0);
                 found.RemoveAt(best);
             }
-            left.Clear();
-            foreach (var row in rows) foreach (int X in row.Value) left.Add((X, row.Key));
+            // gas closes in behind, on its own row, as if he had not been there; a little of it is pushed on ahead. With nothing left
+            // at its height it goes out to the nearest side, and only when both are shut, up
+            int spare = -homeless.Count;
+            foreach (var row in rows.Values) spare += row.Count;
             foreach (var c in gas)
             {
-                var (X, Y) = (c.x, high + 1);
-                if (left.Count > homeless.Count) { (X, Y) = left[left.Count - 1]; left.RemoveAt(left.Count - 1); }
-                else while (Y < H && Get(X, Y) != Mat.Air) Y++;
+                int X = c.x, Y = c.y;
+                if (spare > 0 && rows.TryGetValue(c.y, out var row) && row.Count > 0)
+                {
+                    int last = row.Count - 1, way = Math.Sign(c.x - row[last]), ahead = c.x + way;
+                    while (way != 0 && inside(ahead, c.y)) ahead += way;
+                    if (way != 0 && Chance() < .25f && Get(ahead, c.y) == Mat.Air) X = ahead;
+                    else { X = row[last]; row.RemoveAt(last); spare--; }
+                }
+                else
+                {
+                    int found = 0;
+                    for (int d = 1; d < 60 && found == 0; d++)
+                        for (int way = -1; way <= 1; way += 2) if (Get(c.x + way * d, c.y) == Mat.Air && In(c.x + way * d, c.y) && !inside(c.x + way * d, c.y)) { found = way * d; break; }
+                    X += found;
+                    if (found == 0) { Y = high + 1; while (Y < H && Get(X, Y) != Mat.Air) Y++; }
+                }
                 Carry(c.x, c.y, X, Y, 0, 0);
             }
+            left.Clear();
+            foreach (var row in rows) foreach (int X in row.Value) left.Add((X, row.Key));
             if (homeless.Count == 0) return true;
 
             // out through the liquid to the nearest open surfaces, as many as there are cells to place

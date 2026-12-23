@@ -151,7 +151,8 @@ namespace Core
             if (m == Mat.Oxygen && KindAt(x, y + 1) != Kind.Liquid)
             {
                 int k = (int)(Roll() & 7);
-                if (In(x + Ax[k], y + Ay[k]) && Get(x + Ax[k], y + Ay[k]) == Mat.Air) Swap(x, y, x + Ax[k], y + Ay[k]);
+                int X = Ax[k] == 0 ? x : Past(x, y + Ay[k], Ax[k]);
+                if (In(X, y + Ay[k]) && Get(X, y + Ay[k]) == Mat.Air) Swap(x, y, X, y + Ay[k]);
                 return;
             }
             if (Chance() < .25f) return;
@@ -159,7 +160,14 @@ namespace Core
             int way = (Roll() & 1) == 0 ? 1 : -1;
             if (Chance() < .7f && Rises(x, y + 1)) Swap(x, y, x, y + 1);
             else if (Rises(x + way, y + 1)) Swap(x, y, x + way, y + 1);
-            else if (Rises(x + way, y)) Swap(x, y, x + way, y);
+            else if (Rises(Past(x, y, way), y)) Swap(x, y, Past(x, y, way), y);
+        }
+
+        // the next cell to that side, as a gas goes: through the player, who is no wall to it
+        int Past(int x, int y, int way)
+        {
+            do x += way; while (In(x, y) && mat[y * W + x] == (byte)Mat.Actor);
+            return x;
         }
 
         // down through the air and any lighter gas, and along the bottom, as a liquid that weighs next to nothing
@@ -172,10 +180,10 @@ namespace Core
                 if (Lighter(x + way, y - 1)) { Swap(x, y, x + way, y - 1); return; }
             for (int turn = 0; turn < 2; turn++, way = -way)
             {
-                int far = 0;
-                while (far < 5 && Lighter(x + way * (far + 1), y)) far++;
-                if (far == 0) continue;
-                side[Swap(x, y, x + way * far, y)] = (sbyte)way;
+                int to = x;
+                for (int far = 0; far < 5 && Lighter(Past(to, y, way), y); far++) to = Past(to, y, way);
+                if (to == x) continue;
+                side[Swap(x, y, to, y)] = (sbyte)way;
                 return;
             }
         }

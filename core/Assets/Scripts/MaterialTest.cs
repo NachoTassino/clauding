@@ -30,8 +30,20 @@ namespace Core
             Sandglass();
             Flashover();
             Harmed();
+            Wading();
             Poured();
             Pairs();
+        }
+
+        // gas is no wall to the player nor he to it: it neither heaps up as he walks through nor stops at him
+        static void Wading()
+        {
+            int Top(Cells g, int x) { int top = 0; for (int y = 1; y < 79; y++) if (g.Get(x, y) == Mat.Heavy) top = y; return top; }
+            var pool = Box(300, 80); Fill(pool, Mat.Heavy, 1, 1, 298, 14); var he = new Player(pool, 30, 1); for (int i = 0; i < 60; i++) { he.Step(0, false, false); pool.Step(); }
+            int heap = 0, was = pool.Count(Mat.Heavy); for (int i = 0; i < 70; i++) { he.Step(1, false, false); pool.Step(); for (int x = 1; x < 299; x++) heap = Math.Max(heap, Top(pool, x)); }
+            var hall = Box(300, 80); var wall = new Player(hall, 145, 1); Fill(hall, Mat.Heavy, 1, 1, 144, 20); for (int i = 0; i < 600; i++) { wall.Step(0, false, false); hall.Step(); }
+            float left = 0, right = 0; for (int x = 100; x < 140; x++) left += Top(hall, x) / 40f; for (int x = 160; x < 200; x++) right += Top(hall, x) / 40f;
+            add("the player wades through gas and does not dam it", heap < 21 && Math.Abs(left - right) < 2.5f && pool.Count(Mat.Heavy) > was * .97f, "14 deep, heaped up to " + heap + " as he walks; let in at one side of him it stands " + left.ToString("0.0") + " and " + right.ToString("0.0") + " deep after 10 s; gas " + pool.Count(Mat.Heavy) + "/" + was);
         }
 
         // the player: what hurts him, what does not, his death and return, and that he may be immortal
