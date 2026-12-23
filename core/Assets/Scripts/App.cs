@@ -396,8 +396,9 @@ public partial class App : MonoBehaviour
         if (Skin.Has(mat)) return Skin.Colour(mat, shade);
         var m = Core.Material.All[mat];
         int tone = m.grain == 0 ? 0 : shade % m.grain - m.grain / 2;
-        return new Color32((byte)Mathf.Clamp((int)(m.color >> 16) + tone, 0, 255), (byte)Mathf.Clamp((int)(m.color >> 8 & 255) + tone, 0, 255),
+        var c = new Color32((byte)Mathf.Clamp((int)(m.color >> 16) + tone, 0, 255), (byte)Mathf.Clamp((int)(m.color >> 8 & 255) + tone, 0, 255),
             (byte)Mathf.Clamp((int)(m.color & 255) + tone, 0, 255), 255);
+        return m.kind == Kind.Gas ? Color32.Lerp(Colour(0, shade), c, m.hides) : c;      // the air behind it is seen through
     }
 
     // a solid is lit along its top and dark along its foot, where it ends or meets another thing

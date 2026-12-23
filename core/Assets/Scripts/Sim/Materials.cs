@@ -34,7 +34,7 @@ namespace Core
         public readonly int resists;        // what a charge loses in each cell of it; 0 when it does not conduct
         public readonly byte lasts;         // steps it stays electrified
         public readonly byte life, spread;  // what it begins with, for what fades or sets by itself: so much, and up to so much more
-        public readonly float hides;        // how much of what is inside it cannot be seen
+        public readonly float hides;        // how much of what is inside it, or behind a gas, cannot be seen
         public readonly uint shines;        // the light it gives, 0xRRGGBB
 
         Material(string name, Kind kind, float density, int flow, float viscosity, float cohesion, uint color, int grain, int burns = 0, float catching = 0,
@@ -45,7 +45,7 @@ namespace Core
             this.viscosity = viscosity; this.cohesion = cohesion; this.color = color; this.grain = grain;
             this.harm = harm; this.alight = alight; this.eaten = eaten; this.stands = stands; this.loosens = loosens; this.snaps = snaps; this.resists = resists; this.lasts = lasts;
             this.life = life; this.spread = spread; this.shines = shines;
-            this.hides = hides >= 0 ? hides : kind == Kind.Liquid ? .58f : kind == Kind.Powder ? 1 : 0;
+            this.hides = hides >= 0 ? hides : kind == Kind.Liquid ? .58f : kind == Kind.Powder ? 1 : kind == Kind.Gas ? .7f : 0;
         }
 
         public static readonly Material[] All =

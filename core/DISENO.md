@@ -161,6 +161,8 @@ El **cristal** se ilumina según su carga: todos sus tonos suben igual, así que
 
 Una sola regla para objetos y jugador, fila por fila: está adentro si a sus costados hay una **masa** de líquido (cuatro celdas, o encerrada por algo sólido). Gotas y películas no cuentan. Un objeto que tiene aire de un lado es un dique y se ve seco. Los polvos se tiñen según cuánto líquido tienen encima.
 
+Los **gases** se dibujan al 70%: el 30% restante es el fondo que tienen detrás (`hides` en la tabla).
+
 ## Pruebas que salen de la tabla
 
 Un material nuevo entra solo: todos los pares de materiales; cada objeto y el jugador dentro de cada material; todo contra cada sólido, como terreno y como objeto (tienen que perder lo mismo); y cada líquido contra una bola (dique, hundida, a medias, goteando) y sobre arena.
