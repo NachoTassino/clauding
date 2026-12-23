@@ -732,6 +732,10 @@ public class SelfTest : MonoBehaviour
         Toolbar.Button Named(string start) => app.bar.buttons.Find(b => b.tip.StartsWith(start));
         void Stroke(Vector2 a, Vector2 b, App.Tool with) { for (int i = 0; i <= 5; i++) { app.Use(Vector2.Lerp(a, b, i / 5f), with); app.Step(); } }
 
+        app.Reset(); app.Step();
+        string[] said = { app.Named(400, 5), app.Named(190, 30), app.Named(296, 28), app.Named(app.player.Cx + 2, app.player.Cy + 2), app.Named(400, 450) ?? "-", app.Named(-5, 5) ?? "-" };
+        Add("the label names what is under the pointer", string.Join("|", said) == "Piedra  (terreno)|Agua|Madera  (objeto)|Jugador|-|-", string.Join("|", said));
+
         int materials = 0; var missing = new List<string>();
         for (int i = 1; i < Core.Material.All.Length; i++)
         {

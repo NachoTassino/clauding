@@ -130,6 +130,22 @@ public class App : MonoBehaviour
             "Reiniciar la sala  (C)", Reset);
     }
 
+    // what there is in a cell, for the label in the corner; null when it is air
+    public string Named(int x, int y)
+    {
+        var m = grid.In(x, y) ? grid.Get(x, y) : Mat.Air;
+        if (m == Mat.Air) return null;
+        return NameOf(m) + (Solid(m) && m != Mat.Actor ? grid.Holds(x, y) ? "  (objeto)" : "  (terreno)" : "");
+    }
+
+    // ...what the pointer is on: a swatch of the bar, or else the room
+    string Pointed()
+    {
+        if (bar.Covers(Pointer)) { var b = bar.Under(Pointer); return b != null && b.mat != Mat.Air ? NameOf(b.mat) : null; }
+        var cell = MouseCell();
+        return Named(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y));
+    }
+
     public void Take(Tool t) { Finish(); tool = t; }
 
     // the button: every object; or all there is of the material chosen, terrain and objects; or everything but the floor and walls
@@ -324,6 +340,6 @@ public class App : MonoBehaviour
             drawn = !SelfTest.Wanted;
             GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
         }
-        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar   S hundirse   G jugador al mouse   B caja del material");
+        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar   S hundirse   G jugador al mouse   B caja del material", Pointed());
     }
 }

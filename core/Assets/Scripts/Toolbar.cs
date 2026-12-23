@@ -105,7 +105,7 @@ public class Toolbar
 
     void Box(Rect at, Color colour) { GUI.color = colour; GUI.DrawTexture(at, white); GUI.color = Color.white; }
 
-    public void Draw(Vector2 mouse, string status)
+    public void Draw(Vector2 mouse, string status, string under)
     {
         small ??= new GUIStyle(GUI.skin.label) { fontSize = 11, padding = new RectOffset(), alignment = TextAnchor.UpperLeft, wordWrap = false };
         big ??= new GUIStyle(GUI.skin.label) { fontSize = 13, padding = new RectOffset(), alignment = TextAnchor.MiddleCenter, wordWrap = false };
@@ -119,6 +119,17 @@ public class Toolbar
         // the hints go along the bottom, over the floor
         small.normal.textColor = new Color(.85f, .85f, .9f);
         GUI.Label(new Rect(14, Screen.height / Scale - 18, wide, 14), status, small);
+
+        if (under != null)
+        {
+            // bottom left, over the hints
+            var name = big.CalcSize(new GUIContent(under));
+            var label = new Rect(14, Screen.height / Scale - 46, name.x + 16, name.y + 8);
+            Box(new Rect(label.x - 1, label.y - 1, label.width + 2, label.height + 2), new Color(.75f, .76f, .82f));
+            Box(label, new Color(.08f, .08f, .1f));
+            big.normal.textColor = Color.white;
+            GUI.Label(label, under, big);
+        }
 
         var over = Under(mouse);
         foreach (var b in buttons)
