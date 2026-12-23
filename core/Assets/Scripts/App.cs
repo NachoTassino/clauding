@@ -386,6 +386,17 @@ public class App : MonoBehaviour
         return c;
     }
 
+    // the top of a liquid catches the light, in broken strokes that shift slowly: more on water, which is clear
+    Color32 Surface(int i, int x, Color32 c)
+    {
+        byte above = grid.mat[i + W], m = grid.mat[i];
+        if (above == m || grid.mat[i - W] != m || Core.Material.All[above].kind == Kind.Liquid || Core.Material.All[above].kind == Kind.Static && above != (byte)Mat.Actor) return c;
+        bool clear = m == (byte)Mat.Water || m == (byte)Mat.Brine;
+        uint h = ((uint)(x >> 2) * 2654435761u ^ (uint)(frames >> 5) * 2246822519u) * 3266489917u;
+        return Color32.Lerp(c, new Color32(205, 222, 216, 255), (h >> 28 < 5 ? .62f : .36f) * (clear ? 1 : .45f));
+    }
+    int frames;                                       // frames drawn, for the threads that paint
+
     public void Draw()
     {
         if (tones == null)
@@ -396,7 +407,8 @@ public class App : MonoBehaviour
         System.Array.Clear(own, 0, own.Length);
         foreach (var b in bodies.list) if (b.prop != null) foreach (var (cx, cy) in b.cells) own[cy * W + cx] = true;
         // by rows, on every core; so its flicker comes from a sum, not from Unity's dice, which only the main thread may throw
-        uint now = (uint)Time.frameCount * 2654435761u;
+        frames = Time.frameCount;
+        uint now = (uint)frames * 2654435761u;
         Parallel.For(0, H, y =>
         {
           for (int i = y * W, end = i + W; i < end; i++)
@@ -405,6 +417,7 @@ public class App : MonoBehaviour
             byte m = grid.mat[i];
             pixels[i] = own[i] ? Prop.Palette[grid.shade[i]] : tones[m << 8 | (Skin.Has(m) && !grid.held[i] ? Skin.At(m, i - y * W, y) : grid.shade[i])];
             if (Skin.Has(m)) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
+            else if (y > 0 && y < H - 1 && grid.KindAt(i - y * W, y) == Kind.Liquid) pixels[i] = Surface(i, i - y * W, pixels[i]);
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
             if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | Skin.At((int)Mat.Rock, i - y * W, y)], pixels[i], grid.life[i] / 255f);      // greyer as it sets
             if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), grid.mat[i] == (byte)Mat.Crystal ? .2f + .7f * flicker : (.1f + .06f * flicker) * Mathf.Min(1, grid.charge[i] / 10f) * (.3f + .7f * grid.Strength(i)));      // electrified: the bolts are in Bolts

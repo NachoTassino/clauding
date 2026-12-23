@@ -196,9 +196,13 @@ Para medir: la **regla** (tecla R) dice ancho × alto y distancia en línea rect
 - El jugador lanzado por una explosión conserva el envión hasta tocar el piso.
 - Sin temblor ni destello por ahora.
 
+## Agua
+
+Color medido en una captura del usuario de Noita: verde azulado muy apagado (49, 87, 76), que tapa un 62% de lo que hay atrás; acá, sobre fondo oscuro, casi sin grano. La celda de arriba de todo líquido brilla en trazos cortados que cambian despacio, más en agua y salmuera.
+
 ## Texturas de los sólidos
 
-Piedra, madera y metal; faltan hielo, vidrio, carbón y cristal. Una por material, de 1024 × 512 celdas (más grande que la sala, así que en pantalla no se repite), hecha por código al arrancar. El terreno la lee según dónde está la celda; un objeto se lleva su pedazo. Los bordes se aclaran arriba y se oscurecen abajo.
+Todos los sólidos tienen la suya: piedra, madera, metal, hielo (caras grandes con grietas claras y burbujas), vidrio (casi liso, con reflejos en diagonal), carbón (trozos con filos que brillan) y cristal (puntas altas e inclinadas). Una por material, de 1024 × 512 celdas (más grande que la sala, así que en pantalla no se repite), hecha por código al arrancar. El terreno la lee según dónde está la celda; un objeto se lleva su pedazo. Los bordes se aclaran arriba y se oscurecen abajo.
 
 ## Luz
 

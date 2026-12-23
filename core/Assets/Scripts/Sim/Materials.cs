@@ -53,7 +53,7 @@ namespace Core
             new Material("aire",   Kind.Empty,   0,     0,    0,    0,        0x14131a, 0),
             new Material("piedra",  Kind.Static,  10,    0,    0,    0,        0x5a5563, 22, eaten: .006f, stands: .62f, loosens: Mat.Sand),
             new Material("arena",  Kind.Powder,  6,     0,    0,    0,        0xc9a86a, 26, eaten: .02f),
-            new Material("agua", Kind.Liquid,  4,     8,    .06f, .15f,     0x2f6fd6, 8, eaten: .06f, resists: 5),
+            new Material("agua", Kind.Liquid,  4,     8,    .06f, .15f,     0x2f4f4a, 2, eaten: .06f, resists: 5, hides: .52f),
             new Material("aceite",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x4a3420, 8, 60, .6f, hides: .8f),
             new Material("jugador",Kind.Static,  3,     0,    0,    0,        0xf2efe6, 0),     // the cells the player stands on: see Player
             new Material("madera",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30, 200, .25f, eaten: .03f),    // lighter than water, like ice: as an object it floats
@@ -76,7 +76,7 @@ namespace Core
             new Material("magnetismo", Kind.Energy, 0,  0,    0,    0,        0xb44ad8, 90, life: 20, spread: 30, shines: 0x73268c),
             new Material("líquido congelante", Kind.Liquid, 3, 8, .05f, .1f,  0x7ff0ea, 30),
             new Material("cemento", Kind.Liquid, 6,     3,    .5f,  .2f,      0x8f8d86, 16, eaten: .02f, life: 236, spread: 20, hides: .88f),      // sets into rock
-            new Material("salmuera", Kind.Liquid, 4.2f, 8,    .06f, .15f,     0x3f93c4, 10, eaten: .06f, resists: 2, lasts: 48),      // water with salt in it: a little heavier, and it does not freeze
+            new Material("salmuera", Kind.Liquid, 4.2f, 8,    .06f, .15f,     0x4a6a5f, 4, eaten: .06f, resists: 2, lasts: 48, hides: .56f),      // water with salt in it: a little heavier, and it does not freeze
             new Material("sal",    Kind.Powder,  5,     0,    0,    0,        0xe9e4dc, 26, eaten: .02f, hides: .75f),
             new Material("sodio",  Kind.Powder,  3.8f,  0,    0,    0,        0xc9bfa0, 60),      // lies quiet, dry or in oil; goes off in water
             new Material("frío",   Kind.Energy,  0,     0,    0,    0,        0xd4f4ff, 70, life: 120, spread: 80),

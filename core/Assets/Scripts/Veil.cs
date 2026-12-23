@@ -77,7 +77,7 @@ public class Veil
                     if (m == 0) { liquid[k] = 0; continue; }
                     var kind = Core.Material.All[m].kind;
                     if (kind == Kind.Liquid) { over[k] = liquid[k] == m && depth[k] == 0 ? over[k] + 1 : 1; liquid[k] = m; depth[k] = 0; }
-                    else if (kind != Kind.Powder) { if (!grid.held[i]) liquid[k] = 0; }          // what lies under an object is as deep as it
+                    else if (kind != Kind.Powder) { if (!grid.held[i] && m != (byte)Mat.Actor) liquid[k] = 0; }          // what lies under an object, or under him, is as deep as it
                     else if (liquid[k] != 0)
                     {
                         int most = Mathf.Min(Deep, over[k] * 4);

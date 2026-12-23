@@ -33,6 +33,10 @@ public static class Skin
         Paint(Mat.Rock, Rock, 0x282530, 0x3f3b48, 0x524d5b, 0x625d6b, 0x7a7584, 0x6e5c58);
         Paint(Mat.Wood, new Planks().Tone, 0x40260f, 0x6f4520, 0x94602e, 0xaa7339, 0xc99252, 0x5a3417);
         Paint(Mat.Metal, new Plates().Tone, 0x3b434f, 0x69778a, 0x8595a7, 0x9dadbe, 0xc9d6e2, 0x8a5a3c);
+        Paint(Mat.Ice, Ice, 0x3f6f8f, 0x6fa3bd, 0x93c2d6, 0xb4dbe8, 0xe2f6fb, 0xffffff);
+        Paint(Mat.Glass, Glass, 0x36514f, 0x54756f, 0x6b908a, 0x86aba3, 0xb9d8cf, 0xf0fffa);
+        Paint(Mat.Coal, Coal, 0x100e13, 0x1e1b22, 0x2b2730, 0x3a3541, 0x57515f, 0x8f93a6);
+        Paint(Mat.Crystal, Crystal, 0x1d163d, 0x382b6c, 0x55449a, 0x7a63c4, 0xb29df0, 0xdcc9ff);
     }
 
     // a tone from 0 to 1; over 1, the odd colour
@@ -92,6 +96,59 @@ public static class Skin
         if (edge < 3.1f && by - y > -99 && Value(x, y, 16, 16, 12) > .28f) tone += .1f;
         float vein = Mathf.Abs(Value(bx, by * 1.7f % H, 128, 64, 17) - .5f);
         if (vein < .012f && Value(x, y, 128, 128, 18) > .52f) return 1.2f + Hash(x, y, 19) * .5f;
+        return tone;
+    }
+
+    // whether the stone here is another than the one some cells that way: what makes an edge lit on one side and dark on the other
+    static bool Meets(float x, float y, int dx, int dy, int size, int seed) => Stones(x, y, size, seed).id != Stones(x + dx, y + dy, size, seed).id;
+
+    // ice: large clear faces, each of its own light, met by white cracks that come and go; clouds of small bubbles
+    static float Ice(int x, int y)
+    {
+        var (edge, id) = Stones(x, y, 64, 51); var (small, sid) = Stones(x + 40, y + 90, 32, 54);
+        float tone = .42f + (id - .5f) * .26f + (sid - .5f) * .12f + (Value(x, y, 128, 128, 57) - .5f) * .3f;
+        float open = Value(x, y, 32, 32, 58);
+        if (edge < 1.1f && open > .3f) return 1.1f + Hash(x, y, 59) * .4f;                                      // a crack through
+        if (small < .9f && open > .52f) tone += .22f;                                                            // finer ones
+        if (Meets(x, y, -2, 2, 64, 51)) tone += .16f; else if (Meets(x, y, 2, -2, 64, 51)) tone -= .14f;
+        if (Value(x, y, 64, 64, 60) > .6f && Hash(x, y, 61) > .93f) tone += .34f;                                // bubbles
+        return tone;
+    }
+
+    // glass: almost even, darker towards the middle of each pane, with slanting sheens and a scratch now and then
+    static float Glass(int x, int y)
+    {
+        float tone = .4f + (Value(x, y, 128, 128, 62) - .5f) * .2f;
+        float slant = Value(x + y * 2, y, 32, 512, 63) * .6f + Value(x + y * 2, y, 8, 512, 64) * .4f, where = Value(x, y, 128, 64, 65);
+        if (slant > .68f && where > .42f) tone += .26f; else if (slant > .6f && where > .42f) tone += .12f;
+        if (Mathf.Abs(Value(x + y * 4, y, 128, 256, 66) - .5f) < .004f && Value(x, y, 32, 32, 67) > .6f) return 1.1f;
+        if (Hash(x, y, 68) > .997f) tone += .4f;
+        return tone;
+    }
+
+    // coal: lumps of hard faces, some that shine, in beds that lean a little
+    static float Coal(int x, int y)
+    {
+        float by = y + (Value(x, y, 64, 32, 71) - .5f) * 14;
+        var (edge, id) = Stones(x, by, 32, 72); var (small, sid) = Stones(x + 70, by + 30, 16, 75);
+        float tone = .3f + (id - .5f) * .22f + (sid - .5f) * .3f + (Value(x, by, 128, 16, 78) - .5f) * .3f;
+        if (edge < 1.2f) return .02f;
+        if (small < .8f) tone -= .16f;
+        bool lit = Meets(x + 70, by + 30, -1, 1, 16, 75);
+        if (lit && sid > .72f) return 1 + Hash(x, y, 80) * .3f + .01f;                                             // an edge that shines
+        if (lit) tone += .2f;
+        return tone;
+    }
+
+    // crystal: tall leaning shards, each lit down one side and dark down the other
+    static float Crystal(int x, int y)
+    {
+        // (four times as fast across, it would come round every 256 cells: the slow wave makes each round another)
+        float u = x * 4 + y * 2 + Value(x, y, 256, 128, 91) * 420, v = y + Value(x, y, 256, 256, 92) * 160; var (edge, id) = Stones(u, v, 64, 81); var (small, sid) = Stones(u * 2 + 50, v + 60, 64, 84);
+        float tone = .4f + (id - .5f) * .5f + (sid - .5f) * .14f + (Value(x, y, 64, 128, 87) - .5f) * .2f;
+        if (Meets(u, v, -10, 0, 64, 81)) tone += .3f; else if (Meets(u, v, 10, 0, 64, 81)) tone -= .26f;
+        if (edge < 2.5f && Value(x, y, 16, 32, 88) > .5f) return 1.05f + Hash(x, y, 89) * .4f;
+        if (Hash(x, y, 90) > .994f) return 1.3f;
         return tone;
     }
 

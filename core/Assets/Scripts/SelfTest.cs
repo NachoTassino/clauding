@@ -860,10 +860,10 @@ public partial class SelfTest : MonoBehaviour
         app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Rock, 300, 12, 305, 90); Fill(app.grid, Mat.Rock, 500, 12, 505, 90); Fill(app.grid, Mat.Sand, 306, 12, 499, 20); Fill(app.grid, Mat.Water, 306, 21, 499, 70);
         var seen = app.DropBox(new Vector2(350, 95)); var hull = new Dictionary<(int x, int y), byte>(); for (int x = 400; x < 460; x++) for (int y = 75; y < 100; y++) if (x < 405 || x > 454 || y < 80) hull[(x, y)] = 128; app.bodies.Adopt(hull, Mat.Metal);
         app.player.MoveTo(470, 72); for (int i = 0; i < 300; i++) app.Step(); app.Draw();
-        int Blue(int x, int y) { var c = app.Seen(x, y); return c.b - c.r; }
+        int Blue(int x, int y) { var c = app.Seen(x, y); return (c.g + c.b) / 2 - c.r; }      // how far it leans to the colour of the water
         float surface = seen.levels.TryGetValue(Mat.Water, out var lv) ? lv : 0; int cy = Mathf.RoundToInt(seen.physics.position.y * 10), sandy = Blue(320, 15); var boat = app.bodies.list.Find(b => b != seen);
         int inside = Mathf.RoundToInt(surface) - 5, bx = Mathf.RoundToInt(boat.physics.position.x * 10); int wetRows = 0; foreach (var c in app.veil.over) if (c.a > 0) wetRows++;
-        Add("what is under a liquid is seen through it", Blue(350, cy - 12) > 40 && Blue(350, cy + 12) < 0 && sandy > 25 && app.grid.Get(bx, inside) == Mat.Air && Blue(bx, inside) < 30 && wetRows > 25 && wetRows < Figure.H - 8,
+        Add("what is under a liquid is seen through it", Blue(350, cy - 12) > Blue(350, cy + 12) + 25 && sandy > -40 && app.grid.Get(bx, inside) == Mat.Air && Blue(bx, inside) < 15 && wetRows > 25 && wetRows < Figure.H - 8,
             "crate, blue under " + Blue(350, cy - 12) + " and over " + Blue(350, cy + 12) + " the surface at " + surface.ToString("0") + "; sand " + sandy + "; inside the boat " + Blue(bx, inside) + "; " + wetRows + " rows of the model wet");
 
         // a pool of lava lights the air over it, orange, and hardly what is behind a wall
@@ -874,7 +874,7 @@ public partial class SelfTest : MonoBehaviour
 
         // the textures: no part of the room looks like another, a hole does not move what is left, and an object takes its own along
         var alike = new List<string>(); bool unlike = true;
-        foreach (var m in new[] { Mat.Rock, Mat.Wood, Mat.Metal })
+        foreach (var m in new[] { Mat.Rock, Mat.Wood, Mat.Metal, Mat.Ice, Mat.Coal, Mat.Crystal })          // (glass is almost even: any two places are alike)
         {
             float most = 0; int where = 0;
             for (int shift = 16; shift < App.W; shift += 8) { int same = 0, n = 0; for (int y = 0; y < 480; y += 7) for (int x = 0; x + shift < App.W; x += 5) { n++; if (Mathf.Abs(Skin.At((int)m, x, y) - Skin.At((int)m, x + shift, y)) < 12) same++; } if (same / (float)n > most) { most = same / (float)n; where = shift; } }
