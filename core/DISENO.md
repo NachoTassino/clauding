@@ -132,6 +132,10 @@ Manteniendo la tecla de saltar (un toque corto solo salta). Sube a 150 celdas/s,
 
 En la sala empieza **inmortal** (botón o tecla I): el daño se ve y las explosiones lo empujan, pero no pierde vida.
 
+## Texturas de los sólidos
+
+Piedra, madera y metal; faltan hielo, vidrio, carbón y cristal. Una por material, de 1024 × 512 celdas (más grande que la sala, así que en pantalla no se repite), hecha por código al arrancar. El terreno la lee según dónde está la celda; un objeto se lleva su pedazo. Los bordes se aclaran arriba y se oscurecen abajo.
+
 ## Luz
 
 Brillan fuego, lo encendido, lava, lo derretido, la electricidad, el cristal según su carga y, apenas, el magnetismo. La luz se frena en lo sólido (el vidrio la deja pasar) y solo aclara: no hay zonas oscuras.

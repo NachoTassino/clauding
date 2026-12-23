@@ -63,6 +63,7 @@ public class App : MonoBehaviour
         }
         picture = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         pixels = new Color32[W * H];
+        Skin.Make();
         glow = new Glow(W, H);
         figure = new Figure();
         var cam = new GameObject("Camera").AddComponent<Camera>();
@@ -261,7 +262,7 @@ public class App : MonoBehaviour
             {
                 var c = (cx + x, cy + y);
                 if (x * x + y * y > radius * radius || !grid.In(cx + x, cy + y) || sketch.ContainsKey(c) || grid.KindAt(cx + x, cy + y) == Kind.Static) continue;
-                sketch[c] = (byte)Random.Range(0, 256);
+                sketch[c] = Skin.Has((int)brush) ? Skin.At((int)brush, cx + x, cy + y) : (byte)Random.Range(0, 256);
             }
     }
 
@@ -319,10 +320,24 @@ public class App : MonoBehaviour
 
     public static Color32 Colour(byte mat, byte shade)
     {
+        if (Skin.Has(mat)) return Skin.Colour(mat, shade);
         var m = Core.Material.All[mat];
         int tone = m.grain == 0 ? 0 : shade % m.grain - m.grain / 2;
         return new Color32((byte)Mathf.Clamp((int)(m.color >> 16) + tone, 0, 255), (byte)Mathf.Clamp((int)(m.color >> 8 & 255) + tone, 0, 255),
             (byte)Mathf.Clamp((int)(m.color & 255) + tone, 0, 255), 255);
+    }
+
+    // a solid is lit along its top and dark along its foot, where it ends or meets another thing
+    Color32 Edge(int i, int x, int y, Color32 c)
+    {
+        byte m = grid.mat[i]; bool held = grid.held[i];
+        bool Ends(int u, int v) { if (!grid.In(u, v)) return false; int j = v * W + u; return grid.mat[j] != m || grid.held[j] != held; }
+        if (Ends(x, y + 1)) return Color32.Lerp(c, new Color32(255, 250, 235, 255), .3f);
+        if (Ends(x, y - 1)) return Color32.Lerp(c, new Color32(8, 6, 14, 255), .42f);
+        if (Ends(x, y + 2)) return Color32.Lerp(c, new Color32(255, 250, 235, 255), .1f);
+        if (Ends(x + 1, y)) return Color32.Lerp(c, new Color32(8, 6, 14, 255), .25f);
+        if (Ends(x - 1, y)) return Color32.Lerp(c, new Color32(255, 250, 235, 255), .12f);
+        return c;
     }
 
     public void Draw()
@@ -339,9 +354,11 @@ public class App : MonoBehaviour
           for (int i = y * W, end = i + W; i < end; i++)
           {
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
-            pixels[i] = tones[grid.mat[i] << 8 | grid.shade[i]];
+            byte m = grid.mat[i];
+            pixels[i] = tones[m << 8 | (Skin.Has(m) && !grid.held[i] ? Skin.At(m, i - y * W, y) : grid.shade[i])];
+            if (Skin.Has(m)) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
-            if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | grid.shade[i]], pixels[i], grid.life[i] / 255f);      // greyer as it sets
+            if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | Skin.At((int)Mat.Rock, i - y * W, y)], pixels[i], grid.life[i] / 255f);      // greyer as it sets
             if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), .2f + .7f * flicker);      // electrified
             else if (grid.mat[i] == (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(215, 200, 255, 255), grid.life[i] / 255f);      // the fuller, the brighter
           }

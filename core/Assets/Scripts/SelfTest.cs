@@ -757,6 +757,19 @@ public class SelfTest : MonoBehaviour
         float over = app.glow.At(320, 50), behind = app.glow.At(380, 50), dark = app.glow.At(700, 300); var tint = app.glow.Tint(320, 50);
         Add("lava lights the room, and a wall stops it", over > .12f && behind < over * .4f && dark < .01f && tint.r > tint.g * 1.6f, "over it " + over.ToString("0.00") + ", behind the wall " + behind.ToString("0.00") + ", far away " + dark.ToString("0.00") + "; its colour " + tint);
 
+        // the textures: no part of the room looks like another, a hole does not move what is left, and an object takes its own along
+        var alike = new List<string>(); bool unlike = true;
+        foreach (var m in new[] { Mat.Rock, Mat.Wood, Mat.Metal })
+        {
+            float most = 0; int where = 0;
+            for (int shift = 16; shift < App.W; shift += 8) { int same = 0, n = 0; for (int y = 0; y < 480; y += 7) for (int x = 0; x + shift < App.W; x += 5) { n++; if (Mathf.Abs(Skin.At((int)m, x, y) - Skin.At((int)m, x + shift, y)) < 12) same++; } if (same / (float)n > most) { most = same / (float)n; where = shift; } }
+            unlike &= most < .62f; alike.Add(m + " " + (most * 100).ToString("0") + "% at " + where);
+        }
+        Add("the textures do not repeat across the room", unlike, "the most any two places are alike: " + string.Join(", ", alike));
+        app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Rock, 100, 12, 200, 60); app.Draw(); var stayed = app.Seen(150, 40); app.grid.Set(120, 40, Mat.Air); app.Step(); app.Draw(); bool firm = app.Seen(150, 40).Equals(stayed);
+        var box2 = app.DropBox(new Vector2(400, 200), Mat.Wood); app.Step(); byte[] mine = (byte[])box2.shape.tone.Clone(); for (int i = 0; i < 80; i++) app.Step(); int own2 = 0; for (int k = 0; k < box2.cells.Count; k++) if (app.grid.shade[box2.cells[k].y * App.W + box2.cells[k].x] == mine[box2.pixels[k]]) own2++;
+        Add("terrain keeps its texture where it is and an object carries its own", firm && own2 == box2.cells.Count && own2 > 900, "terrain " + (firm ? "the same" : "CHANGED") + "; " + own2 + " of " + box2.cells.Count + " cells of a fallen crate show their own pixel");
+
         int materials = 0; var missing = new List<string>();
         for (int i = 1; i < Core.Material.All.Length; i++)
         {

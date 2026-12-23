@@ -69,7 +69,7 @@ public class Toolbar
             for (int x = 0; x < n; x++)
             {
                 bool there = kind == Kind.Gas ? random.Next(100) < 45 : kind != Kind.Energy || Drawn((Mat)mat, x, y, random);
-                picture.SetPixel(x, y, App.Colour((byte)(there ? mat : 0), (byte)random.Next(256)));
+                picture.SetPixel(x, y, App.Colour((byte)(there ? mat : 0), Skin.Has(mat) ? Skin.At(mat, x + 40, y + 20) : (byte)random.Next(256)));
             }
         picture.Apply();
         return picture;

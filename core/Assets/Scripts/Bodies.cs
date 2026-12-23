@@ -15,7 +15,7 @@ public class Bodies
         public Shape shape;
         public Mat mat;
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
-        internal List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
+        public List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
         internal (Vector2 p, float cos, float sin) placed; internal bool whole;      // where it was last written, and whether every pixel found its cell
         public float wet;                                                   // the share of it under liquid
@@ -59,8 +59,9 @@ public class Bodies
     public Body Drop(Vector2 centre, int w, int h, Mat mat = Mat.Wood)
     {
         var shape = new Shape(w, h);
+        int skinX = Random.Range(0, Skin.W), skinY = Random.Range(0, Skin.H);          // each its own piece of the texture
         for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) shape.Add(x, y, (byte)Random.Range(0, 256));
+            for (int x = 0; x < w; x++) shape.Add(x, y, Skin.Has((int)mat) ? Skin.At((int)mat, skinX + x, skinY + y) : (byte)Random.Range(0, 256));
         shape.Weigh();
         return Create(shape, mat, centre, PhysicsRotate.identity, Vector2.zero, 0);
     }
