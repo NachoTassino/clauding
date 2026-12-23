@@ -456,7 +456,7 @@ public class App : MonoBehaviour
             if (lines) bar.Grid(x, y + H * scale, scale, W, H);
             if (vitals)
                 foreach (var b in bodies.list)
-                    if (b.barrel != null && b.cells.Count > 0) bar.Life(new Vector2(x + (b.x0 + b.x1 + 1) * .5f * scale, y + (H - b.y1 - 1) * scale), 12 * scale, b.barrel.life, b.barrel.pace);
+                    if (b.barrel != null && b.cells.Count > 0) bar.Life(new Vector2(x + (b.x0 + b.x1 + 1) * .5f * scale, y + (H - b.y1 - 1) * scale), 14 * scale, b.barrel.life, b.barrel.pace);
             if (measured != null)
             {
                 var (a, b) = measured.Value; var low = Vector2Int.Min(a, b); var high = Vector2Int.Max(a, b) + Vector2Int.one;

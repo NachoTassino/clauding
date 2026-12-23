@@ -905,9 +905,9 @@ public class SelfTest : MonoBehaviour
     void Barrels()
     {
         void Bare() { app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; app.player.MoveTo(820, 12); }
-        Bodies.Body Stand(float x, float y = 18.2f) { var b = app.bodies.Drop(new Vector2(x, y), Prop.Barrel); for (int i = 0; i < 40; i++) app.Step(); return b; }
+        Bodies.Body Stand(float x, float y = 21.2f) { var b = app.bodies.Drop(new Vector2(x, y), Prop.Barrel); for (int i = 0; i < 40; i++) app.Step(); return b; }
         // a touch of something at its left side, for one step
-        void Touch(Bodies.Body b, Mat m, int up = 7) { app.grid.Set(b.x0 - 1, b.y0 + up, m); app.Step(); if (app.grid.Get(b.x0 - 1, b.y0 + up) == m) app.grid.Set(b.x0 - 1, b.y0 + up, Mat.Air); }
+        void Touch(Bodies.Body b, Mat m, int up = 10) { app.grid.Set(b.x0 - 1, b.y0 + up, m); app.Step(); if (app.grid.Get(b.x0 - 1, b.y0 + up) == m) app.grid.Set(b.x0 - 1, b.y0 + up, Mat.Air); }
         // of all that are there, the one that still has its life
         Bodies.Barrel Alive() => app.bodies.list.Find(b => b.barrel != null)?.barrel;
 
@@ -940,7 +940,7 @@ public class SelfTest : MonoBehaviour
         var harms = new List<string>(); bool all = true;
         foreach (var m in new[] { Mat.Fire, Mat.Lava, Mat.Molten, Mat.MoltenGlass, Mat.Acid, Mat.Molecular, Mat.AcidVapour, Mat.Spark, Mat.Water, Mat.Oil, Mat.Sand, Mat.Smoke, Mat.Steam, Mat.Frost, Mat.Mercury, Mat.Cement, Mat.Magnet })
         {
-            Bare(); var b = Stand(300); for (int k = 0; k < 3; k++) for (int up = 2; up < 10; up++) if (k == 0) app.grid.Set(b.x0 - 1, b.y0 + up, m); app.Step();
+            Bare(); var b = Stand(300); for (int k = 0; k < 3; k++) for (int up = 3; up < 15; up++) if (k == 0) app.grid.Set(b.x0 - 1, b.y0 + up, m); app.Step();
             bool bad = m <= Mat.Actor ? m == Mat.Fire : false; bad |= m == Mat.Fire || m == Mat.Lava || m == Mat.Molten || m == Mat.MoltenGlass || m == Mat.Acid || m == Mat.Molecular || m == Mat.AcidVapour || m == Mat.Spark;
             var now = Alive(); if (now == null || now.hurt != bad) { all = false; harms.Add(m + (bad ? " DOES NOTHING" : " HURTS IT")); } else if (bad) harms.Add(m + " " + now.life.ToString("0.0"));
         }
@@ -948,8 +948,8 @@ public class SelfTest : MonoBehaviour
         Add("what hurts the player hurts a barrel", all && blown, string.Join(", ", harms) + "; gunpowder near it, " + near.life.ToString("0") + ", and far away " + far.life.ToString("0"));
 
         // cut: a hole hurts it and leaks; in two, the larger piece keeps the life and the other is scrap
-        Bare(); Stand(300); app.bodies.Cut(new Vector2(303, 18), 1.5f); app.Step(); var holed = Alive(); float bored = holed.life; bool leaks = holed.holes.Count == 1; for (int i = 0; i < 40; i++) app.Step(); int spilt = app.grid.Count(Mat.Oil);
-        Bare(); Stand(300); for (int x = 288; x <= 312; x += 1) app.bodies.Cut(new Vector2(x, 19.5f), .3f); app.Step(); int pieces = app.bodies.list.Count, living = app.bodies.list.FindAll(b => b.barrel != null).Count; bool larger = app.bodies.list.TrueForAll(b => b.barrel == null || b.shape.Count > 40);
+        Bare(); Stand(300); app.bodies.Cut(new Vector2(304, 21), 1.5f); app.Step(); var holed = Alive(); float bored = holed.life; bool leaks = holed.holes.Count == 1; for (int i = 0; i < 40; i++) app.Step(); int spilt = app.grid.Count(Mat.Oil);
+        Bare(); Stand(300); for (int x = 288; x <= 312; x += 1) app.bodies.Cut(new Vector2(x, 22.5f), .3f); app.Step(); int pieces = app.bodies.list.Count, living = app.bodies.list.FindAll(b => b.barrel != null).Count; bool larger = app.bodies.list.TrueForAll(b => b.barrel == null || b.shape.Count > 90);
         Add("a cut barrel leaks, and only one piece keeps its life", bored < 97 && bored > 60 && leaks && spilt > 8 && pieces == 2 && living == 1 && larger, "a hole: life " + bored.ToString("0") + ", " + spilt + " cells of oil out; in two: " + pieces + " pieces, " + living + " alive");
 
         // it throws him and hurts him, less behind a wall and further off; it throws objects; and one sets off the next, but not one far away
@@ -957,14 +957,14 @@ public class SelfTest : MonoBehaviour
         var close = Hit(12, false); var mid = Hit(34, false); var off = Hit(90, false); var behind = Hit(40, true);
         Bare(); var bomb = Stand(300); var box = app.bodies.Drop(new Vector2(345, 28), 32, 32, Mat.Rock); for (int i = 0; i < 40; i++) app.Step(); bomb.barrel.life = 1; bomb.barrel.hurt = true; float thrown = 0; for (int i = 0; i < 60; i++) { app.Step(); foreach (var b in app.bodies.list) if (b.mat == Mat.Rock) thrown = Mathf.Max(thrown, b.physics.linearVelocity.magnitude); }
         Add("an explosion hurts and throws him, and throws objects", close.health < 30 && mid.health > close.health && mid.health < 90 && off.health == 100 && behind.health == 100 && close.speed > 1 && thrown > 1.5f, "beside it, health " + close.health.ToString("0") + "; at 34 cells " + mid.health.ToString("0") + "; at 90, " + off.health.ToString("0") + "; behind a wall " + behind.health.ToString("0") + "; a block of rock thrown at " + thrown.ToString("0.0") + " m/s");
-        Bare(); var row = new List<Bodies.Body>(); for (int i = 0; i < 6; i++) row.Add(app.bodies.Drop(new Vector2(200 + 22 * i, 18.2f), Prop.Barrel)); var lone = Stand(600); row[0].barrel.life = 1; row[0].barrel.hurt = true; int chain = 0, bursts = 0; while (app.bodies.list.Count > 1 && chain < 600) { app.Step(); chain++; bursts += app.grid.blasts.FindAll(b => b.big).Count; } for (int i = 0; i < 3; i++) { app.Step(); bursts += app.grid.blasts.FindAll(b => b.big).Count; }
+        Bare(); var row = new List<Bodies.Body>(); for (int i = 0; i < 6; i++) row.Add(app.bodies.Drop(new Vector2(200 + 22 * i, 21.2f), Prop.Barrel)); var lone = Stand(600); row[0].barrel.life = 1; row[0].barrel.hurt = true; int chain = 0, bursts = 0; while (app.bodies.list.Count > 1 && chain < 600) { app.Step(); chain++; bursts += app.grid.blasts.FindAll(b => b.big).Count; } for (int i = 0; i < 3; i++) { app.Step(); bursts += app.grid.blasts.FindAll(b => b.big).Count; }
         Add("one barrel sets off the next", app.bodies.list.Count == 1 && lone.barrel.life == 100 && bursts == 6 && chain > 20 && chain < 200, "six in a row gone in " + (chain / 60f).ToString("0.0") + " s with " + bursts + " explosions; the one far away at " + lone.barrel.life);
 
         // each kind: what it holds does not hurt it, so it lasts ten seconds; then that comes out, with its energy. And its pace is told
         var kinds = new List<string>(); bool each = true;
         foreach (var kind in new[] { Prop.Barrel, Prop.Cold, Prop.Acid })
         {
-            Bare(); var b = app.bodies.Drop(new Vector2(300, 18.2f), kind); for (int i = 0; i < 40; i++) app.Step(); var it = b.barrel; it.hurt = true; it.holes.Add((.5f, 6, -1, 0));
+            Bare(); var b = app.bodies.Drop(new Vector2(300, 21.2f), kind); for (int i = 0; i < 40; i++) app.Step(); var it = b.barrel; it.hurt = true; it.holes.Add((.5f, 9, -1, 0));
             int lasts = 0, fire = 0, energy = 0, free = 0; float pace = 0; while (it.life > 0 && lasts < 900) { app.Step(); lasts++; if (lasts == 200) pace = it.pace; }
             int before = app.grid.Count(kind.holds);
             while (app.bodies.list.Exists(x => x.barrel != null) && lasts < 1000) { app.Step(); lasts++; }
@@ -973,7 +973,7 @@ public class SelfTest : MonoBehaviour
             kinds.Add((good ? "" : "WRONG ") + kind.name + ": " + (lasts / 60f).ToString("0.0") + " s at " + pace.ToString("0.0") + " a second, " + before + " cells of what it holds leaked and " + free + " after, " + energy + " of its energy, " + fire + " of fire");
         }
         Add("each kind of barrel lasts alike and frees its own", each, string.Join("; ", kinds));
-        Bare(); Fill(app.grid, Mat.Rock, 250, 12, 254, 60); Fill(app.grid, Mat.Rock, 396, 12, 400, 60); Fill(app.grid, Mat.Water, 255, 12, 395, 40); var ice = Stand(325); app.bodies.Clear(); var frozen = app.bodies.Drop(new Vector2(325, 18.2f), Prop.Cold); frozen.barrel.life = 1; frozen.barrel.hurt = true; for (int i = 0; i < 90; i++) app.Step();
+        Bare(); Fill(app.grid, Mat.Rock, 250, 12, 254, 60); Fill(app.grid, Mat.Rock, 396, 12, 400, 60); Fill(app.grid, Mat.Water, 255, 12, 395, 40); var ice = Stand(325); app.bodies.Clear(); var frozen = app.bodies.Drop(new Vector2(325, 21.2f), Prop.Cold); frozen.barrel.life = 1; frozen.barrel.hurt = true; for (int i = 0; i < 90; i++) app.Step();
         int icy = app.grid.Count(Mat.Ice), wet = app.grid.Count(Mat.Water);
         Add("a cold explosion freezes the water around it", icy > 500 && app.bodies.list.Count == 0, icy + " cells of ice, " + wet + " still water");
         app.Reset(); var life = app.bar.buttons.Find(b => b.tip.StartsWith("Ver la vida")); bool shown = app.vitals; life.left(); bool hidden = !app.vitals && !life.lit(); life.left();
