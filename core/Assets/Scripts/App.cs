@@ -12,7 +12,7 @@ public class App : MonoBehaviour
 
     public Cells grid;
     public Player player;
-    bool jumped;
+    public bool jumped;                              // the jump key went down since the last step
     public bool immortal = true;                     // the player cannot die: how the sandbox starts
     public bool vitals = true;                       // the life of the objects that have one shows over them
     public bool endless = true;                      // his jetpack never runs out: also how the sandbox starts
@@ -206,7 +206,7 @@ public class App : MonoBehaviour
         jumped = false;
         exhaust.Step(grid, player, figure.Facing);
         bodies.Step(player.Dead ? null : player);
-        foreach (var b in bodies.list) if (b.barrel != null && b.barrel.Sparking) for (int k = 0; k < 2; k++) exhaust.Spark(bodies.Wound(b));
+        foreach (var b in bodies.list) if (b.barrel != null && b.barrel.Sparking) for (int k = 0; k < 2; k++) exhaust.Spark(bodies.Wound(b), b.prop.spark, b.prop.dying);
         grid.Step();
     }
 
@@ -426,7 +426,7 @@ public class App : MonoBehaviour
             GUI.EndClip();
             if (vitals)
                 foreach (var b in bodies.list)
-                    if (b.barrel != null && b.cells.Count > 0) bar.Life(new Vector2(x + (b.x0 + b.x1 + 1) * .5f * scale, y + (H - b.y1 - 1) * scale), 16 * scale, b.barrel.life, b.barrel.pace);
+                    if (b.barrel != null && b.cells.Count > 0) bar.Life(new Vector2(x + (b.x0 + b.x1 + 1) * .5f * scale, y + (H - b.y1 - 1) * scale), 12 * scale, b.barrel.life, b.barrel.pace);
         }
         bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));

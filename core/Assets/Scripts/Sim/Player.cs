@@ -111,6 +111,9 @@ namespace Core
         // step is high: so it climbs stairs, and slopes of up to 45 degrees, but anything steeper stops it
         int Climb(int x, int y, int dir)
         {
+            // a barrel is no step, however low: he pushes it, or jumps
+            int front = dir > 0 ? x + Wide : x - 1;
+            for (int dy = 0; dy < Stair; dy++) if (grid.In(front, y + dy) && grid.spared.Contains((y + dy) * grid.W + front)) return 0;
             for (int up = 1; up <= Stair && Fits(x, y + up); up++)
             {
                 int k = 1;

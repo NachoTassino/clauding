@@ -254,7 +254,6 @@ public partial class Bodies
         Parallel.For(0, poses.Length, i => { if (!list[i].whole || list[i].placed != poses[i]) covers[i] = Cover(list[i].shape, poses[i]); });
         for (int i = 0; i < covers.Length; i++)
             if (covers[i] != null) { Write(list[i], covers[i]); list[i].placed = poses[i]; list[i].whole = list[i].cells.Count == covers[i].Count; }
-        if (!grid.Due) return;
         grid.spared.Clear();
         foreach (var b in list) if (b.barrel != null) foreach (var (x, y) in b.cells) grid.spared.Add(y * grid.W + x);
     }

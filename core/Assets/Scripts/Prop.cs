@@ -12,6 +12,7 @@ public class Prop
     public float life;                        // 0 when it has none: then it is only a look
     public Mat holds; public float full;      // what is inside, and how many cells of it
     public Mat energy;                        // and what comes out with it when it goes off
+    public Color spark = new Color(1, .78f, .25f), dying = new Color(.8f, .22f, .05f);      // the sparks it throws before: at first, and as they go out
 
     // the paints of the drawings
     static readonly (char key, uint colour)[] Paints =
@@ -50,30 +51,22 @@ public class Prop
         new Prop { name = "Barril explosivo", mat = Mat.Metal, life = 100, holds = Mat.Oil, full = 600, energy = Mat.Fire, looks = new[]
             {
                 // red, with a flame
-                ".dddddddccccccbbb./abbbbbbbaaaaaaaaaa/rRRoooRRRRRRrrrrmm/rRwoooRRRRRRrmrrmm/rRwoooRRRRRRrrmrmm/rRRoooRRRRRRrrrrmm/" +
-                "RoooooooRRRRRRrrrm/mrrrrrrrmmmmmmmmmm/rRRoooRRwRRRrrrrmm/rRRoooRRwwRRrrrrmm/rRRoooRwwwRRrrrrmm/rRRooowwYwwRrrrrmm/" +
-                "rRRooowYYYwRrrrrmm/rRRooowYYYwRrrrrmm/rRRoooRwYwRRrrrrmm/rRRoooRRRRRRrrrrmm/RoooooooRRRRRRrrrm/mrrrrrrrmmmmmmmmmm/" +
-                "rRRoooRRRRRRrrrrmm/rRmomoRRRRRRrrrrmm/rRRmooRRRRRRmrrrmm/rRRoooRRRRRRrrrrmm/cdddddddccccccbbba/.bbbbbbbaaaaaaaaa.",
+                ".ddcccbb./RooRRRrrm/rRRrrrmmm/RooRwRrrm/RoowwRrrm/RoowYwrrm/" +
+                "RowYYwrrm/RooYwRrrm/RooRRRrrm/rRRrrrmmm/RooRRRrrm/.ccbbbaa.",
                 // bare steel, with a striped band
-                ".dddddddccccccbbb./abbbbbbbaaaaaaaaaa/ghhccchhRRhhggggaa/ghhcrrhhRRhhggggaa/ghhccrhhhhhhggggaa/hccccccchhhhhhggga/" +
-                "agggggggaaaaaaaaaa/aaaaaaaaaaaaaaaaaa/kYYYkkkYYYkkkyyykk/YYYkkkYYYkkkyyykkk/YYkkkYYYkkkYyykkky/YkkkYYYkkkYYykkkyy/" +
-                "kkkYYYkkkYYYkkkyyy/kkYYYkkkYYYkkkyyyk/kYYYkkkYYYkkkyyykk/YYYkkkYYYkkkyyykkk/aaaaaaaaaaaaaaaaaa/hccccccchhhhhhggga/" +
-                "agggggggaaaaaaaaaa/ghhccchhhhhhggggaa/ghhrcchhhhhhrrggaa/ghhccchhhhhhgrggaa/cdddddddccccccbbba/.bbbbbbbaaaaaaaaa.",
+                ".ddcccbb./hcrhhhgga/ghhgggaaa/hcchhhgga/kkYYkkyyk/kYYkkYykk/" +
+                "YYkkYYkky/YkkYYkkyy/hcchhhgga/ghhgggaaa/hcchhrgga/.ccbbbaa.",
             } },
-        new Prop { name = "Barril congelante", mat = Mat.Metal, life = 100, holds = Mat.Freezing, full = 600, energy = Mat.Frost, looks = new[]
+        new Prop { name = "Barril congelante", mat = Mat.Metal, life = 100, holds = Mat.Freezing, full = 600, energy = Mat.Frost, spark = new Color(.35f, .88f, 1), dying = new Color(.1f, .35f, .7f), looks = new[]
             {
-                ".dddddddccccccbbb./abbbbbbbaaaaaaaaaa/vvvv6vv77v77888899/vvv666v77777888899/87v666777777888899/877666777777888899/" +
-                "766666667777778889/988888889999999999/87766677v777888899/877666v7v7v7888899/8776667vvv77888899/87766vvvvvvv888899/" +
-                "8776667vvv77888899/877666v7v7v7888899/87766677v777888899/877666777777888899/766666667777778889/988888889999999999/" +
-                "877666777777888899/877666777777888899/877666777777998899/877666777777889899/cdddddddccccccbbba/.bbbbbbbaaaaaaaaa.",
+                ".ddcccbb./vv6v77889/877888999/76v7v7v89/766vvv889/76vvdvv89/" +
+                "766vvv889/76v7v7v89/766777889/877888999/766777889/.ccbbbaa.",
             } },
         // of glass, which no acid touches: one of metal would not last
-        new Prop { name = "Barril ácido", mat = Mat.Glass, life = 100, holds = Mat.Molecular, full = 600, energy = Mat.Spark, looks = new[]
+        new Prop { name = "Barril ácido", mat = Mat.Glass, life = 100, holds = Mat.Molecular, full = 600, energy = Mat.Spark, spark = new Color(.55f, 1, .25f), dying = new Color(.12f, .5f, .1f), looks = new[]
             {
-                ".dddddddccccccbbb./bccdddccccccbbbbaa/aaaaaaaaaaaaaaaaaa/cahhhhhhcahhhhhhba/cappppppcappppppba/caqpppqqcaqqttttba/" +
-                "caqpppqqcaqqtwttba/caqpppqqcaqqttttba/caqpppqqcaqqttttba/caqpppqqcaqqwtttba/caqpppqqcaqqttttba/bbbbbbbbbbbbbbbbbb/" +
-                "aaaaaaaaaaaaaaaaaa/caqpppqqcaqqttttba/caqpppqqcaqqttttba/caqpppqqcaqpttttba/caqpppqqcaqqttttba/caqpwpqqcaqqttttba/" +
-                "caqpppqqcaqqtwttba/caqpppwqcaqqttttba/caqpppqqcaqqttttba/aaaaaaaaaaaaaaaaaa/bccdddccccccbbbbaa/.ccdddccccccbbbba.",
+                ".ddcccbb./aaaaaaaaa/chhhbhhha/cpppbpppa/cppqbqtta/cppwbqpta/" +
+                "cppqbqtta/cpwqbqtta/cppqbqtta/cppqbqtta/aaaaaaaaa/.ccbbbaa.",
             } },
     };
     public static Prop Crate => All[0];

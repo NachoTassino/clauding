@@ -146,12 +146,13 @@ Una categoría aparte (`Prop.cs`), para darle vida a la sala: cada uno es una fi
 
 ## Barriles
 
-El **barril explosivo**, de metal y 18 × 24, con dos dibujos (rojo con llama, y acero con franja a rayas) que son iguales por dentro: 600 celdas de aceite. Tiene 100 puntos de vida (`Barrels.cs`):
+El **barril explosivo**, de metal y 9 × 12, con dos dibujos (rojo con llama, y acero con franja a rayas) que son iguales por dentro: 600 celdas de aceite. Tiene 100 puntos de vida (`Barrels.cs`):
 
 - Lo daña lo mismo que al jugador, con los mismos números, y las explosiones según la distancia. Perder celdas (ácido, corte) también: un punto cada una. Los golpes y las caídas, no.
-- Con el primer daño **pierde 10 puntos por segundo solo**, y por donde lo recibió sale un hilo de aceite sin prender (hasta tres agujeros). Desde el 50% larga un poco de humo; en el último 10%, chispas, que son solo dibujo.
+- Con el primer daño **pierde 10 puntos por segundo solo**, y por donde lo recibió sale un hilo de aceite sin prender (hasta tres agujeros). Desde el 50% larga un poco de humo; en el último 10%, chispas, que son solo dibujo (naranjas; celestes en el congelante, verdes en el ácido).
 - El **agua** lo salva si le queda 30% o más y le toca al menos un cuarto del contorno: deja de perder vida y aceite, hasta que algo lo vuelva a dañar. Con menos, sigue.
 - Partido en dos, la vida se queda en el pedazo más grande; el otro es chatarra.
+- El jugador no lo sube como un escalón, aunque sea bajo: lo empuja o lo salta.
 - En cero **explota** a las pocas décimas. Si algo que no sea la goma no deja un pedazo que valga, también.
 
 Los otros dos viven y pierden igual; lo que cada uno tiene adentro no lo daña:
@@ -168,7 +169,7 @@ El botón de la barra (tecla Q) muestra sobre cada objeto con vida cuánta le qu
 
 `Sim/Blast.cs`. Radio 32 para todos los barriles. La fuerza sale del centro en todas direcciones y cada celda que cruza le resta según su dureza (piedra 1, metal 6, madera 0,3, vidrio 0,2; polvos y líquidos, poco):
 
-- **Terreno y objetos:** en piedra abre un cráter de unas 15 celdas; en metal, de unas 5. Un tercio vuela como arena o limaduras; el resto desaparece. Los líquidos y los polvos salen despedidos. Detrás de una pared gruesa no llega.
+- **Terreno y objetos:** en piedra abre un cráter de unas 18 celdas; en metal, de unas 5. Un tercio vuela como arena o limaduras; el resto desaparece. Los líquidos y los polvos salen despedidos. Detrás de una pared gruesa no llega.
 - **Lo que suelta** son dos datos del barril: la materia que le quedaba adentro y una energía (este, aceite y fuego). Otro tipo de barril es otra fila con otro par.
 - **Jugador:** hasta 110 de daño pegado, menos con la distancia, nada a 51 celdas; lo empuja. **Objetos:** los empuja y los hace girar, según su peso.
 - **Otros barriles:** les saca 1,5 veces más, así que los pegados estallan enseguida, y los de más lejos quedan perdiendo vida.

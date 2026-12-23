@@ -12,9 +12,8 @@ namespace Core
         // The explosions of the last step, for whoever moves what is not in the grid. A big one is one of these; the others, a grain's
         public readonly List<(int x, int y, int r, bool big)> blasts = new List<(int x, int y, int r, bool big)>();
         readonly List<(int x, int y, int r, Mat holds, int amount, Mat energy)> due = new List<(int, int, int, Mat, int, Mat)>();
-        // cells that no explosion breaks, by index: the barrels, which have a life of their own
+        // the cells of the barrels, by index: no explosion breaks them, as they have a life of their own, and he does not step over them
         public readonly HashSet<int> spared = new HashSet<int>();
-        public bool Due => due.Count > 0;
 
         const float Might = 75;                  // cells of rock it could go through right beside it; it fades to nothing at its radius
 
