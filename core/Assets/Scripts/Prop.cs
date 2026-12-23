@@ -10,6 +10,7 @@ public class Prop
     public Mat mat;
     public string[] looks;                    // the drawings to pick from: rows from the top, joined by '/'; '.' is nothing
     public float life;                        // 0 when it has none: then it is only a look
+    public Item item;                         // what it is in his pack, if he can take it
     public Mat holds; public float full;      // what is inside, and how many cells of it
     public Mat energy;                        // and what comes out with it when it goes off
     public Color spark = new Color(1, .78f, .25f), dying = new Color(.8f, .22f, .05f);      // the sparks it throws before: at first, and as they go out
@@ -23,6 +24,7 @@ public class Prop
         ('m', 0x4a1612), ('o', 0xdf7350), ('k', 0x1c1e24), ('y', 0xa8761c), ('Y', 0xe0b02f), ('g', 0x46505c), ('h', 0x727f8d),      // more of it, and steel
         ('6', 0xb5eff2), ('7', 0x5cbcd4), ('8', 0x36809f), ('9', 0x1f4a63), ('v', 0xf2fbff),                       // cold
         ('p', 0xe3ee6a), ('q', 0xb0a824), ('t', 0x74711a), ('u', 0x3a3d14),                                         // acid behind glass
+        ('A', 0x3a3644), ('B', 0x5d5867), ('C', 0x858091),                                                          // stone. (No more fit: the palette has 256)
     };
     // eight shades of each, a breath apart: what a cell of a drawing holds as its tone
     public static readonly Color32[] Palette = new Color32[256];
@@ -72,7 +74,13 @@ public class Prop
                 "cappqqbqpttba/capwqqbqqttba/cappqqbqqttba/bbbbbbbbbbbaa/cappqqbqqttba/cappqqbqqttba/" +
                 "capppqbqqwtba/cappqqbqqttba/cappqqbqqttba/aaaaaaaaaaaaa/bcddcccccbbaa/.bccbbbbbaaa.",
             } },
+        new Prop { name = "Roca", mat = Mat.Rock, item = Item.Rock, looks = new[]
+            {
+                "...CCCC.../.CCCBBCB../CCBBBBBBB./CBBBABBBBA/BBBBBBABBA/BABBBBBBAA/.BBABBAAA./..AAAAAA..",
+                "..CCCC..../.CCBBCCB../.CBBBBBBB./CCBBABBBBA/CBBBBBBBAA/BBABBBABA./.ABBBBAA../..AAAA....",
+            } },
     };
+    public static Prop Of(Item item) => System.Array.Find(All, p => p.item == item);
     public static Prop Crate => All[0];
     public static Prop Barrel => All[1];
     public static Prop Cold => All[2];

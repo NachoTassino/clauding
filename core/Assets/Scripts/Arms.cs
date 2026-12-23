@@ -2,12 +2,16 @@ using System.Collections.Generic;
 using Core;
 using UnityEngine;
 
-// The weapons he carries, and the two ways of using the mouse in the sandbox: to draw, or to shoot.
+// What he does with what he carries, and the two ways of using the mouse in the sandbox: to draw, or to shoot.
 public partial class App
 {
     public bool armed;                               // the mouse shoots; otherwise it draws
-    public readonly Weapon[] arms = new Weapon[4];
-    public int held;                                 // which of them is in his hands
+    public readonly Pack pack = new Pack();
+    public Weapon[] arms => pack.arms;
+    public int held;                                 // what is in his hands: a weapon, or past them one of the items
+    public Menu menu;
+    Item Handy => held < arms.Length ? null : pack.items[held - arms.Length];
+    Weapon Gun => held < arms.Length ? arms[held] : null;
     public Shots shots = new Shots();
     public Vector2 target;                           // the cell he aims at
     public bool firing;                              // the trigger is down
@@ -18,7 +22,7 @@ public partial class App
     Vector2 Shoulder => new Vector2(player.X + Player.Wide * .5f, player.Y + 19);
     Vector2 Aim { get { var way = target - Shoulder; return way.magnitude < 1 ? new Vector2(figure.Facing, 0) : way.normalized; } }
 
-    static readonly string[] Drawings =
+    public static readonly string[] Drawings =
     {
         "............/............/............/..#########./..#++++++##./..######..../..##+......./..##......../..##......../............/............/............",
         "............/............/............/.########.../##++++++####/############/..##+#+#..../..##.#.#..../..##...#..../............/............/............",
@@ -31,39 +35,79 @@ public partial class App
     void Arsenal()
     {
         draws = bar;
-        guns = new Toolbar();
+        guns = new Toolbar { low = true };
+        menu = new Menu(this);
         guns.Label("Modo"); Switch(guns);
         guns.Space();
         guns.Label("Poner en la mano un arma nueva");
         for (int i = 0; i < WeaponType.All.Length; i++)
         {
             var type = WeaponType.All[i];
-            var piece = guns.Add(Toolbar.Icon(Drawings[i]), type.name + ": " + type.about, () => arms[held] = new Weapon(type, Dice));
-            piece.lit = () => arms[held].type == type;
+            var piece = guns.Add(Toolbar.Icon(Drawings[i]), type.name + ": " + type.about, () => { if (held >= arms.Length) held = Mathf.Max(0, System.Array.IndexOf(arms, null)); arms[held] = new Weapon(type, Dice); });
+            piece.lit = () => Gun?.type == type;
             if (i < arms.Length) arms[i] = new Weapon(type, Dice);
         }
+        pack.items[0] = Item.Rock; pack.bag[0] = Item.Rock; for (int i = 1; i < 4; i++) pack.bag[i] = Projectile.Bolt;
         Switch(draws);
     }
 
     void Switch(Toolbar on)
     {
-        var swap = on.Add(Toolbar.Icon("............/.....##...../...##++##.../..#..++..#../.#...##...#./.#+######+#./.#+######+#./.#...##...#./..#..++..#../...##++##.../.....##...../............"), "Cambiar entre dibujar y disparar  (Tab)", Arm, 104);
+        var swap = on.Add(Toolbar.Icon("............/.....##...../...##++##.../..#..++..#../.#...##...#./.#+######+#./.#+######+#./.#...##...#./..#..++..#../...##++##.../.....##...../............"), "Cambiar entre dibujar y disparar  (Control)", Arm, 104);
         swap.caption = () => armed ? "Disparar" : "Dibujar"; swap.lit = () => armed;
     }
 
-    public void Arm() { Finish(); measured = null; armed = !armed; firing = false; bar = armed ? guns : draws; }
+    public void Arm() { Finish(); measured = null; armed = !armed; firing = false; menu.open = false; menu.dragged = null; bar = armed ? guns : draws; }
 
     // one step: the weapons gain energy, the one in his hands fires, and what is in the air goes on
     void Shoot()
     {
-        foreach (var w in arms) w.Step();
-        if (armed && firing && !player.Dead)
+        foreach (var w in arms) w?.Step();
+        if (armed && firing && !player.Dead && Gun != null)
         {
             var out_ = new List<(Projectile what, float turn)>();
-            arms[held].Fire(out_, Dice);
+            Gun.Fire(out_, Dice);
             float angle = Mathf.Atan2(Aim.y, Aim.x);
-            foreach (var (what, turn) in out_) { float a = angle + turn * Mathf.Deg2Rad; shots.Launch(grid, Shoulder, new Vector2(Mathf.Cos(a), Mathf.Sin(a)), Muzzle, what, arms[held].speed); }
+            foreach (var (what, turn) in out_) { float a = angle + turn * Mathf.Deg2Rad; shots.Launch(grid, Shoulder, new Vector2(Mathf.Cos(a), Mathf.Sin(a)), Muzzle, what, Gun.speed); }
         }
         shots.Step(grid, bodies, exhaust);
     }
+
+    // the wheel goes over what there is, and passes what is empty
+    public void Turn(int by)
+    {
+        int all = arms.Length + pack.items.Length;
+        for (int k = 1; k <= all && by != 0; k++)
+        {
+            int at = ((held + by * k) % all + all) % all;
+            if (at < arms.Length ? arms[at] != null : pack.items[at - arms.Length] != null) { held = at; return; }
+        }
+    }
+
+    const float Throwing = 23;                       // m/s
+    // the item in his hands flies where he aims, as an object like any other
+    public void Throw()
+    {
+        if (Handy == null || player.Dead) return;
+        var way = Aim; float far = 0;
+        while (far < 14 && !Shots.Stops(grid, Shoulder.x + way.x * (far + 5), Shoulder.y + way.y * (far + 5))) far++;
+        var b = bodies.Drop(Shoulder + way * far, Prop.Of(Handy));
+        b.physics.linearVelocity = way * Throwing + new Vector2(player.Vx, player.Vy) * 30 / CellsPerMetre;      // and half of his own speed
+        b.physics.angularVelocity = Random.Range(-500f, 500f);
+        pack.items[held - arms.Length] = null;
+    }
+
+    // the nearest thing he can take, within reach
+    public Bodies.Body Near()
+    {
+        Bodies.Body found = null; float least = 26; var he = new Vector2(player.X + Player.Wide * .5f, player.Y + Player.Tall * .4f);
+        foreach (var b in bodies.list)
+        {
+            if (b.prop?.item == null) continue;
+            float far = (b.physics.position * CellsPerMetre - he).magnitude;
+            if (far < least) (found, least) = (b, far);
+        }
+        return found;
+    }
+    public bool Pick() { var b = Near(); if (b == null || player.Dead || !pack.Take(b.prop.item)) return false; bodies.Remove(b); return true; }
 }

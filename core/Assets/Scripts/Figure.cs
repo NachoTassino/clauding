@@ -29,8 +29,9 @@ public class Figure
     readonly List<Leg> legs = new List<Leg>();
     public float Facing => facing;
     float time, phase, move, air, swim, fall, facing = 1, yaw = 120, forward, hurt;
-    public Vector2? aim;                                // which way he points his gun; null: his hands are empty
-    Transform gun;
+    public Vector2? aim;                                // which way he looks and points what he holds; null: nothing
+    public bool gunned, stoned;                         // what that is: a gun, or a rock
+    Transform gun, stone;
     Spring lean, land, flinch;
     Transform hips, spine, chest, neck, head, shoulderL, elbowL, handL, shoulderR, elbowR, handR;
     Transform[] antenna;
@@ -91,11 +92,13 @@ public class Figure
         head.localRotation = Rot(-1.2f - breathe * 1.2f + flinch.x * 18 - swim * 10 - (aim?.y ?? 0) * 28, Mathf.Sin(time * .6f) * 16 * still * (1 - air), 0);
 
         // the gun: before his chest, on the side that is seen, with both hands on it
-        gun.localScale = aim != null ? Vector3.one : Vector3.zero;
-        if (aim != null)
+        bool points = aim != null && gunned, lifts = aim != null && stoned;
+        gun.localScale = points ? Vector3.one : Vector3.zero; stone.localScale = lifts ? Vector3.one : Vector3.zero;
+        if (points || lifts)
         {
             var way = new Vector3(aim.Value.x, aim.Value.y);
             gun.position = root.position + V(0, 19 / Metre + (chest.position.y - root.position.y - Hips.y - .26f), -.3f) + way * .3f;
+            stone.position = gun.position + way * .1f;
             gun.rotation = Quaternion.LookRotation(way, V(-way.y * facing, Mathf.Abs(way.x) + .001f));
         }
         for (int side = -1; side <= 1; side += 2)
@@ -108,7 +111,7 @@ public class Figure
             hand = Vector3.Lerp(hand, V(x * (.2f + .14f * Mathf.Sin(stroke)), -.2f + .1f * Mathf.Cos(stroke), .24f + .12f * Mathf.Cos(stroke)), swim);
             var shoulder = side < 0 ? shoulderL : shoulderR;
             var target = root.InverseTransformPoint(shoulder.position) + hand;
-            Reach(shoulder, side < 0 ? elbowL : elbowR, Arm, Arm, aim == null ? root.TransformPoint(target) : gun.TransformPoint(side < 0 ? V(0, -.04f, .2f) : V(0, -.06f, -.02f)), root.TransformDirection(V(x * .5f, -.2f, -1)));
+            Reach(shoulder, side < 0 ? elbowL : elbowR, Arm, Arm, !points && !(lifts && side > 0) ? root.TransformPoint(target) : lifts ? stone.position - gun.forward * .12f : gun.TransformPoint(side < 0 ? V(0, -.04f, .2f) : V(0, -.06f, -.02f)), root.TransformDirection(V(x * .5f, -.2f, -1)));
             (side < 0 ? handL : handR).localRotation = Rot(-12 - move * 10);
         }
         for (int i = 0; i < antenna.Length; i++)
@@ -188,6 +191,7 @@ public class Figure
         gun = f.Joint(null, V(0, 1.2f, .3f));
         f.On(gun).Box(dark, V(0, 0, .1f), V(.09f, .13f, .44f), .02f).Box(plate, V(0, .05f, .16f), V(.1f, .07f, .5f), .015f).Box(rust, V(0, .01f, .02f), V(.11f, .07f, .1f), .01f);
         f.Box(plate, V(0, -.11f, -.02f), V(.07f, .14f, .08f), .015f).Box(tip, V(0, .05f, .45f), V(.07f, .07f, .1f), .01f);
+        stone = f.Joint(null, V(0, 1.2f, .3f)); f.On(stone).Ball(Paint(.42f, .4f, .47f), default, V(.36f, .3f, .32f), 8);
         // a belt with pouches
         f.On(hips).Loft(suit, default, 3, null, S(-.12f, .12f, .1f), S(-.04f, .17f, .13f), S(.06f, .16f, .12f));
         f.Box(dark, V(0, .03f), V(.36f, .07f, .28f), .02f).Box(rust, V(.21f, -.03f, -.06f), V(.06f, .1f, .07f), .015f);

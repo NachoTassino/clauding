@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using Core;
+using UnityEngine;
+
+// What he carries, on the screen, laid out as in Noita: along the top his weapons, the items at hand and the backpack; with the menu
+// open, the weapons one under another with their slots, to move things about; and all about a weapon beside the pointer when it
+// is over one. Places are in a window 1920 wide, and shrink with it
+public class Menu
+{
+    readonly App app;
+    public bool open;
+    public Spot? dragged;
+    const float Side = 54, Step = 60, Left = 60, Top = 62, Wide = 440;
+    static float Scale => Screen.width / 1920f;
+    readonly Texture2D white;
+    readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
+    GUIStyle text;
+
+    public Menu(App app) { this.app = app; white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
+
+    static int Rows(Weapon w) => (w.slots.Length + 6) / 7;
+    // the weapon's piece of the panel; empty when there is none
+    Rect Card(int k)
+    {
+        float y = 156;
+        for (int i = 0; i < k; i++) if (app.pack.arms[i] != null) y += 96 + Rows(app.pack.arms[i]) * Step;
+        return app.pack.arms[k] == null ? default : new Rect(Left - 2, y, Wide, 90 + Rows(app.pack.arms[k]) * Step);
+    }
+
+    public IEnumerable<(Spot spot, Rect at)> Spots()
+    {
+        for (int i = 0; i < app.pack.arms.Length; i++) yield return (new Spot(Place.Arm, i), new Rect(Left + i * Step, Top, Side, Side));
+        for (int i = 0; i < app.pack.items.Length; i++) yield return (new Spot(Place.Item, i), new Rect(Left + 260 + i * Step, Top, Side, Side));
+        for (int i = 0; i < app.pack.bag.Length; i++) yield return (new Spot(Place.Bag, i), new Rect(Left + 512 + i * Step, Top, Side, Side));
+        if (!open) yield break;
+        for (int k = 0; k < app.pack.arms.Length; k++)
+        {
+            var card = Card(k);
+            for (int i = 0; app.pack.arms[k] != null && i < app.pack.arms[k].slots.Length; i++) yield return (new Spot(Place.Slot, i, k), new Rect(card.x + 12 + i % 7 * Step, card.y + 82 + i / 7 * Step, Side, Side));
+        }
+    }
+
+    // where the pointer (in pixels of the window) is
+    public Spot? Under(Vector2 mouse) { foreach (var (spot, at) in Spots()) if (at.Contains(mouse / Scale)) return spot; return null; }
+    public Vector2 Middle(Spot s) { foreach (var (spot, at) in Spots()) if (spot.Is(s)) return at.center * Scale; return default; }      // for the self-test
+
+    // the button goes down on something and is let go over where it is to go; let go where it was, it is taken in his hands
+    public void Press(Vector2 mouse) { var s = Under(mouse); dragged = s != null && app.pack[s.Value] != null ? s : null; }
+    public void Release(Vector2 mouse)
+    {
+        if (dragged == null) return;
+        var from = dragged.Value; var to = Under(mouse); dragged = null;
+        if (to == null) return;
+        if (!from.Is(to.Value)) app.pack.Move(from, to.Value);
+        else if (from.place == Place.Arm) app.held = from.index;
+        else if (from.place == Place.Item) app.held = app.pack.arms.Length + from.index;
+    }
+
+    // ---- how it looks
+    static readonly Color Line = new Color(.36f, .36f, .45f), Ground = new Color(.07f, .07f, .1f, .9f), Gold = new Color(1, .78f, .25f), Faint = new Color(.66f, .67f, .74f), Good = new Color(.5f, .95f, .55f), Bad = new Color(1, .5f, .48f);
+    const string Bolt = "............/........###./.......#####/......######/.....######./....+#####../...+++##..../..+++......./.++........./++........../............/............",
+        Core = "............/............/........##../.......####./.......###../.......##.../............/............/............/............/............/............";      // its white head
+
+    void Box(Rect r, Color c) { GUI.color = c; GUI.DrawTexture(r, white); GUI.color = Color.white; }
+    void Frame(Rect r, Color edge, Color inside, float thick = 2) { Box(new Rect(r.x - thick, r.y - thick, r.width + 2 * thick, r.height + 2 * thick), edge); Box(r, inside); }
+    void Say(float x, float y, string what, Color colour, int size = 18)
+    {
+        text ??= new GUIStyle(GUI.skin.label) { padding = new RectOffset(), wordWrap = false, alignment = TextAnchor.UpperLeft };
+        text.fontSize = size; text.normal.textColor = colour; GUI.Label(new Rect(x, y, 900, 40), what, text);
+    }
+    float Width(string what, int size) { text.fontSize = size; return text.CalcSize(new GUIContent(what)).x; }
+
+    Texture2D Picture(string drawing) => pictures.TryGetValue(drawing, out var p) ? p : pictures[drawing] = Toolbar.Icon(drawing);
+    Texture2D Picture(object thing)
+    {
+        if (thing is Weapon w) return Picture(App.Drawings[Array.IndexOf(WeaponType.All, w.type)]);
+        if (thing is Item item) return pictures.TryGetValue(item.name, out var p) ? p : pictures[item.name] = Prop.Of(item).Icon();
+        return Picture(Bolt);
+    }
+    void Thing(object thing, Rect at, float faded = 1)
+    {
+        var p = Picture(thing); float s = (at.width - 12) / Mathf.Max(p.width, p.height), w = p.width * s, h = p.height * s;
+        GUI.color = thing is Projectile shot ? new Color((shot.colour >> 16) / 255f, (shot.colour >> 8 & 255) / 255f, (shot.colour & 255) / 255f, faded) : new Color(1, 1, 1, faded);
+        GUI.DrawTexture(new Rect(at.center.x - w / 2, at.center.y - h / 2, w, h), p); GUI.color = new Color(1, 1, 1, faded);
+        if (thing is Projectile) GUI.DrawTexture(new Rect(at.center.x - w / 2, at.center.y - h / 2, w, h), Picture(Core)); GUI.color = Color.white;
+    }
+
+    public void Draw(Vector2 mouse)
+    {
+        var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
+        var at = mouse / Scale; var pack = app.pack; var over = Under(mouse); object seen = over != null ? pack[over.Value] : null;
+        Say(Left, 24, "ARMAS", Color.white, 22); Say(Left + 260, 24, "ÍTEMS", Color.white, 22); Say(Left + 512, 24, "MOCHILA", Color.white, 22);
+        Frame(new Rect(Left - 6, Top - 6, Step * 4 + 6, Step + 6), Line, Ground); Frame(new Rect(Left + 254, Top - 6, Step * 4 + 6, Step + 6), Line, Ground); Frame(new Rect(Left + 506, Top - 6, Step * 16 + 6, Step + 6), Line, Ground);
+
+        if (open)
+            for (int k = 0; k < pack.arms.Length; k++)
+            {
+                var w = pack.arms[k]; if (w == null) continue;
+                var card = Card(k); Frame(card, k == app.held ? Gold : Line, Ground);
+                Thing(w, new Rect(card.x + 10, card.y + 6, 76, 70));
+                Say(card.x + 104, card.y + 8, w.type.name, Color.white, 20); Say(card.x + 104, card.y + 32, "Por disparo", Faint); Say(card.x + 300, card.y + 32, w.shots.ToString(), Color.white);
+                Say(card.x + 104, card.y + 52, "Energía", Faint); Say(card.x + 300, card.y + 52, Mathf.FloorToInt(w.energy) + " / " + w.most, Color.white);
+                if (over == null && dragged == null && card.Contains(at)) seen = w;
+            }
+
+        foreach (var (spot, r) in Spots())
+        {
+            var thing = pack[spot]; bool mine = spot.place == Place.Arm && spot.index == app.held || spot.place == Place.Item && pack.arms.Length + spot.index == app.held;
+            bool takes = dragged != null && pack.May(dragged.Value, spot);
+            Frame(r, takes ? Good : mine ? Gold : over != null && over.Value.Is(spot) ? Faint : new Color(.24f, .24f, .31f), new Color(.13f, .13f, .17f));
+            if (thing != null) Thing(thing, r, dragged != null && dragged.Value.Is(spot) ? .25f : 1);
+            if (spot.place == Place.Arm || spot.place == Place.Item) Say(r.x + 4, r.y + 1, (spot.index + 1 + (spot.place == Place.Item ? pack.arms.Length : 0)).ToString(), Faint, 13);
+            if (spot.place == Place.Arm && thing is Weapon w)
+            {
+                // its energy, and over it how its recharge goes
+                Box(new Rect(r.x, r.yMax - 5, r.width * w.energy / w.most, 5), new Color(.3f, .6f, .95f));
+                if (w.reload > 0) Box(new Rect(r.x, r.yMax - 10, r.width * (1 - w.reload / (float)w.recharge), 4), new Color(.95f, .55f, .25f));
+            }
+        }
+
+        if (dragged != null) Thing(pack[dragged.Value], new Rect(at.x - Side / 2, at.y - Side / 2, Side, Side));
+        else if (seen is Weapon about) Detail(about, at);
+        else if (seen != null) Name(seen, at);
+        GUI.matrix = keep;
+    }
+
+    void Name(object thing, Vector2 at)
+    {
+        var (name, about) = thing is Item item ? (item.name, item.about) : thing is Projectile p ? (p.name, "Daño " + p.harm + "    Energía " + p.energy + "    Espera +" + (p.delay / 60f).ToString("0.00") + " s") : ("", "");
+        float wide = Mathf.Max(Width(name, 20), Width(about, 18)) + 32; var r = new Rect(Mathf.Min(at.x + 18, 1912 - wide), at.y + 22, wide, 64);
+        Frame(r, Line, new Color(.05f, .05f, .07f, .97f)); Say(r.x + 16, r.y + 8, name, Color.white, 20); Say(r.x + 16, r.y + 34, about, Faint);
+    }
+
+    // all of its numbers. In green what is better than in the weapon in his hands, in red what is worse
+    static readonly (string icon, string name, Func<Weapon, float> of, Func<Weapon, string> says, int better)[] Numbers =
+    {
+        ("....#####/....#...#/#####...#/#...#...#/#...#####/#...#..../#...#..../#####..../.........", "Por disparo", w => w.shots, w => w.shots.ToString(), 1),
+        ("........./........./........./........./##.##.##./##.##.##./........./........./.........", "Tiempo de disparo", w => w.delay, w => (w.delay / 60f).ToString("0.00") + " s", -1),
+        ("..####.#./.#....##./#....###./#......../#......../#.......#/.#.....#./..#####../.........", "Tiempo de recarga", w => w.recharge, w => (w.recharge / 60f).ToString("0.00") + " s", -1),
+        ("....#..../....#..../...###.../..#####../.#######./.#######./.#######./..#####../.........", "Energía máxima", w => w.most, w => w.most.ToString("0"), 1),
+        (".....##../....##.../...##..../..######./.....##../....##.../...##..../...#...../.........", "Carga de energía", w => w.charge, w => w.charge.ToString("0") + "/s", 1),
+        ("#########/#.......#/#.#.#.#.#/#.......#/#########/#.......#/#.#.#.#.#/#.......#/#########", "Ranuras", w => w.slots.Length, w => w.slots.Length.ToString(), 1),
+        (".......##/.....##../...##..../.##....../#......../.##....../...##..../.....##../.......##", "Dispersión", w => w.spread, w => w.spread.ToString("0.0") + "°", -1),
+        ("........./#...#..../.#...#.../..#...#../...#...#./..#...#../.#...#.../#...#..../.........", "Velocidad", w => w.speed, w => "×" + w.speed.ToString("0.00"), 1),
+    };
+
+    void Detail(Weapon w, Vector2 at)
+    {
+        int rows = (w.slots.Length + 7) / 8; float wide = 400, tall = 82 + Numbers.Length * 25 + rows * 44 + 10; var hand = app.held < app.pack.arms.Length ? app.pack.arms[app.held] : null;
+        var r = new Rect(Mathf.Min(at.x + 20, 1912 - wide), Mathf.Min(at.y + 24, Screen.height / Scale - tall - 8), wide, tall);
+        Frame(r, Line, new Color(.05f, .05f, .07f, .97f));
+        Say(r.x + 18, r.y + 12, w.type.name.ToUpper(), Color.white, 22); Say(r.x + 18, r.y + 38, w.type.about, Faint, 16);
+        float y = r.y + 70;
+        foreach (var (icon, name, of, says, better) in Numbers)
+        {
+            GUI.DrawTexture(new Rect(r.x + 18, y + 1, 18, 18), Picture(icon)); Say(r.x + 48, y, name, Faint);
+            float more = hand == null ? 0 : (float)Math.Round(of(w) - of(hand), 2) * better;
+            Say(r.x + 230, y, says(w), more > 0 ? Good : more < 0 ? Bad : Color.white); y += 25;
+        }
+        Thing(w, new Rect(r.x + 306, r.y + 100, 84, 84));
+        for (int i = 0; i < w.slots.Length; i++)
+        {
+            var s = new Rect(r.x + 20 + i % 8 * 45, y + 10 + i / 8 * 44, 36, 36);
+            Frame(s, new Color(.24f, .24f, .31f), new Color(.13f, .13f, .17f)); if (w.slots[i] != null) Thing(w.slots[i], s);
+        }
+    }
+}

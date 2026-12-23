@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Core;
 using UnityEngine;
 
-// The bar along the top of the room: a swatch for every material in the table, by category, and the tools. It draws itself and
+// The bar along the top of the room, or a short one low in the middle: a swatch for every material in the table, by category, and the tools. It draws itself and
 // says which button a point is on; what a button does belongs to App.
 public class Toolbar
 {
@@ -57,8 +57,10 @@ public class Toolbar
 
     // it shrinks with the window rather than run out of it
     public float Scale => Mathf.Min(1, Screen.width / (end + 5));
-    public bool Covers(Vector2 at) => at.y < Tall * Scale;          // `at` as the GUI has it: from the top left
-    public Button Under(Vector2 at) => buttons.Find(b => b.place.Contains(at / Scale));
+    public bool low;
+    Vector2 Origin => low ? new Vector2((Screen.width - end * Scale) / 2, Screen.height - (Tall + 22) * Scale) : Vector2.zero;
+    public bool Covers(Vector2 at) => low ? new Rect(Origin, new Vector2(end, Tall) * Scale).Contains(at) : at.y < Tall * Scale;          // `at` as the GUI has it: from the top left
+    public Button Under(Vector2 at) => buttons.Find(b => b.place.Contains((at - Origin) / Scale));
 
     // a piece of the material as it looks in the room: gases and flames with air between
     static Texture2D Swatch(int mat)
@@ -154,48 +156,6 @@ public class Toolbar
         GUI.Label(tag, text, big);
     }
 
-    // The weapons he carries, under the bar at the left: the four of them, and of the one in his hands its energy, its slots with the
-    // one that goes next, how much is left of its recharge, and its numbers
-    readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
-    public void Arms(Core.Weapon[] arms, int held, string[] drawings)
-    {
-        Styles();
-        Texture2D Picture(string drawing) => pictures.TryGetValue(drawing, out var p) ? p : pictures[drawing] = Icon(drawing);
-        var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
-        var line = new Color(.33f, .33f, .4f); var ground = new Color(.10f, .10f, .13f, .92f); var faint = new Color(.62f, .63f, .7f);
-        float x = 14, y = Tall + 14; const float wide = 262;
-        for (int i = 0; i < arms.Length; i++)
-        {
-            var tile = new Rect(x + i * 66, y, 64, 40);
-            Box(new Rect(tile.x - 1, tile.y - 1, tile.width + 2, tile.height + 2), i == held ? new Color(1, .78f, .25f) : line); Box(tile, ground);
-            GUI.DrawTexture(new Rect(tile.x + 20, tile.y + 1, 36, 36), Picture(drawings[Array.IndexOf(Core.WeaponType.All, arms[i].type)]));
-            small.normal.textColor = i == held ? Color.white : faint; GUI.Label(new Rect(tile.x + 6, tile.y + 4, 12, 14), (i + 1).ToString(), small);
-            Box(new Rect(tile.x, tile.yMax - 3, tile.width * arms[i].energy / arms[i].most, 3), new Color(.3f, .6f, .95f));
-        }
-        var w = arms[held]; y += 48;
-        int rows = (w.slots.Length + 7) / 8; float tall = 122 + rows * 31;
-        Box(new Rect(x - 1, y - 1, wide + 2, tall + 2), line); Box(new Rect(x, y, wide, tall), ground);
-        big.normal.textColor = Color.white; big.alignment = TextAnchor.UpperLeft; GUI.Label(new Rect(x + 10, y + 6, wide, 18), w.type.name, big); big.alignment = TextAnchor.MiddleCenter;
-        var gauge = new Rect(x + 10, y + 28, wide - 20, 16);
-        Box(gauge, new Color(.05f, .05f, .07f)); Box(new Rect(gauge.x, gauge.y, gauge.width * w.energy / w.most, gauge.height), new Color(.22f, .42f, .8f));
-        GUI.Label(gauge, "Energía " + Mathf.FloorToInt(w.energy) + " / " + w.most, big);
-        for (int i = 0; i < w.slots.Length; i++)
-        {
-            var slot = new Rect(x + 11 + i % 8 * 30.4f, y + 51 + i / 8 * 31, 26, 26); bool goes = w.reload == 0 && i >= w.next && i < w.next + w.shots;
-            Box(new Rect(slot.x - 1, slot.y - 1, 28, 28), goes ? new Color(1, .78f, .25f) : line); Box(slot, new Color(.05f, .05f, .07f));
-            if (w.slots[i] == null) continue;
-            GUI.color = w.reload > 0 || i < w.next ? new Color(1, 1, 1, .3f) : Color.white; GUI.DrawTexture(new Rect(slot.x + 1, slot.y + 1, 24, 24), Picture(Bolt)); GUI.color = Color.white;
-        }
-        y += 53 + rows * 31;
-        // it fills as it recharges
-        Box(new Rect(x + 10, y, wide - 20, 4), new Color(.05f, .05f, .07f)); Box(new Rect(x + 10, y, (wide - 20) * (1 - w.reload / (float)w.recharge), 4), new Color(.95f, .55f, .25f));
-        small.normal.textColor = faint;
-        GUI.Label(new Rect(x + 10, y + 10, 130, 60), "Carga  " + w.charge + "/s\nDisparo  " + (w.delay / 60f).ToString("0.00") + " s\nRecarga  " + (w.recharge / 60f).ToString("0.00") + " s\nRanuras  " + w.slots.Length, small);
-        GUI.Label(new Rect(x + 136, y + 10, 130, 60), "Por disparo  " + w.shots + "\nDispersión  " + w.spread.ToString("0.0") + "°\nVelocidad  ×" + w.speed.ToString("0.00"), small);
-        GUI.matrix = keep;
-    }
-    const string Bolt = "............/............/............/........##../......####../....######../..++####..../+++++#....../.+++......../............/............/............";
-
     void Styles()
     {
         small ??= new GUIStyle(GUI.skin.label) { fontSize = 11, padding = new RectOffset(), alignment = TextAnchor.UpperLeft, wordWrap = false };
@@ -222,10 +182,6 @@ public class Toolbar
         var keep = GUI.matrix;
         GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
         float wide = Screen.width / Scale;
-        Box(new Rect(0, 0, wide, Tall), new Color(.10f, .10f, .13f, .96f));
-        Box(new Rect(0, Tall - 1, wide, 1), new Color(.33f, .33f, .4f));
-        small.normal.textColor = new Color(.62f, .63f, .7f);
-        foreach (var (x, text) in labels) GUI.Label(new Rect(x, 2, 200, 14), text, small);
         // the hints go along the bottom, over the floor
         small.normal.textColor = new Color(.85f, .85f, .9f);
         GUI.Label(new Rect(14, Screen.height / Scale - 18, wide, 14), status, small);
@@ -241,6 +197,11 @@ public class Toolbar
             GUI.Label(label, under, big);
         }
 
+        GUI.matrix = Matrix4x4.TRS(Origin, Quaternion.identity, new Vector3(Scale, Scale, 1));
+        Box(new Rect(0, 0, low ? end : wide, Tall), new Color(.10f, .10f, .13f, .96f));
+        Box(new Rect(0, low ? 0 : Tall - 1, low ? end : wide, 1), new Color(.33f, .33f, .4f));
+        small.normal.textColor = new Color(.62f, .63f, .7f);
+        foreach (var (x, text) in labels) GUI.Label(new Rect(x, 2, 220, 14), text, small);
         var over = Under(mouse);
         foreach (var b in buttons)
         {
@@ -260,10 +221,10 @@ public class Toolbar
         }
         if (over != null)
         {
-            // the name floats under the pointer, inside the window
+            // the name floats under the pointer, or over a low bar, inside the window
             var size = big.CalcSize(new GUIContent(over.tip));
-            var at = mouse / Scale;
-            var tag = new Rect(Mathf.Clamp(at.x - size.x / 2 - 8, 2, wide - size.x - 18), Tall + 6, size.x + 16, size.y + 8);
+            var at = (mouse - Origin) / Scale; float left = Origin.x / Scale;
+            var tag = new Rect(Mathf.Clamp(at.x - size.x / 2 - 8, 2 - left, wide - left - size.x - 18), low ? -size.y - 14 : Tall + 6, size.x + 16, size.y + 8);
             Box(new Rect(tag.x - 1, tag.y - 1, tag.width + 2, tag.height + 2), new Color(.75f, .76f, .82f));
             Box(tag, new Color(.08f, .08f, .1f));
             big.normal.textColor = Color.white;

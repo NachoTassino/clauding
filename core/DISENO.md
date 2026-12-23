@@ -232,7 +232,18 @@ Cada arma tiene: energía máxima, carga por segundo, tiempo entre disparos, rec
 
 El **perno de energía** es el proyectil básico de Noita con sus números: 750 a 850 celdas/s, 40 pasos de vuelo (unas 350 celdas), 3 de daño, 5 de energía, hueco de radio 2. Rompe lo que no es más duro que `digs` (`tough` en la tabla): madera y hielo sí; piedra, metal, carbón y cristal no. En Noita la madera es tan dura como la piedra; acá no, por pedido. Raja el vidrio fino como cualquier golpe, empuja objetos, daña barriles, y en un líquido se frena. No prende fuego.
 
-En la sala de pruebas, **Tab** cambia entre dibujar y disparar. Disparando, 1 a 4 o la rueda eligen arma, y la barra pone en la mano una nueva de cualquier tipo, con números sorteados.
+En la sala de pruebas, **Control** cambia entre dibujar y disparar. Disparando, una barra chica abajo pone en la mano un arma nueva de cualquier tipo, con números sorteados.
+
+## Inventario
+
+Con el orden del de Noita (`Sim/Pack.cs` la lógica, `Menu.cs` la pantalla): arriba, **4 armas**, **4 ítems** a mano y la **mochila** de 16 lugares. En la mochila entra todo menos las armas; en las ranuras de un arma, solo proyectiles (y los módulos cuando existan). Al soltar algo sobre un lugar ocupado, los dos se intercambian si cada uno puede ir donde estaba el otro.
+
+- **1 a 8** o la rueda eligen qué tiene en la mano: arma o ítem.
+- **Tab** abre el menú: las armas una debajo de otra con sus ranuras, para arrastrar cosas. Un clic sin arrastrar la pone en la mano. El juego no se detiene, y con el menú abierto no se dispara.
+- Con el mouse sobre un arma, su **detalle**: en verde lo que es mejor que en la que tiene en la mano, en rojo lo que es peor.
+- **E** levanta lo que está cerca: va a los ítems, o a la mochila si no hay lugar. **Clic derecho** tira el ítem de la mano.
+
+La **roca** es el primer ítem: un objeto prearmado de piedra (`Prop.item` dice qué es en el inventario). Al tirarla es un cuerpo como cualquier otro: rompe vidrio, empuja y se puede volver a levantar.
 
 ## Agua
 

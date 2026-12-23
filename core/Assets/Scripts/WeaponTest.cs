@@ -8,7 +8,7 @@ public partial class SelfTest
 {
     void Weapons()
     {
-        Rolled(); Sequence(); Struck(); Flight(); Mouse();
+        Rolled(); Sequence(); Struck(); Flight(); Mouse(); Carried(); Rocks();
         if (app.armed) app.Arm();
         app.firing = false; app.radius = 12;
     }
@@ -92,6 +92,62 @@ public partial class SelfTest
         app.firing = false; app.immortal = true;
         Add("a bolt flies as in Noita, less in water, and not through a wall", air > 230 && air < 380 && time >= 33 && time <= 48 && water < air * .5f && water > 30 && stopped == 0 && app.player.Health == health,
             air.ToString("0") + " cells in " + time + " steps, " + water.ToString("0") + " in water; past the wall, " + stopped);
+    }
+
+    // what goes where, and the menu worked as with the mouse
+    void Carried()
+    {
+        var dice = new System.Random(5); var pack = new Pack(); var told = new List<string>();
+        void Is(string what, bool right) { if (!right) told.Add(what); }
+        Spot Arm(int i) => new Spot(Place.Arm, i); Spot Item_(int i) => new Spot(Place.Item, i); Spot Bag(int i) => new Spot(Place.Bag, i); Spot Slot(int of, int i) => new Spot(Place.Slot, i, of);
+        var one = pack.arms[0] = new Weapon(WeaponType.All[0], dice); var two = pack.arms[1] = new Weapon(WeaponType.All[1], dice); pack.items[0] = Item.Rock;
+        Is("weapon in the backpack", !pack.Move(Arm(0), Bag(0))); Is("weapon among the items", !pack.Move(Arm(0), Item_(1))); Is("rock in a weapon", !pack.Move(Item_(0), Slot(0, 0))); Is("rock as a weapon", !pack.Move(Item_(0), Arm(2)));
+        Is("bolt among the items", !pack.Move(Slot(0, 0), Item_(1)));
+        Is("bolt to the backpack", pack.Move(Slot(0, 1), Bag(3)) && one.slots[1] == null && pack.bag[3] == Projectile.Bolt);
+        Is("rock to the backpack", pack.Move(Item_(0), Bag(0)) && pack.bag[0] == Item.Rock && pack.items[0] == null);
+        Is("rock for a bolt of a weapon", !pack.Move(Bag(0), Slot(1, 0)) && !pack.Move(Slot(1, 0), Bag(0)));
+        Is("two weapons change places", pack.Move(Arm(0), Arm(1)) && pack.arms[0] == two && pack.arms[1] == one);
+        Is("to an empty place", pack.Move(Arm(0), Arm(3)) && pack.arms[0] == null && pack.arms[3] == two);
+        Is("nothing from nowhere", !pack.Move(Arm(0), Arm(1)) && !pack.Move(Bag(9), Bag(1)));
+        int took = 0; while (pack.Take(Item.Rock)) took++; Is("room for 18 more, not " + took, took == 18);
+        // by hand: a bolt out of the second weapon into the backpack, and a click to hold another
+        Bare(); if (!app.armed) app.Arm(); app.menu.open = true; app.arms[1] = new Weapon(WeaponType.All[1], dice); app.pack.bag[10] = null; app.held = 0;
+        app.menu.Press(app.menu.Middle(Slot(1, 0))); app.menu.Release(app.menu.Middle(Bag(10))); Is("dragged", app.arms[1].slots[0] == null && app.pack.bag[10] == Projectile.Bolt);
+        app.menu.Press(app.menu.Middle(Slot(1, 1))); app.menu.Release(new Vector2(5, 700)); Is("let go nowhere", app.arms[1].slots[1] == Projectile.Bolt && app.menu.dragged == null);
+        app.menu.Press(app.menu.Middle(Arm(2))); app.menu.Release(app.menu.Middle(Arm(2))); Is("taken in his hands", app.held == 2);
+        // an empty one, and none at all: nothing goes out, and nothing breaks
+        for (int i = 0; i < app.arms[1].slots.Length; i++) app.arms[1].slots[i] = null; var keep = app.arms[0]; app.arms[0] = null; app.menu.open = false; app.firing = true; int out_ = 0;
+        foreach (int h in new[] { 1, 0, 7 }) { app.held = h; for (int i = 0; i < 30; i++) { app.Step(); out_ += app.shots.Count; } }
+        app.firing = false; app.arms[0] = keep; app.arms[1] = new Weapon(WeaponType.All[1], dice); Is("an empty weapon fires nothing", out_ == 0);
+        // the wheel
+        for (int i = 0; i < 4; i++) app.pack.items[i] = null; app.pack.items[2] = Item.Rock; app.held = 3; app.Turn(1); int up = app.held; app.Turn(1); Is("the wheel passes what is empty", up == 6 && app.held == 0);
+        Add("weapons, items and backpack: each thing only where it goes", told.Count == 0, told.Count == 0 ? "moved, changed and refused as it should; the menu too" : "WRONG: " + string.Join(", ", told));
+    }
+
+    void Rocks()
+    {
+        Bare(); if (!app.armed) app.Arm(); app.player.MoveTo(100, 12); for (int i = 0; i < 4; i++) app.pack.items[i] = null;
+        app.held = 4; app.pack.items[0] = Item.Rock; app.target = new Vector2(400, 200); app.Throw(); bool gone = app.pack.items[0] == null && app.bodies.list.Count == 1; app.Throw(); gone &= app.bodies.list.Count == 1;
+        for (int i = 0; i < 300; i++) app.Step(); var rock = app.bodies.list[0]; float far = rock.physics.position.x * 10 - 105; bool lies = rock.physics.linearVelocity.magnitude < .5f; bool none = !app.Pick();
+        app.player.MoveTo((int)(rock.physics.position.x * 10) - 18, 12); bool back = app.Pick() && app.pack.items[0] == Item.Rock && app.bodies.list.Count == 0 && app.grid.Count(Mat.Rock) > 0;
+        for (int k = 0; k < 4; k++) app.pack.items[k] = Item.Rock; for (int k = 0; k < 16; k++) app.pack.bag[k] ??= Item.Rock;
+        app.bodies.Drop(new Vector2(app.player.X + 18, 17), Prop.Of(Item.Rock)); app.Step(); bool full = !app.Pick() && app.bodies.list.Count == 1;
+        // against a wall, at his feet and straight up: it stays in the room, he is not hurt nor stuck in it
+        var bad = new List<string>();
+        foreach (var (name, way) in new[] { ("wall", new Vector2(100, 0)), ("feet", new Vector2(3, -100)), ("up", new Vector2(0, 100)), ("behind", new Vector2(-100, 5)) })
+        {
+            Bare(); app.player.MoveTo(300, 12); app.immortal = false; Fill(app.grid, Mat.Rock, 311, 12, 316, 80); int wall = app.grid.Count(Mat.Rock); float health = app.player.Health; app.held = 4; app.pack.items[0] = Item.Rock;
+            app.target = new Vector2(305, 31) + way; app.Throw(); for (int i = 0; i < 240; i++) app.Step();
+            var b = app.bodies.list.Count == 1 ? app.bodies.list[0] : null; var p = b == null ? default : b.physics.position * 10;
+            if (b == null || p.x > 312 || p.y < 12 || p.y > 60 || b.shape.Count < 50 || app.player.Health < health || His(app.grid, app.player) != Player.Wide * Player.Tall) bad.Add(name + " at " + p);
+        }
+        app.immortal = true;
+        // and it breaks a pane, and hits a crate
+        Bare(); app.player.MoveTo(200, 12); Fill(app.grid, Mat.Glass, 260, 12, 263, 80); app.held = 4; app.pack.items[0] = Item.Rock; app.target = new Vector2(262, 50); app.Throw(); for (int i = 0; i < 60; i++) app.Step();
+        int hole = 0; for (int y = 12; y <= 80; y++) if (app.grid.Get(261, y) != Mat.Glass || app.grid.Holds(261, y)) hole++;
+        for (int k = 0; k < 4; k++) app.pack.items[k] = null; for (int k = 0; k < 16; k++) if (app.pack.bag[k] is Item) app.pack.bag[k] = null; app.held = 0;
+        Add("a rock is thrown, lies there, and is picked up again", gone && far > 90 && far < 330 && lies && none && back && full && bad.Count == 0 && hole > 10,
+            "it stops " + far.ToString("0") + " cells away; back in his pack " + back + ", refused when full " + full + "; thrown close by: " + (bad.Count == 0 ? "well" : "WRONG " + string.Join(", ", bad)) + "; a pane loses " + hole + " rows");
     }
 
     // the two ways of the mouse, and the pace of firing from his hands

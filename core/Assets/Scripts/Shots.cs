@@ -12,7 +12,7 @@ public class Shots
     public float Reached { get { float x = 0; foreach (var s in list) x = Mathf.Max(x, s.at.x); return x; } }      // the furthest to the right: for the self-test
     const float Wet = .1f;                     // the share of its speed it loses in a step inside a liquid
 
-    static bool Stops(Cells grid, float x, float y)
+    public static bool Stops(Cells grid, float x, float y)
     {
         int X = Mathf.FloorToInt(x), Y = Mathf.FloorToInt(y); var kind = grid.KindAt(X, Y);
         return (kind == Kind.Static || kind == Kind.Powder) && grid.Get(X, Y) != Mat.Actor;

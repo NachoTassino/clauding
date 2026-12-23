@@ -218,13 +218,17 @@ public partial class App : MonoBehaviour
         if (Input.GetMouseButtonDown(1)) { erasing = !onBar; if (onBar) bar.Under(at)?.right?.Invoke(); }
         pressed &= Input.GetMouseButton(0); erasing &= Input.GetMouseButton(1);
         var cell = MouseCell();
-        if (Input.GetKeyDown(KeyCode.Tab)) Arm();
-        // the numbers and the wheel choose a weapon when he shoots, and a material or the size of the brush when it draws
+        if (Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl)) Arm();
+        if (Input.GetKeyDown(KeyCode.Tab)) { if (!armed) Arm(); menu.open = !menu.open; menu.dragged = null; }
+        // the numbers and the wheel choose what he holds when he shoots, and a material or the size of the brush when it draws
         int wheel = Input.mouseScrollDelta.y == 0 ? 0 : (int)Mathf.Sign(Input.mouseScrollDelta.y);
         if (armed)
         {
-            for (int k = 0; k < arms.Length; k++) if (Input.GetKeyDown(KeyCode.Alpha1 + k)) held = k;
-            held = (held - wheel + arms.Length) % arms.Length;
+            for (int k = 0; k < arms.Length + pack.items.Length; k++) if (Input.GetKeyDown(KeyCode.Alpha1 + k)) held = k;
+            Turn(-wheel);
+            if (Input.GetKeyDown(KeyCode.E)) Pick();
+            if (menu.open && !onBar && Input.GetMouseButtonDown(0)) menu.Press(at);
+            if (Input.GetMouseButtonUp(0)) menu.Release(at);
         }
         else
         {
@@ -235,7 +239,8 @@ public partial class App : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
             radius = Mathf.Clamp(radius + wheel * 4, 1, 61);
         }
-        target = cell; firing = armed && pressed;
+        target = cell; firing = armed && pressed && !menu.open;
+        if (armed && !menu.open && !onBar && Input.GetMouseButtonDown(1)) Throw();
         if (Input.GetKeyDown(KeyCode.I)) immortal = !immortal;
         if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
         if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
@@ -499,7 +504,7 @@ public partial class App : MonoBehaviour
     {
         if (player.Dead) return;
         bool Solid(int x, int y) { var kind = grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y); return (kind == Kind.Static || kind == Kind.Powder) && grid.Get(player.Cx + Player.Wide / 2 + x, player.Cy + y) != Mat.Actor; }
-        figure.aim = armed ? Aim : (Vector2?)null;
+        figure.aim = armed ? Aim : (Vector2?)null; figure.gunned = Gun != null; figure.stoned = Handy != null;
         figure.Pose(dt, new Vector2(player.Vx, player.Vy) * 60, player.Grounded, player.Submerged, player.Pain, Solid);
     }
 
@@ -533,10 +538,16 @@ public partial class App : MonoBehaviour
                 bar.Measure(new Rect(x + low.x * scale, y + (H - high.y) * scale, (high.x - low.x) * scale, (high.y - low.y) * scale), new Vector2(x + (b.x + .5f) * scale, y + (H - b.y - .5f) * scale), Measure());
             }
         }
-        if (armed) bar.Arms(arms, held, Drawings);
-        bar.Draw(Pointer, armed ? "Clic disparar   1 a 4 o rueda cambiar de arma   TAB volver a dibujar     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   Z ver toda la sala   G jugador al mouse   C reiniciar" : "TAB disparar   Pincel " + radius + "  (rueda)   SHIFT trazo recto   Z ver toda la sala     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
-        if (player.Air < 1 && !player.Dead) bar.Gauge(2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
+        if (armed && Near() is Bodies.Body near)
+        {
+            var on = near.physics.position * CellsPerMetre; bool room = System.Array.IndexOf(pack.items, null) >= 0 || System.Array.IndexOf(pack.bag, null) >= 0;
+            bar.Sign(new Vector2(x + on.x * scale, y + (H - on.y - 14) * scale), room ? "E  " + near.prop.name : near.prop.name + ": no hay lugar", true);
+        }
+        bar.Draw(Pointer, armed ? "Clic disparar   Clic derecho tirar el ítem   1 a 8 o rueda elegir   E levantar   TAB inventario   CTRL dibujar     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   Z ver toda la sala   G jugador al mouse   C reiniciar" : "CTRL disparar   TAB inventario   Pincel " + radius + "  (rueda)   SHIFT trazo recto   Z ver toda la sala     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
+        if (armed && Gun != null) bar.Gauge(2, Gun.energy / Gun.most, "Energía " + Mathf.FloorToInt(Gun.energy) + " / " + Gun.most, new Color(.2f, .25f, .45f), new Color(.2f, .5f, .8f));
+        if (player.Air < 1 && !player.Dead) bar.Gauge(armed && Gun != null ? 3 : 2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
         bar.Gauge(0, player.Health / Player.Full, player.Dead ? "Muerto" : "Vida " + Mathf.CeilToInt(player.Health) + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));
+        if (armed) menu.Draw(Pointer);
     }
 }
