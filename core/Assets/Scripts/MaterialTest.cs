@@ -27,8 +27,28 @@ namespace Core
             Electric();
             Cold();
             Hot();
+            Sandglass();
             Poured();
             Pairs();
+        }
+
+        // thermite and electricity make glass of sand, grain for grain
+        static void Sandglass()
+        {
+            var g = Box(200, 100); Fill(g, Mat.Sand, 30, 1, 170, 24); Run(g, 60); int sand = g.Count(Mat.Sand); Fill(g, Mat.Thermite, 90, 25, 110, 34); for (int x = 90; x <= 110; x++) g.Ignite(x, 34); Run(g, 1500);
+            int made = g.Count(Mat.Glass), rest = g.Count(Mat.Sand) + made + g.Count(Mat.MoltenGlass);
+            add("thermite turns sand into glass", made > 40 && made < 210 * 4 && rest == sand && g.Count(Mat.Thermite) == 0, made + " glass, sand and glass " + rest + "/" + sand);
+
+            g = Box(200, 100); Fill(g, Mat.Sand, 20, 1, 180, 30); Run(g, 60); sand = g.Count(Mat.Sand);
+            for (int i = 0; i < 60; i++) { for (int x = 88; x <= 112; x++) for (int y = 26; y <= 30; y++) g.Electrify(x, y); g.Step(); }
+            made = g.Count(Mat.Glass);
+            add("electricity leaves threads of glass in sand, not a block", made > 20 && made < sand / 8 && made + g.Count(Mat.Sand) == sand, made + " glass of " + sand + " sand");
+
+            var h = Box(200, 100); Fill(h, Mat.Sand, 20, 1, 180, 20); Run(h, 60);
+            for (int i = 0; i < 90; i++) { for (int x = 96; x <= 104; x++) if (h.Get(x, 45) == Mat.Air) h.Set(x, 45, Mat.Spark); h.Step(); }
+            var w = Box(200, 100); Fill(w, Mat.Sand, 20, 1, 180, 20); Run(w, 60); Fill(w, Mat.Metal, 40, 21, 160, 23);
+            for (int i = 0; i < 90; i++) { w.Electrify(40, 22); w.Step(); }
+            add("sparks falling on sand, and a live wire on it, make glass too", h.Count(Mat.Glass) > 5 && w.Count(Mat.Glass) > 5, h.Count(Mat.Glass) + " from sparks, " + w.Count(Mat.Glass) + " under the wire");
         }
 
         // every liquid dumped on every other lies level a while later, and still. (Acid eats, and the ones that set are not here)

@@ -42,6 +42,7 @@ namespace Core
                     // hot enough to melt metal and glass, under water too
                     if (Wet(there)) { if (Chance() < .15f) Boil(X, Y); }
                     else if (there == Mat.Metal || there == Mat.Filings) { if (Chance() < .02f) Set(X, Y, Mat.Molten); }
+                    else if (there == Mat.Sand) { if (Chance() < .01f) Set(X, Y, Mat.MoltenGlass); }
                     else if (there == Mat.Glass) { if (Chance() < .02f) Set(X, Y, Mat.MoltenGlass); }
                     else Heat(X, Y);
                     continue;

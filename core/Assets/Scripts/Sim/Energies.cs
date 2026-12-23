@@ -83,10 +83,29 @@ namespace Core
             if (!In(x, y)) return false;
             int i = y * W + x;
             if (mat[i] == (byte)Mat.Crystal) { if (charge[i] != 0) return false; Store(x, y); return true; }
+            // into sand it does not go on, but now and then it leaves a thread of glass, as lightning does on a beach
+            if (mat[i] == (byte)Mat.Sand) { if (Chance() < .05f) Fuse(x, y); return true; }
             if (Resistance(mat[i]) == 0) return false;
             if (charge[i] != 0) return true;
             charge[i] = Lit; front.Add((i, left)); Wake(x, y);
             return true;
+        }
+
+        // a ragged thread down through the sand, with a branch; not right beside another, or a brush would turn a heap into one block
+        void Fuse(int x, int y)
+        {
+            for (int dy = -4; dy <= 4; dy++)
+                for (int dx = -4; dx <= 4; dx++)
+                    if (Get(x + dx, y + dy) == Mat.Glass) return;
+            int length = 8 + (int)(Roll() % 16), fork = length / 3;
+            int u = x, v = y;
+            for (int branch = 0; branch < 2; branch++, u = x, v = y - 1, length = fork)
+                for (int k = 0; k < length && Get(u, v) != Mat.Air && (Get(u, v) == Mat.Sand || Get(u, v) == Mat.Glass); k++)
+                {
+                    Harden(u, v, Mat.Glass);
+                    u += (int)(Roll() % 3) - 1 + (branch == 1 && k > 0 ? 1 : 0);
+                    if (Chance() < .8f) v--;
+                }
         }
 
         // the charges run on through all that conducts, until they have spent what they had

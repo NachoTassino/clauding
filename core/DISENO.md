@@ -47,12 +47,12 @@ Agregados después, en tres tandas de cinco (más dos que salen de las reaccione
 | Salmuera | líquido, 4,2 | va debajo del agua, no se congela, conduce mejor; al hervir deja sal |
 | Sodio | polvo, 3,8 | quieto en seco, junto al fuego y en aceite; en agua, salmuera o ácido explota |
 | Carbón | sólido, 6 | le cuesta prender y arde unas cuatro veces lo que la madera |
-| Termita | polvo, 7 | derrite metal y vidrio, arde sin aire y bajo el agua; deja metal derretido |
+| Termita | polvo, 7 | derrite metal y vidrio, vuelve la arena vidrio, arde sin aire y bajo el agua; deja metal derretido |
 | Oxígeno | gas | se reparte; no arde solo, pero lo que arde a su lado va varias veces más rápido |
 | Gas pesado | gas | baja y llena los pozos; apaga lo que arde (la termita no); dura más de un minuto |
 | Ácido molecular | líquido, 4,5 | espeso; quema lo mismo que el ácido, 2,5 veces más rápido (vidrio no); calentado (fuego, lava, termita) larga vapor ácido |
 | Vapor ácido | gas | sale del ácido molecular caliente, **no del ácido común** (pedido del usuario: destrozaba el mapa); come techos (vidrio no) y cae como ácido |
-| Electricidad | energía | suelta: chispas que saltan a lo que conduce. Adentro (`charge`): corre por metal, arena de metal y mercurio, menos por salmuera y ácido, poco por agua; enciende lo que arde |
+| Electricidad | energía | suelta: chispas que saltan a lo que conduce. Adentro (`charge`): corre por metal, arena de metal y mercurio, menos por salmuera y ácido, poco por agua; enciende lo que arde; en la arena deja hilos de vidrio |
 | Frío | energía | cae como nieve: congela agua, fragua lo derretido, apaga fuego, condensa vapor; se gasta. Lo que se forma solo (hielo, piedra, metal, vidrio) se suelta si no se sostiene en nada; lo dibujado queda |
 | Magnetismo | energía | atrae arena de metal y objetos de metal mientras dura; el terreno de metal no se mueve |
 
