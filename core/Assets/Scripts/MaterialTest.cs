@@ -64,16 +64,29 @@ namespace Core
         static void Emptied()
         {
             var told = new List<string>(); bool all = true;
+            // deeper than the circle, with no way for a wave
+            const int deep = 120;
             foreach (var m in new[] { Mat.Water, Mat.Oil, Mat.Mercury, Mat.Lava, Mat.Acid })
             {
-                var g = Box(400, 300); Fill(g, m, 1, 1, 398, 70); Run(g, 30); int n = g.Count(m);
+                var g = Box(400, 300); Fill(g, m, 1, 1, 398, deep); Run(g, 30); int n = g.Count(m);
                 int Inside() { int c = 0; for (int y = 6; y <= 60; y++) for (int x = 180; x <= 220; x++) if (g.Get(x, y) == m) c++; return c; }
                 int was = Inside(); g.Detonate(200, 30, 75, Mat.Sand, 0, Mat.Air); g.Step(); int now = Inside(), kept = g.Count(m), high = 0;
                 for (int i = 0; i < 40; i++) { g.Step(); for (int y = 299; y > high; y--) for (int x = 1; x < 399; x++) if (g.Get(x, y) == m) { high = y; break; } }
                 Run(g, 900); int low = 999, top = 0; for (int x = 20; x < 380; x++) { int t = 0; for (int y = 1; y < 299; y++) if (g.Get(x, y) == m) t = y; low = Math.Min(low, t); top = Math.Max(top, t); }
-                bool good = now < was / 10 && kept >= n * (m == Mat.Acid ? .99f : 1) && high > 110 && (m == Mat.Acid || top - low <= 12); all &= good;
+                bool good = now < was / 10 && kept >= n * (m == Mat.Acid ? .99f : 1) && high > deep + 20 && (m == Mat.Acid || top - low <= 12); all &= good;
                 told.Add((good ? "" : "WRONG ") + m + ": " + was + " cells in the middle, then " + now + "; " + kept + " of " + n + " there; up to " + high + "; later level within " + (top - low));
             }
+            // the wave: beside a pool, the level drops near it and heaps up further on, the lighter the more; later it is level, with nothing hanging
+            var waves = new List<string>(); float before = 99; bool swept = true;
+            foreach (var m in new[] { Mat.Oil, Mat.Water, Mat.Lava, Mat.Mercury })
+            {
+                var g = Box(400, 300, 4); Fill(g, m, 1, 1, 398, 40); Run(g, 30); int n = g.Count(m); g.Detonate(398, 50, 75, Mat.Sand, 0, Mat.Air); g.Step();
+                float Level(int x0, int x1) { int c = 0; for (int x = x0; x <= x1; x++) for (int y = 1; y < 299; y++) if (g.Get(x, y) == m) c++; return c / (float)(x1 - x0 + 1); }
+                float near = 40 - Level(368, 398), crest = Level(320, 360) - 40; Run(g, 900); int over = 0; for (int y = 60; y < 299; y++) for (int x = 1; x < 399; x++) if (g.Get(x, y) == m) over++;
+                bool good = near > (m == Mat.Mercury ? 1 : 6) && crest > (m == Mat.Mercury ? 0 : 2) && near < before && over == 0 && g.Count(m) == n; swept &= good; before = near;
+                waves.Add((good ? "" : "WRONG ") + m + " " + near.ToString("0.0") + " down and " + crest.ToString("0.0") + " up, " + over + " left hanging");
+            }
+            add("an explosion pushes a wave", swept, "of a level of 40: " + string.Join("; ", waves));
             add("an explosion empties a pool for a moment", all, string.Join("; ", told));
         }
 

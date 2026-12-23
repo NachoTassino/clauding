@@ -171,8 +171,9 @@ Para medir: la **regla** (tecla R) dice ancho × alto y distancia en línea rect
 
 `Sim/Blast.cs`. Un **círculo de 75 celdas de radio**, igual para todos los barriles. Todo lo que hace termina en ese borde, y lo que aguanta en pie protege lo que tiene detrás.
 
-- **Terreno:** cada material se rompe hasta una parte del radio según su resistencia: piedra 62% (46 celdas), metal 25% (18), el resto hasta el borde. Un tercio vuela como arena o limaduras; el resto desaparece. Los polvos salen despedidos.
-- **Líquidos:** hasta 41 celdas los vacía: lo que había ahí sale despedido en abanico por donde haya aire (contra el piso o una pared, hacia arriba), sin perderse nada, y después el hueco se vuelve a llenar. Más lejos, solo los sacude. El congelante es la excepción con el agua: la congela donde está.
+- **Terreno:** cada material se rompe hasta una parte del radio según su resistencia: piedra 62% (46 celdas), metal 25% (18), el resto hasta el borde. Un tercio vuela como arena o limaduras; el resto desaparece. 
+- **Onda expansiva:** empuja en círculo todo lo suelto, con una curva más suave que la del daño (pega fuerte más lejos). A cada columna de líquido o polvo le saca la parte de arriba, más cuanto más cerca y más liviano, y la amontona más afuera, todavía en movimiento: cerca baja el nivel y alrededor queda una cresta que sigue sola. Al agua le baja más de la mitad del nivel al lado; al mercurio, un cuarto; la arena se corre poco. Los gases se corren derecho hacia afuera. No se pierde nada.
+- En un líquido más hondo que el círculo no hay cresta: se abre una burbuja de hasta 41 celdas y lo que había sale por arriba en gotas. El congelante, al agua, la congela donde está.
 - **Objetos:** se rompen hasta la mitad de lo que se rompería el terreno de su material. Más lejos, los **empuja**: el mismo impulso para todos, proporcional a la cercanía y dividido por su masa; si no alcanza para moverlos a 2,5 m/s, no se mueven.
 - **Daño** (jugador y barriles por igual), aparte del que haga después lo que suelta: 125 × cercanía², o sea que pegado al barril mata o casi, a mitad de camino saca 31 y en el borde 0.
 - **Jugador:** además lo empuja, según la cercanía.

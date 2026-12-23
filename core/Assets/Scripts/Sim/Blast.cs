@@ -48,11 +48,12 @@ namespace Core
                     if (!hit[at]) { hit[at] = true; rings[d].Add((x, y)); }
                 }
             }
+            var waved = Wave(cx, cy, r, hit, rings, energy == Mat.Frost);
             for (int d = r; d >= 0; d--)                          // from the outside in, so that what flies finds its way open
                 foreach (var (x, y) in rings[d])
                 {
                     if (spared.Contains(y * W + x)) continue;
-                    if (d <= Hollow * r && Kinds[mat[y * W + x]] == Kind.Liquid && !(energy == Mat.Frost && mat[y * W + x] == (byte)Mat.Water)) Expel(x, y, cx, cy, r);
+                    if (d <= Hollow * r && !waved[x - cx + r] && Kinds[mat[y * W + x]] == Kind.Liquid && !(energy == Mat.Frost && mat[y * W + x] == (byte)Mat.Water)) Expel(x, y, cx, cy, r);
                     Shatter(x, y, x - cx, y - cy, d / (float)r, energy);
                 }
             // what is just outside, if it burns, may catch
@@ -102,6 +103,85 @@ namespace Core
                 else if (energy == Mat.Fire && Chance() < .3f) Ignite(x, y);
                 Throw(x, y, dx, dy, (.8f + 2 * Chance()) * (1.1f - far));
             }
+        }
+
+        // how hard the wave of an explosion pushes at a distance: on a curve, as its damage, but it loses less on the way
+        static float Push(float far) => Math.Min(1, 1.3f * (float)Math.Pow(Math.Max(0, 1 - far), 1.3));
+
+        // The wave: it takes the top of each column of liquid or powder it gets to, the more the nearer and the lighter, and heaps it
+        // further out, still moving. So near the middle the level drops, and round it there is a crest that goes on by itself. Gas it
+        // carries straight out. Says which columns it moved: in a pool deeper than the circle there is no crest, see Expel
+        bool[] Wave(int cx, int cy, int r, bool[] hit, List<(int x, int y)>[] rings, bool cold)
+        {
+            int side = 2 * r + 1;
+            var waved = new bool[side]; var takes = new List<(int x, int y)>[side];
+            for (int c = 0; c < side; c++)
+            {
+                int x = cx - r + c;
+                if (x < 0 || x >= W) continue;
+                for (int y = Math.Min(H - 1, cy + r); y > Math.Max(0, cy - r); y--)
+                {
+                    // from its surface down, as long as it is loose matter
+                    if (!Loosely(x, y) || Loosely(x, y + 1)) continue;
+                    int foot = y; while (foot > 0 && Loosely(x, foot - 1)) foot--;
+                    bool hangs = Open(x, foot - 1);               // over the hole the explosion makes: all of it goes
+                    for (int v = y; v >= foot && v >= cy - r; v--)
+                    {
+                        int i = v * W + x, dy = v - cy;
+                        if (!hit[(dy + r) * side + c] || spared.Contains(i) || cold && mat[i] == (byte)Mat.Water) continue;
+                        float far = (float)Math.Sqrt((x - cx) * (x - cx) + dy * dy) / r, light = Math.Max(.25f, Math.Min(1.15f, 4 / Weights[mat[i]]));
+                        waved[c] = true;
+                        if (hangs && far < Hollow || (y - v) / (float)(y - foot + 1) < Push(far) * light) (takes[c] ??= new List<(int x, int y)>()).Add((x, v));
+                    }
+                    y = foot;
+                }
+            }
+            for (int from = r; from >= 0; from--)                 // the outer ones first, or they would take again what lands on them
+                for (int way = -1; way <= 1; way += 2)
+                {
+                    var column = takes[r + way * from];
+                    if (column == null || from == 0 && way > 0) continue;
+                    foreach (var (x, y) in column) Heap(x, y, from == 0 ? (Roll() & 1) == 0 ? -1 : 1 : way, from, r);
+                }
+            for (int d = r; d >= 0; d--)
+                foreach (var (x, y) in rings[d])
+                {
+                    int i = y * W + x;
+                    if (Kinds[mat[i]] != Kind.Gas || mat[i] == (byte)Mat.Fumes || mat[i] == (byte)Mat.Oxygen) continue;      // those burn
+                    float dx = (x - cx) / (float)Math.Max(1, d), dy = (y - cy) / (float)Math.Max(1, d); int U = -1, V = 0;
+                    for (int k = 1, most = (int)(.7f * r * Push(d / (float)r) * (.7f + .6f * Chance())); k <= most; k++)
+                    {
+                        int X = x + (int)Math.Round(dx * k), Y = y + (int)Math.Round(dy * k);
+                        if (!In(X, Y) || Kinds[mat[Y * W + X]] == Kind.Static) break;
+                        if (mat[Y * W + X] == (byte)Mat.Air) (U, V) = (X, Y);
+                    }
+                    if (U >= 0) { Swap(x, y, U, V); Wake(x, y); Wake(U, V); }
+                }
+            return waved;
+        }
+        bool Loosely(int x, int y) => In(x, y) && (Kinds[mat[y * W + x]] == Kind.Liquid || Kinds[mat[y * W + x]] == Kind.Powder);
+
+        // a cell goes out along its own height until where it lands, or until something stands, and from there up to the first air
+        void Heap(int x, int y, int way, int from, int r)
+        {
+            int goes = (int)((r - from) * (.35f + .5f * Chance()) + 20 * Chance()), X = x;
+            for (int k = 0; k < goes; k++)
+            {
+                if (!In(X + way, y) || Kinds[mat[y * W + X + way]] == Kind.Static && mat[y * W + X + way] != (byte)Mat.Actor) break;
+                X += way;
+            }
+            int Y = y, skip = Chance() < .2f ? (int)(Roll() % 40) : 0, V = -1;       // some of it as spray over the crest
+            for (; Y < H; Y++)
+            {
+                if (Kinds[mat[Y * W + X]] == Kind.Static && mat[Y * W + X] != (byte)Mat.Actor) break;
+                if (mat[Y * W + X] != (byte)Mat.Air) continue;
+                V = Y;
+                if (skip-- <= 0) break;
+            }
+            if (V < 0 || X == x) return;
+            float push = Push(from / (float)r);
+            Carry(x, y, X, V, way * (1 + 2 * push + Chance()), .4f + 1.4f * push * Chance());
+            alone[V * W + X] = true; Wake(x, y); Wake(X, V);
         }
 
         // liquid cannot be squeezed: what is near the middle goes on out, past the rest of it, to the air beyond the hollow, and flies

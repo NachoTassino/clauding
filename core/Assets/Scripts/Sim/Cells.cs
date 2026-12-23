@@ -328,11 +328,12 @@ namespace Core
 
         public void Step()
         {
+            // before the step has its number: what they move would pass for already moved in it, and hang there asleep
+            blasts.Clear();
+            Detonate();
             // the stamps start over with the count, or one from 256 steps ago would pass for this step's and put its cell to sleep
             if (++frame == 0) { Array.Clear(stamp, 0, stamp.Length); frame = 1; }
             phase = frame * .618034f % 1;
-            blasts.Clear();
-            Detonate();
             Passed = 0;
             judged = tour;
             var t = now; now = next; next = t;
