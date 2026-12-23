@@ -120,7 +120,15 @@ Una tabla de contacto con probabilidad:
 - la lava enciende lo que arde;
 - el vapor, al rato, vuelve a ser agua.
 
-El fuego y la lava todavía no le hacen daño al jugador: no hay vida en el plan.
+## Vida del jugador
+
+100 puntos, que no se recuperan solos. Por segundo, con contacto pleno: lava y lo derretido 100, ácido molecular y termita encendida 80, electricidad 40, ácido 35, fuego 25, vapor ácido 15. Las explosiones lastiman según la distancia y lo empujan. Al morir desaparece y a los dos segundos vuelve entero a donde empezó.
+
+En la sala empieza **inmortal** (botón o tecla I): el daño se ve y las explosiones lo empujan, pero no pierde vida.
+
+## Luz
+
+Brillan fuego, lo encendido, lava, lo derretido, la electricidad, el cristal según su carga y, apenas, el magnetismo. La luz se frena en lo sólido (el vidrio la deja pasar) y solo aclara: no hay zonas oscuras.
 
 ## Orden de cada paso
 

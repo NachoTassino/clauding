@@ -13,6 +13,8 @@ public class App : MonoBehaviour
     public Cells grid;
     public Player player;
     bool jumped;
+    public bool immortal = true;                     // the player cannot die: how the sandbox starts
+    public Glow glow;
     Texture2D picture;
     public Bodies bodies;
     Color32[] pixels;
@@ -56,6 +58,7 @@ public class App : MonoBehaviour
         }
         picture = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         pixels = new Color32[W * H];
+        glow = new Glow(W, H);
         var cam = new GameObject("Camera").AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.cullingMask = 0;
 
@@ -111,6 +114,10 @@ public class App : MonoBehaviour
         bar.Category("Gases", k => k == Kind.Gas, Tip, Choose, Chosen);
         bar.Category("Energías", k => k == Kind.Energy, Tip, Choose, Chosen);
 
+        bar.Label("Jugador");
+        var forever = bar.Add(Toolbar.Icon("............/..##....##../.####..####./.##########./.##########./.##########./..########../...######.../....####..../.....##...../............/............"),
+            "Inmortal: el daño se ve, pero no le baja la vida  (I)", () => immortal = !immortal, 104);
+        forever.caption = () => immortal ? "Inmortal" : "Mortal"; forever.lit = () => immortal;
         bar.Label("Dibujar como");
         var kind = bar.Add(Toolbar.Icon("............/............/....####..../...#++++#.../..#++++++#../..#++++++#../..#++++++#../..#++++++#../...#++++#.../....####..../............/............"),
             "Los sólidos: terreno fijo u objeto suelto  (T)", () => loose = !loose, 96);
@@ -167,9 +174,10 @@ public class App : MonoBehaviour
     public void Step(int walk = 0, bool swim = false, bool dive = false)
     {
         drawn = false;
+        player.Immortal = immortal;
         player.Step(walk, jumped, swim, dive);
         jumped = false;
-        bodies.Step(player);
+        bodies.Step(player.Dead ? null : player);
         grid.Step();
     }
 
@@ -184,6 +192,7 @@ public class App : MonoBehaviour
         var cell = MouseCell();
         foreach (var k in Keys) if (Input.GetKeyDown(k.key)) { brush = k.mat; Take(Tool.Draw); }
         if (Input.GetKeyDown(KeyCode.T)) loose = !loose;
+        if (Input.GetKeyDown(KeyCode.I)) immortal = !immortal;
         if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
         if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
         if (Input.GetKeyDown(KeyCode.B) && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) DropBox(cell, Solid(brush) ? brush : Mat.Wood);
@@ -313,6 +322,7 @@ public class App : MonoBehaviour
             for (int i = 0; i < tones.Length; i++) tones[i] = Colour((byte)(i >> 8), (byte)i);
         }
         // by rows, on every core; so its flicker comes from a sum, not from Unity's dice, which only the main thread may throw
+        float pain = player.Pain * .7f;
         uint now = (uint)Time.frameCount * 2654435761u;
         Parallel.For(0, H, y =>
         {
@@ -320,6 +330,7 @@ public class App : MonoBehaviour
           {
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             pixels[i] = tones[grid.mat[i] << 8 | grid.shade[i]];
+            if (pain > 0 && grid.mat[i] == (byte)Mat.Actor) pixels[i] = Color32.Lerp(pixels[i], new Color32(230, 40, 40, 255), pain);
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
             if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), .2f + .7f * flicker);      // electrified
             else if (grid.mat[i] == (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(215, 200, 255, 255), grid.life[i] / 255f);      // the fuller, the brighter
@@ -328,6 +339,7 @@ public class App : MonoBehaviour
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         picture.SetPixels32(pixels);
         picture.Apply(false);
+        glow.Work(grid);
     }
 
     void OnGUI()
@@ -339,7 +351,13 @@ public class App : MonoBehaviour
             if (!drawn) Draw();
             drawn = !SelfTest.Wanted;
             GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
+            // the light, over it; what of it falls outside the picture is cut off
+            GUI.BeginClip(new Rect(x, y, W * scale, H * scale));
+            var reach = glow.Reach * scale;
+            GUI.DrawTexture(new Rect(0, H * scale - reach.y, reach.x, reach.y), glow.picture);
+            GUI.EndClip();
         }
         bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar   S hundirse   G jugador al mouse   B caja del material", Pointed());
+        bar.Life(player.Health / Player.Full, player.Dead ? "Muerto" : "Vida " + Mathf.CeilToInt(player.Health) + (immortal ? "  (inmortal)" : ""));
     }
 }

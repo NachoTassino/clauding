@@ -29,8 +29,41 @@ namespace Core
             Hot();
             Sandglass();
             Flashover();
+            Harmed();
             Poured();
             Pairs();
+        }
+
+        // the player: what hurts him, what does not, his death and return, and that he may be immortal
+        static void Harmed()
+        {
+            var wrong = new List<string>(); var told = new List<string>();
+            foreach (var m in new[] { Mat.Lava, Mat.Molecular, Mat.Acid, Mat.Fire, Mat.Molten, Mat.AcidVapour, Mat.Water, Mat.Sand, Mat.Oil, Mat.Mercury, Mat.Smoke, Mat.Steam })
+            {
+                bool harms = m == Mat.Lava || m == Mat.Molecular || m == Mat.Acid || m == Mat.Fire || m == Mat.Molten || m == Mat.AcidVapour;
+                var g = Box(80, 80); var him = new Player(g, 30, 1) { Immortal = false };
+                for (int i = 0; i < 40; i++) { for (int y = 1; y < 34; y++) for (int x = 24; x < 52; x++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, m); him.Step(0, false, false); g.Step(); }
+                told.Add(m + " " + (him.Dead ? "dead" : him.Health.ToString("0")));
+                if (harms != (him.Dead || him.Health < 99)) wrong.Add(m.ToString());
+            }
+            add("what should hurt the player does, and nothing else", wrong.Count == 0, "after two thirds of a second in each: " + string.Join(", ", told));
+
+            var wire = Box(80, 60); Fill(wire, Mat.Metal, 10, 1, 70, 4); var on = new Player(wire, 30, 5) { Immortal = false };
+            for (int i = 0; i < 30; i++) { wire.Electrify(10, 1); on.Step(0, false, false); wire.Step(); }
+            add("live metal shocks him", on.Health < 95 && !on.Dead, "health " + on.Health.ToString("0") + " after half a second");
+
+            // killed by lava he goes, and comes back whole where he began; immortal, nothing happens to him
+            var pit = Box(200, 80); Fill(pit, Mat.Rock, 60, 1, 63, 40); var he = new Player(pit, 20, 1) { Immortal = false }; he.MoveTo(100, 1); Fill(pit, Mat.Lava, 64, 1, 99, 10); Fill(pit, Mat.Lava, 116, 1, 198, 10);
+            int died = -1, back = -1; for (int i = 0; i < 600 && back < 0; i++) { he.Step(0, false, false); pit.Step(); if (died < 0 && he.Dead) { died = i; if (pit.Count(Mat.Actor) != 0) wrong.Add("body left"); } if (died >= 0 && !he.Dead) back = i; }
+            var safe = Box(80, 80); var god = new Player(safe, 30, 1); Fill(safe, Mat.Lava, 1, 1, 29, 20); Fill(safe, Mat.Lava, 46, 1, 78, 20); for (int i = 0; i < 300; i++) { god.Step(0, false, false); safe.Step(); }
+            add("he dies, comes back whole, and immortal he does not die", died > 20 && back == died + 120 && he.Health == Player.Full && he.Cx == 20 && pit.Count(Mat.Actor) == Player.Wide * Player.Tall && god.Health == Player.Full && god.Pain > 0 && !god.Dead,
+                "dead after " + died + " steps, back after " + (back - died) + " at " + he.Cx + " with " + he.Health + "; immortal " + god.Health);
+
+            // a charge beside him throws him away from it, immortal or not
+            var keg = Box(400, 160); var thrown = new Player(keg, 200, 1); Fill(keg, Mat.Gunpowder, 180, 1, 190, 6); keg.Ignite(185, 6); float most = 0, high = 0;
+            for (int i = 0; i < 120; i++) { thrown.Step(0, false, false); keg.Step(); most = Math.Max(most, thrown.X); high = Math.Max(high, thrown.Y); }
+            var near = Box(400, 160); var weak = new Player(near, 200, 1) { Immortal = false }; Fill(near, Mat.Gunpowder, 190, 1, 192, 3); near.Ignite(191, 3); for (int i = 0; i < 60; i++) { weak.Step(0, false, false); near.Step(); }
+            add("an explosion throws and hurts him", most > 210 && high > 5 && most < 330 && high < 80 && (weak.Dead || weak.Health < 95) && keg.Count(Mat.Actor) == Player.Wide * Player.Tall, "from 200 to " + most.ToString("0") + ", " + high.ToString("0") + " high; a pinch of powder leaves him " + weak.Health.ToString("0"));
         }
 
         // a cloud of flammable gas, however thin, goes up from one spark, fast; not through a wall, nor over a wide gap

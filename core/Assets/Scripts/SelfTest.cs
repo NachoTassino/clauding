@@ -736,6 +736,15 @@ public class SelfTest : MonoBehaviour
         string[] said = { app.Named(400, 5), app.Named(190, 30), app.Named(296, 28), app.Named(app.player.Cx + 2, app.player.Cy + 2), app.Named(400, 450) ?? "-", app.Named(-5, 5) ?? "-" };
         Add("the label names what is under the pointer", string.Join("|", said) == "Piedra  (terreno)|Agua|Madera  (objeto)|Jugador|-|-", string.Join("|", said));
 
+        var toggle = Named("Inmortal"); bool was = app.immortal; Press(toggle); bool off = app.immortal; Press(toggle);
+        Add("he starts immortal and the button changes it", was && !off && app.immortal && toggle.lit(), "at first " + was + ", pressed " + off + ", again " + app.immortal);
+
+        // a pool of lava lights the air over it, orange, and hardly what is behind a wall
+        app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Lava, 300, 12, 340, 30); Fill(app.grid, Mat.Rock, 350, 12, 370, 120);
+        for (int i = 0; i < 30; i++) { app.grid.Step(); app.Draw(); }
+        float over = app.glow.At(320, 50), behind = app.glow.At(380, 50), dark = app.glow.At(700, 300); var tint = app.glow.Tint(320, 50);
+        Add("lava lights the room, and a wall stops it", over > .12f && behind < over * .4f && dark < .01f && tint.r > tint.g * 1.6f, "over it " + over.ToString("0.00") + ", behind the wall " + behind.ToString("0.00") + ", far away " + dark.ToString("0.00") + "; its colour " + tint);
+
         int materials = 0; var missing = new List<string>();
         for (int i = 1; i < Core.Material.All.Length; i++)
         {
@@ -879,6 +888,7 @@ public class SelfTest : MonoBehaviour
             if (i == 130) g.Ignite(Shelf(11).x + 85, Shelf(11).y + 60); if (i == 285) Put(8, Mat.Sodium, 75, 28, 90, 38); if (i == 290) Put(13, Mat.Heavy, 90, 40, 160, 60);
             app.Step();
         }
+        app.player.MoveTo(Shelf(10).x + 40, Shelf(10).y + 26); for (int i = 0; i < 25; i++) { app.Step(); app.Draw(); }
         app.pointer = app.bar.buttons.Find(b => b.mat == Mat.Thermite).place.center * app.bar.Scale;
         yield return new WaitForEndOfFrame();
         var shot = ScreenCapture.CaptureScreenshotAsTexture();

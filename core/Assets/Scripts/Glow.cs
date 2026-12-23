@@ -1,0 +1,117 @@
+using System.Threading.Tasks;
+using Core;
+using UnityEngine;
+
+// The light that fire, lava, sparks and full crystals give off: worked out on a coarse map, stopped by what is solid, and laid
+// over the picture. It only brightens: nothing in the room is darkened.
+public class Glow
+{
+    const int Side = 4;                        // cells to a side of a point of the map
+    const float Air = .9f, Wall = .55f;        // what is left of the light after a point of each
+    const float Strongest = .5f;               // how much of the picture it may cover
+    readonly int w, h;
+    readonly Vector3[] light, last, soft;
+    readonly float[] clear;                    // what each point lets through
+    readonly Color32[] pixels;
+    public readonly Texture2D picture;
+
+    public Glow(int cellsWide, int cellsHigh)
+    {
+        w = (cellsWide + Side - 1) / Side; h = (cellsHigh + Side - 1) / Side;
+        light = new Vector3[w * h]; last = new Vector3[w * h]; soft = new Vector3[w * h]; clear = new float[w * h]; pixels = new Color32[w * h];
+        // drawn over the picture it must match it: it may reach past the last cell
+        picture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+    }
+    public Vector2 Reach => new Vector2(w * Side, h * Side);          // in cells
+
+    // what a full cell of each material gives, and which of them stop the light
+    static readonly Vector3[] shine = System.Array.ConvertAll(Core.Material.All, _ => Vector3.zero);
+    static readonly bool[] stops = System.Array.ConvertAll(Core.Material.All, m => m.kind == Kind.Static || m.kind == Kind.Powder);
+    static Glow()
+    {
+        shine[(int)Mat.Fire] = new Vector3(1, .6f, .2f); shine[(int)Mat.Lava] = new Vector3(.9f, .35f, .08f);
+        shine[(int)Mat.Molten] = new Vector3(1, .62f, .28f); shine[(int)Mat.MoltenGlass] = new Vector3(.8f, .4f, .16f);
+        shine[(int)Mat.Spark] = Electric; shine[(int)Mat.Magnet] = new Vector3(.45f, .15f, .55f);
+        stops[(int)Mat.Actor] = stops[(int)Mat.Glass] = false;
+    }
+    static readonly Vector3 Electric = new Vector3(.45f, .75f, 1), Embers = new Vector3(1, .55f, .18f), Stored = new Vector3(.55f, .4f, .95f);
+
+    public void Work(Cells grid)
+    {
+        byte[] mat = grid.mat, charge = grid.charge, life = grid.life;
+        Parallel.For(0, h, y =>
+        {
+            for (int x = 0; x < w; x++)
+            {
+                float r = 0, g = 0, b = 0; int solid = 0;
+                for (int v = y * Side; v < (y + 1) * Side && v < grid.H; v++)
+                    for (int u = x * Side, i = v * grid.W + u; u < (x + 1) * Side && u < grid.W; u++, i++)
+                    {
+                        byte m = mat[i];
+                        if (m == 0) continue;
+                        if (stops[m]) solid++;
+                        var c = shine[m]; float part = 1;
+                        if (charge[i] != 0) c = Electric;
+                        else if (life[i] != 0)
+                        {
+                            if (m == (byte)Mat.Crystal) { c = Stored; part = life[i] / 255f; }
+                            else if (grid.OnFire(i)) c = Embers;
+                        }
+                        r += c.x * part; g += c.y * part; b += c.z * part;
+                    }
+                int at = y * w + x;
+                // a few lit cells are enough. All three alike, or its colour would wash out
+                float most = r > g ? r > b ? r : b : g > b ? g : b, by = most > 5 ? 1 / most : .2f;
+                light[at] = new Vector3(r * by, g * by, b * by);
+                clear[at] = Air + (Wall - Air) * solid / (Side * Side);
+            }
+        });
+        // it runs along the rows and the columns, both ways, twice: enough to turn round a corner
+        for (int round = 0; round < 2; round++)
+        {
+            Parallel.For(0, h, y => { Run(y * w, 1, w); Run(y * w + w - 1, -1, w); });
+            Parallel.For(0, w, x => { Run(x, w, h); Run(x + (h - 1) * w, -w, h); });
+        }
+        // rounded off, and eased from the step before so that flames do not make it jump
+        Parallel.For(0, h, y => Soften(light, soft, y * w, 1, w));
+        Parallel.For(0, w, x => Soften(soft, light, x, w, h));
+        Parallel.For(0, h, y =>
+        {
+            for (int i = y * w; i < (y + 1) * w; i++)
+            {
+                var c = last[i] = Vector3.Lerp(last[i], light[i], .35f);
+                float most = Mathf.Max(c.x, Mathf.Max(c.y, c.z));
+                if (most < .01f) { pixels[i] = default; continue; }
+                pixels[i] = new Color(c.x / most, c.y / most, c.z / most, most * Strongest);
+            }
+        });
+        picture.SetPixels32(pixels);
+        picture.Apply(false);
+    }
+
+    void Run(int from, int step, int count)
+    {
+        float r = 0, g = 0, b = 0;
+        for (int k = 0, i = from; k < count; k++, i += step)
+        {
+            float part = clear[i]; r *= part; g *= part; b *= part;
+            var here = light[i];
+            // the brighter of the two, whole: channel by channel the colours of two lights would turn grey
+            if (here.x + here.y + here.z >= r + g + b) { r = here.x; g = here.y; b = here.z; }
+            else light[i] = new Vector3(r, g, b);
+        }
+    }
+
+    // the mean of five along a line
+    static void Soften(Vector3[] a, Vector3[] into, int from, int step, int count)
+    {
+        for (int k = 0, i = from; k < count; k++, i += step)
+        {
+            int p = k > 0 ? i - step : i, q = k > 1 ? p - step : p, n = k < count - 1 ? i + step : i, o = k < count - 2 ? n + step : n;
+            into[i] = new Vector3((a[i].x + a[p].x + a[q].x + a[n].x + a[o].x) * .2f, (a[i].y + a[p].y + a[q].y + a[n].y + a[o].y) * .2f, (a[i].z + a[p].z + a[q].z + a[n].z + a[o].z) * .2f);
+        }
+    }
+
+    public Color32 Tint(int cellX, int cellY) => pixels[cellY / Side * w + cellX / Side];
+    public float At(int cellX, int cellY) => pixels[cellY / Side * w + cellX / Side].a / 255f;
+}

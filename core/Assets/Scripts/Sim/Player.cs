@@ -22,20 +22,84 @@ namespace Core
         public int Cx => atX;                            // the cell of its bottom left corner as written in the grid
         public int Cy => atY;
 
+        public const float Full = 100;
+        public float Health { get; private set; } = Full;
+        public bool Immortal = true;                      // what hurts him shows, and blasts push him, but his health stays: the sandbox starts like this
+        public float Pain { get; private set; }          // 1 when just hurt, fading to 0: for whoever draws him
+        public bool Dead => waiting > 0;
+        const int Rest = 120;                            // steps from his death until he is back where he began
+        int waiting;
+        readonly int homeX, homeY;
+
         readonly Cells grid;
         int atX, atY;                                    // where its cells are written
         bool written;
         public int PushX, PushY, Push;                   // a cell of an object it is walking into, and which way; Push 0 when it is not
 
-        public Player(Cells grid, int x, int y) { this.grid = grid; MoveTo(x, y); }
+        public Player(Cells grid, int x, int y) { this.grid = grid; homeX = x; homeY = y; MoveTo(x, y); }
 
         public void MoveTo(int x, int y)
         {
             while (y < grid.H && !Fits(x, y)) y++;       // never into rock or sand: up to the first room for it
             if (y >= grid.H) return;
+            if (Dead) { waiting = 0; Health = Full; Pain = 0; }
             X = x; Y = y; Vx = Vy = 0;
             Write(x, y, 0);
         }
+
+        // what a cell beside him does to him, in health a second when enough of it touches him
+        float Harm(int x, int y)
+        {
+            if (!grid.In(x, y)) return 0;
+            int i = y * grid.W + x;
+            var m = grid.Get(x, y);
+            if (grid.charge[i] != 0 && m != Mat.Crystal) return 40;
+            if (grid.OnFire(i)) return m == Mat.Thermite ? 80 : 25;
+            switch (m)
+            {
+                case Mat.Lava: case Mat.Molten: case Mat.MoltenGlass: return 100;
+                case Mat.Molecular: return 80;
+                case Mat.Spark: return 40;
+                case Mat.Acid: return 35;
+                case Mat.Fire: return 25;
+                case Mat.AcidVapour: return 15;
+                default: return 0;
+            }
+        }
+
+        // what touches him hurts him, and what explodes near him hurts him and throws him
+        void Feel()
+        {
+            Pain = Math.Max(0, Pain - .05f);
+            float sum = 0, worst = 0;
+            void Touch(int x, int y) { float harm = Harm(x, y); sum += harm; worst = Math.Max(worst, harm); }
+            for (int dy = 0; dy < Tall; dy++) { Touch(atX - 1, atY + dy); Touch(atX + Wide, atY + dy); }
+            for (int dx = 0; dx < Wide; dx++) { Touch(atX + dx, atY - 1); Touch(atX + dx, atY + Tall); }
+            float hurt = Math.Min(worst, sum / Wide) / 60;             // as many cells as he is wide are enough for all of it
+
+            float blow = 0, px = 0, py = 0;
+            foreach (var (x, y, r) in grid.blasts)
+            {
+                float dx = Math.Max(atX - x, Math.Max(0, x - atX - Wide + 1)), dy = Math.Max(atY - y, Math.Max(0, y - atY - Tall + 1));
+                float power = 1 - (float)Math.Sqrt(dx * dx + dy * dy) / (3 * r);
+                if (power <= 0) continue;
+                float cx = atX + Wide * .5f - x, cy = atY + Tall * .5f - y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
+                blow += 12 * power; px += cx / far * power * 1.5f; py += (cy / far + .5f) * power * 1.5f;
+            }
+            if (blow > 0)
+            {
+                hurt += Math.Min(blow, 45);                             // a whole keg at once throws him no harder than this
+                Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py));
+            }
+            if (hurt <= 0) return;
+            Pain = 1;
+            if (Immortal) return;
+            Health = Math.Max(0, Health - hurt);
+            if (Health > 0) return;
+            waiting = Rest; Push = 0; written = false;
+            for (int dy = 0; dy < Tall; dy++) for (int dx = 0; dx < Wide; dx++) if (grid.Get(atX + dx, atY + dy) == Mat.Actor) grid.Set(atX + dx, atY + dy, Mat.Air);
+        }
+        const float Thrown = 3.5f;                          // cells a step
 
         bool Blocks(int x, int y)
         {
@@ -72,6 +136,10 @@ namespace Core
         // one step of 1/60 s. walk: -1, 0 or 1. jump: pressed just now. swim: the same key held. dive: the down key held
         public void Step(int walk, bool jump, bool swim, bool dive = false)
         {
+            if (Dead) { if (--waiting == 0) { Health = Full; Pain = 0; MoveTo(homeX, homeY); } return; }
+            if (Immortal) Health = Full;
+            Feel();
+            if (Dead) return;
             int cx = atX, cy = atY;
             // the liquid at both sides says how deep the player is, how heavy the liquid is and where it is going
             int rows = 0, left = 0, right = 0, samples = 0; float weight = 0, flow = 0; int walls = 0;

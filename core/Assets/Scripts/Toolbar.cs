@@ -105,6 +105,20 @@ public class Toolbar
 
     void Box(Rect at, Color colour) { GUI.color = colour; GUI.DrawTexture(at, white); GUI.color = Color.white; }
 
+    // the player's health, at the bottom right
+    public void Life(float share, string text)
+    {
+        var keep = GUI.matrix;
+        GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
+        var frame = new Rect(Screen.width / Scale - 214, Screen.height / Scale - 46, 200, 22);
+        Box(new Rect(frame.x - 1, frame.y - 1, frame.width + 2, frame.height + 2), new Color(.75f, .76f, .82f));
+        Box(frame, new Color(.08f, .08f, .1f));
+        Box(new Rect(frame.x, frame.y, frame.width * share, frame.height), Color.Lerp(new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f), share));
+        big.normal.textColor = Color.white;
+        GUI.Label(frame, text, big);
+        GUI.matrix = keep;
+    }
+
     public void Draw(Vector2 mouse, string status, string under)
     {
         small ??= new GUIStyle(GUI.skin.label) { fontSize = 11, padding = new RectOffset(), alignment = TextAnchor.UpperLeft, wordWrap = false };
