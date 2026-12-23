@@ -44,7 +44,7 @@ namespace Core
                 case Mat.Molten: into = Mat.Metal; break;
                 case Mat.MoltenGlass: into = Mat.Glass; break;
                 default:
-                    if (!OnFire(i)) return false;
+                    if (!OnFire(i) || mat[i] == (byte)Mat.Thermite) return false;
                     life[i] = 0; Wake(x, y);
                     return true;
             }
@@ -92,6 +92,7 @@ namespace Core
         // the charges run on through all that conducts, until they have spent what they had
         void Conduct()
         {
+            searches = 0;
             for (int pace = 0; pace < Swift && front.Count > 0; pace++)
             {
                 (front, ahead) = (ahead, front);
@@ -160,6 +161,8 @@ namespace Core
             }
         }
 
+        int searches;
+
         // a crystal keeps what it gets, spread through it; when what comes no longer finds room, it all comes out at once
         void Store(int x, int y)
         {
@@ -171,7 +174,8 @@ namespace Core
                 int k = (int)(Roll() & 7);
                 if (Get(x + Ax[k], y + Ay[k]) == Mat.Crystal) { x += Ax[k]; y += Ay[k]; }
             }
-            // full around here: the nearest cell with room, if there is one
+            // full around here: the nearest cell with room, if there is one. A few searches a step, and what comes over that is lost
+            if (++searches > 6) return;
             tour++;
             var queue = new Queue<(int x, int y)>();
             queue.Enqueue((x, y)); seen[y * W + x] = tour;

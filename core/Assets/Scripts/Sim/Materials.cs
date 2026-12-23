@@ -4,7 +4,8 @@ namespace Core
 {
     public enum Mat : byte { Air, Rock, Sand, Water, Oil, Actor, Wood, Lava, Fire, Smoke, Steam, Acid, Fumes, Gunpowder, Ice, Metal, Molten, Filings,
         Glass, Crystal, MoltenGlass, Mercury, Spark, Magnet,
-        Freezing, Cement, Brine, Salt, Sodium, Frost }
+        Freezing, Cement, Brine, Salt, Sodium, Frost,
+        Coal, Thermite, Oxygen, Heavy, AcidVapour }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
@@ -62,6 +63,11 @@ namespace Core
             new Material("sal",    Kind.Powder,  5,     0,    0,    0,        0xe9e4dc, 26),
             new Material("sodio",  Kind.Powder,  3.8f,  0,    0,    0,        0xc9bfa0, 60),      // lies quiet, dry or in oil; goes off in water
             new Material("frío",   Kind.Energy,  0,     0,    0,    0,        0xd4f4ff, 70),
+            new Material("carbón", Kind.Static,  6,     0,    0,    0,        0x37323c, 24, 250, .04f),      // slow to catch, and burns for long: see Burn
+            new Material("termita", Kind.Powder, 7,     0,    0,    0,        0x9c5a48, 50, 100, .3f),       // melts metal, needs no air, and water does not put it out
+            new Material("oxígeno", Kind.Gas,    0,     0,    0,    0,        0x5f86b8, 26),
+            new Material("gas pesado", Kind.Gas, 0,     0,    0,    0,        0x6d6256, 18),                 // sinks, and smothers fire
+            new Material("vapor ácido", Kind.Gas, 0,    0,    0,    0,        0xb7dc7a, 30),
         };
     }
 }

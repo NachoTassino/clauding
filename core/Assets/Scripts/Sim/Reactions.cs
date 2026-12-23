@@ -68,21 +68,22 @@ namespace Core
         // True when this cell of acid is gone
         bool Acid(int x, int y)
         {
+            bool vapour = mat[y * W + x] == (byte)Mat.AcidVapour;             // it eats as acid does, slower, but not into water
             for (int k = 0; k < 8; k++)
             {
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (!In(X, Y)) continue;
                 var there = (Mat)mat[Y * W + X];
-                float bite = Wet(there) ? .06f : there == Mat.Metal || there == Mat.Filings ? .03f
-                    : there == Mat.Wood ? .03f : there == Mat.Sand || there == Mat.Gunpowder || there == Mat.Salt || there == Mat.Cement ? .02f : there == Mat.Rock || there == Mat.Ice ? .006f : 0;
+                float bite = Wet(there) ? vapour ? 0 : .06f : there == Mat.Metal || there == Mat.Filings ? .03f
+                    : there == Mat.Wood ? .03f : there == Mat.Sand || there == Mat.Gunpowder || there == Mat.Salt || there == Mat.Cement || there == Mat.Coal || there == Mat.Thermite ? .02f : there == Mat.Rock || there == Mat.Ice ? .006f : 0;
                 if (bite == 0) continue;
                 Wake(x, y);                                                // stay at it while there is something to eat
-                if (Chance() >= bite) continue;
+                if (Chance() >= (vapour ? bite * .5f : bite)) continue;
                 Set(X, Y, Mat.Fumes);
                 if (Chance() < .5f) { Set(x, y, Mat.Fumes); return true; }
             }
             // left in the open it slowly gives off gas
-            if (Get(x, y + 1) == Mat.Air && Chance() < .0005f) Set(x, y + 1, Mat.Fumes);
+            if (!vapour && Get(x, y + 1) == Mat.Air && Chance() < .0005f) Set(x, y + 1, Mat.Fumes);
             return false;
         }
 
@@ -125,6 +126,7 @@ namespace Core
             var there = (Mat)mat[y * W + x];
             if (there == Mat.Fumes || there == Mat.Gunpowder) Ignite(x, y);
             else if (there == Mat.Ice && Chance() < .4f) Set(x, y, Mat.Water);
+            else if (there == Mat.Acid && Chance() < .05f) Set(x, y, Mat.AcidVapour);
         }
 
         // gunpowder going off: it throws the loose matter around it, breaks wood, melts ice and sets the rest of the powder off a
@@ -144,10 +146,11 @@ namespace Core
                     if (d2 > r * r) { if (Material.All[mat[i]].burns != 0 && Chance() < .1f) Ignite(x, y); continue; }
                     var kind = KindOf(mat[i]);
                     if (m == Mat.Gunpowder) { if (life[i] == 0) { life[i] = (byte)(1 + Roll() % 4); Wake(x, y); } }
-                    else if (m == Mat.Fumes) Set(x, y, Mat.Fire);
+                    else if (m == Mat.Fumes || m == Mat.Oxygen) Set(x, y, Mat.Fire);
                     else if (m == Mat.Wood) { if (Chance() < .5f) Set(x, y, Mat.Fire); else Ignite(x, y); }
                     else if (m == Mat.Ice) Set(x, y, Mat.Water);
                     else if (m == Mat.Glass) { if (Chance() < .7f) Set(x, y, Mat.Sand); }                       // it shatters
+                    else if (m == Mat.Coal) Ignite(x, y);
                     else if (m == Mat.Air) { float roll = Chance(); if (roll < .12f) Set(x, y, Mat.Fire); else if (roll < .15f) Set(x, y, Mat.Smoke); }
                     else if ((kind == Kind.Powder || kind == Kind.Liquid) && Chance() < .6f)
                     {

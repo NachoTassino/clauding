@@ -26,6 +26,75 @@ namespace Core
             add = report;
             Electric();
             Cold();
+            Hot();
+            Pairs();
+        }
+
+        // every two materials side by side, and one poured on the other: none makes matter out of nothing, and none keeps at it for ever
+        static void Pairs()
+        {
+            int tried = 0; var grew = new List<string>(); var restless = new List<string>();
+            for (int a = 1; a < Material.All.Length; a++)
+                for (int b = a; b < Material.All.Length; b++)
+                {
+                    if (a == (int)Mat.Actor || b == (int)Mat.Actor) continue;
+                    var g = Box(48, 48, (uint)(a * 100 + b));
+                    Fill(g, (Mat)a, 1, 1, 23, 12); Fill(g, (Mat)b, 24, 1, 46, 12); Fill(g, (Mat)a, 28, 13, 40, 20); Fill(g, (Mat)b, 8, 13, 20, 20);
+                    int start = Matter(g); tried++;
+                    Run(g, 900);
+                    // fire and sparks add themselves for a moment, and little else
+                    if (Heavy(g) > start + 40) grew.Add((Mat)a + "+" + (Mat)b + " " + start + ">" + Heavy(g));
+                    if (a == (int)Mat.Lava || b == (int)Mat.Lava) continue;            // it never cools: what it melts or boils beside it goes on
+                    for (int i = 0; i < 120 && g.Awake > 0; i++) Run(g, 400);
+                    if (g.Awake > 0) restless.Add((Mat)a + "+" + (Mat)b);
+                }
+            add("no two materials make matter out of nothing", grew.Count == 0, tried + " pairs; " + string.Join(", ", grew));
+            add("every two materials come to rest, but for lava", restless.Count == 0, tried + " pairs; " + string.Join(", ", restless));
+        }
+        static int Matter(Cells g) { int n = 0; foreach (var m in g.mat) if (m != 0) n++; return n; }
+        // all but the energies
+        static int Heavy(Cells g) { int n = 0; foreach (var m in g.mat) if (m != 0 && Material.All[m].kind != Kind.Energy) n++; return n; }
+
+        static void Hot()
+        {
+            // coal: slower to catch than wood, and it burns for much longer
+            int[] caught = new int[2], after = new int[2], end = new int[2]; int at = 0;
+            foreach (var m in new[] { Mat.Wood, Mat.Coal })
+            {
+                var c = Box(200, 100); Fill(c, m, 60, 1, 140, 6); for (int k = 0; k < 4; k++) { Fill(c, Mat.Fire, 60, 7, 140, 8); Run(c, 10); }
+                caught[at] = c.Burning;
+                c = Box(200, 100); Fill(c, m, 60, 1, 140, 2); for (int x = 60; x <= 140; x++) c.Ignite(x, 2);
+                Run(c, 700); after[at] = c.Count(m); Run(c, 6000); end[at++] = c.Count(m);
+            }
+            add("coal is slow to catch and burns for long", caught[1] * 3 < caught[0] && caught[1] > 0 && after[0] < 100 && after[1] > 140 && end[1] < 30, "after a lick of flame " + caught[1] + " cells alight, wood " + caught[0] + "; after 12 s " + after[1] + " of 162 left, wood " + after[0] + "; after two minutes " + end[1]);
+
+            // thermite: through a plate of metal, and under water
+            var g = Box(200, 100); Fill(g, Mat.Metal, 40, 40, 160, 43); Fill(g, Mat.Rock, 85, 44, 86, 60); Fill(g, Mat.Rock, 115, 44, 116, 60); Fill(g, Mat.Thermite, 87, 44, 114, 54); g.Ignite(100, 54); g.Ignite(101, 54); Run(g, 1200);
+            int hole = 0; for (int x = 87; x < 115; x++) { bool open = true; for (int y = 40; y < 44; y++) open &= g.Get(x, y) != Mat.Metal; if (open) hole++; }
+            var h = Box(200, 100); Fill(h, Mat.Water, 1, 1, 198, 30); Fill(h, Mat.Thermite, 90, 1, 110, 5); h.Ignite(100, 5); int most = 0; for (int i = 0; i < 1800; i++) { h.Step(); most = Math.Max(most, h.Count(Mat.Steam)); }
+            add("thermite burns through metal, and under water", hole > 5 && g.Count(Mat.Thermite) == 0 && h.Count(Mat.Thermite) < 15 && most > 20, hole + " columns of 28 open; under water " + h.Count(Mat.Thermite) + " of 105 left, up to " + most + " steam");
+
+            // oxygen: it does not burn by itself, and wood in it goes much faster
+            g = Box(200, 100); Fill(g, Mat.Oxygen, 1, 1, 198, 98); int o2 = g.Count(Mat.Oxygen); Fill(g, Mat.Fire, 95, 45, 105, 55); Run(g, 300); int stays = g.Count(Mat.Oxygen), fire = g.Count(Mat.Fire);
+            int[] wood = new int[2];
+            for (int k = 0; k < 2; k++) { h = Box(120, 80); if (k == 1) Fill(h, Mat.Oxygen, 1, 1, 118, 78); Fill(h, Mat.Wood, 30, 1, 90, 6); for (int y = 1; y < 7; y++) h.Ignite(30, y); Run(h, 900); wood[k] = 366 - h.Count(Mat.Wood); }
+            add("oxygen does not burn alone, but feeds a fire", stays > o2 * .8f && fire == 0 && wood[1] > wood[0] * 2 && wood[1] > 60, stays + " of " + o2 + " left around a flame that died; wood burnt in 15 s: " + wood[1] + " in oxygen, " + wood[0] + " in air");
+
+            // heavy gas: fills a pit from the bottom, stays, and puts out what burns there
+            g = Box(200, 120); Fill(g, Mat.Rock, 60, 1, 63, 40); Fill(g, Mat.Rock, 137, 1, 140, 40); Fill(g, Mat.Heavy, 80, 60, 119, 79); Run(g, 400); int kept = g.Count(Mat.Heavy), inside = 0; for (int y = 1; y < 20; y++) for (int x = 64; x < 137; x++) if (g.Get(x, y) == Mat.Heavy) inside++;
+            h = Box(200, 120); Fill(h, Mat.Rock, 60, 1, 63, 40); Fill(h, Mat.Rock, 137, 1, 140, 40); Fill(h, Mat.Oil, 64, 1, 136, 8); for (int x = 64; x < 137; x++) h.Ignite(x, 8); Run(h, 60); int alight = h.Burning; Fill(h, Mat.Heavy, 70, 45, 130, 70); Run(h, 240);
+            add("heavy gas fills a pit and smothers fire", kept == 800 && inside > 780 && alight > 50 && h.Burning == 0 && h.Count(Mat.Fire) == 0 && h.Count(Mat.Oil) > 100, inside + " of " + kept + " in the pit; " + alight + " cells of oil burning, then " + h.Burning + ", oil left " + h.Count(Mat.Oil));
+            Run(g, 12000); add("heavy gas is gone in the end", g.Count(Mat.Heavy) == 0 && g.Awake == 0, g.Count(Mat.Heavy) + " left, awake " + g.Awake);
+
+            // acid vapour: off hot acid, it eats the ceiling, not glass, and comes down as acid
+            int[] roof = new int[2]; int vapour = 0, drops = 0; at = 0;
+            foreach (var m in new[] { Mat.Rock, Mat.Glass })
+            {
+                g = Box(200, 100); Fill(g, m, 40, 60, 160, 64); int was = g.Count(m); Fill(g, Mat.AcidVapour, 60, 30, 140, 50); Run(g, 1500); roof[at++] = was - g.Count(m);
+                if (m == Mat.Glass) drops = g.Count(Mat.Acid);
+            }
+            g = Box(200, 100); Fill(g, Mat.Glass, 40, 1, 43, 40); Fill(g, Mat.Glass, 157, 1, 160, 40); Fill(g, Mat.Lava, 44, 1, 156, 6); Fill(g, Mat.Acid, 44, 7, 156, 12); for (int i = 0; i < 300; i++) { g.Step(); vapour = Math.Max(vapour, g.Count(Mat.AcidVapour)); }
+            add("hot acid gives off vapour, which eats rock and not glass and rains back", vapour > 100 && roof[0] > 15 && roof[1] == 0 && drops > 200, "up to " + vapour + " vapour; ate " + roof[0] + " of a rock ceiling, " + roof[1] + " of glass; " + drops + " drops of acid");
         }
 
         static void Cold()

@@ -577,7 +577,7 @@ public class SelfTest : MonoBehaviour
         things.Clear();
     }
 
-    static readonly Mat[] Solids = { Mat.Rock, Mat.Wood, Mat.Ice, Mat.Metal, Mat.Glass, Mat.Crystal };
+    static readonly Mat[] Solids = { Mat.Rock, Mat.Wood, Mat.Ice, Mat.Metal, Mat.Glass, Mat.Crystal, Mat.Coal };
 
     void Objects()
     {
@@ -589,13 +589,13 @@ public class SelfTest : MonoBehaviour
         float Cy(Bodies.Body b) => b.physics.position.y * App.CellsPerMetre;
 
         // the same fall for all, and then each by its own weight: 32 high, it floats with density / 4 of it under
-        New(700, 400); foreach (var m in Solids) bodies.Drop(new Vector2(50 + 90 * Array.IndexOf(Solids, m), 330), 32, 32, m);
+        New(800, 400); foreach (var m in Solids) bodies.Drop(new Vector2(50 + 90 * Array.IndexOf(Solids, m), 330), 32, 32, m);
         Run(60); float low = 999, high = 0; foreach (var b in bodies.list) { low = Mathf.Min(low, Cy(b)); high = Mathf.Max(high, Cy(b)); }
         Add("objects of every solid fall alike", high - low < .5f && low < 180, "from 330, a second later all between " + low.ToString("0.0") + " and " + high.ToString("0.0"));
-        New(700, 300); Fill(g, Mat.Water, 1, 1, 698, 100); foreach (var m in Solids) bodies.Drop(new Vector2(50 + 90 * Array.IndexOf(Solids, m), 160), 32, 32, m);
+        New(800, 300); Fill(g, Mat.Water, 1, 1, 798, 100); foreach (var m in Solids) bodies.Drop(new Vector2(50 + 90 * Array.IndexOf(Solids, m), 160), 32, 32, m);
         Run(700); var rest = new List<string>(); foreach (var b in bodies.list) rest.Add(b.mat + " " + Cy(b).ToString("0"));
         float Of(Mat m) => Cy(bodies.list.Find(b => b.mat == m));
-        Add("wood and ice float, ice lower; rock and metal sink", Of(Mat.Rock) < 20 && Of(Mat.Metal) < 20 && Of(Mat.Wood) > Of(Mat.Ice) + 5 && Of(Mat.Ice) > 85 && Of(Mat.Glass) < 20 && Of(Mat.Crystal) < 20 && bodies.list.Count == Solids.Length, "in water 100 deep: " + string.Join(", ", rest));
+        Add("wood and ice float, ice lower; rock and metal sink", Of(Mat.Rock) < 20 && Of(Mat.Metal) < 20 && Of(Mat.Wood) > Of(Mat.Ice) + 5 && Of(Mat.Ice) > 85 && Of(Mat.Glass) < 20 && Of(Mat.Crystal) < 20 && Of(Mat.Coal) < 20 && bodies.list.Count == Solids.Length, "in water 100 deep: " + string.Join(", ", rest));
 
         // each is eaten by what eats its material, and only while it is an object does it move
         New(300, 120); var ice = bodies.Drop(new Vector2(60, 17), 32, 32, Mat.Ice); Fill(g, Mat.Lava, 100, 1, 200, 12); Run(900); int iceLeft = g.Count(Mat.Ice);
@@ -630,7 +630,7 @@ public class SelfTest : MonoBehaviour
         float Cy(Bodies.Body b) => b.physics.position.y * App.CellsPerMetre;
 
         // on mercury everything floats, by its weight, and lies flat
-        New(700, 200); Fill(g, Mat.Mercury, 1, 1, 698, 60); int hg = g.Count(Mat.Mercury);
+        New(800, 200); Fill(g, Mat.Mercury, 1, 1, 798, 60); int hg = g.Count(Mat.Mercury);
         foreach (var m in Solids) bodies.Drop(new Vector2(60 + 110 * Array.IndexOf(Solids, m), 100), 32, 32, m);
         Run(900); bool order = true; float speed = 0; var rest = new List<string>();
         foreach (var b in bodies.list) { rest.Add(b.mat + " " + Cy(b).ToString("0")); speed = Mathf.Max(speed, b.physics.linearVelocity.magnitude); foreach (var c in bodies.list) if (Core.Material.All[(int)b.mat].density > Core.Material.All[(int)c.mat].density && Cy(b) > Cy(c) + 1) order = false; }
@@ -658,6 +658,11 @@ public class SelfTest : MonoBehaviour
         for (int k = 0; k < 12; k++) { for (int x = 80; x < 120; x++) for (int y = 20; y < 45; y++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, Mat.Frost); else g.Chill(x, y); Run(20); }
         Run(200); int still = g.Burning, pieces = bodies.list.Count;
         Add("salt melts an object of ice, cold puts out a burning crate", iceLeft < 800 && brine > 200 && burning > 20 && still == 0 && pieces == 1, "ice " + iceLeft + " of 1024, brine " + brine + "; " + burning + " cells alight, then " + still + ", " + pieces + " crate");
+        // coal burns as an object, thermite melts one of metal, and heavy gas puts out a crate
+        New(300, 200); bodies.Drop(new Vector2(100, 17), 32, 32, Mat.Coal); Run(5); for (int x = 84; x < 116; x++) g.Ignite(x, 32); Run(900); int coal = g.Count(Mat.Coal), embers = g.Burning; Run(2400); int ash = g.Count(Mat.Coal);
+        New(300, 200); bodies.Drop(new Vector2(100, 17), 32, 32, Mat.Metal); Run(5); Fill(g, Mat.Thermite, 84, 34, 116, 44); g.Ignite(100, 44); Run(600); int metal = 0; foreach (var b in bodies.list) metal += b.shape.Count;
+        New(300, 200); Fill(g, Mat.Rock, 60, 1, 63, 70); Fill(g, Mat.Rock, 137, 1, 140, 70); bodies.Drop(new Vector2(100, 17), 32, 32); Run(5); for (int x = 84; x < 116; x++) g.Ignite(x, 32); Run(60); int hot = g.Burning; Fill(g, Mat.Heavy, 64, 75, 136, 120); Run(400);
+        Add("coal, thermite and heavy gas work on objects", coal > 850 && embers > 20 && ash < coal - 60 && metal < 900 && hot > 20 && g.Burning == 0, "coal " + coal + " of 1024 after 15 s with " + embers + " alight, " + ash + " after 55; metal " + metal + " of 1024 under thermite; crate " + hot + " cells alight, then " + g.Burning);
         New(400, 250); Fill(g, Mat.Water, 1, 1, 398, 40); crate = bodies.Drop(new Vector2(200, 60), 32, 32); Run(300); float calm = Cx(crate), top = 0, quick = 0; Disc(Mat.Sodium, 170, 80, 8); int na = g.Count(Mat.Sodium);
         for (int i = 0; i < 300; i++) { Run(1); foreach (var b in bodies.list) { top = Mathf.Max(top, Mathf.Abs(Cx(b) - calm)); quick = Mathf.Max(quick, b.physics.linearVelocity.magnitude); } }
         Add("sodium in water throws a crate", top > 15 && quick > 3 && g.Count(Mat.Sodium) == 0, "moved " + top.ToString("0") + " cells, up to " + quick.ToString("0.0") + " m/s" + "; sodium " + g.Count(Mat.Sodium) + " of " + na);
@@ -719,6 +724,43 @@ public class SelfTest : MonoBehaviour
         app.clean = App.Clean.Objects; app.loose = false; app.tool = App.Tool.Draw; app.radius = 12; app.brush = Mat.Water;
     }
 
+    // anything drawn over anything, as terrain and as objects, with every tool, in the real room, while the player runs about
+    void Chaos()
+    {
+        var random = new System.Random(11); double worst = 0, sum = 0; int steps = 0, broken = 0, strays = 0; string first = "";
+        var clock = new System.Diagnostics.Stopwatch();
+        for (int round = 0; round < 4; round++)
+        {
+            app.Reset(); app.tool = App.Tool.Draw;
+            for (int stroke = 0; stroke < 60; stroke++)
+            {
+                Mat m; do m = (Mat)random.Next(1, Core.Material.All.Length); while (m == Mat.Actor);
+                app.brush = m; app.loose = random.Next(2) == 0; app.radius = random.Next(2, 26);
+                var tool = random.Next(10) == 0 ? App.Tool.Eraser : random.Next(8) == 0 ? App.Tool.Hand : App.Tool.Draw;
+                Vector2 a = new Vector2(random.Next(5, 848), random.Next(13, 480)), b = a + new Vector2(random.Next(-90, 90), random.Next(-60, 60));
+                int walk = random.Next(-1, 2); bool swim = random.Next(3) == 0;
+                for (int i = 0; i < 30; i++)
+                {
+                    if (i < 10) app.Use(Vector2.Lerp(a, b, i / 9f), tool); else if (i == 10) app.Finish();
+                    clock.Restart(); app.Step(walk, swim); double ms = clock.Elapsed.TotalMilliseconds; worst = Math.Max(worst, ms); sum += ms; steps++;
+                }
+                // every cell of an object is marked as held and of its material, and no other is; the player is whole
+                var mine = new HashSet<(int, int)>();
+                foreach (var body in app.bodies.list)
+                {
+                    var p = body.physics.position;
+                    if (float.IsNaN(p.x) || p.x < -1 || p.x > App.W / 10f + 1 || p.y < -1 || p.y > App.H / 10f + 1) { broken++; first += " object out at " + p + " after " + m; }
+                    foreach (var c in body.cells) mine.Add(c);
+                }
+                for (int y = 0; y < App.H; y++) for (int x = 0; x < App.W; x++) if (app.grid.held[y * App.W + x] != mine.Contains((x, y))) strays++;
+                int he = app.grid.Count(Mat.Actor);
+                if (he != Player.Wide * Player.Tall) { broken++; if (first.Length < 300) first += " player of " + he + " cells after " + m + " " + tool; }
+            }
+        }
+        Add("anything over anything keeps its order", broken == 0 && strays == 0, steps + " steps: " + broken + " broken, " + strays + " stray cells of objects; " + (sum / steps).ToString("0.0") + " ms a step, the slowest " + worst.ToString("0") + first);
+        app.bodies.Clear(); app.loose = false; app.radius = 12; app.brush = Mat.Water;
+    }
+
     IEnumerator Start()
     {
         yield return null;
@@ -748,6 +790,7 @@ public class SelfTest : MonoBehaviour
             Objects();
             Meeting();
             Tools();
+            Chaos();
         }
         catch (Exception e) { Add("no exceptions", false, e.ToString()); }
 
@@ -782,8 +825,8 @@ public class SelfTest : MonoBehaviour
         int n = 0; app.loose = true; app.radius = 9;
         foreach (var m in Solids)
         {
-            app.brush = m; float x = 440 + 90 * n++;
-            app.Use(new Vector2(x, 400), App.Tool.Draw); app.Use(new Vector2(x + 40, 430), App.Tool.Draw); app.Use(new Vector2(x + 45, 385), App.Tool.Draw);
+            app.brush = m; float x = 420 + 60 * n++;
+            app.Use(new Vector2(x, 400), App.Tool.Draw); app.Use(new Vector2(x + 25, 430), App.Tool.Draw); app.Use(new Vector2(x + 28, 385), App.Tool.Draw);
             if (m != Mat.Metal) app.Finish();
         }
         for (int i = 0; i < 12; i++) app.Step();

@@ -68,11 +68,24 @@ public class Toolbar
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
-                bool there = kind == Kind.Gas ? random.Next(100) < 45 : kind != Kind.Energy || random.Next(n) > y - 2 && Math.Abs(x - n / 2) < n / 2 - y / 3;
+                bool there = kind == Kind.Gas ? random.Next(100) < 45 : kind != Kind.Energy || Drawn((Mat)mat, x, y, random);
                 picture.SetPixel(x, y, App.Colour((byte)(there ? mat : 0), (byte)random.Next(256)));
             }
         picture.Apply();
         return picture;
+    }
+
+    // each energy has its own figure: a flame, a bolt, a flake, a magnet
+    static bool Drawn(Mat m, int x, int y, System.Random random)
+    {
+        float dx = x - 7.5f, dy = y - 7.5f, far = Mathf.Sqrt(dx * dx + Mathf.Min(0, dy + 1) * Mathf.Min(0, dy + 1));
+        return m switch
+        {
+            Mat.Spark => y >= 7 ? Mathf.Abs(x - y * .8f + 1) < 2 && y < 15 || y == 7 && x > 3 && x < 12 : Mathf.Abs(x - y * .8f - 4) < 1.6f && y > 0,
+            Mat.Frost => far < 9 && Mathf.Abs(dy) < 7.5f && (Mathf.Abs(dx) < 1 || Mathf.Abs(dy) < 1 || Mathf.Abs(Mathf.Abs(dx) - Mathf.Abs(dy)) < 1 && Mathf.Abs(dx) < 5.5f),
+            Mat.Magnet => far > 2.8f && far < 6.8f && y < 14,
+            _ => random.Next(16) > y - 2 && Mathf.Abs(x - 8) < 8 - y / 3
+        };
     }
 
     // an icon from a drawing of 12 x 12: '#' light, '+' its shade, 'o' wood, anything else clear
@@ -103,7 +116,9 @@ public class Toolbar
         Box(new Rect(0, Tall - 1, wide, 1), new Color(.33f, .33f, .4f));
         small.normal.textColor = new Color(.62f, .63f, .7f);
         foreach (var (x, text) in labels) GUI.Label(new Rect(x, 2, 200, 14), text, small);
-        GUI.Label(new Rect(end + 8, 17, 900, 32), status, small);
+        // the hints go along the bottom, over the floor
+        small.normal.textColor = new Color(.85f, .85f, .9f);
+        GUI.Label(new Rect(14, Screen.height / Scale - 18, wide, 14), status, small);
 
         var over = Under(mouse);
         foreach (var b in buttons)
