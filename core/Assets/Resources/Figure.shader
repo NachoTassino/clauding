@@ -6,7 +6,7 @@ Shader "Core/Figure" {
     #pragma vertex vert
     #pragma fragment frag
     #include "UnityCG.cginc"
-    fixed4 _Color; float _Glow, _Pain;
+    fixed4 _Color; float _Glow;
     struct v2f { float4 pos : SV_POSITION; float3 n : TEXCOORD0; };
     v2f vert(appdata_base v) { v2f o; o.pos = UnityObjectToClipPos(v.vertex); o.n = UnityObjectToWorldNormal(v.normal); return o; }
     float Steps(float x, float n) { return floor(x * n + .35) / n; }
@@ -15,7 +15,7 @@ Shader "Core/Figure" {
       float3 c = _Color.rgb * (.1 * Steps(.62 + .45 * n.y, 2) + .8 * (.5 + 1.1 * Steps(saturate(dot(n, l)), 3)));
       c = max(c, float3(.1, .1, .14) + _Color.rgb * .05);
       if (_Glow > 0) c = _Color.rgb;
-      return float4(lerp(saturate(c), float3(.95, .15, .15), _Pain), 1);
+      return float4(saturate(c), 1);
     }
     ENDCG
   } }

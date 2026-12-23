@@ -73,7 +73,6 @@ public class Figure
         root.rotation = Quaternion.Euler(0, yaw, 0);
         Body();
         Walk(dt, solid);
-        Shader.SetGlobalFloat("_Pain", pain * .55f);
         eye.Render();
     }
 

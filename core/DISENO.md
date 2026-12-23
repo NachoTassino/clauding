@@ -222,7 +222,7 @@ Con **Shift** apretado, el pincel y la goma hacen trazos rectos: horizontales, v
 
 Color medido en una captura del usuario de Noita: verde azulado muy apagado (49, 87, 76), que tapa un 62% de lo que hay atrás; acá, sobre fondo oscuro, casi sin grano. La celda de arriba de todo líquido brilla en trazos cortados que cambian despacio, más en agua y salmuera.
 
-Los demás líquidos también son lisos, casi sin grano. El **congelante** y los dos **ácidos** son los más transparentes: tapan poco lo que tienen adentro (`hides`) y su color ya viene mezclado con el fondo oscuro, como el del agua. **Lava** y **mercurio** tienen cuerpo: una textura propia que se lee por lugar y no por celda (`Skin.Flow`), y que se mece despacio entera. La lava, placas de costra oscura con vetas que brillan; el mercurio, ondas anchas y suaves de luz, como metal pulido.
+Los demás líquidos también son lisos, casi sin grano. El **congelante** y los dos **ácidos** son los más transparentes: tapan poco lo que tienen adentro (`hides`) pero son los más saturados: cian vivo el congelante, verde lima el ácido (la sangre de Predator) y amarillo ácido el molecular (la del xenomorfo). **Lava** y **mercurio** tienen cuerpo: una textura propia que se lee por lugar y no por celda (`Skin.Flow`), y que se mece despacio entera. La lava, placas de costra oscura con vetas que brillan; el mercurio, ondas anchas y suaves de luz, como metal pulido.
 
 ## Texturas de los sólidos
 
