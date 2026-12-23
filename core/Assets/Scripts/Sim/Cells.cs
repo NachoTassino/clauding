@@ -19,7 +19,7 @@ namespace Core
         const float Plunge = 1;                  // speed it takes to push into another liquid
         const float Moving = .01f;               // faster than this, a cell is in motion: not part of a surface at rest
         const int Sight = 48;                    // how far a liquid looks sideways for somewhere lower
-        const byte Restless = 120;               // steps a liquid with nowhere to fall keeps wandering on a level before it settles
+        const byte Restless = 250;               // steps a liquid with nowhere to fall keeps wandering on a level before it settles
 
         public readonly int W, H;
         public readonly byte[] mat, shade;       // shade: this grain's own tone, which travels with it
