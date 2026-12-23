@@ -28,7 +28,7 @@ Agregados el 2026-12-22, con sus reacciones (las de Noita salvo donde se dice):
 | Material | Clase | Reacciones |
 |---|---|---|
 | Ácido | líquido, 2,9 | quema **agua** (esto no es de Noita, lo pidió el usuario), metal, roca, arena, madera, hielo y pólvora; lo quemado sale como gas inflamable y el ácido se gasta; con fuego o lava el ácido mismo se vuelve gas inflamable |
-| Gas inflamable | gas | sube, se junta bajo los techos; una chispa lo quema todo de golpe |
+| Gas inflamable | gas | sube, se junta bajo los techos; una chispa lo quema todo en cadena, aunque esté disperso (salta huecos de 5 celdas; paredes no), sin empujar |
 | Pólvora | polvo, 7 | fuego o lava la encienden; explota en cadena: lanza materia y cajas, rompe madera, derrite hielo; no rompe roca ni metal |
 | Hielo | sólido fijo | fuego lo derrite en agua, lava lo evapora; congela la superficie del agua que toca |
 | Metal | sólido fijo | la lava lo derrite (en Noita pide un fuego más fuerte); el metal derretido fragua solo en el aire y en agua se vuelve arena de metal y vapor |

@@ -177,7 +177,8 @@ namespace Core
                     if (d2 > r * r) { if (Material.All[mat[i]].burns != 0 && Chance() < .1f) Ignite(x, y); continue; }
                     var kind = KindOf(mat[i]);
                     if (m == Mat.Gunpowder) { if (life[i] == 0) { life[i] = (byte)(1 + Roll() % 4); Wake(x, y); } }
-                    else if (m == Mat.Fumes || m == Mat.Oxygen) Set(x, y, Mat.Fire);
+                    else if (m == Mat.Fumes) Ignite(x, y);
+                    else if (m == Mat.Oxygen) Set(x, y, Mat.Fire);
                     else if (m == Mat.Wood) { if (Chance() < .5f) Set(x, y, Mat.Fire); else Ignite(x, y); }
                     else if (m == Mat.Ice) Set(x, y, Mat.Water);
                     else if (m == Mat.Glass) { if (Chance() < .7f) Set(x, y, Mat.Sand); }                       // it shatters

@@ -28,8 +28,27 @@ namespace Core
             Cold();
             Hot();
             Sandglass();
+            Flashover();
             Poured();
             Pairs();
+        }
+
+        // a cloud of flammable gas, however thin, goes up from one spark, fast; not through a wall, nor over a wide gap
+        static void Flashover()
+        {
+            var thin = new List<string>(); bool all = true;
+            foreach (int one in new[] { 1, 3, 8, 12 })
+            {
+                var g = Box(400, 140); var dice = new Random(3); for (int y = 40; y < 90; y++) for (int x = 20; x < 380; x++) if (dice.Next(one) == 0) g.Set(x, y, Mat.Fumes);
+                int was = g.Count(Mat.Fumes), steps = 0; for (int y = 40; y < 90; y++) for (int x = 20; x < 26; x++) g.Ignite(x, y);
+                while (steps < 600 && g.Count(Mat.Fumes) > was / 20) { g.Step(); steps++; }
+                all &= steps < 90; thin.Add("1 in " + one + ": " + (steps < 600 ? steps + " steps" : g.Count(Mat.Fumes) + " of " + was + " left"));
+            }
+            add("flammable gas goes up in a chain, thick or thin", all, "360 cells long; " + string.Join(", ", thin));
+
+            var w = Box(200, 60); Fill(w, Mat.Rock, 100, 1, 100, 59); Fill(w, Mat.Fumes, 60, 20, 99, 40); Fill(w, Mat.Fumes, 101, 20, 140, 40); Fill(w, Mat.Rock, 60, 41, 140, 41); int half = w.Count(Mat.Fumes) / 2; w.Ignite(60, 30); Run(w, 90); int kept = 0; for (int y = 1; y < 59; y++) for (int x = 101; x < 199; x++) if (w.Get(x, y) == Mat.Fumes) kept++;
+            var s = Box(200, 60); Fill(s, Mat.Fumes, 20, 20, 60, 40); Fill(s, Mat.Fumes, 90, 20, 130, 40); int far = s.Count(Mat.Fumes) / 2; s.Ignite(20, 30); Run(s, 20); int left = s.Count(Mat.Fumes);
+            add("...but not through a wall or over a wide gap", kept > half * .8f && left > far * .8f, "behind the wall " + kept + " of " + half + ", over the gap " + left + " of " + far);
         }
 
         // thermite and electricity make glass of sand, grain for grain

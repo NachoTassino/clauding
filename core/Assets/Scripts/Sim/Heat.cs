@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace Core
 {
     // Fire, smoke, steam and lava. Each cell has one count, `life`, which travels with it: for fire and gas how long they have
@@ -16,11 +19,42 @@ namespace Core
         {
             if (!In(x, y)) return;
             int i = y * W + x, burns = Material.All[mat[i]].burns;
-            if (mat[i] == (byte)Mat.Fumes) { Set(x, y, Mat.Fire); return; }              // gas goes up all at once
+            if (mat[i] == (byte)Mat.Fumes) { Set(x, y, Mat.Fire); flash.Add((x, y)); return; }
             if (mat[i] == (byte)Mat.Gunpowder) { if (life[i] == 0) { life[i] = (byte)(2 + Roll() % 6); Wake(x, y); } return; }
             if (burns == 0 || life[i] != 0) return;
             life[i] = (byte)burns;
             Wake(x, y);
+        }
+
+        // Gas goes up in a chain: what has just caught sets off the gas around it over gaps of a few cells, several times in a step,
+        // so that a cloud burns to the end from one spark, thick or thin. Not through anything solid or liquid, nor heavy gas
+        List<(int x, int y)> flash = new List<(int x, int y)>(), lit = new List<(int x, int y)>();
+        const int Leap = 5;                      // cells the fire jumps
+        const int Rush = 3;                      // times a step
+
+        void Flash()
+        {
+            for (int pace = 0; pace < Rush && flash.Count > 0; pace++)
+            {
+                (flash, lit) = (lit, flash);
+                flash.Clear();
+                foreach (var (x, y) in lit)
+                    for (int dy = -Leap; dy <= Leap; dy++)
+                        for (int dx = -Leap; dx <= Leap; dx++)
+                            if (dx * dx + dy * dy <= Leap * Leap && Get(x + dx, y + dy) == Mat.Fumes && Clear(x, y, dx, dy)) Ignite(x + dx, y + dy);
+            }
+        }
+
+        // nothing in the way of a flame from (x, y) to there
+        bool Clear(int x, int y, int dx, int dy)
+        {
+            int far = Math.Max(Math.Abs(dx), Math.Abs(dy));
+            for (int k = 1; k < far; k++)
+            {
+                int X = x + (int)Math.Round(dx * k / (double)far), Y = y + (int)Math.Round(dy * k / (double)far);
+                if (!Open(X, Y) || Get(X, Y) == Mat.Heavy) return false;
+            }
+            return true;
         }
 
         // the eight around a cell

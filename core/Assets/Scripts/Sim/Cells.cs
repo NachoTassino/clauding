@@ -321,6 +321,7 @@ namespace Core
                 }
             }
             Conduct();
+            Flash();
             Attract();
             if ((frame & 1) == 0 && Awake > 0) { Survey(); Even(); }
         }
