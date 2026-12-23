@@ -66,7 +66,7 @@ namespace Core
                     else if (under == 0) under = beside;
                     else if (beside != 0 && beside != under) Join(under, beside, y);
                     node[i] = under;
-                    if (!he && Math.Abs(vy[i]) <= Moving && y + 1 < H && mat[i + W] != m && Yields(m, x, y + 1)) { stretch.Add(spots.Count); spots.Add((x, y)); spot[i] = spots.Count; }
+                    if (!he && !(m == (byte)Mat.Cement && life[i] < 150) && Math.Abs(vy[i]) <= Moving && y + 1 < H && mat[i + W] != m && Yields(m, x, y + 1)) { stretch.Add(spots.Count); spots.Add((x, y)); spot[i] = spots.Count; }
                 }
 
             // side by side, or down a drop with nothing in the way, it is one stretch: the liquid sees to that itself

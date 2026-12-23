@@ -100,7 +100,16 @@ public class Veil
                 liquid = Beside(he, y);
                 // hemmed in on both sides, he is in what is over him
                 if (liquid == 0 && grid.KindAt(he.Cx - 1, y) == Kind.Static && grid.KindAt(he.Cx + Player.Wide, y) == Kind.Static) liquid = above;
-                for (int x = he.Cx; x < he.Cx + Player.Wide; x++) if (grid.Get(x, y) == Mat.Actor) pixels[y * grid.W + x] = Tone(liquid, y * grid.W + x);
+                for (int x = he.Cx; x < he.Cx + Player.Wide; x++)                 {
+                    if (grid.Get(x, y) != Mat.Actor) continue;
+                    int i = y * grid.W + x;
+                    pixels[i] = Tone(liquid, i);
+                    if (liquid != 0) continue;
+                    // in smoke or flames, the same goes on behind him: a mirror of what there is at that side
+                    int k = x - he.Cx, from = k < Player.Wide / 2 ? he.Cx - 1 - k : he.Cx + Player.Wide + (Player.Wide - 1 - k);
+                    var kind = grid.KindAt(from, y);
+                    if (kind == Kind.Gas || kind == Kind.Energy) pixels[i] = pixels[y * grid.W + from];
+                }
             }
             else liquid = y < he.Cy ? above : grid.KindAt(he.Cx + Player.Wide / 2, y) == Kind.Liquid ? (int)grid.Get(he.Cx + Player.Wide / 2, y) : 0;
             above = liquid;

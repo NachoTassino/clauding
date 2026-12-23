@@ -334,6 +334,7 @@ public class App : MonoBehaviour
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             pixels[i] = tones[grid.mat[i] << 8 | grid.shade[i]];
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
+            if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | grid.shade[i]], pixels[i], grid.life[i] / 255f);      // greyer as it sets
             if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), .2f + .7f * flicker);      // electrified
             else if (grid.mat[i] == (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(215, 200, 255, 255), grid.life[i] / 255f);      // the fuller, the brighter
           }

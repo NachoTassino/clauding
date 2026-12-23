@@ -8,7 +8,7 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 
 - Área de **854 × 484 celdas**: el doble de ancho y de alto que la imagen de Noita (427 × 242), vista toda a la vez. Se amplía en números enteros.
 - **60 pasos por segundo.**
-- Jugador: caja de 16 × 30 celdas, corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala. Pesa 1200 sobre lo que pisa; las cajas son de 32 × 32.
+- Jugador: caja de 10 × 28 celdas (lo que mide el astronauta), corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala. Pesa 1200 sobre lo que pisa; las cajas son de 32 × 32.
 
 ## Materiales: los ocho del principio (más el vapor) y cinco que se agregaron
 
@@ -42,7 +42,7 @@ Agregados después, en tres tandas de cinco (más dos que salen de las reaccione
 | Cristal de energía | sólido, 5 | guarda la electricidad que recibe (brilla según cuánto tiene) y al llenarse la suelta toda de golpe |
 | Mercurio | líquido, 13 | lo más pesado: flotan hasta piedra y metal; conduce como el metal |
 | Líquido congelante | líquido, 3 | congela agua, fragua lava y metal, apaga fuego; se evapora solo, como frío |
-| Cemento | líquido, 6 | corre espeso y a los 8 segundos es piedra, también bajo el agua; lo que quedó con salida por arriba sale, lo que quedó tapado queda adentro |
+| Cemento | líquido, 6 | corre espeso y se pone cada vez más duro y se hace piedra de afuera hacia adentro (una capa fina en unos 15 s, un bloque grueso en unos 35), también bajo el agua; lo que quedó con salida por arriba sale, lo que quedó tapado queda adentro |
 | Sal | polvo, 5 | se disuelve en el agua que toca (un grano y una de agua dan dos de salmuera) y derrite hielo |
 | Salmuera | líquido, 4,2 | va debajo del agua, no se congela, conduce mejor; al hervir deja sal |
 | Sodio | polvo, 3,8 | quieto en seco, junto al fuego y en aceite; en agua, salmuera o ácido explota |

@@ -174,7 +174,7 @@ public class SelfTest : MonoBehaviour
 
         int Stairs(int high) { var g = Box(200, 100); Fill(g, Mat.Rock, 50, 1, 199, high); var p = new Player(g, 20, 1); Walk(g, p, 60, 1); return (int)p.X; }
         int over = Stairs(12), stopped = Stairs(13);
-        Add("player climbs steps of 12, not 13", over > 150 && stopped < 36, "after a second at x " + over + " and " + stopped);
+        Add("player climbs steps of 12, not 13", over > 150 && stopped + Player.Wide <= 50, "after a second at x " + over + " and " + stopped);
 
         // two seconds of walking up a slope, then five of walking and jumping at it: where he gets, and the most he rises in a step
         (int walked, int jumpedTo, int most) Uphill(float rise)
@@ -666,7 +666,7 @@ public class SelfTest : MonoBehaviour
         // set round whoever has a way out, cement does not hold him: the player jumps from chest deep, and a crate half in it is pulled up
         New(300, 200); Fill(g, Mat.Rock, 60, 1, 63, 25); Fill(g, Mat.Rock, 200, 1, 203, 25); he = new Player(g, 90, 1); crate = bodies.Drop(new Vector2(150, 17), 32, 32); Run(30, he);
         for (int y = 1; y < 15; y++) for (int x = 64; x < 200; x++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, Mat.Cement);
-        Run(1200, he); bool hard = g.Count(Mat.Cement) == 0; float deep = he.Y, best = 0;
+        Run(4500, he); bool hard = g.Count(Mat.Cement) == 0; float deep = he.Y, best = 0;
         for (int i = 0; i < 40; i++) { he.Step(0, i == 0, false); bodies.Step(he); g.Step(); best = Mathf.Max(best, he.Y); }
         for (int i = 0; i < 90; i++) { crate.physics.linearVelocity = new Vector2(0, 5); Run(1, he); }
         Add("cement lets go of what has a way out", hard && best > deep + 15 && Cy(crate) > 45 && bodies.list.Count == 1, "set: " + hard + "; the player from " + deep.ToString("0") + " jumps to " + best.ToString("0") + ", the crate pulled up to " + Cy(crate).ToString("0"));
@@ -682,7 +682,7 @@ public class SelfTest : MonoBehaviour
         New(400, 250); Fill(g, Mat.Water, 1, 1, 398, 40); crate = bodies.Drop(new Vector2(200, 60), 32, 32); Run(300); float calm = Cx(crate), top = 0, quick = 0; Disc(Mat.Sodium, 170, 80, 8); int na = g.Count(Mat.Sodium);
         for (int i = 0; i < 300; i++) { Run(1); foreach (var b in bodies.list) { top = Mathf.Max(top, Mathf.Abs(Cx(b) - calm)); quick = Mathf.Max(quick, b.physics.linearVelocity.magnitude); } }
         Add("sodium in water throws a crate", top > 15 && quick > 3 && g.Count(Mat.Sodium) == 0, "moved " + top.ToString("0") + " cells, up to " + quick.ToString("0.0") + " m/s" + "; sodium " + g.Count(Mat.Sodium) + " of " + na);
-        New(300, 200); crate = bodies.Drop(new Vector2(80, 17), 32, 32); he = new Player(g, 200, 1); Run(30, he); Fill(g, Mat.Rock, 1, 1, 4, 40); Fill(g, Mat.Cement, 20, 60, 260, 80); int poured = g.Count(Mat.Cement), rock = g.Count(Mat.Rock); Run(1500, he);
+        New(300, 200); crate = bodies.Drop(new Vector2(80, 17), 32, 32); he = new Player(g, 200, 1); Run(30, he); Fill(g, Mat.Rock, 1, 1, 4, 40); Fill(g, Mat.Cement, 20, 60, 260, 80); int poured = g.Count(Mat.Cement), rock = g.Count(Mat.Rock); Run(4500, he);
         int set = g.Count(Mat.Rock) - rock; for (int i = 0; i < 60; i++) { he.Step(i < 30 ? 1 : -1, i % 20 == 0, false); bodies.Step(he); g.Step(); }
         Add("cement sets around a crate and the player, none lost", set == poured && g.Count(Mat.Actor) == Player.Wide * Player.Tall && bodies.list.Count == 1, set + " of " + poured + " set; the player whole at " + he.X.ToString("0") + ", " + he.Y.ToString("0") + "; " + bodies.list.Count + " crate");
         bodies.Clear();

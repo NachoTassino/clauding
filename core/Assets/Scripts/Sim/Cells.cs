@@ -72,7 +72,7 @@ namespace Core
             life[i] = (byte)(m == Mat.Fire ? 12 + Roll() % 24 : m == Mat.Smoke ? 50 + Roll() % 70 : m == Mat.Steam || m == Mat.AcidVapour ? 110 + Roll() % 100
                 : m == Mat.Fumes || m == Mat.Oxygen || m == Mat.Heavy ? 200 + Roll() % 56 : m == Mat.Molten || m == Mat.MoltenGlass ? 150 + Roll() % 100
                 : m == Mat.Spark ? 12 + Roll() % 14 : m == Mat.Magnet ? 20 + Roll() % 30
-                : m == Mat.Cement ? 200 + Roll() % 56 : m == Mat.Frost ? 120 + Roll() % 80 : 0);
+                : m == Mat.Cement ? 236 + Roll() % 20 : m == Mat.Frost ? 120 + Roll() % 80 : 0);
             Wake(x, y);
             Mark(x - Sight, y, x + Sight, y + 1);
         }
@@ -377,6 +377,8 @@ namespace Core
             if (beneath == Kind.Liquid && v >= (Alike(under, m) ? Strike : Plunge)) { Dive(x, y, i, v); return; }
             if (v >= Strike) Land(x, y, i, v, beneath);
             vy[i] = 0; alone[i] = false;
+            // cement stiffens as it sets: it still falls, but runs less and less
+            if (m == (byte)Mat.Cement && Chance() * 200 > life[i]) { vx[i] = 0; return; }
             if (Glide(x, y, i, kind)) return;
             // heavier resting on a lighter liquid: they trade places little by little
             if (beneath == Kind.Liquid && under != m && info.density > Weights[under])

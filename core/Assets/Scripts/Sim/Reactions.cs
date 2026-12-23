@@ -55,11 +55,15 @@ namespace Core
             return false;
         }
 
-        // cement sets into rock after some seconds, wet or dry, but not in mid air
+        // cement sets into rock little by little, wet or dry, but not in mid air: in some fifteen seconds where it meets air or what is
+        // already hard, and from there inwards, in twice as long
         bool Cement(int x, int y, int i)
         {
             Wake(x, y);
-            if (Open(x, y - 1) || Chance() < .5f || --life[i] != 0) return false;
+            if (Open(x, y - 1)) return false;
+            bool rim = false;
+            for (int k = 0; k < 8 && !rim; k++) { var there = Get(x + Ax[k], y + Ay[k]); rim = there == Mat.Air || there == Mat.Rock; }
+            if (Chance() > (rim ? .27f : .12f) || --life[i] != 0) return false;
             Harden(x, y, Mat.Rock);
             return true;
         }

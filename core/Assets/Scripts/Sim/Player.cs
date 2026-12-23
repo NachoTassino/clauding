@@ -3,12 +3,12 @@ using System.Collections.Generic;
 
 namespace Core
 {
-    // The player: a box of 16 x 30 cells with its own control, not a physics body (as in Noita). Rock and sand hold it up: sand is
+    // The player: a box of 10 x 28 cells with its own control, not a physics body (as in Noita). Rock and sand hold it up: sand is
     // never pushed aside. Liquid is moved out of its way, none of it erased. While it stands in the grid its cells are Mat.Actor,
     // which nothing flows into.
     public sealed class Player
     {
-        public const int Wide = 16, Tall = 30;
+        public const int Wide = 10, Tall = 28;
         public const float Weight = 3;                   // per cell: more than oil, less than water, so it floats low in water and sinks in oil
         public const float Load = 1200;                  // what it weighs on an object it stands on, against a crate of 32 x 32 at 2560
         public const float Run = 180f / 60, Jump = 150f / 60;      // cells a step: 6 body widths a second, and a jump of about its own height

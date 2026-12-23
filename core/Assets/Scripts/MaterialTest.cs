@@ -267,9 +267,13 @@ namespace Core
             add("sodium lies quiet dry and in oil, and goes off in water", quiet && blasts > na / 3 && g.Count(Mat.Sodium) == 0 && high > 40, "dry and in oil " + (quiet ? "nothing" : "CHANGED") + "; " + blasts + " blasts of " + na + " grains, water thrown to " + high + ", left " + g.Count(Mat.Sodium));
 
             // cement runs, then sets, all of it, in air and under water
-            g = Box(200, 100); Fill(g, Mat.Cement, 80, 20, 110, 50); int wet = g.Count(Mat.Cement), stone = g.Count(Mat.Rock); Run(g, 240); int still = g.Count(Mat.Cement), wide = 0; for (int x = 1; x < 199; x++) if (g.Get(x, 1) != Mat.Air) wide++; Run(g, 1500);
-            h = Box(200, 100); Fill(h, Mat.Water, 1, 1, 198, 30); Run(h, 60); int water = h.Count(Mat.Water), there = h.Count(Mat.Rock); Fill(h, Mat.Cement, 80, 40, 110, 50); int sunk = h.Count(Mat.Cement); Run(h, 2400);
+            g = Box(200, 100); Fill(g, Mat.Cement, 80, 20, 110, 50); int wet = g.Count(Mat.Cement), stone = g.Count(Mat.Rock); Run(g, 240); int still = g.Count(Mat.Cement), wide = 0; for (int x = 1; x < 199; x++) if (g.Get(x, 1) != Mat.Air) wide++; Run(g, 5000);
+            h = Box(200, 100); Fill(h, Mat.Water, 1, 1, 198, 30); Run(h, 60); int water = h.Count(Mat.Water), there = h.Count(Mat.Rock); Fill(h, Mat.Cement, 80, 40, 110, 50); int sunk = h.Count(Mat.Cement); Run(h, 5000);
             int hang = 0; for (int y = 1; y < 99; y++) for (int x = 1; x < 199; x++) if (g.Get(x, y) == Mat.Rock && g.Get(x, y - 1) == Mat.Air) hang++;
+            // little by little: from its skin inwards
+            var k0 = Box(60, 60); Fill(k0, Mat.Cement, 1, 1, 58, 40); int full = k0.Count(Mat.Cement), at = 0; int[] when = new int[3]; float edge = 0;
+            for (int i = 1; i <= 6000 && at < 3; i++) { k0.Step(); float share = 1 - k0.Count(Mat.Cement) / (float)full; if (i == 1100) { int skin = 0, core = 0; for (int x = 10; x < 50; x++) { if (k0.Get(x, 40) == Mat.Rock) skin++; if (k0.Get(x, 20) == Mat.Rock) core++; } edge = skin - core; } if (share > new[] { .1f, .5f, .95f }[at]) when[at++] = i; }
+            add("cement sets little by little, from its skin inwards", when[0] > 600 && when[2] > when[0] + 500 && edge > 25, "a tenth hard after " + when[0] / 60 + " s, half after " + when[1] / 60 + ", nearly all after " + when[2] / 60 + "; at 18 s " + edge + " more of 40 on top than in the middle");
             add("cement runs and then sets, dry or under water", still > wet * .9f && wide > 60 && g.Count(Mat.Rock) == stone + wet && hang == 0 && g.Awake == 0 && h.Count(Mat.Rock) == there + sunk && h.Count(Mat.Water) == water,
                 "after 4 s " + still + " of " + wet + " still wet and " + wide + " wide; then " + (g.Count(Mat.Rock) - stone) + " set, " + hang + " over air, awake " + g.Awake + "; under water " + (h.Count(Mat.Rock) - there) + " of " + sunk);
         }
