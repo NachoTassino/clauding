@@ -18,7 +18,7 @@ namespace Core
         // what a charge loses in each cell of a material, 0 when it does not conduct
         static int Resistance(byte m) => (Mat)m switch
         {
-            Mat.Metal => 1, Mat.Filings => 1, Mat.Mercury => 1, Mat.Molten => 1, Mat.Acid => 3, Mat.Water => 5, _ => 0
+            Mat.Metal => 1, Mat.Filings => 1, Mat.Mercury => 1, Mat.Molten => 1, Mat.Brine => 2, Mat.Acid => 3, Mat.Water => 5, _ => 0
         };
 
         void Energy(int x, int y, int i)
@@ -26,6 +26,55 @@ namespace Core
             if (mat[i] == (byte)Mat.Fire) Flame(x, y, i);
             else if (mat[i] == (byte)Mat.Spark) Spark(x, y, i);
             else if (mat[i] == (byte)Mat.Magnet) Magnet(x, y, i);
+            else if (mat[i] == (byte)Mat.Frost) Frost(x, y, i);
+        }
+
+        // the cold reaches the cell at (x, y): it puts out fire, freezes water, and sets what is molten. True when it changed something
+        public bool Chill(int x, int y)
+        {
+            if (!In(x, y)) return false;
+            int i = y * W + x;
+            Mat into;
+            switch ((Mat)mat[i])
+            {
+                case Mat.Fire: into = Mat.Air; break;
+                case Mat.Steam: into = Mat.Water; break;
+                case Mat.Water: into = Mat.Ice; break;
+                case Mat.Lava: into = Mat.Rock; break;
+                case Mat.Molten: into = Mat.Metal; break;
+                case Mat.MoltenGlass: into = Mat.Glass; break;
+                default:
+                    if (!OnFire(i)) return false;
+                    life[i] = 0; Wake(x, y);
+                    return true;
+            }
+            // what turns solid would hang where it is: not while it falls
+            if (Material.All[(int)into].kind == Kind.Static && (Open(x, y - 1) || Chance() < .7f)) return false;
+            Set(x, y, into);
+            return true;
+        }
+
+        // loose cold: it comes down like snow, and is spent on what it chills
+        void Frost(int x, int y, int i)
+        {
+            shade[i] = (byte)Roll();
+            Wake(x, y);
+            for (int k = 0; k < 8; k++)
+                if (Chill(x + Ax[k], y + Ay[k]) && Chance() < .3f) { Set(x, y, Mat.Air); return; }
+            if (--life[i] == 0) { Set(x, y, Mat.Air); return; }
+            int way = Chance() < .4f ? 1 : (int)(Roll() & 7);
+            if (In(x + Ax[way], y + Ay[way]) && Get(x + Ax[way], y + Ay[way]) == Mat.Air) Swap(x, y, x + Ax[way], y + Ay[way]);
+        }
+
+        // a liquid so cold that it freezes what it touches, and goes off into the air as cold
+        bool Freezing(int x, int y)
+        {
+            Wake(x, y);
+            for (int k = 0; k < 8; k++)
+                if (Chill(x + Ax[k], y + Ay[k]) && Chance() < .25f) { Set(x, y, Mat.Frost); return true; }
+            if (Chance() >= (Get(x, y + 1) == Mat.Air ? .004f : .0005f)) return false;      // shut in, it goes too, but slowly
+            Set(x, y, Mat.Frost);
+            return true;
         }
 
         // electricity reaches the cell at (x, y): true when it took it

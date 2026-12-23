@@ -69,7 +69,8 @@ namespace Core
             mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false; node[i] = 0; charge[i] = 0;
             life[i] = (byte)(m == Mat.Fire ? 12 + Roll() % 24 : m == Mat.Smoke ? 50 + Roll() % 70 : m == Mat.Steam ? 110 + Roll() % 100
                 : m == Mat.Fumes ? 200 + Roll() % 56 : m == Mat.Molten || m == Mat.MoltenGlass ? 150 + Roll() % 100
-                : m == Mat.Spark ? 12 + Roll() % 14 : m == Mat.Magnet ? 20 + Roll() % 30 : 0);
+                : m == Mat.Spark ? 12 + Roll() % 14 : m == Mat.Magnet ? 20 + Roll() % 30
+                : m == Mat.Cement ? 200 + Roll() % 56 : m == Mat.Frost ? 40 + Roll() % 40 : 0);
             Wake(x, y);
             Mark(x - Sight, y, x + Sight, y + 1);
         }
@@ -281,7 +282,7 @@ namespace Core
                         if (stamp[i] == frame) continue;
                         if (charge[i] != 0) Charged(x, y, i);
                         if (life[i] != 0 && Material.All[mat[i]].burns != 0) Burn(x, y, i);
-                        else if (life[i] != 0 && mat[i] == (byte)Mat.Gunpowder)
+                        else if (life[i] != 0 && (mat[i] == (byte)Mat.Gunpowder || mat[i] == (byte)Mat.Sodium))
                         {
                             // its fuse is burning down
                             if (--life[i] == 0) { Explode(x, y); continue; }
@@ -326,9 +327,7 @@ namespace Core
         void Move(int x, int y, int i, Kind kind)
         {
             byte m = mat[i]; var info = Material.All[m];
-            if (m == (byte)Mat.Lava && Lava(x, y)) return;
-            if (m == (byte)Mat.Acid && Acid(x, y)) return;
-            if ((m == (byte)Mat.Molten || m == (byte)Mat.MoltenGlass) && Molten(x, y, i)) return;
+            if (Reacts(x, y, i, (Mat)m)) return;
             if (kind == Kind.Liquid) Share(x, y, i, info);
             vy[i] = Math.Max(vy[i] - Pull, -Fastest);
 

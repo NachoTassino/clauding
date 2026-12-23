@@ -651,6 +651,19 @@ public class SelfTest : MonoBehaviour
         int Held() { int n = 0; foreach (var (x, y) in gem.cells) n += g.Life(x, y); return n; }
         int before = Held(); Run(200); int after = Held();
         Add("metal objects conduct and a falling crystal keeps its charge", lit > 300 && before > 5000 && Mathf.Abs(after - before) < before * .1f, lit + " of " + iron.cells.Count + " cells lit; crystal " + before + ", after the fall " + after);
+
+        // salt eats a block of ice; cold puts out a burning crate; sodium throws one; cement takes hold round one and round the player
+        New(300, 200); var ice = bodies.Drop(new Vector2(100, 17), 32, 32, Mat.Ice); Run(5); Fill(g, Mat.Salt, 84, 40, 116, 50); Run(1800); int iceLeft = g.Count(Mat.Ice), brine = g.Count(Mat.Brine);
+        New(300, 200); var crate = bodies.Drop(new Vector2(100, 17), 32, 32); Run(5); for (int x = 84; x < 116; x++) g.Ignite(x, 32); Run(60); int burning = g.Burning;
+        for (int k = 0; k < 12; k++) { for (int x = 80; x < 120; x++) for (int y = 20; y < 45; y++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, Mat.Frost); else g.Chill(x, y); Run(20); }
+        Run(200); int still = g.Burning, pieces = bodies.list.Count;
+        Add("salt melts an object of ice, cold puts out a burning crate", iceLeft < 800 && brine > 200 && burning > 20 && still == 0 && pieces == 1, "ice " + iceLeft + " of 1024, brine " + brine + "; " + burning + " cells alight, then " + still + ", " + pieces + " crate");
+        New(400, 250); Fill(g, Mat.Water, 1, 1, 398, 40); crate = bodies.Drop(new Vector2(200, 60), 32, 32); Run(300); float calm = Cx(crate), top = 0, quick = 0; Disc(Mat.Sodium, 170, 80, 8); int na = g.Count(Mat.Sodium);
+        for (int i = 0; i < 300; i++) { Run(1); foreach (var b in bodies.list) { top = Mathf.Max(top, Mathf.Abs(Cx(b) - calm)); quick = Mathf.Max(quick, b.physics.linearVelocity.magnitude); } }
+        Add("sodium in water throws a crate", top > 15 && quick > 3 && g.Count(Mat.Sodium) == 0, "moved " + top.ToString("0") + " cells, up to " + quick.ToString("0.0") + " m/s" + "; sodium " + g.Count(Mat.Sodium) + " of " + na);
+        New(300, 200); crate = bodies.Drop(new Vector2(80, 17), 32, 32); he = new Player(g, 200, 1); Run(30, he); Fill(g, Mat.Rock, 1, 1, 4, 40); Fill(g, Mat.Cement, 20, 60, 260, 80); int poured = g.Count(Mat.Cement), rock = g.Count(Mat.Rock); Run(1500, he);
+        int set = g.Count(Mat.Rock) - rock; for (int i = 0; i < 60; i++) { he.Step(i < 30 ? 1 : -1, i % 20 == 0, false); bodies.Step(he); g.Step(); }
+        Add("cement sets around a crate and the player, none lost", set == poured && g.Count(Mat.Actor) == Player.Wide * Player.Tall && bodies.list.Count == 1, set + " of " + poured + " set; the player whole at " + he.X.ToString("0") + ", " + he.Y.ToString("0") + "; " + bodies.list.Count + " crate");
         bodies.Clear();
     }
 

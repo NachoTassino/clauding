@@ -3,7 +3,8 @@
 namespace Core
 {
     public enum Mat : byte { Air, Rock, Sand, Water, Oil, Actor, Wood, Lava, Fire, Smoke, Steam, Acid, Fumes, Gunpowder, Ice, Metal, Molten, Filings,
-        Glass, Crystal, MoltenGlass, Mercury, Spark, Magnet }
+        Glass, Crystal, MoltenGlass, Mercury, Spark, Magnet,
+        Freezing, Cement, Brine, Salt, Sodium, Frost }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
@@ -55,6 +56,12 @@ namespace Core
             new Material("mercurio", Kind.Liquid, 13,   8,    .03f, .3f,      0xc3c8d2, 44),      // the heaviest there is: metal and rock float on it
             new Material("electricidad", Kind.Energy, 0, 0,   0,    0,        0x9fd8ff, 110),
             new Material("magnetismo", Kind.Energy, 0,  0,    0,    0,        0xb44ad8, 90),
+            new Material("líquido congelante", Kind.Liquid, 3, 8, .05f, .1f,  0x7ff0ea, 30),
+            new Material("cemento", Kind.Liquid, 6,     3,    .5f,  .2f,      0x8f8d86, 16),      // sets into rock
+            new Material("salmuera", Kind.Liquid, 4.2f, 8,    .06f, .15f,     0x3f93c4, 10),      // water with salt in it: a little heavier, and it does not freeze
+            new Material("sal",    Kind.Powder,  5,     0,    0,    0,        0xe9e4dc, 26),
+            new Material("sodio",  Kind.Powder,  3.8f,  0,    0,    0,        0xc9bfa0, 60),      // lies quiet, dry or in oil; goes off in water
+            new Material("frío",   Kind.Energy,  0,     0,    0,    0,        0xd4f4ff, 70),
         };
     }
 }

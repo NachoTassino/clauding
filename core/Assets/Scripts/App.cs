@@ -250,6 +250,7 @@ public class App : MonoBehaviour
                 if (m == Mat.Air ? there != Mat.Air && there != Mat.Actor : there == Mat.Air) grid.Set(cx + x, cy + y, m);
                 else if (m == Mat.Fire) grid.Ignite(cx + x, cy + y);          // the torch lights what it touches
                 else if (m == Mat.Spark) grid.Electrify(cx + x, cy + y);
+                else if (m == Mat.Frost) grid.Chill(cx + x, cy + y);
                 if (m == Mat.Air) grid.Wake(cx + x, cy + y);
             }
     }

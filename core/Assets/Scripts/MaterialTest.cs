@@ -25,6 +25,48 @@ namespace Core
         {
             add = report;
             Electric();
+            Cold();
+        }
+
+        static void Cold()
+        {
+            // loose cold: freezes a pond, sets lava and metal, puts fire out, and is gone
+            var g = Box(200, 100); Fill(g, Mat.Water, 1, 1, 198, 20); Run(g, 60); Fill(g, Mat.Frost, 60, 25, 140, 35); Run(g, 200); int ice = g.Count(Mat.Ice);
+            var h = Box(200, 100); Fill(h, Mat.Lava, 1, 1, 198, 8); Run(h, 60); int lava = h.Count(Mat.Lava); Fill(h, Mat.Frost, 60, 12, 140, 22); Run(h, 200); int rock = lava - h.Count(Mat.Lava);
+            add("cold freezes water and sets lava", ice > 100 && g.Count(Mat.Frost) == 0 && rock > 60 && h.Count(Mat.Frost) == 0, ice + " ice, " + rock + " of " + lava + " lava set");
+            g = Box(200, 100); Fill(g, Mat.Wood, 60, 1, 140, 10); for (int x = 60; x <= 140; x++) g.Ignite(x, 10); Run(g, 40); int burning = g.Burning;
+            for (int k = 0; k < 5; k++) { for (int y = 11; y < 22; y++) for (int x = 55; x <= 145; x++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, Mat.Frost); else g.Chill(x, y); Run(g, 20); }
+            Run(g, 200); add("cold puts fire out", burning > 60 && g.Burning == 0 && g.Count(Mat.Fire) == 0, burning + " cells burning, then " + g.Burning);
+
+            // the liquid does the same by contact, and evaporates to the last cell
+            g = Box(200, 100); Fill(g, Mat.Water, 1, 1, 198, 15); Run(g, 60); Fill(g, Mat.Freezing, 80, 30, 120, 40); int cold = g.Count(Mat.Freezing); Run(g, 300); ice = g.Count(Mat.Ice); Run(g, 5000);
+            h = Box(200, 100); Fill(h, Mat.Lava, 1, 1, 198, 8); Run(h, 60); lava = h.Count(Mat.Lava); Fill(h, Mat.Freezing, 80, 30, 120, 40); Run(h, 600); rock = lava - h.Count(Mat.Lava);
+            add("freezing liquid freezes water and lava and evaporates", ice > 100 && g.Count(Mat.Freezing) == 0 && g.Count(Mat.Frost) == 0 && g.Awake == 0 && rock > 60, "of " + cold + ": " + ice + " ice in 5 s, " + g.Count(Mat.Freezing) + " left, awake " + g.Awake + "; " + rock + " lava set");
+
+            // salt: dissolves without loss, melts ice, keeps water from freezing, and comes back when it boils
+            g = Box(200, 100); Fill(g, Mat.Water, 1, 1, 198, 15); Run(g, 60); Fill(g, Mat.Salt, 60, 40, 100, 50); int all = g.Count(Mat.Water) + g.Count(Mat.Salt), salt = g.Count(Mat.Salt); Run(g, 2400);
+            add("salt dissolves, two of brine for each, and sinks", g.Count(Mat.Salt) == 0 && g.Count(Mat.Brine) == 2 * salt && g.Count(Mat.Water) + g.Count(Mat.Brine) == all && Height(g, Mat.Brine) < Height(g, Mat.Water) && g.Awake == 0,
+                salt + " salt, " + g.Count(Mat.Brine) + " brine at " + Height(g, Mat.Brine).ToString("0.0") + " under water at " + Height(g, Mat.Water).ToString("0.0") + ", awake " + g.Awake);
+            g = Box(200, 100); Fill(g, Mat.Ice, 60, 1, 120, 10); Fill(g, Mat.Salt, 60, 20, 120, 25); Run(g, 2400);
+            h = Box(200, 100); Fill(h, Mat.Brine, 1, 1, 198, 15); Fill(h, Mat.Frost, 60, 25, 140, 35); Fill(h, Mat.Ice, 20, 16, 30, 18); Run(h, 600);
+            add("salt melts ice, and brine does not freeze", g.Count(Mat.Ice) < 250 && g.Count(Mat.Brine) > 300 && h.Count(Mat.Ice) == 33, "ice left " + g.Count(Mat.Ice) + " of 610; brine and cold: " + h.Count(Mat.Ice) + " ice of 33 there was");
+            g = Box(200, 100); Fill(g, Mat.Brine, 1, 1, 198, 10); int brine = g.Count(Mat.Brine); Fill(g, Mat.Lava, 60, 30, 140, 45); Run(g, 1200);
+            add("boiling brine leaves its salt", g.Count(Mat.Salt) + g.Count(Mat.Water) > 50 && brine - g.Count(Mat.Brine) > 100, (brine - g.Count(Mat.Brine)) + " brine boiled, " + g.Count(Mat.Salt) + " salt and " + g.Count(Mat.Water) + " water now");
+
+            // sodium: quiet dry, beside fire and in oil; in water it all goes off
+            g = Box(200, 120); Fill(g, Mat.Sodium, 60, 1, 100, 6); int na = g.Count(Mat.Sodium); for (int k = 0; k < 20; k++) { Fill(g, Mat.Fire, 60, 20, 100, 22); Run(g, 20); }
+            h = Box(200, 120); Fill(h, Mat.Oil, 1, 1, 198, 15); Fill(h, Mat.Sodium, 90, 30, 100, 35); int inOil = h.Count(Mat.Sodium); Run(h, 600);
+            bool quiet = g.Count(Mat.Sodium) == na && h.Count(Mat.Sodium) == inOil && Height(h, Mat.Sodium) < 6;
+            g = Box(300, 200); Fill(g, Mat.Water, 1, 1, 298, 25); Run(g, 60); Fill(g, Mat.Sodium, 140, 50, 160, 60); na = g.Count(Mat.Sodium); int blasts = 0, high = 0;
+            for (int i = 0; i < 900; i++) { g.Step(); blasts += g.blasts.Count; if (i < 240 && i % 5 == 0) for (int y = 199; y > high; y--) for (int x = 1; x < 299; x++) if (g.Get(x, y) == Mat.Water) { high = y; break; } }
+            add("sodium lies quiet dry and in oil, and goes off in water", quiet && blasts > na / 3 && g.Count(Mat.Sodium) == 0 && high > 40, "dry and in oil " + (quiet ? "nothing" : "CHANGED") + "; " + blasts + " blasts of " + na + " grains, water thrown to " + high + ", left " + g.Count(Mat.Sodium));
+
+            // cement runs, then sets, all of it, in air and under water
+            g = Box(200, 100); Fill(g, Mat.Cement, 80, 20, 110, 50); int wet = g.Count(Mat.Cement), stone = g.Count(Mat.Rock); Run(g, 240); int still = g.Count(Mat.Cement), wide = 0; for (int x = 1; x < 199; x++) if (g.Get(x, 1) != Mat.Air) wide++; Run(g, 1500);
+            h = Box(200, 100); Fill(h, Mat.Water, 1, 1, 198, 30); Run(h, 60); int water = h.Count(Mat.Water), there = h.Count(Mat.Rock); Fill(h, Mat.Cement, 80, 40, 110, 50); int sunk = h.Count(Mat.Cement); Run(h, 2400);
+            int hang = 0; for (int y = 1; y < 99; y++) for (int x = 1; x < 199; x++) if (g.Get(x, y) == Mat.Rock && g.Get(x, y - 1) == Mat.Air) hang++;
+            add("cement runs and then sets, dry or under water", still > wet * .9f && wide > 60 && g.Count(Mat.Rock) == stone + wet && hang == 0 && g.Awake == 0 && h.Count(Mat.Rock) == there + sunk && h.Count(Mat.Water) == water,
+                "after 4 s " + still + " of " + wet + " still wet and " + wide + " wide; then " + (g.Count(Mat.Rock) - stone) + " set, " + hang + " over air, awake " + g.Awake + "; under water " + (h.Count(Mat.Rock) - there) + " of " + sunk);
         }
 
         static void Electric()

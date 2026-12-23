@@ -9,6 +9,61 @@ namespace Core
         // the explosions of the last step, for whoever moves what is not in the grid
         public readonly List<(int x, int y, int r)> blasts = new List<(int x, int y, int r)>();
 
+        // what a loose material does to its neighbours before it moves. True when it is no longer there to move
+        bool Reacts(int x, int y, int i, Mat m) => m switch
+        {
+            Mat.Lava => Lava(x, y), Mat.Acid => Acid(x, y), Mat.Molten => Molten(x, y, i), Mat.MoltenGlass => Molten(x, y, i),
+            Mat.Freezing => Freezing(x, y), Mat.Cement => Cement(x, y, i), Mat.Salt => Salt(x, y), Mat.Sodium => Sodium(x, y, i),
+            _ => false
+        };
+
+        static bool Wet(Mat m) => m == Mat.Water || m == Mat.Brine;
+
+        // water boils off; brine leaves the salt that was in it
+        void Boil(int x, int y) => Set(x, y, Get(x, y) == Mat.Brine && Chance() < .5f ? Mat.Salt : Mat.Steam);
+
+        // salt dissolves in the water it touches, grain by grain, one of water for each; and it melts ice
+        bool Salt(int x, int y)
+        {
+            for (int k = 0; k < 8; k++)
+            {
+                int X = x + Ax[k], Y = y + Ay[k];
+                var there = In(X, Y) ? Get(X, Y) : Mat.Rock;
+                // under brine it goes on dissolving into the water over that, or a heap would lie for ever under its own brine
+                for (int up = 0; there == Mat.Brine && up < Sight; up++) if (Get(X, ++Y) != Mat.Brine) there = Get(X, Y);
+                if (there != Mat.Water && there != Mat.Ice || !In(X, Y)) continue;
+                Wake(x, y);
+                if (Chance() >= (there == Mat.Water ? .03f : .02f)) continue;
+                Set(X, Y, Mat.Brine);
+                if (there == Mat.Water || Chance() < .4f) { Set(x, y, Mat.Brine); return true; }
+            }
+            return false;
+        }
+
+        // sodium that touches water makes gas of it and goes off a moment later
+        bool Sodium(int x, int y, int i)
+        {
+            for (int k = 0; k < 8 && life[i] == 0; k++)
+            {
+                int X = x + Ax[k], Y = y + Ay[k];
+                var there = In(X, Y) ? Get(X, Y) : Mat.Rock;
+                if (!Wet(there) && there != Mat.Acid) continue;
+                life[i] = (byte)(2 + Roll() % 14);
+                if (Chance() < .5f) Set(X, Y, Mat.Fumes);
+                Wake(x, y);
+            }
+            return false;
+        }
+
+        // cement sets into rock after some seconds, wet or dry, but not in mid air
+        bool Cement(int x, int y, int i)
+        {
+            Wake(x, y);
+            if (Open(x, y - 1) || Chance() < .5f || --life[i] != 0) return false;
+            Set(x, y, Mat.Rock);
+            return true;
+        }
+
         // acid burns water, metal, rock, sand and wood: what it eats comes off as flammable gas, and the acid is partly used up.
         // True when this cell of acid is gone
         bool Acid(int x, int y)
@@ -18,8 +73,8 @@ namespace Core
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (!In(X, Y)) continue;
                 var there = (Mat)mat[Y * W + X];
-                float bite = there == Mat.Water ? .06f : there == Mat.Metal || there == Mat.Filings ? .03f
-                    : there == Mat.Wood ? .03f : there == Mat.Sand || there == Mat.Gunpowder ? .02f : there == Mat.Rock || there == Mat.Ice ? .006f : 0;
+                float bite = Wet(there) ? .06f : there == Mat.Metal || there == Mat.Filings ? .03f
+                    : there == Mat.Wood ? .03f : there == Mat.Sand || there == Mat.Gunpowder || there == Mat.Salt || there == Mat.Cement ? .02f : there == Mat.Rock || there == Mat.Ice ? .006f : 0;
                 if (bite == 0) continue;
                 Wake(x, y);                                                // stay at it while there is something to eat
                 if (Chance() >= bite) continue;
@@ -54,7 +109,7 @@ namespace Core
             {
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (!In(X, Y)) continue;
-                if (mat[Y * W + X] == (byte)Mat.Water) { Set(X, Y, Mat.Steam); Set(x, y, metal ? Mat.Filings : Mat.Sand); return true; }
+                if (Wet((Mat)mat[Y * W + X])) { Boil(X, Y); Set(x, y, metal ? Mat.Filings : Mat.Sand); return true; }
                 Heat(X, Y);
                 if (Material.All[mat[Y * W + X]].burns != 0 && Chance() < .1f) Ignite(X, Y);
             }

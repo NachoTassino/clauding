@@ -37,10 +37,10 @@ namespace Core
                 if (!In(X, Y)) continue;
                 var there = (Mat)mat[Y * W + X];
                 // water under it does not put it out: oil floating on water burns, to the edges of the film
-                if (there == Mat.Water && (Ay[k] > 0 || Ay[k] == 0 && Chance() < .03f))
+                if (Wet(there) && (Ay[k] > 0 || Ay[k] == 0 && Chance() < .03f))
                 {
                     life[i] = 0;
-                    if (Chance() < .3f) Set(X, Y, Mat.Steam);
+                    if (Chance() < .3f) Boil(X, Y);
                     Wake(x, y);
                     return;
                 }
@@ -66,7 +66,7 @@ namespace Core
         void Flame(int x, int y, int i)
         {
             for (int k = 1; k < 8; k++)
-                if (Ay[k] >= 0 && Get(x + Ax[k], y + Ay[k]) == Mat.Water) { Set(x, y, Chance() < .2f ? Mat.Steam : Mat.Air); return; }
+                if (Ay[k] >= 0 && Wet(Get(x + Ax[k], y + Ay[k]))) { Set(x, y, Chance() < .2f ? Mat.Steam : Mat.Air); return; }
             for (int k = 0; k < 8; k++) Heat(x + Ax[k], y + Ay[k]);
             Spread(x, y, .7f);
             shade[i] = (byte)Roll();
@@ -101,7 +101,7 @@ namespace Core
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (!In(X, Y)) continue;
                 var there = mat[Y * W + X];
-                if (there == (byte)Mat.Water) { Set(X, Y, Mat.Steam); Set(x, y, Mat.Rock); return true; }
+                if (Wet((Mat)there)) { Boil(X, Y); Set(x, y, Mat.Rock); return true; }
                 // lava flashes ice to steam: as water it would freeze the lava to rock and shield the rest of the ice
                 if (there == (byte)Mat.Ice) { near = true; if (Chance() < .08f) Set(X, Y, Mat.Steam); continue; }
                 Heat(X, Y);
