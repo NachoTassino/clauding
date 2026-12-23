@@ -30,24 +30,24 @@ namespace Core
         public static readonly Material[] All =
         {
             //           name     kind          weight flow  visc  cohesion  colour    grain
-            new Material("air",   Kind.Empty,   0,     0,    0,    0,        0x14131a, 0),
-            new Material("rock",  Kind.Static,  10,    0,    0,    0,        0x5a5563, 22),
-            new Material("sand",  Kind.Powder,  6,     0,    0,    0,        0xc9a86a, 26),
-            new Material("water", Kind.Liquid,  4,     8,    .06f, .15f,     0x2f6fd6, 8),
-            new Material("oil",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x4a3420, 8, 60, .6f),
-            new Material("player",Kind.Static,  3,     0,    0,    0,        0xf2efe6, 0),     // the cells the player stands on: see Player
-            new Material("wood",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30, 200, .25f),    // terrain, and what crates are made of: lighter than water, so they float
+            new Material("aire",   Kind.Empty,   0,     0,    0,    0,        0x14131a, 0),
+            new Material("piedra",  Kind.Static,  10,    0,    0,    0,        0x5a5563, 22),
+            new Material("arena",  Kind.Powder,  6,     0,    0,    0,        0xc9a86a, 26),
+            new Material("agua", Kind.Liquid,  4,     8,    .06f, .15f,     0x2f6fd6, 8),
+            new Material("aceite",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x4a3420, 8, 60, .6f),
+            new Material("jugador",Kind.Static,  3,     0,    0,    0,        0xf2efe6, 0),     // the cells the player stands on: see Player
+            new Material("madera",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30, 200, .25f),    // lighter than water, like ice: as an object it floats
             new Material("lava",  Kind.Liquid,  6,     7,    .6f,  .05f,      0xf2681c, 70),
-            new Material("fire",  Kind.Fire,    0,     0,    0,    0,        0xffa526, 120),
-            new Material("smoke", Kind.Gas,     0,     0,    0,    0,        0x4c484e, 16),
-            new Material("steam", Kind.Gas,     0,     0,    0,    0,        0xb9c6d4, 24),
-            new Material("acid",  Kind.Liquid,  2.9f,  6,    .1f,  .1f,      0x86e02e, 36),
-            new Material("gas",   Kind.Gas,     0,     0,    0,    0,        0x93a84a, 30,  0,   1),      // flammable
-            new Material("gunpowder", Kind.Powder, 7,  0,    0,    0,        0x77716a, 70,  0,   1),
-            new Material("ice",   Kind.Static,  6,     0,    0,    0,        0xaadcf2, 18),
+            new Material("fuego",  Kind.Fire,    0,     0,    0,    0,        0xffa526, 120),
+            new Material("humo", Kind.Gas,     0,     0,    0,    0,        0x4c484e, 16),
+            new Material("vapor", Kind.Gas,     0,     0,    0,    0,        0xb9c6d4, 24),
+            new Material("ácido",  Kind.Liquid,  2.9f,  6,    .1f,  .1f,      0x86e02e, 36),
+            new Material("gas inflamable",   Kind.Gas,     0,     0,    0,    0,        0x93a84a, 30,  0,   1),      // flammable
+            new Material("pólvora", Kind.Powder, 7,  0,    0,    0,        0x77716a, 70,  0,   1),
+            new Material("hielo",   Kind.Static,  3.6f,     0,    0,    0,        0xaadcf2, 18),
             new Material("metal", Kind.Static,  8,     0,    0,    0,        0x93a3b5, 10),
-            new Material("molten metal", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 56),
-            new Material("metal sand", Kind.Powder, 8, 0,    0,    0,        0x7d8b9a, 48),
+            new Material("metal derretido", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 56),
+            new Material("arena de metal", Kind.Powder, 8, 0,    0,    0,        0x7d8b9a, 48),
         };
     }
 }

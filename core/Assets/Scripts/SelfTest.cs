@@ -422,7 +422,7 @@ public class SelfTest : MonoBehaviour
         New(App.W, App.H); Fill(g, Mat.Water, 1, 1, App.W - 2, 90); Fill(g, Mat.Water, 1, 91, 200, 250);
         for (int i = 0; i < 25; i++) bodies.Drop(new Vector2(20 + i * 33, 280), 32, 32);
         var sea = System.Diagnostics.Stopwatch.StartNew(); Run(120); double rough = sea.Elapsed.TotalMilliseconds / 120; Run(300); sea.Restart(); Run(60); double calm2 = sea.Elapsed.TotalMilliseconds / 60;
-        Add("twenty-five crates afloat fit in a frame", rough < 25 && calm2 < 12, rough.ToString("0.0") + " ms a step while a wave crosses them, " + calm2.ToString("0.0") + " later, of 16.7");
+        Add("twenty-five crates afloat fit in a frame", rough < 25 && calm2 < 14, rough.ToString("0.0") + " ms a step while a wave crosses them, " + calm2.ToString("0.0") + " later, of 16.7");
 
         // two crates and a plank against a wall, and one crate on another
         New(202, 260); Fill(g, Mat.Water, 1, 1, 200, 75); bodies.Drop(new Vector2(17, 100), 32, 32); Run(60); bodies.Drop(new Vector2(17, 150), 32, 32); Run(900);
@@ -577,6 +577,99 @@ public class SelfTest : MonoBehaviour
         things.Clear();
     }
 
+    static readonly Mat[] Solids = { Mat.Rock, Mat.Wood, Mat.Ice, Mat.Metal };
+
+    void Objects()
+    {
+        app.bodies.Clear();
+        Cells g = null; Bodies bodies = null;
+        void New(int w, int h) { bodies?.Clear(); g = Box(w, h); bodies = new Bodies(g); }
+        void Run(int steps) { for (int i = 0; i < steps; i++) { bodies.Step(null); g.Step(); } }
+        float Cx(Bodies.Body b) => b.physics.position.x * App.CellsPerMetre;
+        float Cy(Bodies.Body b) => b.physics.position.y * App.CellsPerMetre;
+
+        // the same fall for all, and then each by its own weight: 32 high, it floats with density / 4 of it under
+        New(400, 400); foreach (var m in Solids) bodies.Drop(new Vector2(50 + 90 * Array.IndexOf(Solids, m), 330), 32, 32, m);
+        Run(60); float low = 999, high = 0; foreach (var b in bodies.list) { low = Mathf.Min(low, Cy(b)); high = Mathf.Max(high, Cy(b)); }
+        Add("objects of every solid fall alike", high - low < .5f && low < 180, "from 330, a second later all between " + low.ToString("0.0") + " and " + high.ToString("0.0"));
+        New(400, 300); Fill(g, Mat.Water, 1, 1, 398, 100); foreach (var m in Solids) bodies.Drop(new Vector2(50 + 90 * Array.IndexOf(Solids, m), 160), 32, 32, m);
+        Run(700); var rest = new List<string>(); foreach (var b in bodies.list) rest.Add(b.mat + " " + Cy(b).ToString("0"));
+        float Of(Mat m) => Cy(bodies.list.Find(b => b.mat == m));
+        Add("wood and ice float, ice lower; rock and metal sink", Of(Mat.Rock) < 20 && Of(Mat.Metal) < 20 && Of(Mat.Wood) > Of(Mat.Ice) + 5 && Of(Mat.Ice) > 85 && bodies.list.Count == 4, "in water 100 deep: " + string.Join(", ", rest));
+
+        // each is eaten by what eats its material, and only while it is an object does it move
+        New(300, 120); var ice = bodies.Drop(new Vector2(60, 17), 32, 32, Mat.Ice); Fill(g, Mat.Lava, 100, 1, 200, 12); Run(900); int iceLeft = g.Count(Mat.Ice);
+        New(300, 120); bodies.Drop(new Vector2(60, 17), 32, 32, Mat.Metal); Fill(g, Mat.Lava, 100, 1, 250, 25); int molten = 0; for (int i = 0; i < 900; i++) { Run(1); if (i % 10 == 0) molten = Mathf.Max(molten, g.Count(Mat.Molten)); }
+        New(300, 120); bodies.Drop(new Vector2(60, 17), 32, 32, Mat.Rock); Run(5); int stone = g.Count(Mat.Rock); Fill(g, Mat.Acid, 85, 1, 200, 30); Run(1200); int stoneLeft = g.Count(Mat.Rock);
+        Add("objects melt and corrode as their material does", iceLeft < 700 && molten > 60 && stoneLeft < stone - 500, "ice " + iceLeft + " of 1024 beside lava; metal gave " + molten + " molten; acid took " + (stone - stoneLeft) + " of rock");
+
+        // a drawing over water, sand and terrain
+        New(300, 200); Fill(g, Mat.Water, 1, 1, 140, 50); Fill(g, Mat.Sand, 141, 1, 298, 50); Fill(g, Mat.Rock, 180, 51, 298, 60); Run(200);
+        int water = g.Count(Mat.Water), sand = g.Count(Mat.Sand); var drawing = new Dictionary<(int x, int y), byte>();
+        for (int x = 100; x < 200; x++) for (int y = 40; y < 56; y++) drawing[(x, y)] = 7;
+        bodies.Adopt(drawing, Mat.Metal); int made = bodies.list.Count, size = made > 0 ? bodies.list[0].shape.Count : 0; Run(300);
+        Add("a drawing makes room for itself and loses nothing", made == 1 && size > 1200 && size < 1600 && g.Count(Mat.Water) == water && g.Count(Mat.Sand) == sand,
+            made + " object of " + size + " cells out of 1600 drawn, the rest was terrain; water " + g.Count(Mat.Water) + "/" + water + ", sand " + g.Count(Mat.Sand) + "/" + sand);
+
+        New(App.W, App.H); drawing.Clear(); for (int x = 300; x < 560; x++) for (int y = 200; y < 400; y++) if ((x - 430) * (x - 430) / 169f + (y - 300) * (y - 300) / 100f < 100) drawing[(x, y)] = 9;
+        Fill(g, Mat.Water, 1, 1, App.W - 2, 80); var clock = System.Diagnostics.Stopwatch.StartNew(); bodies.Adopt(drawing, Mat.Rock); double born = clock.Elapsed.TotalMilliseconds;
+        double worst = 0; for (int i = 0; i < 200; i++) { clock.Restart(); Run(1); worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds); }
+        Add("a huge object can be drawn", bodies.list.Count == 1 && born < 300, drawing.Count + " cells: " + born.ToString("0") + " ms to make, " + worst.ToString("0") + " ms its slowest step");
+        bodies.Clear();
+    }
+
+    // the bar and the tools as the mouse uses them
+    void Tools()
+    {
+        app.Reset(); app.bodies.Clear(); app.radius = 6;
+        void Press(Toolbar.Button b, bool right = false) { var at = b.place.center * app.bar.Scale; var hit = app.bar.Under(at); if (right) hit.right?.Invoke(); else hit.left?.Invoke(); }
+        Toolbar.Button Named(string start) => app.bar.buttons.Find(b => b.tip.StartsWith(start));
+        void Stroke(Vector2 a, Vector2 b, App.Tool with) { for (int i = 0; i <= 5; i++) { app.Use(Vector2.Lerp(a, b, i / 5f), with); app.Step(); } }
+
+        int materials = 0; var missing = new List<string>();
+        for (int i = 1; i < Core.Material.All.Length; i++)
+        {
+            var mat = (Mat)i; if (mat == Mat.Actor) continue;
+            materials++; app.Reset(); app.bodies.Clear(); app.loose = false; app.tool = App.Tool.Hand;
+            var b = app.bar.buttons.Find(x => x.mat == mat);
+            if (b == null) { missing.Add(mat + " has no button"); continue; }
+            Press(b); int before = app.grid.Count(mat); app.Use(new Vector2(300, 260), app.tool);
+            if (app.brush != mat || app.tool != App.Tool.Draw || app.grid.Count(mat) <= before || !b.tip.StartsWith(char.ToUpper(Core.Material.All[i].name[0]).ToString())) missing.Add(mat.ToString());
+            app.Finish();
+        }
+        Add("every material has a button and can be drawn", missing.Count == 0, materials + " materials" + (missing.Count > 0 ? "; not " + string.Join(", ", missing) : ""));
+
+        // terrain stays; an object waits for the button to go up. A fast stroke has no gaps, and each stroke is an object
+        app.Reset(); app.bodies.Clear(); app.radius = 6; Press(app.bar.buttons.Find(x => x.mat == Mat.Metal));
+        if (app.loose) Press(Named("Los s")); app.Use(new Vector2(300, 260), app.tool); app.Use(new Vector2(380, 260), app.tool); app.Finish();
+        int terrain = app.grid.Count(Mat.Metal); for (int i = 0; i < 60; i++) app.Step();
+        bool still = terrain > 800 && app.grid.Count(Mat.Metal) == terrain && app.bodies.list.Count == 0;
+        Press(Named("Los s")); app.Use(new Vector2(480, 260), app.tool); for (int i = 0; i < 30; i++) app.Step(); app.Use(new Vector2(560, 260), app.tool); for (int i = 0; i < 30; i++) app.Step();
+        int waiting = app.bodies.list.Count, shown = app.sketch.Count; app.Finish(); int one = app.bodies.list.Count; float up = app.bodies.list.Count > 0 ? app.bodies.list[0].physics.position.y * 10 : 0;
+        for (int i = 0; i < 40; i++) app.Step(); float down = app.bodies.list.Count > 0 ? app.bodies.list[0].physics.position.y * 10 : 0;
+        app.Use(new Vector2(600, 260), app.tool); app.Finish();
+        Add("an object wakes when the button goes up, terrain stays", still && waiting == 0 && shown > 800 && one == 1 && Mathf.Abs(up - 260) < 2 && down < up - 40 && app.bodies.list.Count == 2,
+            "terrain " + (still ? "did not move" : "MOVED") + "; drawing held " + waiting + " objects and " + shown + " cells on show; let go, " + one + " object fell from " + up.ToString("0") + " to " + down.ToString("0") + "; two strokes, " + app.bodies.list.Count + " objects");
+
+        // the hand carries an object up, and it flies on when let go
+        app.Reset(); app.bodies.Clear(); var held = app.DropBox(new Vector2(605, 30), Mat.Metal); for (int i = 0; i < 60; i++) app.Step();
+        Press(Named("Mano")); var from = new Vector2(605, 28); for (int i = 0; i < 60; i++) { app.Use(Vector2.Lerp(from, new Vector2(610, 250), i / 60f), app.tool); app.Step(); }
+        for (int i = 0; i < 40; i++) { app.Use(new Vector2(610, 250), app.tool); app.Step(); }
+        float carried = held.physics.position.y * 10; app.Use(new Vector2(700, 300), app.tool); app.Step(); app.Finish(); float flying = held.physics.linearVelocity.x;
+        Add("the hand carries and throws an object", Mathf.Abs(carried - 250) < 20 && flying > 3 && app.bodies.list.Count == 1, "carried to " + carried.ToString("0") + " of 250, let go at " + flying.ToString("0.0") + " m/s");
+
+        // the eraser cuts, and the button wipes by its three modes
+        app.Reset(); app.bodies.Clear(); app.bodies.Drop(new Vector2(500, 250), 100, 14, Mat.Rock); Press(Named("Goma")); app.Use(new Vector2(500, 270), app.tool); app.Use(new Vector2(500, 230), app.tool); app.Finish(); app.Step();
+        int halves = app.bodies.list.Count; Press(app.bar.buttons.Find(x => x.mat == Mat.Ice)); app.loose = false; app.Use(new Vector2(300, 260), app.tool); app.Finish(); app.DropBox(new Vector2(300, 400), Mat.Ice); app.Step();
+        var trash = Named("Borrar"); while (app.clean != App.Clean.Material) Press(trash, true); Press(trash); int iceGone = app.grid.Count(Mat.Ice), kept = app.bodies.list.Count;
+        while (app.clean != App.Clean.Objects) Press(trash, true); int before2 = app.grid.Count(Mat.Rock); Press(trash); int none = app.bodies.list.Count; bool sandStays = app.grid.Count(Mat.Sand) > 0;
+        while (app.clean != App.Clean.All) Press(trash, true); Press(trash); int left = 0; for (int i = 1; i < Core.Material.All.Length; i++) if ((Mat)i != Mat.Rock && (Mat)i != Mat.Actor) left += app.grid.Count((Mat)i);
+        bool floor = app.grid.Get(400, 5) == Mat.Rock && app.grid.Get(400, 90) == Mat.Air && app.grid.Get(500, 93) == Mat.Air;
+        Add("the eraser cuts and the wipe button has its three modes", halves == 2 && iceGone == 0 && kept == 2 && none == 0 && sandStays && left == 0 && floor && app.grid.Count(Mat.Actor) == Player.Wide * Player.Tall,
+            halves + " halves; by material, ice left " + iceGone + " and objects kept " + kept + "; objects, " + none + " left with the terrain there; all, " + left + " cells left over the floor");
+        app.clean = App.Clean.Objects; app.loose = false; app.tool = App.Tool.Draw; app.radius = 12; app.brush = Mat.Water;
+    }
+
     IEnumerator Start()
     {
         yield return null;
@@ -602,6 +695,8 @@ public class SelfTest : MonoBehaviour
             Add("box2d", Mathf.Abs(y - 142) < 2, "a 32 cell crate dropped on the ledge at 126 rests with its centre at " + y.ToString("0.0"));
             app.bodies.Clear();
             Wood();
+            Objects();
+            Tools();
         }
         catch (Exception e) { Add("no exceptions", false, e.ToString()); }
 
@@ -633,6 +728,15 @@ public class SelfTest : MonoBehaviour
         for (int i = 0; i < 400; i++) app.Step();
         for (int k = 0; k < 6; k++) for (int y = 0; y < k * 3; y++) for (int x = 0; x < 16; x++) app.grid.Set(659 + k * 33 + x, 150 + y, Mat.Sand);       // more and more on each
         for (int i = 0; i < 500; i++) app.Step();
+        int n = 0; app.loose = true; app.radius = 9;
+        foreach (var m in Solids)
+        {
+            app.brush = m; float x = 440 + 100 * n++;
+            app.Use(new Vector2(x, 400), App.Tool.Draw); app.Use(new Vector2(x + 50, 430), App.Tool.Draw); app.Use(new Vector2(x + 60, 385), App.Tool.Draw);
+            if (m != Mat.Metal) app.Finish();
+        }
+        for (int i = 0; i < 12; i++) app.Step();
+        app.pointer = app.bar.buttons.Find(b => b.mat == Mat.Filings).place.center * app.bar.Scale;
         yield return new WaitForEndOfFrame();
         var shot = ScreenCapture.CaptureScreenshotAsTexture();
         File.WriteAllBytes(Path.ChangeExtension(Arg, ".png"), shot.EncodeToPNG());

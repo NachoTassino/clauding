@@ -3,15 +3,16 @@ using Core;
 using Unity.U2D.Physics;
 using UnityEngine;
 
-// The objects made of wood: pixel drawings that Box2D moves. Every step they push and are pushed, and are then written back into
-// the grid as Mat.Wood, moving the loose matter they cover out of the way. They are not the terrain: wood that belongs to no
-// object stands still, like rock, and objects collide with it, with rock and with bedded sand.
+// The objects: pixel drawings, each of one solid material, that Box2D moves. Every step they push and are pushed, and are then
+// written back into the grid, moving the loose matter they cover out of the way. They are not the terrain: a solid that belongs
+// to no object stands still, and objects collide with it and with bedded sand.
 public class Bodies
 {
     public class Body
     {
         public PhysicsBody physics;
         public Shape shape;
+        public Mat mat;
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
         internal List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public float wet;                                                   // the share of it under liquid
@@ -26,7 +27,7 @@ public class Bodies
     const float Shove = 1100;                  // the player's push: moves a crate his own height, not one twice that
     const float ShoveSpeed = 6;                // m/s, and no faster than this
     const int Crumb = 24;                      // a cut-off part smaller than this turns to dust
-    const float BlastPush = 1.2f, BlastTop = 9;       // m/s that one grain's explosion adds, and no body is thrown faster than the second
+    const float BlastPush = 1.2f, BlastTop = 9;       // m/s that one grain's explosion adds to wood, less to what is heavier, and no body is thrown faster than the second
     const float Upright = 50;                  // how hard the liquid turns a crate flat: enough to hold it, not to ignore a player on its edge
 
     public readonly List<Body> list = new List<Body>();
@@ -50,14 +51,37 @@ public class Bodies
         ground.Clear();
     }
 
-    public Body Drop(Vector2 centre, int w, int h)
+    public Body Drop(Vector2 centre, int w, int h, Mat mat = Mat.Wood)
     {
         var shape = new Shape(w, h);
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++) shape.Add(x, y, (byte)Random.Range(0, 256));
         shape.Weigh();
-        return Create(shape, centre, PhysicsRotate.identity, Vector2.zero, 0);
+        return Create(shape, mat, centre, PhysicsRotate.identity, Vector2.zero, 0);
     }
+
+    // a drawing comes to life where it was made: it pushes out what was loose there, and leaves out what had nowhere to go or was
+    // solid already. Each part that hangs together is an object
+    public void Adopt(Dictionary<(int x, int y), byte> drawing, Mat mat)
+    {
+        var cells = new List<(int x, int y)>();
+        int now = ++turn, x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;
+        foreach (var (x, y) in drawing.Keys)
+            if (grid.In(x, y) && grid.KindAt(x, y) != Kind.Static) { cells.Add((x, y)); mark[y * grid.W + x] = now; x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); }
+        if (cells.Count == 0) return;
+        cells.Sort((a, b) => a.y != b.y ? a.y.CompareTo(b.y) : a.x.CompareTo(b.x));
+        grid.MakeRoom(cells, (x, y) => grid.In(x, y) && mark[y * grid.W + x] == now, new List<(int x, int y)>(), (x0 + x1) / 2, 0, true);
+        cells.RemoveAll(c => { var kind = grid.KindAt(c.x, c.y); return kind == Kind.Liquid || kind == Kind.Powder; });
+        if (cells.Count == 0) return;
+        x0 = int.MaxValue; x1 = int.MinValue;
+        foreach (var (x, y) in cells) { x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y0 = Mathf.Min(y0, y); y1 = Mathf.Max(y1, y); }
+        var whole = new Shape(x1 - x0 + 1, y1 - y0 + 1);
+        foreach (var c in cells) whole.Add(c.x - x0, c.y - y0, drawing[c]);
+        foreach (var (part, px, py) in whole.Parts())
+            if (part.Count >= Crumb) Write(Create(part, mat, new Vector2(x0 + px + part.Mx, y0 + py + part.My), PhysicsRotate.identity, Vector2.zero, 0));
+    }
+
+    public void Remove(Body b) { Lift(b); b.physics.Destroy(); list.Remove(b); }
 
     // the eraser takes pixels out of the bodies; what is no longer joined goes its own way
     public void Cut(Vector2 at, float radius)
@@ -92,7 +116,7 @@ public class Bodies
         {
             if (part.Count < Crumb) continue;
             var centre = World(pose, shape, px + part.Mx, py + part.My);
-            Create(part, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin);
+            Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin);
         }
         b.physics.Destroy();
     }
@@ -108,14 +132,14 @@ public class Bodies
             {
                 var (x, y) = b.cells[k];
                 int pixel = b.pixels[k];
-                if (grid.Get(x, y) == Mat.Wood) b.shape.burn[pixel] = (byte)grid.Life(x, y);
+                if (grid.Get(x, y) == b.mat) b.shape.burn[pixel] = (byte)grid.Life(x, y);
                 else { b.shape.Remove(pixel % b.shape.W, pixel / b.shape.W); lost = true; }
             }
             if (lost) Remake(i);
         }
     }
 
-    Body Create(Shape shape, Vector2 centre, PhysicsRotate turn, Vector2 velocity, float spin)
+    Body Create(Shape shape, Mat mat, Vector2 centre, PhysicsRotate turn, Vector2 velocity, float spin)
     {
         var def = PhysicsBodyDefinition.defaultDefinition;
         def.type = PhysicsBody.BodyType.Dynamic;
@@ -124,9 +148,9 @@ public class Bodies
         def.linearVelocity = velocity;
         def.angularVelocity = spin;
         def.fastCollisionsAllowed = true;                 // or a fast one goes through a floor one cell thick
-        var body = new Body { physics = App.Physics.CreateBody(def), shape = shape };
+        var body = new Body { physics = App.Physics.CreateBody(def), shape = shape, mat = mat };
         var of = PhysicsShapeDefinition.defaultDefinition;
-        of.density = Core.Material.All[(int)Mat.Wood].density;
+        of.density = Core.Material.All[(int)mat].density;
         foreach (var r in Shape.Cover(shape.Has, 0, 0, shape.W - 1, shape.H - 1))
         {
             var offset = new Vector2(r.x + r.w * .5f - shape.Mx, r.y + r.h * .5f - shape.My) / Unit;
@@ -199,10 +223,10 @@ public class Bodies
         {
             var (x, y) = b.cells[k];
             int i = y * grid.W + x;
-            if (grid.Get(x, y) == Mat.Wood) b.shape.burn[b.pixels[k]] = (byte)grid.Life(x, y);
+            if (grid.Get(x, y) == b.mat) b.shape.burn[b.pixels[k]] = (byte)grid.Life(x, y);
             if (stay != 0 && mark[i] == stay) continue;
             grid.held[i] = false;
-            if (grid.Get(x, y) == Mat.Wood) grid.Set(x, y, Mat.Air);
+            if (grid.Get(x, y) == b.mat) grid.Set(x, y, Mat.Air);
         }
         b.cells.Clear(); b.pixels.Clear();
     }
@@ -223,7 +247,7 @@ public class Bodies
         if (taken.Count == b.cells.Count)
         {
             bool same = true;
-            for (int i = 0; i < taken.Count && same; i++) same = taken[i] == b.cells[i] && grid.Get(taken[i].x, taken[i].y) == Mat.Wood;
+            for (int i = 0; i < taken.Count && same; i++) same = taken[i] == b.cells[i] && grid.Get(taken[i].x, taken[i].y) == b.mat;
             if (same) { b.pixels = pixels; return; }                            // unmoved: leave the water around it asleep
         }
 
@@ -240,7 +264,7 @@ public class Bodies
             var (x, y) = taken[i];
             byte tone = b.shape.tone[pixels[i]], burn = b.shape.burn[pixels[i]];
             if (grid.Holds(x, y)) grid.shade[y * grid.W + x] = tone;            // it was there already: only another pixel of it
-            else if (grid.Get(x, y) == Mat.Air) grid.Set(x, y, Mat.Wood, tone);
+            else if (grid.Get(x, y) == Mat.Air) grid.Set(x, y, b.mat, tone);
             else continue;                                                      // there was nowhere to put it: better a gap
             if (grid.Life(x, y) != burn) grid.SetLife(x, y, burn);
             grid.held[y * grid.W + x] = true;
@@ -336,7 +360,7 @@ public class Bodies
         float narrow = Mathf.Clamp(4f * (x1 - x0 + 1) / Mathf.Max(1, open), 1, 3.5f);
         if (b.wet > 0) b.physics.ApplyForceToCenter(new Vector2(0, -Mathf.Clamp(b.physics.linearVelocity.y, -1, 1) * b.physics.mass * 14 * narrow * b.wet), true);
         b.physics.angularDamping = .05f + 4 * b.wet;
-        if (b.wet > 0) Right(b);
+        if (b.wet > 0 && Floats(b)) Right(b);
     }
 
     // What lies on it presses on it, column by column, each cell by the weight of its material. And where it keeps the liquid
@@ -401,6 +425,12 @@ public class Bodies
         return false;
     }
 
+    bool Floats(Body b)
+    {
+        foreach (var what in b.levels.Keys) if (Core.Material.All[(int)what].density > Core.Material.All[(int)b.mat].density) return true;
+        return false;
+    }
+
     // liquid under most of its underside, and no open surface joined to it
     bool Sealed(Body b)
     {
@@ -437,7 +467,7 @@ public class Bodies
                 var (p, _, _) = Pose(b);
                 var away = p - new Vector2(x, y);
                 if (away.magnitude > 2 * r + Mathf.Max(b.shape.W, b.shape.H) * .5f) continue;
-                var v = b.physics.linearVelocity + (away.normalized + new Vector2(0, .6f)) * BlastPush;
+                var v = b.physics.linearVelocity + (away.normalized + new Vector2(0, .6f)) * BlastPush * Core.Material.All[(int)Mat.Wood].density / Core.Material.All[(int)b.mat].density;
                 b.physics.linearVelocity = Vector2.ClampMagnitude(v, BlastTop);
                 b.physics.awake = true;
             }
@@ -499,7 +529,7 @@ public class Bodies
 
     public Body Holding(int x, int y)
     {
-        if (grid.Get(x, y) != Mat.Wood) return null;
+        if (!grid.Holds(x, y)) return null;
         foreach (var b in list) if (b.cells.Contains((x, y))) return b;
         return null;
     }

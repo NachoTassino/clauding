@@ -25,7 +25,7 @@ namespace Core
         readonly Cells grid;
         int atX, atY;                                    // where its cells are written
         bool written;
-        public int PushX, PushY, Push;                   // a cell of wood it is walking into, and which way; Push 0 when it is not
+        public int PushX, PushY, Push;                   // a cell of an object it is walking into, and which way; Push 0 when it is not
 
         public Player(Cells grid, int x, int y) { this.grid = grid; MoveTo(x, y); }
 
@@ -127,7 +127,7 @@ namespace Core
                 if (walls == 0 && Math.Abs(left - right) >= 2) push += (left - right) / (float)Tall * .8f;
             }
 
-            // walking against wood too high to step on, or about to in this step: whoever moves the objects reads this and shoves
+            // walking against an object too high to step on, or about to in this step: whoever moves the objects reads this and shoves
             Push = 0;
             int ahead = 1;
             while (walk != 0 && ahead <= 3 && Fits(cx + walk * ahead, cy)) ahead++;
@@ -135,7 +135,7 @@ namespace Core
                 for (int dy = 0; dy < Tall && Push == 0; dy++)
                 {
                     int x = walk > 0 ? cx + Wide + ahead - 1 : cx - ahead;
-                    if (grid.Get(x, cy + dy) == Mat.Wood) { Push = walk; PushX = x; PushY = cy + dy; }
+                    if (grid.Holds(x, cy + dy)) { Push = walk; PushX = x; PushY = cy + dy; }
                 }
 
             bool stood = Grounded && Vy <= 0;

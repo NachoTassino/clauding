@@ -32,8 +32,10 @@ namespace Core
         }
 
         // ice chills the water beside it, and freezes it where the water also meets air: a skin that creeps over a pool
+        // (ice that is a loose object only chills: what it froze would be terrain, and hold it fast)
         void Ice(int x, int y)
         {
+            if (held[y * W + x]) return;
             for (int k = 0; k < 8; k++)
             {
                 int X = x + Ax[k], Y = y + Ay[k];

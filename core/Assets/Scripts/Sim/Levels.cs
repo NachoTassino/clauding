@@ -8,7 +8,7 @@ namespace Core
     // some goes over from the higher ones to the lower. What floats reads its level from the same sweep.
     public sealed partial class Cells
     {
-        public readonly bool[] held;             // the cells an object has written: wood, but not terrain
+        public readonly bool[] held;             // the cells an object has written: a solid, but not terrain
 
         public bool Holds(int x, int y) => In(x, y) && held[y * W + x];
 

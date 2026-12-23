@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using Core;
+using UnityEngine;
+
+// The bar along the top of the room: a swatch for every material in the table, by category, and the tools. It draws itself and
+// says which button a point is on; what a button does belongs to App.
+public class Toolbar
+{
+    public class Button
+    {
+        public Rect place;                      // on a bar 1000 wide; see Scale
+        public Texture2D icon;
+        public string tip;
+        public Mat mat;                         // Air when it is a tool
+        public Action left, right;
+        public Func<bool> lit, dim;
+        public Func<string> caption;
+    }
+
+    public const float Tall = 58;
+    const float Side = 32, Gap = 5;
+    public readonly List<Button> buttons = new List<Button>();
+    readonly List<(float x, string text)> labels = new List<(float x, string text)>();
+    float end = 10;
+    readonly Texture2D white;
+    GUIStyle small, big;
+
+    public Toolbar() { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
+
+    // a row of every material of one category; new rows of the table show up by themselves
+    public void Category(string name, Func<Kind, bool> belongs, Func<Mat, string> tip, Action<Mat> choose, Func<Mat, bool> chosen)
+    {
+        Label(name);
+        float start = end;
+        for (int i = 1; i < Core.Material.All.Length; i++)
+        {
+            var mat = (Mat)i;
+            if (mat == Mat.Actor || !belongs(Core.Material.All[i].kind)) continue;
+            var button = Add(Swatch(i), tip(mat), () => choose(mat), Side);
+            button.mat = mat; button.lit = () => chosen(mat);
+        }
+        end = Mathf.Max(end + 10, start + name.Length * 7 + 12);          // never narrower than its name
+    }
+
+    public void Label(string text) => labels.Add((end, text));
+
+    public Button Add(Texture2D icon, string tip, Action left, float wide = Side)
+    {
+        var button = new Button { place = new Rect(end, 17, wide, Side), icon = icon, tip = tip, left = left };
+        buttons.Add(button);
+        end += wide + Gap;
+        return button;
+    }
+
+    // it shrinks with the window rather than run out of it
+    public float Scale => Mathf.Min(1, Screen.width / (end + 5));
+    public bool Covers(Vector2 at) => at.y < Tall * Scale;          // `at` as the GUI has it: from the top left
+    public Button Under(Vector2 at) => buttons.Find(b => b.place.Contains(at / Scale));
+
+    // a piece of the material as it looks in the room: gases and flames with air between
+    static Texture2D Swatch(int mat)
+    {
+        const int n = 16;
+        var picture = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+        var kind = Core.Material.All[mat].kind;
+        var random = new System.Random(mat);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                bool there = kind == Kind.Gas ? random.Next(100) < 45 : kind != Kind.Fire || random.Next(n) > y - 2 && Math.Abs(x - n / 2) < n / 2 - y / 3;
+                picture.SetPixel(x, y, App.Colour((byte)(there ? mat : 0), (byte)random.Next(256)));
+            }
+        picture.Apply();
+        return picture;
+    }
+
+    // an icon from a drawing of 12 x 12: '#' light, '+' its shade, 'o' wood, anything else clear
+    public static Texture2D Icon(string drawing)
+    {
+        var rows = drawing.Split('/');
+        var picture = new Texture2D(rows[0].Length, rows.Length, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+        for (int y = 0; y < rows.Length; y++)
+            for (int x = 0; x < rows[y].Length; x++)
+            {
+                char c = rows[rows.Length - 1 - y][x];
+                picture.SetPixel(x, y, c == '#' ? new Color(.93f, .92f, .9f) : c == '+' ? new Color(.55f, .56f, .62f) : c == 'o' ? new Color(.64f, .42f, .21f) : Color.clear);
+            }
+        picture.Apply();
+        return picture;
+    }
+
+    void Box(Rect at, Color colour) { GUI.color = colour; GUI.DrawTexture(at, white); GUI.color = Color.white; }
+
+    public void Draw(Vector2 mouse, string status)
+    {
+        small ??= new GUIStyle(GUI.skin.label) { fontSize = 11, padding = new RectOffset(), alignment = TextAnchor.UpperLeft, wordWrap = false };
+        big ??= new GUIStyle(GUI.skin.label) { fontSize = 13, padding = new RectOffset(), alignment = TextAnchor.MiddleCenter, wordWrap = false };
+        var keep = GUI.matrix;
+        GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
+        float wide = Screen.width / Scale;
+        Box(new Rect(0, 0, wide, Tall), new Color(.10f, .10f, .13f, .96f));
+        Box(new Rect(0, Tall - 1, wide, 1), new Color(.33f, .33f, .4f));
+        small.normal.textColor = new Color(.62f, .63f, .7f);
+        foreach (var (x, text) in labels) GUI.Label(new Rect(x, 2, 200, 14), text, small);
+        GUI.Label(new Rect(end + 8, 17, 900, 32), status, small);
+
+        var over = Under(mouse);
+        foreach (var b in buttons)
+        {
+            bool lit = b.lit != null && b.lit(), dim = b.dim != null && b.dim();
+            var frame = new Rect(b.place.x - 2, b.place.y - 2, b.place.width + 4, b.place.height + 4);
+            Box(frame, lit ? new Color(1, .78f, .25f) : b == over ? new Color(.75f, .76f, .82f) : new Color(.24f, .24f, .3f));
+            if (b.mat == Mat.Air) Box(b.place, new Color(.16f, .16f, .2f));
+            GUI.color = dim ? new Color(1, 1, 1, .35f) : Color.white;
+            var picture = b.mat != Mat.Air ? b.place : new Rect(b.place.x + 4, b.place.y + 4, 24, 24);
+            if (b.icon != null) GUI.DrawTexture(picture, b.icon);
+            if (b.caption != null)
+            {
+                big.normal.textColor = Color.white;
+                GUI.Label(new Rect(b.place.x + 30, b.place.y, b.place.width - 32, b.place.height), b.caption(), big);
+            }
+            GUI.color = Color.white;
+        }
+        if (over != null)
+        {
+            // the name floats under the pointer, inside the window
+            var size = big.CalcSize(new GUIContent(over.tip));
+            var at = mouse / Scale;
+            var tag = new Rect(Mathf.Clamp(at.x - size.x / 2 - 8, 2, wide - size.x - 18), Tall + 6, size.x + 16, size.y + 8);
+            Box(new Rect(tag.x - 1, tag.y - 1, tag.width + 2, tag.height + 2), new Color(.75f, .76f, .82f));
+            Box(tag, new Color(.08f, .08f, .1f));
+            big.normal.textColor = Color.white;
+            GUI.Label(tag, over.tip, big);
+        }
+        GUI.matrix = keep;
+    }
+}

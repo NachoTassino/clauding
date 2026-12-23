@@ -56,7 +56,15 @@ Cuando un cuerpo o el jugador ocupa celdas con líquido (o un cuerpo ocupa polvo
 
 Caminar por el agua no genera ninguna partícula. Los valores de arranque se ajustan jugando.
 
+## Vocabulario (acordado con el usuario)
+
+- **Terreno:** sólidos fijos. **Materia suelta:** líquidos, polvos y gases. **Objetos** (cuerpos rígidos): dibujos de un sólido que se mueven. El jugador va aparte.
+- Categorías: sólidos, líquidos, polvos, gases y **energías** (fuego; más adelante electricidad): no pesan, duran poco y cambian la materia que tocan. Pueden ir sueltas (una llama) o dentro de un material (madera encendida).
+
 ## Cuerpos rígidos
+
+- Pueden ser de **cualquier sólido**: madera y hielo flotan, piedra y metal se hunden. Se funden, se corroen y arden como su material.
+- Un trazo es un objeto: mientras se dibuja solo se ve; al soltar el botón cobra vida.
 
 - Motor: el **Box2D de tu Unity** (`Unity.U2D.Physics`, verificado en la 6000.7 instalada).
 - Un cuerpo es un dibujo de píxeles. De su contorno salen los polígonos de colisión.

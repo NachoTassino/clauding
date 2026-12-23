@@ -16,8 +16,25 @@ public class App : MonoBehaviour
     public Bodies bodies;
     Color32[] pixels;
     float clock;
-    Mat brush = Mat.Water;
-    int radius = 12;
+    public Mat brush = Mat.Water;
+    public int radius = 12;
+    public enum Tool { Draw, Hand, Eraser }
+    public Tool tool;
+    public bool loose;                               // a solid drawn is an object rather than terrain
+    public enum Clean { Objects, Material, All }
+    public Clean clean;
+    public readonly Dictionary<(int x, int y), byte> sketch = new Dictionary<(int x, int y), byte>();      // the object being drawn, not yet there
+    Mat sketched;
+    Vector2? last;                                   // where the pointer was in the step before, while a button is down
+    Bodies.Body grabbed; Vector2 grip;               // what the hand holds, and by which point of the drawing
+    public Toolbar bar;
+    public Vector2? pointer;                         // for the self-test: where the mouse is, in place of the real one
+    static readonly (KeyCode key, string name, Mat mat)[] Keys =
+    {
+        (KeyCode.Alpha1, "1", Mat.Rock), (KeyCode.Alpha2, "2", Mat.Sand), (KeyCode.Alpha3, "3", Mat.Water), (KeyCode.Alpha4, "4", Mat.Oil),
+        (KeyCode.Alpha5, "5", Mat.Wood), (KeyCode.Alpha6, "6", Mat.Lava), (KeyCode.Alpha7, "7", Mat.Fire), (KeyCode.Alpha8, "8", Mat.Acid),
+        (KeyCode.Alpha9, "9", Mat.Gunpowder), (KeyCode.Alpha0, "0", Mat.Ice), (KeyCode.M, "M", Mat.Metal), (KeyCode.V, "V", Mat.Fumes),
+    };
     const int Crate = 32;                            // cells
 
     public static PhysicsWorld Physics => PhysicsWorld.defaultWorld;
@@ -39,6 +56,7 @@ public class App : MonoBehaviour
         var world = Physics;
         world.simulationType = PhysicsWorld.SimulationType.Script;
         world.gravity = new Vector2(0, -350 / CellsPerMetre);      // Noita's pull, 350 cells/s2
+        Bar();
         Reset();
         if (SelfTest.Wanted) gameObject.AddComponent<SelfTest>().app = this;
     }
@@ -47,6 +65,7 @@ public class App : MonoBehaviour
     public void Reset()
     {
         bodies?.Clear();
+        sketch.Clear(); grabbed = null; last = null;
         grid = new Cells(W, H, 7);
         void Fill(int x0, int y0, int x1, int y1, Mat m) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) grid.Set(x, y, m); }
         Fill(0, 0, W - 1, 11, Mat.Rock); Fill(0, 0, 3, H - 1, Mat.Rock); Fill(W - 4, 0, W - 1, H - 1, Mat.Rock);
@@ -69,7 +88,58 @@ public class App : MonoBehaviour
         bodies.Drop(new Vector2(40, 126 + Crate / 2), Crate, Crate);
     }
 
-    public Bodies.Body DropBox(Vector2 cell) => bodies.Drop(cell, Crate, Crate);
+    public Bodies.Body DropBox(Vector2 cell, Mat mat = Mat.Wood) => bodies.Drop(cell, Crate, Crate, mat);
+
+    static bool Solid(Mat m) => Core.Material.All[(int)m].kind == Kind.Static;
+    static string NameOf(Mat m) { var n = Core.Material.All[(int)m].name; return char.ToUpper(n[0]) + n.Substring(1); }
+
+    void Bar()
+    {
+        bar = new Toolbar();
+        string Tip(Mat m) { var k = System.Array.Find(Keys, e => e.mat == m); return NameOf(m) + (k.name != null ? "  (" + k.name + ")" : ""); }
+        void Choose(Mat m) { brush = m; if (tool != Tool.Draw) Take(Tool.Draw); }
+        bool Chosen(Mat m) => brush == m;
+        bar.Category("Sólidos", k => k == Kind.Static, Tip, Choose, Chosen);
+        bar.Category("Líquidos", k => k == Kind.Liquid, Tip, Choose, Chosen);
+        bar.Category("Polvos", k => k == Kind.Powder, Tip, Choose, Chosen);
+        bar.Category("Gases", k => k == Kind.Gas, Tip, Choose, Chosen);
+        bar.Category("Energías", k => k == Kind.Fire, Tip, Choose, Chosen);
+
+        bar.Label("Dibujar como");
+        var kind = bar.Add(Toolbar.Icon("............/............/....####..../...#++++#.../..#++++++#../..#++++++#../..#++++++#../..#++++++#../...#++++#.../....####..../............/............"),
+            "Los sólidos: terreno fijo u objeto suelto  (T)", () => loose = !loose, 96);
+        kind.caption = () => loose ? "Objeto" : "Terreno"; kind.lit = () => loose && Solid(brush); kind.dim = () => !Solid(brush);
+        bar.Label("Herramientas");
+        var hand = bar.Add(Toolbar.Icon("....##....../....##.##.../....##.##.##/.##.##.##.##/.##.##.##.##/.##.########/.##########+/..#########+/..#########+/...#######+./...######+../............"),
+            "Mano: arrastrar y lanzar objetos  (H)", () => Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand));
+        hand.lit = () => tool == Tool.Hand;
+        var rubber = bar.Add(Toolbar.Icon("............/.......###../......#####./.....#######/....########/...#######+./..+######+../.+++####+.../.++++##+..../..++++....../...++......./............"),
+            "Goma: borra y corta  (E, o clic derecho)", () => Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser));
+        rubber.lit = () => tool == Tool.Eraser;
+        var trash = bar.Add(Toolbar.Icon(".....##...../..########../............/..########../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../...######.../............"),
+            "Borrar  (clic derecho: cambia qué)", Wipe, 104);
+        trash.right = () => clean = (Clean)(((int)clean + 1) % 3);
+        trash.caption = () => clean == Clean.Objects ? "Objetos" : clean == Clean.Material ? "Material" : "Todo";
+        bar.Add(Toolbar.Icon("............/....#####.../...#.....#../..#.......#./..#........./..#......#../..#.....###./..#....#####/...#.....#../....#####.../............/............"),
+            "Reiniciar la sala  (C)", Reset);
+    }
+
+    public void Take(Tool t) { Finish(); tool = t; }
+
+    // the button: every object; or all there is of the material chosen, terrain and objects; or everything but the floor and walls
+    public void Wipe()
+    {
+        Finish();
+        foreach (var b in new List<Bodies.Body>(bodies.list)) if (clean != Clean.Material || b.mat == brush) bodies.Remove(b);
+        if (clean == Clean.Objects) return;
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++)
+            {
+                var there = grid.Get(x, y);
+                bool room = x < 4 || x >= W - 4 || y < 12;
+                if (clean == Clean.Material ? there == brush && !(room && there == Mat.Rock) : there != Mat.Air && there != Mat.Actor && !(room && there == Mat.Rock)) grid.Set(x, y, Mat.Air);
+            }
+    }
 
     // one step of 1/60 s: the player first, then the objects and Box2D, then the grid
     public void Step(int walk = 0, bool swim = false, bool dive = false)
@@ -83,20 +153,17 @@ public class App : MonoBehaviour
     void Update()
     {
         if (SelfTest.Wanted) return;
+        var at = Pointer;
+        bool onBar = bar.Covers(at);
+        if (Input.GetMouseButtonDown(0)) { pressed = !onBar; if (onBar) bar.Under(at)?.left?.Invoke(); }
+        if (Input.GetMouseButtonDown(1)) { erasing = !onBar; if (onBar) bar.Under(at)?.right?.Invoke(); }
+        pressed &= Input.GetMouseButton(0); erasing &= Input.GetMouseButton(1);
         var cell = MouseCell();
-        if (Input.GetKeyDown(KeyCode.Alpha1)) brush = Mat.Rock;
-        if (Input.GetKeyDown(KeyCode.Alpha2)) brush = Mat.Sand;
-        if (Input.GetKeyDown(KeyCode.Alpha3)) brush = Mat.Water;
-        if (Input.GetKeyDown(KeyCode.Alpha4)) brush = Mat.Oil;
-        if (Input.GetKeyDown(KeyCode.Alpha5)) brush = Mat.Wood;
-        if (Input.GetKeyDown(KeyCode.Alpha6)) brush = Mat.Lava;
-        if (Input.GetKeyDown(KeyCode.Alpha7)) brush = Mat.Fire;
-        if (Input.GetKeyDown(KeyCode.Alpha8)) brush = Mat.Acid;
-        if (Input.GetKeyDown(KeyCode.Alpha9)) brush = Mat.Gunpowder;
-        if (Input.GetKeyDown(KeyCode.Alpha0)) brush = Mat.Ice;
-        if (Input.GetKeyDown(KeyCode.M)) brush = Mat.Metal;
-        if (Input.GetKeyDown(KeyCode.V)) brush = Mat.Fumes;
-        if (Input.GetKeyDown(KeyCode.B) && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) DropBox(cell);
+        foreach (var k in Keys) if (Input.GetKeyDown(k.key)) { brush = k.mat; Take(Tool.Draw); }
+        if (Input.GetKeyDown(KeyCode.T)) loose = !loose;
+        if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
+        if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
+        if (Input.GetKeyDown(KeyCode.B) && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) DropBox(cell, Solid(brush) ? brush : Mat.Wood);
         if (Input.GetKeyDown(KeyCode.C)) Reset();
         if (Input.GetKeyDown(KeyCode.G)) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
         int walk = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
@@ -110,10 +177,65 @@ public class App : MonoBehaviour
         {
             clock -= 1f / 60;
             // once a step, not once a frame, or a faster screen would pour more
-            if (Input.GetMouseButton(0)) Paint(cell, brush, Core.Material.All[(int)brush].kind == Kind.Static ? 1f : .35f);
-            if (Input.GetMouseButton(1)) { Paint(cell, Mat.Air, 1); bodies.Cut(cell, radius); }
+            if (erasing) Use(cell, Tool.Eraser); else if (pressed) Use(cell, tool);
             Step(walk, swim, dive);
         }
+        if (!pressed && !erasing) Finish();
+    }
+    bool pressed, erasing;                           // a button went down in the room, not on the bar, and is still down
+
+    // one step of a tool with the button down at `cell`. A fast stroke is filled in from where it was the step before
+    public void Use(Vector2 cell, Tool with)
+    {
+        if (with == Tool.Hand) { Drag(cell); return; }
+        var from = last ?? cell;
+        int hops = Mathf.Max(1, Mathf.CeilToInt((cell - from).magnitude / Mathf.Max(1, radius * .5f)));
+        for (int i = 1; i <= hops; i++)
+        {
+            var at = Vector2.Lerp(from, cell, (float)i / hops);
+            if (with == Tool.Eraser) { Paint(at, Mat.Air, 1); bodies.Cut(at, radius); }
+            else if (loose && Solid(brush)) Sketch(at);
+            else Paint(at, brush, Solid(brush) ? 1f : .35f);
+        }
+        last = cell;
+    }
+
+    // the button is up: what was drawn as an object comes to life, and what the hand held goes on as it was moving
+    public void Finish()
+    {
+        last = null; grabbed = null;
+        if (sketch.Count == 0) return;
+        bodies.Adopt(sketch, sketched);
+        sketch.Clear();
+    }
+
+    void Sketch(Vector2 at)
+    {
+        sketched = brush;
+        int cx = Mathf.FloorToInt(at.x), cy = Mathf.FloorToInt(at.y);
+        for (int y = -radius; y <= radius; y++)
+            for (int x = -radius; x <= radius; x++)
+            {
+                var c = (cx + x, cy + y);
+                if (x * x + y * y > radius * radius || !grid.In(cx + x, cy + y) || sketch.ContainsKey(c) || grid.KindAt(cx + x, cy + y) == Kind.Static) continue;
+                sketch[c] = (byte)Random.Range(0, 256);
+            }
+    }
+
+    // the hand pulls the point it took towards the pointer
+    void Drag(Vector2 cell)
+    {
+        if (last == null)
+        {
+            grabbed = bodies.Holding(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y));
+            if (grabbed != null) grip = grabbed.physics.GetLocalPoint(cell / CellsPerMetre);
+        }
+        last = cell;
+        if (grabbed == null || !bodies.list.Contains(grabbed)) return;           // nothing there, or it broke
+        var held = grabbed.physics.GetWorldPoint(grip);
+        grabbed.physics.linearVelocity = Vector2.ClampMagnitude((cell / CellsPerMetre - held) * 12, 25);
+        grabbed.physics.angularVelocity *= .9f;
+        grabbed.physics.awake = true;
     }
 
     // a round brush; thin matter is sprinkled, so it pours
@@ -141,13 +263,16 @@ public class App : MonoBehaviour
     Vector2 MouseCell()
     {
         var (x, y, scale) = View();
-        return new Vector2((Input.mousePosition.x - x) / scale, (Input.mousePosition.y - y) / scale);
+        var at = Pointer;
+        return new Vector2((at.x - x) / scale, (Screen.height - at.y - y) / scale);
     }
+    // the mouse from the top left of the window, as the GUI counts
+    Vector2 Pointer => pointer ?? new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
 
     // every material in every tone, worked out once
     static Color32[] tones;
 
-    static Color32 Colour(byte mat, byte shade)
+    public static Color32 Colour(byte mat, byte shade)
     {
         var m = Core.Material.All[mat];
         int tone = m.grain == 0 ? 0 : shade % m.grain - m.grain / 2;
@@ -167,6 +292,7 @@ public class App : MonoBehaviour
             pixels[i] = tones[grid.mat[i] << 8 | grid.shade[i]];
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), Random.Range(.4f, 1f));      // glowing embers
         }
+        foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         picture.SetPixels32(pixels);
         picture.Apply(false);
     }
@@ -180,7 +306,6 @@ public class App : MonoBehaviour
             Draw();
             GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
         }
-        GUI.Label(new Rect(x + 8, y + 6, W * scale - 16, 44),
-            "A D walk  SPACE jump / swim up  S swim down  G player to mouse   |   1 rock  2 sand  3 water  4 oil  5 wood  6 lava  7 fire  8 acid  9 gunpowder  0 ice  M metal  V gas   |   B crate  C reset\nLMB paint  RMB erase / cut  wheel size   |   brush: " + Core.Material.All[(int)brush].name + " (" + radius + ")");
+        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar   S hundirse   G jugador al mouse   B caja del material");
     }
 }
