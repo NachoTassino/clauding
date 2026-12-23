@@ -165,6 +165,8 @@ Los otros dos viven y pierden igual; lo que cada uno tiene adentro no lo daña:
 
 El botón de la barra (tecla Q) muestra sobre cada objeto con vida cuánta le queda y cuánta pierde por segundo.
 
+Para medir: la **regla** (tecla R) dice ancho × alto y distancia en línea recta entre dos celdas, contando las dos, y la medida queda hasta medir otra vez o cambiar de herramienta; la **grilla** (tecla X) marca una línea cada 10 celdas y una más fuerte cada 50.
+
 ## Explosiones
 
 `Sim/Blast.cs`. Radio 32 para todos los barriles. La fuerza sale del centro en todas direcciones y cada celda que cruza le resta según su dureza (piedra 1, metal 6, madera 0,3, vidrio 0,2; polvos y líquidos, poco):

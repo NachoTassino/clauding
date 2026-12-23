@@ -882,6 +882,13 @@ public class SelfTest : MonoBehaviour
         float carried = held.physics.position.y * 10; app.Use(new Vector2(700, 300), app.tool); app.Step(); app.Finish(); float flying = held.physics.linearVelocity.x;
         Add("the hand carries and throws an object", Mathf.Abs(carried - 250) < 20 && flying > 3 && app.bodies.list.Count == 1, "carried to " + carried.ToString("0") + " of 250, let go at " + flying.ToString("0.0") + " m/s");
 
+        // the ruler counts both ends, whichever way it is drawn, stays when let go, and goes away with the tool; it moves nothing
+        app.Reset(); app.bodies.Clear(); Press(Named("Regla")); int beforeRuler = app.grid.Count(Mat.Water); var said2 = new List<string>();
+        foreach (var (x, y) in new[] { (312, 217), (288, 183), (312, 200), (300, 200) }) { app.Use(new Vector2(300.5f, 200.5f), app.tool); app.Use(new Vector2(306, 230), app.tool); app.Use(new Vector2(x + .5f, y + .5f), app.tool); app.Finish(); said2.Add(app.Measure()); }
+        app.Draw(); var mark = app.Seen(300, 200); app.Use(new Vector2(-50, 9999), app.tool); app.Draw(); app.Finish(); bool ruled = app.tool == App.Tool.Ruler; Press(Named("Regla")); bool away = app.Measure() == null && app.tool == App.Tool.Draw;
+        bool plainRoom = !app.lines; Press(Named("Grilla")); bool lined = app.lines; Press(Named("Grilla"));
+        Add("the ruler measures in cells and the grid has its button", string.Join("|", said2) == "13 × 18  ·  22 celdas|13 × 18  ·  22 celdas|13 × 1  ·  13 celdas|1 × 1  ·  1 celda" && mark.r > 200 && ruled && away && plainRoom && lined && !app.lines && app.grid.Count(Mat.Water) == beforeRuler, string.Join(" | ", said2) + (away ? "; put away, gone" : "; IT STAYS"));
+
         // the eraser cuts, and the button wipes by its three modes
         app.Reset(); app.bodies.Clear(); app.bodies.Drop(new Vector2(500, 250), 100, 14, Mat.Rock); Press(Named("Goma")); app.Use(new Vector2(500, 270), app.tool); app.Use(new Vector2(500, 230), app.tool); app.Finish(); app.Step();
         int halves = app.bodies.list.Count; Press(app.bar.buttons.Find(x => x.mat == Mat.Ice)); app.loose = false; app.Use(new Vector2(300, 260), app.tool); app.Finish(); app.DropBox(new Vector2(300, 400), Mat.Ice); app.Step();

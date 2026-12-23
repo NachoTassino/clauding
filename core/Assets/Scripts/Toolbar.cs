@@ -121,6 +121,28 @@ public class Toolbar
         GUI.matrix = keep;
     }
 
+    // a grid over the room, whose bottom left corner is at (x, bottom): a faint line every ten cells and a clear one every fifty
+    public void Grid(float x, float bottom, int scale, int w, int h)
+    {
+        for (int c = 10; c < w; c += 10) Box(new Rect(x + c * scale, bottom - h * scale, 1, h * scale), new Color(1, 1, 1, c % 50 == 0 ? .34f : .13f));
+        for (int c = 10; c < h; c += 10) Box(new Rect(x, bottom - c * scale, w * scale, 1), new Color(1, 1, 1, c % 50 == 0 ? .34f : .13f));
+    }
+
+    // what the ruler measures: a thin frame round it, and its size beside `at`, inside the window
+    public void Measure(Rect round, Vector2 at, string text)
+    {
+        Styles();
+        var line = new Color(1, .85f, .3f);
+        Box(new Rect(round.x - 1, round.y - 1, round.width + 2, 1), line); Box(new Rect(round.x - 1, round.yMax, round.width + 2, 1), line);
+        Box(new Rect(round.x - 1, round.y, 1, round.height), line); Box(new Rect(round.xMax, round.y, 1, round.height), line);
+        var size = big.CalcSize(new GUIContent(text));
+        var tag = new Rect(Mathf.Clamp(at.x + 16, 2, Screen.width - size.x - 18), Mathf.Clamp(at.y - size.y - 20, Tall * Scale + 4, Screen.height - size.y - 10), size.x + 16, size.y + 8);
+        Box(new Rect(tag.x - 1, tag.y - 1, tag.width + 2, tag.height + 2), line);
+        Box(tag, new Color(.08f, .08f, .1f));
+        big.normal.textColor = Color.white;
+        GUI.Label(tag, text, big);
+    }
+
     void Styles()
     {
         small ??= new GUIStyle(GUI.skin.label) { fontSize = 11, padding = new RectOffset(), alignment = TextAnchor.UpperLeft, wordWrap = false };

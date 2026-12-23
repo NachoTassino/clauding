@@ -14,6 +14,8 @@ public class App : MonoBehaviour
     public Player player;
     public bool jumped;                              // the jump key went down since the last step
     public bool immortal = true;                     // the player cannot die: how the sandbox starts
+    public bool lines;                               // a grid over the room, to count cells
+    (Vector2Int from, Vector2Int to)? measured;      // the two cells the ruler goes between, until it measures again or is put away
     public bool vitals = true;                       // the life of the objects that have one shows over them
     public bool endless = true;                      // his jetpack never runs out: also how the sandbox starts
     public Exhaust exhaust = new Exhaust();
@@ -28,7 +30,7 @@ public class App : MonoBehaviour
     bool drawn;                                      // the picture shows the last step: a faster screen need not draw it again
     public Mat brush = Mat.Water;
     public int radius = 12;
-    public enum Tool { Draw, Hand, Eraser, Place }
+    public enum Tool { Draw, Hand, Eraser, Place, Ruler }
     public Tool tool;
     public Prop placing = Prop.Crate;                // what a click leaves with Tool.Place
     readonly bool[] own = new bool[W * H];           // the cells of ready-made objects, which have colours of their own
@@ -84,7 +86,7 @@ public class App : MonoBehaviour
     public void Reset()
     {
         bodies?.Clear();
-        sketch.Clear(); grabbed = null; last = null;
+        sketch.Clear(); grabbed = null; last = null; measured = null;
         grid = new Cells(W, H, 7);
         void Fill(int x0, int y0, int x1, int y1, Mat m) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) grid.Set(x, y, m); }
         Fill(0, 0, W - 1, 11, Mat.Rock); Fill(0, 0, 3, H - 1, Mat.Rock); Fill(W - 4, 0, W - 1, H - 1, Mat.Rock);
@@ -154,6 +156,12 @@ public class App : MonoBehaviour
         var rubber = bar.Add(Toolbar.Icon("............/.......###../......#####./.....#######/....########/...#######+./..+######+../.+++####+.../.++++##+..../..++++....../...++......./............"),
             "Goma: borra y corta  (E, o clic derecho)", () => Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser));
         rubber.lit = () => tool == Tool.Eraser;
+        var ruler = bar.Add(Toolbar.Icon("............/............/............/############/#+#+#+#+#+##/#+#+#+#+#+##/#++++#++++##/############/............/............/............/............"),
+            "Regla: mantené el clic y arrastrá para medir en celdas  (R)", () => Take(tool == Tool.Ruler ? Tool.Draw : Tool.Ruler));
+        ruler.lit = () => tool == Tool.Ruler;
+        var net = bar.Add(Toolbar.Icon("............/..#..#..#.../..#..#..#.../###########./..#..#..#.../..#..#..#.../###########./..#..#..#.../..#..#..#.../###########./..#..#..#.../............"),
+            "Grilla: una línea cada 10 celdas, más marcada cada 50  (X)", () => lines = !lines);
+        net.lit = () => lines;
         var trash = bar.Add(Toolbar.Icon(".....##...../..########../............/..########../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../...######.../............"),
             "Borrar  (clic derecho: cambia qué)", Wipe, 104);
         trash.right = () => clean = (Clean)(((int)clean + 1) % 3);
@@ -180,7 +188,7 @@ public class App : MonoBehaviour
         return Named(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y));
     }
 
-    public void Take(Tool t) { Finish(); tool = t; }
+    public void Take(Tool t) { Finish(); tool = t; measured = null; }
 
     // the button: every object; or all there is of the material chosen, terrain and objects; or everything but the floor and walls
     public void Wipe()
@@ -224,6 +232,8 @@ public class App : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.I)) immortal = !immortal;
         if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
         if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
+        if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
+        if (Input.GetKeyDown(KeyCode.R)) Take(tool == Tool.Ruler ? Tool.Draw : Tool.Ruler);
         if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
         if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
         if (Input.GetKeyDown(KeyCode.B) && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
@@ -251,6 +261,12 @@ public class App : MonoBehaviour
     public void Use(Vector2 cell, Tool with)
     {
         if (with == Tool.Hand) { Drag(cell); return; }
+        if (with == Tool.Ruler)
+        {
+            var here = new Vector2Int(Mathf.Clamp(Mathf.FloorToInt(cell.x), 0, W - 1), Mathf.Clamp(Mathf.FloorToInt(cell.y), 0, H - 1));
+            measured = (last == null || measured == null ? here : measured.Value.from, here);
+            last = cell; return;
+        }
         if (with == Tool.Place) { if (last == null) bodies.Drop(cell, placing); last = cell; return; }      // one for each click
         var from = last ?? cell;
         int hops = Mathf.Max(1, Mathf.CeilToInt((cell - from).magnitude / Mathf.Max(1, radius * .5f)));
@@ -262,6 +278,14 @@ public class App : MonoBehaviour
             else Paint(at, brush, Solid(brush) ? 1f : .35f);
         }
         last = cell;
+    }
+
+    // what the ruler says, both ends counted: wide and high, and straight from one to the other; null when it measures nothing
+    public string Measure()
+    {
+        if (measured == null) return null;
+        var d = measured.Value.to - measured.Value.from; int w = Mathf.Abs(d.x) + 1, h = Mathf.Abs(d.y) + 1;
+        return w + " × " + h + "  ·  " + Mathf.RoundToInt(Mathf.Sqrt(w * w + h * h)) + (w * h == 1 ? " celda" : " celdas");
     }
 
     // the button is up: what was drawn as an object comes to life, and what the hand held goes on as it was moving
@@ -390,6 +414,11 @@ public class App : MonoBehaviour
         if (!player.Dead) veil.Wet(pixels, player);
         exhaust.Draw(pixels, grid, glow);
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
+        if (measured != null)
+        {
+            var (a, b) = measured.Value; int far = Mathf.Max(1, Mathf.Max(Mathf.Abs(b.x - a.x), Mathf.Abs(b.y - a.y)));
+            for (int k = 0; k <= far; k++) pixels[Mathf.RoundToInt(Mathf.Lerp(a.y, b.y, k / (float)far)) * W + Mathf.RoundToInt(Mathf.Lerp(a.x, b.x, k / (float)far))] = new Color32(255, 217, 76, 255);
+        }
         picture.SetPixels32(pixels);
         picture.Apply(false);
         glow.Work(grid);
@@ -424,9 +453,15 @@ public class App : MonoBehaviour
             var reach = glow.Reach * scale;
             GUI.DrawTexture(new Rect(0, H * scale - reach.y, reach.x, reach.y), glow.picture);
             GUI.EndClip();
+            if (lines) bar.Grid(x, y + H * scale, scale, W, H);
             if (vitals)
                 foreach (var b in bodies.list)
                     if (b.barrel != null && b.cells.Count > 0) bar.Life(new Vector2(x + (b.x0 + b.x1 + 1) * .5f * scale, y + (H - b.y1 - 1) * scale), 12 * scale, b.barrel.life, b.barrel.pace);
+            if (measured != null)
+            {
+                var (a, b) = measured.Value; var low = Vector2Int.Min(a, b); var high = Vector2Int.Max(a, b) + Vector2Int.one;
+                bar.Measure(new Rect(x + low.x * scale, y + (H - high.y) * scale, (high.x - low.x) * scale, (high.y - low.y) * scale), new Vector2(x + (b.x + .5f) * scale, y + (H - b.y - .5f) * scale), Measure());
+            }
         }
         bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
