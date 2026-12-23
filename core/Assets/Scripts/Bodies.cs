@@ -14,6 +14,7 @@ public class Bodies
         public PhysicsBody physics;
         public Shape shape;
         public Mat mat;
+        public Prop prop;                                                   // what it is a piece of, if it came ready made: only how it looks
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
         public List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
@@ -65,6 +66,8 @@ public class Bodies
         shape.Weigh();
         return Create(shape, mat, centre, PhysicsRotate.identity, Vector2.zero, 0);
     }
+
+    public Body Drop(Vector2 centre, Prop prop) => Create(prop.Draw(), prop.mat, centre, PhysicsRotate.identity, Vector2.zero, 0, prop);
 
     // a drawing comes to life where it was made: it pushes out what was loose there, and leaves out what had nowhere to go or was
     // solid already. Each part that hangs together is an object
@@ -122,7 +125,7 @@ public class Bodies
         {
             if (part.Count < Crumb) continue;
             var centre = World(pose, shape, px + part.Mx, py + part.My);
-            Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin);
+            Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop);
         }
         b.physics.Destroy();
     }
@@ -146,7 +149,7 @@ public class Bodies
         }
     }
 
-    Body Create(Shape shape, Mat mat, Vector2 centre, PhysicsRotate turn, Vector2 velocity, float spin)
+    Body Create(Shape shape, Mat mat, Vector2 centre, PhysicsRotate turn, Vector2 velocity, float spin, Prop prop = null)
     {
         var def = PhysicsBodyDefinition.defaultDefinition;
         def.type = PhysicsBody.BodyType.Dynamic;
@@ -155,7 +158,7 @@ public class Bodies
         def.linearVelocity = velocity;
         def.angularVelocity = spin;
         def.fastCollisionsAllowed = true;                 // or a fast one goes through a floor one cell thick
-        var body = new Body { physics = App.Physics.CreateBody(def), shape = shape, mat = mat };
+        var body = new Body { physics = App.Physics.CreateBody(def), shape = shape, mat = mat, prop = prop };
         var of = PhysicsShapeDefinition.defaultDefinition;
         of.density = Core.Material.All[(int)mat].density;
         foreach (var r in Shape.Cover(shape.Has, 0, 0, shape.W - 1, shape.H - 1))

@@ -461,7 +461,7 @@ public class SelfTest : MonoBehaviour
         for (int i = 0; i < 900; i++) app.Step();
         var told = new List<string>(); bool calm = true;
         foreach (var b in app.bodies.list) { told.Add(Cx(b).ToString("0") + "," + Cy(b).ToString("0") + " at " + Speed(b).ToString("0.0") + " m/s"); calm &= Speed(b) < 1; }
-        Add("the sandbox with its wood settles", calm && app.bodies.list.Count == 3, "bodies at " + string.Join("  ", told));
+        Add("the sandbox with its wood settles", calm && app.bodies.list.Count == 5, "bodies at " + string.Join("  ", told));
 
         // the same way across as before, now with its wood there: the plank on the pool must not shut the player in
         app.Reset();
@@ -799,8 +799,8 @@ public class SelfTest : MonoBehaviour
         void Stroke(Vector2 a, Vector2 b, App.Tool with) { for (int i = 0; i <= 5; i++) { app.Use(Vector2.Lerp(a, b, i / 5f), with); app.Step(); } }
 
         app.Reset(); app.Step();
-        string[] said = { app.Named(400, 5), app.Named(190, 30), app.Named(296, 28), app.Named(app.player.Cx + 2, app.player.Cy + 2), app.Named(400, 450) ?? "-", app.Named(-5, 5) ?? "-" };
-        Add("the label names what is under the pointer", string.Join("|", said) == "Piedra  (terreno)|Agua|Madera  (objeto)|Jugador|-|-", string.Join("|", said));
+        string[] said = { app.Named(400, 5), app.Named(190, 30), app.Named(296, 22), app.Named(app.player.Cx + 2, app.player.Cy + 2), app.Named(400, 450) ?? "-", app.Named(-5, 5) ?? "-" };
+        Add("the label names what is under the pointer", string.Join("|", said) == "Piedra  (terreno)|Agua|Caja de madera  (objeto)|Jugador|-|-", string.Join("|", said));
 
         var toggle = Named("Inmortal"); bool was = app.immortal; Press(toggle); bool off = app.immortal; Press(toggle);
         var tank = Named("Jetpack"); bool full = app.endless; Press(tank); bool less = app.endless; app.Step(); bool told = !app.player.Endless; Press(tank);
@@ -835,6 +835,19 @@ public class SelfTest : MonoBehaviour
         app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Rock, 100, 12, 200, 60); app.Draw(); var stayed = app.Seen(150, 40); app.grid.Set(120, 40, Mat.Air); app.Step(); app.Draw(); bool firm = app.Seen(150, 40).Equals(stayed);
         var box2 = app.DropBox(new Vector2(400, 200), Mat.Wood); app.Step(); byte[] mine = (byte[])box2.shape.tone.Clone(); for (int i = 0; i < 80; i++) app.Step(); int own2 = 0; for (int k = 0; k < box2.cells.Count; k++) if (app.grid.shade[box2.cells[k].y * App.W + box2.cells[k].x] == mine[box2.pixels[k]]) own2++;
         Add("terrain keeps its texture where it is and an object carries its own", firm && own2 == box2.cells.Count && own2 > 900, "terrain " + (firm ? "the same" : "CHANGED") + "; " + own2 + " of " + box2.cells.Count + " cells of a fallen crate show their own pixel");
+
+        // a ready-made crate: three looks, by chance; and for all else the same as wood
+        app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects;
+        var looks = new HashSet<string>(); for (int i = 0; i < 60; i++) { var d = Prop.Crate.Draw(); var key = new System.Text.StringBuilder(); foreach (byte t in d.tone) key.Append((char)(65 + t / 8)); looks.Add(key.ToString()); }
+        var crate = app.bodies.Drop(new Vector2(300, 60), Prop.Crate); var plain = app.bodies.Drop(new Vector2(400, 60), 20, 20, Mat.Wood); float heavy = crate.physics.mass, bare = plain.physics.mass;
+        for (int i = 0; i < 90; i++) app.Step(); app.Draw(); int painted = 0; foreach (var (x, y) in crate.cells) if (Array.Exists(Prop.Palette, c => { var s = app.Seen(x, y); return c.r == s.r && c.g == s.g && c.b == s.b; })) painted++;
+        string called = app.Named(crate.cells[50].x, crate.cells[50].y); float level = crate.physics.position.y - plain.physics.position.y;
+        for (int i = 0; i < 20; i++) { app.grid.Ignite(300 - 10 + i, 31); app.grid.Ignite(400 - 10 + i, 31); } for (int i = 0; i < 900; i++) app.Step();
+        int[] burnt = { 0, 0 }; foreach (var b in app.bodies.list) burnt[b.prop != null ? 0 : 1] += b.shape.Count;
+        app.Reset(); app.bodies.Clear(); app.bodies.Drop(new Vector2(500, 300), Prop.Crate); app.bodies.Cut(new Vector2(500, 300), 4); app.bodies.Cut(new Vector2(500, 306), 4); app.bodies.Cut(new Vector2(500, 294), 4); int parts = app.bodies.list.Count; bool stillCrate = app.bodies.list.TrueForAll(b => b.prop == Prop.Crate);
+        app.bodies.Clear(); Press(Named("Caja")); int clicks = 0; for (int k = 0; k < 3; k++) { app.Use(new Vector2(500 + 40 * k, 300), app.tool); app.Use(new Vector2(500 + 40 * k, 300), app.tool); app.Finish(); clicks = app.bodies.list.Count; }
+        Add("a ready-made crate has three looks and is wood for all else", looks.Count == 6 && Mathf.Abs(heavy - bare) < .01f && Mathf.Abs(level) < .1f && painted > 300 && called == "Caja de madera  (objeto)" && Mathf.Abs(burnt[0] - burnt[1]) < 90 && parts == 2 && stillCrate && clicks == 3,
+            looks.Count + " looks with their mirrors; weighs " + heavy.ToString("0.0") + ", plain wood " + bare.ToString("0.0") + "; " + painted + " of 400 cells in its own colours; after a fire " + burnt[0] + " cells left, plain " + burnt[1] + "; cut, " + parts + " pieces, " + (stillCrate ? "each with its drawing" : "WITHOUT IT") + "; three clicks, " + clicks + "; called " + called);
 
         int materials = 0; var missing = new List<string>();
         for (int i = 1; i < Core.Material.All.Length; i++)
@@ -952,6 +965,7 @@ public class SelfTest : MonoBehaviour
             double draw = clock.Elapsed.TotalMilliseconds / 60;
             Add("speed", ms + draw < 12, ms.ToString("0.0") + " ms a step (player, wood and grid) and " + draw.ToString("0.0") + " ms to draw, of 16.7 a frame has");
 
+            app.bodies.Clear();
             var box = app.DropBox(new Vector2(74, 200));
             for (int i = 0; i < 240; i++) app.Step();
             float y = box.physics.position.y * App.CellsPerMetre;

@@ -140,6 +140,10 @@ Una sola regla para objetos y jugador, fila por fila: está adentro si a sus cos
 
 Un material nuevo entra solo: todos los pares de materiales; cada objeto y el jugador dentro de cada material; todo contra cada sólido, como terreno y como objeto (tienen que perder lo mismo); y cada líquido contra una bola (dique, hundida, a medias, goteando) y sobre arena.
 
+## Objetos prearmados
+
+Una categoría aparte (`Prop.cs`), para darle vida a la sala: cada uno es una fila con nombre, material y varios dibujos celda por celda, y su botón aparece solo. El look es solo dibujo: pesa, flota, arde y se rompe como su material, y cada pedazo conserva su parte. El primero es la **caja** de madera de 20 × 20, con tres dibujos que salen al azar y espejados.
+
 ## Texturas de los sólidos
 
 Piedra, madera y metal; faltan hielo, vidrio, carbón y cristal. Una por material, de 1024 × 512 celdas (más grande que la sala, así que en pantalla no se repite), hecha por código al arrancar. El terreno la lee según dónde está la celda; un objeto se lleva su pedazo. Los bordes se aclaran arriba y se oscurecen abajo.

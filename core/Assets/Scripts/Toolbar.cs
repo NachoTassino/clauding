@@ -43,6 +43,8 @@ public class Toolbar
         end = Mathf.Max(end + 10, start + name.Length * 7 + 12);          // never narrower than its name
     }
 
+    // room before the next group: never narrower than the name of this one
+    public void Space() => end = Mathf.Max(end + 10, labels[labels.Count - 1].x + labels[labels.Count - 1].text.Length * 7 + 12);
     public void Label(string text) => labels.Add((end, text));
 
     public Button Add(Texture2D icon, string tip, Action left, float wide = Side)

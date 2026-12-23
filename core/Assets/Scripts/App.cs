@@ -27,8 +27,10 @@ public class App : MonoBehaviour
     bool drawn;                                      // the picture shows the last step: a faster screen need not draw it again
     public Mat brush = Mat.Water;
     public int radius = 12;
-    public enum Tool { Draw, Hand, Eraser }
+    public enum Tool { Draw, Hand, Eraser, Place }
     public Tool tool;
+    public Prop placing = Prop.Crate;                // what a click leaves with Tool.Place
+    readonly bool[] own = new bool[W * H];           // the cells of ready-made objects, which have colours of their own
     public bool loose;                               // a solid drawn is an object rather than terrain
     public enum Clean { Objects, Material, All }
     public Clean clean;
@@ -99,9 +101,9 @@ public class App : MonoBehaviour
         player = new Player(grid, 14, 12);
 
         bodies = new Bodies(grid);
-        bodies.Drop(new Vector2(296, 12 + Crate / 2), Crate, Crate);       // one to push
+        bodies.Drop(new Vector2(296, 22), Prop.Crate);                     // one to push
         bodies.Drop(new Vector2(190, 66), 72, 8);                          // a plank on the pool, to stand on or cut
-        bodies.Drop(new Vector2(40, 126 + Crate / 2), Crate, Crate);
+        foreach (var (x, y) in new[] { (30, 136), (52, 136), (41, 156) }) bodies.Drop(new Vector2(x, y), Prop.Crate);      // a small pile
     }
 
     public Bodies.Body DropBox(Vector2 cell, Mat mat = Mat.Wood) => bodies.Drop(cell, Crate, Crate, mat);
@@ -121,6 +123,13 @@ public class App : MonoBehaviour
         bar.Category("Gases", k => k == Kind.Gas, Tip, Choose, Chosen);
         bar.Category("Energías", k => k == Kind.Energy, Tip, Choose, Chosen);
 
+        bar.Label("Objetos");
+        foreach (var prop in Prop.All)
+        {
+            var piece = bar.Add(prop.Icon(), prop.name + " de " + Core.Material.All[(int)prop.mat].name + ": un clic deja una" + (prop == Prop.Crate ? "  (B)" : ""), () => { placing = prop; Take(Tool.Place); });
+            piece.lit = () => tool == Tool.Place && placing == prop;
+        }
+        bar.Space();
         bar.Label("Jugador");
         var forever = bar.Add(Toolbar.Icon("............/..##....##../.####..####./.##########./.##########./.##########./..########../...######.../....####..../.....##...../............/............"),
             "Inmortal: el daño se ve, pero no le baja la vida  (I)", () => immortal = !immortal, 104);
@@ -152,6 +161,8 @@ public class App : MonoBehaviour
     {
         var m = grid.In(x, y) ? grid.Get(x, y) : Mat.Air;
         if (m == Mat.Air) return null;
+        var prop = bodies.Holding(x, y)?.prop;
+        if (prop != null) return prop.name + " de " + Core.Material.All[(int)m].name + "  (objeto)";
         return NameOf(m) + (Solid(m) && m != Mat.Actor ? grid.Holds(x, y) ? "  (objeto)" : "  (terreno)" : "");
     }
 
@@ -207,7 +218,7 @@ public class App : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
         if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
         if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
-        if (Input.GetKeyDown(KeyCode.B) && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) DropBox(cell, Solid(brush) ? brush : Mat.Wood);
+        if (Input.GetKeyDown(KeyCode.B) && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
         if (Input.GetKeyDown(KeyCode.C)) Reset();
         if (Input.GetKeyDown(KeyCode.G)) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
         int walk = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
@@ -232,6 +243,7 @@ public class App : MonoBehaviour
     public void Use(Vector2 cell, Tool with)
     {
         if (with == Tool.Hand) { Drag(cell); return; }
+        if (with == Tool.Place) { if (last == null) bodies.Drop(cell, placing); last = cell; return; }      // one for each click
         var from = last ?? cell;
         int hops = Mathf.Max(1, Mathf.CeilToInt((cell - from).magnitude / Mathf.Max(1, radius * .5f)));
         for (int i = 1; i <= hops; i++)
@@ -347,6 +359,8 @@ public class App : MonoBehaviour
             tones = new Color32[Core.Material.All.Length * 256];
             for (int i = 0; i < tones.Length; i++) tones[i] = Colour((byte)(i >> 8), (byte)i);
         }
+        System.Array.Clear(own, 0, own.Length);
+        foreach (var b in bodies.list) if (b.prop != null) foreach (var (cx, cy) in b.cells) own[cy * W + cx] = true;
         // by rows, on every core; so its flicker comes from a sum, not from Unity's dice, which only the main thread may throw
         uint now = (uint)Time.frameCount * 2654435761u;
         Parallel.For(0, H, y =>
@@ -355,7 +369,7 @@ public class App : MonoBehaviour
           {
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             byte m = grid.mat[i];
-            pixels[i] = tones[m << 8 | (Skin.Has(m) && !grid.held[i] ? Skin.At(m, i - y * W, y) : grid.shade[i])];
+            pixels[i] = own[i] ? Prop.Palette[grid.shade[i]] : tones[m << 8 | (Skin.Has(m) && !grid.held[i] ? Skin.At(m, i - y * W, y) : grid.shade[i])];
             if (Skin.Has(m)) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
             if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | Skin.At((int)Mat.Rock, i - y * W, y)], pixels[i], grid.life[i] / 255f);      // greyer as it sets
@@ -403,7 +417,7 @@ public class App : MonoBehaviour
             GUI.DrawTexture(new Rect(0, H * scale - reach.y, reach.x, reach.y), glow.picture);
             GUI.EndClip();
         }
-        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja del material", Pointed());
+        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
         bar.Gauge(0, player.Health / Player.Full, player.Dead ? "Muerto" : "Vida " + Mathf.CeilToInt(player.Health) + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));
     }
