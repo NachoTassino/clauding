@@ -66,7 +66,7 @@ namespace Core
         {
             if (!In(x, y)) return;
             int i = y * W + x;
-            mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false;
+            mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false; node[i] = 0;
             life[i] = (byte)(m == Mat.Fire ? 12 + Roll() % 24 : m == Mat.Smoke ? 50 + Roll() % 70 : m == Mat.Steam ? 110 + Roll() % 100
                 : m == Mat.Fumes ? 200 + Roll() % 56 : m == Mat.Molten ? 150 + Roll() % 100 : 0);
             Wake(x, y);
@@ -99,10 +99,17 @@ namespace Core
         // Something solid is about to take the cells `taken`, having just left the cells `left` (already empty). The loose matter
         // there changes places with the cells left, or else comes out on the nearest open surface: none of it is erased. Gas and
         // flames go to any cell left, or straight up.
-        // False when there is no room for all of it
-        public bool MakeRoom(List<(int x, int y)> taken, Func<int, int, bool> inside, List<(int x, int y)> left, int middle, float hit)
+        // False when there is no room for all of it. With `seals`, liquid goes round it and never through; else it passes by
+        public bool MakeRoom(List<(int x, int y)> taken, Func<int, int, bool> inside, List<(int x, int y)> left, int middle, float hit, bool seals)
         {
-            bool Wet(int X, int Y) => !inside(X, Y) && KindAt(X, Y) == Kind.Liquid;
+            // liquid at (X, Y) that the one at c can get to by going round: joined with it, or of its kind where nothing is known yet
+            bool Kin((int x, int y) c, Mat what, int X, int Y)
+            {
+                if (inside(X, Y) || Get(X, Y) != what) return false;
+                if (!seals) return true;
+                int a = NodeAt(c.x, c.y), b = NodeAt(X, Y);
+                return a == 0 || b != 0 && Joined(a, H) == Joined(b, H);
+            }
             var homeless = new List<(int x, int y)>();
             int low = int.MaxValue, high = int.MinValue;
             var gas = new List<(int x, int y)>();
@@ -121,7 +128,10 @@ namespace Core
                 var kind = KindAt(c.x, c.y);
                 if (kind == Kind.Gas || kind == Kind.Fire) gas.Add(c);
                 if (kind != Kind.Liquid && kind != Kind.Powder) continue;
-                // a cell just left, if liquid touches it: the same row first
+                // liquid goes round to a cell just left, if it is joined with what touches it: the same row first
+                // While it moves it is not known what it is joined with: then what lies on the object is lifted first
+                var what = Get(c.x, c.y);
+                if (seals && NodeAt(c.x, c.y) == 0 && Raise(c.x, c.y, inside)) continue;
                 List<int> found = null; int best = -1, at = 0;
                 for (int away = 0; best < 0 && (away <= 2 || c.y - away >= first); away++)
                     for (int up = 1; up >= -1; up -= 2)
@@ -132,11 +142,11 @@ namespace Core
                         for (int i = 0, off = int.MaxValue; i < found.Count; i++)
                         {
                             int X = found[i], d = Math.Abs(X - c.x);
-                            if (d < off && (Wet(X, at - 1) || Wet(X - 1, at) || Wet(X + 1, at) || Wet(X, at + 1))) { off = d; best = i; }
+                            if (d < off && (Kin(c, what, X, at - 1) || Kin(c, what, X - 1, at) || Kin(c, what, X + 1, at) || Kin(c, what, X, at + 1))) { off = d; best = i; }
                         }
                         if (best >= 0) break;
                     }
-                if (best < 0) { homeless.Add(c); continue; }
+                if (best < 0) { if (!seals || !Raise(c.x, c.y, inside)) homeless.Add(c); continue; }        // what lies on it is lifted
                 Carry(c.x, c.y, found[best], at, 0, 0);
                 found.RemoveAt(best);
             }
@@ -164,6 +174,7 @@ namespace Core
                     int u = X + (k == 1 ? 1 : k == 2 ? -1 : 0), v = Y + (k == 0 ? 1 : k == 3 ? -1 : 0);
                     if (!In(u, v) || Math.Abs(u - middle) > 200 || v < low - 10 || v > high + 60 || seen[v * W + u] == tour) continue;
                     seen[v * W + u] = tour;
+                    if (inside(u, v) && seals) continue;
                     if (inside(u, v) || KindAt(u, v) == Kind.Liquid) { queue.Enqueue((u, v)); continue; }
                     // onto liquid or ground: not on top of an object, nor on the tip of a thread of water climbing its own side
                     bool Firm(int X, int Y) => !inside(X, Y) && Get(X, Y) != Mat.Air;
@@ -196,6 +207,20 @@ namespace Core
                 left.RemoveAt(0);
             }
             return next == homeless.Count;
+        }
+
+        // liquid met from below, nearer the top of the object than the bottom, comes out on top of what lies there. False when it was not
+        bool Raise(int x, int y, Func<int, int, bool> inside)
+        {
+            int up = 1, down = 1;
+            while (inside(x, y + up)) up++;
+            while (inside(x, y - down)) down++;
+            if (up >= down) return false;
+            int Y = y + up;
+            while (KindAt(x, Y) == Kind.Liquid) Y++;
+            if (Get(x, Y) != Mat.Air) return false;
+            Carry(x, y, x, Y, 0, 0);
+            return true;
         }
 
         // a grain is pushed out on the side where it was met, the nearest one, and never through to the other: a plank that rises
@@ -286,6 +311,7 @@ namespace Core
             (mat[a], mat[b]) = (mat[b], mat[a]); (shade[a], shade[b]) = (shade[b], shade[a]);
             (vx[a], vx[b]) = (vx[b], vx[a]); (vy[a], vy[b]) = (vy[b], vy[a]);
             (side[a], side[b]) = (side[b], side[a]); (roamed[a], roamed[b]) = (roamed[b], roamed[a]); (alone[a], alone[b]) = (alone[b], alone[a]); (life[a], life[b]) = (life[b], life[a]);
+            (node[a], node[b]) = (node[b], node[a]);
             stamp[a] = stamp[b] = frame;
             Wake(x, y); Wake(X, Y);
             // the hole left behind may be the drop that liquid far along the row above was waiting for

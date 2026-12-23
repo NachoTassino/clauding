@@ -184,7 +184,7 @@ namespace Core
                     }
             for (int dy = 0; dy < Tall; dy++)
                 for (int dx = 0; dx < Wide; dx++) taken.Add((x + dx, y + dy));
-            if (!grid.MakeRoom(taken, Inside, left, x + Wide / 2, hit)) return;      // no room at all: better not to be written
+            if (!grid.MakeRoom(taken, Inside, left, x + Wide / 2, hit, false)) return;      // no room at all: better not to be written
             foreach (var (X, Y) in taken) grid.Set(X, Y, Mat.Actor);
             atX = x; atY = y; written = true;
         }

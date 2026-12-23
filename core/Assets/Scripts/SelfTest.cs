@@ -342,6 +342,31 @@ public class SelfTest : MonoBehaviour
         int atop = 0; for (int y = Mathf.FloorToInt(Cy(float1)); y < 199; y++) for (int x = 1; x < 299; x++) if (g.Get(x, y) == Mat.Sand) atop++;
         Add("sand on a floating plank stays on it", atop == heap && g.Count(Mat.Sand) == heap, atop + " of " + heap + " grains still on top after 15 s, sand " + g.Count(Mat.Sand) + "/" + heap);
 
+        // a boat: a block with a bowl cut out of it. What is poured in must stay in while it bobs, and the pool must stay out
+        string Boat(Mat cargo, Mat pond, out int kept, out int poured, out int leaked)
+        {
+            New(262, 220); Fill(g, pond, 1, 1, 260, 75); bodies.Drop(new Vector2(130, 95), 72, 36); Run(200);
+            bodies.Cut(new Vector2(Cx(bodies.list[0]), Cy(bodies.list[0]) + 18), 22); Run(200);
+            int x0 = (int)Cx(bodies.list[0]); poured = 0;
+            for (int y = (int)Cy(bodies.list[0]); y < (int)Cy(bodies.list[0]) + 12; y++) for (int x = x0 - 12; x <= x0 + 12; x++) if (g.Get(x, y) == Mat.Air) { g.Set(x, y, cargo); poured++; }
+            int all = g.Count(cargo);
+            for (int i = 0; i < 15; i++) { bodies.list[0].physics.linearVelocity += new Vector2(0, i % 2 == 0 ? -3 : 3); Run(60); }        // knocked about
+            kept = 0; int right = (int)Cx(bodies.list[0]);
+            for (int x = right - 21; x <= right + 21; x++)
+            {
+                int y = 219; while (y > 0 && !g.Holds(x, y)) y--;
+                for (int v = y + 1; v < 219; v++) if (g.Get(x, v) == cargo) kept++;
+            }
+            leaked = all - g.Count(cargo);
+            return cargo + " in a boat on " + pond + ": " + kept + " of " + poured + " still aboard";
+        }
+        var tales = new List<string>(); bool dry = true;
+        foreach (var (cargo, pond) in new[] { (Mat.Oil, Mat.Water), (Mat.Water, Mat.Water), (Mat.Sand, Mat.Water) })
+        {
+            tales.Add(Boat(cargo, pond, out int kept, out int poured, out int leaked)); dry &= Mathf.Abs(kept - poured) <= poured / 50 && leaked == 0;
+        }
+        Add("a boat holds what is poured into it for fifteen seconds", dry, string.Join("; ", tales));
+
         // crates dropped one after another into a pool of 200, with room between them and with almost none: how far from level they
         // end, and how much water is left lying on top of them
         void Raft(string name, int[] places, int[] tall, int gap)

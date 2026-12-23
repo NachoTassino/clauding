@@ -31,7 +31,9 @@ public class Bodies
     public readonly List<Body> list = new List<Body>();
     readonly Cells grid;
     readonly Dictionary<int, (PhysicsBody body, long hash)> ground = new Dictionary<int, (PhysicsBody, long)>();
-    readonly Dictionary<int, float> beyond = new Dictionary<int, float>();       // for each set of joined liquid (see Cells.Joined)
+    // for each set of joined liquid (see Cells.Joined): what the objects in it put aside beyond their cells, how wide they are
+    // together, and where the lowest of their tops and the highest of their bottoms are
+    readonly Dictionary<int, (float more, float wide, float top, float bottom)> beyond = new Dictionary<int, (float, float, float, float)>();
     readonly int[] mark;                       // the write in which each cell was last an object's: before it, and after it
     int turn;
     const int Edge = -1;                       // the key in `ground` of the walls around the world
@@ -174,11 +176,13 @@ public class Bodies
         beyond.Clear();
         foreach (var b in list)
         {
-            b.joined = 0;
-            for (int i = 0; i < b.cells.Count && b.joined == 0; i++) b.joined = grid.NodeAt(b.cells[i].x, b.cells[i].y);
+            b.joined = Afloat(b);
             if (b.joined == 0) continue;
             int root = grid.Joined(b.joined, grid.H);
-            beyond.TryGetValue(root, out var sum); beyond[root] = sum + b.beyond;
+            int x0 = int.MaxValue, x1 = 0, top = 0, bottom = int.MaxValue;
+            foreach (var (x, y) in b.cells) { x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); top = Mathf.Max(top, y + 1); bottom = Mathf.Min(bottom, y); }
+            if (!beyond.TryGetValue(root, out var sum)) sum.top = float.MaxValue;
+            beyond[root] = (sum.more + b.beyond, sum.wide + x1 - x0 + 1, Mathf.Min(sum.top, top), Mathf.Max(sum.bottom, bottom));
         }
         foreach (var b in list) Float(b);
         Blasted();
@@ -229,7 +233,7 @@ public class Bodies
         Lift(b, now);
         var (p, _, _) = Pose(b);
         float hit = -b.physics.linearVelocity.y * Unit / 60;
-        grid.MakeRoom(taken, (x, y) => grid.In(x, y) && mark[y * grid.W + x] == now, left, (int)p.x, hit);
+        grid.MakeRoom(taken, (x, y) => grid.In(x, y) && mark[y * grid.W + x] == now, left, (int)p.x, hit, true);
         for (int i = 0; i < taken.Count; i++)
         {
             var (x, y) = taken[i];
@@ -247,7 +251,8 @@ public class Bodies
     void Float(Body b)
     {
         int x0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue, joined = b.joined;
-        float more = b.joined != 0 && beyond.TryGetValue(grid.Joined(b.joined, grid.H), out var all) ? all : 0;
+        (float more, float wide, float top, float bottom) all = (0, 0, 0, 0);
+        if (b.joined != 0) beyond.TryGetValue(grid.Joined(b.joined, grid.H), out all);
         foreach (var (x, y) in b.cells)
         {
             x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y1 = Mathf.Max(y1, y);
@@ -276,12 +281,13 @@ public class Bodies
         {
             var sum = pair.Value;
             // by volume: what there is of it, what is on its way, and what the objects in it really put aside
-            float level = (sum.nearColumns > x1 - x0 ? sum.near / sum.nearColumns : sum.all / sum.columns) + (sum.loose + more) / sum.columns;
+            float level = (sum.nearColumns > x1 - x0 ? sum.near / sum.nearColumns : sum.all / sum.columns);
+            // in the gaps alone while it is beside the objects; over them, or under them, across their width too
+            float extra = (sum.loose + all.more) / sum.columns, room = extra > 0 ? Mathf.Max(0, all.top - level) : Mathf.Min(0, all.bottom - level);
+            level += Mathf.Abs(extra) <= Mathf.Abs(room) ? extra : room + (extra - room) * sum.columns / (sum.columns + all.wide);
             b.levels[pair.Key] = b.levels.TryGetValue(pair.Key, out var was) ? Mathf.Lerp(was, level, .3f) : level;
         }
 
-        int open = 0;
-        foreach (var sum in found.Values) open += sum.columns;
         if (found.Count > 0)
         {
             // the heaviest liquid lies lowest: a pixel is in the heaviest one whose level it is under
@@ -324,10 +330,29 @@ public class Bodies
         b.physics.linearDamping = 2.5f * b.wet;
         // bobbing dies down fast, but the brake is capped, so it takes little from a plunge
         // it is stronger where the liquid has only narrow gaps to get by through
+        int open = 0;
+        foreach (var sum in found.Values) open += sum.columns;
         float narrow = Mathf.Clamp(4f * (x1 - x0 + 1) / Mathf.Max(1, open), 1, 3.5f);
         if (b.wet > 0) b.physics.ApplyForceToCenter(new Vector2(0, -Mathf.Clamp(b.physics.linearVelocity.y, -1, 1) * b.physics.mass * 14 * narrow * b.wet), true);
         b.physics.angularDamping = .05f + 4 * b.wet;
         if (b.wet > 0) Right(b);
+    }
+
+    // the liquid it is in: the one that touches most of its underside and flanks, not what it carries
+    int Afloat(Body b)
+    {
+        var votes = new Dictionary<int, (int count, int node)>();
+        void Touch(int x, int y, int weight)
+        {
+            int n = grid.NodeAt(x, y);
+            if (n == 0) return;
+            int root = grid.Joined(n, grid.H);
+            votes.TryGetValue(root, out var v); votes[root] = (v.count + weight, n);
+        }
+        foreach (var (x, y) in b.cells) { Touch(x, y - 1, 4); Touch(x - 1, y, 1); Touch(x + 1, y, 1); }
+        int best = 0, most = 0;
+        foreach (var v in votes.Values) if (v.count > most) { most = v.count; best = v.node; }
+        return best;
     }
 
     static bool Open(Dictionary<Mat, (float near, int nearColumns, float all, int columns, float loose)> found)

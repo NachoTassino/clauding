@@ -6,7 +6,6 @@ namespace Core
     // Communicating vessels. A cell only falls and runs sideways, so by itself liquid never rises on the far side of an obstacle.
     // Here the whole grid is swept to learn which liquid is joined with which, and at what heights its open surfaces stand; then
     // some goes over from the higher ones to the lower. What floats reads its level from the same sweep.
-    // Objects and the player do not seal: this is a slice of a world with depth, and liquid passes in front of and behind them.
     public sealed partial class Cells
     {
         public readonly bool[] held;             // the cells an object has written: wood, but not terrain
@@ -27,7 +26,7 @@ namespace Core
 
         // Which cells are joined, and from what height: swept from the bottom up, two parts are joined at the row where they first
         // meet. A tree whose links carry that row; `Joined` climbs only the links up to a height
-        readonly int[] node;                     // 0: neither liquid at rest nor an object
+        readonly int[] node;                     // travels with the cell until the next survey; 0: not known, or not liquid
         readonly List<int> parent = new List<int>(), since = new List<int>(), size = new List<int>();
         readonly int[] spot;                     // 1 + the place in `spots` of the surface cell here
         readonly List<(int x, int y)> spots = new List<(int x, int y)>();
@@ -56,15 +55,17 @@ namespace Core
                 for (int x = 0; x < W; x++, i++)
                 {
                     byte m = mat[i];
-                    bool passes = held[i] || m == (byte)Mat.Actor;
-                    if (!passes && (KindOf(m) != Kind.Liquid || Math.Abs(vy[i]) > Moving)) { node[i] = 0; continue; }
-                    int under = y > 0 && node[i - W] != 0 && (passes || mat[i - W] == m || held[i - W] || mat[i - W] == (byte)Mat.Actor) ? node[i - W] : 0;
-                    int beside = x > 0 && node[i - 1] != 0 && (passes || mat[i - 1] == m || held[i - 1] || mat[i - 1] == (byte)Mat.Actor) ? node[i - 1] : 0;
+                    // a stream in full fall joins nothing; what only stirs, or seeps down a gap, does
+                    // (the player does not stop it: he is not as deep as the world)
+                    bool he = m == (byte)Mat.Actor;
+                    if (!he && (KindOf(m) != Kind.Liquid || Math.Abs(vy[i]) > 1)) { node[i] = 0; continue; }
+                    int under = y > 0 && (he || mat[i - W] == m || mat[i - W] == (byte)Mat.Actor) ? node[i - W] : 0;
+                    int beside = x > 0 && (he || mat[i - 1] == m || mat[i - 1] == (byte)Mat.Actor) ? node[i - 1] : 0;
                     if (under == 0 && beside == 0) { under = parent.Count; parent.Add(under); since.Add(0); size.Add(1); }
                     else if (under == 0) under = beside;
                     else if (beside != 0 && beside != under) Join(under, beside, y);
                     node[i] = under;
-                    if (!passes && y + 1 < H && mat[i + W] != m && Yields(m, x, y + 1)) { stretch.Add(spots.Count); spots.Add((x, y)); spot[i] = spots.Count; }
+                    if (!he && Math.Abs(vy[i]) <= Moving && y + 1 < H && mat[i + W] != m && Yields(m, x, y + 1)) { stretch.Add(spots.Count); spots.Add((x, y)); spot[i] = spots.Count; }
                 }
 
             // side by side, or down a drop with nothing in the way, it is one stretch: the liquid sees to that itself
