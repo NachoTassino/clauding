@@ -17,6 +17,7 @@ public class Bodies
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
         internal List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         internal int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
+        internal (Vector2 p, float cos, float sin) placed; internal bool whole;      // where it was last written, and whether every pixel found its cell
         public float wet;                                                   // the share of it under liquid
         internal int joined;                                                // what it is joined to, in the last survey of the grid
         internal float load;                                                // what lay on it in the last step
@@ -136,7 +137,8 @@ public class Bodies
             {
                 var (x, y) = b.cells[k];
                 int pixel = b.pixels[k];
-                if (grid.Get(x, y) == b.mat) b.shape.burn[pixel] = (byte)grid.Life(x, y);
+                int i0 = y * grid.W + x;
+                if (grid.mat[i0] == (byte)b.mat) b.shape.burn[pixel] = grid.life[i0];
                 else { b.shape.Remove(pixel % b.shape.W, pixel / b.shape.W); lost = true; }
             }
             if (lost) Remake(i);
@@ -229,8 +231,10 @@ public class Bodies
         // where each now lies is worked out for all at once; writing them, one after another
         var poses = new (Vector2 p, float cos, float sin)[list.Count]; var covers = new List<(int x, int y, int pixel)>[list.Count];
         for (int i = 0; i < poses.Length; i++) poses[i] = Pose(list[i]);
-        Parallel.For(0, poses.Length, i => covers[i] = Cover(list[i].shape, poses[i]));
-        for (int i = 0; i < covers.Length; i++) Write(list[i], covers[i]);
+        // (what lies still, all of it in its place, is left as it is)
+        Parallel.For(0, poses.Length, i => { if (!list[i].whole || list[i].placed != poses[i]) covers[i] = Cover(list[i].shape, poses[i]); });
+        for (int i = 0; i < covers.Length; i++)
+            if (covers[i] != null) { Write(list[i], covers[i]); list[i].placed = poses[i]; list[i].whole = list[i].cells.Count == covers[i].Count; }
     }
 
     // takes it out of the grid; or, with `stay`, only out of the cells without that mark
