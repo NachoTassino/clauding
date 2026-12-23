@@ -163,6 +163,17 @@ Una sola regla para objetos y jugador, fila por fila: está adentro si a sus cos
 
 Un material nuevo entra solo: todos los pares de materiales; cada objeto y el jugador dentro de cada material; todo contra cada sólido, como terreno y como objeto (tienen que perder lo mismo); y cada líquido contra una bola (dique, hundida, a medias, goteando) y sobre arena.
 
+## La sala de pruebas
+
+`Room.cs`. 1708 × 484 celdas, vista por una ventana de 854 × 484 que sigue al jugador; con **Z** se ve entera, a un píxel por celda. Cuatro pisos, con carteles:
+
+- **Planta baja:** una piscina de 64 × 38 de cada líquido (11) y cada polvo (6), y una zona libre al final.
+- **Primero:** cajas, un barril de cada tipo a más de 75 celdas de los otros, un bloque suelto de cada sólido, paneles finos y gruesos de vidrio y hielo, y barriles en cadena.
+- **Segundo:** cada gas en su cámara de vidrio, y experimentos armados: electricidad, mecha y pólvora, vasos comunicantes, termita, fuego, hielo y sal, limaduras y arena.
+- **Tercero:** los siete sólidos en las mismas siete formas.
+
+Las piscinas y cámaras de lo que no dura (cemento, derretidos, congelante, gases) se mantienen solas mientras les quede la mitad; si las vacían o explotan, se sueltan. Su interior duerme (`Cells.calm`). Las pruebas usan su propia sala (`TestRoom.cs`).
+
 ## Objetos prearmados
 
 Una categoría aparte (`Prop.cs`), para darle vida a la sala: cada uno es una fila con nombre, material y varios dibujos celda por celda, y su botón aparece solo. El look es solo dibujo: pesa, flota, arde y se rompe como su material, y cada pedazo conserva su parte. El primero es la **caja** de madera de 20 × 20, con tres dibujos que salen al azar y espejados.

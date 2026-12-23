@@ -4,10 +4,12 @@ using UnityEngine;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-// The sandbox: one screen of 854 x 484 cells (Noita's picture, twice as wide and as tall), painted with the mouse. Unity gives the window, the input and Box2D.
-public class App : MonoBehaviour
+// The sandbox: a room of 1708 x 484 cells (see Room), seen through a window of 854 x 484 (Noita's picture, twice as wide and as tall)
+// that follows him, and painted with the mouse. Unity gives the window, the input and Box2D.
+public partial class App : MonoBehaviour
 {
-    public const int W = 854, H = 484;
+    public const int W = 1708, H = 484;
+    public const int WideView = 854, HighView = 484; // the cells the window shows
     public const float CellsPerMetre = 10;          // for Box2D, which likes objects of about a metre
 
     public Cells grid;
@@ -64,8 +66,8 @@ public class App : MonoBehaviour
         if (!SelfTest.Wanted)
         {
             // a window of whole pixels per cell, as large as the screen takes with room for the title and task bars
-            int fit = Mathf.Max(1, Mathf.Min(Display.main.systemWidth / W, (Display.main.systemHeight - 80) / H));
-            Screen.SetResolution(W * fit, H * fit, false);
+            int fit = Mathf.Max(1, Mathf.Min(Display.main.systemWidth / WideView, (Display.main.systemHeight - 80) / HighView));
+            Screen.SetResolution(WideView * fit, HighView * fit, false);
         }
         picture = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         pixels = new Color32[W * H];
@@ -83,33 +85,14 @@ public class App : MonoBehaviour
         if (SelfTest.Wanted) gameObject.AddComponent<SelfTest>().app = this;
     }
 
-    // a floor, walls, two basins and two ledges; on the left, a puddle and a bank of sand up to the pool
+    public System.Action plan;                       // what builds the room, for the self-test, which has its own; otherwise Gallery
     public void Reset()
     {
-        bodies?.Clear();
+        bodies?.Clear(); signs.Clear(); kept.Clear();
         sketch.Clear(); grabbed = null; last = null; measured = null;
         grid = new Cells(W, H, 7);
-        void Fill(int x0, int y0, int x1, int y1, Mat m) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) grid.Set(x, y, m); }
-        Fill(0, 0, W - 1, 11, Mat.Rock); Fill(0, 0, 3, H - 1, Mat.Rock); Fill(W - 4, 0, W - 1, H - 1, Mat.Rock);
-        Fill(120, 12, 127, 70, Mat.Rock); Fill(258, 12, 265, 70, Mat.Rock); Fill(128, 12, 257, 60, Mat.Water);
-        Fill(330, 12, 335, 45, Mat.Rock); Fill(336, 12, 422, 30, Mat.Oil);
-        Fill(4, 120, 90, 125, Mat.Rock); Fill(200, 160, 300, 165, Mat.Rock); Fill(220, 166, 280, 195, Mat.Sand);
-        Fill(32, 12, 33, 14, Mat.Rock); Fill(67, 12, 68, 14, Mat.Rock); Fill(34, 12, 66, 14, Mat.Water);
-        for (int x = 70; x < 120; x++) Fill(x, 12, x, Mathf.Min(x - 58, 61), Mat.Sand);
-        // the rest of the room: a sand heap and wooden terrain at mid height, a deep pool on the right, oil and lava up high
-        Fill(440, 90, 580, 97, Mat.Rock); Fill(470, 98, 550, 140, Mat.Sand);
-        Fill(380, 200, 560, 209, Mat.Wood);
-        Fill(640, 12, 649, 122, Mat.Rock); Fill(423, 12, 428, 45, Mat.Rock); Fill(650, 12, 849, 110, Mat.Water);
-        Fill(120, 320, 330, 327, Mat.Rock); Fill(120, 328, 127, 350, Mat.Rock); Fill(323, 328, 330, 350, Mat.Rock); Fill(128, 328, 322, 342, Mat.Oil);
-        Fill(620, 320, 760, 327, Mat.Rock); Fill(620, 328, 627, 350, Mat.Rock); Fill(753, 328, 760, 350, Mat.Rock); Fill(628, 328, 752, 340, Mat.Lava);
-        player = new Player(grid, 14, 12);
-
-        bodies = new Bodies(grid);
-        bodies.Drop(new Vector2(296, 22), Prop.Crate);                     // one to push
-        bodies.Drop(new Vector2(190, 66), 72, 8);                          // a plank on the pool, to stand on or cut
-        foreach (var (x, y) in new[] { (30, 136), (52, 136), (41, 156) }) bodies.Drop(new Vector2(x, y), Prop.Crate);      // a small pile
-        bodies.Drop(new Vector2(314, 24), Prop.Barrel); bodies.Drop(new Vector2(76, 138), Prop.Barrel);
-        bodies.Drop(new Vector2(430, 223), Prop.Cold); bodies.Drop(new Vector2(500, 223), Prop.Acid);
+        (plan ?? Gallery)();
+        eye = null;
     }
 
     public Bodies.Body DropBox(Vector2 cell, Mat mat = Mat.Wood) => bodies.Drop(cell, Crate, Crate, mat);
@@ -163,6 +146,9 @@ public class App : MonoBehaviour
         var net = bar.Add(Toolbar.Icon("............/..#..#..#.../..#..#..#.../###########./..#..#..#.../..#..#..#.../###########./..#..#..#.../..#..#..#.../###########./..#..#..#.../............"),
             "Grilla: una línea cada 10 celdas, más marcada cada 50  (X)", () => lines = !lines);
         net.lit = () => lines;
+        var whole = bar.Add(Toolbar.Icon("............/####....####/#..........#/#..........#/#...####...#/....#++#..../....#++#..../#...####...#/#..........#/#..........#/####....####/............"),
+            "Ver toda la sala, o seguir al jugador  (Z)", () => far = !far);
+        whole.lit = () => far;
         var trash = bar.Add(Toolbar.Icon(".....##...../..########../............/..########../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../...######.../............"),
             "Borrar  (clic derecho: cambia qué)", Wipe, 104);
         trash.right = () => clean = (Clean)(((int)clean + 1) % 3);
@@ -218,6 +204,7 @@ public class App : MonoBehaviour
         bodies.Show(exhaust);
         grid.Step();
         bolts.Step(grid, player);
+        Keep();
     }
 
     void Update()
@@ -235,6 +222,7 @@ public class App : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
         if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
         if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
+        if (Input.GetKeyDown(KeyCode.Z)) far = !far;
         if (Input.GetKeyDown(KeyCode.R)) Take(tool == Tool.Ruler ? Tool.Draw : Tool.Ruler);
         if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
         if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
@@ -363,11 +351,32 @@ public class App : MonoBehaviour
             }
     }
 
-    // where the picture sits in the window: whole pixels, as large as fits
-    (float x, float y, int scale) View()
+    public bool far;                                 // the whole room at once, small, instead of the part he is in
+    Vector2? eye;                                    // the cell in the middle of the window; null: go straight to him
+
+    // he is kept in the middle, softly, but the window never looks past the walls
+    public void Follow(float dt)
     {
-        int scale = Mathf.Max(1, Mathf.Min(Screen.width / W, Screen.height / H));
-        return ((Screen.width - W * scale) / 2, (Screen.height - H * scale) / 2, scale);
+        var he = new Vector2(player.X + Player.Wide * .5f, player.Y + Player.Tall * .5f);
+        eye = eye == null ? he : Vector2.Lerp(eye.Value, he, 1 - Mathf.Exp(-9 * dt));
+    }
+
+    // where the top left of the room is in the window, and how many pixels a cell is: whole ones
+    public (float x, float y, int scale) View()
+    {
+        int scale = far ? Mathf.Max(1, Mathf.Min(Screen.width / W, Screen.height / H)) : Mathf.Max(1, Mathf.Min(Screen.width / WideView, Screen.height / HighView));
+        // along each side: in the middle when all of it fits, or else about him
+        float Along(int window, int room, float middle) => room <= window ? (window - room) / 2 : -Mathf.Clamp(Mathf.Round(middle - window * .5f), 0, room - window);
+        var at = eye ?? new Vector2(W, H) * .5f;
+        return (Along(Screen.width, W * scale, at.x * scale), Along(Screen.height, H * scale, (H - at.y) * scale), scale);
+    }
+
+    // the columns of the room that the window shows, and some more; for the self-test, all
+    (int from, int to) Shown()
+    {
+        if (SelfTest.Wanted || far || eye == null) return (0, W);
+        var (x, _, scale) = View();
+        return (Mathf.Clamp((int)(-x / scale) - 40, 0, W), Mathf.Clamp((int)((Screen.width - x) / scale) + 40, 0, W));
     }
 
     Vector2 MouseCell()
@@ -422,6 +431,7 @@ public class App : MonoBehaviour
             tones = new Color32[Core.Material.All.Length * 256];
             for (int i = 0; i < tones.Length; i++) tones[i] = Colour((byte)(i >> 8), (byte)i);
         }
+        var (from, to) = Shown();
         System.Array.Clear(own, 0, own.Length);
         foreach (var b in bodies.list) if (b.prop != null) foreach (var (cx, cy) in b.cells) own[cy * W + cx] = true;
         // by rows, on every core; so its flicker comes from a sum, not from Unity's dice, which only the main thread may throw
@@ -429,7 +439,7 @@ public class App : MonoBehaviour
         uint now = (uint)frames * 2654435761u;
         Parallel.For(0, H, y =>
         {
-          for (int i = y * W, end = i + W; i < end; i++)
+          for (int i = y * W + from, end = y * W + to; i < end; i++)
           {
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             byte m = grid.mat[i];
@@ -443,7 +453,7 @@ public class App : MonoBehaviour
           }
         });
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
-        veil.Lay(pixels, bodies);
+        veil.Lay(pixels, bodies, from, to);
         if (!player.Dead) veil.Wet(pixels, player);
         bolts.Draw(pixels, grid, glow);
         exhaust.Draw(pixels, grid, glow);
@@ -459,7 +469,7 @@ public class App : MonoBehaviour
     }
 
     // the model moves as he does, and is drawn small, before the frame is put together
-    void LateUpdate() { if (picture != null) Pose(Mathf.Min(Time.deltaTime, .05f)); }
+    void LateUpdate() { if (picture != null) { Pose(Mathf.Min(Time.deltaTime, .05f)); Follow(Mathf.Min(Time.deltaTime, .05f)); } }
 
     public void Pose(float dt)
     {
@@ -487,6 +497,7 @@ public class App : MonoBehaviour
             var reach = glow.Reach * scale;
             GUI.DrawTexture(new Rect(0, H * scale - reach.y, reach.x, reach.y), glow.picture);
             GUI.EndClip();
+            foreach (var (sx, sy, text) in signs) bar.Sign(new Vector2(x + sx * scale, y + (H - sy) * scale), text, scale > 1);
             if (lines) bar.Grid(x, y + H * scale, scale, W, H);
             if (vitals)
                 foreach (var b in bodies.list)
@@ -497,7 +508,7 @@ public class App : MonoBehaviour
                 bar.Measure(new Rect(x + low.x * scale, y + (H - high.y) * scale, (high.x - low.x) * scale, (high.y - low.y) * scale), new Vector2(x + (b.x + .5f) * scale, y + (H - b.y - .5f) * scale), Measure());
             }
         }
-        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)   SHIFT trazo recto     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
+        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)   SHIFT trazo recto   Z ver toda la sala     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
         if (player.Air < 1 && !player.Dead) bar.Gauge(2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
         bar.Gauge(0, player.Health / Player.Full, player.Dead ? "Muerto" : "Vida " + Mathf.CeilToInt(player.Health) + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));

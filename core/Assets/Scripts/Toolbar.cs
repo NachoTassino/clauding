@@ -128,6 +128,17 @@ public class Toolbar
         for (int c = 10; c < h; c += 10) Box(new Rect(x, bottom - c * scale, w * scale, 1), new Color(1, 1, 1, c % 50 == 0 ? .34f : .13f));
     }
 
+    // a name over something in the room; in the small view, shorter ones would not be read either: only the first words
+    public void Sign(Vector2 at, string text, bool large)
+    {
+        Styles();
+        var style = large ? big : small; var size = style.CalcSize(new GUIContent(text));
+        if (at.x + size.x < 0 || at.x - size.x > Screen.width) return;
+        var tag = new Rect(Mathf.Round(at.x - size.x / 2), Mathf.Round(at.y - size.y / 2), size.x + 2, size.y);
+        style.normal.textColor = new Color(0, 0, 0, .8f); GUI.Label(new Rect(tag.x + 1, tag.y + 1, tag.width, tag.height), text, style);
+        style.normal.textColor = new Color(.78f, .8f, .88f); GUI.Label(tag, text, style);
+    }
+
     // what the ruler measures: a thin frame round it, and its size beside `at`, inside the window
     public void Measure(Rect round, Vector2 at, string text)
     {

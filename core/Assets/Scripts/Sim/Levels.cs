@@ -46,15 +46,33 @@ namespace Core
 
         int Stretch(int s) { while (stretch[s] != s) s = stretch[s] = stretch[stretch[s]]; return s; }
 
+        // the blocks with any liquid in them, or him, who joins what is on both sides of him: the survey goes through no others. Looked
+        // for all at once, as most of a large room has none
+        readonly bool[] wets;
+        void Wets() => System.Threading.Tasks.Parallel.For(0, bh, by =>
+        {
+            for (int bx = 0; bx < bw; bx++)
+            {
+                int x0 = bx * Block, x1 = Math.Min(x0 + Block, W), y0 = by * Block, y1 = Math.Min(y0 + Block, H), k = by * bw + bx;
+                bool wet = false;
+                for (int y = y0; y < y1 && !wet; y++) for (int i = y * W + x0, end = y * W + x1; i < end; i++) if (Kinds[mat[i]] == Kind.Liquid || mat[i] == (byte)Mat.Actor) { wet = true; break; }
+                if (!wet && wets[k]) for (int y = y0; y < y1; y++) Array.Clear(node, y * W + x0, x1 - x0);
+                wets[k] = wet;
+            }
+        });
+
         void Survey()
         {
             parent.Clear(); since.Clear(); size.Clear(); parent.Add(0); since.Add(0); size.Add(0);
             foreach (var (x, y) in spots) spot[y * W + x] = 0;
             spots.Clear(); stretch.Clear(); surfaces.Clear();
 
-            for (int y = 0, i = 0; y < H; y++)
-                for (int x = 0; x < W; x++, i++)
+            Wets();
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
                 {
+                    if (x % Block == 0 && !wets[y / Block * bw + x / Block]) { x += Block - 1; continue; }
+                    int i = y * W + x;
                     byte m = mat[i];
                     if (m == 0) { node[i] = 0; continue; }          // most of the room
                     // a stream in full fall joins nothing; what only stirs, or seeps down a gap, does

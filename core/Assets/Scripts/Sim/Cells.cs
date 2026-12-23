@@ -42,9 +42,9 @@ namespace Core
             W = w; H = h; this.seed = seed | 1;
             mat = new byte[w * h]; shade = new byte[w * h]; vx = new float[w * h]; vy = new float[w * h];
             life = new byte[w * h]; charge = new byte[w * h]; stamp = new byte[w * h]; roamed = new byte[w * h]; side = new sbyte[w * h]; alone = new bool[w * h];
-            held = new bool[w * h]; seen = new int[w * h]; node = new int[w * h]; spot = new int[w * h];
+            held = new bool[w * h]; calm = new bool[w * h]; seen = new int[w * h]; node = new int[w * h]; spot = new int[w * h];
             bw = (w + Block - 1) / Block; bh = (h + Block - 1) / Block;
-            now = new Rect[bw * bh]; next = new Rect[bw * bh];
+            wets = new bool[bw * bh]; now = new Rect[bw * bh]; next = new Rect[bw * bh];
             for (int i = 0; i < now.Length; i++) now[i] = next[i] = Rect.None;
             for (int i = 0; i < shade.Length; i++) shade[i] = (byte)Roll();
         }
@@ -350,6 +350,7 @@ namespace Core
                     {
                         int x = leftward ? r.x1 - k : r.x0 + k, i = y * W + x;
                         if (stamp[i] == frame) continue;
+                        if (calm[i] && Quiet(x, y, i)) continue;
                         if (charge[i] != 0) Charged(x, y, i);
                         if (life[i] != 0 && Material.All[mat[i]].burns != 0) Burn(x, y, i);
                         else if (life[i] != 0 && (mat[i] == (byte)Mat.Gunpowder || mat[i] == (byte)Mat.Sodium))
@@ -405,6 +406,17 @@ namespace Core
             // the hole left behind may be the drop that liquid far along the row above was waiting for
             Mark(x - Sight, y, x + Sight, y + 1);
             return b;
+        }
+
+        // Where what would change by itself is kept as it is (a pool of cement, a chamber of gas): a cell there that touches only its own
+        // or a wall does nothing at all, and sleeps. Whoever keeps it sees to the surface (see Room)
+        public readonly bool[] calm;
+        bool Quiet(int x, int y, int i)
+        {
+            if (x == 0 || y == 0 || x == W - 1 || y == H - 1 || vx[i] != 0 || vy[i] != 0 || charge[i] != 0 || OnFire(i)) return false;
+            byte m = mat[i];
+            bool Same(int j) => mat[j] == m || Kinds[mat[j]] == Kind.Static && !held[j] && mat[j] != (byte)Mat.Actor;
+            return Same(i - 1) && Same(i + 1) && Same(i - W) && Same(i + W);
         }
 
         // deep in a liquid at rest, one that does nothing to its own, a cell can neither move nor be dragged: most of a pool is this

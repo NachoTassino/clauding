@@ -60,13 +60,13 @@ public class Veil
         pixels[i] = Color32.Lerp(pixels[i], Tone(liquid, i), hides[liquid] * much);
     }
 
-    public void Lay(Color32[] pixels, Bodies bodies)
+    public void Lay(Color32[] pixels, Bodies bodies, int from, int to)
     {
         System.Array.Clear(laid, 0, laid.Length);
         // loose grains, column by column from the top: as deep as there is liquid over them to tell, four rows for each of it, so
         // that a film does not dye a whole bank. In strips, to go along the rows
         const int strip = 64;
-        Parallel.For(0, (grid.W + strip - 1) / strip, s =>
+        Parallel.For(from / strip, (to + strip - 1) / strip, s =>
         {
             int x0 = s * strip, wide = Mathf.Min(strip, grid.W - x0);
             var liquid = new byte[wide]; var over = new int[wide]; var depth = new int[wide];
@@ -89,7 +89,7 @@ public class Veil
         // end it is a dam, and is seen as it is. (By its ends, so that a boat is wet outside though it is dry within)
         foreach (var b in bodies.list)
         {
-            if (b.cells.Count == 0) continue;
+            if (b.cells.Count == 0 || b.x1 < from || b.x0 >= to) continue;
             int rows = b.y1 - b.y0 + 1;
             var first = new int[rows]; var last = new int[rows]; var left = new int[rows]; var right = new int[rows];
             for (int r = 0; r < rows; r++) { first[r] = int.MaxValue; last[r] = int.MinValue; }

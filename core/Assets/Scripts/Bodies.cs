@@ -635,20 +635,26 @@ public partial class Bodies
     // rock and bedded sand near the bodies, as rectangles for Box2D, rebuilt block by block only when they change
     void Ground()
     {
-        // row by row from the bottom, straight over the array: this runs every step
-        int w = grid.W;
+        // from the bottom up, straight over the array, by strips a block wide, all at once: this runs every step
+        int w = grid.W, across = (w + Cells.Block - 1) / Cells.Block;
         var mat = grid.mat; var held = grid.held;
-        changed.Clear();
-        for (int i = 0; i < solid.Length; i++)
+        var touched = new bool[(grid.H + Cells.Block - 1) / Cells.Block * across];
+        Parallel.For(0, across, strip =>
         {
-            byte m = mat[i];
-            var kind = Kinds[m];
-            bool now = kind == Kind.Static ? m != (byte)Mat.Actor && !held[i]
-                : kind == Kind.Powder && (i < w || solid[i - w]);       // a powder holds only if it stands on something that does
-            if (now == solid[i]) continue;
-            solid[i] = now;
-            changed.Add(i / w / Cells.Block * 1000 + i % w / Cells.Block);
-        }
+            for (int y = 0; y < grid.H; y++)
+                for (int i = y * w + strip * Cells.Block, end = Mathf.Min(i + Cells.Block, (y + 1) * w); i < end; i++)
+                {
+                    byte m = mat[i];
+                    var kind = Kinds[m];
+                    bool now = kind == Kind.Static ? m != (byte)Mat.Actor && !held[i]
+                        : kind == Kind.Powder && (i < w || solid[i - w]);       // a powder holds only if it stands on something that does
+                    if (now == solid[i]) continue;
+                    solid[i] = now;
+                    touched[y / Cells.Block * across + strip] = true;
+                }
+        });
+        changed.Clear();
+        for (int k = 0; k < touched.Length; k++) if (touched[k]) changed.Add(k / across * 1000 + k % across);
         if (!ground.ContainsKey(Edge))
         {
             // the edge of the world stops objects as it stops matter, even where the floor has been eaten away
