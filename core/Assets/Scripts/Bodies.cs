@@ -16,7 +16,7 @@ public class Bodies
         public Mat mat;
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
         internal List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
-        internal int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
+        public int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
         internal (Vector2 p, float cos, float sin) placed; internal bool whole;      // where it was last written, and whether every pixel found its cell
         public float wet;                                                   // the share of it under liquid
         internal int joined;                                                // what it is joined to, in the last survey of the grid

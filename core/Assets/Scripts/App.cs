@@ -16,6 +16,8 @@ public class App : MonoBehaviour
     public bool immortal = true;                     // the player cannot die: how the sandbox starts
     public Glow glow;
     public Figure figure;
+    public Veil veil; Cells veiled;
+    public Color32 Seen(int x, int y) => pixels[y * W + x];      // for the self-test
     Texture2D picture;
     public Bodies bodies;
     Color32[] pixels;
@@ -336,13 +338,9 @@ public class App : MonoBehaviour
             else if (grid.mat[i] == (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(215, 200, 255, 255), grid.life[i] / 255f);      // the fuller, the brighter
           }
         });
-        // his box is not drawn: what shows round the model is the liquid he is in, row by row, or the air
-        for (int dy = 0; dy < Player.Tall && !player.Dead; dy++)
-        {
-            int y = player.Cy + dy; Mat left = grid.Get(player.Cx - 1, y), right = grid.Get(player.Cx + Player.Wide, y);
-            byte behind = grid.KindAt(player.Cx - 1, y) == Kind.Liquid ? (byte)left : grid.KindAt(player.Cx + Player.Wide, y) == Kind.Liquid ? (byte)right : (byte)Mat.Air;
-            for (int x = player.Cx; x < player.Cx + Player.Wide; x++) if (grid.Get(x, y) == Mat.Actor) pixels[y * W + x] = tones[behind << 8 | grid.shade[y * W + x]];
-        }
+        if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
+        veil.Lay(pixels, bodies);
+        if (!player.Dead) veil.Wet(pixels, player);
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         picture.SetPixels32(pixels);
         picture.Apply(false);
@@ -368,8 +366,11 @@ public class App : MonoBehaviour
             if (!drawn) Draw();
             drawn = !SelfTest.Wanted;
             GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
-            if (!player.Dead)
+            if (!player.Dead && veil != null)
+            {
+                figure.outline.SetTexture("_Veil", veil.rows);
                 Graphics.DrawTexture(new Rect(x + (player.Cx + Player.Wide / 2 - Figure.W / 2) * scale, y + (H - player.Cy + Figure.Below - Figure.H) * scale, Figure.W * scale, Figure.H * scale), figure.picture, figure.outline);
+            }
             // the light, over it; what of it falls outside the picture is cut off
             GUI.BeginClip(new Rect(x, y, W * scale, H * scale));
             var reach = glow.Reach * scale;

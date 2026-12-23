@@ -739,6 +739,16 @@ public class SelfTest : MonoBehaviour
         var toggle = Named("Inmortal"); bool was = app.immortal; Press(toggle); bool off = app.immortal; Press(toggle);
         Add("he starts immortal and the button changes it", was && !off && app.immortal && toggle.lit(), "at first " + was + ", pressed " + off + ", again " + app.immortal);
 
+        // what is under a liquid is seen through it: the lower half of a crate and the sand at the bottom, not the half that stands out, nor the air in a boat
+        app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Rock, 300, 12, 305, 90); Fill(app.grid, Mat.Rock, 500, 12, 505, 90); Fill(app.grid, Mat.Sand, 306, 12, 499, 20); Fill(app.grid, Mat.Water, 306, 21, 499, 70);
+        var seen = app.DropBox(new Vector2(350, 95)); var hull = new Dictionary<(int x, int y), byte>(); for (int x = 400; x < 460; x++) for (int y = 75; y < 100; y++) if (x < 405 || x > 454 || y < 80) hull[(x, y)] = 128; app.bodies.Adopt(hull, Mat.Metal);
+        app.player.MoveTo(470, 72); for (int i = 0; i < 300; i++) app.Step(); app.Draw();
+        int Blue(int x, int y) { var c = app.Seen(x, y); return c.b - c.r; }
+        float surface = seen.levels.TryGetValue(Mat.Water, out var lv) ? lv : 0; int cy = Mathf.RoundToInt(seen.physics.position.y * 10), sandy = Blue(320, 15); var boat = app.bodies.list.Find(b => b != seen);
+        int inside = Mathf.RoundToInt(surface) - 5, bx = Mathf.RoundToInt(boat.physics.position.x * 10); int wetRows = 0; foreach (var c in app.veil.over) if (c.a > 0) wetRows++;
+        Add("what is under a liquid is seen through it", Blue(350, cy - 12) > 40 && Blue(350, cy + 12) < 0 && sandy > 25 && app.grid.Get(bx, inside) == Mat.Air && Blue(bx, inside) < 30 && wetRows > 25 && wetRows < Figure.H - 8,
+            "crate, blue under " + Blue(350, cy - 12) + " and over " + Blue(350, cy + 12) + " the surface at " + surface.ToString("0") + "; sand " + sandy + "; inside the boat " + Blue(bx, inside) + "; " + wetRows + " rows of the model wet");
+
         // a pool of lava lights the air over it, orange, and hardly what is behind a wall
         app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Lava, 300, 12, 340, 30); Fill(app.grid, Mat.Rock, 350, 12, 370, 120);
         for (int i = 0; i < 30; i++) { app.grid.Step(); app.Draw(); }
