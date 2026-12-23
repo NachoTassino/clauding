@@ -909,24 +909,25 @@ public class SelfTest : MonoBehaviour
         Add("knocks and falls do nothing to a barrel", fallen.barrel.life == 100 && shoved.barrel.life == 100 && !fallen.barrel.hurt && app.grid.Count(Mat.Oil) == 0, "life " + fallen.barrel.life + " after a fall of 400 cells, " + shoved.barrel.life + " with a block of metal dropped on it");
 
         // one touch, of vapour so that the oil does not catch: it leaks from that side at once, smokes from the half on, throws sparks at the end, and stops at none
-        Bare(); var one = Stand(300); int side = one.x0; Touch(one, Mat.AcidVapour); one = app.bodies.list.Find(b => b.barrel != null); float after = one.barrel.life; int steps = 0, soon = 0, early = 0, late = 0; bool wrong = false; float leftmost = 999; bool marked = one.cells.Exists(c => app.grid.shade[c.y * App.W + c.x] == Prop.Soot);
-        while (one.barrel.life > 0 && steps < 900)
+        Bare(); var one = Stand(300); int side = one.x0; Touch(one, Mat.AcidVapour); for (int i = 0; i < app.grid.mat.Length; i++) if (app.grid.mat[i] == (byte)Mat.AcidVapour || app.grid.mat[i] == (byte)Mat.Acid) app.grid.Set(i % App.W, i / App.W, Mat.Air); one = app.bodies.list.Find(b => b.barrel != null); var its = one.barrel; float after = its.life; int steps = 0, soon = 0, early = 0, late = 0; bool wrong = false; float leftmost = 999; bool marked = one.cells.Exists(c => app.grid.shade[c.y * App.W + c.x] == Prop.Soot);
+        while (its.life > 0 && steps < 900)
         {
             app.Step(); steps++;
-            int smoke = app.grid.Count(Mat.Smoke); if (one.barrel.life > 50) early = Mathf.Max(early, smoke); else late = Mathf.Max(late, smoke);
-            wrong |= one.barrel.Sparking != (one.barrel.life <= 10 && one.barrel.life > 0);
+            int smoke = app.grid.Count(Mat.Smoke); if (its.life > 50) early = Mathf.Max(early, smoke); else late = Mathf.Max(late, smoke);
+            wrong |= its.Sparking != (its.life <= 10);
             if (steps == 60) { soon = app.grid.Count(Mat.Oil); for (int x = 200; x < 400; x++) for (int y = 12; y < 60; y++) if (app.grid.Get(x, y) == Mat.Oil) leftmost = Mathf.Min(leftmost, x); }
         }
-        int oil = app.grid.Count(Mat.Oil); for (int i = 0; i < 120; i++) app.Step(); int then = app.grid.Count(Mat.Oil);
-        Add("a touch is enough: it leaks, smokes, throws sparks and runs out of life", after > 97 && steps > 560 && steps < 620 && soon > 20 && leftmost < side - 3 && early == 0 && late > 2 && late < 40 && !wrong && marked && Mathf.Abs(oil + one.barrel.left - Prop.Barrel.full) < 1 && then == oil,
-            "life " + after.ToString("0.0") + " after the touch, none " + (steps / 60f).ToString("0.0") + " s later; oil: " + soon + " cells in the first second, as far as " + (side - leftmost) + " from it, " + oil + " in all and " + one.barrel.left + " still inside; smoke " + early + " before the half and up to " + late + " after; sparks " + (wrong ? "AT THE WRONG TIME" : "only in the last tenth") + (marked ? "" : "; NO MARK"));
+        int oil = app.grid.Count(Mat.Oil), wait = 0, alight = 0; while (app.bodies.list.Count > 0 && wait < 60) { app.Step(); wait++; } bool burst = app.grid.blasts.Exists(b => b.big); for (int i = 0; i < 20; i++) { app.Step(); alight = Mathf.Max(alight, app.grid.Burning); }
+        Add("a touch is enough: it leaks, smokes, throws sparks and goes off", after > 97 && steps > 560 && steps < 620 && soon > 20 && leftmost < side - 3 && early == 0 && late > 2 && late < 40 && !wrong && marked && Mathf.Abs(oil + its.left - Prop.Barrel.full) < 1 && burst && wait <= 13 && alight > 60,
+            "life " + after.ToString("0.0") + " after the touch, none " + (steps / 60f).ToString("0.0") + " s later; oil: " + soon + " cells in the first second, as far as " + (side - leftmost) + " from it, " + oil + " in all and " + its.left + " still inside; smoke " + early + " before the half and up to " + late + " after; sparks " + (wrong ? "AT THE WRONG TIME" : "only in the last tenth") + (marked ? "" : "; NO MARK") + "; it went off " + wait + " steps later, " + alight + " cells of oil alight");
 
         // water saves it, but not when it is nearly gone; and it can be hurt again
         Bare(); Fill(app.grid, Mat.Rock, 250, 12, 254, 70); Fill(app.grid, Mat.Rock, 346, 12, 350, 70); Fill(app.grid, Mat.Water, 255, 12, 345, 60);
-        var saved = Stand(280); var gone = Stand(320); saved.barrel.life = 60; saved.barrel.hurt = true; gone.barrel.life = 25; gone.barrel.hurt = true; for (int i = 0; i < 300; i++) app.Step();
-        bool safe = saved.barrel.life > 59 && !saved.barrel.hurt; float dead = gone.barrel.life; Touch(saved, Mat.Lava); bool again = saved.barrel.life < 60;
+        var saved = Stand(280).barrel; saved.life = 60; saved.hurt = true; for (int i = 0; i < 300; i++) app.Step();
+        bool safe = saved.life > 59 && !saved.hurt; Touch(app.bodies.list[0], Mat.Lava); bool again = saved.life < 60;
+        app.bodies.Clear(); var gone = Stand(320); gone.barrel.life = 25; gone.barrel.hurt = true; for (int i = 0; i < 200; i++) app.Step(); float dead = app.bodies.list.Count;
         Bare(); var dry = Stand(300); Touch(dry, Mat.Fire); app.radius = 12; for (int i = 0; i < 120; i++) { app.Paint(new Vector2(300, 60), Mat.Water, .35f); app.Step(); } bool poured = !dry.barrel.hurt; app.radius = 6;
-        Add("water saves a barrel with 30% or more of its life", safe && dead == 0 && again && poured, "at 60%: " + saved.barrel.life.ToString("0") + (safe ? ", saved" : ", NOT SAVED") + "; at 25%: " + dead.ToString("0") + "; hurt again, " + (again ? "it goes on" : "NOTHING") + "; with water poured on it, " + (poured ? "saved at " + dry.barrel.life.ToString("0") : "NOT SAVED"));
+        Add("water saves a barrel with 30% or more of its life", safe && dead == 0 && again && poured, "at 60%: " + saved.life.ToString("0") + (safe ? ", saved" : ", NOT SAVED") + "; at 25%: " + (dead == 0 ? "it goes off under water" : "NOTHING") + "; hurt again, " + (again ? "it goes on" : "NOTHING") + "; with water poured on it, " + (poured ? "saved at " + dry.barrel.life.ToString("0") : "NOT SAVED"));
 
         // everything that hurts him hurts it, and nothing else does
         var harms = new List<string>(); bool all = true;
@@ -936,18 +937,27 @@ public class SelfTest : MonoBehaviour
             bool bad = m <= Mat.Actor ? m == Mat.Fire : false; bad |= m == Mat.Fire || m == Mat.Lava || m == Mat.Molten || m == Mat.MoltenGlass || m == Mat.Acid || m == Mat.Molecular || m == Mat.AcidVapour || m == Mat.Spark;
             var now = Alive(); if (now == null || now.hurt != bad) { all = false; harms.Add(m + (bad ? " DOES NOTHING" : " HURTS IT")); } else if (bad) harms.Add(m + " " + now.life.ToString("0.0"));
         }
-        Bare(); var near = Stand(300); var far = Stand(500); Fill(app.grid, Mat.Gunpowder, 325, 12, 330, 14); app.grid.Ignite(325, 14); for (int i = 0; i < 30; i++) app.Step(); bool blown = near.barrel.hurt && !far.barrel.hurt;
-        Add("what hurts the player hurts a barrel", all && blown, string.Join(", ", harms) + "; gunpowder near it, " + near.barrel.life.ToString("0") + ", and far away " + far.barrel.life.ToString("0"));
+        Bare(); var near = Stand(300).barrel; var far = Stand(500).barrel; Fill(app.grid, Mat.Gunpowder, 325, 12, 330, 14); app.grid.Ignite(325, 14); for (int i = 0; i < 30; i++) app.Step(); bool blown = near.hurt && !far.hurt;
+        Add("what hurts the player hurts a barrel", all && blown, string.Join(", ", harms) + "; gunpowder near it, " + near.life.ToString("0") + ", and far away " + far.life.ToString("0"));
 
         // cut: a hole hurts it and leaks; in two, the larger piece keeps the life and the other is scrap
         Bare(); Stand(300); app.bodies.Cut(new Vector2(306, 24), 2); app.Step(); var holed = Alive(); float bored = holed.life; bool leaks = holed.holes.Count == 1; for (int i = 0; i < 40; i++) app.Step(); int spilt = app.grid.Count(Mat.Oil);
         Bare(); Stand(300); for (int x = 288; x <= 312; x += 2) app.bodies.Cut(new Vector2(x, 30), 1); app.Step(); int pieces = app.bodies.list.Count, living = app.bodies.list.FindAll(b => b.barrel != null).Count; bool larger = app.bodies.list.TrueForAll(b => b.barrel == null || b.shape.Count > 200);
         Add("a cut barrel leaks, and only one piece keeps its life", bored < 90 && bored > 50 && leaks && spilt > 8 && pieces == 2 && living == 1 && larger, "a hole: life " + bored.ToString("0") + ", " + spilt + " cells of oil out; in two: " + pieces + " pieces, " + living + " alive");
 
+        // it throws him and hurts him, less behind a wall and further off; it throws objects; and one sets off the next, but not one far away
+        (float health, float speed) Hit(int away, bool wall) { Bare(); var b = Stand(300); app.immortal = false; app.player.MoveTo(300 + away, 12); if (wall) Fill(app.grid, Mat.Rock, 316, 12, 336, 200); b.barrel.life = 1; b.barrel.hurt = true; float fast = 0; for (int i = 0; i < 40 && !app.player.Dead; i++) { app.Step(); fast = Mathf.Max(fast, Mathf.Abs(app.player.Vx)); if (app.bodies.list.Count == 0 && fast > 0) break; } float left = app.player.Dead ? 0 : app.player.Health; app.immortal = true; return (left, fast); }
+        var close = Hit(12, false); var mid = Hit(34, false); var off = Hit(90, false); var behind = Hit(40, true);
+        Bare(); var bomb = Stand(300); var box = app.bodies.Drop(new Vector2(345, 28), 32, 32, Mat.Rock); for (int i = 0; i < 40; i++) app.Step(); bomb.barrel.life = 1; bomb.barrel.hurt = true; float thrown = 0; for (int i = 0; i < 60; i++) { app.Step(); foreach (var b in app.bodies.list) if (b.mat == Mat.Rock) thrown = Mathf.Max(thrown, b.physics.linearVelocity.magnitude); }
+        Add("an explosion hurts and throws him, and throws objects", close.health < 30 && mid.health > close.health && mid.health < 90 && off.health == 100 && behind.health == 100 && close.speed > 1 && thrown > 1.5f, "beside it, health " + close.health.ToString("0") + "; at 34 cells " + mid.health.ToString("0") + "; at 90, " + off.health.ToString("0") + "; behind a wall " + behind.health.ToString("0") + "; a block of rock thrown at " + thrown.ToString("0.0") + " m/s");
+        Bare(); var row = new List<Bodies.Body>(); for (int i = 0; i < 6; i++) row.Add(app.bodies.Drop(new Vector2(200 + 22 * i, 24.2f), Prop.Barrel)); var lone = Stand(600); row[0].barrel.life = 1; row[0].barrel.hurt = true; int chain = 0, bursts = 0; while (app.bodies.list.Count > 1 && chain < 600) { app.Step(); chain++; bursts += app.grid.blasts.FindAll(b => b.big).Count; } for (int i = 0; i < 3; i++) { app.Step(); bursts += app.grid.blasts.FindAll(b => b.big).Count; }
+        Add("one barrel sets off the next", app.bodies.list.Count == 1 && lone.barrel.life == 100 && bursts == 6 && chain > 20 && chain < 200, "six in a row gone in " + (chain / 60f).ToString("0.0") + " s with " + bursts + " explosions; the one far away at " + lone.barrel.life);
+
         // on its side and in a pile, all of them leaking
         Bare(); var many = new List<Bodies.Body>(); for (int i = 0; i < 30; i++) many.Add(app.bodies.Drop(new Vector2(200 + i % 10 * 24, 30 + i / 10 * 30), Prop.Barrel)); for (int i = 0; i < 60; i++) app.Step(); foreach (var b in many) b.barrel.hurt = true; foreach (var b in many) Touch(b, Mat.Fire);
         var clock = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 200; i++) app.Step(); double ms = clock.Elapsed.TotalMilliseconds / 200;
-        Add("thirty barrels leaking at once", ms < 10, ms.ToString("0.0") + " ms a step, " + app.grid.Count(Mat.Oil) + " cells of oil on the floor");
+        int flood = app.grid.Count(Mat.Oil); many[0].barrel.life = 1; many[0].barrel.hurt = true; double slow = 0, total = 0; int all30 = 0; for (; all30 < 400; all30++) { clock.Restart(); app.Step(); double one30 = clock.Elapsed.TotalMilliseconds; slow = Math.Max(slow, one30); total += one30; }
+        Add("thirty barrels leaking at once, and going off", ms < 10 && app.bodies.list.Count == 0 && total / 400 < 16, ms.ToString("0.0") + " ms a step, " + flood + " cells of oil on the floor; going off, " + (total / 400).ToString("0.0") + " a step, the slowest " + slow.ToString("0") + "; " + app.bodies.list.Count + " left");
         app.radius = 12;
     }
 

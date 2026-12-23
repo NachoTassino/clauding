@@ -64,17 +64,18 @@ namespace Core
             for (int dx = 0; dx < Wide; dx++) { Touch(atX + dx, atY - 1); Touch(atX + dx, atY + Tall); }
             float hurt = Math.Min(worst, sum / Wide) / 60;             // as many cells as he is wide are enough for all of it
 
-            float blow = 0, px = 0, py = 0;
-            foreach (var (x, y, r) in grid.blasts)
+            float blow = 0, most = 45, px = 0, py = 0;
+            foreach (var blast in grid.blasts)
             {
-                float power = Cells.Power((x, y, r), atX, atY, atX + Wide - 1, atY + Tall - 1);
+                float power = grid.Power(blast, atX, atY, atX + Wide - 1, atY + Tall - 1);
                 if (power <= 0) continue;
-                float cx = atX + Wide * .5f - x, cy = atY + Tall * .5f - y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
-                blow += 12 * power; px += cx / far * power * 1.5f; py += (cy / far + .5f) * power * 1.5f;
+                float cx = atX + Wide * .5f - blast.x, cy = atY + Tall * .5f - blast.y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
+                blow += Cells.Blow(blast.big) * power; float kick = blast.big ? 4 : 1.5f; px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
+                if (blast.big) most = 200;
             }
             if (blow > 0)
             {
-                hurt += Math.Min(blow, 45);                             // a whole keg at once throws him no harder than this
+                hurt += Math.Min(blow, most);                           // a whole keg of powder at once throws him no harder than this
                 Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py));
             }
             if (hurt <= 0) return;

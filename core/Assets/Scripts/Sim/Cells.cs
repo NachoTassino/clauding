@@ -332,6 +332,7 @@ namespace Core
             if (++frame == 0) { Array.Clear(stamp, 0, stamp.Length); frame = 1; }
             phase = frame * .618034f % 1;
             blasts.Clear();
+            Detonate();
             Passed = 0;
             judged = tour;
             var t = now; now = next; next = t;

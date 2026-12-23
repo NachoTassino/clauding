@@ -152,7 +152,18 @@ El **barril explosivo**, de metal y 18 × 24, con dos dibujos (rojo con llama, y
 - Con el primer daño **pierde 10 puntos por segundo solo**, y por donde lo recibió sale un hilo de aceite sin prender (hasta tres agujeros). Desde el 50% larga un poco de humo; en el último 10%, chispas, que son solo dibujo.
 - El **agua** lo salva si le queda 30% o más y le toca al menos un cuarto del contorno: deja de perder vida y aceite, hasta que algo lo vuelva a dañar. Con menos, sigue.
 - Partido en dos, la vida se queda en el pedazo más grande; el otro es chatarra.
-- En cero **todavía no pasa nada**. Falta la explosión: radio 32 para todos, rompe el terreno, y lanza lo que le quedaba adentro junto con una energía según su tipo (este, aceite y fuego). Sin temblor ni destello por ahora.
+- En cero **explota** a las pocas décimas. Si algo que no sea la goma no deja un pedazo que valga, también.
+
+## Explosiones
+
+`Sim/Blast.cs`. Radio 32 para todos los barriles. La fuerza sale del centro en todas direcciones y cada celda que cruza le resta según su dureza (piedra 1, metal 6, madera 0,3, vidrio 0,2; polvos y líquidos, poco):
+
+- **Terreno y objetos:** en piedra abre un cráter de unas 15 celdas; en metal, de unas 5. Un tercio vuela como arena o limaduras; el resto desaparece. Los líquidos y los polvos salen despedidos. Detrás de una pared gruesa no llega.
+- **Lo que suelta** son dos datos del barril: la materia que le quedaba adentro y una energía (este, aceite y fuego). Otro tipo de barril es otra fila con otro par.
+- **Jugador:** hasta 110 de daño pegado, menos con la distancia, nada a 51 celdas; lo empuja. **Objetos:** los empuja y los hace girar, según su peso.
+- **Otros barriles:** les saca 1,5 veces más, así que los pegados estallan enseguida, y los de más lejos quedan perdiendo vida.
+- La pólvora sigue con la suya, chica y por grano, que no rompe piedra; pero ahora las paredes también protegen de ella a jugador y objetos.
+- Sin temblor ni destello por ahora.
 
 ## Texturas de los sólidos
 

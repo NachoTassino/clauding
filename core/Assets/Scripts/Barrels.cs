@@ -4,7 +4,7 @@ using UnityEngine;
 
 // The objects that have a life (see Prop.life) and hold something. What hurts the player hurts them, and so does losing cells, but
 // not knocks or falls. Once hurt they go on losing life until none is left, and what they hold trickles out where they were hit;
-// water stops it, unless they are nearly gone. With no life left nothing happens yet: that is where the explosion will go.
+// water stops it, unless they are nearly gone. With no life left they go off (see Sim/Blast.cs), with what they still hold.
 public partial class Bodies
 {
     public class Barrel
@@ -14,7 +14,7 @@ public partial class Bodies
         public readonly List<(float u, float v, int du, int dv)> holes = new List<(float, float, int, int)>();     // on the drawing, and which way each looks
         internal float since;                                                // the damage since the last hole
         internal float goneU, goneV; internal int gone;                      // the pixels it has just lost: their sum, and how many
-        internal int tick;
+        internal int tick, fuse;                                             // fuse: steps from no life to the explosion, so that a pile goes one after another
         public bool Sparking => hurt && life <= Sparks;
     }
 
@@ -25,9 +25,24 @@ public partial class Bodies
     const float Doused = .25f;                 // the share of its outside that water has to touch to save it
     const int Touching = 10;                   // as many cells as this are enough for all the damage of what touches it
 
+    const int Radius = 32;                     // of the explosion, the same for all
+    const float Shaken = 1.5f;                 // a big explosion hurts them this much more than him: those right beside it go too
+
     void Barrels()
     {
-        foreach (var b in list) if (b.barrel != null && b.barrel.life > 0) Live(b, b.barrel);
+        for (int i = list.Count - 1; i >= 0; i--)
+        {
+            var b = list[i]; var it = b.barrel;
+            if (it == null) continue;
+            if (it.life > 0) { Live(b, it); if (it.life == 0) it.fuse = Random.Range(3, 12); }
+            else if (--it.fuse <= 0) { GoOff(b); Remove(b); }
+        }
+    }
+
+    void GoOff(Body b)
+    {
+        var (p, _, _) = Pose(b);
+        grid.Detonate(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), Radius, b.prop.holds, (int)b.barrel.left, b.prop.energy);
     }
 
     void Live(Body b, Barrel it)
@@ -51,16 +66,17 @@ public partial class Bodies
         // what goes off near it
         foreach (var blast in grid.blasts)
         {
-            float power = Cells.Power(blast, b.x0, b.y0, b.x1, b.y1);
+            var (x0, y0, x1, y1) = Around(b);
+            float power = grid.Power(blast, x0, y0, x1, y1);
             if (power <= 0) continue;
-            float x = Mathf.Clamp(blast.x, b.x0, b.x1) + .5f, y = Mathf.Clamp(blast.y, b.y0, b.y1) + .5f;
-            Hurt(b, it, 12 * power, Local(b, x, y), Facing(b, blast.x + .5f - x, blast.y + .5f - y));
+            float x = Mathf.Clamp(blast.x, x0, x1) + .5f, y = Mathf.Clamp(blast.y, y0, y1) + .5f;
+            Hurt(b, it, Cells.Blow(blast.big) * (blast.big ? Shaken : 1) * power, Local(b, x, y), Facing(b, blast.x + .5f - x, blast.y + .5f - y));
         }
         if (!it.hurt) return;
 
         if (water > 0 && water >= Doused * outside && it.life >= Safe) { it.hurt = false; it.holes.Clear(); it.since = 0; return; }
         it.life = Mathf.Max(0, it.life - Bleed);
-        if (it.life == 0) { it.hurt = false; it.holes.Clear(); return; }
+        if (it.life == 0) return;
         it.tick++;
         if (it.holes.Count > 0 && it.left >= 1 && it.tick % 3 != 0) Leak(b, it);
         if (it.life <= Smokes && it.tick % 14 == 0 && grid.In((b.x0 + b.x1) / 2, b.y1 + 1))

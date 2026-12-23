@@ -6,8 +6,6 @@ namespace Core
     // What the materials do to each other on contact (fire and lava are in Heat.cs).
     public sealed partial class Cells
     {
-        // the explosions of the last step, for whoever moves what is not in the grid
-        public readonly List<(int x, int y, int r)> blasts = new List<(int x, int y, int r)>();
 
         // what a loose material does to its neighbours before it moves. True when it is no longer there to move
         bool Reacts(int x, int y, int i, Mat m) => m switch
@@ -184,13 +182,6 @@ namespace Core
             }
         }
 
-        // how much of an explosion gets to the nearest side of a box: 1 in the middle of it, and nothing at three times its radius
-        public static float Power((int x, int y, int r) blast, int x0, int y0, int x1, int y1)
-        {
-            float dx = Math.Max(x0 - blast.x, Math.Max(0, blast.x - x1)), dy = Math.Max(y0 - blast.y, Math.Max(0, blast.y - y1));
-            return 1 - (float)Math.Sqrt(dx * dx + dy * dy) / (3 * blast.r);
-        }
-
         // a cell of new matter comes out at (x, y) with this speed, in cells a step, making room for itself. False when it cannot
         public bool Spout(int x, int y, Mat m, float sideways, float up)
         {
@@ -211,7 +202,7 @@ namespace Core
         {
             int r = 5 + (int)(Roll() % 4);
             Set(cx, cy, Mat.Fire);
-            blasts.Add((cx, cy, r));
+            blasts.Add((cx, cy, r, false));
             for (int dy = -r - 3; dy <= r + 3; dy++)
                 for (int dx = -r - 3; dx <= r + 3; dx++)
                 {

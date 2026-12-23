@@ -32,7 +32,7 @@ public partial class Bodies
     const float Shove = 1100;                  // the player's push: moves a crate his own height, not one twice that
     const float ShoveSpeed = 6;                // m/s, and no faster than this
     const int Crumb = 24;                      // a cut-off part smaller than this turns to dust
-    const float BlastPush = 1.2f, BlastTop = 9;       // m/s that one grain's explosion adds to wood, less to what is heavier, and no body is thrown faster than the second
+    const float BlastPush = 1.8f, BlastTop = 9, BigPush = 22, BigTop = 16;       // m/s that one grain's explosion adds to wood, less to what is heavier or further, and no body is thrown faster than the second; and the same for a big one
     const float Upright = 50;                  // how hard the liquid turns a crate flat: enough to hold it, not to ignore a player on its edge
 
     public readonly List<Body> list = new List<Body>();
@@ -113,12 +113,12 @@ public partial class Bodies
                     if (!shape.Has(u, v) || (World(pose, shape, u + .5f, v + .5f) - at).sqrMagnitude > (radius + .5f) * (radius + .5f)) continue;
                     Lose(b, u, v); cut = true;
                 }
-            if (cut) Remake(i);
+            if (cut) Remake(i, true);
         }
     }
 
     // a body that has lost pixels, to the eraser or to fire: each part still joined becomes a body of its own, moving as it was
-    void Remake(int i)
+    void Remake(int i, bool erased = false)
     {
         var b = list[i];
         var pose = Pose(b);
@@ -140,6 +140,7 @@ public partial class Bodies
             piece.barrel = b.barrel; b.barrel = null;
             for (int k = 0; k < piece.barrel.holes.Count; k++) { var h = piece.barrel.holes[k]; piece.barrel.holes[k] = (h.u - px, h.v - py, h.du, h.dv); }
         }
+        if (b.barrel != null && !erased) GoOff(b);                          // nothing left of it to go on losing life
         b.physics.Destroy();
     }
 
@@ -253,6 +254,9 @@ public partial class Bodies
         Parallel.For(0, poses.Length, i => { if (!list[i].whole || list[i].placed != poses[i]) covers[i] = Cover(list[i].shape, poses[i]); });
         for (int i = 0; i < covers.Length; i++)
             if (covers[i] != null) { Write(list[i], covers[i]); list[i].placed = poses[i]; list[i].whole = list[i].cells.Count == covers[i].Count; }
+        if (!grid.Due) return;
+        grid.spared.Clear();
+        foreach (var b in list) if (b.barrel != null) foreach (var (x, y) in b.cells) grid.spared.Add(y * grid.W + x);
     }
 
     // takes it out of the grid; or, with `stay`, only out of the cells without that mark
@@ -520,16 +524,27 @@ public partial class Bodies
     // explosions knock the objects about; the wood they break off is already gone from the grid
     void Blasted()
     {
-        foreach (var (x, y, r) in grid.blasts)
+        foreach (var blast in grid.blasts)
             foreach (var b in list)
             {
-                var (p, _, _) = Pose(b);
-                var away = p - new Vector2(x, y);
-                if (away.magnitude > 2 * r + Mathf.Max(b.shape.W, b.shape.H) * .5f) continue;
-                var v = b.physics.linearVelocity + (away.normalized + new Vector2(0, .6f)) * BlastPush * Core.Material.All[(int)Mat.Wood].density / Core.Material.All[(int)b.mat].density;
-                b.physics.linearVelocity = Vector2.ClampMagnitude(v, BlastTop);
+                var (x0, y0, x1, y1) = Around(b);
+                float power = grid.Power(blast, x0, y0, x1, y1);
+                if (power <= 0) continue;
+                var away = (Pose(b).p - new Vector2(blast.x, blast.y)).normalized + new Vector2(0, .6f);
+                float light = Core.Material.All[(int)Mat.Wood].density / Core.Material.All[(int)b.mat].density;
+                var v = b.physics.linearVelocity + away * power * light * (blast.big ? BigPush : BlastPush);
+                b.physics.linearVelocity = Vector2.ClampMagnitude(v, blast.big ? BigTop : BlastTop);
+                if (blast.big) b.physics.angularVelocity += Random.Range(-400f, 400f) * power * light;
                 b.physics.awake = true;
             }
+    }
+
+    // the box round it where it now is, in cells: also for a piece just made, which holds none yet
+    static (int x0, int y0, int x1, int y1) Around(Body b)
+    {
+        var (p, cos, sin) = Pose(b);
+        float w = (Mathf.Abs(cos) * b.shape.W + Mathf.Abs(sin) * b.shape.H) * .5f, h = (Mathf.Abs(sin) * b.shape.W + Mathf.Abs(cos) * b.shape.H) * .5f;
+        return (Mathf.FloorToInt(p.x - w), Mathf.FloorToInt(p.y - h), Mathf.CeilToInt(p.x + w) - 1, Mathf.CeilToInt(p.y + h) - 1);
     }
 
     // a magnetic field pulls metal objects, the nearer the harder, and holds them once they are there

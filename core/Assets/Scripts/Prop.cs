@@ -11,6 +11,7 @@ public class Prop
     public string[] looks;                    // the drawings to pick from: rows from the top, joined by '/'; '.' is nothing
     public float life;                        // 0 when it has none: then it is only a look
     public Mat holds; public float full;      // what is inside, and how many cells of it
+    public Mat energy;                        // and what comes out with it when it goes off
 
     // the paints of the drawings
     static readonly (char key, uint colour)[] Paints =
@@ -44,7 +45,7 @@ public class Prop
                 "442111r1111400000321/54200000000000000331/452221R1222211122421/552222r2222222222421/452222r2221111222421/" +
                 "44200000000000000321/11111111110000011111/32231034443433433221/3a2323032222333222a1/11111111111111111111",
             } },
-        new Prop { name = "Barril explosivo", mat = Mat.Metal, life = 100, holds = Mat.Oil, full = 600, looks = new[]
+        new Prop { name = "Barril explosivo", mat = Mat.Metal, life = 100, holds = Mat.Oil, full = 600, energy = Mat.Fire, looks = new[]
             {
                 // red, with a flame
                 ".dddddddccccccbbb./abbbbbbbaaaaaaaaaa/rRRoooRRRRRRrrrrmm/rRwoooRRRRRRrmrrmm/rRwoooRRRRRRrrmrmm/rRRoooRRRRRRrrrrmm/" +
