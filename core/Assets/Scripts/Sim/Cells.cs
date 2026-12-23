@@ -455,11 +455,30 @@ namespace Core
             // (at least one cell: a hole is filled at once, or liquids keep seams in them)
             int want = Math.Max(1, alone[i] ? (int)(v + (phase + shade[i] * .381966f) % 1) : Whole(v)), to = y;
             while (y - to < want && Open(x, to - 1)) to--;
-            if (to != y) i = Swap(x, y, x, to);
+            if (to != y) { if (mat[to * W + x] == (byte)Mat.Heavy) Part(x, to); i = Swap(x, y, x, to); }
             vy[i] = -v;
             roamed[i] = 0;
             Glide(x, to, i, kind);
             Wake(x, to);
+        }
+
+        // heavy gas under something that falls goes out to the sides of it, and up to the surface of the gas there. Changing places
+        // with what falls it would fly up as fast as that comes down
+        void Part(int x, int y)
+        {
+            int best = H, at = 0;
+            int first = (Roll() & 1) == 0 ? 1 : -1;
+            for (int way = first, turn = 0; turn < 2; turn++, way = -way)
+            {
+                int u = x + way, far = 0;
+                for (; far < 120 && In(u, y) && (KindOf(mat[y * W + u]) == Kind.Liquid || KindOf(mat[y * W + u]) == Kind.Powder); far++) u += way;       // past what falls with it
+                for (int more = (int)(Roll() % 120); more > 0 && Open(u + way, y); more--) u += way;            // not all in one place
+                if (!Open(u, y)) continue;
+                int v = y;
+                while (v < best && v < H && KindOf(mat[v * W + u]) == Kind.Gas) v++;
+                if (v < best && Get(u, v) == Mat.Air) { best = v; at = u; }
+            }
+            if (best < H) Swap(x, y, at, best);
         }
 
         // thrown upwards, until gravity takes it back

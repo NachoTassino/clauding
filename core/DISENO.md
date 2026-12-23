@@ -49,7 +49,7 @@ Agregados después, en tres tandas de cinco (más dos que salen de las reaccione
 | Carbón | sólido, 6 | le cuesta prender y arde unas cuatro veces lo que la madera |
 | Termita | polvo, 7 | derrite metal y vidrio, vuelve la arena vidrio, arde sin aire y bajo el agua; deja metal derretido |
 | Oxígeno | gas | se reparte; no arde solo, pero lo que arde a su lado va varias veces más rápido |
-| Gas pesado | gas | baja y llena los pozos; apaga lo que arde (la termita no); dura más de un minuto |
+| Gas pesado | gas | baja y llena los pozos; lo que cae en él lo abre hacia los costados; apaga lo que arde (la termita no); dura más de un minuto |
 | Ácido molecular | líquido, 4,5 | espeso; quema lo mismo que el ácido, 2,5 veces más rápido (vidrio no); calentado (fuego, lava, termita) larga vapor ácido |
 | Vapor ácido | gas | sale del ácido molecular caliente, **no del ácido común** (pedido del usuario: destrozaba el mapa); come techos (vidrio no) y cae como ácido |
 | Electricidad | energía | suelta: chispas que saltan a lo que conduce. Adentro (`charge`): corre por metal, arena de metal y mercurio, menos por salmuera y ácido, poco por agua; enciende lo que arde; en la arena deja hilos de vidrio |
@@ -123,7 +123,7 @@ Una tabla de contacto con probabilidad:
 
 ## Jetpack
 
-Manteniendo la tecla de saltar (un toque corto solo salta). Sube a 150 celdas/s, como el salto. El tanque dura 3 segundos: en el piso se llena en medio segundo; en el aire, soltando la tecla, muy despacio. Hundido en un líquido, la misma tecla nada. Las llamas son solo dibujo y luz: no queman. En la sala empieza **infinito** (botón o tecla N).
+Manteniendo la tecla de saltar (un toque corto solo salta). Sube a 150 celdas/s, como el salto. El tanque dura 3 segundos: en el piso se llena en medio segundo; en el aire, soltando la tecla, muy despacio. Hundido en un líquido, la misma tecla nada. Es un propulsor de **plasma** que sale de su propio tanque, así que empuja igual en el vacío; los chorros son solo dibujo y luz: no queman. En la sala empieza **infinito** (botón o tecla N).
 
 ## Vida del jugador
 

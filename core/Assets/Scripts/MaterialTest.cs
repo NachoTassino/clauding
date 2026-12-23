@@ -32,8 +32,24 @@ namespace Core
             Harmed();
             Wading();
             Aloft();
+            Parting();
             Poured();
             Pairs();
+        }
+
+        // what falls into heavy gas parts it to the sides: it is not flung up through what falls
+        static void Parting()
+        {
+            var told = new List<string>(); bool all = true;
+            foreach (var m in new[] { Mat.Water, Mat.Sand })
+            {
+                var g = Box(400, 220); Fill(g, Mat.Heavy, 1, 1, 398, 40); Run(g, 30); int was = g.Count(Mat.Heavy), poured; Fill(g, m, 150, 110, 249, 169); poured = g.Count(m); int over = 0, top = 0;
+                for (int i = 0; i < 300; i++) { g.Step(); int up = 0; for (int y = 72; y < 219; y++) for (int x = 1; x < 399; x++) if (g.Get(x, y) == Mat.Heavy) { up++; top = Math.Max(top, y); } over = Math.Max(over, up); }
+                int first = Top(g, 60), last = Top(g, 340);
+                all &= over < 300 && g.Count(Mat.Heavy) == was && g.Count(m) == poured && first > 45; told.Add(m + ": at most " + over + " cells over row 72, up to " + top + ", then level at " + first + " and " + last + ", gas " + g.Count(Mat.Heavy) + "/" + was);
+            }
+            add("what falls into heavy gas parts it to the sides", all, "40 deep; " + string.Join("; ", told));
+            int Top(Cells g, int x) { int t = 0; for (int y = 1; y < g.H; y++) if (g.Get(x, y) == Mat.Heavy) t = y; return t; }
         }
 
         // the jetpack: up while the key is held, for ever or for as long as the tank lasts; a tap only jumps

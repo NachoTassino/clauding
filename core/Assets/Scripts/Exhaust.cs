@@ -2,55 +2,57 @@ using System.Collections.Generic;
 using Core;
 using UnityEngine;
 
-// The flames of the jetpack. Only drawn, with their light: they are not fire in the grid, so they burn nothing and nobody.
+// The jets of the jetpack: plasma it throws out of its own tank, so that it pushes in vacuum as well as in air. Two thin straight
+// beams, from white through cyan to violet. Only drawn, with their light: they are not in the grid, and burn nothing and nobody.
 public class Exhaust
 {
-    struct Spark { public Vector2 at, speed; public int age, life; }
-    readonly List<Spark> sparks = new List<Spark>();
-    public int Count => sparks.Count;
+    struct Ion { public Vector2 at, speed; public int age, life; }
+    readonly List<Ion> ions = new List<Ion>();
+    public int Count => ions.Count;
+    static readonly Color White = new Color(.95f, 1, 1), Cyan = new Color(.35f, .85f, 1), Violet = new Color(.5f, .25f, 1), Last = new Color(.28f, .1f, .5f);
 
-    // one step of 1/60 s: two nozzles at his back while he flies
+    // one step of 1/60 s: two nozzles at his back while he flies, turned a little against the way he goes
     public void Step(Cells grid, Player he, float facing)
     {
-        if (he.Flying)
-            for (int i = 0; i < 4; i++)
-                sparks.Add(new Spark
-                {
-                    at = new Vector2(he.X + Player.Wide * .5f - facing * (3 + i % 2 * 3), he.Y + 11),
-                    speed = new Vector2(he.Vx * .5f + Random.Range(-.35f, .35f), he.Vy * .4f - Random.Range(1.6f, 3f)), life = Random.Range(8, 20)
-                });
-        for (int i = sparks.Count - 1; i >= 0; i--)
+        for (int i = ions.Count - 1; i >= 0; i--)
         {
-            var s = sparks[i];
+            var s = ions[i];
             var next = s.at + s.speed;
-            var kind = grid.KindAt(Mathf.FloorToInt(next.x), Mathf.FloorToInt(next.y));
-            bool his = grid.Get(Mathf.FloorToInt(next.x), Mathf.FloorToInt(next.y)) == Mat.Actor;
-            // against the ground it spreads to the sides; a liquid puts it out
-            if (!his && (kind == Kind.Static || kind == Kind.Powder)) s.speed = new Vector2(Random.Range(-2.2f, 2.2f), Random.Range(0, .4f));
+            int x = Mathf.FloorToInt(next.x), y = Mathf.FloorToInt(next.y);
+            var kind = grid.KindAt(x, y);
+            // against something solid it splashes to the sides; in a liquid it does not get far
+            if ((kind == Kind.Static || kind == Kind.Powder) && grid.Get(x, y) != Mat.Actor) { s.speed = new Vector2(Random.Range(-3f, 3f), Random.Range(0, .6f)); s.age += 2; }
             else s.at = next;
-            s.speed *= .95f;
-            if (++s.age >= s.life || kind == Kind.Liquid) { sparks.RemoveAt(i); continue; }
-            sparks[i] = s;
+            s.age += kind == Kind.Liquid ? 3 : 1;
+            if (s.age >= s.life) ions.RemoveAt(i); else ions[i] = s;
         }
+        if (!he.Flying) return;
+        for (int nozzle = 0; nozzle < 2; nozzle++)
+            for (int k = 0; k < 2; k++)
+                ions.Add(new Ion
+                {
+                    at = new Vector2(he.X + Player.Wide * .5f - facing * (3 + nozzle * 3), he.Y + 11 - k * 2),
+                    speed = new Vector2(he.Vx * .65f + Random.Range(-.12f, .12f), he.Vy * .5f - 4.2f - Random.Range(0, .6f)), life = Random.Range(6, 11)
+                });
     }
 
     public void Draw(Color32[] pixels, Cells grid, Glow glow)
     {
-        foreach (var s in sparks)
+        foreach (var s in ions)
         {
-            int x0 = Mathf.FloorToInt(s.at.x), y0 = Mathf.FloorToInt(s.at.y);
-            if (!grid.In(x0, y0)) continue;
             float old = s.age / (float)s.life;
-            var c = old < .35f ? Color.Lerp(new Color(1, .97f, .8f), new Color(1, .75f, .25f), old / .35f) : Color.Lerp(new Color(1, .75f, .25f), new Color(.75f, .2f, .08f), (old - .35f) / .65f);
-            // thick where it comes out, thin at the end
-            int size = old < .5f ? 2 : 1;
-            for (int y = y0; y < y0 + size; y++)
-                for (int x = x0; x < x0 + size; x++)
-                {
-                    var kind = grid.KindAt(x, y);
-                    if (kind == Kind.Empty || kind == Kind.Gas || kind == Kind.Energy || grid.Get(x, y) == Mat.Actor) pixels[y * grid.W + x] = c;
-                }
-            glow.Lamp(x0, y0, new Vector3(1, .55f, .18f) * (1 - old));
+            var c = old < .25f ? Color.Lerp(White, Cyan, old * 4) : old < .6f ? Color.Lerp(Cyan, Violet, (old - .25f) / .35f) : Color.Lerp(Violet, Last, (old - .6f) / .4f);
+            // a streak as long as what it goes in a step, so that they join into a beam; past half its way it breaks up
+            int long_ = Mathf.Max(1, Mathf.CeilToInt(s.speed.magnitude * (old < .5f ? 1 : .5f)));
+            for (int k = 0; k < long_; k++)
+            {
+                var p = s.at - s.speed * (k / (float)long_);
+                int x = Mathf.FloorToInt(p.x), y = Mathf.FloorToInt(p.y);
+                var kind = grid.KindAt(x, y);
+                if (grid.In(x, y) && (kind != Kind.Static && kind != Kind.Powder || grid.Get(x, y) == Mat.Actor)) pixels[y * grid.W + x] = Color32.Lerp(pixels[y * grid.W + x], c, 1 - old * .5f);
+            }
+            int gx = Mathf.FloorToInt(s.at.x), gy = Mathf.FloorToInt(s.at.y);
+            if (grid.In(gx, gy)) glow.Lamp(gx, gy, new Vector3(.42f, .5f, 1) * (1 - old));
         }
     }
 }

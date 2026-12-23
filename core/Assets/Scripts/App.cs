@@ -124,8 +124,8 @@ public class App : MonoBehaviour
         var forever = bar.Add(Toolbar.Icon("............/..##....##../.####..####./.##########./.##########./.##########./..########../...######.../....####..../.....##...../............/............"),
             "Inmortal: el daño se ve, pero no le baja la vida  (I)", () => immortal = !immortal, 104);
         forever.caption = () => immortal ? "Inmortal" : "Mortal"; forever.lit = () => immortal;
-        var jet = bar.Add(Toolbar.Icon("............/...######.../...#++++#.../...#++++#.../...#++++#.../...#++++#.../...######.../....#..#..../...o#..#o.../...oo..oo.../....o..o..../............"),
-            "Jetpack infinito: no gasta el tanque  (N)", () => endless = !endless, 100);
+        var jet = bar.Add(Toolbar.Icon("............/...######.../...#++++#.../...#++++#.../...#++++#.../...#++++#.../...######.../....#..#..../....#..#..../....+..+..../....+..+..../............"),
+            "Jetpack de plasma infinito: no gasta el tanque  (N)", () => endless = !endless, 100);
         jet.caption = () => endless ? "Infinito" : "Limitado"; jet.lit = () => endless;
         bar.Label("Dibujar como");
         var kind = bar.Add(Toolbar.Icon("............/............/....####..../...#++++#.../..#++++++#../..#++++++#../..#++++++#../..#++++++#../...#++++#.../....####..../............/............"),
@@ -387,7 +387,7 @@ public class App : MonoBehaviour
             GUI.EndClip();
         }
         bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja del material", Pointed());
-        bar.Gauge(1, player.Fuel, "Jetpack " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.65f, .3f, .08f), new Color(.8f, .55f, .1f));
+        bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
         bar.Gauge(0, player.Health / Player.Full, player.Dead ? "Muerto" : "Vida " + Mathf.CeilToInt(player.Health) + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));
     }
 }
