@@ -839,6 +839,25 @@ public partial class SelfTest : MonoBehaviour
         app.bodies.Clear();
     }
 
+    // with Shift a wavering hand draws straight, level, upright or aslant, as terrain and with the eraser; let go in mid stroke, it is free again
+    void Strokes()
+    {
+        var lines = new List<string>(); bool trued = true; app.loose = false; app.brush = Mat.Rock; app.radius = 3;
+        foreach (var (way, name) in new[] { (new Vector2(1, 0), "level"), (new Vector2(0, 1), "upright"), (new Vector2(-1, 1), "aslant") })
+        {
+            app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; app.tool = App.Tool.Draw; app.straight = true;
+            var start = new Vector2(400.5f, 200.5f); var side = new Vector2(-way.y, way.x).normalized;
+            for (int i = 0; i <= 40; i++) app.Use(start + way.normalized * i * 4 + side * (i < 3 ? 0 : 14 * Mathf.Sin(i * .5f)), app.tool);
+            app.Finish(); float off = 0, reach = 0;
+            for (int y = 100; y < 400; y++) for (int x = 100; x < 800; x++) if (app.grid.Get(x, y) == Mat.Rock) { var d = new Vector2(x + .5f, y + .5f) - start; off = Mathf.Max(off, Mathf.Abs(Vector2.Dot(d, side))); reach = Mathf.Max(reach, Vector2.Dot(d, way.normalized)); }
+            trued &= off < 4.5f && reach > 150; lines.Add(name + ": " + reach.ToString("0") + " long, never " + off.ToString("0.0") + " cells off");
+        }
+        app.straight = false; app.Use(new Vector2(500, 300), app.tool); app.straight = true; app.Use(new Vector2(530, 302), app.tool); app.Use(new Vector2(560, 320), app.tool); app.straight = false; app.Use(new Vector2(560, 340), app.tool); app.Finish();
+        bool freed = app.grid.Get(560, 340) == Mat.Rock && app.grid.Get(560, 300) == Mat.Rock && app.grid.Get(545, 311) != Mat.Rock;
+        Add("with Shift a stroke is straight", trued && freed, string.Join("; ", lines) + (freed ? "; free again when let go" : "; NOT FREE AGAIN"));
+        app.radius = 12;
+    }
+
     // the bar and the tools as the mouse uses them
     void Tools()
     {
@@ -1036,7 +1055,7 @@ public partial class SelfTest : MonoBehaviour
         {
             // all of them, or those named after --sections, so that several copies share them out
             var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Speed", Speed),
-                ("Wood", Wood), ("Objects", Objects), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", Tools), ("Barrels", Barrels), ("Chaos", Chaos) };
+                ("Wood", Wood), ("Objects", Objects), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Chaos", Chaos) };
             var took = new List<string>(); var watch = new System.Diagnostics.Stopwatch();
             foreach (var part in parts)
             {

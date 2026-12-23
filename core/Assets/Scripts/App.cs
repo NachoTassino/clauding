@@ -252,12 +252,29 @@ public class App : MonoBehaviour
         {
             clock -= 1f / 60;
             // once a step, not once a frame, or a faster screen would pour more
+            straight = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             if (erasing) Use(cell, Tool.Eraser); else if (pressed) Use(cell, tool);
             Step(walk, swim, dive);
         }
         if (!pressed && !erasing) Finish();
     }
     bool pressed, erasing;                           // a button went down in the room, not on the bar, and is still down
+
+    // With Shift held a stroke is straight: along the way it sets out, level, upright or aslant, until Shift or the button is let go
+    public bool straight;                            // Shift is down
+    Vector2? anchor; Vector2 along;                  // where the straight part began, and its way: zero until it is clear which
+    Vector2 Straight(Vector2 cell)
+    {
+        anchor ??= last ?? cell;
+        var gone = cell - anchor.Value;
+        if (along == Vector2.zero)
+        {
+            if (gone.magnitude < 5) return anchor.Value;
+            float eighth = Mathf.Round(Mathf.Atan2(gone.y, gone.x) / (Mathf.PI / 4)) * Mathf.PI / 4;
+            along = new Vector2(Mathf.Cos(eighth), Mathf.Sin(eighth));
+        }
+        return anchor.Value + along * Vector2.Dot(gone, along);
+    }
 
     // one step of a tool with the button down at `cell`. A fast stroke is filled in from where it was the step before
     public void Use(Vector2 cell, Tool with)
@@ -270,6 +287,7 @@ public class App : MonoBehaviour
             last = cell; return;
         }
         if (with == Tool.Place) { if (last == null && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) bodies.Drop(cell, placing); last = cell; return; }      // one for each click, in the room
+        if (straight) cell = Straight(cell); else (anchor, along) = (null, Vector2.zero);
         var from = last ?? cell;
         int hops = Mathf.Max(1, Mathf.CeilToInt((cell - from).magnitude / Mathf.Max(1, radius * .5f)));
         for (int i = 1; i <= hops; i++)
@@ -293,7 +311,7 @@ public class App : MonoBehaviour
     // the button is up: what was drawn as an object comes to life, and what the hand held goes on as it was moving
     public void Finish()
     {
-        last = null; grabbed = null;
+        last = null; grabbed = null; anchor = null; along = Vector2.zero;
         if (sketch.Count == 0) return;
         bodies.Adopt(sketch, sketched);
         sketch.Clear();
@@ -479,7 +497,7 @@ public class App : MonoBehaviour
                 bar.Measure(new Rect(x + low.x * scale, y + (H - high.y) * scale, (high.x - low.x) * scale, (high.y - low.y) * scale), new Vector2(x + (b.x + .5f) * scale, y + (H - b.y - .5f) * scale), Measure());
             }
         }
-        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
+        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)   SHIFT trazo recto     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
         if (player.Air < 1 && !player.Dead) bar.Gauge(2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
         bar.Gauge(0, player.Health / Player.Full, player.Dead ? "Muerto" : "Vida " + Mathf.CeilToInt(player.Health) + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));
