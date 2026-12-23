@@ -19,6 +19,7 @@ public class App : MonoBehaviour
     public bool vitals = true;                       // the life of the objects that have one shows over them
     public bool endless = true;                      // his jetpack never runs out: also how the sandbox starts
     public Exhaust exhaust = new Exhaust();
+    public Bolts bolts = new Bolts();
     public Glow glow;
     public Figure figure;
     public Veil veil; Cells veiled;
@@ -216,6 +217,7 @@ public class App : MonoBehaviour
         bodies.Step(player.Dead ? null : player);
         bodies.Show(exhaust);
         grid.Step();
+        bolts.Step(grid, player);
     }
 
     void Update()
@@ -405,13 +407,14 @@ public class App : MonoBehaviour
             if (Skin.Has(m)) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
             if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | Skin.At((int)Mat.Rock, i - y * W, y)], pixels[i], grid.life[i] / 255f);      // greyer as it sets
-            if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), .2f + .7f * flicker);      // electrified
+            if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), grid.mat[i] == (byte)Mat.Crystal ? .2f + .7f * flicker : (.1f + .06f * flicker) * Mathf.Min(1, grid.charge[i] / 10f));      // electrified: the bolts are in Bolts
             else if (grid.mat[i] == (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(215, 200, 255, 255), grid.life[i] / 255f);      // the fuller, the brighter
           }
         });
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
         veil.Lay(pixels, bodies);
         if (!player.Dead) veil.Wet(pixels, player);
+        bolts.Draw(pixels, grid, glow);
         exhaust.Draw(pixels, grid, glow);
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         if (measured != null)

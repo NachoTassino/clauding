@@ -55,7 +55,7 @@ public class Glow
                         if (m == 0) continue;
                         if (stops[m]) solid++;
                         var c = shine[m]; float part = 1;
-                        if (charge[i] != 0) c = Electric;
+                        if (charge[i] != 0) { c = Electric; if (m != (byte)Mat.Crystal) part = .1f; }      // (its light is that of the bolts)
                         else if (life[i] != 0)
                         {
                             if (m == (byte)Mat.Crystal) { c = Stored; part = life[i] / 255f; }

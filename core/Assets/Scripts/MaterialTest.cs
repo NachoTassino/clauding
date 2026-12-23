@@ -527,6 +527,17 @@ namespace Core
             }
             add("water conducts a short way, mercury far", reach[0] > 40 && reach[0] < 130 && reach[1] > 350, "water " + reach[0] + ", mercury " + reach[1] + " cells");
 
+            // all round alike, in a circle and no square; and from a plate into the water round it
+            g = Box(400, 260); Fill(g, Mat.Water, 1, 1, 398, 250); Run(g, 60); g.Electrify(200, 130); int right = 0, down = 0, slant = 0;
+            for (int i = 0; i < 20; i++) { g.Step(); for (int k = 1; k < 125; k++) { if (g.charge[130 * 400 + 200 + k] != 0) right = Math.Max(right, k); if (g.charge[(130 - k) * 400 + 200] != 0) down = Math.Max(down, k); int d = (int)Math.Round(k * .7071); if (g.charge[(130 - d) * 400 + 200 + d] != 0) slant = Math.Max(slant, k); } }
+            var p = Box(400, 200); Fill(p, Mat.Water, 1, 1, 398, 190); Fill(p, Mat.Metal, 150, 90, 250, 95); Run(p, 60); p.Electrify(150, 92); int wet = 0; for (int i = 0; i < 20; i++) { p.Step(); int c = 0; for (int y = 1; y < 190; y++) for (int x = 1; x < 399; x++) if (p.Get(x, y) == Mat.Water && p.charge[y * 400 + x] != 0) c++; wet = Math.Max(wet, c); }
+            add("in water it spreads in a circle", right >= 77 && right <= 81 && Math.Abs(right - down) <= 2 && Math.Abs(right - slant) <= 2 && wet > 3000, "to the side " + right + ", down " + down + ", aslant " + slant + "; from a plate, " + wet + " cells of water");
+
+            // out of water that splashes it does not go on through the air
+            g = Box(300, 200); Fill(g, Mat.Water, 1, 1, 298, 40); Fill(g, Mat.Water, 100, 90, 200, 140); int inAir = 0, inWater = 0;
+            for (int i = 0; i < 160; i++) { if (i % 3 == 0) for (int x = 20; x < 290; x += 30) for (int y = 30; y < 150; y += 12) g.Electrify(x, y); g.Step(); for (int c = 0; c < g.mat.Length; c++) if (g.charge[c] != 0) { if (g.Conducts(c % 300, c / 300)) inWater++; else inAir++; } }
+            add("only what conducts is ever charged", inAir == 0 && inWater > 1000, inWater + " charged cells of water seen, " + inAir + " of anything else");
+
             // a ring does not carry it round for ever
             g = Box(300, 200); Fill(g, Mat.Metal, 20, 20, 280, 180); Fill(g, Mat.Air, 24, 24, 276, 176); g.Electrify(20, 100); steps = 0;
             do { g.Step(); steps++; } while (steps < 2000 && g.Awake > 0);

@@ -13,7 +13,13 @@ namespace Core
         const byte Lit = 10;                     // steps a cell stays electrified
         const byte Fading = 3;                   // a spark with no more life than this is only a trace of where it went
         const byte Full = 240, Dose = 120;       // what a cell of crystal holds, and what it gets from each charge
-        List<(int i, int left)> front = new List<(int i, int left)>(), ahead = new List<(int i, int left)>();
+        // the cells it goes on from: what it has left, where it came into this material, and how far from there it may get
+        List<(int i, int left, int x, int y, int far)> front = new List<(int, int, int, int, int)>(), ahead = new List<(int, int, int, int, int)>();
+        // where it has come in since the last step, for whoever draws it (who empties it)
+        public readonly List<(int x, int y)> strikes = new List<(int x, int y)>();
+        const int Strikes = 400;
+        public bool Conducts(int x, int y) => In(x, y) && Resistance(mat[y * W + x]) != 0;
+        public int Spread(int x, int y) => Conducts(x, y) ? Reach / Resistance(mat[y * W + x]) : 0;      // how far it gets from there, all round
 
         // what a charge loses in each cell of a material, 0 when it does not conduct
         static int Resistance(byte m) => (Mat)m switch
@@ -87,8 +93,14 @@ namespace Core
             if (mat[i] == (byte)Mat.Sand) { if (Chance() < .05f) Fuse(x, y); return true; }
             if (Resistance(mat[i]) == 0) return false;
             if (charge[i] != 0) return true;
-            charge[i] = Lit; front.Add((i, left)); Wake(x, y);
+            Enter(x, y, i, left);
             return true;
+        }
+
+        void Enter(int x, int y, int i, int left)
+        {
+            charge[i] = Lit; front.Add((i, left, x, y, left / Resistance(mat[i]))); Wake(x, y);
+            if (strikes.Count < Strikes) strikes.Add((x, y));
         }
 
         // a ragged thread down through the sand, with a branch; not right beside another, or a brush would turn a heap into one block
@@ -116,13 +128,18 @@ namespace Core
             {
                 (front, ahead) = (ahead, front);
                 front.Clear();
-                foreach (var (i, left) in ahead)
+                foreach (var (i, left, fromX, fromY, far) in ahead)
                     for (int k = 0; k < 8; k++)
                     {
+                        if ((pace & 1) != 0 && Ax[k] != 0 && Ay[k] != 0) continue;      // aslant only every other time, so that it grows round and not square
                         int x = i % W + Ax[k], y = i / W + Ay[k];
                         if (!In(x, y)) continue;
-                        int rest = left - Resistance(mat[y * W + x]);
-                        if (rest > 0 && charge[y * W + x] == 0) Electrify(x, y, rest);
+                        int j = y * W + x, rest = left - Resistance(mat[j]);
+                        if (rest <= 0 || charge[j] != 0) continue;
+                        // in the same material it stays within a circle of where it came in; into another, it comes in there
+                        if (Resistance(mat[j]) == 0) Electrify(x, y, rest);               // (also when what was at i has moved on and left air)
+                        else if (mat[j] != mat[i]) Enter(x, y, j, rest);
+                        else if ((x - fromX) * (x - fromX) + (y - fromY) * (y - fromY) <= far * far) { charge[j] = Lit; front.Add((j, rest, fromX, fromY, far)); Wake(x, y); }
                     }
             }
         }
