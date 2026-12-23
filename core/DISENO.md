@@ -107,6 +107,7 @@ Control propio, **no** un cuerpo rígido (así es en Noita). Misma gravedad que 
 - **La arena no se corre:** camina sobre ella. Solo el líquido se desplaza, y nunca se borra.
 - **No camina sobre el agua:** flota hundido (unas tres cuartas partes bajo la superficie). En aceite se hunde.
 - Caminar no salpica; solo un golpe más rápido que correr.
+- **No es un dique:** el líquido le pasa por entre las piernas y queda igual a los dos lados, sea una capa fina o una pileta. Los polvos sí se frenan contra él.
 - **Para un gas casi no está:** el gas lo atraviesa, se nivela a sus dos lados y se cierra detrás; al caminar empuja apenas un poco. Los objetos sí lo frenan.
 - La corriente lo arrastra. Empujar cajas llega con la etapa 3.
 - Con la tecla abajo se hunde a voluntad mientras la mantenga.

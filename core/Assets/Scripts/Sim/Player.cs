@@ -38,6 +38,7 @@ namespace Core
         readonly int homeX, homeY;
 
         readonly Cells grid;
+        float current;                                   // of the liquid that goes through him, in cells a step
         int atX, atY;                                    // where its cells are written
         bool written;
         public int PushX, PushY, Push;                   // a cell of an object it is walking into, and which way; Push 0 when it is not
@@ -207,9 +208,11 @@ namespace Core
 
             // carried along by a current, and by deeper liquid on one side than on the other
             float push = slip;
+            // what goes through him in a step, over the rows it has to do it, is how fast it runs
+            current += (Math.Max(-2.5f, Math.Min(2.5f, grid.Passed / (float)Math.Max(6, rows))) - current) * .3f;
             if (s >= .5f)
             {
-                push += flow * s;
+                push += flow * s + current * s;
                 if (walls == 0 && Math.Abs(left - right) >= 2) push += (left - right) / (float)Tall * .8f;
             }
 

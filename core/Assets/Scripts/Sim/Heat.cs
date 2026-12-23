@@ -163,7 +163,7 @@ namespace Core
             else if (Rises(Past(x, y, way), y)) Swap(x, y, Past(x, y, way), y);
         }
 
-        // the next cell to that side, as a gas goes: through the player, who is no wall to it
+        // the next cell to that side, as a gas or a liquid goes: through the player, who is no wall to them
         int Past(int x, int y, int way)
         {
             do x += way; while (In(x, y) && mat[y * W + x] == (byte)Mat.Actor);

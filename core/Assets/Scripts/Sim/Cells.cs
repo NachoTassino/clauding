@@ -21,6 +21,8 @@ namespace Core
         const int Sight = 48;                    // how far a liquid looks sideways for somewhere lower
         const byte Restless = 250;               // steps a liquid with nowhere to fall keeps wandering on a level before it settles
 
+        public int Passed { get; private set; }     // cells of liquid that went through the player in the last step, to the right less to the left
+
         public readonly int W, H;
         public readonly byte[] mat, shade;       // shade: this grain's own tone, which travels with it
         readonly float[] vx, vy;                 // cells a step; vy grows upwards
@@ -330,6 +332,7 @@ namespace Core
             if (++frame == 0) { Array.Clear(stamp, 0, stamp.Length); frame = 1; }
             phase = frame * .618034f % 1;
             blasts.Clear();
+            Passed = 0;
             judged = tour;
             var t = now; now = next; next = t;
             for (int i = 0; i < next.Length; i++) next[i] = Rect.None;
@@ -503,17 +506,19 @@ namespace Core
             if (Math.Abs(s) < .25f) { vx[i] = 0; return false; }
 
             int dir = s > 0 ? 1 : -1, want = Math.Max(1, Whole(Math.Abs(s))), k = 0;
-            while (k < want && Open(x + dir * (k + 1), y)) k++;
+            int to = x;
+            for (; k < want; k++) { int next = kind == Kind.Liquid ? Past(to, y, dir) : to + dir; if (!Open(next, y)) break; to = next; }
             if (k < want)
             {
-                int X = x + dir * (k + 1);
+                int X = kind == Kind.Liquid ? Past(to, y, dir) : to + dir;
                 var there = In(X, y) ? KindOf(mat[y * W + X]) : Kind.Static;
                 if (there == Kind.Liquid || there == Kind.Powder) { vx[y * W + X] += s * .5f; Wake(X, y); s *= .4f; }
                 else s *= -.25f;
             }
             vx[i] = s;
             if (k == 0) { Wake(x, y); return false; }
-            Swap(x, y, x + dir * k, y);
+            if (to != x + dir * k) Passed += dir;
+            Swap(x, y, to, y);
             return true;
         }
 
@@ -623,12 +628,14 @@ namespace Core
             if (side[i] != 0) dir = side[i];
             for (int turn = 0; turn < 2; turn++, dir = -dir)
             {
-                int far = 0; bool drop = false;
+                // (past the player: he is no dam)
+                int far = 0, at = x; bool drop = false;
                 for (int k = 1; k <= Sight; k++)
                 {
-                    if (!Yields(m, x + dir * k, y)) break;      // through air, or through a lighter liquid: water levels under oil
+                    at = Past(at, y, dir);
+                    if (!Yields(m, at, y)) break;      // through air, or through a lighter liquid: water levels under oil
                     far = k;
-                    if (Yields(m, x + dir * k, y - 1)) { drop = true; break; }
+                    if (Yields(m, at, y - 1)) { drop = true; break; }
                 }
                 bool pressed = In(x, y + 1) && (mat[(y + 1) * W + x] == m || Alike(mat[(y + 1) * W + x], m) && Open(x + dir, y));      // under its own weight it spreads anyway
                 // with no drop in sight, a cell lying on liquid still wanders a while: that is what flattens a gentle slope
@@ -636,10 +643,13 @@ namespace Core
                 if (far == 0 || !drop && !pressed && !roams) continue;
                 if (Chance() < info.viscosity * info.viscosity) { Wake(x, y); return; }     // what is thick takes its time
                 int go = Math.Min(far, roams ? 1 + (int)(Roll() % (uint)info.flow) : info.flow);
-                if (Chance() < info.cohesion && Leaves(x + dir * go, y, m, x, y)) continue;      // it holds on to the rest
-                int j = Swap(x, y, x + dir * go, y);
+                int to = x;
+                for (int k = 0; k < go; k++) to = Past(to, y, dir);
+                if (Chance() < info.cohesion && Leaves(to, y, m, x, y)) continue;      // it holds on to the rest
+                if (to != x + dir * go) Passed += dir;
+                int j = Swap(x, y, to, y);
                 side[j] = (sbyte)dir;
-                if (Open(x + dir * go, y - 1)) { vy[j] = -Chance() * 1.5f; alone[j] = true; }
+                if (Open(to, y - 1)) { vy[j] = -Chance() * 1.5f; alone[j] = true; }
                 roamed[j] = drop ? (byte)0 : (byte)(roamed[j] + 1);
                 return;
             }

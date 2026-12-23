@@ -33,8 +33,34 @@ namespace Core
             Wading();
             Aloft();
             Parting();
+            Streaming();
             Poured();
             Pairs();
+        }
+
+        // nor is he a dam to a liquid, however thin: let in at one side of him it stands alike at both. A powder he does stop
+        static void Streaming()
+        {
+            var told = new List<string>(); bool all = true;
+            foreach (var m in new[] { Mat.Water, Mat.Oil, Mat.Lava, Mat.Acid, Mat.Mercury, Mat.Molecular })
+                foreach (int deep in new[] { 6, 24 })
+                {
+                    var g = Box(200, 80); Fill(g, Mat.Glass, 1, 0, 198, 0); Fill(g, Mat.Glass, 0, 0, 0, 79); Fill(g, Mat.Glass, 199, 0, 199, 79);
+                    var he = new Player(g, 95, 1); Fill(g, m, 1, 1, 90, deep); int was = g.Count(m); float x0 = he.X;
+                    for (int i = 0; i < 1200; i++) { he.Step(0, false, false); if (deep == 6) he.X = x0; g.Step(); }
+                    int left = 0, right = 0; for (int y = 1; y < 79; y++) for (int x = 1; x < 199; x++) if (g.Get(x, y) == m) { if (x < he.Cx) left++; else right++; }
+                    float a = left / (float)(he.Cx - 1), b = right / (float)(198 - he.Cx - Player.Wide + 1);
+                    if (Math.Abs(a - b) > 1.2f || g.Count(m) != was) all = false;
+                    told.Add(m + " " + deep + ": " + a.ToString("0.0") + "|" + b.ToString("0.0") + (g.Count(m) != was ? " LOST " + (was - g.Count(m)) : ""));
+                }
+            // but it still pushes him: a dam that breaks beside him takes him along, and in still water he stays
+            var dam = Box(200, 80); Fill(dam, Mat.Water, 1, 1, 60, 60); var swept = new Player(dam, 70, 1); float most = 0; for (int i = 0; i < 120; i++) { swept.Step(0, false, false); dam.Step(); most = Math.Max(most, swept.X); }
+            var lake = Box(200, 80); Fill(lake, Mat.Water, 1, 1, 198, 40); var calm = new Player(lake, 90, 20); for (int i = 0; i < 200; i++) { calm.Step(0, false, false); lake.Step(); } float rest = calm.X; for (int i = 0; i < 600; i++) { calm.Step(0, false, false); lake.Step(); }
+            add("the current of a broken dam carries him, still water does not", most > 110 && Math.Abs(calm.X - rest) < 3, "from 70 to " + most.ToString("0") + "; in still water he drifts " + (calm.X - rest).ToString("0.0") + " in 10 s");
+            add("a liquid goes past the player, thin or deep", all, "depth at his left and right: " + string.Join(", ", told));
+            var s = Box(200, 80); var stop = new Player(s, 95, 1); Fill(s, Mat.Sand, 70, 1, 94, 20); for (int i = 0; i < 300; i++) { stop.Step(0, false, false); s.Step(); }
+            int past = 0; for (int y = 1; y < 20; y++) for (int x = 106; x < 199; x++) if (s.Get(x, y) == Mat.Sand) past++;
+            add("...but he stops sand", past == 0, past + " grains got past him");
         }
 
         // what falls into heavy gas parts it to the sides: it is not flung up through what falls
