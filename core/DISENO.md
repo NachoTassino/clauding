@@ -220,6 +220,20 @@ Con **Shift** apretado, el pincel y la goma hacen trazos rectos: horizontales, v
 - El jugador lanzado por una explosión conserva el envión hasta tocar el piso.
 - Sin temblor ni destello por ahora.
 
+## Armas
+
+Funcionan como las varitas de Noita: el arma pone la energía y el ritmo, y lo que hay en sus **ranuras** decide qué sale (`Sim/Weapons.cs`). Las diferencias acordadas:
+
+- **Siempre disparan en secuencia**, de la primera ranura a la última. No existe la mezcla.
+- Se llaman **proyectiles** (lo que se dispara) y **módulos** (los modificadores, que todavía no hay). Los dos ocupan ranuras.
+- El jugador lleva **4 armas**.
+
+Cada arma tiene: energía máxima, carga por segundo, tiempo entre disparos, recarga (al pasar la última ranura), ranuras, ranuras por disparo, dispersión (el cono, en grados) y velocidad (por cuánto multiplica la del proyectil). Las seis **base** son una fila de `WeaponType.All` con un rango para cada número, bajos porque salen en los primeros niveles: Reglamentaria (la inicial, siempre igual, con los números medios de la varita inicial de Noita), Ráfaga, Dispersora, Tirador, Batería y Cargador. Las **especiales**, con números fijos, vienen después. Lo que no se puede pagar se saltea; las cuatro cargan energía aunque no estén en la mano.
+
+El **perno de energía** es el proyectil básico de Noita con sus números: 750 a 850 celdas/s, 40 pasos de vuelo (unas 350 celdas), 3 de daño, 5 de energía, hueco de radio 2. Rompe lo que no es más duro que `digs` (`tough` en la tabla): madera y hielo sí; piedra, metal, carbón y cristal no. En Noita la madera es tan dura como la piedra; acá no, por pedido. Raja el vidrio fino como cualquier golpe, empuja objetos, daña barriles, y en un líquido se frena. No prende fuego.
+
+En la sala de pruebas, **Tab** cambia entre dibujar y disparar. Disparando, 1 a 4 o la rueda eligen arma, y la barra pone en la mano una nueva de cualquier tipo, con números sorteados.
+
 ## Agua
 
 Color medido en una captura del usuario de Noita: verde azulado muy apagado (49, 87, 76), que tapa un 62% de lo que hay atrás; acá, sobre fondo oscuro, casi sin grano. La celda de arriba de todo líquido brilla en trazos cortados que cambian despacio, más en agua y salmuera.

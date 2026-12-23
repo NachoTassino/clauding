@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// The player's model: the astronaut of the frozen game, without his gun. A 3D figure built in code, moved by how the player
+// The player's model: the astronaut of the frozen game. A 3D figure built in code, moved by how the player
 // moves, and drawn small, one pixel per cell. It is only how he looks: what he collides with is his box, in Player.
 public class Figure
 {
@@ -29,6 +29,8 @@ public class Figure
     readonly List<Leg> legs = new List<Leg>();
     public float Facing => facing;
     float time, phase, move, air, swim, fall, facing = 1, yaw = 120, forward, hurt;
+    public Vector2? aim;                                // which way he points his gun; null: his hands are empty
+    Transform gun;
     Spring lean, land, flinch;
     Transform hips, spine, chest, neck, head, shoulderL, elbowL, handL, shoulderR, elbowR, handR;
     Transform[] antenna;
@@ -52,7 +54,8 @@ public class Figure
         {
             time += dt;
             speed /= Metre;
-            if (Mathf.Abs(speed.x) > .8f) facing = Mathf.Sign(speed.x);
+            if (aim != null) { if (Mathf.Abs(aim.Value.x) > .05f) facing = Mathf.Sign(aim.Value.x); }
+            else if (Mathf.Abs(speed.x) > .8f) facing = Mathf.Sign(speed.x);
             yaw = Mathf.Lerp(yaw, facing * 120, 1 - Mathf.Exp(-14 * dt));
             float was = forward;
             forward = Mathf.Lerp(forward, speed.x * facing, 1 - Mathf.Exp(-14 * dt));
@@ -85,8 +88,16 @@ public class Figure
         spine.localRotation = Rot(1.5f + lean.x * .4f - land.x * 30 - flinch.x * 14, -s * 9 * move, -s * 2 * move);
         chest.localRotation = Rot(1.5f + breathe * 1.8f - flinch.x * 10, -s * 9 * move, 0);
         neck.localRotation = Rot(-1.5f - lean.x * .5f, s * 5 * move, 0);
-        head.localRotation = Rot(-1.2f - breathe * 1.2f + flinch.x * 18 - swim * 10, Mathf.Sin(time * .6f) * 16 * still * (1 - air), 0);
+        head.localRotation = Rot(-1.2f - breathe * 1.2f + flinch.x * 18 - swim * 10 - (aim?.y ?? 0) * 28, Mathf.Sin(time * .6f) * 16 * still * (1 - air), 0);
 
+        // the gun: before his chest, on the side that is seen, with both hands on it
+        gun.localScale = aim != null ? Vector3.one : Vector3.zero;
+        if (aim != null)
+        {
+            var way = new Vector3(aim.Value.x, aim.Value.y);
+            gun.position = root.position + V(0, 19 / Metre + (chest.position.y - root.position.y - Hips.y - .26f), -.3f) + way * .3f;
+            gun.rotation = Quaternion.LookRotation(way, V(-way.y * facing, Mathf.Abs(way.x) + .001f));
+        }
         for (int side = -1; side <= 1; side += 2)
         {
             float swing = -Mathf.Cos(phase * Mathf.PI * 2) * -side, x = side;
@@ -97,7 +108,7 @@ public class Figure
             hand = Vector3.Lerp(hand, V(x * (.2f + .14f * Mathf.Sin(stroke)), -.2f + .1f * Mathf.Cos(stroke), .24f + .12f * Mathf.Cos(stroke)), swim);
             var shoulder = side < 0 ? shoulderL : shoulderR;
             var target = root.InverseTransformPoint(shoulder.position) + hand;
-            Reach(shoulder, side < 0 ? elbowL : elbowR, Arm, Arm, root.TransformPoint(target), root.TransformDirection(V(x * .5f, -.2f, -1)));
+            Reach(shoulder, side < 0 ? elbowL : elbowR, Arm, Arm, aim == null ? root.TransformPoint(target) : gun.TransformPoint(side < 0 ? V(0, -.04f, .2f) : V(0, -.06f, -.02f)), root.TransformDirection(V(x * .5f, -.2f, -1)));
             (side < 0 ? handL : handR).localRotation = Rot(-12 - move * 10);
         }
         for (int i = 0; i < antenna.Length; i++)
@@ -173,6 +184,10 @@ public class Figure
         antenna = new Transform[3];
         for (int i = 0; i < 3; i++) antenna[i] = f.Joint(i == 0 ? head : antenna[i - 1], i == 0 ? V(-.228f, .13f, -.03f) : V(0, .07f));
 
+        // a stubby carbine: a dark body, a rust stripe, and a muzzle that glows
+        gun = f.Joint(null, V(0, 1.2f, .3f));
+        f.On(gun).Box(dark, V(0, 0, .1f), V(.09f, .13f, .44f), .02f).Box(plate, V(0, .05f, .16f), V(.1f, .07f, .5f), .015f).Box(rust, V(0, .01f, .02f), V(.11f, .07f, .1f), .01f);
+        f.Box(plate, V(0, -.11f, -.02f), V(.07f, .14f, .08f), .015f).Box(tip, V(0, .05f, .45f), V(.07f, .07f, .1f), .01f);
         // a belt with pouches
         f.On(hips).Loft(suit, default, 3, null, S(-.12f, .12f, .1f), S(-.04f, .17f, .13f), S(.06f, .16f, .12f));
         f.Box(dark, V(0, .03f), V(.36f, .07f, .28f), .02f).Box(rust, V(.21f, -.03f, -.06f), V(.06f, .1f, .07f), .015f);

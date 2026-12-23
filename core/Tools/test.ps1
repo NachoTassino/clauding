@@ -1,5 +1,5 @@
 # runs the self-test of what is built, with no window, in five copies at once, each with some of its sections
-param([string]$show = "xx", [int]$most = 110, [string[]]$parts = @("Materials", "Matter,Pour,Body,Fire,Chemistry,Wood,Objects", "Everywhere", "Chaos", "Meeting,Alike,Drawn,Tools,Barrels,Speed"))
+param([string]$show = "xx", [int]$most = 110, [string[]]$parts = @("Materials", "Weapons,Matter,Pour,Body,Fire,Chemistry,Wood,Objects", "Everywhere", "Chaos", "Meeting,Alike,Drawn,Tools,Barrels,Speed"))
 Set-Location (Split-Path $PSScriptRoot)
 Remove-Item Logs\part*.json -ErrorAction SilentlyContinue
 $ps = for ($i = 0; $i -lt $parts.Count; $i++) { $p = Start-Process Build\Core.exe -ArgumentList "-batchmode -screen-width 860 -screen-height 490 -screen-fullscreen 0 -logFile Logs\part$i.log --self-test Logs\part$i.json --sections $($parts[$i])" -PassThru; $null = $p.Handle; $p }

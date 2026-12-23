@@ -100,14 +100,17 @@ public partial class Bodies
 
     public void Remove(Body b) { Lift(b); b.physics.Destroy(); list.Remove(b); }
 
-    // the eraser takes pixels out of the bodies; what is no longer joined goes its own way
-    public void Cut(Vector2 at, float radius)
+    // the eraser takes pixels out of the bodies; what is no longer joined goes its own way. So does a projectile, but only of those no
+    // tougher than it `digs`, and never of a barrel, which has its life
+    public void Cut(Vector2 at, float radius, int digs = int.MaxValue)
     {
         for (int i = list.Count - 1; i >= 0; i--)
         {
             var b = list[i];
+            if (digs < int.MaxValue && (b.barrel != null || Core.Material.All[(int)b.mat].tough > digs)) continue;
             var pose = Pose(b);
             var shape = b.shape;
+            if ((pose.p - at).magnitude > Reach(shape) + radius) continue;
             bool cut = false;
             for (int v = 0; v < shape.H; v++)
                 for (int u = 0; u < shape.W; u++)

@@ -81,6 +81,7 @@ public partial class App : MonoBehaviour
         world.simulationType = PhysicsWorld.SimulationType.Script;
         world.gravity = new Vector2(0, -350 / CellsPerMetre);      // Noita's pull, 350 cells/s2
         Bar();
+        Arsenal();
         Reset();
         if (SelfTest.Wanted) gameObject.AddComponent<SelfTest>().app = this;
     }
@@ -89,7 +90,7 @@ public partial class App : MonoBehaviour
     public void Reset()
     {
         bodies?.Clear(); signs.Clear(); kept.Clear();
-        sketch.Clear(); grabbed = null; last = null; measured = null;
+        sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots();
         grid = new Cells(W, H, 7);
         (plan ?? Gallery)();
         eye = null;
@@ -200,6 +201,7 @@ public partial class App : MonoBehaviour
         player.Step(walk, jumped, swim, dive);
         jumped = false;
         exhaust.Step(grid, player, figure.Facing);
+        Shoot();
         bodies.Step(player.Dead ? null : player);
         bodies.Show(exhaust);
         grid.Step();
@@ -216,16 +218,29 @@ public partial class App : MonoBehaviour
         if (Input.GetMouseButtonDown(1)) { erasing = !onBar; if (onBar) bar.Under(at)?.right?.Invoke(); }
         pressed &= Input.GetMouseButton(0); erasing &= Input.GetMouseButton(1);
         var cell = MouseCell();
-        foreach (var k in Keys) if (Input.GetKeyDown(k.key)) { brush = k.mat; Take(Tool.Draw); }
-        if (Input.GetKeyDown(KeyCode.T)) loose = !loose;
+        if (Input.GetKeyDown(KeyCode.Tab)) Arm();
+        // the numbers and the wheel choose a weapon when he shoots, and a material or the size of the brush when it draws
+        int wheel = Input.mouseScrollDelta.y == 0 ? 0 : (int)Mathf.Sign(Input.mouseScrollDelta.y);
+        if (armed)
+        {
+            for (int k = 0; k < arms.Length; k++) if (Input.GetKeyDown(KeyCode.Alpha1 + k)) held = k;
+            held = (held - wheel + arms.Length) % arms.Length;
+        }
+        else
+        {
+            foreach (var k in Keys) if (Input.GetKeyDown(k.key)) { brush = k.mat; Take(Tool.Draw); }
+            if (Input.GetKeyDown(KeyCode.T)) loose = !loose;
+            if (Input.GetKeyDown(KeyCode.R)) Take(tool == Tool.Ruler ? Tool.Draw : Tool.Ruler);
+            if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
+            if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
+            radius = Mathf.Clamp(radius + wheel * 4, 1, 61);
+        }
+        target = cell; firing = armed && pressed;
         if (Input.GetKeyDown(KeyCode.I)) immortal = !immortal;
         if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
         if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
         if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
         if (Input.GetKeyDown(KeyCode.Z)) far = !far;
-        if (Input.GetKeyDown(KeyCode.R)) Take(tool == Tool.Ruler ? Tool.Draw : Tool.Ruler);
-        if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
-        if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
         if (Input.GetKeyDown(KeyCode.B) && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
         if (Input.GetKeyDown(KeyCode.C)) Reset();
         if (Input.GetKeyDown(KeyCode.G)) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
@@ -233,7 +248,6 @@ public partial class App : MonoBehaviour
         jumped |= Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
         bool swim = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
         bool dive = Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow);
-        radius = Mathf.Clamp(radius + (int)Mathf.Sign(Input.mouseScrollDelta.y) * (Input.mouseScrollDelta.y == 0 ? 0 : 4), 1, 61);
 
         clock = Mathf.Min(clock + Time.deltaTime, 3f / 60);
         while (clock >= 1f / 60)
@@ -241,7 +255,7 @@ public partial class App : MonoBehaviour
             clock -= 1f / 60;
             // once a step, not once a frame, or a faster screen would pour more
             straight = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            if (erasing) Use(cell, Tool.Eraser); else if (pressed) Use(cell, tool);
+            if (armed) { } else if (erasing) Use(cell, Tool.Eraser); else if (pressed) Use(cell, tool);
             Step(walk, swim, dive);
         }
         if (!pressed && !erasing) Finish();
@@ -466,6 +480,7 @@ public partial class App : MonoBehaviour
         if (!player.Dead) veil.Wet(pixels, player);
         bolts.Draw(pixels, grid, glow);
         exhaust.Draw(pixels, grid, glow);
+        shots.Draw(pixels, grid, glow);
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         if (measured != null)
         {
@@ -484,6 +499,7 @@ public partial class App : MonoBehaviour
     {
         if (player.Dead) return;
         bool Solid(int x, int y) { var kind = grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y); return (kind == Kind.Static || kind == Kind.Powder) && grid.Get(player.Cx + Player.Wide / 2 + x, player.Cy + y) != Mat.Actor; }
+        figure.aim = armed ? Aim : (Vector2?)null;
         figure.Pose(dt, new Vector2(player.Vx, player.Vy) * 60, player.Grounded, player.Submerged, player.Pain, Solid);
     }
 
@@ -517,7 +533,8 @@ public partial class App : MonoBehaviour
                 bar.Measure(new Rect(x + low.x * scale, y + (H - high.y) * scale, (high.x - low.x) * scale, (high.y - low.y) * scale), new Vector2(x + (b.x + .5f) * scale, y + (H - b.y - .5f) * scale), Measure());
             }
         }
-        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)   SHIFT trazo recto   Z ver toda la sala     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
+        if (armed) bar.Arms(arms, held, Drawings);
+        bar.Draw(Pointer, armed ? "Clic disparar   1 a 4 o rueda cambiar de arma   TAB volver a dibujar     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   Z ver toda la sala   G jugador al mouse   C reiniciar" : "TAB disparar   Pincel " + radius + "  (rueda)   SHIFT trazo recto   Z ver toda la sala     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
         if (player.Air < 1 && !player.Dead) bar.Gauge(2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
         bar.Gauge(0, player.Health / Player.Full, player.Dead ? "Muerto" : "Vida " + Mathf.CeilToInt(player.Health) + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));

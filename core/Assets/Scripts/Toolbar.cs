@@ -154,6 +154,48 @@ public class Toolbar
         GUI.Label(tag, text, big);
     }
 
+    // The weapons he carries, under the bar at the left: the four of them, and of the one in his hands its energy, its slots with the
+    // one that goes next, how much is left of its recharge, and its numbers
+    readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
+    public void Arms(Core.Weapon[] arms, int held, string[] drawings)
+    {
+        Styles();
+        Texture2D Picture(string drawing) => pictures.TryGetValue(drawing, out var p) ? p : pictures[drawing] = Icon(drawing);
+        var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
+        var line = new Color(.33f, .33f, .4f); var ground = new Color(.10f, .10f, .13f, .92f); var faint = new Color(.62f, .63f, .7f);
+        float x = 14, y = Tall + 14; const float wide = 262;
+        for (int i = 0; i < arms.Length; i++)
+        {
+            var tile = new Rect(x + i * 66, y, 64, 40);
+            Box(new Rect(tile.x - 1, tile.y - 1, tile.width + 2, tile.height + 2), i == held ? new Color(1, .78f, .25f) : line); Box(tile, ground);
+            GUI.DrawTexture(new Rect(tile.x + 20, tile.y + 1, 36, 36), Picture(drawings[Array.IndexOf(Core.WeaponType.All, arms[i].type)]));
+            small.normal.textColor = i == held ? Color.white : faint; GUI.Label(new Rect(tile.x + 6, tile.y + 4, 12, 14), (i + 1).ToString(), small);
+            Box(new Rect(tile.x, tile.yMax - 3, tile.width * arms[i].energy / arms[i].most, 3), new Color(.3f, .6f, .95f));
+        }
+        var w = arms[held]; y += 48;
+        int rows = (w.slots.Length + 7) / 8; float tall = 122 + rows * 31;
+        Box(new Rect(x - 1, y - 1, wide + 2, tall + 2), line); Box(new Rect(x, y, wide, tall), ground);
+        big.normal.textColor = Color.white; big.alignment = TextAnchor.UpperLeft; GUI.Label(new Rect(x + 10, y + 6, wide, 18), w.type.name, big); big.alignment = TextAnchor.MiddleCenter;
+        var gauge = new Rect(x + 10, y + 28, wide - 20, 16);
+        Box(gauge, new Color(.05f, .05f, .07f)); Box(new Rect(gauge.x, gauge.y, gauge.width * w.energy / w.most, gauge.height), new Color(.22f, .42f, .8f));
+        GUI.Label(gauge, "Energía " + Mathf.FloorToInt(w.energy) + " / " + w.most, big);
+        for (int i = 0; i < w.slots.Length; i++)
+        {
+            var slot = new Rect(x + 11 + i % 8 * 30.4f, y + 51 + i / 8 * 31, 26, 26); bool goes = w.reload == 0 && i >= w.next && i < w.next + w.shots;
+            Box(new Rect(slot.x - 1, slot.y - 1, 28, 28), goes ? new Color(1, .78f, .25f) : line); Box(slot, new Color(.05f, .05f, .07f));
+            if (w.slots[i] == null) continue;
+            GUI.color = w.reload > 0 || i < w.next ? new Color(1, 1, 1, .3f) : Color.white; GUI.DrawTexture(new Rect(slot.x + 1, slot.y + 1, 24, 24), Picture(Bolt)); GUI.color = Color.white;
+        }
+        y += 53 + rows * 31;
+        // it fills as it recharges
+        Box(new Rect(x + 10, y, wide - 20, 4), new Color(.05f, .05f, .07f)); Box(new Rect(x + 10, y, (wide - 20) * (1 - w.reload / (float)w.recharge), 4), new Color(.95f, .55f, .25f));
+        small.normal.textColor = faint;
+        GUI.Label(new Rect(x + 10, y + 10, 130, 60), "Carga  " + w.charge + "/s\nDisparo  " + (w.delay / 60f).ToString("0.00") + " s\nRecarga  " + (w.recharge / 60f).ToString("0.00") + " s\nRanuras  " + w.slots.Length, small);
+        GUI.Label(new Rect(x + 136, y + 10, 130, 60), "Por disparo  " + w.shots + "\nDispersión  " + w.spread.ToString("0.0") + "°\nVelocidad  ×" + w.speed.ToString("0.00"), small);
+        GUI.matrix = keep;
+    }
+    const string Bolt = "............/............/............/........##../......####../....######../..++####..../+++++#....../.+++......../............/............/............";
+
     void Styles()
     {
         small ??= new GUIStyle(GUI.skin.label) { fontSize = 11, padding = new RectOffset(), alignment = TextAnchor.UpperLeft, wordWrap = false };
