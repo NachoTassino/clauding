@@ -17,7 +17,7 @@ namespace Core
         public readonly HashSet<int> spared = new HashSet<int>();
 
         // the share of the radius up to which it breaks a solid; of the hard ones, the less the weaker it is
-        static float Breaks(byte m, float force) => (Mat)m == Mat.Rock ? .62f * Dent(force) : (Mat)m == Mat.Metal ? .25f * Dent(force) : 1;
+        static float Breaks(byte m, float force) => Material.All[m].stands < 1 ? Material.All[m].stands * Dent(force) : 1;
         static float Dent(float force) => Math.Max(0, (force - .12f) / .88f);         // the smallest leave no mark in them
         // how much of the push and the harm of the largest one of this force has: they fall off slower than its size
         public static float Punch(float force) => (float)Math.Pow(force, .75);
@@ -124,7 +124,7 @@ namespace Core
             {
                 // most of it is gone; the rest flies as rubble
                 float roll = Chance();
-                Mat into = m == Mat.Metal ? Mat.Filings : m == Mat.Ice && energy != Mat.Frost ? Mat.Water : m == Mat.Rock || m == Mat.Glass ? Mat.Sand : m == Mat.Crystal ? Mat.Spark : energy;
+                Mat into = m == Mat.Crystal ? Mat.Spark : m == Mat.Ice && energy == Mat.Frost || Material.All[(int)m].loosens == Mat.Air ? energy : Material.All[(int)m].loosens;
                 if (roll < .35f) { Set(x, y, into); if (KindOf(mat[i]) != Kind.Energy) Throw(x, y, dx, dy, .8f + 1.4f * Chance()); }
                 else Set(x, y, roll < .42f && energy == Mat.Fire ? Mat.Smoke : Mat.Air);
             }

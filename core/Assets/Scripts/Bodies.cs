@@ -156,7 +156,7 @@ public partial class Bodies
                 var (x, y) = b.cells[k];
                 int pixel = b.pixels[k];
                 int i0 = y * grid.W + x;
-                if (grid.mat[i0] == (byte)b.mat) b.shape.burn[pixel] = grid.life[i0];
+                if (grid.mat[i0] == (byte)b.mat) { b.shape.burn[pixel] = grid.life[i0]; b.shape.charge[pixel] = grid.charge[i0]; }
                 else { Lose(b, pixel % b.shape.W, pixel / b.shape.W); lost = true; }
             }
             if (lost) Remake(i);
@@ -266,7 +266,7 @@ public partial class Bodies
             var (x, y) = b.cells[k];
             int i = y * grid.W + x;
             bool there = grid.mat[i] == (byte)b.mat;
-            if (there) b.shape.burn[b.pixels[k]] = grid.life[i];
+            if (there) { b.shape.burn[b.pixels[k]] = grid.life[i]; b.shape.charge[b.pixels[k]] = grid.charge[i]; }
             if (stay != 0 && mark[i] == stay) continue;
             grid.held[i] = false;
             if (there) grid.Set(x, y, Mat.Air);
@@ -316,6 +316,8 @@ public partial class Bodies
             else if (grid.mat[at] == (byte)Mat.Air) grid.Set(x, y, b.mat, tone);
             else continue;                                                      // there was nowhere to put it: better a gap
             if (grid.life[at] != burn) grid.SetLife(x, y, burn);
+            byte charge = b.shape.charge[pixels[i]];
+            if (grid.charge[at] != charge) { grid.charge[at] = charge; grid.Wake(x, y); }
             grid.held[at] = true;
             b.cells.Add((x, y)); b.pixels.Add(pixels[i]);
             if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;

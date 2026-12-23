@@ -10,7 +10,7 @@ public class Bolts
     class Bolt { public List<(int x, int y)> cells = new List<(int x, int y)>(); public int age, wait, level; public float force = 1; }
     readonly List<Bolt> bolts = new List<Bolt>();
     readonly List<(int x, int y, int age)> recent = new List<(int x, int y, int age)>();      // where the last ones began
-    public int Count => bolts.Count;
+    public IEnumerable<(int x, int y)> Cells { get { foreach (var b in bolts) foreach (var c in b.cells) yield return c; } }      // for the self-test
 
     const int Runs = 16;                       // cells a bolt grows in a step
     const int Stays = 5;                       // steps it lasts once it is whole
@@ -88,7 +88,7 @@ public class Bolts
             }
             if (!found) break;
             int far = Mathf.CeilToInt(Mathf.Max(Mathf.Abs(next.x - at.x), Mathf.Abs(next.y - at.y)));
-            for (int k = 0; k < far; k++) { var p = Vector2.Lerp(at, next, k / (float)far); bolt.cells.Add((Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y))); }
+            for (int k = 0; k < far; k++) { var p = Vector2.Lerp(at, next, k / (float)far); int u = Mathf.FloorToInt(p.x), v = Mathf.FloorToInt(p.y); if (grid.Conducts(u, v)) bolt.cells.Add((u, v)); }      // (it may graze a corner between two of the points looked at)
             at = next; length -= piece;
             if (level < 2 && length > 8 && Random.value < .3f)
                 Run(grid, from, at, heading + (Random.value < .5f ? -1 : 1) * Random.Range(.45f, 1f), length * Random.Range(.25f, .55f), reach, level + 1, wait + bolt.cells.Count / Runs, null);

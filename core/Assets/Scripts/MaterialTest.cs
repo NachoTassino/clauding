@@ -18,6 +18,7 @@ namespace Core
         }
         static void Fill(Cells g, Mat m, int x0, int y0, int x1, int y1) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) g.Set(x, y, m); }
         static void Run(Cells g, int steps) { for (int i = 0; i < steps; i++) g.Step(); }
+        internal static int Burning(Cells g) { int n = 0; for (int i = 0; i < g.mat.Length; i++) if (g.OnFire(i)) n++; return n; }
         static int Charged(Cells g, int x0 = 0, int x1 = int.MaxValue) { int n = 0; for (int y = 0; y < g.H; y++) for (int x = x0; x < g.W && x <= x1; x++) if (g.charge[y * g.W + x] != 0) n++; return n; }
         static float Height(Cells g, Mat m) { long sum = 0; int n = 0; for (int y = 0; y < g.H; y++) for (int x = 0; x < g.W; x++) if (g.Get(x, y) == m) { sum += y; n++; } return n == 0 ? 0 : sum / (float)n; }
 
@@ -383,7 +384,7 @@ namespace Core
             foreach (var m in new[] { Mat.Wood, Mat.Coal })
             {
                 var c = Box(200, 100); Fill(c, m, 60, 1, 140, 6); for (int k = 0; k < 4; k++) { Fill(c, Mat.Fire, 60, 7, 140, 8); Run(c, 10); }
-                caught[at] = c.Burning;
+                caught[at] = Burning(c);
                 c = Box(200, 100); Fill(c, m, 60, 1, 140, 2); for (int x = 60; x <= 140; x++) c.Ignite(x, 2);
                 Run(c, 700); after[at] = c.Count(m); Run(c, 6000); end[at++] = c.Count(m);
             }
@@ -403,8 +404,8 @@ namespace Core
 
             // heavy gas: fills a pit from the bottom, stays, and puts out what burns there
             g = Box(200, 120); Fill(g, Mat.Rock, 60, 1, 63, 40); Fill(g, Mat.Rock, 137, 1, 140, 40); Fill(g, Mat.Heavy, 80, 60, 119, 79); Run(g, 400); int kept = g.Count(Mat.Heavy), inside = 0; for (int y = 1; y < 20; y++) for (int x = 64; x < 137; x++) if (g.Get(x, y) == Mat.Heavy) inside++;
-            h = Box(200, 120); Fill(h, Mat.Rock, 60, 1, 63, 40); Fill(h, Mat.Rock, 137, 1, 140, 40); Fill(h, Mat.Oil, 64, 1, 136, 8); for (int x = 64; x < 137; x++) h.Ignite(x, 8); Run(h, 60); int alight = h.Burning; Fill(h, Mat.Heavy, 70, 45, 130, 70); Run(h, 240);
-            add("heavy gas fills a pit and smothers fire", kept == 800 && inside > 780 && alight > 50 && h.Burning == 0 && h.Count(Mat.Fire) == 0 && h.Count(Mat.Oil) > 100, inside + " of " + kept + " in the pit; " + alight + " cells of oil burning, then " + h.Burning + ", oil left " + h.Count(Mat.Oil));
+            h = Box(200, 120); Fill(h, Mat.Rock, 60, 1, 63, 40); Fill(h, Mat.Rock, 137, 1, 140, 40); Fill(h, Mat.Oil, 64, 1, 136, 8); for (int x = 64; x < 137; x++) h.Ignite(x, 8); Run(h, 60); int alight = Burning(h); Fill(h, Mat.Heavy, 70, 45, 130, 70); Run(h, 240);
+            add("heavy gas fills a pit and smothers fire", kept == 800 && inside > 780 && alight > 50 && Burning(h) == 0 && h.Count(Mat.Fire) == 0 && h.Count(Mat.Oil) > 100, inside + " of " + kept + " in the pit; " + alight + " cells of oil burning, then " + Burning(h) + ", oil left " + h.Count(Mat.Oil));
             Run(g, 12000); add("heavy gas is gone in the end", g.Count(Mat.Heavy) == 0 && g.Awake == 0, g.Count(Mat.Heavy) + " left, awake " + g.Awake);
 
             // acid vapour: off hot molecular acid, never off acid; it eats the ceiling, not glass, and comes down as acid
@@ -442,9 +443,9 @@ namespace Core
             var g = Box(200, 100); Fill(g, Mat.Water, 1, 1, 198, 20); Run(g, 60); Fill(g, Mat.Frost, 60, 25, 140, 35); Run(g, 200); int ice = g.Count(Mat.Ice);
             var h = Box(200, 100); Fill(h, Mat.Lava, 1, 1, 198, 8); Run(h, 60); int lava = h.Count(Mat.Lava); Fill(h, Mat.Frost, 60, 12, 140, 22); Run(h, 200); int rock = lava - h.Count(Mat.Lava);
             add("cold freezes water and sets lava", ice > 100 && g.Count(Mat.Frost) == 0 && rock > 60 && h.Count(Mat.Frost) == 0, ice + " ice, " + rock + " of " + lava + " lava set");
-            g = Box(200, 100); Fill(g, Mat.Wood, 60, 1, 140, 10); for (int x = 60; x <= 140; x++) g.Ignite(x, 10); Run(g, 40); int burning = g.Burning;
+            g = Box(200, 100); Fill(g, Mat.Wood, 60, 1, 140, 10); for (int x = 60; x <= 140; x++) g.Ignite(x, 10); Run(g, 40); int burning = Burning(g);
             for (int k = 0; k < 5; k++) { for (int y = 11; y < 22; y++) for (int x = 55; x <= 145; x++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, Mat.Frost); else g.Chill(x, y); Run(g, 20); }
-            Run(g, 200); add("cold puts fire out", burning > 60 && g.Burning == 0 && g.Count(Mat.Fire) == 0, burning + " cells burning, then " + g.Burning);
+            Run(g, 200); add("cold puts fire out", burning > 60 && Burning(g) == 0 && g.Count(Mat.Fire) == 0, burning + " cells burning, then " + Burning(g));
 
             g = Box(200, 200); Fill(g, Mat.Water, 1, 1, 198, 20); Fill(g, Mat.Frost, 80, 90, 120, 100); Run(g, 400); int fallen = g.Count(Mat.Ice);
             add("cold let go high up reaches the ground", fallen > 60 && g.Count(Mat.Frost) == 0, fallen + " ice from 70 cells above");

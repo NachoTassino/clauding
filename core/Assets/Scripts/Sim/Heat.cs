@@ -12,7 +12,6 @@ namespace Core
         public int Life(int x, int y) => In(x, y) ? life[y * W + x] : 0;
         public void SetLife(int x, int y, int left) { if (!In(x, y)) return; life[y * W + x] = (byte)left; Wake(x, y); }
         public bool OnFire(int i) => life[i] != 0 && Material.All[mat[i]].burns != 0;
-        public int Burning { get { int n = 0; for (int i = 0; i < mat.Length; i++) if (OnFire(i)) n++; return n; } }
 
         // sets fire to what is at (x, y), if it is something that burns
         public void Ignite(int x, int y)

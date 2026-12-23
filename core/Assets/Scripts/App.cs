@@ -269,7 +269,7 @@ public class App : MonoBehaviour
             measured = (last == null || measured == null ? here : measured.Value.from, here);
             last = cell; return;
         }
-        if (with == Tool.Place) { if (last == null) bodies.Drop(cell, placing); last = cell; return; }      // one for each click
+        if (with == Tool.Place) { if (last == null && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) bodies.Drop(cell, placing); last = cell; return; }      // one for each click, in the room
         var from = last ?? cell;
         int hops = Mathf.Max(1, Mathf.CeilToInt((cell - from).magnitude / Mathf.Max(1, radius * .5f)));
         for (int i = 1; i <= hops; i++)

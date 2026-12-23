@@ -11,8 +11,8 @@ namespace Core
         const int Reach = 400;                   // how much a charge can cross: cells of metal
         const int Swift = 12;                    // cells it runs in a step
         const byte Lit = 10;                     // steps a cell stays electrified, in what conducts badly
-        // the better it conducts the longer it stays: 2.3 seconds in metal, .8 in brine
-        static byte Lasting(byte m) => (Mat)m switch { Mat.Metal => 138, Mat.Filings => 138, Mat.Mercury => 138, Mat.Molten => 138, Mat.Brine => 48, Mat.Acid => 18, _ => Lit };
+        // (the better it conducts the longer it stays: see `lasts` in the table)
+        static byte Lasting(byte m) => Lasts[m];
         // how much of it is left in a cell: where it stays long it wanes, and with it its harm, its light and its sparks
         public float Strength(int i) { int most = Lasting(mat[i]); return charge[i] == 0 ? 0 : most == Lit ? 1 : Math.Min(1, charge[i] / (float)most); }
         // it takes a new charge when it has none, or when it is a while since the last
@@ -28,11 +28,7 @@ namespace Core
         public bool Conducts(int x, int y) => In(x, y) && Resistance(mat[y * W + x]) != 0;
         public int Spread(int x, int y) => Conducts(x, y) ? Reach / Resistance(mat[y * W + x]) : 0;      // how far it gets from there, all round
 
-        // what a charge loses in each cell of a material, 0 when it does not conduct
-        static int Resistance(byte m) => (Mat)m switch
-        {
-            Mat.Metal => 1, Mat.Filings => 1, Mat.Mercury => 1, Mat.Molten => 1, Mat.Brine => 2, Mat.Acid => 3, Mat.Water => 5, _ => 0
-        };
+        static int Resistance(byte m) => Resists[m];
 
         void Energy(int x, int y, int i)
         {

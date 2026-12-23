@@ -79,8 +79,7 @@ namespace Core
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (!In(X, Y)) continue;
                 var there = (Mat)mat[Y * W + X];
-                float bite = Wet(there) ? vapour ? 0 : .06f : there == Mat.Metal || there == Mat.Filings ? .03f
-                    : there == Mat.Wood ? .03f : there == Mat.Sand || there == Mat.Gunpowder || there == Mat.Salt || there == Mat.Cement || there == Mat.Coal || there == Mat.Thermite ? .02f : there == Mat.Rock || there == Mat.Ice ? .006f : 0;
+                float bite = vapour && Wet(there) ? 0 : Material.All[(int)there].eaten;
                 if (bite == 0) continue;
                 Wake(x, y);                                                // stay at it while there is something to eat
                 if (Chance() >= bite * keen) continue;
@@ -109,8 +108,10 @@ namespace Core
         // A solid that formed by itself, from what froze or set, is marked by its life. When nothing holds it any longer, because it
         // set in mid air or what was under it went away, it comes loose rather than hang there: ice as water, the others as grains.
         // What was drawn is terrain and stays where it is
+        // shortcut: a piece of more than 600 cells counts as held, so a large block of ice hangs in mid air; look through all of it when that matters.
         void Harden(int x, int y, Mat m) { Set(x, y, m); life[y * W + x] = 1; }
-        static bool Crust(byte m) => m == (byte)Mat.Rock || m == (byte)Mat.Ice || m == (byte)Mat.Metal || m == (byte)Mat.Glass;
+        static readonly bool[] Crusts = Array.ConvertAll(Material.All, m => m.loosens != Mat.Air);
+        static bool Crust(byte m) => Crusts[m];
         int judged;                              // a cell `seen` after this was found to be held, in this same step
 
         bool Adrift(int x, int y)
@@ -128,7 +129,7 @@ namespace Core
                     if (seen[j] == tour) continue;
                     seen[j] = tour; piece.Add(j);
                 }
-            foreach (int i in piece) Set(i % W, i / W, mat[i] == (byte)Mat.Ice ? Mat.Water : mat[i] == (byte)Mat.Metal ? Mat.Filings : Mat.Sand);
+            foreach (int i in piece) Set(i % W, i / W, Material.All[mat[i]].loosens);
             return true;
         }
         readonly List<int> piece = new List<int>();
@@ -167,19 +168,8 @@ namespace Core
         {
             if (!In(x, y)) return 0;
             int i = y * W + x;
-            var m = Get(x, y);
-            if (charge[i] != 0 && m != Mat.Crystal) return 40 * Strength(i);
-            if (OnFire(i)) return m == Mat.Thermite ? 80 : 25;
-            switch (m)
-            {
-                case Mat.Lava: case Mat.Molten: case Mat.MoltenGlass: return 100;
-                case Mat.Molecular: return 80;
-                case Mat.Spark: return 40;
-                case Mat.Acid: return 35;
-                case Mat.Fire: return 25;
-                case Mat.AcidVapour: return 15;
-                default: return 0;
-            }
+            if (charge[i] != 0 && mat[i] != (byte)Mat.Crystal) return 40 * Strength(i);
+            return OnFire(i) ? Material.All[mat[i]].alight : Material.All[mat[i]].harm;
         }
 
         // a cell of new matter comes out at (x, y) with this speed, in cells a step, making room for itself. False when it cannot

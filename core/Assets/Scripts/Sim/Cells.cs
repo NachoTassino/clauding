@@ -64,6 +64,8 @@ namespace Core
         static readonly Kind[] Kinds = Array.ConvertAll(Material.All, m => m.kind);
         static readonly float[] Weights = Array.ConvertAll(Material.All, m => m.density);
         static readonly bool[] Opens = Array.ConvertAll(Material.All, m => m.kind == Kind.Empty || m.kind == Kind.Gas || m.kind == Kind.Energy);
+        static readonly int[] Resists = Array.ConvertAll(Material.All, m => m.resists);
+        static readonly byte[] Lasts = Array.ConvertAll(Material.All, m => m.lasts);
         static Kind KindOf(byte m) => Kinds[m];
 
         public void Set(int x, int y, Mat m)
@@ -71,10 +73,8 @@ namespace Core
             if (!In(x, y)) return;
             int i = y * W + x;
             mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false; node[i] = 0; charge[i] = 0;
-            life[i] = (byte)(m == Mat.Fire ? 12 + Roll() % 24 : m == Mat.Smoke ? 50 + Roll() % 70 : m == Mat.Steam || m == Mat.AcidVapour ? 110 + Roll() % 100
-                : m == Mat.Fumes || m == Mat.Oxygen || m == Mat.Heavy ? 200 + Roll() % 56 : m == Mat.Molten || m == Mat.MoltenGlass ? 150 + Roll() % 100
-                : m == Mat.Spark ? 12 + Roll() % 14 : m == Mat.Magnet ? 20 + Roll() % 30
-                : m == Mat.Cement ? 236 + Roll() % 20 : m == Mat.Frost ? 120 + Roll() % 80 : 0);
+            ref readonly var info = ref Material.All[(int)m];
+            life[i] = info.life == 0 ? (byte)0 : (byte)(info.life + Roll() % info.spread);
             Wake(x, y);
             Mark(x - Sight, y, x + Sight, y + 1);
         }

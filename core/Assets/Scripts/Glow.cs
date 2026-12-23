@@ -25,15 +25,9 @@ public class Glow
     public Vector2 Reach => new Vector2(w * Side, h * Side);          // in cells
 
     // what a full cell of each material gives, and which of them stop the light
-    static readonly Vector3[] shine = System.Array.ConvertAll(Core.Material.All, _ => Vector3.zero);
+    static readonly Vector3[] shine = System.Array.ConvertAll(Core.Material.All, m => new Vector3(m.shines >> 16, m.shines >> 8 & 255, m.shines & 255) / 255);
     static readonly bool[] stops = System.Array.ConvertAll(Core.Material.All, m => m.kind == Kind.Static || m.kind == Kind.Powder);
-    static Glow()
-    {
-        shine[(int)Mat.Fire] = new Vector3(1, .6f, .2f); shine[(int)Mat.Lava] = new Vector3(.9f, .35f, .08f);
-        shine[(int)Mat.Molten] = new Vector3(1, .62f, .28f); shine[(int)Mat.MoltenGlass] = new Vector3(.8f, .4f, .16f);
-        shine[(int)Mat.Spark] = Electric; shine[(int)Mat.Magnet] = new Vector3(.45f, .15f, .55f);
-        stops[(int)Mat.Actor] = stops[(int)Mat.Glass] = false;
-    }
+    static Glow() { stops[(int)Mat.Actor] = stops[(int)Mat.Glass] = false; }
     static readonly Vector3 Electric = new Vector3(.45f, .75f, 1), Embers = new Vector3(1, .55f, .18f), Stored = new Vector3(.55f, .4f, .95f);
 
     // a light that is not in the grid, for the next picture

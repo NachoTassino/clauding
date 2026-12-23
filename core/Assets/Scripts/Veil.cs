@@ -16,15 +16,7 @@ public class Veil
     public Veil(Cells grid, Color32[] tones) { this.grid = grid; this.tones = tones; laid = new byte[grid.W * grid.H]; }
 
     // how much of what is inside each liquid hides
-    static readonly float[] hides = System.Array.ConvertAll(Core.Material.All, m => m.kind == Kind.Liquid ? .58f : 0);
-    static Veil()
-    {
-        hides[(int)Mat.Acid] = .66f; hides[(int)Mat.Molecular] = .7f; hides[(int)Mat.Oil] = .8f;
-        foreach (var m in new[] { Mat.Lava, Mat.Molten, Mat.MoltenGlass, Mat.Mercury, Mat.Cement }) hides[(int)m] = .88f;
-        // powder covers him whole; salt lets a little through
-        for (int i = 0; i < hides.Length; i++) if (Core.Material.All[i].kind == Kind.Powder) hides[i] = 1;
-        hides[(int)Mat.Salt] = .75f;
-    }
+    static readonly float[] hides = System.Array.ConvertAll(Core.Material.All, m => m.hides);
 
     // the grain of the liquid stands still over what moves in it
     Color32 Tone(int liquid, int i)
