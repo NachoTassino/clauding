@@ -56,11 +56,13 @@ namespace Core
         // nothing in the way of matter: air, or a gas or a flame, which change places with what comes
         bool Open(int x, int y)
         {
-            if (!In(x, y)) return false;
-            var kind = KindOf(mat[y * W + x]);
-            return kind == Kind.Empty || kind == Kind.Gas || kind == Kind.Energy;
+            return x >= 0 && y >= 0 && x < W && y < H && Opens[mat[y * W + x]];
         }
-        static Kind KindOf(byte m) => Material.All[m].kind;
+        // the columns of the table read for every cell of every step, flat: a row of it is much slower to reach
+        static readonly Kind[] Kinds = Array.ConvertAll(Material.All, m => m.kind);
+        static readonly float[] Weights = Array.ConvertAll(Material.All, m => m.density);
+        static readonly bool[] Opens = Array.ConvertAll(Material.All, m => m.kind == Kind.Empty || m.kind == Kind.Gas || m.kind == Kind.Energy);
+        static Kind KindOf(byte m) => Kinds[m];
 
         public void Set(int x, int y, Mat m)
         {
@@ -95,6 +97,7 @@ namespace Core
 
         readonly int[] seen;                     // the last search that came by each cell
         int tour;
+        int[] trail;                             // where that search still has to go
         const float Splashing = 200f / 60;       // only a hit faster than the player runs throws drops
         const float Highest = 1.8f;              // ...and none rises faster than this
 
@@ -105,12 +108,13 @@ namespace Core
         public bool MakeRoom(List<(int x, int y)> taken, Func<int, int, bool> inside, List<(int x, int y)> left, int middle, float hit, bool seals)
         {
             // liquid at (X, Y) that the one at c can get to by going round: joined with it, or of its kind where nothing is known yet
-            bool Kin((int x, int y) c, Mat what, int X, int Y)
+            // (`root` is what the one at c is joined with, 0 when not known)
+            bool Kin(int root, byte what, int X, int Y)
             {
-                if (inside(X, Y) || Get(X, Y) != what) return false;
-                if (!seals) return true;
-                int a = NodeAt(c.x, c.y), b = NodeAt(X, Y);
-                return a == 0 || b != 0 && Joined(a, H) == Joined(b, H);
+                if (X < 0 || Y < 0 || X >= W || Y >= H || mat[Y * W + X] != what || inside(X, Y)) return false;
+                if (root == 0) return true;
+                int b = node[Y * W + X];
+                return b != 0 && root == Joined(b, H);
             }
             var homeless = new List<(int x, int y)>();
             int low = int.MaxValue, high = int.MinValue;
@@ -132,8 +136,9 @@ namespace Core
                 if (kind != Kind.Liquid && kind != Kind.Powder) continue;
                 // liquid goes round to a cell just left, if it is joined with what touches it: the same row first
                 // While it moves it is not known what it is joined with: then what lies on the object is lifted first
-                var what = Get(c.x, c.y);
-                if (seals && NodeAt(c.x, c.y) == 0 && Raise(c.x, c.y, inside)) continue;
+                byte what = mat[c.y * W + c.x];
+                int root = seals && NodeAt(c.x, c.y) != 0 ? Joined(NodeAt(c.x, c.y), H) : 0;
+                if (seals && root == 0 && Raise(c.x, c.y, inside)) continue;
                 List<int> found = null; int best = -1, at = 0;
                 for (int away = 0; best < 0 && (away <= 2 || c.y - away >= first); away++)
                     for (int up = 1; up >= -1; up -= 2)
@@ -144,7 +149,7 @@ namespace Core
                         for (int i = 0, off = int.MaxValue; i < found.Count; i++)
                         {
                             int X = found[i], d = Math.Abs(X - c.x);
-                            if (d < off && (Kin(c, what, X, at - 1) || Kin(c, what, X - 1, at) || Kin(c, what, X + 1, at) || Kin(c, what, X, at + 1))) { off = d; best = i; }
+                            if (d < off && (Kin(root, what, X, at - 1) || Kin(root, what, X - 1, at) || Kin(root, what, X + 1, at) || Kin(root, what, X, at + 1))) { off = d; best = i; }
                         }
                         if (best >= 0) break;
                     }
@@ -165,22 +170,31 @@ namespace Core
 
             // out through the liquid to the nearest open surfaces, as many as there are cells to place
             tour++;
-            foreach (var (X, Y) in homeless) seen[Y * W + X] = tour;
-            var queue = new Queue<(int x, int y)>(homeless);
+            // (it goes through thousands of cells for each object that moves in a liquid: hence the plain array for a queue)
+            trail ??= new int[W * H];
+            int head = 0, tail = 0;
+            foreach (var (X, Y) in homeless) { seen[Y * W + X] = tour; trail[tail++] = Y * W + X; }
             var open = new List<(int x, int y)>();
-            while (queue.Count > 0 && open.Count < homeless.Count)
+            // onto liquid or ground: not on top of an object, nor on the tip of a thread of water climbing its own side
+            bool Firm(int X, int Y) => !inside(X, Y) && Get(X, Y) != Mat.Air;
+            int west = Math.Max(0, middle - 200), east = Math.Min(W - 1, middle + 200), bottom = Math.Max(0, low - 10), top = Math.Min(H - 1, high + 60);
+            while (head < tail && open.Count < homeless.Count)
             {
-                var (X, Y) = queue.Dequeue();
+                int at = trail[head++], Y = at / W, X = at - Y * W;
                 for (int k = 0; k < 4; k++)                 // up, right, left, down
                 {
-                    int u = X + (k == 1 ? 1 : k == 2 ? -1 : 0), v = Y + (k == 0 ? 1 : k == 3 ? -1 : 0);
-                    if (!In(u, v) || Math.Abs(u - middle) > 200 || v < low - 10 || v > high + 60 || seen[v * W + u] == tour) continue;
-                    seen[v * W + u] = tour;
-                    if (inside(u, v) && seals) continue;
-                    if (inside(u, v) || KindAt(u, v) == Kind.Liquid) { queue.Enqueue((u, v)); continue; }
-                    // onto liquid or ground: not on top of an object, nor on the tip of a thread of water climbing its own side
-                    bool Firm(int X, int Y) => !inside(X, Y) && Get(X, Y) != Mat.Air;
-                    if (Get(u, v) == Mat.Air && Firm(u, v - 1) && !Holds(u, v - 1) && (Firm(u - 1, v - 1) || Firm(u + 1, v - 1))) open.Add((u, v));
+                    int u = X, v = Y;
+                    if (k == 0) v++; else if (k == 1) u++; else if (k == 2) u--; else v--;
+                    if (u < west || u > east || v < bottom || v > top) continue;
+                    int j = v * W + u;
+                    if (seen[j] == tour) continue;
+                    seen[j] = tour;
+                    byte there = mat[j];
+                    var kind = Kinds[there];
+                    if (kind == Kind.Static && seals) continue;
+                    if (inside(u, v)) { if (!seals) trail[tail++] = j; }
+                    else if (kind == Kind.Liquid) trail[tail++] = j;
+                    else if (there == (byte)Mat.Air && Firm(u, v - 1) && !Holds(u, v - 1) && (Firm(u - 1, v - 1) || Firm(u + 1, v - 1))) open.Add((u, v));
                 }
             }
             // always onto the lowest, so that narrow gaps fill evenly
@@ -214,10 +228,9 @@ namespace Core
         // liquid met from below, nearer the top of the object than the bottom, comes out on top of what lies there. False when it was not
         bool Raise(int x, int y, Func<int, int, bool> inside)
         {
-            int up = 1, down = 1;
-            while (inside(x, y + up)) up++;
-            while (inside(x, y - down)) down++;
-            if (up >= down) return false;
+            int up = 1;
+            for (; inside(x, y + up); up++) if (!inside(x, y - up)) return false;
+            if (!inside(x, y - up)) return false;
             int Y = y + up;
             while (KindAt(x, Y) == Kind.Liquid) Y++;
             if (Get(x, Y) != Mat.Air) return false;
@@ -248,13 +261,17 @@ namespace Core
 
         void Mark(int x0, int y0, int x1, int y1)
         {
-            x0 = Math.Max(0, x0); y0 = Math.Max(0, y0); x1 = Math.Min(W - 1, x1); y1 = Math.Min(H - 1, y1);
-            for (int by = y0 / Block; by <= y1 / Block; by++)
-                for (int bx = x0 / Block; bx <= x1 / Block; bx++)
+            // written out, with no calls: it runs several times for every cell that moves
+            if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 >= W) x1 = W - 1; if (y1 >= H) y1 = H - 1;
+            if (x1 < 0 || y1 < 0) return;
+            int bx1 = x1 / Block, by1 = y1 / Block;
+            for (int by = y0 / Block; by <= by1; by++)
+                for (int bx = x0 / Block; bx <= bx1; bx++)
                 {
                     ref var r = ref next[by * bw + bx];
-                    int left = Math.Max(bx * Block, x0), right = Math.Min(bx * Block + Block - 1, x1);
-                    int low = Math.Max(by * Block, y0), high = Math.Min(by * Block + Block - 1, y1);
+                    if (r.x0 <= x0 && r.x1 >= x1 && r.y0 <= y0 && r.y1 >= y1) continue;
+                    int left = bx * Block, right = left + Block - 1, low = by * Block, high = low + Block - 1;
+                    if (left < x0) left = x0; if (right > x1) right = x1; if (low < y0) low = y0; if (high > y1) high = y1;
                     if (left < r.x0) r.x0 = left; if (right > r.x1) r.x1 = right;
                     if (low < r.y0) r.y0 = low; if (high > r.y1) r.y1 = high;
                 }
@@ -290,6 +307,7 @@ namespace Core
                         }
                         else if (mat[i] == (byte)Mat.Ice) Ice(x, y);
                         var kind = KindOf(mat[i]);
+                        if (kind == Kind.Liquid && vx[i] == 0 && vy[i] == 0 && x > 0 && y > 0 && x < W - 1 && Still(i)) { side[i] = 0; alone[i] = false; continue; }
                         if (kind == Kind.Powder || kind == Kind.Liquid) Move(x, y, i, kind);
                         else if (kind == Kind.Energy) Energy(x, y, i);
                         else if (kind == Kind.Gas) Drift(x, y, i);
@@ -304,10 +322,9 @@ namespace Core
         // may a cell of `m` take the place of what is at (x, y)? Empty always; a liquid lighter than it too
         bool Yields(byte m, int x, int y)
         {
-            if (!In(x, y)) return false;
+            if (x < 0 || y < 0 || x >= W || y >= H) return false;
             var there = mat[y * W + x];
-            if (Open(x, y)) return true;
-            return KindOf(there) == Kind.Liquid && Material.All[m].density > Material.All[there].density;
+            return Opens[there] || there != m && Kinds[there] == Kind.Liquid && Weights[m] > Weights[there];
         }
 
         // the same liquid, for what it holds on to and what it levels with: brine is only water with something in it
@@ -327,9 +344,18 @@ namespace Core
             return b;
         }
 
+        // deep in a liquid at rest, one that does nothing to its own, a cell can neither move nor be dragged: most of a pool is this
+        bool Still(int i)
+        {
+            byte m = mat[i];
+            return (m == (byte)Mat.Water || m == (byte)Mat.Oil || m == (byte)Mat.Mercury || m == (byte)Mat.Brine)
+                && mat[i - W] == m && mat[i - 1] == m && mat[i + 1] == m && mat[i - W - 1] == m && mat[i - W + 1] == m
+                && vx[i - W] == 0 && vx[i - 1] == 0 && vx[i + 1] == 0 && (i + W >= mat.Length || mat[i + W] != m || vx[i + W] == 0);
+        }
+
         void Move(int x, int y, int i, Kind kind)
         {
-            byte m = mat[i]; var info = Material.All[m];
+            byte m = mat[i]; ref readonly var info = ref Material.All[m];
             if (Reacts(x, y, i, (Mat)m)) return;
             if (kind == Kind.Liquid) Share(x, y, i, info);
             vy[i] = Math.Max(vy[i] - Pull, -Fastest);
@@ -346,7 +372,7 @@ namespace Core
             vy[i] = 0; alone[i] = false;
             if (Glide(x, y, i, kind)) return;
             // heavier resting on a lighter liquid: they trade places little by little
-            if (beneath == Kind.Liquid && under != m && info.density > Material.All[under].density)
+            if (beneath == Kind.Liquid && under != m && info.density > Weights[under])
             {
                 if (Chance() < .3f) Swap(x, y, x, y - 1); else Wake(x, y);
                 return;
@@ -356,7 +382,7 @@ namespace Core
 
         // viscosity: a liquid cell takes on some of the sideways speed of its own kind around it (never the falling speed: that
         // would mix cells already moved this step with ones that have not, and pull a falling body apart)
-        void Share(int x, int y, int i, Material info)
+        void Share(int x, int y, int i, in Material info)
         {
             float sum = 0; int n = 0;
             byte m = mat[i];
@@ -396,7 +422,7 @@ namespace Core
         bool Glide(int x, int y, int i, Kind kind)
         {
             float s = vx[i];
-            var info = Material.All[mat[i]];
+            ref readonly var info = ref Material.All[mat[i]];
             if (!Open(x, y - 1)) s *= kind == Kind.Powder ? .6f : .94f - info.viscosity * .2f;
             else s *= .97f;
             s = Math.Max(-Widest, Math.Min(Widest, s));
@@ -508,7 +534,7 @@ namespace Core
         // at rest: slide down a slope, and a liquid runs on towards somewhere lower
         void Settle(int x, int y, int i, Kind kind)
         {
-            byte m = mat[i]; var info = Material.All[m];
+            byte m = mat[i]; ref readonly var info = ref Material.All[m];
             int dir = (Roll() & 1) == 0 ? 1 : -1;
             for (int turn = 0; turn < 2; turn++, dir = -dir)
                 if (Yields(m, x + dir, y - 1))

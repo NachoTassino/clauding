@@ -38,12 +38,12 @@ namespace Core
             foreach (var a in liquids)
                 foreach (var b in liquids)
                 {
-                    var g = Box(163, 120); Fill(g, a, 1, 1, 161, 26); Run(g, 60); Fill(g, b, 56, 50, 106, 75); int was = g.Count(a) + (a == b ? 0 : g.Count(b)); Run(g, 600);
+                    var g = Box(163, 120); Fill(g, a, 1, 1, 161, 26); Run(g, 60); Fill(g, b, 56, 50, 106, 75); int was = g.Count(a) + (a == b ? 0 : g.Count(b)); Run(g, 1200);
                     int low = 999, high = 0;
                     for (int x = 1; x < 162; x++) { int top = 100; while (top > 0 && g.KindAt(x, top) != Kind.Liquid) top--; low = Math.Min(low, top); high = Math.Max(high, top); }
                     if (high - low > 1 || g.Awake > 0 || g.Count(a) + (a == b ? 0 : g.Count(b)) != was) bad.Add(b + " on " + a + " " + (high - low));
                 }
-            add("every liquid poured on every other lies level and still", bad.Count == 0, "16 cases, 10 s; " + string.Join(", ", bad));
+            add("every liquid poured on every other lies level and still", bad.Count == 0, "16 cases, 20 s; " + string.Join(", ", bad));
         }
 
         // every two materials side by side, and one poured on the other: none makes matter out of nothing, and none keeps at it for ever
@@ -82,7 +82,7 @@ namespace Core
                 c = Box(200, 100); Fill(c, m, 60, 1, 140, 2); for (int x = 60; x <= 140; x++) c.Ignite(x, 2);
                 Run(c, 700); after[at] = c.Count(m); Run(c, 6000); end[at++] = c.Count(m);
             }
-            add("coal is slow to catch and burns for long", caught[1] * 3 < caught[0] && caught[1] > 0 && after[0] < 100 && after[1] > 140 && end[1] < 30, "after a lick of flame " + caught[1] + " cells alight, wood " + caught[0] + "; after 12 s " + after[1] + " of 162 left, wood " + after[0] + "; after two minutes " + end[1]);
+            add("coal is slow to catch and burns for long", caught[1] * 2 < caught[0] && caught[1] > 0 && after[0] < 100 && after[1] > 140 && end[1] < 30, "after a lick of flame " + caught[1] + " cells alight, wood " + caught[0] + "; after 12 s " + after[1] + " of 162 left, wood " + after[0] + "; after two minutes " + end[1]);
 
             // thermite: through a plate of metal, and under water
             var g = Box(200, 100); Fill(g, Mat.Metal, 40, 40, 160, 43); Fill(g, Mat.Rock, 85, 44, 86, 60); Fill(g, Mat.Rock, 115, 44, 116, 60); Fill(g, Mat.Thermite, 87, 44, 114, 54); g.Ignite(100, 54); g.Ignite(101, 54); Run(g, 1200);

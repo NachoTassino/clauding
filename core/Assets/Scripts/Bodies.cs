@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Core;
 using Unity.U2D.Physics;
 using UnityEngine;
@@ -32,14 +33,16 @@ public class Bodies
 
     public readonly List<Body> list = new List<Body>();
     readonly Cells grid;
-    readonly Dictionary<int, (PhysicsBody body, long hash)> ground = new Dictionary<int, (PhysicsBody, long)>();
+    readonly Dictionary<int, PhysicsBody> ground = new Dictionary<int, PhysicsBody>();
     // for each set of joined liquid (see Cells.Joined): what the objects in it put aside beyond their cells, how wide they are
     // together, and where the lowest of their tops and the highest of their bottoms are
     readonly Dictionary<int, (float more, float wide, float top, float bottom)> beyond = new Dictionary<int, (float, float, float, float)>();
     readonly int[] mark;                       // the write in which each cell was last an object's: before it, and after it
     int turn;
+    readonly HashSet<int> changed = new HashSet<int>();      // the blocks where the terrain is not as it was
     const int Edge = -1;                       // the key in `ground` of the walls around the world
     readonly bool[] solid;                     // the terrain: what stands still
+    static readonly Kind[] Kinds = System.Array.ConvertAll(Core.Material.All, m => m.kind);
 
     public Bodies(Cells grid) { this.grid = grid; solid = new bool[grid.W * grid.H]; mark = new int[grid.W * grid.H]; }
 
@@ -47,7 +50,7 @@ public class Bodies
     {
         foreach (var b in list) { Lift(b); b.physics.Destroy(); }
         list.Clear();
-        foreach (var g in ground.Values) g.body.Destroy();
+        foreach (var g in ground.Values) g.Destroy();
         ground.Clear();
     }
 
@@ -177,19 +180,25 @@ public class Bodies
     }
 
     // the cells whose middle falls inside the drawing where the body now is
-    List<(int x, int y, int pixel)> Cover(Body b)
+    List<(int x, int y, int pixel)> Cover(Body b) => Cover(b.shape, Pose(b));
+    List<(int x, int y, int pixel)> Cover(Shape s, (Vector2 p, float cos, float sin) pose)
     {
-        var (p, cos, sin) = Pose(b);
-        var s = b.shape;
+        var (p, cos, sin) = pose;
         float reach = Reach(s);
-        var found = new List<(int, int, int)>();
-        for (int y = Mathf.FloorToInt(p.y - reach); y <= p.y + reach; y++)
-            for (int x = Mathf.FloorToInt(p.x - reach); x <= p.x + reach; x++)
+        var found = new List<(int, int, int)>(s.Count + 64);
+        int x0 = Mathf.Max(0, Mathf.FloorToInt(p.x - reach)), x1 = Mathf.Min(grid.W - 1, Mathf.FloorToInt(p.x + reach));
+        int y0 = Mathf.Max(0, Mathf.FloorToInt(p.y - reach)), y1 = Mathf.Min(grid.H - 1, Mathf.FloorToInt(p.y + reach));
+        for (int y = y0; y <= y1; y++)
+        {
+            float dy = y + .5f - p.y, across = sin * dy + s.Mx, up = cos * dy + s.My;
+            for (int x = x0; x <= x1; x++)
             {
-                float dx = x + .5f - p.x, dy = y + .5f - p.y;
-                int u = Mathf.FloorToInt(cos * dx + sin * dy + s.Mx), v = Mathf.FloorToInt(-sin * dx + cos * dy + s.My);
-                if (grid.In(x, y) && s.Has(u, v)) found.Add((x, y, v * s.W + u));
+                float dx = x + .5f - p.x, fu = cos * dx + across, fv = up - sin * dx;
+                if (fu < 0 || fv < 0) continue;                 // and so the cast is a floor, much cheaper than calling it
+                int u = (int)fu, v = (int)fv;
+                if (s.Has(u, v)) found.Add((x, y, v * s.W + u));
             }
+        }
         return found;
     }
 
@@ -199,9 +208,9 @@ public class Bodies
         if (list.Count > 0) Ground();
         // the grid moves water by whole cells and an object moves smoothly: what each really puts aside, beyond its cells
         beyond.Clear();
+        Parallel.For(0, list.Count, i => list[i].joined = Afloat(list[i]));
         foreach (var b in list)
         {
-            b.joined = Afloat(b);
             if (b.joined == 0) continue;
             int root = grid.Joined(b.joined, grid.H);
             int x0 = int.MaxValue, x1 = 0, top = 0, bottom = int.MaxValue;
@@ -209,12 +218,20 @@ public class Bodies
             if (!beyond.TryGetValue(root, out var sum)) sum.top = float.MaxValue;
             beyond[root] = (sum.more + b.beyond, sum.wide + x1 - x0 + 1, Mathf.Min(sum.top, top), Mathf.Max(sum.bottom, bottom));
         }
-        foreach (var b in list) { Float(b); Carry(b); }
+        foreach (var b in list) Float(b); 
+        var bears = new (float net, float turn, float load)[list.Count]; var middles = new float[list.Count];
+        for (int i = 0; i < bears.Length; i++) middles[i] = Pose(list[i]).p.x;
+        Parallel.For(0, bears.Length, i => bears[i] = Bears(list[i], middles[i]));
+        for (int i = 0; i < bears.Length; i++) Carry(list[i], bears[i]);
         Blasted();
         Attracted();
         if (player != null) Meet(player);
         App.Physics.Simulate(1f / 60);
-        foreach (var b in list) Write(b);
+        // where each now lies is worked out for all at once; writing them, one after another
+        var poses = new (Vector2 p, float cos, float sin)[list.Count]; var covers = new List<(int x, int y, int pixel)>[list.Count];
+        for (int i = 0; i < poses.Length; i++) poses[i] = Pose(list[i]);
+        Parallel.For(0, poses.Length, i => covers[i] = Cover(list[i].shape, poses[i]));
+        for (int i = 0; i < covers.Length; i++) Write(list[i], covers[i]);
     }
 
     // takes it out of the grid; or, with `stay`, only out of the cells without that mark
@@ -224,27 +241,31 @@ public class Bodies
         {
             var (x, y) = b.cells[k];
             int i = y * grid.W + x;
-            if (grid.Get(x, y) == b.mat) b.shape.burn[b.pixels[k]] = (byte)grid.Life(x, y);
+            bool there = grid.mat[i] == (byte)b.mat;
+            if (there) b.shape.burn[b.pixels[k]] = grid.life[i];
             if (stay != 0 && mark[i] == stay) continue;
             grid.held[i] = false;
-            if (grid.Get(x, y) == b.mat) grid.Set(x, y, Mat.Air);
+            if (there) grid.Set(x, y, Mat.Air);
         }
         b.cells.Clear(); b.pixels.Clear();
     }
 
-    void Write(Body b)
+    void Write(Body b) => Write(b, Cover(b));
+    void Write(Body b, List<(int x, int y, int pixel)> cover)
     {
         int mine = ++turn;
         foreach (var (x, y) in b.cells) mark[y * grid.W + x] = mine;
         var taken = new List<(int x, int y)>();
         var pixels = new List<int>();
-        foreach (var (x, y, pixel) in Cover(b))
+        foreach (var (x, y, pixel) in cover)
         {
-            var kind = grid.KindAt(x, y);
-            if (kind == Kind.Static && mark[y * grid.W + x] != mine) continue;       // the terrain, the player, or another object
-            if (kind == Kind.Powder && solid[y * grid.W + x]) continue;        // the bedded sand it rests on stays
+            int i = y * grid.W + x;
+            var kind = Kinds[grid.mat[i]];
+            if (kind == Kind.Static && mark[i] != mine) continue;       // the terrain, the player, or another object
+            if (kind == Kind.Powder && solid[i]) continue;        // the bedded sand it rests on stays
             taken.Add((x, y)); pixels.Add(pixel);
         }
+       
         if (taken.Count == b.cells.Count)
         {
             bool same = true;
@@ -259,16 +280,19 @@ public class Bodies
         Lift(b, now);
         var (p, _, _) = Pose(b);
         float hit = -b.physics.linearVelocity.y * Unit / 60;
-        grid.MakeRoom(taken, (x, y) => grid.In(x, y) && mark[y * grid.W + x] == now, left, (int)p.x, hit, true);
+        var fresh = new List<(int x, int y)>();
+        foreach (var (x, y) in taken) if (!grid.Holds(x, y)) fresh.Add((x, y));
+        grid.MakeRoom(fresh, (x, y) => grid.In(x, y) && mark[y * grid.W + x] == now, left, (int)p.x, hit, true);
         for (int i = 0; i < taken.Count; i++)
         {
             var (x, y) = taken[i];
             byte tone = b.shape.tone[pixels[i]], burn = b.shape.burn[pixels[i]];
-            if (grid.Holds(x, y)) grid.shade[y * grid.W + x] = tone;            // it was there already: only another pixel of it
-            else if (grid.Get(x, y) == Mat.Air) grid.Set(x, y, b.mat, tone);
+            int at = y * grid.W + x;
+            if (grid.held[at]) grid.shade[at] = tone;                           // it was there already: only another pixel of it
+            else if (grid.mat[at] == (byte)Mat.Air) grid.Set(x, y, b.mat, tone);
             else continue;                                                      // there was nowhere to put it: better a gap
-            if (grid.Life(x, y) != burn) grid.SetLife(x, y, burn);
-            grid.held[y * grid.W + x] = true;
+            if (grid.life[at] != burn) grid.SetLife(x, y, burn);
+            grid.held[at] = true;
             b.cells.Add((x, y)); b.pixels.Add(pixels[i]);
         }
     }
@@ -328,14 +352,18 @@ public class Bodies
                 for (int u = 0; u < s.W; u++)
                 {
                     if (!s.Has(u, v)) continue;
-                    var w = World(pose, s, u + .5f, v + .5f);
+                    float y = pose.p.y + pose.sin * (u + .5f - s.Mx) + pose.cos * (v + .5f - s.My);
                     float part = 0, lift = 0;
-                    foreach (var (level, weight) in liquids)
+                    for (int k = 0; k < liquids.Count; k++)
                     {
-                        float reaches = Mathf.Max(part, Mathf.Clamp01(level - (w.y - .5f)));
-                        lift += (reaches - part) * weight; part = reaches;
+                        float reaches = liquids[k].level - (y - .5f);
+                        if (reaches > 1) reaches = 1;
+                        if (reaches <= part) continue;
+                        lift += (reaches - part) * liquids[k].weight; part = reaches;
                     }
-                    under += part; force += lift; at += w * lift;
+                    if (part == 0) continue;
+                    under += part; force += lift;
+                    at.x += (pose.p.x + pose.cos * (u + .5f - s.Mx) - pose.sin * (v + .5f - s.My)) * lift; at.y += y * lift;
                 }
             if (force > 0)
             {
@@ -366,10 +394,10 @@ public class Bodies
 
     // What lies on it presses on it, column by column, each cell by the weight of its material. And where it keeps the liquid
     // around it out, as a boat does, what is below that level lifts it, be it air or cargo
-    void Carry(Body b)
+    // (looked up for all the objects at once, and applied one after another)
+    (float net, float turn, float load) Bears(Body b, float middle)
     {
         int sea = b.joined == 0 ? 0 : grid.Joined(b.joined, grid.H);
-        var (p, _, _) = Pose(b);
         float net = 0, turn = 0, load = 0;
         foreach (var (x, y) in b.cells)
         {
@@ -394,8 +422,14 @@ public class Bodies
                 column += outside;
                 if (lies) column -= Core.Material.All[(int)what].density;
             }
-            net += column; turn += column * (x + .5f - p.x); load += Mathf.Abs(column);
+            net += column; turn += column * (x + .5f - middle); load += Mathf.Abs(column);
         }
+        return (net, turn, load);
+    }
+
+    static void Carry(Body b, (float net, float turn, float load) bears)
+    {
+        var (net, turn, load) = bears;
         bool changed = Mathf.Abs(load - b.load) > 1;
         b.load = load;
         if (load == 0) return;
@@ -558,12 +592,17 @@ public class Bodies
     {
         // row by row from the bottom, straight over the array: this runs every step
         int w = grid.W;
+        var mat = grid.mat; var held = grid.held;
+        changed.Clear();
         for (int i = 0; i < solid.Length; i++)
         {
-            var m = (Mat)grid.mat[i];
-            var kind = Core.Material.All[(int)m].kind;
-            solid[i] = kind == Kind.Static && m != Mat.Actor && !grid.held[i]
-                || kind == Kind.Powder && (i < w || solid[i - w]);       // a powder holds only if it stands on something that does
+            byte m = mat[i];
+            var kind = Kinds[m];
+            bool now = kind == Kind.Static ? m != (byte)Mat.Actor && !held[i]
+                : kind == Kind.Powder && (i < w || solid[i - w]);       // a powder holds only if it stands on something that does
+            if (now == solid[i]) continue;
+            solid[i] = now;
+            changed.Add(i / w / Cells.Block * 1000 + i % w / Cells.Block);
         }
         if (!ground.ContainsKey(Edge))
         {
@@ -574,18 +613,15 @@ public class Bodies
             void Wall(float x, float y, float wide, float tall) => around.CreateShape(PolygonGeometry.CreateBox(new Vector2(wide, tall) / Unit, 0, new PhysicsTransform(new Vector2(x, y) / Unit), false));
             Wall(w / 2f, -50, w + 200, 100); Wall(w / 2f, grid.H + 50, w + 200, 100);
             Wall(-50, grid.H / 2f, 100, grid.H); Wall(w + 50, grid.H / 2f, 100, grid.H);
-            ground[Edge] = (around, 0);
+            ground[Edge] = around;
         }
         const int B = Cells.Block;
         for (int by = 0; by * B < grid.H; by++)
             for (int bx = 0; bx * B < grid.W; bx++)
             {
                 int x0 = bx * B, y0 = by * B, x1 = Mathf.Min(x0 + B, grid.W) - 1, y1 = Mathf.Min(y0 + B, grid.H) - 1;
-                long hash = 17;
-                for (int y = y0; y <= y1; y++)
-                    for (int x = x0; x <= x1; x++) hash = hash * 31 + (solid[y * grid.W + x] ? 1 : 2);
                 int key = by * 1000 + bx;
-                if (ground.TryGetValue(key, out var old)) { if (old.hash == hash) continue; old.body.Destroy(); }
+                if (ground.TryGetValue(key, out var old)) { if (!changed.Contains(key)) continue; old.Destroy(); }
                 var def = PhysicsBodyDefinition.defaultDefinition;
                 def.type = PhysicsBody.BodyType.Static;
                 var body = App.Physics.CreateBody(def);
@@ -594,7 +630,7 @@ public class Bodies
                     var middle = new Vector2(r.x + r.w * .5f, r.y + r.h * .5f) / Unit;
                     body.CreateShape(PolygonGeometry.CreateBox(new Vector2(r.w, r.h) / Unit, 0, new PhysicsTransform(middle), false));
                 }
-                ground[key] = (body, hash);
+                ground[key] = body;
             }
     }
 }

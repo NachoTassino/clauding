@@ -422,7 +422,7 @@ public class SelfTest : MonoBehaviour
         New(App.W, App.H); Fill(g, Mat.Water, 1, 1, App.W - 2, 90); Fill(g, Mat.Water, 1, 91, 200, 250);
         for (int i = 0; i < 25; i++) bodies.Drop(new Vector2(20 + i * 33, 280), 32, 32);
         var sea = System.Diagnostics.Stopwatch.StartNew(); Run(120); double rough = sea.Elapsed.TotalMilliseconds / 120; Run(300); sea.Restart(); Run(60); double calm2 = sea.Elapsed.TotalMilliseconds / 60;
-        Add("twenty-five crates afloat fit in a frame", rough < 25 && calm2 < 14, rough.ToString("0.0") + " ms a step while a wave crosses them, " + calm2.ToString("0.0") + " later, of 16.7");
+        Add("twenty-five crates afloat fit in a frame", rough < 15.5 && calm2 < 11, rough.ToString("0.0") + " ms a step while a wave crosses them, " + calm2.ToString("0.0") + " later, of 16.7");
 
         // two crates and a plank against a wall, and one crate on another
         New(202, 260); Fill(g, Mat.Water, 1, 1, 200, 75); bodies.Drop(new Vector2(17, 100), 32, 32); Run(60); bodies.Drop(new Vector2(17, 150), 32, 32); Run(900);
@@ -663,6 +663,14 @@ public class SelfTest : MonoBehaviour
         for (int k = 0; k < 12; k++) { for (int x = 80; x < 120; x++) for (int y = 20; y < 45; y++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, Mat.Frost); else g.Chill(x, y); Run(20); }
         Run(200); int still = g.Burning, pieces = bodies.list.Count;
         Add("salt melts an object of ice, cold puts out a burning crate", iceLeft < 800 && brine > 200 && burning > 20 && still == 0 && pieces == 1, "ice " + iceLeft + " of 1024, brine " + brine + "; " + burning + " cells alight, then " + still + ", " + pieces + " crate");
+        // set round whoever has a way out, cement does not hold him: the player jumps from chest deep, and a crate half in it is pulled up
+        New(300, 200); Fill(g, Mat.Rock, 60, 1, 63, 25); Fill(g, Mat.Rock, 200, 1, 203, 25); he = new Player(g, 90, 1); crate = bodies.Drop(new Vector2(150, 17), 32, 32); Run(30, he);
+        for (int y = 1; y < 15; y++) for (int x = 64; x < 200; x++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, Mat.Cement);
+        Run(1200, he); bool hard = g.Count(Mat.Cement) == 0; float deep = he.Y, best = 0;
+        for (int i = 0; i < 40; i++) { he.Step(0, i == 0, false); bodies.Step(he); g.Step(); best = Mathf.Max(best, he.Y); }
+        for (int i = 0; i < 90; i++) { crate.physics.linearVelocity = new Vector2(0, 5); Run(1, he); }
+        Add("cement lets go of what has a way out", hard && best > deep + 15 && Cy(crate) > 45 && bodies.list.Count == 1, "set: " + hard + "; the player from " + deep.ToString("0") + " jumps to " + best.ToString("0") + ", the crate pulled up to " + Cy(crate).ToString("0"));
+
         // coal burns as an object, thermite melts one of metal, and heavy gas puts out a crate
         New(300, 200); bodies.Drop(new Vector2(100, 17), 32, 32, Mat.Coal); Run(5); for (int x = 84; x < 116; x++) g.Ignite(x, 32); Run(900); int coal = g.Count(Mat.Coal), embers = g.Burning; Run(2400); int ash = g.Count(Mat.Coal);
         New(300, 200); bodies.Drop(new Vector2(100, 17), 32, 32, Mat.Metal); Run(5); Fill(g, Mat.Thermite, 84, 34, 116, 44); g.Ignite(100, 44); Run(600); int metal = 0; foreach (var b in bodies.list) metal += b.shape.Count;

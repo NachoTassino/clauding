@@ -16,6 +16,7 @@ public class App : MonoBehaviour
     public Bodies bodies;
     Color32[] pixels;
     float clock;
+    bool drawn;                                      // the picture shows the last step: a faster screen need not draw it again
     public Mat brush = Mat.Water;
     public int radius = 12;
     public enum Tool { Draw, Hand, Eraser }
@@ -34,6 +35,10 @@ public class App : MonoBehaviour
         (KeyCode.Alpha1, "1", Mat.Rock), (KeyCode.Alpha2, "2", Mat.Sand), (KeyCode.Alpha3, "3", Mat.Water), (KeyCode.Alpha4, "4", Mat.Oil),
         (KeyCode.Alpha5, "5", Mat.Wood), (KeyCode.Alpha6, "6", Mat.Lava), (KeyCode.Alpha7, "7", Mat.Fire), (KeyCode.Alpha8, "8", Mat.Acid),
         (KeyCode.Alpha9, "9", Mat.Gunpowder), (KeyCode.Alpha0, "0", Mat.Ice), (KeyCode.M, "M", Mat.Metal), (KeyCode.V, "V", Mat.Fumes),
+        // the newer ones, in the order they came
+        (KeyCode.F1, "F1", Mat.Spark), (KeyCode.F2, "F2", Mat.Mercury), (KeyCode.F3, "F3", Mat.Crystal), (KeyCode.F4, "F4", Mat.Glass), (KeyCode.F5, "F5", Mat.Magnet),
+        (KeyCode.F6, "F6", Mat.Frost), (KeyCode.F7, "F7", Mat.Freezing), (KeyCode.F8, "F8", Mat.Salt), (KeyCode.F9, "F9", Mat.Sodium), (KeyCode.F10, "F10", Mat.Cement),
+        (KeyCode.J, "J", Mat.Coal), (KeyCode.K, "K", Mat.Thermite), (KeyCode.L, "L", Mat.Oxygen), (KeyCode.O, "O", Mat.Heavy), (KeyCode.P, "P", Mat.AcidVapour),
     };
     const int Crate = 32;                            // cells
 
@@ -144,6 +149,7 @@ public class App : MonoBehaviour
     // one step of 1/60 s: the player first, then the objects and Box2D, then the grid
     public void Step(int walk = 0, bool swim = false, bool dive = false)
     {
+        drawn = false;
         player.Step(walk, jumped, swim, dive);
         jumped = false;
         bodies.Step(player);
@@ -307,7 +313,8 @@ public class App : MonoBehaviour
         var (x, y, scale) = View();
         if (Event.current.type == EventType.Repaint)
         {
-            Draw();
+            if (!drawn) Draw();
+            drawn = !SelfTest.Wanted;
             GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
         }
         bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar   S hundirse   G jugador al mouse   B caja del material");
