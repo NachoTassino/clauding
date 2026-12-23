@@ -7,14 +7,15 @@ using UnityEngine;
 // The objects: pixel drawings, each of one solid material, that Box2D moves. Every step they push and are pushed, and are then
 // written back into the grid, moving the loose matter they cover out of the way. They are not the terrain: a solid that belongs
 // to no object stands still, and objects collide with it and with bedded sand.
-public class Bodies
+public partial class Bodies
 {
     public class Body
     {
         public PhysicsBody physics;
         public Shape shape;
         public Mat mat;
-        public Prop prop;                                                   // what it is a piece of, if it came ready made: only how it looks
+        public Prop prop;                                                   // what it is a piece of, if it came ready made: how it looks
+        public Barrel barrel;                                               // its life, if it has one
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
         public List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
@@ -67,7 +68,12 @@ public class Bodies
         return Create(shape, mat, centre, PhysicsRotate.identity, Vector2.zero, 0);
     }
 
-    public Body Drop(Vector2 centre, Prop prop) => Create(prop.Draw(), prop.mat, centre, PhysicsRotate.identity, Vector2.zero, 0, prop);
+    public Body Drop(Vector2 centre, Prop prop)
+    {
+        var b = Create(prop.Draw(), prop.mat, centre, PhysicsRotate.identity, Vector2.zero, 0, prop);
+        if (prop.life > 0) b.barrel = new Barrel { life = prop.life, left = prop.full };
+        return b;
+    }
 
     // a drawing comes to life where it was made: it pushes out what was loose there, and leaves out what had nowhere to go or was
     // solid already. Each part that hangs together is an object
@@ -105,7 +111,7 @@ public class Bodies
                 for (int u = 0; u < shape.W; u++)
                 {
                     if (!shape.Has(u, v) || (World(pose, shape, u + .5f, v + .5f) - at).sqrMagnitude > (radius + .5f) * (radius + .5f)) continue;
-                    shape.Remove(u, v); cut = true;
+                    Lose(b, u, v); cut = true;
                 }
             if (cut) Remake(i);
         }
@@ -117,15 +123,22 @@ public class Bodies
         var b = list[i];
         var pose = Pose(b);
         var shape = b.shape;
+        Torn(b);
         Lift(b);
         list.RemoveAt(i);
         float spin = b.physics.angularVelocity;
         var turn = b.physics.rotation;
-        foreach (var (part, px, py) in shape.Parts())
+        var parts = shape.Parts();
+        int most = 0; foreach (var p in parts) most = Mathf.Max(most, p.part.Count);
+        foreach (var (part, px, py) in parts)
         {
             if (part.Count < Crumb) continue;
             var centre = World(pose, shape, px + part.Mx, py + part.My);
-            Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop);
+            var piece = Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop);
+            if (b.barrel == null || part.Count < most) continue;
+            // its life stays with the largest piece; the rest is scrap
+            piece.barrel = b.barrel; b.barrel = null;
+            for (int k = 0; k < piece.barrel.holes.Count; k++) { var h = piece.barrel.holes[k]; piece.barrel.holes[k] = (h.u - px, h.v - py, h.du, h.dv); }
         }
         b.physics.Destroy();
     }
@@ -143,7 +156,7 @@ public class Bodies
                 int pixel = b.pixels[k];
                 int i0 = y * grid.W + x;
                 if (grid.mat[i0] == (byte)b.mat) b.shape.burn[pixel] = grid.life[i0];
-                else { b.shape.Remove(pixel % b.shape.W, pixel / b.shape.W); lost = true; }
+                else { Lose(b, pixel % b.shape.W, pixel / b.shape.W); lost = true; }
             }
             if (lost) Remake(i);
         }
@@ -229,6 +242,7 @@ public class Bodies
         Parallel.For(0, bears.Length, i => bears[i] = Bears(list[i], middles[i]));
         for (int i = 0; i < bears.Length; i++) Carry(list[i], bears[i]);
         Blasted();
+        Barrels();
         Attracted();
         if (player != null) Meet(player);
         App.Physics.Simulate(1f / 60);

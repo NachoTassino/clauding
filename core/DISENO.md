@@ -144,6 +144,16 @@ Un material nuevo entra solo: todos los pares de materiales; cada objeto y el ju
 
 Una categoría aparte (`Prop.cs`), para darle vida a la sala: cada uno es una fila con nombre, material y varios dibujos celda por celda, y su botón aparece solo. El look es solo dibujo: pesa, flota, arde y se rompe como su material, y cada pedazo conserva su parte. El primero es la **caja** de madera de 20 × 20, con tres dibujos que salen al azar y espejados.
 
+## Barriles
+
+El **barril explosivo**, de metal y 18 × 24, con dos dibujos (rojo con llama, y acero con franja a rayas) que son iguales por dentro: 600 celdas de aceite. Tiene 100 puntos de vida (`Barrels.cs`):
+
+- Lo daña lo mismo que al jugador, con los mismos números, y las explosiones según la distancia. Perder celdas (ácido, corte) también: un punto cada una. Los golpes y las caídas, no.
+- Con el primer daño **pierde 10 puntos por segundo solo**, y por donde lo recibió sale un hilo de aceite sin prender (hasta tres agujeros). Desde el 50% larga un poco de humo; en el último 10%, chispas, que son solo dibujo.
+- El **agua** lo salva si le queda 30% o más y le toca al menos un cuarto del contorno: deja de perder vida y aceite, hasta que algo lo vuelva a dañar. Con menos, sigue.
+- Partido en dos, la vida se queda en el pedazo más grande; el otro es chatarra.
+- En cero **todavía no pasa nada**. Falta la explosión: radio 32 para todos, rompe el terreno, y lanza lo que le quedaba adentro junto con una energía según su tipo (este, aceite y fuego). Sin temblor ni destello por ahora.
+
 ## Texturas de los sólidos
 
 Piedra, madera y metal; faltan hielo, vidrio, carbón y cristal. Una por material, de 1024 × 512 celdas (más grande que la sala, así que en pantalla no se repite), hecha por código al arrancar. El terreno la lee según dónde está la celda; un objeto se lleva su pedazo. Los bordes se aclaran arriba y se oscurecen abajo.

@@ -164,6 +164,47 @@ namespace Core
             else if (there == Mat.Acid && Chance() < .05f) Set(x, y, Mat.Fumes);
         }
 
+        // what a cell does to the player, or to an object with a life, that touches it: in health a second, when enough of it does
+        public float Harm(int x, int y)
+        {
+            if (!In(x, y)) return 0;
+            int i = y * W + x;
+            var m = Get(x, y);
+            if (charge[i] != 0 && m != Mat.Crystal) return 40;
+            if (OnFire(i)) return m == Mat.Thermite ? 80 : 25;
+            switch (m)
+            {
+                case Mat.Lava: case Mat.Molten: case Mat.MoltenGlass: return 100;
+                case Mat.Molecular: return 80;
+                case Mat.Spark: return 40;
+                case Mat.Acid: return 35;
+                case Mat.Fire: return 25;
+                case Mat.AcidVapour: return 15;
+                default: return 0;
+            }
+        }
+
+        // how much of an explosion gets to the nearest side of a box: 1 in the middle of it, and nothing at three times its radius
+        public static float Power((int x, int y, int r) blast, int x0, int y0, int x1, int y1)
+        {
+            float dx = Math.Max(x0 - blast.x, Math.Max(0, blast.x - x1)), dy = Math.Max(y0 - blast.y, Math.Max(0, blast.y - y1));
+            return 1 - (float)Math.Sqrt(dx * dx + dy * dy) / (3 * blast.r);
+        }
+
+        // a cell of new matter comes out at (x, y) with this speed, in cells a step, making room for itself. False when it cannot
+        public bool Spout(int x, int y, Mat m, float sideways, float up)
+        {
+            if (!In(x, y) || KindAt(x, y) == Kind.Static) return false;
+            bool alight = Get(x, y) == Mat.Fire;
+            if (Get(x, y) != Mat.Air) MakeRoom(new List<(int x, int y)> { (x, y) }, (X, Y) => X == x && Y == y, new List<(int x, int y)>(), x, 0, true);
+            if (!Open(x, y)) return false;
+            Set(x, y, m);
+            int i = y * W + x;
+            vx[i] = sideways; vy[i] = up; alone[i] = true;
+            if (alight) Ignite(x, y);
+            return true;
+        }
+
         // gunpowder going off: it throws the loose matter around it, breaks wood, melts ice and sets the rest of the powder off a
         // moment later, so a pile goes up as a chain. Rock and metal stand
         void Explode(int cx, int cy)

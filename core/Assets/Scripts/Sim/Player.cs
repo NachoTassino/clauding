@@ -54,32 +54,12 @@ namespace Core
             Write(x, y, 0);
         }
 
-        // what a cell beside him does to him, in health a second when enough of it touches him
-        float Harm(int x, int y)
-        {
-            if (!grid.In(x, y)) return 0;
-            int i = y * grid.W + x;
-            var m = grid.Get(x, y);
-            if (grid.charge[i] != 0 && m != Mat.Crystal) return 40;
-            if (grid.OnFire(i)) return m == Mat.Thermite ? 80 : 25;
-            switch (m)
-            {
-                case Mat.Lava: case Mat.Molten: case Mat.MoltenGlass: return 100;
-                case Mat.Molecular: return 80;
-                case Mat.Spark: return 40;
-                case Mat.Acid: return 35;
-                case Mat.Fire: return 25;
-                case Mat.AcidVapour: return 15;
-                default: return 0;
-            }
-        }
-
         // what touches him hurts him, and what explodes near him hurts him and throws him
         void Feel()
         {
             Pain = Math.Max(0, Pain - .05f);
             float sum = 0, worst = 0;
-            void Touch(int x, int y) { float harm = Harm(x, y); sum += harm; worst = Math.Max(worst, harm); }
+            void Touch(int x, int y) { float harm = grid.Harm(x, y); sum += harm; worst = Math.Max(worst, harm); }
             for (int dy = 0; dy < Tall; dy++) { Touch(atX - 1, atY + dy); Touch(atX + Wide, atY + dy); }
             for (int dx = 0; dx < Wide; dx++) { Touch(atX + dx, atY - 1); Touch(atX + dx, atY + Tall); }
             float hurt = Math.Min(worst, sum / Wide) / 60;             // as many cells as he is wide are enough for all of it
@@ -87,8 +67,7 @@ namespace Core
             float blow = 0, px = 0, py = 0;
             foreach (var (x, y, r) in grid.blasts)
             {
-                float dx = Math.Max(atX - x, Math.Max(0, x - atX - Wide + 1)), dy = Math.Max(atY - y, Math.Max(0, y - atY - Tall + 1));
-                float power = 1 - (float)Math.Sqrt(dx * dx + dy * dy) / (3 * r);
+                float power = Cells.Power((x, y, r), atX, atY, atX + Wide - 1, atY + Tall - 1);
                 if (power <= 0) continue;
                 float cx = atX + Wide * .5f - x, cy = atY + Tall * .5f - y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
                 blow += 12 * power; px += cx / far * power * 1.5f; py += (cy / far + .5f) * power * 1.5f;

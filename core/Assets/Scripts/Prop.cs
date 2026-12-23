@@ -2,13 +2,15 @@ using System.Collections.Generic;
 using Core;
 using UnityEngine;
 
-// The ready-made objects: each has a look of its own, drawn cell by cell, over a material there already is. That is all they are:
-// what they weigh, how they burn, float or break is the material's. A new one is a row of `All`, and its button shows up by itself.
+// The ready-made objects: each has a look of its own, drawn cell by cell, over a material there already is. What they
+// weigh, how they burn, float or break is the material's; some also have a life and hold something, see Barrels. A new one is a row of `All`, and its button shows up by itself.
 public class Prop
 {
     public string name;
     public Mat mat;
     public string[] looks;                    // the drawings to pick from: rows from the top, joined by '/'; '.' is nothing
+    public float life;                        // 0 when it has none: then it is only a look
+    public Mat holds; public float full;      // what is inside, and how many cells of it
 
     // the paints of the drawings
     static readonly (char key, uint colour)[] Paints =
@@ -16,9 +18,11 @@ public class Prop
         ('0', 0x2a180b), ('1', 0x54321a), ('2', 0x7a4d27), ('3', 0x9a6735), ('4', 0xb67f45), ('5', 0xd2a064),      // wood, dark to light
         ('a', 0x343c47), ('b', 0x5f6d7f), ('c', 0x8b9bad), ('d', 0xc9d6e2),                                         // iron
         ('r', 0x7d2a20), ('R', 0xb8432f), ('w', 0xcfc7b2),                                                         // paint
+        ('m', 0x4a1612), ('o', 0xdf7350), ('k', 0x1c1e24), ('y', 0xa8761c), ('Y', 0xe0b02f), ('g', 0x46505c), ('h', 0x727f8d),      // more of it, and steel
     };
     // eight shades of each, a breath apart: what a cell of a drawing holds as its tone
     public static readonly Color32[] Palette = new Color32[256];
+    public static readonly byte Soot = (byte)(System.Array.FindIndex(Paints, p => p.key == 'k') * 8);
 
     public static readonly Prop[] All =
     {
@@ -40,8 +44,22 @@ public class Prop
                 "442111r1111400000321/54200000000000000331/452221R1222211122421/552222r2222222222421/452222r2221111222421/" +
                 "44200000000000000321/11111111110000011111/32231034443433433221/3a2323032222333222a1/11111111111111111111",
             } },
+        new Prop { name = "Barril explosivo", mat = Mat.Metal, life = 100, holds = Mat.Oil, full = 600, looks = new[]
+            {
+                // red, with a flame
+                ".dddddddccccccbbb./abbbbbbbaaaaaaaaaa/rRRoooRRRRRRrrrrmm/rRwoooRRRRRRrmrrmm/rRwoooRRRRRRrrmrmm/rRRoooRRRRRRrrrrmm/" +
+                "RoooooooRRRRRRrrrm/mrrrrrrrmmmmmmmmmm/rRRoooRRwRRRrrrrmm/rRRoooRRwwRRrrrrmm/rRRoooRwwwRRrrrrmm/rRRooowwYwwRrrrrmm/" +
+                "rRRooowYYYwRrrrrmm/rRRooowYYYwRrrrrmm/rRRoooRwYwRRrrrrmm/rRRoooRRRRRRrrrrmm/RoooooooRRRRRRrrrm/mrrrrrrrmmmmmmmmmm/" +
+                "rRRoooRRRRRRrrrrmm/rRmomoRRRRRRrrrrmm/rRRmooRRRRRRmrrrmm/rRRoooRRRRRRrrrrmm/cdddddddccccccbbba/.bbbbbbbaaaaaaaaa.",
+                // bare steel, with a striped band
+                ".dddddddccccccbbb./abbbbbbbaaaaaaaaaa/ghhccchhRRhhggggaa/ghhcrrhhRRhhggggaa/ghhccrhhhhhhggggaa/hccccccchhhhhhggga/" +
+                "agggggggaaaaaaaaaa/aaaaaaaaaaaaaaaaaa/kYYYkkkYYYkkkyyykk/YYYkkkYYYkkkyyykkk/YYkkkYYYkkkYyykkky/YkkkYYYkkkYYykkkyy/" +
+                "kkkYYYkkkYYYkkkyyy/kkYYYkkkYYYkkkyyyk/kYYYkkkYYYkkkyyykk/YYYkkkYYYkkkyyykkk/aaaaaaaaaaaaaaaaaa/hccccccchhhhhhggga/" +
+                "agggggggaaaaaaaaaa/ghhccchhhhhhggggaa/ghhrcchhhhhhrrggaa/ghhccchhhhhhgrggaa/cdddddddccccccbbba/.bbbbbbbaaaaaaaaa.",
+            } },
     };
     public static Prop Crate => All[0];
+    public static Prop Barrel => All[1];
 
     static Prop()
     {

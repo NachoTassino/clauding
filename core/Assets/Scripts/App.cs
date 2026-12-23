@@ -104,6 +104,7 @@ public class App : MonoBehaviour
         bodies.Drop(new Vector2(296, 22), Prop.Crate);                     // one to push
         bodies.Drop(new Vector2(190, 66), 72, 8);                          // a plank on the pool, to stand on or cut
         foreach (var (x, y) in new[] { (30, 136), (52, 136), (41, 156) }) bodies.Drop(new Vector2(x, y), Prop.Crate);      // a small pile
+        bodies.Drop(new Vector2(314, 24), Prop.Barrel); bodies.Drop(new Vector2(76, 138), Prop.Barrel);
     }
 
     public Bodies.Body DropBox(Vector2 cell, Mat mat = Mat.Wood) => bodies.Drop(cell, Crate, Crate, mat);
@@ -126,7 +127,7 @@ public class App : MonoBehaviour
         bar.Label("Objetos");
         foreach (var prop in Prop.All)
         {
-            var piece = bar.Add(prop.Icon(), prop.name + " de " + Core.Material.All[(int)prop.mat].name + ": un clic deja una" + (prop == Prop.Crate ? "  (B)" : ""), () => { placing = prop; Take(Tool.Place); });
+            var piece = bar.Add(prop.Icon(), prop.name + " de " + Core.Material.All[(int)prop.mat].name + ": cada clic pone uno" + (prop == Prop.Crate ? "  (B)" : ""), () => { placing = prop; Take(Tool.Place); });
             piece.lit = () => tool == Tool.Place && placing == prop;
         }
         bar.Space();
@@ -161,8 +162,8 @@ public class App : MonoBehaviour
     {
         var m = grid.In(x, y) ? grid.Get(x, y) : Mat.Air;
         if (m == Mat.Air) return null;
-        var prop = bodies.Holding(x, y)?.prop;
-        if (prop != null) return prop.name + " de " + Core.Material.All[(int)m].name + "  (objeto)";
+        var body = bodies.Holding(x, y); var prop = body?.prop;
+        if (prop != null) return prop.name + " de " + Core.Material.All[(int)m].name + "  (objeto)" + (body.barrel != null ? "   vida " + Mathf.CeilToInt(body.barrel.life) + "%" : prop.life > 0 ? "   chatarra" : "");
         return NameOf(m) + (Solid(m) && m != Mat.Actor ? grid.Holds(x, y) ? "  (objeto)" : "  (terreno)" : "");
     }
 
@@ -200,6 +201,7 @@ public class App : MonoBehaviour
         jumped = false;
         exhaust.Step(grid, player, figure.Facing);
         bodies.Step(player.Dead ? null : player);
+        foreach (var b in bodies.list) if (b.barrel != null && b.barrel.Sparking) for (int k = 0; k < 2; k++) exhaust.Spark(bodies.Wound(b));
         grid.Step();
     }
 

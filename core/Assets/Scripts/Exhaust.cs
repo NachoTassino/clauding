@@ -4,12 +4,14 @@ using UnityEngine;
 
 // The jets of the jetpack: plasma it throws out of its own tank, so that it pushes in vacuum as well as in air. Two thin straight
 // beams, from white through cyan to violet. Only drawn, with their light: they are not in the grid, and burn nothing and nobody.
+// And the sparks of a barrel about to go, which are the same but for their colours and their weight.
 public class Exhaust
 {
-    struct Ion { public Vector2 at, speed; public int age, life; }
+    struct Ion { public Vector2 at, speed; public int age, life; public bool hot; }      // hot: a spark, which falls
     readonly List<Ion> ions = new List<Ion>();
     public int Count => ions.Count;
-    static readonly Color White = new Color(.95f, 1, 1), Cyan = new Color(.35f, .85f, 1), Violet = new Color(.5f, .25f, 1), Last = new Color(.28f, .1f, .5f);
+    static readonly Color White = new Color(.95f, 1, 1), Cyan = new Color(.35f, .85f, 1), Violet = new Color(.5f, .25f, 1), Last = new Color(.28f, .1f, .5f),
+        Gold = new Color(1, .78f, .25f), Ember = new Color(.8f, .22f, .05f);
 
     // one step of 1/60 s: two nozzles at his back while he flies, turned a little against the way he goes
     public void Step(Cells grid, Player he, float facing)
@@ -17,6 +19,7 @@ public class Exhaust
         for (int i = ions.Count - 1; i >= 0; i--)
         {
             var s = ions[i];
+            if (s.hot) s.speed.y -= .097f;
             var next = s.at + s.speed;
             int x = Mathf.FloorToInt(next.x), y = Mathf.FloorToInt(next.y);
             var kind = grid.KindAt(x, y);
@@ -36,12 +39,19 @@ public class Exhaust
                 });
     }
 
+    public void Spark(Vector2 at)
+    {
+        float angle = Random.Range(.15f, Mathf.PI - .15f), fast = Random.Range(1f, 2.6f);
+        ions.Add(new Ion { at = at, speed = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * fast, life = Random.Range(10, 26), hot = true });
+    }
+
     public void Draw(Color32[] pixels, Cells grid, Glow glow)
     {
         foreach (var s in ions)
         {
             float old = s.age / (float)s.life;
             var c = old < .25f ? Color.Lerp(White, Cyan, old * 4) : old < .6f ? Color.Lerp(Cyan, Violet, (old - .25f) / .35f) : Color.Lerp(Violet, Last, (old - .6f) / .4f);
+            if (s.hot) c = old < .4f ? Color.Lerp(White, Gold, old * 2.5f) : Color.Lerp(Gold, Ember, (old - .4f) / .6f);
             // a streak as long as what it goes in a step, so that they join into a beam; past half its way it breaks up
             int long_ = Mathf.Max(1, Mathf.CeilToInt(s.speed.magnitude * (old < .5f ? 1 : .5f)));
             for (int k = 0; k < long_; k++)
@@ -52,7 +62,7 @@ public class Exhaust
                 if (grid.In(x, y) && (kind != Kind.Static && kind != Kind.Powder || grid.Get(x, y) == Mat.Actor)) pixels[y * grid.W + x] = Color32.Lerp(pixels[y * grid.W + x], c, 1 - old * .5f);
             }
             int gx = Mathf.FloorToInt(s.at.x), gy = Mathf.FloorToInt(s.at.y);
-            if (grid.In(gx, gy)) glow.Lamp(gx, gy, new Vector3(.42f, .5f, 1) * (1 - old));
+            if (grid.In(gx, gy)) glow.Lamp(gx, gy, (s.hot ? new Vector3(1, .6f, .2f) : new Vector3(.42f, .5f, 1)) * (1 - old));
         }
     }
 }
