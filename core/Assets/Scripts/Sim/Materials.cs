@@ -55,29 +55,29 @@ namespace Core
             new Material("piedra",  Kind.Static,  10,    0,    0,    0,        0x5a5563, 22, eaten: .006f, stands: .62f, loosens: Mat.Sand),
             new Material("arena",  Kind.Powder,  6,     0,    0,    0,        0xc9a86a, 26, eaten: .02f),
             new Material("agua", Kind.Liquid,  4,     8,    .06f, .15f,     0x2f4f4a, 2, eaten: .06f, resists: 5, hides: .52f),
-            new Material("aceite",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x4a3420, 8, 60, .6f, hides: .8f),
+            new Material("aceite",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x4a3420, 2, 60, .6f, hides: .8f),
             new Material("jugador",Kind.Static,  3,     0,    0,    0,        0xf2efe6, 0),     // the cells the player stands on: see Player
             new Material("madera",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30, 200, .25f, eaten: .03f),    // lighter than water, like ice: as an object it floats
             new Material("lava",  Kind.Liquid,  6,     7,    .6f,  .05f,      0xf2681c, 70, harm: 100, hides: .88f, shines: 0xe65914),
             new Material("fuego",  Kind.Energy,    0,     0,    0,    0,        0xffa526, 120, harm: 25, life: 12, spread: 24, shines: 0xff9933),
             new Material("humo", Kind.Gas,     0,     0,    0,    0,        0x4c484e, 16, life: 50, spread: 70),
             new Material("vapor", Kind.Gas,     0,     0,    0,    0,        0xb9c6d4, 24, life: 110, spread: 100),
-            new Material("ácido",  Kind.Liquid,  2.9f,  6,    .1f,  .1f,      0x86e02e, 36, harm: 35, resists: 3, lasts: 18, hides: .66f),
+            new Material("ácido",  Kind.Liquid,  2.9f,  6,    .1f,  .1f,      0x86e02e, 4, harm: 35, resists: 3, lasts: 18, hides: .66f),
             new Material("gas inflamable",   Kind.Gas,     0,     0,    0,    0,        0x93a84a, 30,  0,   1, life: 200, spread: 56),      // flammable
             new Material("pólvora", Kind.Powder, 7,  0,    0,    0,        0x77716a, 70,  0,   1, eaten: .02f),
             new Material("hielo",   Kind.Static,  3.6f,     0,    0,    0,        0xaadcf2, 18, eaten: .006f, loosens: Mat.Water, snaps: 17),
             new Material("metal", Kind.Static,  8,     0,    0,    0,        0x93a3b5, 10, eaten: .03f, stands: .25f, loosens: Mat.Filings, resists: 1, lasts: 138),
-            new Material("metal derretido", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 56, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xff9e47),
+            new Material("metal derretido", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xff9e47),
             new Material("arena de metal", Kind.Powder, 8, 0,    0,    0,        0x7d8b9a, 48, eaten: .03f, resists: 1, lasts: 138),
             new Material("vidrio", Kind.Static,  6,     0,    0,    0,        0x86b8b0, 14, loosens: Mat.Sand, snaps: 7),      // no acid touches it, and it does not conduct
             new Material("cristal de energía", Kind.Static, 5, 0, 0, 0,       0x5b4a9c, 34),      // fills with electricity, then lets it all go
-            new Material("vidrio derretido", Kind.Liquid, 5, 3, .7f, .2f,     0xf59a5a, 40, harm: 100, life: 150, spread: 100, hides: .88f, shines: 0xcc6629),
+            new Material("vidrio derretido", Kind.Liquid, 5, 3, .7f, .2f,     0xf59a5a, 5, harm: 100, life: 150, spread: 100, hides: .88f, shines: 0xcc6629),
             new Material("mercurio", Kind.Liquid, 13,   8,    .03f, .3f,      0xc3c8d2, 44, resists: 1, lasts: 138, hides: .88f),      // the heaviest there is: metal and rock float on it
             new Material("electricidad", Kind.Energy, 0, 0,   0,    0,        0x9fd8ff, 110, harm: 40, life: 12, spread: 14, shines: 0x73bfff),
             new Material("magnetismo", Kind.Energy, 0,  0,    0,    0,        0xb44ad8, 90, life: 20, spread: 30, shines: 0x73268c),
-            new Material("líquido congelante", Kind.Liquid, 3, 8, .05f, .1f,  0x7ff0ea, 30),
-            new Material("cemento", Kind.Liquid, 6,     3,    .5f,  .2f,      0x8f8d86, 16, eaten: .02f, life: 236, spread: 20, hides: .88f),      // sets into rock
-            new Material("salmuera", Kind.Liquid, 4.2f, 8,    .06f, .15f,     0x4a6a5f, 4, eaten: .06f, resists: 2, lasts: 48, hides: .56f),      // water with salt in it: a little heavier, and it does not freeze
+            new Material("líquido congelante", Kind.Liquid, 3, 8, .05f, .1f,  0x7ff0ea, 3),
+            new Material("cemento", Kind.Liquid, 6,     3,    .5f,  .2f,      0x8f8d86, 4, eaten: .02f, life: 236, spread: 20, hides: .88f),      // sets into rock
+            new Material("salmuera", Kind.Liquid, 4.2f, 8,    .06f, .15f,     0x4a6a5f, 2, eaten: .06f, resists: 2, lasts: 48, hides: .56f),      // water with salt in it: a little heavier, and it does not freeze
             new Material("sal",    Kind.Powder,  5,     0,    0,    0,        0xe9e4dc, 26, eaten: .02f, hides: .75f),
             new Material("sodio",  Kind.Powder,  3.8f,  0,    0,    0,        0xc9bfa0, 60),      // lies quiet, dry or in oil; goes off in water
             new Material("frío",   Kind.Energy,  0,     0,    0,    0,        0xd4f4ff, 70, life: 120, spread: 80),
@@ -86,7 +86,7 @@ namespace Core
             new Material("oxígeno", Kind.Gas,    0,     0,    0,    0,        0x5f86b8, 26, life: 200, spread: 56),
             new Material("gas pesado", Kind.Gas, 0,     0,    0,    0,        0x6d6256, 18, life: 200, spread: 56),                 // sinks, and smothers fire
             new Material("vapor ácido", Kind.Gas, 0,    0,    0,    0,        0xb7dc7a, 30, harm: 15, life: 110, spread: 100),
-            new Material("ácido molecular", Kind.Liquid, 4.5f, 4, .4f, .3f,        0xa39a1f, 44, harm: 80, resists: 3, lasts: 18, hides: .7f),      // eats faster than acid; hot, it gives off acid vapour
+            new Material("ácido molecular", Kind.Liquid, 4.5f, 4, .4f, .3f,        0xa39a1f, 4, harm: 80, resists: 3, lasts: 18, hides: .7f),      // eats faster than acid; hot, it gives off acid vapour
         };
     }
 }

@@ -18,9 +18,12 @@ public class Veil
     // how much of what is inside each liquid hides
     static readonly float[] hides = System.Array.ConvertAll(Core.Material.All, m => m.hides);
 
+    int frame;                                 // taken before the threads begin: only the main one may ask Unity
+
     // the grain of the liquid stands still over what moves in it
     Color32 Tone(int liquid, int i)
     {
+        if (Skin.Has(liquid)) return tones[liquid << 8 | Skin.Flow(liquid, i % grid.W, i / grid.W, frame)];
         uint h = (uint)i * 2654435761u; h ^= h >> 15; h *= 2246822519u;
         return tones[liquid << 8 | (int)(h >> 24)];
     }
@@ -62,7 +65,7 @@ public class Veil
 
     public void Lay(Color32[] pixels, Bodies bodies, int from, int to)
     {
-        System.Array.Clear(laid, 0, laid.Length);
+        System.Array.Clear(laid, 0, laid.Length); frame = Time.frameCount;
         // loose grains, column by column from the top: as deep as there is liquid over them to tell, four rows for each of it, so
         // that a film does not dye a whole bank. In strips, to go along the rows
         const int strip = 64;

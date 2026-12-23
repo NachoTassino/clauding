@@ -222,6 +222,8 @@ Con **Shift** apretado, el pincel y la goma hacen trazos rectos: horizontales, v
 
 Color medido en una captura del usuario de Noita: verde azulado muy apagado (49, 87, 76), que tapa un 62% de lo que hay atrás; acá, sobre fondo oscuro, casi sin grano. La celda de arriba de todo líquido brilla en trazos cortados que cambian despacio, más en agua y salmuera.
 
+Los demás líquidos también son lisos, casi sin grano. **Lava** y **mercurio** tienen cuerpo: una textura propia que se lee por lugar y no por celda (`Skin.Flow`), y que se mece despacio entera. La lava, placas de costra oscura con vetas que brillan; el mercurio, ondas anchas y suaves de luz, como metal pulido.
+
 ## Texturas de los sólidos
 
 Detalles **chicos**, de unas 4 a 12 celdas, para que hasta la forma más pequeña muestre varios enteros: el material tiene que parecer de eso, no recortado de una pintura grande. Elegidas por el usuario en una lámina de tres tamaños: piedra (piedritas), carbón, hielo y cristal en el más chico; madera (tablas de 12 a 35 × 4 a 6), metal (liso y gastado, sin placas) y vidrio en el intermedio. No llevan nada grande, salvo un cambio de luz casi invisible.

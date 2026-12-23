@@ -450,9 +450,10 @@ public partial class App : MonoBehaviour
           {
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             byte m = grid.mat[i];
-            pixels[i] = own[i] ? Prop.Palette[grid.shade[i]] : tones[m << 8 | (Skin.Has(m) && !grid.held[i] ? Skin.At(m, i - y * W, y) : grid.shade[i])];
-            if (Skin.Has(m)) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
-            else if (y > 0 && y < H - 1 && grid.KindAt(i - y * W, y) == Kind.Liquid) pixels[i] = Surface(i, i - y * W, pixels[i]);
+            pixels[i] = own[i] ? Prop.Palette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] ? grid.shade[i] : m == (byte)Mat.Lava || m == (byte)Mat.Mercury ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
+            bool liquid = grid.KindAt(i - y * W, y) == Kind.Liquid;
+            if (Skin.Has(m) && !liquid) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
+            else if (y > 0 && y < H - 1 && liquid) pixels[i] = Surface(i, i - y * W, pixels[i]);
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
             if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | Skin.At((int)Mat.Rock, i - y * W, y)], pixels[i], grid.life[i] / 255f);      // greyer as it sets
             if (grid.charge[i] != 0 && m != (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), (.1f + .06f * flicker) * Mathf.Min(1, grid.charge[i] / 10f) * (.3f + .7f * grid.Strength(i)));      // electrified: the bolts are in Bolts

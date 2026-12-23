@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 using Core;
 using UnityEngine;
 
-// The texture of the solids. One picture for each, of details of a few cells, so that the smallest piece shows several whole and
+// The texture of the solids, and of two liquids. One picture for each, of details of a few cells, so that the smallest piece shows several whole and
 // looks made of it, not cut out of a painting; nothing in it is large but a faint change of light. The picture is larger than the
 // room, so that on the screen it never repeats. It holds tones, not colours: a tone is a place in the material's own ramp of
 // colours. Terrain reads it where each cell is, so that a hole shows the same stone cut; an object takes its piece with it. A new
@@ -39,6 +39,16 @@ public static class Skin
         Paint(Mat.Wood, new Planks().Tone, 0x40260f, 0x6f4520, 0x94602e, 0xaa7339, 0xc99252, 0x5a3417);
         Paint(Mat.Metal, Metal, 0x3b434f, 0x69778a, 0x8595a7, 0x9dadbe, 0xc9d6e2, 0x8a5a3c);
         Paint(Mat.Glass, Glass, 0x36514f, 0x54756f, 0x6b908a, 0x86aba3, 0xb9d8cf, 0xf0fffa);
+        // the two liquids that have a body: read at a place that wanders, see Flow
+        Paint(Mat.Lava, Lava, 0x5a180a, 0x9c2f0e, 0xd64a13, 0xf2701e, 0xffa53c, 0xffd873);
+        Paint(Mat.Mercury, Mercury, 0x5d6472, 0x868e9d, 0xaab2c0, 0xccd2dc, 0xeef1f6, 0xffffff);
+    }
+
+    // where a cell of a liquid with a texture reads it: it sways slowly, more in some rows than in others, so that it seems to move as one
+    public static byte Flow(int mat, int x, int y, int frame)
+    {
+        float t = frame / (mat == (int)Mat.Lava ? 140f : 60f);
+        return At(mat, x + Mathf.RoundToInt(5 * Mathf.Sin(t + y * .05f) + t * 2), y + Mathf.RoundToInt(3 * Mathf.Sin(t * .7f + x * .04f)));
     }
 
     // a tone from 0 to 1; over 1, the odd colour
@@ -152,6 +162,22 @@ public static class Skin
         var a = Stones(x + y, (x - y) * .5f + 512, s * 1.1f, s * 2.2f, 63); bool strong = a.id > .82f;
         if (a.id > .45f && Mathf.Abs(a.dx) < .55f / (s * 1.1f) * (strong ? 1.7f : 1) && Mathf.Abs(a.dy) < .34f) tone += strong ? .34f : .18f;
         return Hash(x, y, 66) > .9965f ? tone + .4f : tone;
+    }
+
+    // lava: plates of crust, darker towards their middle, floating on what glows between them
+    static float Lava(int x, int y)
+    {
+        float bx = x + (Value(x, y, 13, 13, 111) - .5f) * 9, by = y + (Value(x, y, 13, 13, 112) - .5f) * 9;
+        var plate = Stones(bx, by, 14, 9, 113); float thick = Value(x, y, 34, 26, 116);
+        float tone = .72f - Mathf.Min(.42f, plate.edge * .085f) * (.35f + thick) - (plate.id - .5f) * .12f;
+        return plate.edge < 1.1f && thick > .3f ? .95f : tone;
+    }
+
+    // mercury: one smooth mirror, wide soft swells of light lying almost level, and no line anywhere
+    static float Mercury(int x, int y)
+    {
+        float swell = Value(x, y, 52, 13, 121) * .75f + Value(x, y, 24, 7, 122) * .25f;
+        return .5f + Mathf.Sin(swell * 9) * .13f + (swell - .5f) * .35f;
     }
 
     // wood: rows of thin short boards, each of its own shade, with the grain along them, and a knot in some
