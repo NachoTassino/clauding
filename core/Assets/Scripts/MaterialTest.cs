@@ -58,8 +58,8 @@ namespace Core
                     Fill(g, (Mat)a, 1, 1, 23, 12); Fill(g, (Mat)b, 24, 1, 46, 12); Fill(g, (Mat)a, 28, 13, 40, 20); Fill(g, (Mat)b, 8, 13, 20, 20);
                     int start = Matter(g); tried++;
                     Run(g, 900);
-                    // fire and sparks add themselves for a moment, and little else
-                    if (Heavy(g) > start + 40) grew.Add((Mat)a + "+" + (Mat)b + " " + start + ">" + Heavy(g));
+                    // nothing else may add a single cell
+                    if (Heavy(g) > start) grew.Add((Mat)a + "+" + (Mat)b + " " + start + ">" + Heavy(g));
                     if (a == (int)Mat.Lava || b == (int)Mat.Lava) continue;            // it never cools: what it melts or boils beside it goes on
                     for (int i = 0; i < 120 && g.Awake > 0; i++) Run(g, 400);
                     if (g.Awake > 0) restless.Add((Mat)a + "+" + (Mat)b);
@@ -68,8 +68,8 @@ namespace Core
             add("every two materials come to rest, but for lava", restless.Count == 0, tried + " pairs; " + string.Join(", ", restless));
         }
         static int Matter(Cells g) { int n = 0; foreach (var m in g.mat) if (m != 0) n++; return n; }
-        // all but the energies
-        static int Heavy(Cells g) { int n = 0; foreach (var m in g.mat) if (m != 0 && Material.All[m].kind != Kind.Energy) n++; return n; }
+        // all but the energies and the smoke they leave, which fades
+        static int Heavy(Cells g) { int n = 0; foreach (var m in g.mat) if (m != 0 && Material.All[m].kind != Kind.Energy && m != (byte)Mat.Smoke) n++; return n; }
 
         static void Hot()
         {

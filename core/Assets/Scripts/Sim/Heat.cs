@@ -84,7 +84,7 @@ namespace Core
         void Flame(int x, int y, int i)
         {
             for (int k = 1; k < 8; k++)
-                if (Ay[k] >= 0 && Wet(Get(x + Ax[k], y + Ay[k]))) { Set(x, y, Chance() < .2f ? Mat.Steam : Mat.Air); return; }
+                if (Ay[k] >= 0 && Wet(Get(x + Ax[k], y + Ay[k]))) { if (Chance() < .2f) Boil(x + Ax[k], y + Ay[k]); Set(x, y, Mat.Air); return; }
             for (int k = 0; k < 8; k++)
             {
                 int X = x + Ax[k], Y = y + Ay[k];
