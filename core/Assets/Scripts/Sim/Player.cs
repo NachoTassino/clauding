@@ -70,7 +70,7 @@ namespace Core
                 float power = grid.Power(blast, atX, atY, atX + Wide - 1, atY + Tall - 1);
                 if (power <= 0) continue;
                 float cx = atX + Wide * .5f - blast.x, cy = atY + Tall * .5f - blast.y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
-                blow += Cells.Blow(blast.big) * power; float kick = blast.big ? 4 : 1.5f; px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
+                blow += Cells.Blow(blast.big, power); float kick = blast.big ? 4 : 1.5f; px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
                 if (blast.big) most = 200;
             }
             if (blow > 0)

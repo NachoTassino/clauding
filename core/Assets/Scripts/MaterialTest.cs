@@ -43,7 +43,7 @@ namespace Core
         // an explosion opens a crater, smaller in metal than in rock, touches nothing solid beyond its radius, and a wall stops it
         static void Bursting()
         {
-            const int R = 32;
+            const int R = 75;
             (int deep, int wide, int far, int rubble) Crater(Mat m)
             {
                 var g = Box(300, 200); Fill(g, m, 1, 1, 298, 90); g.Detonate(150, 103, R, Mat.Oil, 300, Mat.Fire); g.Step();
@@ -51,11 +51,11 @@ namespace Core
                 return (deep, wide, far, g.Count(Mat.Sand) + g.Count(Mat.Filings));
             }
             var rock = Crater(Mat.Rock); var metal = Crater(Mat.Metal); var wood = Crater(Mat.Wood);
-            add("an explosion opens a crater, less in metal", rock.deep >= 9 && rock.deep <= 18 && metal.deep >= 2 && metal.deep < rock.deep * .7f && wood.deep >= rock.deep && Math.Max(rock.far, wood.far) <= R + 4 && rock.rubble > 50 && rock.rubble < 400,
+            add("an explosion opens a crater, less in metal", rock.deep >= 31 && rock.deep <= 36 && metal.deep >= 4 && metal.deep <= 8 && wood.deep >= 58 && Math.Max(rock.far, wood.far) <= R + 1 && rock.rubble > 400 && rock.rubble < 1500,
                 "rock " + rock.deep + " deep and " + rock.wide + " wide with " + rock.rubble + " cells of rubble, metal " + metal.deep + " and " + metal.wide + ", wood " + wood.deep + " and " + wood.wide + "; nothing beyond " + Math.Max(rock.far, wood.far));
 
-            var w = Box(300, 200); Fill(w, Mat.Rock, 170, 1, 195, 199); Fill(w, Mat.Glass, 205, 1, 206, 100); Fill(w, Mat.Glass, 125, 1, 126, 100); int glass = 0; w.Detonate(150, 20, R, Mat.Oil, 300, Mat.Fire); w.Step(); for (int y = 1; y <= 100; y++) if (w.Get(205, y) == Mat.Glass && w.Get(206, y) == Mat.Glass) glass++;
-            float open = w.Power((150, 20, R, true), 110, 5, 119, 32), shut = w.Power((150, 20, R, true), 198, 5, 204, 32); int broken = 0; for (int y = 10; y <= 30; y++) if (w.Get(125, y) != Mat.Glass) broken++;
+            var w = Box(300, 200); Fill(w, Mat.Rock, 170, 1, 205, 199); Fill(w, Mat.Glass, 210, 1, 211, 100); Fill(w, Mat.Glass, 125, 1, 126, 100); int glass = 0; w.Detonate(150, 20, R, Mat.Oil, 300, Mat.Fire); w.Step(); for (int y = 1; y <= 100; y++) if (w.Get(210, y) == Mat.Glass && w.Get(211, y) == Mat.Glass) glass++;
+            float open = w.Power((150, 20, R, true), 110, 5, 119, 32), shut = w.Power((150, 20, R, true), 212, 5, 218, 32); int broken = 0; for (int y = 10; y <= 30; y++) if (w.Get(125, y) != Mat.Glass) broken++;
             add("a thick wall stops an explosion", glass == 100 && broken > 15 && shut == 0 && open > .2f, "glass on the open side broken in " + broken + " of 21 rows, behind the wall in " + (100 - glass) + " of 100; it reaches " + open.ToString("0.00") + " and " + shut.ToString("0.00"));
         }
 

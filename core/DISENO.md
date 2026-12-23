@@ -169,13 +169,14 @@ Para medir: la **regla** (tecla R) dice ancho × alto y distancia en línea rect
 
 ## Explosiones
 
-`Sim/Blast.cs`. Radio 32 para todos los barriles. La fuerza sale del centro en todas direcciones y cada celda que cruza le resta según su dureza (piedra 1, metal 6, madera 0,3, vidrio 0,2; polvos y líquidos, poco):
+`Sim/Blast.cs`. Un **círculo de 75 celdas de radio**, igual para todos los barriles. Todo lo que hace termina en ese borde, y lo que aguanta en pie protege lo que tiene detrás.
 
-- **Terreno y objetos:** en piedra abre un cráter de unas 18 celdas; en metal, de unas 5. Un tercio vuela como arena o limaduras; el resto desaparece. Los líquidos y los polvos salen despedidos. Detrás de una pared gruesa no llega.
-- **Lo que suelta** son dos datos del barril: la materia que le quedaba adentro y una energía (este, aceite y fuego). Otro tipo de barril es otra fila con otro par.
-- **Jugador:** hasta 110 de daño pegado, menos con la distancia, nada a 51 celdas; lo empuja. **Objetos:** los empuja y los hace girar, según su peso.
-- **Otros barriles:** les saca 1,5 veces más, así que los pegados estallan enseguida, y los de más lejos quedan perdiendo vida.
-- La pólvora sigue con la suya, chica y por grano, que no rompe piedra; pero ahora las paredes también protegen de ella a jugador y objetos.
+- **Terreno:** cada material se rompe hasta una parte del radio según su resistencia: piedra 62% (46 celdas), metal 25% (18), el resto hasta el borde. Un tercio vuela como arena o limaduras; el resto desaparece. Líquidos y polvos salen despedidos.
+- **Objetos:** se rompen hasta la mitad de lo que se rompería el terreno de su material. Más lejos, los **empuja**: el mismo impulso para todos, proporcional a la cercanía y dividido por su masa; si no alcanza para moverlos a 2,5 m/s, no se mueven.
+- **Daño** (jugador y barriles por igual), aparte del que haga después lo que suelta: 125 × cercanía², o sea que pegado al barril mata o casi, a mitad de camino saca 31 y en el borde 0.
+- **Jugador:** además lo empuja, según la cercanía.
+- **Lo que suelta** son dos datos del barril: la materia que le quedaba adentro y una energía. Otro tipo de barril es otra fila con otro par.
+- La **pólvora** sigue con la suya, chica y por grano, que no rompe piedra. Pendiente: que sea una microexplosión que crece con la cantidad.
 - Sin temblor ni destello por ahora.
 
 ## Texturas de los sólidos
