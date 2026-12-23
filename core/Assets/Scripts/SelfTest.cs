@@ -826,9 +826,24 @@ public class SelfTest : MonoBehaviour
         app.bodies.Clear(); app.loose = false; app.radius = 12; app.brush = Mat.Water;
     }
 
+    // which cells of the model's picture are his
+    bool[] Outline()
+    {
+        var one = new Texture2D(Figure.W, Figure.H, TextureFormat.RGBA32, false);
+        RenderTexture.active = app.figure.picture; one.ReadPixels(new Rect(0, 0, Figure.W, Figure.H), 0, 0); RenderTexture.active = null;
+        return Array.ConvertAll(one.GetPixels32(), c => c.a > 127);
+    }
+
     IEnumerator Start()
     {
         yield return null;
+        // the model: as tall as his box, on his feet, and his legs go when he walks. (A mesh with bones changes once a frame, hence the waits)
+        for (int i = 0; i < 30; i++) { app.Step(); app.Pose(1 / 60f); }
+        yield return null; app.Pose(0); var still = Outline();
+        for (int i = 0; i < 20; i++) { app.Step(1); app.Pose(1 / 60f); }
+        yield return null; app.Pose(0); var going = Outline();
+        int low = 99, high = 0, changed = 0; for (int i = 0; i < still.Length; i++) { if (still[i]) { low = Mathf.Min(low, i / Figure.W); high = Mathf.Max(high, i / Figure.W); } if (still[i] != going[i]) changed++; }
+        Add("the astronaut fits his box, stands on his feet and moves", high - low + 1 >= 25 && high - low + 1 <= Player.Tall + 1 && Mathf.Abs(low - Figure.Below) <= 1 && changed > 60, (high - low + 1) + " cells tall over " + Player.Tall + ", his soles " + (low - Figure.Below) + " from the ground, " + changed + " cells change as he runs");
         try
         {
             Matter();

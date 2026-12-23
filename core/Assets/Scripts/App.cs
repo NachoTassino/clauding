@@ -15,6 +15,7 @@ public class App : MonoBehaviour
     bool jumped;
     public bool immortal = true;                     // the player cannot die: how the sandbox starts
     public Glow glow;
+    public Figure figure;
     Texture2D picture;
     public Bodies bodies;
     Color32[] pixels;
@@ -59,6 +60,7 @@ public class App : MonoBehaviour
         picture = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         pixels = new Color32[W * H];
         glow = new Glow(W, H);
+        figure = new Figure();
         var cam = new GameObject("Camera").AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.cullingMask = 0;
 
@@ -322,7 +324,6 @@ public class App : MonoBehaviour
             for (int i = 0; i < tones.Length; i++) tones[i] = Colour((byte)(i >> 8), (byte)i);
         }
         // by rows, on every core; so its flicker comes from a sum, not from Unity's dice, which only the main thread may throw
-        float pain = player.Pain * .7f;
         uint now = (uint)Time.frameCount * 2654435761u;
         Parallel.For(0, H, y =>
         {
@@ -330,16 +331,32 @@ public class App : MonoBehaviour
           {
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             pixels[i] = tones[grid.mat[i] << 8 | grid.shade[i]];
-            if (pain > 0 && grid.mat[i] == (byte)Mat.Actor) pixels[i] = Color32.Lerp(pixels[i], new Color32(230, 40, 40, 255), pain);
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
             if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), .2f + .7f * flicker);      // electrified
             else if (grid.mat[i] == (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(215, 200, 255, 255), grid.life[i] / 255f);      // the fuller, the brighter
           }
         });
+        // his box is not drawn: what shows round the model is the liquid he is in, row by row, or the air
+        for (int dy = 0; dy < Player.Tall && !player.Dead; dy++)
+        {
+            int y = player.Cy + dy; Mat left = grid.Get(player.Cx - 1, y), right = grid.Get(player.Cx + Player.Wide, y);
+            byte behind = grid.KindAt(player.Cx - 1, y) == Kind.Liquid ? (byte)left : grid.KindAt(player.Cx + Player.Wide, y) == Kind.Liquid ? (byte)right : (byte)Mat.Air;
+            for (int x = player.Cx; x < player.Cx + Player.Wide; x++) if (grid.Get(x, y) == Mat.Actor) pixels[y * W + x] = tones[behind << 8 | grid.shade[y * W + x]];
+        }
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         picture.SetPixels32(pixels);
         picture.Apply(false);
         glow.Work(grid);
+    }
+
+    // the model moves as he does, and is drawn small, before the frame is put together
+    void LateUpdate() { if (picture != null) Pose(Mathf.Min(Time.deltaTime, .05f)); }
+
+    public void Pose(float dt)
+    {
+        if (player.Dead) return;
+        bool Solid(int x, int y) { var kind = grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y); return (kind == Kind.Static || kind == Kind.Powder) && grid.Get(player.Cx + Player.Wide / 2 + x, player.Cy + y) != Mat.Actor; }
+        figure.Pose(dt, new Vector2(player.Vx, player.Vy) * 60, player.Grounded, player.Submerged, player.Pain, Solid);
     }
 
     void OnGUI()
@@ -351,6 +368,8 @@ public class App : MonoBehaviour
             if (!drawn) Draw();
             drawn = !SelfTest.Wanted;
             GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
+            if (!player.Dead)
+                Graphics.DrawTexture(new Rect(x + (player.Cx + Player.Wide / 2 - Figure.W / 2) * scale, y + (H - player.Cy + Figure.Below - Figure.H) * scale, Figure.W * scale, Figure.H * scale), figure.picture, figure.outline);
             // the light, over it; what of it falls outside the picture is cut off
             GUI.BeginClip(new Rect(x, y, W * scale, H * scale));
             var reach = glow.Reach * scale;
