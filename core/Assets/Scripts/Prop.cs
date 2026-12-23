@@ -48,7 +48,7 @@ public class Prop
                 "442111r1111400000321/54200000000000000331/452221R1222211122421/552222r2222222222421/452222r2221111222421/" +
                 "44200000000000000321/11111111110000011111/32231034443433433221/3a2323032222333222a1/11111111111111111111",
             } },
-        new Prop { name = "Barril explosivo", mat = Mat.Metal, life = 100, holds = Mat.Oil, full = 600, energy = Mat.Fire, looks = new[]
+        new Prop { name = "Barril explosivo", mat = Mat.Metal, life = 100, holds = Mat.Oil, full = 800, energy = Mat.Fire, looks = new[]
             {
                 // red, with a flame
                 ".cddcccccbba./abccbbbbbaaaa/rRooRRRRRrrmm/rRooRRRRRmrmm/RooooooooRRrr/mrRRrrwrrmmmm/" +
@@ -59,14 +59,14 @@ public class Prop
                 "YYkkYYkkYykky/YkkYYkkYYkkyy/kkYYkkYYkkyyk/kYYkkYYkkyykk/YYkkYYkkYykky/YkkYYkkYYkkyy/" +
                 "aaaaaaaaaaaaa/hcccccccchhgg/aghhgggggaaaa/ghcchhhhrrgaa/bcddcccccbbaa/.bccbbbbbaaa.",
             } },
-        new Prop { name = "Barril congelante", mat = Mat.Metal, life = 100, holds = Mat.Freezing, full = 600, energy = Mat.Frost, spark = new Color(.35f, .88f, 1), dying = new Color(.1f, .35f, .7f), looks = new[]
+        new Prop { name = "Barril congelante", mat = Mat.Metal, life = 100, holds = Mat.Freezing, full = 800, energy = Mat.Frost, spark = new Color(.35f, .88f, 1), dying = new Color(.1f, .35f, .7f), looks = new[]
             {
                 ".cddcccccbba./abccbbbbbaaaa/vvv6vv77v8899/vv667v7778899/7v66666667788/987788v889999/" +
                 "8766v7v7v8899/87667vvv78899/876vvvdvvv899/87667vvv78899/8766v7v7v8899/876677v778899/" +
                 "7666666667788/9877888889999/8766777778899/8766777778899/bcddcccccbbaa/.bccbbbbbaaa.",
             } },
         // of glass, which no acid touches: one of metal would not last
-        new Prop { name = "Barril ácido", mat = Mat.Glass, life = 100, holds = Mat.Molecular, full = 600, energy = Mat.Spark, spark = new Color(.55f, 1, .25f), dying = new Color(.12f, .5f, .1f), looks = new[]
+        new Prop { name = "Barril ácido", mat = Mat.Glass, life = 100, holds = Mat.Molecular, full = 800, energy = Mat.Spark, spark = new Color(.55f, 1, .25f), dying = new Color(.12f, .5f, .1f), looks = new[]
             {
                 ".cddcccccbba./abccbbbbbaaaa/aaaaaaaaaaaaa/cahhhhbhhhhba/cappppbppppba/cappqqbqqttba/" +
                 "cappqqbqpttba/capwqqbqqttba/cappqqbqqttba/bbbbbbbbbbbaa/cappqqbqqttba/cappqqbqqttba/" +

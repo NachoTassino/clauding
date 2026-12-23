@@ -214,7 +214,7 @@ public class App : MonoBehaviour
         jumped = false;
         exhaust.Step(grid, player, figure.Facing);
         bodies.Step(player.Dead ? null : player);
-        foreach (var b in bodies.list) if (b.barrel != null && b.barrel.Sparking) for (int k = 0; k < 2; k++) exhaust.Spark(bodies.Wound(b), b.prop.spark, b.prop.dying);
+        bodies.Show(exhaust);
         grid.Step();
     }
 

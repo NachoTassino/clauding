@@ -146,10 +146,10 @@ Una categoría aparte (`Prop.cs`), para darle vida a la sala: cada uno es una fi
 
 ## Barriles
 
-El **barril explosivo**, de metal y 13 × 18, con dos dibujos (rojo con llama, y acero con franja a rayas) que son iguales por dentro: 600 celdas de aceite. Tiene 100 puntos de vida (`Barrels.cs`):
+El **barril explosivo**, de metal y 13 × 18, con dos dibujos (rojo con llama, y acero con franja a rayas) que son iguales por dentro: 800 celdas de aceite. Tiene 100 puntos de vida (`Barrels.cs`):
 
 - Lo daña lo mismo que al jugador, con los mismos números, y las explosiones según la distancia. Perder celdas (ácido, corte) también: un punto cada una. Los golpes y las caídas, no.
-- Con el primer daño **pierde 10 puntos por segundo solo**, y por donde lo recibió sale un hilo de aceite sin prender (hasta tres agujeros). Desde el 50% larga un poco de humo; en el último 10%, chispas, que son solo dibujo (naranjas; celestes en el congelante, verdes en el ácido).
+- Con el primer daño **pierde 10 puntos por segundo solo**, y por donde lo recibió sale un chorro de aceite a presión, sin prender (hasta tres agujeros): de un costado, un arco de unas 13 celdas de alto y 50 de largo. El líquido son gotas de verdad; el chorro continuo que las une es solo dibujo. Desde el 50% larga un poco de humo; en el último 10%, chispas, que son solo dibujo (naranjas; celestes en el congelante, verdes en el ácido).
 - El **agua** lo salva si le queda 30% o más y le toca al menos un cuarto del contorno: deja de perder vida y aceite, hasta que algo lo vuelva a dañar. Con menos, sigue.
 - Partido en dos, la vida se queda en el pedazo más grande; el otro es chatarra.
 - El jugador no lo sube como un escalón, aunque sea bajo: lo empuja o lo salta.

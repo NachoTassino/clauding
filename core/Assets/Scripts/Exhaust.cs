@@ -4,10 +4,11 @@ using UnityEngine;
 
 // The jets of the jetpack: plasma it throws out of its own tank, so that it pushes in vacuum as well as in air. Two thin straight
 // beams, from white through cyan to violet. Only drawn, with their light: they are not in the grid, and burn nothing and nobody.
-// And the sparks of a barrel about to go, which are the same but for their colours and their weight.
+// And the sparks of a barrel about to go, which are the same but for their colours and their weight. And the jet out of a leaking
+// one: the liquid itself is in the grid, loose drops of it; this joins them into a stream.
 public class Exhaust
 {
-    struct Ion { public Vector2 at, speed; public int age, life; public bool hot; public Color hue, dying; }      // hot: a spark, which falls
+    struct Ion { public Vector2 at, speed; public int age, life; public bool hot, wet; public Color hue, dying; }      // hot: a spark, which falls
     readonly List<Ion> ions = new List<Ion>();
     public int Count => ions.Count;
     static readonly Color White = new Color(.95f, 1, 1), Cyan = new Color(.35f, .85f, 1), Violet = new Color(.5f, .25f, 1), Last = new Color(.28f, .1f, .5f);
@@ -18,14 +19,16 @@ public class Exhaust
         for (int i = ions.Count - 1; i >= 0; i--)
         {
             var s = ions[i];
-            if (s.hot) s.speed.y -= .097f;
+            if (s.hot || s.wet) s.speed.y -= .097f;
+            if (s.wet) s.speed.x *= .97f;                                        // as the drops lose it
             var next = s.at + s.speed;
             int x = Mathf.FloorToInt(next.x), y = Mathf.FloorToInt(next.y);
             var kind = grid.KindAt(x, y);
+            if (s.wet && (kind == Kind.Liquid && s.age > 2 && grid.KindAt(x, y - 1) != Kind.Empty || (kind == Kind.Static || kind == Kind.Powder) && grid.Get(x, y) != Mat.Actor)) { ions.RemoveAt(i); continue; }
             // against something solid it splashes to the sides; in a liquid it does not get far
             if ((kind == Kind.Static || kind == Kind.Powder) && grid.Get(x, y) != Mat.Actor) { s.speed = new Vector2(Random.Range(-3f, 3f), Random.Range(0, .6f)); s.age += 2; }
             else s.at = next;
-            s.age += kind == Kind.Liquid ? 3 : 1;
+            s.age += kind == Kind.Liquid && !s.wet ? 3 : 1;
             if (s.age >= s.life) ions.RemoveAt(i); else ions[i] = s;
         }
         if (!he.Flying) return;
@@ -38,6 +41,12 @@ public class Exhaust
                 });
     }
 
+    public void Jet(Vector2 at, Vector2 speed, Mat of)
+    {
+        for (int k = 0; k < 3; k++)
+            ions.Add(new Ion { at = at + speed * (k / 3f), speed = speed, life = 240, wet = true, hue = App.Colour((byte)of, (byte)Random.Range(0, 256)) });
+    }
+
     public void Spark(Vector2 at, Color hue, Color dying)
     {
         float angle = Random.Range(.15f, Mathf.PI - .15f), fast = Random.Range(1f, 2.6f);
@@ -48,6 +57,12 @@ public class Exhaust
     {
         foreach (var s in ions)
         {
+            if (s.wet)
+            {
+                int wx = Mathf.FloorToInt(s.at.x), wy = Mathf.FloorToInt(s.at.y);
+                if (grid.In(wx, wy) && grid.KindAt(wx, wy) != Kind.Static && grid.KindAt(wx, wy) != Kind.Powder) pixels[wy * grid.W + wx] = s.hue;
+                continue;
+            }
             float old = s.age / (float)s.life;
             var c = old < .25f ? Color.Lerp(White, Cyan, old * 4) : old < .6f ? Color.Lerp(Cyan, Violet, (old - .25f) / .35f) : Color.Lerp(Violet, Last, (old - .6f) / .4f);
             if (s.hot) c = old < .4f ? Color.Lerp(White, s.hue, old * 2.5f) : Color.Lerp(s.hue, s.dying, (old - .4f) / .6f);

@@ -24,6 +24,7 @@ public partial class Bodies
     const float Smokes = 50, Safe = 30, Sparks = 10;      // the life at which it begins to smoke, below which water no longer saves it, and at which it throws sparks
     const int Holes = 3, Apart = 8;            // no more leaks than these, nor nearer to each other, in cells
     const float Again = 15;                    // the damage that opens another
+    const float Jet = 1.9f, Rise = 1.5f;       // how fast it comes out of a hole, and how much of that goes up when the hole is at a side, in cells a step
     const float Doused = .25f;                 // the share of its outside that water has to touch to save it
     const int Touching = 10;                   // as many cells as this are enough for all the damage of what touches it
 
@@ -82,7 +83,7 @@ public partial class Bodies
         it.life = Mathf.Max(0, it.life - Bleed);
         if (it.life == 0) return;
         it.tick++;
-        if (it.holes.Count > 0 && it.left >= 1 && it.tick % 3 != 0) Leak(b, it);
+        if (it.holes.Count > 0 && it.left >= 1) Leak(b, it);
         if (it.life <= Smokes && it.tick % 14 == 0 && grid.In((b.x0 + b.x1) / 2, b.y1 + 1))
         {
             int x = Random.Range(b.x0 + 3, b.x1 - 2);
@@ -109,21 +110,39 @@ public partial class Bodies
         for (int k = 0; k < b.cells.Count; k++) grid.shade[b.cells[k].y * grid.W + b.cells[k].x] = b.shape.tone[b.pixels[k]];       // seen even if it lies still
     }
 
-    // a thin stream without much behind it: two cells every three steps, from one hole after another
+    // a jet, as what is inside is under pressure: a cell every step, from one hole after another. Out of a side it goes up too, and
+    // draws an arc some twelve cells high and fifty long
     void Leak(Body b, Barrel it)
     {
-        var h = it.holes[it.tick / 3 % it.holes.Count];
+        if (Outlet(b, it.holes[it.tick / 3 % it.holes.Count], out var at, out var speed) && grid.Spout(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.y), b.prop.holds, speed.x, speed.y)) it.left--;
+    }
+
+    // where a hole lets out what is inside, past the edge of the drawing, and at what speed, in cells a step
+    bool Outlet(Body b, (float u, float v, int du, int dv) h, out Vector2 at, out Vector2 speed)
+    {
         var pose = Pose(b);
+        var way = new Vector2(pose.cos * h.du - pose.sin * h.dv, pose.sin * h.du + pose.cos * h.dv);
+        speed = (way * Jet + new Vector2(0, Rise * (1 - Mathf.Abs(way.y)))) * Random.Range(.98f, 1.02f) + b.physics.linearVelocity * Unit / 60;
+        at = default;
         for (int k = 0; k < b.shape.W + b.shape.H; k++)
         {
             float u = h.u + h.du * k, v = h.v + h.dv * k;
             if (b.shape.Has(Mathf.FloorToInt(u), Mathf.FloorToInt(v))) continue;
-            var at = World(pose, b.shape, u, v);
-            int x = Mathf.FloorToInt(at.x), y = Mathf.FloorToInt(at.y);
-            if (b.cells.Contains((x, y))) continue;                          // the edge of the drawing falls in the middle of a cell
-            var out_ = new Vector2(pose.cos * h.du - pose.sin * h.dv, pose.sin * h.du + pose.cos * h.dv) * Random.Range(.6f, .7f) + b.physics.linearVelocity * Unit / 60;
-            if (grid.Spout(x, y, b.prop.holds, out_.x, out_.y)) it.left--;
-            return;
+            at = World(pose, b.shape, u, v);
+            if (!b.cells.Contains((Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.y)))) return true;       // (the edge of the drawing falls in the middle of a cell)
+        }
+        return false;
+    }
+
+    // what is drawn of them: the jet of every hole, and the sparks of those about to go
+    public void Show(Exhaust exhaust)
+    {
+        foreach (var b in list)
+        {
+            var it = b.barrel;
+            if (it == null || !it.hurt || b.cells.Count == 0) continue;
+            if (it.left >= 1) foreach (var h in it.holes) if (Outlet(b, h, out var at, out var speed)) exhaust.Jet(at, speed, b.prop.holds);
+            if (it.Sparking) for (int k = 0; k < 2; k++) exhaust.Spark(Wound(b), b.prop.spark, b.prop.dying);
         }
     }
 
