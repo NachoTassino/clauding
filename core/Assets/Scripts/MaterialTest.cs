@@ -37,6 +37,7 @@ namespace Core
             Spikes();
             Poured();
             Bursting();
+            Emptied();
             Pairs();
         }
 
@@ -57,6 +58,23 @@ namespace Core
             var w = Box(300, 200); Fill(w, Mat.Rock, 170, 1, 205, 199); Fill(w, Mat.Glass, 210, 1, 211, 100); Fill(w, Mat.Glass, 125, 1, 126, 100); int glass = 0; w.Detonate(150, 20, R, Mat.Oil, 300, Mat.Fire); w.Step(); for (int y = 1; y <= 100; y++) if (w.Get(210, y) == Mat.Glass && w.Get(211, y) == Mat.Glass) glass++;
             float open = w.Power((150, 20, R, true), 110, 5, 119, 32), shut = w.Power((150, 20, R, true), 212, 5, 218, 32); int broken = 0; for (int y = 10; y <= 30; y++) if (w.Get(125, y) != Mat.Glass) broken++;
             add("a thick wall stops an explosion", glass == 100 && broken > 15 && shut == 0 && open > .2f, "glass on the open side broken in " + broken + " of 21 rows, behind the wall in " + (100 - glass) + " of 100; it reaches " + open.ToString("0.00") + " and " + shut.ToString("0.00"));
+        }
+
+        // an explosion in a pool empties the middle of it and throws what was there up, loses none, and the pool closes again
+        static void Emptied()
+        {
+            var told = new List<string>(); bool all = true;
+            foreach (var m in new[] { Mat.Water, Mat.Oil, Mat.Mercury, Mat.Lava, Mat.Acid })
+            {
+                var g = Box(400, 300); Fill(g, m, 1, 1, 398, 70); Run(g, 30); int n = g.Count(m);
+                int Inside() { int c = 0; for (int y = 6; y <= 60; y++) for (int x = 180; x <= 220; x++) if (g.Get(x, y) == m) c++; return c; }
+                int was = Inside(); g.Detonate(200, 30, 75, Mat.Sand, 0, Mat.Air); g.Step(); int now = Inside(), kept = g.Count(m), high = 0;
+                for (int i = 0; i < 40; i++) { g.Step(); for (int y = 299; y > high; y--) for (int x = 1; x < 399; x++) if (g.Get(x, y) == m) { high = y; break; } }
+                Run(g, 900); int low = 999, top = 0; for (int x = 20; x < 380; x++) { int t = 0; for (int y = 1; y < 299; y++) if (g.Get(x, y) == m) t = y; low = Math.Min(low, t); top = Math.Max(top, t); }
+                bool good = now < was / 10 && kept >= n * (m == Mat.Acid ? .99f : 1) && high > 110 && (m == Mat.Acid || top - low <= 12); all &= good;
+                told.Add((good ? "" : "WRONG ") + m + ": " + was + " cells in the middle, then " + now + "; " + kept + " of " + n + " there; up to " + high + "; later level within " + (top - low));
+            }
+            add("an explosion empties a pool for a moment", all, string.Join("; ", told));
         }
 
         // waves throw no spikes: no column one cell wide stands high over its neighbours. And a tube still fills to the level of its vessel

@@ -17,6 +17,7 @@ namespace Core
 
         // the share of the radius up to which it breaks a solid
         static float Breaks(byte m) => (Mat)m == Mat.Rock ? .62f : (Mat)m == Mat.Metal ? .25f : 1;
+        const float Hollow = .55f;               // and up to which it empties a liquid
         const float Loose = .5f;                // and an object, half as far: past that it is thrown
 
         // it goes off in the next step, freeing `amount` cells of what it `holds`, and an energy
@@ -48,7 +49,12 @@ namespace Core
                 }
             }
             for (int d = r; d >= 0; d--)                          // from the outside in, so that what flies finds its way open
-                foreach (var (x, y) in rings[d]) if (!spared.Contains(y * W + x)) Shatter(x, y, x - cx, y - cy, d / (float)r, energy);
+                foreach (var (x, y) in rings[d])
+                {
+                    if (spared.Contains(y * W + x)) continue;
+                    if (d <= Hollow * r && Kinds[mat[y * W + x]] == Kind.Liquid && !(energy == Mat.Frost && mat[y * W + x] == (byte)Mat.Water)) Expel(x, y, cx, cy, r);
+                    Shatter(x, y, x - cx, y - cy, d / (float)r, energy);
+                }
             // what is just outside, if it burns, may catch
             if (energy == Mat.Fire)
                 for (int dy = -r - 3; dy <= r + 3; dy++)
@@ -95,6 +101,31 @@ namespace Core
                 if (m == Mat.Gunpowder || m == Mat.Sodium) { if (life[i] == 0) life[i] = (byte)(1 + Roll() % 6); }
                 else if (energy == Mat.Fire && Chance() < .3f) Ignite(x, y);
                 Throw(x, y, dx, dy, (.8f + 2 * Chance()) * (1.1f - far));
+            }
+        }
+
+        // liquid cannot be squeezed: what is near the middle goes on out, past the rest of it, to the air beyond the hollow, and flies
+        // from there; not to the first of it, as drops one against another do not let each other rise. Against the floor or a wall it goes up instead. Where there is no way out it stays
+        void Expel(int x, int y, int cx, int cy, int r)
+        {
+            float dx = x - cx, dy = Math.Abs(y - cy) + 1, far = (float)Math.Sqrt(dx * dx + dy * dy);
+            dx = dx / far + .7f * (Chance() - .5f); dy /= far;
+            for (int tries = 0; tries < 3; tries++, dx *= .4f, dy = 1)
+            {
+                float step = 1 / Math.Max(Math.Abs(dx), dy); int skip = (int)(Roll() % 50), U = -1, V = 0;
+                for (float k = step; ; k += step)
+                {
+                    int X = x + (int)Math.Round(dx * k), Y = y + (int)Math.Round(dy * k);
+                    if (!In(X, Y) || Kinds[mat[Y * W + X]] == Kind.Static && mat[Y * W + X] != (byte)Mat.Actor) break;
+                    if (mat[Y * W + X] != (byte)Mat.Air || (X - cx) * (X - cx) + (Y - cy) * (Y - cy) <= Hollow * Hollow * r * r) continue;
+                    (U, V) = (X, Y);
+                    if (skip-- == 0) break;
+                }
+                if (U < 0) continue;
+                float speed = (1.2f + 2 * Chance()) * (1.2f - far / r);
+                Carry(x, y, U, V, dx * speed, dy * speed + .4f);
+                alone[V * W + U] = true; Wake(x, y); Wake(U, V);
+                return;
             }
         }
 

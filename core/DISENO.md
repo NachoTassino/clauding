@@ -171,7 +171,8 @@ Para medir: la **regla** (tecla R) dice ancho × alto y distancia en línea rect
 
 `Sim/Blast.cs`. Un **círculo de 75 celdas de radio**, igual para todos los barriles. Todo lo que hace termina en ese borde, y lo que aguanta en pie protege lo que tiene detrás.
 
-- **Terreno:** cada material se rompe hasta una parte del radio según su resistencia: piedra 62% (46 celdas), metal 25% (18), el resto hasta el borde. Un tercio vuela como arena o limaduras; el resto desaparece. Líquidos y polvos salen despedidos.
+- **Terreno:** cada material se rompe hasta una parte del radio según su resistencia: piedra 62% (46 celdas), metal 25% (18), el resto hasta el borde. Un tercio vuela como arena o limaduras; el resto desaparece. Los polvos salen despedidos.
+- **Líquidos:** hasta 41 celdas los vacía: lo que había ahí sale despedido en abanico por donde haya aire (contra el piso o una pared, hacia arriba), sin perderse nada, y después el hueco se vuelve a llenar. Más lejos, solo los sacude. El congelante es la excepción con el agua: la congela donde está.
 - **Objetos:** se rompen hasta la mitad de lo que se rompería el terreno de su material. Más lejos, los **empuja**: el mismo impulso para todos, proporcional a la cercanía y dividido por su masa; si no alcanza para moverlos a 2,5 m/s, no se mueven.
 - **Daño** (jugador y barriles por igual), aparte del que haga después lo que suelta: 125 × cercanía², o sea que pegado al barril mata o casi, a mitad de camino saca 31 y en el borde 0.
 - **Jugador:** además lo empuja, según la cercanía.
