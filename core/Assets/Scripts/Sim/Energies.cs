@@ -72,7 +72,7 @@ namespace Core
             Wake(x, y);
             for (int k = 0; k < 8; k++)
                 if (Chill(x + Ax[k], y + Ay[k]) && Chance() < .25f) { Set(x, y, Mat.Frost); return true; }
-            if (Chance() >= (Get(x, y + 1) == Mat.Air ? .004f : .0005f)) return false;      // shut in, it goes too, but slowly
+            if (Chance() >= (Get(x, y + 1) == Mat.Air ? .004f : .002f)) return false;      // shut in, it goes too, but slowly
             Set(x, y, Mat.Frost);
             return true;
         }
