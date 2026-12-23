@@ -11,6 +11,7 @@ public partial class SelfTest
         Ragged();
         Window();
         Tank();
+        Barged();
     }
 
     // glass breaks from lower than ice, and neither from a step's height; what breaks is still most of it there
@@ -89,6 +90,32 @@ public partial class SelfTest
             told.Add(m + (through ? " lets it through" : " stops it") + ", " + app.bodies.list.Count + " objects" + (m != Mat.Wood && hanging > 0 ? ", " + hanging + " cells HANG" : ""));
         }
         Add("a block goes through a pane and not through a board", good, string.Join("; ", told));
+    }
+
+    // he goes through a thin pane at a run, and through a thin floor from a height; not through one as thick as he is wide
+    void Barged()
+    {
+        var told = new List<string>(); bool good = true;
+        foreach (var (m, thick, breaks) in new[] { (Mat.Glass, 2, true), (Mat.Glass, 5, true), (Mat.Glass, 9, true), (Mat.Glass, 10, false), (Mat.Glass, 16, false), (Mat.Ice, 2, true), (Mat.Ice, 6, false), (Mat.Wood, 2, false) })
+        {
+            // a run at a pane
+            Bare(); Fill(app.grid, m, 400, 12, 399 + thick, 90); app.player.MoveTo(330, 12);
+            for (int i = 0; i < 90; i++) app.Step(1);
+            bool ran = app.player.Cx > 400 + thick;
+            // standing against it first, and only then walking
+            Bare(); Fill(app.grid, m, 400, 12, 399 + thick, 90); app.player.MoveTo(390, 12);
+            for (int i = 0; i < 60; i++) app.Step(1);
+            bool leaned = app.player.Cx > 391;
+            // a fall on a floor of it, and standing on one
+            Bare(); Fill(app.grid, Mat.Rock, 380, 60, 385, 90); Fill(app.grid, Mat.Rock, 440, 60, 445, 90); Fill(app.grid, m, 386, 60, 439, 59 + thick); app.player.MoveTo(405, 60 + thick);
+            for (int i = 0; i < 60; i++) app.Step();
+            bool sank = app.player.Cy < 59; app.player.MoveTo(405, 200);
+            for (int i = 0; i < 120; i++) app.Step();
+            bool fell = app.player.Cy < 58;
+            bool right = ran == breaks && !leaned && !sank && fell == breaks; good &= right;
+            told.Add((right ? "" : "WRONG ") + m + " " + thick + ": " + (ran ? "runs through" : "stops him") + (leaned ? ", GIVES WHEN LEANED ON" : "") + (sank ? ", GIVES UNDER HIM" : "") + (fell ? ", falls through" : ", holds his fall"));
+        }
+        Add("he breaks what is thin and not what is thick", good, string.Join("; ", told));
     }
 
     // the tank of acid is of glass, but it is a barrel: knocks do nothing to it

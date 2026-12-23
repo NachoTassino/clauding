@@ -38,12 +38,39 @@ public partial class Bodies
             if (broken >= Breaks || list.Count > Crowd) break;
             float mass = b == null ? a.physics.mass : a.physics.mass * b.physics.mass / (a.physics.mass + b.physics.mass);
             float blow = speed * Mathf.Clamp(Mathf.Sqrt(mass / Heft), .35f, 1.25f);
-            bool one = Snap(a, at, blow), other = b != null ? Snap(b, at, blow) : SnapRoom(a, at, blow);
+            bool one = Snap(a, at, blow), other = b != null ? Snap(b, at, blow) : SnapRoom(a.before, at, blow);
             if (one) broken++; if (other) broken++;
             // what breaks gives way: the other goes on with most of the speed it had
             if (other && !one) a.physics.linearVelocity = Vector2.Lerp(a.physics.linearVelocity, a.before, .65f);
             if (one && !other && b != null) b.physics.linearVelocity = Vector2.Lerp(b.physics.linearVelocity, b.before, .65f);
         }
+    }
+
+    // He breaks what he runs, jumps or falls into, if it is thin: glass as thick as he is wide does not give, nor ice of less than
+    // half that, as it stands so much more. The thicker the faster he has to come; just standing or leaning on it does nothing
+    void Smash(Player he)
+    {
+        if (he.Hit == 0) return;
+        // the brittle cells that stopped him, and how thick it is behind each
+        int touched = 0; float deep = 0; var at = Vector2.zero; Mat mat = Mat.Air; Body of = null;
+        for (int k = 0; k < (he.HitX != 0 ? Player.Tall : Player.Wide); k++)
+        {
+            int x = he.HitX > 0 ? he.Cx + Player.Wide : he.HitX < 0 ? he.Cx - 1 : he.Cx + k, y = he.HitY > 0 ? he.Cy + Player.Tall : he.HitY < 0 ? he.Cy - 1 : he.Cy + k;
+            var m = grid.Get(x, y);
+            if (!Brittle(m) || mat != Mat.Air && m != mat) continue;
+            mat = m; of ??= Holding(x, y); touched++; at += new Vector2(x + .5f, y + .5f);
+            for (int d = 0; d < Player.Wide && grid.Get(x + he.HitX * d, y + he.HitY * d) == m; d++) deep++;
+        }
+        if (touched == 0) return;
+        at /= touched; deep /= touched;
+        float snaps = Core.Material.All[(int)mat].snaps, most = Player.Wide * Core.Material.All[(int)Mat.Glass].snaps / snaps;
+        if (deep >= most || he.Hit < Player.Run * (.35f + .6f * deep / most)) return;
+        var speed = new Vector2(he.HitX, he.HitY) * he.Hit * 60 / Unit; float blow = snaps * (1.5f + .25f * he.Hit / Player.Run);
+        int before = list.Count;
+        if (!(of != null ? Snap(of, at, blow) : SnapRoom(speed * 2, at, blow))) return;
+        // it gives way before him, and he goes on
+        for (int i = before - (of != null ? 1 : 0); i < list.Count; i++) list[i].physics.linearVelocity += speed * .5f;
+        if (he.HitX != 0) he.Vx = he.HitX * he.Hit * .85f; else he.Vy = he.HitY * he.Hit * .7f;
     }
 
     // how far from the blow the cracks reach, in cells; 0 when it holds
@@ -72,7 +99,7 @@ public partial class Bodies
     }
 
     // the same for a pane, a wall or a sheet of ice that is no object: what the cracks reach comes off it
-    bool SnapRoom(Body striker, Vector2 at, float blow)
+    bool SnapRoom(Vector2 striker, Vector2 at, float blow)
     {
         // the cell of it that was struck: the point given lies between the two surfaces
         int cx = Mathf.FloorToInt(at.x), cy = Mathf.FloorToInt(at.y), near = int.MaxValue, fx = 0, fy = 0;
@@ -99,9 +126,9 @@ public partial class Bodies
         foreach (var (part, x, y) in shards)
         {
             var centre = new Vector2(fx - size + x + part.Mx, fy - size + y + part.My);
-            Scatter(Create(part, mat, centre, PhysicsRotate.identity, striker.before * .4f, 0), centre - at, reach, blow);
+            Scatter(Create(part, mat, centre, PhysicsRotate.identity, striker * .4f, 0), centre - at, reach, blow);
         }
-        Hanging(mat, fx, fy, size, striker.before * .1f);
+        Hanging(mat, fx, fy, size, striker * .1f);
         foreach (int i in dust) { var p = new Vector2(fx - size + i % piece.W + .5f, fy - size + i / piece.W + .5f); Crumble(mat, p, p - at, blow); }
         return true;
     }
@@ -150,7 +177,7 @@ public partial class Bodies
                 owner[v * s.W + u] = 0;                             // 0: out of reach, all one
                 if ((p - at).magnitude <= reach) inside.Add(v * s.W + u);
             }
-        var sites = new List<Vector2>(); int count = inside.Count < 8 ? 0 : Mathf.Clamp(inside.Count / 120, 2, 15);
+        var sites = new List<Vector2>(); int count = inside.Count < 8 ? 0 : Mathf.Clamp(inside.Count / (inside.Count < 900 ? 50 : 120), 2, 15);
         for (int tries = 0; sites.Count < count && tries < 400; tries++)
         {
             int i = inside[Random.Range(0, inside.Count)]; var p = new Vector2(i % s.W + .5f, i / s.W + .5f);

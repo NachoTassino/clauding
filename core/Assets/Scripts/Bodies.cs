@@ -248,7 +248,7 @@ public partial class Bodies
         Blasted();
         Barrels();
         Attracted();
-        if (player != null) Meet(player);
+        if (player != null) { Meet(player); Smash(player); }
         foreach (var b in list) { b.age++; b.before = b.physics.linearVelocity; }
         App.Physics.Simulate(1f / 60);
         Struck();

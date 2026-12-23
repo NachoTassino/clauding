@@ -49,6 +49,7 @@ namespace Core
         float current;                                   // of the liquid that goes through him, in cells a step
         int atX, atY;                                    // where its cells are written
         bool written, flung;
+        public int HitX, HitY; public float Hit;         // which way he was stopped in this step, and how fast he was going, in cells a step: for whoever breaks what stopped him
         public int PushX, PushY, Push;                   // a cell of an object it is walking into, and which way; Push 0 when it is not
 
         public Player(Cells grid, int x, int y) { this.grid = grid; homeX = x; homeY = y; MoveTo(x, y); }
@@ -295,6 +296,7 @@ namespace Core
                     if (grid.Holds(x, cy + dy)) { Push = walk; PushX = x; PushY = cy + dy; }
                 }
 
+            HitX = HitY = 0; Hit = 0;
             bool stood = Grounded && Vy <= 0;
             float nx = X + Vx + push;
             int to = (int)Math.Floor(nx), dir = Math.Sign(to - cx), lift = Lift;
@@ -305,6 +307,7 @@ namespace Core
                 cy += rise; Y += rise; lift -= rise;
                 if (rise > 0) Vy = Math.Max(Vy, 0);                   // the foot is on the step: it does not drop back
                 if (up > 0 && rise == up) { cx += dir; continue; }
+                if (up == 0) { HitX = dir; Hit = Math.Abs(Vx + push); }
                 nx = cx; if (up == 0) Vx = 0;                          // a wall; or the rest of the stair, in the next step
                 break;
             }
@@ -320,6 +323,7 @@ namespace Core
             while (cy != toY)
             {
                 if (Fits(cx, cy + dirY)) { cy += dirY; continue; }
+                if (Math.Abs(Vy) > Hit) { HitX = 0; HitY = dirY; Hit = Math.Abs(Vy); }
                 ny = cy; Vy = 0; break;
             }
             Y = ny;

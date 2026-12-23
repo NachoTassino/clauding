@@ -106,7 +106,8 @@ Vidrio y hielo (`Breaking.cs`; cuánto aguanta cada uno es `snaps` en la ficha: 
 
 - Los pedazos son objetos y se vuelven a romper mientras tengan 90 celdas o más. Los de menos de 24, y el ancho de las grietas, se hacen polvo: un tercio queda como arena o agua, el resto se pierde.
 - También se rompe lo fijo (ventanas, paredes de hielo) cuando lo golpea un objeto. Lo que golpea sigue con buena parte de su velocidad, y lo que queda sin apoyo se cae.
-- No los rompe el jugador al caer o chocar. El tanque de ácido tampoco se rompe a golpes: tiene su vida.
+- El **jugador** rompe lo fino al correr, saltar o caer contra eso: vidrio de menos de 10 celdas (su ancho) y hielo de menos de 5. Cuanto más grueso, más rápido tiene que llegar. Estar parado o apoyarse no rompe nada; no se lastima.
+- El tanque de ácido tampoco se rompe a golpes: tiene su vida.
 
 ## Jugador
 
