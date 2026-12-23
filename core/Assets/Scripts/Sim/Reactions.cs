@@ -92,13 +92,36 @@ namespace Core
         void Ice(int x, int y)
         {
             if (held[y * W + x]) return;
+            if (life[y * W + x] != 0 && Open(x, y - 1) && Adrift(x, y)) return;
             for (int k = 0; k < 8; k++)
             {
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (Get(X, Y) != Mat.Water || Get(X, Y + 1) != Mat.Air && Get(X - 1, Y) != Mat.Air && Get(X + 1, Y) != Mat.Air) continue;
                 Wake(x, y);
-                if (Chance() < .008f) Set(X, Y, Mat.Ice);
+                if (Chance() < .008f) Freeze(X, Y);
             }
+        }
+
+        // ice that formed by itself is marked, by its life: when the water goes from under it, what is left holding on to nothing
+        // melts and falls, rather than hang in the air. Ice that was drawn is terrain and stays
+        void Freeze(int x, int y) { Set(x, y, Mat.Ice); life[y * W + x] = 1; }
+
+        bool Adrift(int x, int y)
+        {
+            tour++;
+            var piece = new List<int> { y * W + x };
+            seen[y * W + x] = tour;
+            for (int n = 0; n < piece.Count; n++)
+                for (int k = 0; k < 8; k++)
+                {
+                    int X = piece[n] % W + Ax[k], Y = piece[n] / W + Ay[k];
+                    if (Open(X, Y)) continue;
+                    if (!In(X, Y) || mat[Y * W + X] != (byte)Mat.Ice || life[Y * W + X] == 0 || piece.Count > 600) return false;      // something holds it
+                    if (seen[Y * W + X] == tour) continue;
+                    seen[Y * W + X] = tour; piece.Add(Y * W + X);
+                }
+            foreach (int i in piece) Set(i % W, i / W, Mat.Water);
+            return true;
         }
 
         // molten metal or glass: it heats like lava, water quenches it into metal sand or sand, and in the air it sets again in a while.

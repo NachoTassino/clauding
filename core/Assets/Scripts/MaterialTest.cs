@@ -67,6 +67,8 @@ namespace Core
             add("no two materials make matter out of nothing", grew.Count == 0, tried + " pairs; " + string.Join(", ", grew));
             add("every two materials come to rest, but for lava", restless.Count == 0, tried + " pairs; " + string.Join(", ", restless));
         }
+        // cells of ice in the air, high over the floor, other than the block drawn at 60
+        static int Hanging(Cells g) { int n = 0; for (int y = 8; y < 58; y++) for (int x = 1; x < g.W - 1; x++) if (g.Get(x, y) == Mat.Ice) n++; return n; }
         static int Matter(Cells g) { int n = 0; foreach (var m in g.mat) if (m != 0) n++; return n; }
         // all but the energies and the smoke they leave, which fades
         static int Heavy(Cells g) { int n = 0; foreach (var m in g.mat) if (m != 0 && Material.All[m].kind != Kind.Energy && m != (byte)Mat.Smoke) n++; return n; }
@@ -125,6 +127,12 @@ namespace Core
 
             g = Box(200, 200); Fill(g, Mat.Water, 1, 1, 198, 20); Fill(g, Mat.Frost, 80, 90, 120, 100); Run(g, 400); int fallen = g.Count(Mat.Ice);
             add("cold let go high up reaches the ground", fallen > 60 && g.Count(Mat.Frost) == 0, fallen + " ice from 70 cells above");
+
+            // the water goes: what froze on it falls, what was drawn stays, and what holds on to a wall too
+            g = Box(200, 100); Fill(g, Mat.Water, 1, 1, 198, 30); Run(g, 60); Fill(g, Mat.Ice, 90, 60, 100, 62); int drawn = g.Count(Mat.Ice), all0 = g.Count(Mat.Water) + drawn;
+            for (int k = 0; k < 6; k++) { for (int x = 60; x < 140; x++) if (x % 20 > 3) g.Chill(x, 30); Run(g, 5); } int crust = g.Count(Mat.Ice) - drawn;
+            for (int y = 1; y < 25; y++) for (int x = 1; x < 199; x++) if (g.Get(x, y) == Mat.Water) { g.Set(x, y, Mat.Air); all0--; }
+            Run(g, 600); add("ice left in the air by the water falls, what was drawn stays", crust > 20 && g.Count(Mat.Ice) >= drawn && g.Get(95, 61) == Mat.Ice && Hanging(g) == 0 && g.Count(Mat.Water) + g.Count(Mat.Ice) == all0, crust + " frozen, then " + (g.Count(Mat.Ice) - drawn) + " besides the " + drawn + " drawn, " + Hanging(g) + " hanging; water and ice " + (g.Count(Mat.Water) + g.Count(Mat.Ice)) + "/" + all0);
 
             // the liquid does the same by contact, and evaporates to the last cell
             g = Box(200, 100); Fill(g, Mat.Water, 1, 1, 198, 15); Run(g, 60); Fill(g, Mat.Freezing, 80, 30, 120, 40); int cold = g.Count(Mat.Freezing); Run(g, 300); ice = g.Count(Mat.Ice); Run(g, 12000);

@@ -52,7 +52,7 @@ Agregados después, en tres tandas de cinco (más dos que salen de las reaccione
 | Gas pesado | gas | baja y llena los pozos; apaga lo que arde (la termita no); dura más de un minuto |
 | Vapor ácido | gas | sale del ácido caliente; come techos (vidrio no) y vuelve a caer como ácido |
 | Electricidad | energía | suelta: chispas que saltan a lo que conduce. Adentro (`charge`): corre por metal, arena de metal y mercurio, menos por salmuera y ácido, poco por agua; enciende lo que arde |
-| Frío | energía | cae como nieve: congela agua, fragua lo derretido, apaga fuego, condensa vapor; se gasta |
+| Frío | energía | cae como nieve: congela agua, fragua lo derretido, apaga fuego, condensa vapor; se gasta. El hielo que se forma solo se derrite y cae si queda en el aire; el dibujado queda |
 | Magnetismo | energía | atrae arena de metal y objetos de metal mientras dura; el terreno de metal no se mueve |
 
 **La gravedad es la misma para todo** (350 celdas/s²). El peso decide qué se hunde en qué, cuánto salpica al caer y con qué velocidad se hunde en un líquido.

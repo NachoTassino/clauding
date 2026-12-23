@@ -50,7 +50,7 @@ namespace Core
             }
             // what turns solid would hang where it is: not while it falls
             if (Material.All[(int)into].kind == Kind.Static && (Open(x, y - 1) || Chance() < .7f)) return false;
-            Set(x, y, into);
+            if (into == Mat.Ice) Freeze(x, y); else Set(x, y, into);
             return true;
         }
 
