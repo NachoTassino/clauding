@@ -724,6 +724,72 @@ public class SelfTest : MonoBehaviour
         Add("every object and the player get on with every material", bad.Count == 0, tried + " tubs; " + string.Join(" | ", bad));
     }
 
+    // Made out of the table of materials, so that a new one is tried without a line being written for it.
+    // An object must be eaten as terrain of the same stuff is, by anything there is: the same slab on the same block, both ways
+    void Alike()
+    {
+        app.bodies.Clear();
+        var bad = new List<string>(); int tried = 0, worked = 0;
+        foreach (var solid in Solids)
+            for (int k = 1; k < Core.Material.All.Length; k++)
+            {
+                var m = (Mat)k; var kind = Core.Material.All[k].kind;
+                if (kind == Kind.Static || kind == Kind.Empty) continue;
+                int[] eaten = new int[2]; int stray = 0;
+                for (int way = 0; way < 2; way++)
+                {
+                    var g = Box(90, 80); var bodies = new Bodies(g);
+                    if (way == 0) Fill(g, solid, 30, 1, 59, 30); else { bodies.Drop(new Vector2(45, 16), 30, 30, solid); for (int i = 0; i < 3; i++) bodies.Step(null); }
+                    int before = g.Count(solid); Fill(g, m, 32, 32, 57, 43);
+                    for (int i = 0; i < 200; i++) { if (i == 5) for (int x = 32; x < 58; x++) for (int y = 32; y < 44; y++) g.Ignite(x, y); bodies.Step(null); g.Step(); }
+                    bodies.Step(null);          // it learns of what the last step ate
+                    // (molten stuff that sets, or water that freezes, may give some of it back)
+                    int left = 0; foreach (var b in bodies.list) left += b.shape.Count;
+                    if (way == 0) { for (int y = 1; y <= 30; y++) for (int x = 30; x < 60; x++) if (g.Get(x, y) == solid) left++; }
+                    eaten[way] = 900 - left;
+                    // nothing loose may turn up inside what is left of the object
+                    if (way == 1 && bodies.list.Count == 1) foreach (var (x, y) in bodies.list[0].cells) if (g.Get(x, y) != solid) stray++;
+                    bodies.Clear();
+                }
+                tried++; if (eaten[0] > 40) worked++;
+                if (Mathf.Abs(eaten[0] - eaten[1]) > Mathf.Max(110, eaten[0] * .4f) || stray > 0) bad.Add(m + " on " + solid + ": terrain lost " + eaten[0] + ", object " + eaten[1] + (stray > 0 ? ", " + stray + " strays" : ""));
+            }
+        Add("anything eats an object as it eats terrain", bad.Count == 0, tried + " pairs, " + worked + " of them eat; " + string.Join(" | ", bad));
+    }
+
+    // and what is drawn wet must be in the liquid, with every liquid there is: a ball that dams it is dry, one sunk in it is not, nor is one
+    // that only drips; and sand is dyed under a pool, not under a film
+    void Drawn()
+    {
+        app.bodies.Clear(); app.Draw();
+        var bad = new List<string>(); int tried = 0;
+        for (int k = 1; k < Core.Material.All.Length; k++)
+        {
+            var m = (Mat)k; if (Core.Material.All[k].kind != Kind.Liquid) continue;
+            tried++;
+            // glass is not eaten by acids; what melts it has no time to
+            (int wet, int all, int sand) Try(Action<Cells> pour, bool bed)
+            {
+                var g = Box(160, 100); var bodies = new Bodies(g); if (bed) Fill(g, Mat.Sand, 1, 1, 158, 20);
+                var ball = new Dictionary<(int x, int y), byte>(); int cy = bed ? 40 : 21; for (int y = -20; y <= 20; y++) for (int x = -20; x <= 20; x++) if (x * x + y * y <= 400) ball[(80 + x, cy + y)] = 0;
+                bodies.Adopt(ball, Mat.Glass); pour(g); for (int i = 0; i < 4; i++) { bodies.Step(null); g.Step(); }
+                var veil = new Veil(g, App.tones); veil.Lay(new Color32[g.W * g.H], bodies);
+                int wet = 0, all = 0, sand = 0; foreach (var b in bodies.list) foreach (var (x, y) in b.cells) { all++; if (veil.laid[y * g.W + x] != 0) wet++; }
+                for (int y = 1; y < 12; y++) for (int x = 1; x < 159; x++) if (veil.laid[y * g.W + x] != 0) sand++;
+                bodies.Clear(); return (wet, all, sand);
+            }
+            var dam = Try(g => Fill(g, m, 1, 1, 50, 22), false);
+            var sunk = Try(g => { for (int y = 1; y < 60; y++) for (int x = 1; x < 159; x++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, m); }, false);
+            var half = Try(g => { for (int y = 1; y < 21; y++) for (int x = 1; x < 159; x++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, m); }, false);
+            var drip = Try(g => { Fill(g, m, 78, 42, 82, 60); }, false);
+            var film = Try(g => { for (int x = 1; x < 159; x++) if (g.Get(x, 21) == Mat.Air) g.Set(x, 21, m); }, true);
+            if (dam.wet > 0) bad.Add(m + " dammed: " + dam.wet + " wet"); if (sunk.wet < sunk.all * .97f) bad.Add(m + " sunk in it: " + sunk.wet + " of " + sunk.all);
+            if (half.wet < half.all * .35f || half.wet > half.all * .62f) bad.Add(m + " half in it: " + half.wet + " of " + half.all); if (drip.wet > 8) bad.Add(m + " dripping: " + drip.wet + " wet");
+            if (film.sand > 8) bad.Add(m + " film over sand: " + film.sand + " deep cells dyed");
+        }
+        Add("only what is in a liquid is drawn wet", bad.Count == 0, tried + " liquids, five ways each; " + string.Join(" | ", bad));
+    }
+
     // the bar and the tools as the mouse uses them
     void Tools()
     {
@@ -895,6 +961,8 @@ public class SelfTest : MonoBehaviour
             Objects();
             Meeting();
             Everywhere();
+            Alike();
+            Drawn();
             Tools();
             Chaos();
         }

@@ -316,7 +316,7 @@ public class App : MonoBehaviour
     Vector2 Pointer => pointer ?? new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
 
     // every material in every tone, worked out once
-    static Color32[] tones;
+    public static Color32[] tones;
 
     public static Color32 Colour(byte mat, byte shade)
     {

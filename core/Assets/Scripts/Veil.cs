@@ -12,7 +12,7 @@ public class Veil
     public readonly Texture2D rows = new Texture2D(1, Figure.H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
     public readonly Color32[] over = new Color32[Figure.H];       // the same, over each row of the player's model
 
-    public Veil(Cells grid, Color32[] tones) { this.grid = grid; this.tones = tones; }
+    public Veil(Cells grid, Color32[] tones) { this.grid = grid; this.tones = tones; laid = new byte[grid.W * grid.H]; }
 
     // how much of what is inside each liquid hides
     static readonly float[] hides = System.Array.ConvertAll(Core.Material.All, m => m.kind == Kind.Liquid ? .58f : 0);
@@ -29,62 +29,106 @@ public class Veil
         return tones[liquid << 8 | (int)(h >> 24)];
     }
 
+    // The one rule of what is in a liquid, for objects and for the player: what a row of it has at that side. A liquid only when there
+    // is a body of it, some cells thick or shut in by something solid: a drop or a film running down does not count.
+    // 0: air; -1: something solid, which says nothing; otherwise the liquid
+    const int Thick = 4;
+    int Side(int x, int y, int way)
+    {
+        for (int bubbles = 0; grid.In(x, y); x += way)
+        {
+            int i = y * grid.W + x; byte m = grid.mat[i];
+            if (grid.held[i] || m == (byte)Mat.Actor) continue;                 // past other objects, and him
+            var kind = Core.Material.All[m].kind;
+            if (kind == Kind.Static || kind == Kind.Powder) return -1;
+            if (kind == Kind.Gas && ++bubbles <= 6) continue;                    // bubbles in it, as when it eats something
+            if (kind != Kind.Liquid) return 0;
+            for (int n = 1; n < Thick + bubbles; n++)
+            {
+                kind = grid.KindAt(x + way * n, y);
+                if (kind == Kind.Gas && ++bubbles <= 6) continue;
+                if (kind == Kind.Static || kind == Kind.Powder) return m;
+                if (kind != Kind.Liquid) return 0;
+            }
+            return m;
+        }
+        return -1;
+    }
+
+    // which liquid was laid over each cell in the last picture: for the self-test
+    public readonly byte[] laid;
+
+    void Tint(Color32[] pixels, int i, int liquid, float much)
+    {
+        laid[i] = (byte)liquid;
+        pixels[i] = Color32.Lerp(pixels[i], Tone(liquid, i), hides[liquid] * much);
+    }
+
     public void Lay(Color32[] pixels, Bodies bodies)
     {
-        // loose grains, column by column from the top: under liquid once there is some over them. In strips, to go along the rows
+        System.Array.Clear(laid, 0, laid.Length);
+        // loose grains, column by column from the top: as deep as there is liquid over them to tell, four rows for each of it, so
+        // that a film does not dye a whole bank. In strips, to go along the rows
         const int strip = 64;
         Parallel.For(0, (grid.W + strip - 1) / strip, s =>
         {
             int x0 = s * strip, wide = Mathf.Min(strip, grid.W - x0);
-            var liquid = new byte[wide]; var depth = new int[wide];
+            var liquid = new byte[wide]; var over = new int[wide]; var depth = new int[wide];
             for (int y = grid.H - 1; y >= 0; y--)
                 for (int k = 0, i = y * grid.W + x0; k < wide; k++, i++)
                 {
                     byte m = grid.mat[i];
                     if (m == 0) { liquid[k] = 0; continue; }
                     var kind = Core.Material.All[m].kind;
-                    if (kind == Kind.Liquid) { liquid[k] = m; depth[k] = 0; }
+                    if (kind == Kind.Liquid) { over[k] = liquid[k] == m && depth[k] == 0 ? over[k] + 1 : 1; liquid[k] = m; depth[k] = 0; }
                     else if (kind != Kind.Powder) { if (!grid.held[i]) liquid[k] = 0; }          // what lies under an object is as deep as it
-                    else if (liquid[k] != 0 && depth[k] < Deep) pixels[i] = Color32.Lerp(pixels[i], Tone(liquid[k], i), hides[liquid[k]] * (1 - depth[k]++ / (float)Deep));
+                    else if (liquid[k] != 0)
+                    {
+                        int most = Mathf.Min(Deep, over[k] * 4);
+                        if (depth[k] < most) Tint(pixels, i, liquid[k], 1 - depth[k]++ / (float)most);
+                    }
                 }
         });
-        // objects: by the levels they float by. Where two liquids stand one on the other, the lower one is the heavier
+        // objects, row by row: in the liquid when it stands at both ends of the row, or at one and a wall at the other. With air at one
+        // end it is a dam, and is seen as it is. (By its ends, so that a boat is wet outside though it is dry within)
         foreach (var b in bodies.list)
         {
-            if (b.levels.Count == 0)
+            if (b.cells.Count == 0) continue;
+            int rows = b.y1 - b.y0 + 1;
+            var first = new int[rows]; var last = new int[rows]; var left = new int[rows]; var right = new int[rows];
+            for (int r = 0; r < rows; r++) { first[r] = int.MaxValue; last[r] = int.MinValue; }
+            foreach (var (x, y) in b.cells) { int r = y - b.y0; if (x < first[r]) first[r] = x; if (x > last[r]) last[r] = x; }
+            for (int r = rows - 1; r >= 0; r--)
             {
-                // it lies on the bottom, over a pocket of its own: what is over each of its columns covers it, from the top down
-                if (b.cells.Count == 0) continue;
-                var over = new byte[b.x1 - b.x0 + 1];
-                for (int k = b.cells.Count - 1; k >= 0; k--)
+                if (first[r] > last[r]) { if (r < rows - 1) (left[r], right[r]) = (left[r + 1], right[r + 1]); continue; }
+                int at = b.y0 + r, l = Side(first[r] - 1, at, -1), t = Side(last[r] + 1, at, 1);
+                if (l == -1 && t == -1)
                 {
-                    var (x, y) = b.cells[k];
-                    if (!grid.Holds(x, y + 1)) over[x - b.x0] = grid.KindAt(x, y + 1) == Kind.Liquid ? (byte)grid.Get(x, y + 1) : (byte)0;
-                    byte m = over[x - b.x0];
-                    if (m != 0) pixels[y * grid.W + x] = Color32.Lerp(pixels[y * grid.W + x], Tone(m, y * grid.W + x), hides[m]);
+                    // hemmed in at both: it is in what is over it
+                    if (r < rows - 1) (l, t) = (left[r + 1], right[r + 1]);
+                    else { int over = 0, x = (first[r] + last[r]) / 2; while (over < Thick && grid.KindAt(x, at + 1 + over) == Kind.Liquid) over++; l = t = over == Thick ? (int)grid.Get(x, at + 1) : 0; }
                 }
-                continue;
+                else if (l == -1) l = t; else if (t == -1) t = l;
+                if (l == 0 || t == 0) l = t = 0;
+                left[r] = l; right[r] = t;
             }
+            // a row or two dry between wet ones is only a ripple, or froth
+            for (int r = 1; r < rows - 1; r++)
+                if (left[r] == 0 && left[r - 1] != 0)
+                    for (int up = 1; up <= 4 && r + up < rows; up++) if (left[r + up] != 0) { (left[r], right[r]) = (left[r - 1], right[r - 1]); break; }
             foreach (var (x, y) in b.cells)
             {
-                int within = 0; float weight = 0;
-                foreach (var pair in b.levels)
-                    if (pair.Value > y + .5f && Core.Material.All[(int)pair.Key].density > weight) { within = (int)pair.Key; weight = Core.Material.All[within].density; }
-                int i = y * grid.W + x;
-                if (within != 0) pixels[i] = Color32.Lerp(pixels[i], Tone(within, i), hides[within]);
+                int r = y - b.y0;
+                if (left[r] != 0) Tint(pixels, y * grid.W + x, x - first[r] <= last[r] - x ? left[r] : right[r], 1);
             }
         }
     }
 
-    // the liquid beside him at each row of his box: what he is in, or 0. A drop that flies past is not enough
+    // the liquid beside him at each row of his box: what he is in, or 0. He is no dam: one side is enough
     int Beside(Player he, int y)
     {
-        for (int side = -1; side <= 1; side += 2)
-        {
-            int x = side < 0 ? he.Cx - 1 : he.Cx + Player.Wide;
-            if (grid.KindAt(x, y) == Kind.Liquid && (grid.KindAt(x + side, y) == Kind.Liquid || grid.KindAt(x + side, y) == Kind.Static)) return (int)grid.Get(x, y);
-        }
-        return 0;
+        int l = Side(he.Cx - 1, y, -1), r = Side(he.Cx + Player.Wide, y, 1);
+        return l > 0 ? l : r > 0 ? r : 0;
     }
 
     // his box is not drawn: round the model shows the liquid he is in, or the air; and over the model, the same liquid
