@@ -32,8 +32,7 @@ public partial class Bodies
     const float Shove = 1100;                  // the player's push: moves a crate his own height, not one twice that
     const float ShoveSpeed = 6;                // m/s, and no faster than this
     const int Crumb = 24;                      // a cut-off part smaller than this turns to dust
-    const float BlastPush = 1.8f, BlastTop = 9;       // m/s that one grain's explosion adds to wood, less to what is heavier or further, and no body is thrown faster than the second
-    const float Shock = 600, Budge = 2.5f, Fling = 24;      // a big one gives the same push to all, so the heavier goes slower; one it would move slower than the second (m/s) it does not move at all
+    const float Shock = 600, Budge = 2.5f, Fling = 24;      // an explosion gives the same push to all, so the heavier goes slower; one it would move slower than the second (m/s) it does not move at all
     const float Upright = 50;                  // how hard the liquid turns a crate flat: enough to hold it, not to ignore a player on its edge
 
     public readonly List<Body> list = new List<Body>();
@@ -531,10 +530,10 @@ public partial class Bodies
                 float power = grid.Power(blast, x0, y0, x1, y1);
                 if (power <= 0) continue;
                 var away = (Pose(b).p - new Vector2(blast.x, blast.y)).normalized + new Vector2(0, .6f);
-                float gains = blast.big ? Shock * power / b.physics.mass : BlastPush * power * Core.Material.All[(int)Mat.Wood].density / Core.Material.All[(int)b.mat].density;
-                if (blast.big && gains < Budge) continue;
-                b.physics.linearVelocity = Vector2.ClampMagnitude(b.physics.linearVelocity + away * gains, blast.big ? Fling : BlastTop);
-                if (blast.big) b.physics.angularVelocity += Random.Range(-30f, 30f) * Mathf.Min(gains, Fling);
+                float gains = Shock * Cells.Punch(blast.force) * power / b.physics.mass;
+                if (gains < Budge) continue;
+                b.physics.linearVelocity = Vector2.ClampMagnitude(b.physics.linearVelocity + away * gains, Fling);
+                b.physics.angularVelocity += Random.Range(-30f, 30f) * Mathf.Min(gains, Fling);
                 b.physics.awake = true;
             }
     }

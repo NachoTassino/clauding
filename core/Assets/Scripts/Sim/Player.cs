@@ -40,7 +40,7 @@ namespace Core
         readonly Cells grid;
         float current;                                   // of the liquid that goes through him, in cells a step
         int atX, atY;                                    // where its cells are written
-        bool written;
+        bool written, flung;
         public int PushX, PushY, Push;                   // a cell of an object it is walking into, and which way; Push 0 when it is not
 
         public Player(Cells grid, int x, int y) { this.grid = grid; homeX = x; homeY = y; MoveTo(x, y); }
@@ -50,7 +50,7 @@ namespace Core
             while (y < grid.H && !Fits(x, y)) y++;       // never into rock or sand: up to the first room for it
             if (y >= grid.H) return;
             if (Dead) { waiting = 0; Health = Full; Pain = 0; }
-            X = x; Y = y; Vx = Vy = 0;
+            X = x; Y = y; Vx = Vy = 0; flung = false;
             Write(x, y, 0);
         }
 
@@ -70,12 +70,12 @@ namespace Core
                 float power = grid.Power(blast, atX, atY, atX + Wide - 1, atY + Tall - 1);
                 if (power <= 0) continue;
                 float cx = atX + Wide * .5f - blast.x, cy = atY + Tall * .5f - blast.y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
-                blow += Cells.Blow(blast.big, power); float kick = blast.big ? 4 : 1.5f; px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
-                if (blast.big) most = 200;
+                float one = Cells.Blow(blast.force, power), kick = 4.5f * Cells.Punch(blast.force); blow += one; most = Math.Max(most, one); px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
             }
             if (blow > 0)
             {
-                hurt += Math.Min(blow, most);                           // a whole keg of powder at once throws him no harder than this
+                hurt += Math.Min(blow, most);                           // many small ones at once hurt him no more than this
+                flung |= px * px + py * py > .1f;
                 Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py));
             }
             if (hurt <= 0) return;
@@ -162,7 +162,9 @@ namespace Core
             int slip = 0;
             for (int d = -1; d <= 1 && Grounded; d += 2)
                 if (Fits(cx + d, cy) && Fits(cx + 3 * d, cy - 4)) { slip = d; Grounded = false; }
-            float want = walk * Run * (1 - .5f * s), grip = Grounded ? .7f : .35f;
+            // thrown by an explosion he goes on until he comes down, whatever he does with his legs
+            if (Grounded && Vy <= 0 || s > .5f) flung = false;
+            float want = walk * Run * (1 - .5f * s), grip = flung ? .02f : Grounded ? .7f : .35f;
             Vx += Math.Max(-grip, Math.Min(grip, want - Vx));
 
             Vy -= Cells.Pull;

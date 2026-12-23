@@ -355,7 +355,7 @@ namespace Core
                         else if (life[i] != 0 && (mat[i] == (byte)Mat.Gunpowder || mat[i] == (byte)Mat.Sodium))
                         {
                             // its fuse is burning down
-                            if (--life[i] == 0) { Explode(x, y); continue; }
+                            if (--life[i] == 0) { SetOff(x, y); continue; }
                             Wake(x, y);
                         }
                         else if (Crust(mat[i]))

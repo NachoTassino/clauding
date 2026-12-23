@@ -196,38 +196,5 @@ namespace Core
             return true;
         }
 
-        // gunpowder going off: it throws the loose matter around it, breaks wood, melts ice and sets the rest of the powder off a
-        // moment later, so a pile goes up as a chain. Rock and metal stand
-        void Explode(int cx, int cy)
-        {
-            int r = 5 + (int)(Roll() % 4);
-            Set(cx, cy, Mat.Fire);
-            blasts.Add((cx, cy, r, false));
-            for (int dy = -r - 3; dy <= r + 3; dy++)
-                for (int dx = -r - 3; dx <= r + 3; dx++)
-                {
-                    int x = cx + dx, y = cy + dy, d2 = dx * dx + dy * dy;
-                    if (!In(x, y) || d2 > (r + 3) * (r + 3)) continue;
-                    int i = y * W + x;
-                    var m = (Mat)mat[i];
-                    if (d2 > r * r) { if (Material.All[mat[i]].burns != 0 && Chance() < .1f) Ignite(x, y); continue; }
-                    var kind = KindOf(mat[i]);
-                    if (m == Mat.Gunpowder) { if (life[i] == 0) { life[i] = (byte)(1 + Roll() % 4); Wake(x, y); } }
-                    else if (m == Mat.Fumes) Ignite(x, y);
-                    else if (m == Mat.Oxygen) Set(x, y, Mat.Fire);
-                    else if (m == Mat.Wood) { if (Chance() < .5f) Set(x, y, Mat.Fire); else Ignite(x, y); }
-                    else if (m == Mat.Ice) Set(x, y, Mat.Water);
-                    else if (m == Mat.Glass) { if (Chance() < .7f) Set(x, y, Mat.Sand); }                       // it shatters
-                    else if (m == Mat.Coal) Ignite(x, y);
-                    else if (m == Mat.Air) { float roll = Chance(); if (roll < .12f) Set(x, y, Mat.Fire); else if (roll < .15f) Set(x, y, Mat.Smoke); }
-                    else if ((kind == Kind.Powder || kind == Kind.Liquid) && Chance() < .6f)
-                    {
-                        float far = (float)Math.Sqrt(d2) + .5f, push = 1.2f + 2 * Chance();
-                        vx[i] = dx / far * push; vy[i] = dy / far * push + .8f; side[i] = 0; alone[i] = true;
-                        if (Material.All[mat[i]].burns != 0 && Chance() < .15f) Ignite(x, y);
-                        Wake(x, y);
-                    }
-                }
-        }
     }
 }

@@ -178,7 +178,8 @@ Para medir: la **regla** (tecla R) dice ancho × alto y distancia en línea rect
 - **Daño** (jugador y barriles por igual), aparte del que haga después lo que suelta: 125 × cercanía², o sea que pegado al barril mata o casi, a mitad de camino saca 31 y en el borde 0.
 - **Jugador:** además lo empuja, según la cercanía.
 - **Lo que suelta** son dos datos del barril: la materia que le quedaba adentro y una energía. Otro tipo de barril es otra fila con otro par.
-- La **pólvora** sigue con la suya, chica y por grano, que no rompe piedra. Pendiente: que sea una microexplosión que crece con la cantidad.
+- **Pólvora:** usa la misma explosión, con un radio de 4 + 3,4 × √granos: cuentan los que están **amontonados** alrededor del que estalla, no los conectados. Un grano, 7; 64, 30; desde unos 440, los 75 de un barril (lo que sobra estalla después). La fuerza baja con el tamaño, y las chicas no marcan la piedra. Un reguero fino es una mecha: se quema de a poco, a unas 160 celdas por segundo, y enciende el montón del final. El **sodio** en agua sigue grano por grano, con explosiones de 5 a 8.
+- El jugador lanzado por una explosión conserva el envión hasta tocar el piso.
 - Sin temblor ni destello por ahora.
 
 ## Texturas de los sólidos

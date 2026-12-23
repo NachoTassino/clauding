@@ -28,7 +28,6 @@ public partial class Bodies
     const float Doused = .25f;                 // the share of its outside that water has to touch to save it
     const int Touching = 10;                   // as many cells as this are enough for all the damage of what touches it
 
-    const int Radius = 75;                     // of the explosion, the same for all
 
     void Barrels()
     {
@@ -45,7 +44,7 @@ public partial class Bodies
     void GoOff(Body b)
     {
         var (p, _, _) = Pose(b);
-        grid.Detonate(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), Radius, b.prop.holds, (int)b.barrel.left, b.prop.energy);
+        grid.Detonate(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), Cells.Largest, b.prop.holds, (int)b.barrel.left, b.prop.energy);
     }
 
     void Live(Body b, Barrel it)
@@ -74,7 +73,7 @@ public partial class Bodies
             float power = grid.Power(blast, x0, y0, x1, y1);
             if (power <= 0) continue;
             float x = Mathf.Clamp(blast.x, x0, x1) + .5f, y = Mathf.Clamp(blast.y, y0, y1) + .5f;
-            Hurt(b, it, Cells.Blow(blast.big, power), Local(b, x, y), Facing(b, blast.x + .5f - x, blast.y + .5f - y));
+            Hurt(b, it, Cells.Blow(blast.force, power), Local(b, x, y), Facing(b, blast.x + .5f - x, blast.y + .5f - y));
         }
         if (!it.hurt) return;
 

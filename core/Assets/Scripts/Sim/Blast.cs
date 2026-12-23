@@ -6,22 +6,48 @@ namespace Core
     // Explosions that break the terrain. Each is a circle, and all it does ends at its edge: it breaks each material up to a share of
     // its radius, the harder the less; it hurts what has a life, and throws what it does not break. What stands stops it: behind a
     // wall that holds there is nothing. What it frees, a matter and an energy, is given: another kind of explosion is only another
-    // pair. (Gunpowder has its own, one small one for each grain, in Reactions; it does not break rock.)
+    // pair. The force is the radius: a small one is also a weak one.
     public sealed partial class Cells
     {
-        // The explosions of the last step, for whoever moves what is not in the grid. A big one is one of these; the others, a grain's
-        public readonly List<(int x, int y, int r, bool big)> blasts = new List<(int x, int y, int r, bool big)>();
+        // the explosions of the last step, for whoever moves what is not in the grid. `force` is 1 for one as large as they come
+        public readonly List<(int x, int y, int r, float force)> blasts = new List<(int x, int y, int r, float force)>();
+        public const int Largest = 75;           // the radius of a barrel's, and of all the gunpowder that goes off at once
         readonly List<(int x, int y, int r, Mat holds, int amount, Mat energy)> due = new List<(int, int, int, Mat, int, Mat)>();
         // the cells of the barrels, by index: no explosion breaks them, as they have a life of their own, and he does not step over them
         public readonly HashSet<int> spared = new HashSet<int>();
 
-        // the share of the radius up to which it breaks a solid
-        static float Breaks(byte m) => (Mat)m == Mat.Rock ? .62f : (Mat)m == Mat.Metal ? .25f : 1;
+        // the share of the radius up to which it breaks a solid; of the hard ones, the less the weaker it is
+        static float Breaks(byte m, float force) => (Mat)m == Mat.Rock ? .62f * Dent(force) : (Mat)m == Mat.Metal ? .25f * Dent(force) : 1;
+        static float Dent(float force) => Math.Max(0, (force - .12f) / .88f);         // the smallest leave no mark in them
+        // how much of the push and the harm of the largest one of this force has: they fall off slower than its size
+        public static float Punch(float force) => (float)Math.Pow(force, .75);
         const float Hollow = .55f;               // and up to which it empties a liquid
         const float Loose = .5f;                // and an object, half as far: past that it is thrown
 
         // it goes off in the next step, freeing `amount` cells of what it `holds`, and an energy
         public void Detonate(int x, int y, int r, Mat holds, int amount, Mat energy) => due.Add((x, y, r, holds, amount, energy));
+
+        // A fuse has burnt down. Gunpowder goes off with what is heaped round it, all as one, and the more of it the larger: so a grain
+        // is a crack, a heap a bomb, and along a thin trail it goes little by little. Sodium goes grain by grain, as the water gets to it
+        void SetOff(int x, int y)
+        {
+            if (mat[y * W + x] == (byte)Mat.Sodium) { Set(x, y, Mat.Air); Detonate(x, y, 5 + (int)(Roll() % 4), Mat.Air, 0, Mat.Fire); return; }
+            int cx = x, cy = y, ax = x, ay = y, wide = 0;
+            for (int size = 4; size <= 17; size++)
+            {
+                int n = 0; long sx = 0, sy = 0;
+                for (int dy = -size; dy <= size; dy++)
+                    for (int dx = -size; dx <= size; dx++)
+                        if (dx * dx + dy * dy <= size * size && Get(cx + dx, cy + dy) == Mat.Gunpowder) { n++; sx += cx + dx; sy += cy + dy; }
+                if (n == 0 || size > 4 && n < .35f * Math.PI * size * size) break;       // it is no heap that large
+                (ax, ay, wide) = (cx, cy, size); (cx, cy) = ((int)(sx / n), (int)(sy / n));      // about its middle, wherever it was lit
+            }
+            int grains = 1; Set(x, y, Mat.Air);
+            for (int dy = -wide; dy <= wide; dy++)
+                for (int dx = -wide; dx <= wide; dx++)
+                    if (dx * dx + dy * dy <= wide * wide && Get(ax + dx, ay + dy) == Mat.Gunpowder) { grains++; Set(ax + dx, ay + dy, Mat.Air); }
+            Detonate(ax, ay, (int)Math.Min(Largest, 4 + 3.4f * Math.Sqrt(grains)), Mat.Air, 0, Mat.Fire);
+        }
 
         void Detonate()
         {
@@ -31,7 +57,8 @@ namespace Core
 
         void Burst(int cx, int cy, int r, Mat holds, int amount, Mat energy)
         {
-            blasts.Add((cx, cy, r, true));
+            float force = r / (float)Largest;
+            blasts.Add((cx, cy, r, force));
             // first what it gets to, with everything still in its place: out from the middle until something stands
             int side = 2 * r + 1, rays = 10 * r;
             var hit = new bool[side * side]; var rings = new List<(int x, int y)>[r + 1];      // by their distance
@@ -44,7 +71,7 @@ namespace Core
                     int x = cx + (int)Math.Round(dx * d), y = cy + (int)Math.Round(dy * d);
                     if (!In(x, y)) break;
                     int i = y * W + x, at = (y - cy + r) * side + x - cx + r;
-                    if (Kinds[mat[i]] == Kind.Static && mat[i] != (byte)Mat.Actor && !spared.Contains(i) && d > r * Breaks(mat[i]) * (held[i] ? Loose : 1)) break;
+                    if (Kinds[mat[i]] == Kind.Static && mat[i] != (byte)Mat.Actor && !spared.Contains(i) && d > r * Breaks(mat[i], force) * (held[i] ? Loose : 1)) break;
                     if (!hit[at]) { hit[at] = true; rings[d].Add((x, y)); }
                 }
             }
@@ -54,13 +81,17 @@ namespace Core
                 {
                     if (spared.Contains(y * W + x)) continue;
                     if (d <= Hollow * r && !waved[x - cx + r] && Kinds[mat[y * W + x]] == Kind.Liquid && !(energy == Mat.Frost && mat[y * W + x] == (byte)Mat.Water)) Expel(x, y, cx, cy, r);
-                    Shatter(x, y, x - cx, y - cy, d / (float)r, energy);
+                    Shatter(x, y, x - cx, y - cy, d / (float)r, energy, .3f + .7f * force);
                 }
             // what is just outside, if it burns, may catch
             if (energy == Mat.Fire)
                 for (int dy = -r - 3; dy <= r + 3; dy++)
                     for (int dx = -r - 3; dx <= r + 3; dx++)
-                        if (dx * dx + dy * dy > r * r && dx * dx + dy * dy <= (r + 3) * (r + 3) && Chance() < .1f) Ignite(cx + dx, cy + dy);
+                        if (dx * dx + dy * dy > r * r && dx * dx + dy * dy <= (r + 3) * (r + 3))
+                        {
+                            if (Get(cx + dx, cy + dy) == Mat.Gunpowder) { Fuse((cy + dy) * W + cx + dx, dx, dy); Wake(cx + dx, cy + dy); }
+                            else if (Chance() < .1f) Ignite(cx + dx, cy + dy);
+                        }
 
             // what it held goes out every way from the middle, some of it alight
             var reached = new List<(int x, int y)>();
@@ -75,7 +106,7 @@ namespace Core
         }
 
         // what an explosion that reaches (x, y) makes of what is there; (dx, dy) is the way out from its middle and `far` is 1 at its edge
-        void Shatter(int x, int y, int dx, int dy, float far, Mat energy)
+        void Shatter(int x, int y, int dx, int dy, float far, Mat energy, float fast)
         {
             int i = y * W + x;
             var m = (Mat)mat[i]; var kind = KindOf(mat[i]);
@@ -99,9 +130,9 @@ namespace Core
             }
             else if (kind == Kind.Powder || kind == Kind.Liquid)
             {
-                if (m == Mat.Gunpowder || m == Mat.Sodium) { if (life[i] == 0) life[i] = (byte)(1 + Roll() % 6); }
+                if (m == Mat.Gunpowder || m == Mat.Sodium) Fuse(i, dx, dy);
                 else if (energy == Mat.Fire && Chance() < .3f) Ignite(x, y);
-                Throw(x, y, dx, dy, (.8f + 2 * Chance()) * (1.1f - far));
+                Throw(x, y, dx, dy, (.8f + 2 * Chance()) * (1.1f - far) * fast);
             }
         }
 
@@ -164,13 +195,13 @@ namespace Core
         // a cell goes out along its own height until where it lands, or until something stands, and from there up to the first air
         void Heap(int x, int y, int way, int from, int r)
         {
-            int goes = (int)((r - from) * (.35f + .5f * Chance()) + 20 * Chance()), X = x;
+            int goes = (int)((r - from) * (.35f + .5f * Chance()) + .27f * r * Chance()), X = x;
             for (int k = 0; k < goes; k++)
             {
                 if (!In(X + way, y) || Kinds[mat[y * W + X + way]] == Kind.Static && mat[y * W + X + way] != (byte)Mat.Actor) break;
                 X += way;
             }
-            int Y = y, skip = Chance() < .2f ? (int)(Roll() % 40) : 0, V = -1;       // some of it as spray over the crest
+            int Y = y, skip = Chance() < .2f ? (int)(.5f * r * Chance()) : 0, V = -1;       // some of it as spray over the crest
             for (; Y < H; Y++)
             {
                 if (Kinds[mat[Y * W + X]] == Kind.Static && mat[Y * W + X] != (byte)Mat.Actor) break;
@@ -179,9 +210,9 @@ namespace Core
                 if (skip-- <= 0) break;
             }
             if (V < 0 || X == x) return;
-            float push = Push(from / (float)r);
-            Carry(x, y, X, V, way * (1 + 2 * push + Chance()), .4f + 1.4f * push * Chance());
-            alone[V * W + X] = true; Wake(x, y); Wake(X, V);
+            float push = Push(from / (float)r), fast = .3f + .7f * r / Largest;
+            Carry(x, y, X, V, way * fast * (1 + 2 * push + Chance()), .4f + 1.4f * push * Chance());
+            alone[V * W + X] = true; Fuse(V * W + X, from + Math.Abs(X - x), 0); Wake(x, y); Wake(X, V);
         }
 
         // liquid cannot be squeezed: what is near the middle goes on out, past the rest of it, to the air beyond the hollow, and flies
@@ -192,7 +223,7 @@ namespace Core
             dx = dx / far + .7f * (Chance() - .5f); dy /= far;
             for (int tries = 0; tries < 3; tries++, dx *= .4f, dy = 1)
             {
-                float step = 1 / Math.Max(Math.Abs(dx), dy); int skip = (int)(Roll() % 50), U = -1, V = 0;
+                float step = 1 / Math.Max(Math.Abs(dx), dy); int skip = (int)(.7f * r * Chance()), U = -1, V = 0;
                 for (float k = step; ; k += step)
                 {
                     int X = x + (int)Math.Round(dx * k), Y = y + (int)Math.Round(dy * k);
@@ -209,6 +240,12 @@ namespace Core
             }
         }
 
+        // what goes off is lit, and goes the later the further it is: so one is seen to follow another along a trail
+        void Fuse(int i, float dx, float dy)
+        {
+            if ((mat[i] == (byte)Mat.Gunpowder || mat[i] == (byte)Mat.Sodium) && life[i] == 0) life[i] = (byte)(2 + Roll() % 3 + (int)(.7f * Math.Sqrt(dx * dx + dy * dy)));
+        }
+
         // the cell at (x, y) flies out that way; back, when there is something solid right behind it
         void Throw(int x, int y, float dx, float dy, float speed)
         {
@@ -221,29 +258,29 @@ namespace Core
         }
 
         // how near a box is to the middle of an explosion, for what it does there: 1 in it, 0 at the edge or behind what stands
-        public float Power((int x, int y, int r, bool big) blast, int x0, int y0, int x1, int y1)
+        public float Power((int x, int y, int r, float force) blast, int x0, int y0, int x1, int y1)
         {
             float dx = Math.Max(x0 - blast.x, Math.Max(0, blast.x - x1)), dy = Math.Max(y0 - blast.y, Math.Max(0, blast.y - y1));
-            float power = 1 - (float)Math.Sqrt(dx * dx + dy * dy) / (blast.big ? blast.r : 3 * blast.r);
+            float power = 1 - (float)Math.Sqrt(dx * dx + dy * dy) / blast.r;
             if (power <= 0) return 0;
             float Seen(int X, int Y)
             {
-                int far = Math.Max(Math.Abs(X - blast.x), Math.Abs(Y - blast.y)), wall = 0, thick = blast.big ? 1 : 4;
+                int far = Math.Max(Math.Abs(X - blast.x), Math.Abs(Y - blast.y));
                 for (int k = 1; k < far; k++)
                 {
                     int x = blast.x + (X - blast.x) * k / far, y = blast.y + (Y - blast.y) * k / far, i = y * W + x;
                     if (x >= x0 && x <= x1 && y >= y0 && y <= y1) break;                     // it is there
-                    if (!In(x, y) || Kinds[mat[i]] != Kind.Static || mat[i] == (byte)Mat.Actor || spared.Contains(i) || held[i] && !blast.big) continue;
-                    if (++wall == thick) return 0;
+                    if (!In(x, y) || Kinds[mat[i]] != Kind.Static || mat[i] == (byte)Mat.Actor || spared.Contains(i)) continue;
+                    return 0;
                 }
-                return 1 - wall / (float)thick;
+                return 1;
             }
             int mx = (x0 + x1) / 2;
             return power * (Seen(mx, y0) + Seen(mx, (y0 + y1) / 2) + Seen(mx, y1)) / 3;
         }
 
-        // what that takes from the player's health, or from a barrel's. A big one, on a curve: all of it beside the barrel, a third
+        // what that takes from the player's health, or from a barrel's, on a curve: with all its force, all of it beside the barrel, a third
         // halfway, nothing at the edge
-        public static float Blow(bool big, float power) => big ? 125 * power * power : 12 * power;
+        public static float Blow(float force, float power) => 125 * Punch(force) * power * power;
     }
 }
