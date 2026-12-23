@@ -2,6 +2,7 @@ using Core;
 using Unity.U2D.Physics;
 using UnityEngine;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 // The sandbox: one screen of 854 x 484 cells (Noita's picture, twice as wide and as tall), painted with the mouse. Unity gives the window, the input and Box2D.
 public class App : MonoBehaviour
@@ -295,13 +296,19 @@ public class App : MonoBehaviour
             tones = new Color32[Core.Material.All.Length * 256];
             for (int i = 0; i < tones.Length; i++) tones[i] = Colour((byte)(i >> 8), (byte)i);
         }
-        for (int i = 0; i < pixels.Length; i++)
+        // by rows, on every core; so its flicker comes from a sum, not from Unity's dice, which only the main thread may throw
+        uint now = (uint)Time.frameCount * 2654435761u;
+        Parallel.For(0, H, y =>
         {
+          for (int i = y * W, end = i + W; i < end; i++)
+          {
+            float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             pixels[i] = tones[grid.mat[i] << 8 | grid.shade[i]];
-            if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), Random.Range(.4f, 1f));      // glowing embers
-            if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), Random.Range(.2f, .9f));      // electrified
+            if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
+            if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), .2f + .7f * flicker);      // electrified
             else if (grid.mat[i] == (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(215, 200, 255, 255), grid.life[i] / 255f);      // the fuller, the brighter
-        }
+          }
+        });
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         picture.SetPixels32(pixels);
         picture.Apply(false);

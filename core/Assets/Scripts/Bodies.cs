@@ -16,6 +16,7 @@ public class Bodies
         public Mat mat;
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
         internal List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
+        internal int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
         public float wet;                                                   // the share of it under liquid
         internal int joined;                                                // what it is joined to, in the last survey of the grid
         internal float load;                                                // what lay on it in the last step
@@ -213,10 +214,8 @@ public class Bodies
         {
             if (b.joined == 0) continue;
             int root = grid.Joined(b.joined, grid.H);
-            int x0 = int.MaxValue, x1 = 0, top = 0, bottom = int.MaxValue;
-            foreach (var (x, y) in b.cells) { x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); top = Mathf.Max(top, y + 1); bottom = Mathf.Min(bottom, y); }
             if (!beyond.TryGetValue(root, out var sum)) sum.top = float.MaxValue;
-            beyond[root] = (sum.more + b.beyond, sum.wide + x1 - x0 + 1, Mathf.Min(sum.top, top), Mathf.Max(sum.bottom, bottom));
+            beyond[root] = (sum.more + b.beyond, sum.wide + b.x1 - b.x0 + 1, Mathf.Min(sum.top, b.y1 + 1), Mathf.Max(sum.bottom, b.y0));
         }
         foreach (var b in list) Float(b);
         var bears = new (float net, float turn, float load)[list.Count]; var middles = new float[list.Count];
@@ -248,6 +247,7 @@ public class Bodies
             if (there) grid.Set(x, y, Mat.Air);
         }
         b.cells.Clear(); b.pixels.Clear();
+        b.x0 = b.y0 = int.MaxValue; b.x1 = b.y1 = int.MinValue;
     }
 
     void Write(Body b) => Write(b, Cover(b));
@@ -293,19 +293,16 @@ public class Bodies
             if (grid.life[at] != burn) grid.SetLife(x, y, burn);
             grid.held[at] = true;
             b.cells.Add((x, y)); b.pixels.Add(pixels[i]);
+            if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
         }
     }
 
     // Archimedes: each pixel below the level of the liquid the body is joined to is pushed up by the weight of what it has put aside
     void Float(Body b)
     {
-        int x0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue, joined = b.joined;
+        int x0 = b.x0, x1 = b.x1, y1 = b.y1, joined = b.joined;
         (float more, float wide, float top, float bottom) all = (0, 0, 0, 0);
         if (b.joined != 0) beyond.TryGetValue(grid.Joined(b.joined, grid.H), out all);
-        foreach (var (x, y) in b.cells)
-        {
-            x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y1 = Mathf.Max(y1, y);
-        }
         b.wet = 0; b.beyond = 0;
         var found = new Dictionary<Mat, (float near, int nearColumns, float all, int columns, float loose)>();
         // what lies on top of objects counts only when there is no other surface: then they are under it, all of them
@@ -347,7 +344,12 @@ public class Bodies
             var s = b.shape;
             float under = 0, force = 0;
             var at = Vector2.zero;
+            float highest = 0;
+            foreach (var liquid in liquids) highest = Mathf.Max(highest, liquid.level);
             for (int v = 0; v < s.H; v++)
+            {
+                float start = pose.p.y - pose.sin * s.Mx + pose.cos * (v + .5f - s.My);
+                if (Mathf.Min(start, start + pose.sin * s.W) - 1 > highest) continue;            // all of this row is over the liquid
                 for (int u = 0; u < s.W; u++)
                 {
                     if (!s.Has(u, v)) continue;
@@ -364,6 +366,7 @@ public class Bodies
                     under += part; force += lift;
                     at.x += (pose.p.x + pose.cos * (u + .5f - s.Mx) - pose.sin * (v + .5f - s.My)) * lift; at.y += y * lift;
                 }
+            }
             if (force > 0)
             {
                 b.wet = under / s.Count;

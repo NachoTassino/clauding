@@ -134,6 +134,22 @@ namespace Core
             for (int y = 1; y < 25; y++) for (int x = 1; x < 199; x++) if (g.Get(x, y) == Mat.Water) { g.Set(x, y, Mat.Air); all0--; }
             Run(g, 600); add("ice left in the air by the water falls, what was drawn stays", crust > 20 && g.Count(Mat.Ice) >= drawn && g.Get(95, 61) == Mat.Ice && Hanging(g) == 0 && g.Count(Mat.Water) + g.Count(Mat.Ice) == all0, crust + " frozen, then " + (g.Count(Mat.Ice) - drawn) + " besides the " + drawn + " drawn, " + Hanging(g) + " hanging; water and ice " + (g.Count(Mat.Water) + g.Count(Mat.Ice)) + "/" + all0);
 
+            // nor do drops of lava, metal and glass that set as they fly
+            var left = new List<string>();
+            foreach (var m in new[] { Mat.Lava, Mat.Molten, Mat.MoltenGlass, Mat.Water })
+                foreach (var chill in new[] { Mat.Frost, Mat.Freezing })
+                {
+                    g = Box(160, 120); Fill(g, m, 60, 50, 100, 70); Fill(g, chill, 50, 20, 110, 49); Run(g, 1500); int stuck = 0;
+                    for (int y = 1; y < 119; y++) for (int x = 1; x < 159; x++)
+                    {
+                        if (g.KindAt(x, y) != Kind.Static) continue;
+                        bool alone = true; for (int k = 0; k < 9; k++) if (k != 4 && g.KindAt(x + k % 3 - 1, y + k / 3 - 1) != Kind.Empty) alone = false;
+                        if (alone) stuck++;
+                    }
+                    if (stuck > 0) left.Add(m + " and " + chill + " " + stuck);
+                }
+            add("nothing that sets in the air hangs there", left.Count == 0, string.Join(", ", left));
+
             // the liquid does the same by contact, and evaporates to the last cell
             g = Box(200, 100); Fill(g, Mat.Water, 1, 1, 198, 15); Run(g, 60); Fill(g, Mat.Freezing, 80, 30, 120, 40); int cold = g.Count(Mat.Freezing); Run(g, 300); ice = g.Count(Mat.Ice); Run(g, 12000);
             h = Box(200, 100); Fill(h, Mat.Lava, 1, 1, 198, 8); Run(h, 60); lava = h.Count(Mat.Lava); Fill(h, Mat.Freezing, 80, 30, 120, 40); Run(h, 600); rock = lava - h.Count(Mat.Lava);

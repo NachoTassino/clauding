@@ -60,7 +60,7 @@ namespace Core
         {
             Wake(x, y);
             if (Open(x, y - 1) || Chance() < .5f || --life[i] != 0) return false;
-            Set(x, y, Mat.Rock);
+            Harden(x, y, Mat.Rock);
             return true;
         }
 
@@ -92,37 +92,41 @@ namespace Core
         void Ice(int x, int y)
         {
             if (held[y * W + x]) return;
-            if (life[y * W + x] != 0 && Open(x, y - 1) && Adrift(x, y)) return;
             for (int k = 0; k < 8; k++)
             {
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (Get(X, Y) != Mat.Water || Get(X, Y + 1) != Mat.Air && Get(X - 1, Y) != Mat.Air && Get(X + 1, Y) != Mat.Air) continue;
                 Wake(x, y);
-                if (Chance() < .008f) Freeze(X, Y);
+                if (Chance() < .008f) Harden(X, Y, Mat.Ice);
             }
         }
 
-        // ice that formed by itself is marked, by its life: when the water goes from under it, what is left holding on to nothing
-        // melts and falls, rather than hang in the air. Ice that was drawn is terrain and stays
-        void Freeze(int x, int y) { Set(x, y, Mat.Ice); life[y * W + x] = 1; }
+        // A solid that formed by itself, from what froze or set, is marked by its life. When nothing holds it any longer, because it
+        // set in mid air or what was under it went away, it comes loose rather than hang there: ice as water, the others as grains.
+        // What was drawn is terrain and stays where it is
+        void Harden(int x, int y, Mat m) { Set(x, y, m); life[y * W + x] = 1; }
+        static bool Crust(byte m) => m == (byte)Mat.Rock || m == (byte)Mat.Ice || m == (byte)Mat.Metal || m == (byte)Mat.Glass;
+        int judged;                              // a cell `seen` after this was found to be held, in this same step
 
         bool Adrift(int x, int y)
         {
+            if (seen[y * W + x] > judged) return false;
             tour++;
-            var piece = new List<int> { y * W + x };
+            piece.Clear(); piece.Add(y * W + x);
             seen[y * W + x] = tour;
             for (int n = 0; n < piece.Count; n++)
                 for (int k = 0; k < 8; k++)
                 {
-                    int X = piece[n] % W + Ax[k], Y = piece[n] / W + Ay[k];
+                    int X = piece[n] % W + Ax[k], Y = piece[n] / W + Ay[k], j = Y * W + X;
                     if (Open(X, Y)) continue;
-                    if (!In(X, Y) || mat[Y * W + X] != (byte)Mat.Ice || life[Y * W + X] == 0 || piece.Count > 600) return false;      // something holds it
-                    if (seen[Y * W + X] == tour) continue;
-                    seen[Y * W + X] = tour; piece.Add(Y * W + X);
+                    if (!In(X, Y) || !Crust(mat[j]) || life[j] == 0 || held[j] || piece.Count > 600 || seen[j] > judged && seen[j] != tour) return false;      // something holds it
+                    if (seen[j] == tour) continue;
+                    seen[j] = tour; piece.Add(j);
                 }
-            foreach (int i in piece) Set(i % W, i / W, Mat.Water);
+            foreach (int i in piece) Set(i % W, i / W, mat[i] == (byte)Mat.Ice ? Mat.Water : mat[i] == (byte)Mat.Metal ? Mat.Filings : Mat.Sand);
             return true;
         }
+        readonly List<int> piece = new List<int>();
 
         // molten metal or glass: it heats like lava, water quenches it into metal sand or sand, and in the air it sets again in a while.
         // True when it is no longer molten
@@ -138,7 +142,7 @@ namespace Core
                 if (Material.All[mat[Y * W + X]].burns != 0 && Chance() < .1f) Ignite(X, Y);
             }
             Wake(x, y);
-            if (!Open(x, y - 1) && Chance() < .25f && --life[i] == 0) { Set(x, y, metal ? Mat.Metal : Mat.Glass); return true; }      // not in mid air
+            if (!Open(x, y - 1) && Chance() < .25f && --life[i] == 0) { Harden(x, y, metal ? Mat.Metal : Mat.Glass); return true; }      // not in mid air
             return false;
         }
 

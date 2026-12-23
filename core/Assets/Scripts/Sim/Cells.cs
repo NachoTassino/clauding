@@ -284,6 +284,7 @@ namespace Core
             if (++frame == 0) { Array.Clear(stamp, 0, stamp.Length); frame = 1; }
             phase = frame * .618034f % 1;
             blasts.Clear();
+            judged = tour;
             var t = now; now = next; next = t;
             for (int i = 0; i < next.Length; i++) next[i] = Rect.None;
             bool leftward = (frame & 1) == 0;
@@ -306,7 +307,11 @@ namespace Core
                             if (--life[i] == 0) { Explode(x, y); continue; }
                             Wake(x, y);
                         }
-                        else if (mat[i] == (byte)Mat.Ice) Ice(x, y);
+                        else if (Crust(mat[i]))
+                        {
+                            if (life[i] != 0 && !held[i] && Adrift(x, y)) continue;
+                            if (mat[i] == (byte)Mat.Ice) Ice(x, y);
+                        }
                         var kind = KindOf(mat[i]);
                         if (kind == Kind.Liquid && vx[i] == 0 && vy[i] == 0 && x > 0 && y > 0 && x < W - 1 && Still(i)) { side[i] = 0; alone[i] = false; continue; }
                         if (kind == Kind.Powder || kind == Kind.Liquid) Move(x, y, i, kind);

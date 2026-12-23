@@ -153,7 +153,7 @@ namespace Core
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (!In(X, Y)) continue;
                 var there = mat[Y * W + X];
-                if (Wet((Mat)there)) { Boil(X, Y); Set(x, y, Mat.Rock); return true; }
+                if (Wet((Mat)there)) { Boil(X, Y); Harden(x, y, Mat.Rock); return true; }
                 // lava flashes ice to steam: as water it would freeze the lava to rock and shield the rest of the ice
                 if (there == (byte)Mat.Ice) { near = true; if (Chance() < .08f) Set(X, Y, Mat.Steam); continue; }
                 Heat(X, Y);

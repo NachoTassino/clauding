@@ -688,6 +688,42 @@ public class SelfTest : MonoBehaviour
         bodies.Clear();
     }
 
+    // an object of every solid dropped into a tub of every material, and the player let into it: nothing breaks, nobody gets lost
+    void Everywhere()
+    {
+        app.bodies.Clear();
+        var bad = new List<string>(); int tried = 0;
+        foreach (var solid in Solids)
+            for (int k = 1; k < Core.Material.All.Length; k++)
+            {
+                var m = (Mat)k; if (m == Mat.Actor) continue;
+                var g = Box(160, 140); var bodies = new Bodies(g); Fill(g, Mat.Rock, 1, 1, 3, 60); Fill(g, Mat.Rock, 156, 1, 158, 60); Fill(g, m, 4, 1, 155, 30);
+                var him = new Player(g, 20, 80); bodies.Drop(new Vector2(100, 90), 24, 24, solid); string name = solid + " in " + m; tried++;
+                for (int i = 0; i < 420; i++)
+                {
+                    him.Step(i % 120 < 60 ? 1 : -1, i % 50 == 0, i % 3 == 0, i > 300); bodies.Step(him); g.Step();
+                    if (i % 60 != 59) continue;
+                    if (g.Count(Mat.Actor) != Player.Wide * Player.Tall) { bad.Add(name + ": player of " + g.Count(Mat.Actor)); break; }
+                    int held = 0, own = 0, wrong = 0; foreach (bool h in g.held) if (h) held++;
+                    foreach (var b in bodies.list)
+                    {
+                        own += b.cells.Count; var p = b.physics.position; var v = b.physics.linearVelocity;
+                        foreach (var (x, y) in b.cells) if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) wrong++;
+                        if (float.IsNaN(p.x + p.y + v.x + v.y) || p.x < 0 || p.x > 16 || p.y < 0 || v.magnitude > 60) bad.Add(name + ": object at " + p + " going " + v);
+                    }
+                    if (held != own || wrong > 0) { bad.Add(name + ": " + held + " cells held, " + own + " owned, " + wrong + " outside its box"); break; }
+                }
+                // what floats does, what is heavier sinks, wherever the liquid is one that stays
+                if (Core.Material.All[k].kind == Kind.Liquid && bodies.list.Count == 1 && bodies.list[0].shape.Count == 24 * 24 && g.Count(m) > 4000)
+                {
+                    float y = bodies.list[0].physics.position.y * 10, own = Core.Material.All[(int)solid].density, sea = Core.Material.All[k].density;
+                    if (own < sea * .9f && y < 20 || own > sea * 1.1f && y > 24 && m != Mat.MoltenGlass) bad.Add(name + ": rests at " + y.ToString("0"));
+                }
+                bodies.Clear();
+            }
+        Add("every object and the player get on with every material", bad.Count == 0, tried + " tubs; " + string.Join(" | ", bad));
+    }
+
     // the bar and the tools as the mouse uses them
     void Tools()
     {
@@ -805,6 +841,7 @@ public class SelfTest : MonoBehaviour
             Wood();
             Objects();
             Meeting();
+            Everywhere();
             Tools();
             Chaos();
         }
