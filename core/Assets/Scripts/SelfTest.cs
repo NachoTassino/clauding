@@ -338,7 +338,7 @@ public class SelfTest : MonoBehaviour
 
         // a heap on a plank afloat: the plank bobs under it for fifteen seconds, and none of it may go through
         New(300, 200); Fill(g, Mat.Water, 1, 1, 298, 60); var float1 = bodies.Drop(new Vector2(150, 66), 72, 8); Run(120);
-        Fill(g, Mat.Sand, 140, 80, 160, 90); int heap = g.Count(Mat.Sand); Run(900);
+        Fill(g, Mat.Sand, 145, 80, 154, 85); int heap = g.Count(Mat.Sand); Run(900);
         int atop = 0; for (int y = Mathf.FloorToInt(Cy(float1)); y < 199; y++) for (int x = 1; x < 299; x++) if (g.Get(x, y) == Mat.Sand) atop++;
         Add("sand on a floating plank stays on it", atop == heap && g.Count(Mat.Sand) == heap, atop + " of " + heap + " grains still on top after 15 s, sand " + g.Count(Mat.Sand) + "/" + heap);
 
@@ -358,14 +358,32 @@ public class SelfTest : MonoBehaviour
                 for (int v = y + 1; v < 219; v++) if (g.Get(x, v) == cargo) kept++;
             }
             leaked = all - g.Count(cargo);
-            return cargo + " in a boat on " + pond + ": " + kept + " of " + poured + " still aboard";
+            return cargo + " in a boat on " + pond + ": " + kept + " of " + poured + " still aboard, floating at " + Cy(bodies.list[0]).ToString("0.0");
         }
         var tales = new List<string>(); bool dry = true;
         foreach (var (cargo, pond) in new[] { (Mat.Oil, Mat.Water), (Mat.Water, Mat.Water), (Mat.Sand, Mat.Water) })
         {
             tales.Add(Boat(cargo, pond, out int kept, out int poured, out int leaked)); dry &= Mathf.Abs(kept - poured) <= poured / 50 && leaked == 0;
         }
+        New(262, 220); Fill(g, Mat.Water, 1, 1, 260, 75); bodies.Drop(new Vector2(130, 95), 72, 36); Run(200);
+        bodies.Cut(new Vector2(Cx(bodies.list[0]), Cy(bodies.list[0]) + 18), 22); Run(300); float unladen = Cy(bodies.list[0]);
+        for (int i = 0; i < 10; i++) { int m = (int)Cx(bodies.list[0]); for (int x = m - 12; x < m + 12; x++) for (int y = 0; y < 8; y++) if (g.Get(x, (int)Cy(bodies.list[0]) + 30 + y) == Mat.Air) g.Set(x, (int)Cy(bodies.list[0]) + 30 + y, Mat.Sand); Run(90); }
+        Run(300);
+        Add("a boat heaped with sand goes down", Cy(bodies.list[0]) < unladen - 25, "empty it floats at " + unladen.ToString("0.0") + ", overloaded it ends at " + Cy(bodies.list[0]).ToString("0.0"));
         Add("a boat holds what is poured into it for fifteen seconds", dry, string.Join("; ", tales));
+
+        // how deep a crate of 32 floats under a load: each cell of sand weighs 6 and each row of the crate under water lifts 4 x 32
+        float Laden(Mat m, int cells, out int aboard)
+        {
+            New(502, 260); Fill(g, Mat.Water, 1, 1, 500, 75); bodies.Drop(new Vector2(250, 95), 32, 32); Run(300);
+            int x0 = (int)Cx(bodies.list[0]) - 8, y0 = (int)Cy(bodies.list[0]) + 18; for (int i = 0; i < cells; i++) g.Set(x0 + i % 16, y0 + i / 16, m);
+            Run(600); aboard = 0; foreach (var (x, y) in bodies.list[0].cells) for (int v = y + 1; g.Get(x, v) == m; v++) aboard++;
+            return Cy(bodies.list[0]);
+        }
+        float bare = Laden(Mat.Sand, 0, out _), some = Laden(Mat.Sand, 64, out int s1), more = Laden(Mat.Sand, 128, out int s2), iron = Laden(Mat.Filings, 128, out int s3), sunk = Laden(Mat.Sand, 400, out _);
+        Add("a crate sinks by the weight of its load", Mathf.Abs(bare - some - s1 * 6 / 128f) < 1 && Mathf.Abs(bare - more - s2 * 6 / 128f) < 1 && Mathf.Abs(bare - iron - s3 * 8 / 128f) < 1 && sunk < bare - 8,
+            "bare at " + bare.ToString("0.0") + "; " + s1 + " of sand, " + (bare - some).ToString("0.0") + " deeper (" + (s1 * 6 / 128f).ToString("0.0") + " by the sum); " + s2 + ", " + (bare - more).ToString("0.0") + " (" + (s2 * 6 / 128f).ToString("0.0") + "); "
+            + s3 + " of metal sand, " + (bare - iron).ToString("0.0") + " (" + (s3 * 8 / 128f).ToString("0.0") + "); under 400 its middle is at " + sunk.ToString("0"));
 
         // crates dropped one after another into a pool of 200, with room between them and with almost none: how far from level they
         // end, and how much water is left lying on top of them
@@ -612,7 +630,9 @@ public class SelfTest : MonoBehaviour
         for (int i = 0; i < 90; i++) app.Step();
         app.grid.Ignite(400, 98); for (int x = 380; x < 420; x++) app.grid.Ignite(x, 99);
         foreach (var at in new[] { 667, 700, 733, 766, 799, 832 }) app.DropBox(new Vector2(at, 100 + at % 5 * 8));       // the deep pool full of crates
-        for (int i = 0; i < 600; i++) app.Step();
+        for (int i = 0; i < 400; i++) app.Step();
+        for (int k = 0; k < 6; k++) for (int y = 0; y < k * 3; y++) for (int x = 0; x < 16; x++) app.grid.Set(659 + k * 33 + x, 150 + y, Mat.Sand);       // more and more on each
+        for (int i = 0; i < 500; i++) app.Step();
         yield return new WaitForEndOfFrame();
         var shot = ScreenCapture.CaptureScreenshotAsTexture();
         File.WriteAllBytes(Path.ChangeExtension(Arg, ".png"), shot.EncodeToPNG());

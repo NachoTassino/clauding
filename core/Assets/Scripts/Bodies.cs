@@ -16,6 +16,7 @@ public class Bodies
         internal List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public float wet;                                                   // the share of it under liquid
         internal int joined;                                                // what it is joined to, in the last survey of the grid
+        internal float load;                                                // what lay on it in the last step
         internal float beyond;                                              // how much more it is under than the cells it holds say
         internal readonly Dictionary<Mat, float> levels = new Dictionary<Mat, float>();     // where each liquid around it stands
     }
@@ -184,7 +185,7 @@ public class Bodies
             if (!beyond.TryGetValue(root, out var sum)) sum.top = float.MaxValue;
             beyond[root] = (sum.more + b.beyond, sum.wide + x1 - x0 + 1, Mathf.Min(sum.top, top), Mathf.Max(sum.bottom, bottom));
         }
-        foreach (var b in list) Float(b);
+        foreach (var b in list) { Float(b); Carry(b); }
         Blasted();
         if (player != null) Meet(player);
         App.Physics.Simulate(1f / 60);
@@ -336,6 +337,45 @@ public class Bodies
         if (b.wet > 0) b.physics.ApplyForceToCenter(new Vector2(0, -Mathf.Clamp(b.physics.linearVelocity.y, -1, 1) * b.physics.mass * 14 * narrow * b.wet), true);
         b.physics.angularDamping = .05f + 4 * b.wet;
         if (b.wet > 0) Right(b);
+    }
+
+    // What lies on it presses on it, column by column, each cell by the weight of its material. And where it keeps the liquid
+    // around it out, as a boat does, what is below that level lifts it, be it air or cargo
+    void Carry(Body b)
+    {
+        int sea = b.joined == 0 ? 0 : grid.Joined(b.joined, grid.H);
+        var (p, _, _) = Pose(b);
+        float net = 0, turn = 0, load = 0;
+        foreach (var (x, y) in b.cells)
+        {
+            if (grid.Holds(x, y + 1)) continue;
+            float column = 0; bool lies = true;             // still one on another, down to the object
+            for (int v = y + 1; v < grid.H; v++)
+            {
+                var what = grid.Get(x, v);
+                var kind = grid.KindAt(x, v);
+                if (kind == Kind.Static)
+                {
+                    // he weighs through the sand he stands on; right on the object, see Meet
+                    if (what == Mat.Actor && lies && v > y + 1) column -= Player.Load / Player.Wide;
+                    break;
+                }
+                float outside = 0;
+                foreach (var pair in b.levels) outside = Mathf.Max(outside, Mathf.Clamp01(pair.Value - v) * Core.Material.All[(int)pair.Key].density);
+                int n = kind == Kind.Liquid ? grid.NodeAt(x, v) : 0;
+                if (kind == Kind.Liquid && sea != 0 && (n != 0 ? grid.Joined(n, grid.H) == sea : b.levels.ContainsKey(what))) continue;      // the sea itself, over it
+                lies &= kind == Kind.Powder || kind == Kind.Liquid;
+                if (!lies && outside == 0) break;
+                column += outside;
+                if (lies) column -= Core.Material.All[(int)what].density;
+            }
+            net += column; turn += column * (x + .5f - p.x); load += Mathf.Abs(column);
+        }
+        bool changed = Mathf.Abs(load - b.load) > 1;
+        b.load = load;
+        if (load == 0) return;
+        b.physics.ApplyForceToCenter(new Vector2(0, net / (Unit * Unit) * Gravity), changed);
+        b.physics.ApplyTorque(turn / (Unit * Unit * Unit) * Gravity, changed);
     }
 
     // the liquid it is in: the one that touches most of its underside and flanks, not what it carries
