@@ -42,7 +42,7 @@ namespace Core
                 var g = Box(400, 140); var dice = new Random(3); for (int y = 40; y < 90; y++) for (int x = 20; x < 380; x++) if (dice.Next(one) == 0) g.Set(x, y, Mat.Fumes);
                 int was = g.Count(Mat.Fumes), steps = 0; for (int y = 40; y < 90; y++) for (int x = 20; x < 26; x++) g.Ignite(x, y);
                 while (steps < 600 && g.Count(Mat.Fumes) > was / 20) { g.Step(); steps++; }
-                all &= steps < 90; thin.Add("1 in " + one + ": " + (steps < 600 ? steps + " steps" : g.Count(Mat.Fumes) + " of " + was + " left"));
+                all &= steps < 150; thin.Add("1 in " + one + ": " + (steps < 600 ? steps + " steps" : g.Count(Mat.Fumes) + " of " + was + " left"));
             }
             add("flammable gas goes up in a chain, thick or thin", all, "360 cells long; " + string.Join(", ", thin));
 

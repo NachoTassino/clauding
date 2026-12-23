@@ -19,22 +19,22 @@ namespace Core
         {
             if (!In(x, y)) return;
             int i = y * W + x, burns = Material.All[mat[i]].burns;
-            if (mat[i] == (byte)Mat.Fumes) { Set(x, y, Mat.Fire); flash.Add((x, y)); return; }
+            if (mat[i] == (byte)Mat.Fumes) { Set(x, y, Mat.Fire); stamp[i] = frame; flash.Add((x, y)); return; }      // (stamped, or a thick cloud would all go in one step)
             if (mat[i] == (byte)Mat.Gunpowder) { if (life[i] == 0) { life[i] = (byte)(2 + Roll() % 6); Wake(x, y); } return; }
             if (burns == 0 || life[i] != 0) return;
             life[i] = (byte)burns;
             Wake(x, y);
         }
 
-        // Gas goes up in a chain: what has just caught sets off the gas around it over gaps of a few cells, several times in a step,
+        // Gas goes up in a chain: what has just caught sets off the gas around it over gaps of a few cells, about once a step,
         // so that a cloud burns to the end from one spark, thick or thin. Not through anything solid or liquid, nor heavy gas
         List<(int x, int y)> flash = new List<(int x, int y)>(), lit = new List<(int x, int y)>();
         const int Leap = 5;                      // cells the fire jumps
-        const int Rush = 3;                      // times a step
 
         void Flash()
         {
-            for (int pace = 0; pace < Rush && flash.Count > 0; pace++)
+            int rush = frame % 5 == 0 ? 2 : 1;               // 1.2 times a step: how fast the fire runs
+            for (int pace = 0; pace < rush && flash.Count > 0; pace++)
             {
                 (flash, lit) = (lit, flash);
                 flash.Clear();
