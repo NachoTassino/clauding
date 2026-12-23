@@ -407,7 +407,7 @@ public class App : MonoBehaviour
             if (Skin.Has(m)) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
             if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | Skin.At((int)Mat.Rock, i - y * W, y)], pixels[i], grid.life[i] / 255f);      // greyer as it sets
-            if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), grid.mat[i] == (byte)Mat.Crystal ? .2f + .7f * flicker : (.1f + .06f * flicker) * Mathf.Min(1, grid.charge[i] / 10f));      // electrified: the bolts are in Bolts
+            if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), grid.mat[i] == (byte)Mat.Crystal ? .2f + .7f * flicker : (.1f + .06f * flicker) * Mathf.Min(1, grid.charge[i] / 10f) * (.3f + .7f * grid.Strength(i)));      // electrified: the bolts are in Bolts
             else if (grid.mat[i] == (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(215, 200, 255, 255), grid.life[i] / 255f);      // the fuller, the brighter
           }
         });

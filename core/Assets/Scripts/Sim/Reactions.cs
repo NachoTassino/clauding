@@ -168,7 +168,7 @@ namespace Core
             if (!In(x, y)) return 0;
             int i = y * W + x;
             var m = Get(x, y);
-            if (charge[i] != 0 && m != Mat.Crystal) return 40;
+            if (charge[i] != 0 && m != Mat.Crystal) return 40 * Strength(i);
             if (OnFire(i)) return m == Mat.Thermite ? 80 : 25;
             switch (m)
             {

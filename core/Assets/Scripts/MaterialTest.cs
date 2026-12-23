@@ -533,6 +533,17 @@ namespace Core
             var p = Box(400, 200); Fill(p, Mat.Water, 1, 1, 398, 190); Fill(p, Mat.Metal, 150, 90, 250, 95); Run(p, 60); p.Electrify(150, 92); int wet = 0; for (int i = 0; i < 20; i++) { p.Step(); int c = 0; for (int y = 1; y < 190; y++) for (int x = 1; x < 399; x++) if (p.Get(x, y) == Mat.Water && p.charge[y * 400 + x] != 0) c++; wet = Math.Max(wet, c); }
             add("in water it spreads in a circle", right >= 77 && right <= 81 && Math.Abs(right - down) <= 2 && Math.Abs(right - slant) <= 2 && wet > 3000, "to the side " + right + ", down " + down + ", aslant " + slant + "; from a plate, " + wet + " cells of water");
 
+            // the better it conducts the longer it stays, weaker and weaker; metal lets some go into the water beside it, and it ends
+            var stay = new List<string>(); bool timely = true;
+            foreach (var (m, least, upto) in new[] { (Mat.Water, 8, 14), (Mat.Acid, 16, 24), (Mat.Brine, 46, 54), (Mat.Metal, 136, 144), (Mat.Mercury, 136, 144) })
+            {
+                g = Box(120, 60); Fill(g, m, 1, 1, 118, 20); Run(g, 40); g.Electrify(60, 10); int on = 0; float half = 0; for (int i = 1; i < 400; i++) { g.Step(); if (g.charge[10 * 120 + 62] != 0) { on = i; if (i == upto / 2) half = g.Strength(10 * 120 + 62); } }
+                bool apt = on >= least && on <= upto && (m == Mat.Water || half > .3f && half < .6f); timely &= apt; stay.Add((apt ? "" : "WRONG ") + m + " " + (on / 60f).ToString("0.00") + " s");
+            }
+            g = Box(300, 120); Fill(g, Mat.Water, 1, 1, 298, 100); Fill(g, Mat.Metal, 100, 40, 200, 50); Run(g, 60); g.Electrify(150, 45); int echoes = 0, quiet = 0; for (int i = 1; i < 700; i++) { g.Step(); int c = 0, all = 0; for (int y = 1; y < 101; y++) for (int x = 1; x < 299; x++) if (g.charge[y * 300 + x] != 0) { all++; if (g.Get(x, y) == Mat.Water) c++; } if (i > 40 && i < 130 && c > 50) echoes++; if (all > 0) quiet = i; }
+            timely &= echoes > 20 && quiet < 190;
+            add("it stays longer in what conducts well, and ends", timely, string.Join(", ", stay) + "; a plate in water goes on letting it go in " + echoes + " of 90 steps, and all is quiet after " + (quiet / 60f).ToString("0.0") + " s");
+
             // out of water that splashes it does not go on through the air
             g = Box(300, 200); Fill(g, Mat.Water, 1, 1, 298, 40); Fill(g, Mat.Water, 100, 90, 200, 140); int inAir = 0, inWater = 0;
             for (int i = 0; i < 160; i++) { if (i % 3 == 0) for (int x = 20; x < 290; x += 30) for (int y = 30; y < 150; y += 12) g.Electrify(x, y); g.Step(); for (int c = 0; c < g.mat.Length; c++) if (g.charge[c] != 0) { if (g.Conducts(c % 300, c / 300)) inWater++; else inAir++; } }

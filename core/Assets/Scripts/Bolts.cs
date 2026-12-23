@@ -7,7 +7,7 @@ using UnityEngine;
 // they crawl along its surface. Only drawn: how far the charge reaches, and what it does there, is in the grid (see Energies).
 public class Bolts
 {
-    class Bolt { public List<(int x, int y)> cells = new List<(int x, int y)>(); public int age, wait, level; }
+    class Bolt { public List<(int x, int y)> cells = new List<(int x, int y)>(); public int age, wait, level; public float force = 1; }
     readonly List<Bolt> bolts = new List<Bolt>();
     readonly List<(int x, int y, int age)> recent = new List<(int x, int y, int age)>();      // where the last ones began
     public int Count => bolts.Count;
@@ -23,22 +23,25 @@ public class Bolts
         for (int i = recent.Count - 1; i >= 0; i--) { var r = recent[i]; if (++r.age > Again) recent.RemoveAt(i); else recent[i] = r; }
         for (int tries = 0, begun = 0; tries < 60 && begun < Most && grid.strikes.Count > 0; tries++)
         {
-            int k = Random.Range(0, grid.strikes.Count); var (x, y) = grid.strikes[k];
+            int k = Random.Range(0, grid.strikes.Count); var (x, y, force) = grid.strikes[k];
             grid.strikes[k] = grid.strikes[grid.strikes.Count - 1]; grid.strikes.RemoveAt(grid.strikes.Count - 1);
             if (recent.Exists(r => Mathf.Abs(r.x - x) < Near && Mathf.Abs(r.y - y) < Near) || !grid.Conducts(x, y)) continue;
             recent.Add((x, y, 0)); begun++;
-            if (grid.KindAt(x, y) == Kind.Liquid) Burst(grid, he, x, y);
-            else for (int n = 0; n < 3; n++) Crawl(grid, x, y);
+            int before = bolts.Count;
+            if (grid.KindAt(x, y) == Kind.Liquid) Burst(grid, he, x, y, force);
+            else for (int n = 0; n < (force > .6f ? 3 : 1); n++) Crawl(grid, x, y, force);
+            for (int n = before; n < bolts.Count; n++) bolts[n].force = .35f + .65f * force;
         }
         grid.strikes.Clear();
     }
 
+    // (what metal lets go once the electricity is no longer coming is weaker and weaker)
     // through a liquid: a few all round, one of them to him if he is in reach, and one to some metal
-    void Burst(Cells grid, Player he, int x, int y)
+    void Burst(Cells grid, Player he, int x, int y, float force)
     {
-        float reach = Mathf.Min(grid.Spread(x, y), 260), turn = Random.value * Mathf.PI * 2;
+        float reach = Mathf.Min(grid.Spread(x, y), 260) * force, turn = Random.value * Mathf.PI * 2;
         var from = new Vector2(x + .5f, y + .5f);
-        int count = Random.Range(4, 6);
+        int count = force > .6f ? Random.Range(4, 6) : Random.Range(2, 4);
         for (int n = 0; n < count; n++)
         {
             float angle = turn + (n + Random.Range(-.3f, .3f)) * Mathf.PI * 2 / count;
@@ -94,7 +97,7 @@ public class Bolts
     }
 
     // over metal: from cell to cell of its edge, which it looks for first
-    void Crawl(Cells grid, int x, int y)
+    void Crawl(Cells grid, int x, int y, float force)
     {
         bool Rim(int u, int v) => grid.Conducts(u, v) && grid.KindAt(u, v) != Kind.Liquid && (Out(u + 1, v) || Out(u - 1, v) || Out(u, v + 1) || Out(u, v - 1));
         bool Out(int u, int v) => !grid.Conducts(u, v) || grid.KindAt(u, v) == Kind.Liquid;
@@ -108,7 +111,7 @@ public class Bolts
         }
         // along the edge, rather the way it was going...
         var rim = new List<(int x, int y)>(); var been = new HashSet<(int, int)>(); int dx = way.x < 0 ? -1 : 1, dy = way.y < 0 ? -1 : 1;
-        for (int length = Random.Range(50, 160); length > 0; length--)
+        for (int length = (int)(Random.Range(50, 160) * (.4f + .6f * force)); length > 0; length--)
         {
             been.Add((x, y)); rim.Add((x, y));
             float best = float.MinValue; int bx = 0, by = 0;
@@ -146,7 +149,7 @@ public class Bolts
             foreach (var b in bolts)
             {
                 int shown = Mathf.Min(b.cells.Count, (b.age - b.wait) * Runs), over = b.age - b.wait - b.cells.Count / Runs;
-                float left = over <= 1 ? 1 : 1 - (over - 1) / (float)Stays, much = (b.level == 0 ? 1 : b.level == 1 ? .75f : .5f) * left;
+                float left = over <= 1 ? 1 : 1 - (over - 1) / (float)Stays, much = (b.level == 0 ? 1 : b.level == 1 ? .75f : .5f) * left * b.force;
                 for (int k = 0; k < shown; k++)
                 {
                     var (x, y) = b.cells[k];

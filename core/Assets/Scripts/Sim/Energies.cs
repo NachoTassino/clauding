@@ -10,13 +10,20 @@ namespace Core
         public readonly byte[] charge;           // steps this cell will still be electrified; in a crystal, that it will take no more
         const int Reach = 400;                   // how much a charge can cross: cells of metal
         const int Swift = 12;                    // cells it runs in a step
-        const byte Lit = 10;                     // steps a cell stays electrified
+        const byte Lit = 10;                     // steps a cell stays electrified, in what conducts badly
+        // the better it conducts the longer it stays: 2.3 seconds in metal, .8 in brine
+        static byte Lasting(byte m) => (Mat)m switch { Mat.Metal => 138, Mat.Filings => 138, Mat.Mercury => 138, Mat.Molten => 138, Mat.Brine => 48, Mat.Acid => 18, _ => Lit };
+        // how much of it is left in a cell: where it stays long it wanes, and with it its harm, its light and its sparks
+        public float Strength(int i) { int most = Lasting(mat[i]); return charge[i] == 0 ? 0 : most == Lit ? 1 : Math.Min(1, charge[i] / (float)most); }
+        // it takes a new charge when it has none, or when it is a while since the last
+        bool Ready(int i) => charge[i] == 0 || Lasting(mat[i]) - charge[i] >= Lit;
         const byte Fading = 3;                   // a spark with no more life than this is only a trace of where it went
         const byte Full = 240, Dose = 120;       // what a cell of crystal holds, and what it gets from each charge
-        // the cells it goes on from: what it has left, where it came into this material, and how far from there it may get
-        List<(int i, int left, int x, int y, int far)> front = new List<(int, int, int, int, int)>(), ahead = new List<(int, int, int, int, int)>();
+        // the cells it goes on from: what it has left, where it came into this material, and how far from there it may get. An echo is
+        // what a charged cell lets go into what is beside it: it goes into nothing else, or the two would charge each other for ever
+        List<(int i, int left, int x, int y, int far, bool echo)> front = new List<(int, int, int, int, int, bool)>(), ahead = new List<(int, int, int, int, int, bool)>();
         // where it has come in since the last step, for whoever draws it (who empties it)
-        public readonly List<(int x, int y)> strikes = new List<(int x, int y)>();
+        public readonly List<(int x, int y, float force)> strikes = new List<(int x, int y, float force)>();
         const int Strikes = 400;
         public bool Conducts(int x, int y) => In(x, y) && Resistance(mat[y * W + x]) != 0;
         public int Spread(int x, int y) => Conducts(x, y) ? Reach / Resistance(mat[y * W + x]) : 0;      // how far it gets from there, all round
@@ -92,15 +99,14 @@ namespace Core
             // into sand it does not go on, but now and then it leaves a thread of glass, as lightning does on a beach
             if (mat[i] == (byte)Mat.Sand) { if (Chance() < .05f) Fuse(x, y); return true; }
             if (Resistance(mat[i]) == 0) return false;
-            if (charge[i] != 0) return true;
-            Enter(x, y, i, left);
+            if (Ready(i)) Enter(x, y, i, left);
             return true;
         }
 
-        void Enter(int x, int y, int i, int left)
+        void Enter(int x, int y, int i, int left, bool echo = false)
         {
-            charge[i] = Lit; front.Add((i, left, x, y, left / Resistance(mat[i]))); Wake(x, y);
-            if (strikes.Count < Strikes) strikes.Add((x, y));
+            charge[i] = Lasting(mat[i]); front.Add((i, left, x, y, left / Resistance(mat[i]), echo)); Wake(x, y);
+            if (strikes.Count < Strikes) strikes.Add((x, y, left / (float)Reach));
         }
 
         // a ragged thread down through the sand, with a branch; not right beside another, or a brush would turn a heap into one block
@@ -128,18 +134,18 @@ namespace Core
             {
                 (front, ahead) = (ahead, front);
                 front.Clear();
-                foreach (var (i, left, fromX, fromY, far) in ahead)
+                foreach (var (i, left, fromX, fromY, far, echo) in ahead)
                     for (int k = 0; k < 8; k++)
                     {
                         if ((pace & 1) != 0 && Ax[k] != 0 && Ay[k] != 0) continue;      // aslant only every other time, so that it grows round and not square
                         int x = i % W + Ax[k], y = i / W + Ay[k];
                         if (!In(x, y)) continue;
                         int j = y * W + x, rest = left - Resistance(mat[j]);
-                        if (rest <= 0 || charge[j] != 0) continue;
+                        if (rest <= 0 || charge[j] != 0 && (Resistance(mat[j]) == 0 || !Ready(j)) || echo && mat[j] != mat[i]) continue;
                         // in the same material it stays within a circle of where it came in; into another, it comes in there
                         if (Resistance(mat[j]) == 0) Electrify(x, y, rest);               // (also when what was at i has moved on and left air)
                         else if (mat[j] != mat[i]) Enter(x, y, j, rest);
-                        else if ((x - fromX) * (x - fromX) + (y - fromY) * (y - fromY) <= far * far) { charge[j] = Lit; front.Add((j, rest, fromX, fromY, far)); Wake(x, y); }
+                        else if ((x - fromX) * (x - fromX) + (y - fromY) * (y - fromY) <= far * far) { charge[j] = Lasting(mat[j]); front.Add((j, rest, fromX, fromY, far, echo)); Wake(x, y); }
                     }
             }
         }
@@ -147,12 +153,21 @@ namespace Core
         // a cell that is electrified sets off what burns beside it, and now and then a spark jumps out of it
         void Charged(int x, int y, int i)
         {
+            float strength = Strength(i);
             charge[i]--;
             Wake(x, y);
             if (mat[i] == (byte)Mat.Crystal) return;
+            bool stays = Lasting(mat[i]) > Lit;
             int k = (int)(Roll() & 7), X = x + Ax[k], Y = y + Ay[k];
-            if (Get(X, Y) == Mat.Air) { if (Chance() < .02f) { Set(X, Y, Mat.Spark); life[Y * W + X] = Fading; } }
-            else if (Chance() < .3f) Ignite(X, Y);
+            if (Get(X, Y) == Mat.Air) { if (Chance() < (stays ? .005f * strength : .02f)) { Set(X, Y, Mat.Spark); life[Y * W + X] = Fading; } }
+            else if (Conducts(X, Y))
+            {
+                // now and then it lets some go into what holds it less
+                int j = Y * W + X;
+                if (stays && charge[j] == 0 && Lasting(mat[j]) < Lasting(mat[i]) && Chance() < .002f * strength) Enter(X, Y, j, (int)(Reach * .7f * strength), true);
+            }
+            else if (Chance() < .3f * strength) Ignite(X, Y);
+            if (stays && Roll() % 1500 == 0 && strikes.Count < Strikes) strikes.Add((x, y, .6f * strength));
         }
 
         // a loose spark: it jumps to what conducts, if there is any near, and otherwise darts about until it dies
