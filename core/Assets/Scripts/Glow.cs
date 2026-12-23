@@ -36,6 +36,10 @@ public class Glow
     }
     static readonly Vector3 Electric = new Vector3(.45f, .75f, 1), Embers = new Vector3(1, .55f, .18f), Stored = new Vector3(.55f, .4f, .95f);
 
+    // a light that is not in the grid, for the next picture
+    readonly System.Collections.Generic.List<(int at, Vector3 c)> lamps = new System.Collections.Generic.List<(int at, Vector3 c)>();
+    public void Lamp(int cellX, int cellY, Vector3 c) => lamps.Add((cellY / Side * w + cellX / Side, c));
+
     public void Work(Cells grid)
     {
         byte[] mat = grid.mat, charge = grid.charge, life = grid.life;
@@ -66,6 +70,8 @@ public class Glow
                 clear[at] = Air + (Wall - Air) * solid / (Side * Side);
             }
         });
+        foreach (var (at, c) in lamps) { var sum = light[at] + c * .4f; float most = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)); light[at] = most > 1 ? sum / most : sum; }
+        lamps.Clear();
         // it runs along the rows and the columns, both ways, twice: enough to turn round a corner
         for (int round = 0; round < 2; round++)
         {

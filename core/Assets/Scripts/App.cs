@@ -14,6 +14,8 @@ public class App : MonoBehaviour
     public Player player;
     bool jumped;
     public bool immortal = true;                     // the player cannot die: how the sandbox starts
+    public bool endless = true;                      // his jetpack never runs out: also how the sandbox starts
+    public Exhaust exhaust = new Exhaust();
     public Glow glow;
     public Figure figure;
     public Veil veil; Cells veiled;
@@ -122,6 +124,9 @@ public class App : MonoBehaviour
         var forever = bar.Add(Toolbar.Icon("............/..##....##../.####..####./.##########./.##########./.##########./..########../...######.../....####..../.....##...../............/............"),
             "Inmortal: el daño se ve, pero no le baja la vida  (I)", () => immortal = !immortal, 104);
         forever.caption = () => immortal ? "Inmortal" : "Mortal"; forever.lit = () => immortal;
+        var jet = bar.Add(Toolbar.Icon("............/...######.../...#++++#.../...#++++#.../...#++++#.../...#++++#.../...######.../....#..#..../...o#..#o.../...oo..oo.../....o..o..../............"),
+            "Jetpack infinito: no gasta el tanque  (N)", () => endless = !endless, 100);
+        jet.caption = () => endless ? "Infinito" : "Limitado"; jet.lit = () => endless;
         bar.Label("Dibujar como");
         var kind = bar.Add(Toolbar.Icon("............/............/....####..../...#++++#.../..#++++++#../..#++++++#../..#++++++#../..#++++++#../...#++++#.../....####..../............/............"),
             "Los sólidos: terreno fijo u objeto suelto  (T)", () => loose = !loose, 96);
@@ -178,9 +183,10 @@ public class App : MonoBehaviour
     public void Step(int walk = 0, bool swim = false, bool dive = false)
     {
         drawn = false;
-        player.Immortal = immortal;
+        player.Immortal = immortal; player.Endless = endless;
         player.Step(walk, jumped, swim, dive);
         jumped = false;
+        exhaust.Step(grid, player, figure.Facing);
         bodies.Step(player.Dead ? null : player);
         grid.Step();
     }
@@ -197,6 +203,7 @@ public class App : MonoBehaviour
         foreach (var k in Keys) if (Input.GetKeyDown(k.key)) { brush = k.mat; Take(Tool.Draw); }
         if (Input.GetKeyDown(KeyCode.T)) loose = !loose;
         if (Input.GetKeyDown(KeyCode.I)) immortal = !immortal;
+        if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
         if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
         if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
         if (Input.GetKeyDown(KeyCode.B) && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) DropBox(cell, Solid(brush) ? brush : Mat.Wood);
@@ -342,6 +349,7 @@ public class App : MonoBehaviour
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
         veil.Lay(pixels, bodies);
         if (!player.Dead) veil.Wet(pixels, player);
+        exhaust.Draw(pixels, grid, glow);
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         picture.SetPixels32(pixels);
         picture.Apply(false);
@@ -378,7 +386,8 @@ public class App : MonoBehaviour
             GUI.DrawTexture(new Rect(0, H * scale - reach.y, reach.x, reach.y), glow.picture);
             GUI.EndClip();
         }
-        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar   S hundirse   G jugador al mouse   B caja del material", Pointed());
-        bar.Life(player.Health / Player.Full, player.Dead ? "Muerto" : "Vida " + Mathf.CeilToInt(player.Health) + (immortal ? "  (inmortal)" : ""));
+        bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja del material", Pointed());
+        bar.Gauge(1, player.Fuel, "Jetpack " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.65f, .3f, .08f), new Color(.8f, .55f, .1f));
+        bar.Gauge(0, player.Health / Player.Full, player.Dead ? "Muerto" : "Vida " + Mathf.CeilToInt(player.Health) + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));
     }
 }

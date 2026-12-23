@@ -737,6 +737,8 @@ public class SelfTest : MonoBehaviour
         Add("the label names what is under the pointer", string.Join("|", said) == "Piedra  (terreno)|Agua|Madera  (objeto)|Jugador|-|-", string.Join("|", said));
 
         var toggle = Named("Inmortal"); bool was = app.immortal; Press(toggle); bool off = app.immortal; Press(toggle);
+        var tank = Named("Jetpack"); bool full = app.endless; Press(tank); bool less = app.endless; app.Step(); bool told = !app.player.Endless; Press(tank);
+        Add("his jetpack starts endless and the button changes it", full && !less && told && app.endless, "at first " + full + ", pressed " + less);
         Add("he starts immortal and the button changes it", was && !off && app.immortal && toggle.lit(), "at first " + was + ", pressed " + off + ", again " + app.immortal);
 
         // what is under a liquid is seen through it: the lower half of a crate and the sand at the bottom, not the half that stands out, nor the air in a boat
@@ -913,7 +915,7 @@ public class SelfTest : MonoBehaviour
             if (i == 130) g.Ignite(Shelf(11).x + 85, Shelf(11).y + 60); if (i == 285) Put(8, Mat.Sodium, 75, 28, 90, 38); if (i == 290) Put(13, Mat.Heavy, 90, 40, 160, 60);
             app.Step();
         }
-        app.player.MoveTo(Shelf(10).x + 40, Shelf(10).y + 26); for (int i = 0; i < 25; i++) { app.Step(); app.Draw(); }
+        app.player.MoveTo(Shelf(10).x + 40, Shelf(10).y + 26); for (int i = 0; i < 25; i++) { app.Step(0, true); app.Pose(1 / 60f); app.Draw(); }
         app.pointer = app.bar.buttons.Find(b => b.mat == Mat.Thermite).place.center * app.bar.Scale;
         yield return new WaitForEndOfFrame();
         var shot = ScreenCapture.CaptureScreenshotAsTexture();

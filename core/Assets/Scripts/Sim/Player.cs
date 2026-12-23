@@ -27,6 +27,12 @@ namespace Core
         public bool Immortal = true;                      // what hurts him shows, and blasts push him, but his health stays: the sandbox starts like this
         public float Pain { get; private set; }          // 1 when just hurt, fading to 0: for whoever draws him
         public bool Dead => waiting > 0;
+        // the jetpack: the jump key held on. It climbs as fast as he jumps, for three seconds, and fills on the ground in half a second
+        public bool Endless = true;                       // it never runs out: the sandbox starts like this
+        public float Fuel { get; private set; } = 1;      // the share of the tank
+        public bool Flying { get; private set; }
+        const int Tank = 180, Tap = 7, Pause = 44;        // steps it lasts, steps of holding until it lights, steps in the air until it fills
+        int holding, aloft;
         const int Rest = 120;                            // steps from his death until he is back where he began
         int waiting;
         readonly int homeX, homeY;
@@ -96,7 +102,7 @@ namespace Core
             if (Immortal) return;
             Health = Math.Max(0, Health - hurt);
             if (Health > 0) return;
-            waiting = Rest; Push = 0; written = false;
+            waiting = Rest; Push = 0; written = false; Flying = false; Fuel = 1;
             for (int dy = 0; dy < Tall; dy++) for (int dx = 0; dx < Wide; dx++) if (grid.Get(atX + dx, atY + dy) == Mat.Actor) grid.Set(atX + dx, atY + dy, Mat.Air);
         }
         const float Thrown = 3.5f;                          // cells a step
@@ -185,6 +191,18 @@ namespace Core
                 else if (Math.Abs(Vy) < .15f && Math.Abs(rows - Tall * Weight / weight) <= 1) Vy = 0;     // afloat: at rest, not bobbing for ever
             }
             if (jump && (Grounded || s > 0 && s < 1)) Vy = Jump;
+            // (deep in a liquid the same key swims)
+            holding = swim ? holding + 1 : 0;
+            if (Endless) Fuel = 1;
+            Flying = swim && s < .5f && Fuel > 0 && (holding > Tap || !Grounded && !jump && aloft > Tap);
+            if (Flying)
+            {
+                Vy = Math.Max(Vy, Math.Min(Jump, Vy + Cells.Pull * 75 / 35));
+                if (!Endless) Fuel = Math.Max(0, Fuel - 1f / Tank);
+            }
+            aloft = Grounded || s >= .5f ? 0 : aloft + 1;
+            if (aloft == 0) Fuel = Math.Min(1, Fuel + 6f / Tank);
+            else if (!swim && aloft > Pause) Fuel = Math.Min(1, Fuel + .4f / Tank);
             Vy = Math.Max(-8, Vy);
 
             // carried along by a current, and by deeper liquid on one side than on the other

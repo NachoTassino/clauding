@@ -105,15 +105,15 @@ public class Toolbar
 
     void Box(Rect at, Color colour) { GUI.color = colour; GUI.DrawTexture(at, white); GUI.color = Color.white; }
 
-    // the player's health, at the bottom right
-    public void Life(float share, string text)
+    // the player's health and fuel, at the bottom right, one over the other; from the colour of empty to that of full
+    public void Gauge(int row, float share, string text, Color empty, Color full)
     {
         var keep = GUI.matrix;
         GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
-        var frame = new Rect(Screen.width / Scale - 214, Screen.height / Scale - 46, 200, 22);
+        var frame = new Rect(Screen.width / Scale - 214, Screen.height / Scale - 46 - row * 27, 200, 22);
         Box(new Rect(frame.x - 1, frame.y - 1, frame.width + 2, frame.height + 2), new Color(.75f, .76f, .82f));
         Box(frame, new Color(.08f, .08f, .1f));
-        Box(new Rect(frame.x, frame.y, frame.width * share, frame.height), Color.Lerp(new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f), share));
+        Box(new Rect(frame.x, frame.y, frame.width * share, frame.height), Color.Lerp(empty, full, share));
         big.normal.textColor = Color.white;
         GUI.Label(frame, text, big);
         GUI.matrix = keep;

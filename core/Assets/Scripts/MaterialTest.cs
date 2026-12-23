@@ -31,8 +31,23 @@ namespace Core
             Flashover();
             Harmed();
             Wading();
+            Aloft();
             Poured();
             Pairs();
+        }
+
+        // the jetpack: up while the key is held, for ever or for as long as the tank lasts; a tap only jumps
+        static void Aloft()
+        {
+            var g = Box(80, 700); var he = new Player(g, 30, 1); float fast = 0; int lit = 0;
+            for (int i = 0; i < 260; i++) { float was = he.Y; he.Step(0, i == 0, true); g.Step(); fast = Math.Max(fast, he.Y - was); if (he.Flying) lit++; }
+            float high = he.Y; for (int i = 0; i < 400; i++) { he.Step(0, false, false); g.Step(); }
+            var h = Box(80, 700); var by = new Player(h, 30, 1) { Endless = false }; float top = 0; int dry = 0;
+            for (int i = 0; i < 700; i++) { by.Step(0, i == 0, true); h.Step(); top = Math.Max(top, by.Y); if (dry == 0 && by.Fuel == 0) dry = i; }
+            for (int i = 0; i < 40; i++) { by.Step(0, false, false); h.Step(); } float filled = by.Fuel;
+            var t = Box(80, 200); var tap = new Player(t, 30, 1); float hop = 0; for (int i = 0; i < 90; i++) { tap.Step(0, i == 0, i < 5); t.Step(); hop = Math.Max(hop, tap.Y); }
+            add("the jetpack climbs while held, without end or by the tank, and a tap only jumps", high > 500 && fast < 2.7f && lit > 240 && he.Y < 2 && dry > 180 && dry < 200 && top > 380 && top < 520 && filled > .99f && hop > 28 && hop < 38,
+                "endless " + high.ToString("0") + " up in 4.3 s, " + (fast * 60).ToString("0") + " cells a second; with the tank " + top.ToString("0") + ", dry after " + (dry / 60f).ToString("0.0") + " s, full again on the ground " + filled.ToString("0.00") + "; a tap " + hop.ToString("0"));
         }
 
         // gas is no wall to the player nor he to it: it neither heaps up as he walks through nor stops at him

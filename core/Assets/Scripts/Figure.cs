@@ -27,6 +27,7 @@ public class Figure
     class Leg { public Transform thigh, shin, foot; public Vector3 home, at; public float offset, ground; }
     const float Thigh = .39f, Shin = .4f, Arm = .27f, Stride = 1.15f, Lift = .26f, Duty = .45f;
     readonly List<Leg> legs = new List<Leg>();
+    public float Facing => facing;
     float time, phase, move, air, swim, fall, facing = 1, yaw = 120, forward, hurt;
     Spring lean, land, flinch;
     Transform hips, spine, chest, neck, head, shoulderL, elbowL, handL, shoulderR, elbowR, handR;

@@ -121,6 +121,10 @@ Una tabla de contacto con probabilidad:
 - la lava enciende lo que arde;
 - el vapor, al rato, vuelve a ser agua.
 
+## Jetpack
+
+Manteniendo la tecla de saltar (un toque corto solo salta). Sube a 150 celdas/s, como el salto. El tanque dura 3 segundos: en el piso se llena en medio segundo; en el aire, soltando la tecla, muy despacio. Hundido en un líquido, la misma tecla nada. Las llamas son solo dibujo y luz: no queman. En la sala empieza **infinito** (botón o tecla N).
+
 ## Vida del jugador
 
 100 puntos, que no se recuperan solos. Por segundo, con contacto pleno: lava y lo derretido 100, ácido molecular y termita encendida 80, electricidad 40, ácido 35, fuego 25, vapor ácido 15. Las explosiones lastiman según la distancia y lo empujan. Al morir desaparece y a los dos segundos vuelve entero a donde empezó.
