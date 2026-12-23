@@ -239,7 +239,7 @@ En la sala de pruebas, **Control** cambia entre dibujar y disparar. Disparando, 
 Con el orden del de Noita (`Sim/Pack.cs` la lógica, `Menu.cs` la pantalla): arriba, **4 armas**, **4 ítems** a mano y la **mochila** de 16 lugares. En la mochila entra todo menos las armas; en las ranuras de un arma, solo proyectiles (y los módulos cuando existan). Al soltar algo sobre un lugar ocupado, los dos se intercambian si cada uno puede ir donde estaba el otro.
 
 - **1 a 8** o la rueda eligen qué tiene en la mano: arma o ítem.
-- **Tab** abre el menú: las armas una debajo de otra con sus ranuras, para arrastrar cosas. Un clic sin arrastrar la pone en la mano. El juego no se detiene, y con el menú abierto no se dispara.
+- **Tab** abre el menú: aparece la mochila, que cerrado no se ve, y las armas una debajo de otra con sus ranuras, para arrastrar cosas. Un clic sin arrastrar la pone en la mano. El juego no se detiene, y con el menú abierto no se dispara.
 - Con el mouse sobre un arma, su **detalle**: en verde lo que es mejor que en la que tiene en la mano, en rojo lo que es peor.
 - **E** levanta lo que está cerca: va a los ítems, o a la mochila si no hay lugar. **Clic derecho** tira el ítem de la mano.
 

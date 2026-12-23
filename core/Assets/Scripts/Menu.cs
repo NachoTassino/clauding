@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using Core;
 using UnityEngine;
 
-// What he carries, on the screen, laid out as in Noita: along the top his weapons, the items at hand and the backpack; with the menu
-// open, the weapons one under another with their slots, to move things about; and all about a weapon beside the pointer when it
+// What he carries, on the screen, laid out as in Noita: along the top his weapons and the items at hand; with the menu
+// open, the backpack too, and the weapons one under another with their slots, to move things about; and all about a weapon beside the pointer when it
 // is over one. Places are in a window 1920 wide, and shrink with it
 public class Menu
 {
@@ -32,8 +32,8 @@ public class Menu
     {
         for (int i = 0; i < app.pack.arms.Length; i++) yield return (new Spot(Place.Arm, i), new Rect(Left + i * Step, Top, Side, Side));
         for (int i = 0; i < app.pack.items.Length; i++) yield return (new Spot(Place.Item, i), new Rect(Left + 260 + i * Step, Top, Side, Side));
-        for (int i = 0; i < app.pack.bag.Length; i++) yield return (new Spot(Place.Bag, i), new Rect(Left + 512 + i * Step, Top, Side, Side));
         if (!open) yield break;
+        for (int i = 0; i < app.pack.bag.Length; i++) yield return (new Spot(Place.Bag, i), new Rect(Left + 512 + i * Step, Top, Side, Side));
         for (int k = 0; k < app.pack.arms.Length; k++)
         {
             var card = Card(k);
@@ -90,8 +90,9 @@ public class Menu
     {
         var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
         var at = mouse / Scale; var pack = app.pack; var over = Under(mouse); object seen = over != null ? pack[over.Value] : null;
-        Say(Left, 24, "ARMAS", Color.white, 22); Say(Left + 260, 24, "ÍTEMS", Color.white, 22); Say(Left + 512, 24, "MOCHILA", Color.white, 22);
-        Frame(new Rect(Left - 6, Top - 6, Step * 4 + 6, Step + 6), Line, Ground); Frame(new Rect(Left + 254, Top - 6, Step * 4 + 6, Step + 6), Line, Ground); Frame(new Rect(Left + 506, Top - 6, Step * 16 + 6, Step + 6), Line, Ground);
+        Say(Left, 24, "ARMAS", Color.white, 22); Say(Left + 260, 24, "ÍTEMS", Color.white, 22);
+        Frame(new Rect(Left - 6, Top - 6, Step * 4 + 6, Step + 6), Line, Ground); Frame(new Rect(Left + 254, Top - 6, Step * 4 + 6, Step + 6), Line, Ground);
+        if (open) { Say(Left + 512, 24, "MOCHILA", Color.white, 22); Frame(new Rect(Left + 506, Top - 6, Step * 16 + 6, Step + 6), Line, Ground); }
 
         if (open)
             for (int k = 0; k < pack.arms.Length; k++)

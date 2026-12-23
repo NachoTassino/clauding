@@ -115,6 +115,7 @@ public partial class SelfTest
         app.menu.Press(app.menu.Middle(Slot(1, 0))); app.menu.Release(app.menu.Middle(Bag(10))); Is("dragged", app.arms[1].slots[0] == null && app.pack.bag[10] == Projectile.Bolt);
         app.menu.Press(app.menu.Middle(Slot(1, 1))); app.menu.Release(new Vector2(5, 700)); Is("let go nowhere", app.arms[1].slots[1] == Projectile.Bolt && app.menu.dragged == null);
         app.menu.Press(app.menu.Middle(Arm(2))); app.menu.Release(app.menu.Middle(Arm(2))); Is("taken in his hands", app.held == 2);
+        app.menu.open = false; bool shut = true; foreach (var (spot, _) in app.menu.Spots()) shut &= spot.place == Place.Arm || spot.place == Place.Item; Is("the backpack shows only with the menu", shut);
         // an empty one, and none at all: nothing goes out, and nothing breaks
         for (int i = 0; i < app.arms[1].slots.Length; i++) app.arms[1].slots[i] = null; var keep = app.arms[0]; app.arms[0] = null; app.menu.open = false; app.firing = true; int out_ = 0;
         foreach (int h in new[] { 1, 0, 7 }) { app.held = h; for (int i = 0; i < 30; i++) { app.Step(); out_ += app.shots.Count; } }
