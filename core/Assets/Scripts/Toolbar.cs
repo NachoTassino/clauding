@@ -121,10 +121,29 @@ public class Toolbar
         GUI.matrix = keep;
     }
 
-    public void Draw(Vector2 mouse, string status, string under)
+    void Styles()
     {
         small ??= new GUIStyle(GUI.skin.label) { fontSize = 11, padding = new RectOffset(), alignment = TextAnchor.UpperLeft, wordWrap = false };
         big ??= new GUIStyle(GUI.skin.label) { fontSize = 13, padding = new RectOffset(), alignment = TextAnchor.MiddleCenter, wordWrap = false };
+    }
+
+    // the life of an object, over it: `at` is the middle of its top, in pixels of the window; how fast it goes, over that
+    public void Life(Vector2 at, float wide, float life, float pace)
+    {
+        Styles();
+        var frame = new Rect(Mathf.Round(at.x - wide / 2), Mathf.Round(at.y - 10), wide, 5);
+        Box(new Rect(frame.x - 1, frame.y - 1, frame.width + 2, frame.height + 2), new Color(.05f, .05f, .07f));
+        Box(new Rect(frame.x, frame.y, frame.width * Mathf.Clamp01(life / 100), frame.height), life > 50 ? new Color(.35f, .8f, .4f) : life > 10 ? new Color(.95f, .7f, .2f) : new Color(.95f, .25f, .2f));
+        big.normal.textColor = Color.white;
+        GUI.Label(new Rect(at.x - 40, frame.y - 18, 80, 16), Mathf.CeilToInt(life).ToString(), big);
+        if (pace < .5f) return;
+        big.normal.textColor = new Color(1, .6f, .45f);
+        GUI.Label(new Rect(at.x - 40, frame.y - 32, 80, 16), "-" + pace.ToString("0") + "/s", big);
+    }
+
+    public void Draw(Vector2 mouse, string status, string under)
+    {
+        Styles();
         var keep = GUI.matrix;
         GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
         float wide = Screen.width / Scale;

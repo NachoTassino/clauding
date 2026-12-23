@@ -20,6 +20,8 @@ public class Prop
         ('a', 0x343c47), ('b', 0x5f6d7f), ('c', 0x8b9bad), ('d', 0xc9d6e2),                                         // iron
         ('r', 0x7d2a20), ('R', 0xb8432f), ('w', 0xcfc7b2),                                                         // paint
         ('m', 0x4a1612), ('o', 0xdf7350), ('k', 0x1c1e24), ('y', 0xa8761c), ('Y', 0xe0b02f), ('g', 0x46505c), ('h', 0x727f8d),      // more of it, and steel
+        ('6', 0xb5eff2), ('7', 0x5cbcd4), ('8', 0x36809f), ('9', 0x1f4a63), ('v', 0xf2fbff),                       // cold
+        ('p', 0xe3ee6a), ('q', 0xb0a824), ('t', 0x74711a), ('u', 0x3a3d14),                                         // acid behind glass
     };
     // eight shades of each, a breath apart: what a cell of a drawing holds as its tone
     public static readonly Color32[] Palette = new Color32[256];
@@ -58,9 +60,26 @@ public class Prop
                 "kkkYYYkkkYYYkkkyyy/kkYYYkkkYYYkkkyyyk/kYYYkkkYYYkkkyyykk/YYYkkkYYYkkkyyykkk/aaaaaaaaaaaaaaaaaa/hccccccchhhhhhggga/" +
                 "agggggggaaaaaaaaaa/ghhccchhhhhhggggaa/ghhrcchhhhhhrrggaa/ghhccchhhhhhgrggaa/cdddddddccccccbbba/.bbbbbbbaaaaaaaaa.",
             } },
+        new Prop { name = "Barril congelante", mat = Mat.Metal, life = 100, holds = Mat.Freezing, full = 600, energy = Mat.Frost, looks = new[]
+            {
+                ".dddddddccccccbbb./abbbbbbbaaaaaaaaaa/vvvv6vv77v77888899/vvv666v77777888899/87v666777777888899/877666777777888899/" +
+                "766666667777778889/988888889999999999/87766677v777888899/877666v7v7v7888899/8776667vvv77888899/87766vvvvvvv888899/" +
+                "8776667vvv77888899/877666v7v7v7888899/87766677v777888899/877666777777888899/766666667777778889/988888889999999999/" +
+                "877666777777888899/877666777777888899/877666777777998899/877666777777889899/cdddddddccccccbbba/.bbbbbbbaaaaaaaaa.",
+            } },
+        // of glass, which no acid touches: one of metal would not last
+        new Prop { name = "Barril ácido", mat = Mat.Glass, life = 100, holds = Mat.Molecular, full = 600, energy = Mat.Spark, looks = new[]
+            {
+                ".dddddddccccccbbb./bccdddccccccbbbbaa/aaaaaaaaaaaaaaaaaa/cahhhhhhcahhhhhhba/cappppppcappppppba/caqpppqqcaqqttttba/" +
+                "caqpppqqcaqqtwttba/caqpppqqcaqqttttba/caqpppqqcaqqttttba/caqpppqqcaqqwtttba/caqpppqqcaqqttttba/bbbbbbbbbbbbbbbbbb/" +
+                "aaaaaaaaaaaaaaaaaa/caqpppqqcaqqttttba/caqpppqqcaqqttttba/caqpppqqcaqpttttba/caqpppqqcaqqttttba/caqpwpqqcaqqttttba/" +
+                "caqpppqqcaqqtwttba/caqpppwqcaqqttttba/caqpppqqcaqqttttba/aaaaaaaaaaaaaaaaaa/bccdddccccccbbbbaa/.ccdddccccccbbbba.",
+            } },
     };
     public static Prop Crate => All[0];
     public static Prop Barrel => All[1];
+    public static Prop Cold => All[2];
+    public static Prop Acid => All[3];
 
     static Prop()
     {

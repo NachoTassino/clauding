@@ -87,19 +87,21 @@ namespace Core
             var m = (Mat)mat[i]; var kind = KindOf(mat[i]);
             if (m == Mat.Actor) return;
             if (kind == Kind.Energy && m != Mat.Fire || m == Mat.Smoke) return;
-            if (m == Mat.Fumes) { Ignite(x, y); return; }
+            if (energy == Mat.Frost && m == Mat.Water && Chance() < .92f) { Harden(x, y, Mat.Ice); return; }      // a block of it, all at once
+            if (energy == Mat.Frost && m != Mat.Fire && Chill(x, y)) return;                 // the cold freezes it where it is
+            if (m == Mat.Fumes) { if (energy == Mat.Frost) Throw(x, y, dx, dy, .5f); else Ignite(x, y); return; }
             if (kind == Kind.Empty || m == Mat.Fire || m == Mat.Oxygen)
             {
                 float roll = Chance();
-                if (roll < .45f * (1 - far) + .06f) Set(x, y, energy); else if (roll > .95f) Set(x, y, Mat.Smoke);
+                if (roll < .45f * (1 - far) + .06f) Set(x, y, energy); else if (roll > .95f && energy == Mat.Fire) Set(x, y, Mat.Smoke); else if (m == Mat.Fire && energy == Mat.Frost) Set(x, y, Mat.Air);
             }
             else if (kind == Kind.Static)
             {
                 // most of it is gone; the rest flies as rubble
                 float roll = Chance();
-                Mat into = m == Mat.Metal ? Mat.Filings : m == Mat.Ice ? Mat.Water : m == Mat.Rock || m == Mat.Glass ? Mat.Sand : m == Mat.Crystal ? Mat.Spark : energy;
+                Mat into = m == Mat.Metal ? Mat.Filings : m == Mat.Ice && energy != Mat.Frost ? Mat.Water : m == Mat.Rock || m == Mat.Glass ? Mat.Sand : m == Mat.Crystal ? Mat.Spark : energy;
                 if (roll < .35f) { Set(x, y, into); if (KindOf(mat[i]) != Kind.Energy) Throw(x, y, dx, dy, .8f + 1.4f * Chance()); }
-                else Set(x, y, roll < .42f ? Mat.Smoke : Mat.Air);
+                else Set(x, y, roll < .42f && energy == Mat.Fire ? Mat.Smoke : Mat.Air);
             }
             else if (kind == Kind.Powder || kind == Kind.Liquid)
             {

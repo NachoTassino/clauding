@@ -154,6 +154,16 @@ El **barril explosivo**, de metal y 18 × 24, con dos dibujos (rojo con llama, y
 - Partido en dos, la vida se queda en el pedazo más grande; el otro es chatarra.
 - En cero **explota** a las pocas décimas. Si algo que no sea la goma no deja un pedazo que valga, también.
 
+Los otros dos viven y pierden igual; lo que cada uno tiene adentro no lo daña:
+
+| Barril | De | Suelta | Con |
+|---|---|---|---|
+| Explosivo | metal | aceite | fuego |
+| Congelante | metal | líquido congelante | frío: congela el agua que alcanza y apaga el fuego |
+| Ácido | vidrio (al metal se lo comería) | ácido molecular | electricidad |
+
+El botón de la barra (tecla Q) muestra sobre cada objeto con vida cuánta le queda y cuánta pierde por segundo.
+
 ## Explosiones
 
 `Sim/Blast.cs`. Radio 32 para todos los barriles. La fuerza sale del centro en todas direcciones y cada celda que cruza le resta según su dureza (piedra 1, metal 6, madera 0,3, vidrio 0,2; polvos y líquidos, poco):

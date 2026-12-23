@@ -14,6 +14,7 @@ public class App : MonoBehaviour
     public Player player;
     bool jumped;
     public bool immortal = true;                     // the player cannot die: how the sandbox starts
+    public bool vitals = true;                       // the life of the objects that have one shows over them
     public bool endless = true;                      // his jetpack never runs out: also how the sandbox starts
     public Exhaust exhaust = new Exhaust();
     public Glow glow;
@@ -105,6 +106,7 @@ public class App : MonoBehaviour
         bodies.Drop(new Vector2(190, 66), 72, 8);                          // a plank on the pool, to stand on or cut
         foreach (var (x, y) in new[] { (30, 136), (52, 136), (41, 156) }) bodies.Drop(new Vector2(x, y), Prop.Crate);      // a small pile
         bodies.Drop(new Vector2(314, 24), Prop.Barrel); bodies.Drop(new Vector2(76, 138), Prop.Barrel);
+        bodies.Drop(new Vector2(430, 223), Prop.Cold); bodies.Drop(new Vector2(500, 223), Prop.Acid);
     }
 
     public Bodies.Body DropBox(Vector2 cell, Mat mat = Mat.Wood) => bodies.Drop(cell, Crate, Crate, mat);
@@ -130,6 +132,9 @@ public class App : MonoBehaviour
             var piece = bar.Add(prop.Icon(), prop.name + " de " + Core.Material.All[(int)prop.mat].name + ": cada clic pone uno" + (prop == Prop.Crate ? "  (B)" : ""), () => { placing = prop; Take(Tool.Place); });
             piece.lit = () => tool == Tool.Place && placing == prop;
         }
+        var pulse = bar.Add(Toolbar.Icon("............/............/############/#++++++++++#/#++++++....#/#++++++....#/#++++++....#/#++++++++++#/############/............/............/............"),
+            "Ver la vida de los objetos, y cuánta pierden por segundo  (Q)", () => vitals = !vitals);
+        pulse.lit = () => vitals;
         bar.Space();
         bar.Label("Jugador");
         var forever = bar.Add(Toolbar.Icon("............/..##....##../.####..####./.##########./.##########./.##########./..########../...######.../....####..../.....##...../............/............"),
@@ -218,6 +223,7 @@ public class App : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.T)) loose = !loose;
         if (Input.GetKeyDown(KeyCode.I)) immortal = !immortal;
         if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
+        if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
         if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
         if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
         if (Input.GetKeyDown(KeyCode.B) && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
@@ -418,6 +424,9 @@ public class App : MonoBehaviour
             var reach = glow.Reach * scale;
             GUI.DrawTexture(new Rect(0, H * scale - reach.y, reach.x, reach.y), glow.picture);
             GUI.EndClip();
+            if (vitals)
+                foreach (var b in bodies.list)
+                    if (b.barrel != null && b.cells.Count > 0) bar.Life(new Vector2(x + (b.x0 + b.x1 + 1) * .5f * scale, y + (H - b.y1 - 1) * scale), 16 * scale, b.barrel.life, b.barrel.pace);
         }
         bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));

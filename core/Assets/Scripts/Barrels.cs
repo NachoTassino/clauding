@@ -15,6 +15,8 @@ public partial class Bodies
         internal float since;                                                // the damage since the last hole
         internal float goneU, goneV; internal int gone;                      // the pixels it has just lost: their sum, and how many
         internal int tick, fuse;                                             // fuse: steps from no life to the explosion, so that a pile goes one after another
+        internal float was = 100;                                            // its life the step before
+        public float pace;                                                   // life a second it is losing, evened out
         public bool Sparking => hurt && life <= Sparks;
     }
 
@@ -34,6 +36,7 @@ public partial class Bodies
         {
             var b = list[i]; var it = b.barrel;
             if (it == null) continue;
+            it.pace = Mathf.Lerp(it.pace, (it.was - it.life) * 60, .1f); it.was = it.life;
             if (it.life > 0) { Live(b, it); if (it.life == 0) it.fuse = Random.Range(3, 12); }
             else if (--it.fuse <= 0) { GoOff(b); Remove(b); }
         }
@@ -58,6 +61,7 @@ public partial class Bodies
                 int i = (y + dy) * grid.W + x + dx;
                 if (grid.held[i] && grid.charge[i] == 0) continue;
                 if (!grid.held[i]) { outside++; if (grid.mat[i] == (byte)Mat.Water || grid.mat[i] == (byte)Mat.Brine) water++; }
+                if (grid.mat[i] == (byte)b.prop.holds) { if (!grid.OnFire(i)) continue; }      // what it can hold does not hurt it
                 float harm = grid.Harm(x + dx, y + dy);
                 sum += harm;
                 if (harm > worst) { worst = harm; where = (x, y, dx, dy); }
