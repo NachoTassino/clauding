@@ -34,8 +34,41 @@ namespace Core
             Aloft();
             Parting();
             Streaming();
+            Spikes();
             Poured();
             Pairs();
+        }
+
+        // waves throw no spikes: no column one cell wide stands high over its neighbours. And a tube still fills to the level of its vessel
+        static void Spikes()
+        {
+            var told = new List<string>(); int worst = 0;
+            foreach (var m in new[] { Mat.Water, Mat.Oil, Mat.Acid, Mat.Mercury })
+                for (int seed = 1; seed < 4; seed++)
+                {
+                    var g = Box(400, 220, (uint)seed); if (seed == 2) { Fill(g, m, 1, 1, 398, 10); Fill(g, m, 160, 100, 230, 170); } else Fill(g, m, 1, 1, 160, 80);
+                    int most = 0;
+                    for (int i = 0; i < 400; i++)
+                    {
+                        g.Step(); if (i % 3 != 0) continue;
+                        for (int x = 2; x < 398; x++) for (int y = 1; y < 200; y++)
+                        {
+                            int t = 0; while (g.KindAt(x, y + t) == Kind.Liquid && g.KindAt(x - 1, y + t) != Kind.Liquid && g.KindAt(x + 1, y + t) != Kind.Liquid) t++;
+                            most = Math.Max(most, t); y += t;
+                        }
+                    }
+                    worst = Math.Max(worst, most); told.Add(m + " " + most);
+                }
+            add("waves throw no spikes", worst < 17, "tallest column one cell wide: " + string.Join(", ", told));
+
+            var tubes = new List<string>(); bool level = true;
+            foreach (int wide in new[] { 1, 3, 12 })
+            {
+                var g = Box(200, 120); Fill(g, Mat.Rock, 100, 6, 104, 118); Fill(g, Mat.Rock, 105 + wide, 1, 198, 118); Fill(g, Mat.Water, 1, 1, 99, 60); int was = g.Count(Mat.Water); Run(g, 1500);
+                int big = 0, thin = 0; for (int y = 1; y < 119; y++) { if (g.Get(50, y) == Mat.Water) big = y; if (g.Get(105, y) == Mat.Water) thin = y; }
+                level &= Math.Abs(big - thin) <= 2 && g.Count(Mat.Water) == was; tubes.Add(wide + " wide " + big + "|" + thin);
+            }
+            add("a tube still fills to the level of its vessel", level, string.Join(", ", tubes));
         }
 
         // nor is he a dam to a liquid, however thin: let in at one side of him it stands alike at both. A powder he does stop

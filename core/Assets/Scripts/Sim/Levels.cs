@@ -20,6 +20,7 @@ namespace Core
             public readonly List<(int x, int top)> columns = new List<(int x, int top)>();
             public float level;                                     // the mean height it stands at
             public bool above, below;                               // it lies on top of an object, or in a hollow under one
+            public int room;                                        // cells it may be given in this round: as many as stay between its walls, none in the open
             public float loose;                                     // ...and the cells that will come down from there, or go to fill it
         }
         public readonly List<Surface> surfaces = new List<Surface>();
@@ -94,6 +95,11 @@ namespace Core
             foreach (var f in surfaces)
             {
                 f.level /= f.columns.Count;
+                var (first, last) = (f.columns[0], f.columns[0]);
+                foreach (var c in f.columns) { if (c.x < first.x) first = c; if (c.x > last.x) last = c; }
+                int walls = 0;
+                while (walls < 24 && !Open(first.x - 1, first.top + walls + 1) && !Open(last.x + 1, last.top + walls + 1)) walls++;
+                f.room = Math.Min(24, walls * f.columns.Count);
                 int above = 0, below = 0, lying = 0, hollow = 0;
                 foreach (var (x, y) in f.columns)
                 {
@@ -128,11 +134,14 @@ namespace Core
                     for (int k = 0; k < i; k++)
                     {
                         var to = g[k];
-                        if (Joined(to.node, height) != root) continue;
+                        // a drop of a wave is joined to the rest as well, but it stands in the open: fed, it would shoot up as a spike
+                        if (to.room <= 0 || Joined(to.node, height) != root) continue;
                         // what would have to go over for both to stand alike; a quarter of it now, less of what is thick
                         float amount = (from.level - to.level) * from.columns.Count * to.columns.Count / (from.columns.Count + to.columns.Count);
                         if (amount < 1) break;
-                        Pour(from, to, (int)Math.Max(1, Math.Min(24, amount * .25f * (1 - Material.All[(int)from.what].viscosity))));
+                        int cells = (int)Math.Max(1, Math.Min(to.room, amount * .25f * (1 - Material.All[(int)from.what].viscosity)));
+                        to.room -= cells;
+                        Pour(from, to, cells);
                         break;
                     }
                 }

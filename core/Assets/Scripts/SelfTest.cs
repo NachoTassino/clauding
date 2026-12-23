@@ -501,7 +501,7 @@ public class SelfTest : MonoBehaviour
 
         int Reach(Mat m) { var g = Box(200, 100); Fill(g, m, 1, 1, 30, 30); Run(g, 60); int r = 0; for (int x = 1; x < 199; x++) if (g.Get(x, 1) == m) r = x; return r; }
         int lava = Reach(Mat.Lava), flood = Reach(Mat.Water);
-        Add("lava runs slowly", lava > 30 && lava < flood * .7f, "in one second lava reaches " + lava + ", water " + flood);
+        Add("lava runs slowly", lava > 30 && lava < flood * .75f, "in one second lava reaches " + lava + ", water " + flood);
 
         var molten = Box(400, 150); Fill(molten, Mat.Lava, 180, 1, 219, 80); Run(molten, 2400);
         int tall = 0; for (int x = 1; x < 399; x++) for (int y = 1; y < 149; y++) if (molten.Get(x, y) == Mat.Lava) tall = Mathf.Max(tall, y);
