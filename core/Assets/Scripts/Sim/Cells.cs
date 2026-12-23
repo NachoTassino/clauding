@@ -164,7 +164,13 @@ namespace Core
             foreach (var c in gas)
             {
                 int X = c.x, Y = c.y;
-                if (spare > 0 && rows.TryGetValue(c.y, out var row) && row.Count > 0)
+                if (Get(c.x, c.y) == Mat.Magnet)
+                {
+                    // a field is not swept along: it goes to where the thing was, or straight up, or what it holds would shake
+                    foreach (var any in rows) if (spare > 0 && any.Value.Count > 0) { (X, Y) = (any.Value[any.Value.Count - 1], any.Key); any.Value.RemoveAt(any.Value.Count - 1); spare--; break; }
+                    if (X == c.x && Y == c.y) { Y = high + 1; while (Y < H && Get(X, Y) != Mat.Air) Y++; }
+                }
+                else if (spare > 0 && rows.TryGetValue(c.y, out var row) && row.Count > 0)
                 {
                     int last = row.Count - 1, way = Math.Sign(c.x - row[last]), ahead = c.x + way;
                     while (way != 0 && inside(ahead, c.y)) ahead += way;
