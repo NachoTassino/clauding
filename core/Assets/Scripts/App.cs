@@ -390,7 +390,7 @@ public class App : MonoBehaviour
     Color32 Surface(int i, int x, Color32 c)
     {
         byte above = grid.mat[i + W], m = grid.mat[i];
-        if (above == m || grid.mat[i - W] != m || Core.Material.All[above].kind == Kind.Liquid || Core.Material.All[above].kind == Kind.Static && above != (byte)Mat.Actor) return c;
+        if (above == m || grid.mat[i - W] != m || Core.Material.All[above].kind == Kind.Liquid || Core.Material.All[above].kind == Kind.Static) return c;      // (nor under his feet: he stands in it, it is no surface)
         bool clear = m == (byte)Mat.Water || m == (byte)Mat.Brine;
         uint h = ((uint)(x >> 2) * 2654435761u ^ (uint)(frames >> 5) * 2246822519u) * 3266489917u;
         return Color32.Lerp(c, new Color32(205, 222, 216, 255), (h >> 28 < 5 ? .62f : .36f) * (clear ? 1 : .45f));
