@@ -158,32 +158,55 @@ namespace Core
                 found.RemoveAt(best);
             }
             // gas closes in behind, on its own row, as if he had not been there; a little of it is pushed on ahead. With nothing left
-            // at its height it goes out to the nearest side, and only when both are shut, up
+            // at its height, see below
+            // (a cell he left may have been filled since from the side: only those still empty count)
             int spare = -homeless.Count;
             foreach (var row in rows.Values) spare += row.Count;
+            bool Vacant(int Y, out int X)
+            {
+                X = 0;
+                if (spare <= 0 || !rows.TryGetValue(Y, out var row)) return false;
+                while (row.Count > 0 && Get(row[row.Count - 1], Y) != Mat.Air) { row.RemoveAt(row.Count - 1); spare--; }
+                if (row.Count == 0) return false;
+                X = row[row.Count - 1];
+                return spare > 0;
+            }
+            void Use(int Y) { rows[Y].RemoveAt(rows[Y].Count - 1); spare--; }
             foreach (var c in gas)
             {
                 int X = c.x, Y = c.y;
                 if (Get(c.x, c.y) == Mat.Magnet)
                 {
                     // a field is not swept along: it goes to where the thing was, or straight up, or what it holds would shake
-                    foreach (var any in rows) if (spare > 0 && any.Value.Count > 0) { (X, Y) = (any.Value[any.Value.Count - 1], any.Key); any.Value.RemoveAt(any.Value.Count - 1); spare--; break; }
+                    foreach (int Y0 in rows.Keys) if (Vacant(Y0, out int X0)) { (X, Y) = (X0, Y0); Use(Y0); break; }
                     if (X == c.x && Y == c.y) { Y = high + 1; while (Y < H && Get(X, Y) != Mat.Air) Y++; }
                 }
-                else if (spare > 0 && rows.TryGetValue(c.y, out var row) && row.Count > 0)
+                else if (Vacant(c.y, out int back))
                 {
-                    int last = row.Count - 1, way = Math.Sign(c.x - row[last]), ahead = c.x + way;
+                    int way = Math.Sign(c.x - back), ahead = c.x + way;
                     while (way != 0 && inside(ahead, c.y)) ahead += way;
                     if (way != 0 && Chance() < .25f && Get(ahead, c.y) == Mat.Air) X = ahead;
-                    else { X = row[last]; row.RemoveAt(last); spare--; }
+                    else { X = back; Use(c.y); }
                 }
                 else
                 {
-                    int found = 0;
-                    for (int d = 1; d < 60 && found == 0; d++)
-                        for (int way = -1; way <= 1; way += 2) if (Get(c.x + way * d, c.y) == Mat.Air && In(c.x + way * d, c.y) && !inside(c.x + way * d, c.y)) { found = way * d; break; }
-                    X += found;
-                    if (found == 0) { Y = high + 1; while (Y < H && Get(X, Y) != Mat.Air) Y++; }
+                    // out to the surface of the gas beside him, the lowest there is, as a pool rises round what steps into it
+                    int best = high + 41;
+                    for (int way = -1; way <= 1; way += 2)
+                        for (int d = 1; d < 48; d++)
+                        {
+                            int u = c.x + way * d, v = c.y;
+                            if (inside(u, v)) continue;
+                            if (KindAt(u, v) == Kind.Static) break;
+                            while (v < best && KindAt(u, v) == Kind.Gas) v++;
+                            if (v < best && Get(u, v) == Mat.Air && !inside(u, v)) { best = v; X = u; }
+                        }
+                    // in a cloud there is no surface near: it closes in where he was, or else goes up
+                    int behind = int.MaxValue, hole = 0;
+                    foreach (int Y0 in rows.Keys) if (Y0 < behind && Vacant(Y0, out int X0)) (behind, hole) = (Y0, X0);
+                    if (behind < best) { (X, Y) = (hole, behind); Use(behind); }
+                    else if (best <= high + 40) Y = best;
+                    else { X = c.x; Y = high + 1; while (Y < H && Get(X, Y) != Mat.Air) Y++; }
                 }
                 Carry(c.x, c.y, X, Y, 0, 0);
             }
