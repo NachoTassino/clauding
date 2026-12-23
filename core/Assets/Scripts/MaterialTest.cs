@@ -70,7 +70,7 @@ namespace Core
         static void Flashover()
         {
             var thin = new List<string>(); bool all = true;
-            foreach (int one in new[] { 1, 3, 8, 12 })
+            foreach (int one in new[] { 1, 3, 8, 12, 20 })
             {
                 var g = Box(400, 140); var dice = new Random(3); for (int y = 40; y < 90; y++) for (int x = 20; x < 380; x++) if (dice.Next(one) == 0) g.Set(x, y, Mat.Fumes);
                 int was = g.Count(Mat.Fumes), steps = 0; for (int y = 40; y < 90; y++) for (int x = 20; x < 26; x++) g.Ignite(x, y);

@@ -29,11 +29,12 @@ namespace Core
         // Gas goes up in a chain: what has just caught sets off the gas around it over gaps of a few cells, about once a step,
         // so that a cloud burns to the end from one spark, thick or thin. Not through anything solid or liquid, nor heavy gas
         List<(int x, int y)> flash = new List<(int x, int y)>(), lit = new List<(int x, int y)>();
-        const int Leap = 5;                      // cells the fire jumps
+        const int Leap = 7;                      // cells the fire jumps
+        const int Gallop = 6;                    // cells a step it runs, whatever it jumps
 
         void Flash()
         {
-            int rush = frame % 5 == 0 ? 2 : 1;               // 1.2 times a step: how fast the fire runs
+            int rush = (frame + 1) * Gallop / Leap - frame * Gallop / Leap;      // a leap in most steps, so that a longer one is not a faster fire
             for (int pace = 0; pace < rush && flash.Count > 0; pace++)
             {
                 (flash, lit) = (lit, flash);
