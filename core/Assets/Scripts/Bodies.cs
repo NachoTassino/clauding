@@ -211,6 +211,7 @@ public class Bodies
         }
         foreach (var b in list) { Float(b); Carry(b); }
         Blasted();
+        Attracted();
         if (player != null) Meet(player);
         App.Physics.Simulate(1f / 60);
         foreach (var b in list) Write(b);
@@ -470,6 +471,24 @@ public class Bodies
                 var v = b.physics.linearVelocity + (away.normalized + new Vector2(0, .6f)) * BlastPush * Core.Material.All[(int)Mat.Wood].density / Core.Material.All[(int)b.mat].density;
                 b.physics.linearVelocity = Vector2.ClampMagnitude(v, BlastTop);
                 b.physics.awake = true;
+            }
+    }
+
+    // a magnetic field pulls metal objects, the nearer the harder, and holds them once they are there
+    void Attracted()
+    {
+        foreach (var (x, y, strength) in grid.poles)
+            foreach (var b in list)
+            {
+                if (b.mat != Mat.Metal) continue;
+                var (p, _, _) = Pose(b);
+                var way = new Vector2(x, y) - p;
+                float far = Mathf.Max(0, way.magnitude - Mathf.Min(b.shape.W, b.shape.H) * .5f), pull = Cells.Tug(strength, far);
+                if (pull < .02f) continue;
+                // no harder than three times its weight, and in proportion over the last cells, so that it stops there
+                float a = Mathf.Min(pull / Cells.Pull, 3) * Gravity;
+                b.physics.ApplyForceToCenter(way.normalized * Mathf.Min(1, way.magnitude / 12) * a * b.physics.mass, true);
+                if (way.magnitude < 40) b.physics.linearVelocity *= .92f;
             }
     }
 

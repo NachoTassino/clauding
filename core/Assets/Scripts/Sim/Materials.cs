@@ -2,9 +2,10 @@
 // The files in Sim/ use nothing from Unity, so the simulation can be tested and moved on its own.
 namespace Core
 {
-    public enum Mat : byte { Air, Rock, Sand, Water, Oil, Actor, Wood, Lava, Fire, Smoke, Steam, Acid, Fumes, Gunpowder, Ice, Metal, Molten, Filings }
+    public enum Mat : byte { Air, Rock, Sand, Water, Oil, Actor, Wood, Lava, Fire, Smoke, Steam, Acid, Fumes, Gunpowder, Ice, Metal, Molten, Filings,
+        Glass, Crystal, MoltenGlass, Mercury, Spark, Magnet }
 
-    public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Fire }
+    public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
     public readonly struct Material
     {
@@ -38,7 +39,7 @@ namespace Core
             new Material("jugador",Kind.Static,  3,     0,    0,    0,        0xf2efe6, 0),     // the cells the player stands on: see Player
             new Material("madera",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30, 200, .25f),    // lighter than water, like ice: as an object it floats
             new Material("lava",  Kind.Liquid,  6,     7,    .6f,  .05f,      0xf2681c, 70),
-            new Material("fuego",  Kind.Fire,    0,     0,    0,    0,        0xffa526, 120),
+            new Material("fuego",  Kind.Energy,    0,     0,    0,    0,        0xffa526, 120),
             new Material("humo", Kind.Gas,     0,     0,    0,    0,        0x4c484e, 16),
             new Material("vapor", Kind.Gas,     0,     0,    0,    0,        0xb9c6d4, 24),
             new Material("ácido",  Kind.Liquid,  2.9f,  6,    .1f,  .1f,      0x86e02e, 36),
@@ -48,6 +49,12 @@ namespace Core
             new Material("metal", Kind.Static,  8,     0,    0,    0,        0x93a3b5, 10),
             new Material("metal derretido", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 56),
             new Material("arena de metal", Kind.Powder, 8, 0,    0,    0,        0x7d8b9a, 48),
+            new Material("vidrio", Kind.Static,  6,     0,    0,    0,        0x86b8b0, 14),      // no acid touches it, and it does not conduct
+            new Material("cristal de energía", Kind.Static, 5, 0, 0, 0,       0x5b4a9c, 34),      // fills with electricity, then lets it all go
+            new Material("vidrio derretido", Kind.Liquid, 5, 3, .7f, .2f,     0xf59a5a, 40),
+            new Material("mercurio", Kind.Liquid, 13,   8,    .03f, .3f,      0xc3c8d2, 44),      // the heaviest there is: metal and rock float on it
+            new Material("electricidad", Kind.Energy, 0, 0,   0,    0,        0x9fd8ff, 110),
+            new Material("magnetismo", Kind.Energy, 0,  0,    0,    0,        0xb44ad8, 90),
         };
     }
 }

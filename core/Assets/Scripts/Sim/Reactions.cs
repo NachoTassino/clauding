@@ -45,20 +45,21 @@ namespace Core
             }
         }
 
-        // molten metal: it heats like lava, water quenches it into metal sand and steam, and in the air it sets again in a while.
+        // molten metal or glass: it heats like lava, water quenches it into metal sand or sand, and in the air it sets again in a while.
         // True when it is no longer molten
         bool Molten(int x, int y, int i)
         {
+            bool metal = mat[i] == (byte)Mat.Molten;
             for (int k = 0; k < 8; k++)
             {
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (!In(X, Y)) continue;
-                if (mat[Y * W + X] == (byte)Mat.Water) { Set(X, Y, Mat.Steam); Set(x, y, Mat.Filings); return true; }
+                if (mat[Y * W + X] == (byte)Mat.Water) { Set(X, Y, Mat.Steam); Set(x, y, metal ? Mat.Filings : Mat.Sand); return true; }
                 Heat(X, Y);
                 if (Material.All[mat[Y * W + X]].burns != 0 && Chance() < .1f) Ignite(X, Y);
             }
             Wake(x, y);
-            if (Chance() < .25f && --life[i] == 0) { Set(x, y, Mat.Metal); return true; }
+            if (!Open(x, y - 1) && Chance() < .25f && --life[i] == 0) { Set(x, y, metal ? Mat.Metal : Mat.Glass); return true; }      // not in mid air
             return false;
         }
 
@@ -91,6 +92,7 @@ namespace Core
                     else if (m == Mat.Fumes) Set(x, y, Mat.Fire);
                     else if (m == Mat.Wood) { if (Chance() < .5f) Set(x, y, Mat.Fire); else Ignite(x, y); }
                     else if (m == Mat.Ice) Set(x, y, Mat.Water);
+                    else if (m == Mat.Glass) { if (Chance() < .7f) Set(x, y, Mat.Sand); }                       // it shatters
                     else if (m == Mat.Air) { float roll = Chance(); if (roll < .12f) Set(x, y, Mat.Fire); else if (roll < .15f) Set(x, y, Mat.Smoke); }
                     else if ((kind == Kind.Powder || kind == Kind.Liquid) && Chance() < .6f)
                     {

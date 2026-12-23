@@ -39,7 +39,7 @@ namespace Core
         {
             W = w; H = h; this.seed = seed | 1;
             mat = new byte[w * h]; shade = new byte[w * h]; vx = new float[w * h]; vy = new float[w * h];
-            life = new byte[w * h]; stamp = new byte[w * h]; roamed = new byte[w * h]; side = new sbyte[w * h]; alone = new bool[w * h];
+            life = new byte[w * h]; charge = new byte[w * h]; stamp = new byte[w * h]; roamed = new byte[w * h]; side = new sbyte[w * h]; alone = new bool[w * h];
             held = new bool[w * h]; seen = new int[w * h]; node = new int[w * h]; spot = new int[w * h];
             bw = (w + Block - 1) / Block; bh = (h + Block - 1) / Block;
             now = new Rect[bw * bh]; next = new Rect[bw * bh];
@@ -58,7 +58,7 @@ namespace Core
         {
             if (!In(x, y)) return false;
             var kind = KindOf(mat[y * W + x]);
-            return kind == Kind.Empty || kind == Kind.Gas || kind == Kind.Fire;
+            return kind == Kind.Empty || kind == Kind.Gas || kind == Kind.Energy;
         }
         static Kind KindOf(byte m) => Material.All[m].kind;
 
@@ -66,9 +66,10 @@ namespace Core
         {
             if (!In(x, y)) return;
             int i = y * W + x;
-            mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false; node[i] = 0;
+            mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false; node[i] = 0; charge[i] = 0;
             life[i] = (byte)(m == Mat.Fire ? 12 + Roll() % 24 : m == Mat.Smoke ? 50 + Roll() % 70 : m == Mat.Steam ? 110 + Roll() % 100
-                : m == Mat.Fumes ? 200 + Roll() % 56 : m == Mat.Molten ? 150 + Roll() % 100 : 0);
+                : m == Mat.Fumes ? 200 + Roll() % 56 : m == Mat.Molten || m == Mat.MoltenGlass ? 150 + Roll() % 100
+                : m == Mat.Spark ? 12 + Roll() % 14 : m == Mat.Magnet ? 20 + Roll() % 30 : 0);
             Wake(x, y);
             Mark(x - Sight, y, x + Sight, y + 1);
         }
@@ -126,7 +127,7 @@ namespace Core
             {
                 low = Math.Min(low, c.y); high = Math.Max(high, c.y);
                 var kind = KindAt(c.x, c.y);
-                if (kind == Kind.Gas || kind == Kind.Fire) gas.Add(c);
+                if (kind == Kind.Gas || kind == Kind.Energy) gas.Add(c);
                 if (kind != Kind.Liquid && kind != Kind.Powder) continue;
                 // liquid goes round to a cell just left, if it is joined with what touches it: the same row first
                 // While it moves it is not known what it is joined with: then what lies on the object is lifted first
@@ -278,6 +279,7 @@ namespace Core
                     {
                         int x = leftward ? r.x1 - k : r.x0 + k, i = y * W + x;
                         if (stamp[i] == frame) continue;
+                        if (charge[i] != 0) Charged(x, y, i);
                         if (life[i] != 0 && Material.All[mat[i]].burns != 0) Burn(x, y, i);
                         else if (life[i] != 0 && mat[i] == (byte)Mat.Gunpowder)
                         {
@@ -288,11 +290,13 @@ namespace Core
                         else if (mat[i] == (byte)Mat.Ice) Ice(x, y);
                         var kind = KindOf(mat[i]);
                         if (kind == Kind.Powder || kind == Kind.Liquid) Move(x, y, i, kind);
-                        else if (kind == Kind.Fire) Flame(x, y, i);
+                        else if (kind == Kind.Energy) Energy(x, y, i);
                         else if (kind == Kind.Gas) Drift(x, y, i);
                     }
                 }
             }
+            Conduct();
+            Attract();
             if ((frame & 1) == 0 && Awake > 0) { Survey(); Even(); }
         }
 
@@ -311,7 +315,7 @@ namespace Core
             (mat[a], mat[b]) = (mat[b], mat[a]); (shade[a], shade[b]) = (shade[b], shade[a]);
             (vx[a], vx[b]) = (vx[b], vx[a]); (vy[a], vy[b]) = (vy[b], vy[a]);
             (side[a], side[b]) = (side[b], side[a]); (roamed[a], roamed[b]) = (roamed[b], roamed[a]); (alone[a], alone[b]) = (alone[b], alone[a]); (life[a], life[b]) = (life[b], life[a]);
-            (node[a], node[b]) = (node[b], node[a]);
+            (node[a], node[b]) = (node[b], node[a]); (charge[a], charge[b]) = (charge[b], charge[a]);
             stamp[a] = stamp[b] = frame;
             Wake(x, y); Wake(X, Y);
             // the hole left behind may be the drop that liquid far along the row above was waiting for
@@ -324,7 +328,7 @@ namespace Core
             byte m = mat[i]; var info = Material.All[m];
             if (m == (byte)Mat.Lava && Lava(x, y)) return;
             if (m == (byte)Mat.Acid && Acid(x, y)) return;
-            if (m == (byte)Mat.Molten && Molten(x, y, i)) return;
+            if ((m == (byte)Mat.Molten || m == (byte)Mat.MoltenGlass) && Molten(x, y, i)) return;
             if (kind == Kind.Liquid) Share(x, y, i, info);
             vy[i] = Math.Max(vy[i] - Pull, -Fastest);
 

@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+
+namespace Core
+{
+    // The energies other than fire: they weigh nothing, last a moment and change the matter they touch. Electricity can be loose,
+    // as sparks, or inside what conducts it: there it is `charge`, which runs on from cell to cell faster than anything moves.
+    public sealed partial class Cells
+    {
+        public readonly byte[] charge;           // steps this cell will still be electrified; in a crystal, that it will take no more
+        const int Reach = 400;                   // how much a charge can cross: cells of metal
+        const int Swift = 12;                    // cells it runs in a step
+        const byte Lit = 10;                     // steps a cell stays electrified
+        const byte Fading = 3;                   // a spark with no more life than this is only a trace of where it went
+        const byte Full = 240, Dose = 120;       // what a cell of crystal holds, and what it gets from each charge
+        List<(int i, int left)> front = new List<(int i, int left)>(), ahead = new List<(int i, int left)>();
+
+        // what a charge loses in each cell of a material, 0 when it does not conduct
+        static int Resistance(byte m) => (Mat)m switch
+        {
+            Mat.Metal => 1, Mat.Filings => 1, Mat.Mercury => 1, Mat.Molten => 1, Mat.Acid => 3, Mat.Water => 5, _ => 0
+        };
+
+        void Energy(int x, int y, int i)
+        {
+            if (mat[i] == (byte)Mat.Fire) Flame(x, y, i);
+            else if (mat[i] == (byte)Mat.Spark) Spark(x, y, i);
+            else if (mat[i] == (byte)Mat.Magnet) Magnet(x, y, i);
+        }
+
+        // electricity reaches the cell at (x, y): true when it took it
+        public bool Electrify(int x, int y, int left = Reach)
+        {
+            if (!In(x, y)) return false;
+            int i = y * W + x;
+            if (mat[i] == (byte)Mat.Crystal) { if (charge[i] != 0) return false; Store(x, y); return true; }
+            if (Resistance(mat[i]) == 0) return false;
+            if (charge[i] != 0) return true;
+            charge[i] = Lit; front.Add((i, left)); Wake(x, y);
+            return true;
+        }
+
+        // the charges run on through all that conducts, until they have spent what they had
+        void Conduct()
+        {
+            for (int pace = 0; pace < Swift && front.Count > 0; pace++)
+            {
+                (front, ahead) = (ahead, front);
+                front.Clear();
+                foreach (var (i, left) in ahead)
+                    for (int k = 0; k < 8; k++)
+                    {
+                        int x = i % W + Ax[k], y = i / W + Ay[k];
+                        if (!In(x, y)) continue;
+                        int rest = left - Resistance(mat[y * W + x]);
+                        if (rest > 0 && charge[y * W + x] == 0) Electrify(x, y, rest);
+                    }
+            }
+        }
+
+        // a cell that is electrified sets off what burns beside it, and now and then a spark jumps out of it
+        void Charged(int x, int y, int i)
+        {
+            charge[i]--;
+            Wake(x, y);
+            if (mat[i] == (byte)Mat.Crystal) return;
+            int k = (int)(Roll() & 7), X = x + Ax[k], Y = y + Ay[k];
+            if (Get(X, Y) == Mat.Air) { if (Chance() < .02f) { Set(X, Y, Mat.Spark); life[Y * W + X] = Fading; } }
+            else if (Chance() < .3f) Ignite(X, Y);
+        }
+
+        // a loose spark: it jumps to what conducts, if there is any near, and otherwise darts about until it dies
+        void Spark(int x, int y, int i)
+        {
+            shade[i] = (byte)Roll();
+            Wake(x, y);
+            if (--life[i] == 0) { Set(x, y, Mat.Air); return; }
+            if (life[i] < Fading) return;
+            for (int k = 0; k < 8; k++)
+            {
+                if (Electrify(x + Ax[k], y + Ay[k])) { life[i] = 2; return; }
+                if (Chance() < .3f) Ignite(x + Ax[k], y + Ay[k]);
+            }
+            for (int tries = 0; tries < 3; tries++)
+            {
+                double angle = Chance() * 2 * Math.PI, dx = Math.Cos(angle), dy = Math.Sin(angle);
+                for (int d = 1; d <= 16; d++)
+                {
+                    int X = x + (int)Math.Round(dx * d), Y = y + (int)Math.Round(dy * d);
+                    if (Get(X, Y) == Mat.Air || Get(X, Y) == Mat.Spark) continue;
+                    if (Electrify(X, Y)) { Trace(x, y, dx, dy, d); Set(x, y, Mat.Air); return; }
+                    Ignite(X, Y);
+                    break;
+                }
+            }
+            int far = 1 + (int)(Roll() % 3), way = (int)(Roll() & 7), u = x, v = y;
+            for (; far > 0 && In(u + Ax[way], v + Ay[way]) && Get(u + Ax[way], v + Ay[way]) == Mat.Air; far--) { u += Ax[way]; v += Ay[way]; }
+            if (u == x && v == y) return;
+            byte left = life[i];
+            life[i] = Fading;
+            Set(u, v, Mat.Spark); life[v * W + u] = left; stamp[v * W + u] = frame;
+        }
+
+        // the bolt of a jump, there for a moment
+        void Trace(int x, int y, double dx, double dy, int far)
+        {
+            for (int d = 1; d < far; d++)
+            {
+                int X = x + (int)Math.Round(dx * d + (Chance() - .5f)), Y = y + (int)Math.Round(dy * d + (Chance() - .5f));
+                if (Get(X, Y) == Mat.Air) { Set(X, Y, Mat.Spark); life[Y * W + X] = Fading; }
+            }
+        }
+
+        // a crystal keeps what it gets, spread through it; when what comes no longer finds room, it all comes out at once
+        void Store(int x, int y)
+        {
+            charge[y * W + x] = 4;
+            Wake(x, y);
+            for (int hops = 0; hops < 40; hops++)
+            {
+                if (Keep(x, y)) return;
+                int k = (int)(Roll() & 7);
+                if (Get(x + Ax[k], y + Ay[k]) == Mat.Crystal) { x += Ax[k]; y += Ay[k]; }
+            }
+            // full around here: the nearest cell with room, if there is one
+            tour++;
+            var queue = new Queue<(int x, int y)>();
+            queue.Enqueue((x, y)); seen[y * W + x] = tour;
+            while (queue.Count > 0)
+            {
+                var (cx, cy) = queue.Dequeue();
+                for (int k = 0; k < 8; k++)
+                {
+                    int X = cx + Ax[k], Y = cy + Ay[k];
+                    if (Get(X, Y) != Mat.Crystal || seen[Y * W + X] == tour) continue;
+                    if (Keep(X, Y)) return;
+                    seen[Y * W + X] = tour; queue.Enqueue((X, Y));
+                }
+            }
+            Release(x, y);
+        }
+
+        bool Keep(int x, int y)
+        {
+            int i = y * W + x;
+            if (life[i] >= Full) return false;
+            life[i] = (byte)Math.Min(Full, life[i] + Dose);
+            Wake(x, y);
+            return true;
+        }
+
+        void Release(int x, int y)
+        {
+            tour++;
+            var queue = new Queue<(int x, int y)>();
+            queue.Enqueue((x, y)); seen[y * W + x] = tour;
+            while (queue.Count > 0)
+            {
+                var (cx, cy) = queue.Dequeue();
+                int i = cy * W + cx;
+                life[i] = 0; charge[i] = 60;                 // spent: for a while it does not take back what it has just let go
+                Wake(cx, cy);
+                for (int k = 0; k < 8; k++)
+                {
+                    int X = cx + Ax[k], Y = cy + Ay[k];
+                    if (!In(X, Y) || seen[Y * W + X] == tour) continue;
+                    var there = Get(X, Y);
+                    if (there == Mat.Crystal) { seen[Y * W + X] = tour; queue.Enqueue((X, Y)); }
+                    else if (there == Mat.Air) { seen[Y * W + X] = tour; Set(X, Y, Mat.Spark); life[Y * W + X] = (byte)(40 + Roll() % 40); }
+                    else if (Resistance(mat[Y * W + X]) != 0) Electrify(X, Y, 3 * Reach);
+                    else Ignite(X, Y);
+                }
+            }
+        }
+
+        // where the magnetic field is, and how strong, in the last step: what it pulls is metal sand here and metal objects in Bodies
+        public readonly List<(float x, float y, float strength)> poles = new List<(float x, float y, float strength)>();
+        readonly List<(float x, float y, int n)> field = new List<(float x, float y, int n)>();
+        public const int Range = 120;            // cells away that a field is felt
+        const int Poles = 12;                    // no more than these, the strongest
+
+        // the pull towards a pole, in cells a step per step (gravity is .097)
+        public static float Tug(float strength, float distance) => distance >= Range ? 0 : .8f * strength * (1 - distance / Range) * (1 - distance / Range);
+
+        void Magnet(int x, int y, int i)
+        {
+            shade[i] = (byte)Roll();
+            Wake(x, y);
+            // what is close together is one pole, at the middle of it
+            int at = field.FindIndex(p => Math.Abs(p.x - x) < 40 && Math.Abs(p.y - y) < 40);
+            if (at < 0) field.Add((x, y, 1));
+            else { var (px, py, n) = field[at]; field[at] = ((px * n + x) / (n + 1), (py * n + y) / (n + 1), n + 1); }
+            if (--life[i] == 0) Set(x, y, Mat.Air);
+        }
+
+        void Attract()
+        {
+            poles.Clear();
+            field.Sort((a, b) => b.n.CompareTo(a.n));
+            for (int p = 0; p < field.Count && p < Poles; p++) poles.Add((field[p].x, field[p].y, Math.Min(1, (float)Math.Sqrt(field[p].n / 400f))));
+            field.Clear();
+            foreach (var (px, py, strength) in poles)
+                for (int y = Math.Max(0, (int)py - Range); y <= Math.Min(H - 1, (int)py + Range); y++)
+                    for (int x = Math.Max(0, (int)px - Range); x <= Math.Min(W - 1, (int)px + Range); x++)
+                    {
+                        int i = y * W + x;
+                        if (mat[i] != (byte)Mat.Filings) continue;
+                        float dx = px - x, dy = py - y, far = (float)Math.Sqrt(dx * dx + dy * dy), pull = Tug(strength, far);
+                        if (pull < .03f) continue;
+                        Wake(x, y);
+                        if (far < 3) { vx[i] = 0; vy[i] = Pull; continue; }
+                        vx[i] = vx[i] * .9f + dx / far * pull;
+                        if (Math.Abs(dx) > 3 && Math.Abs(vx[i]) < .5f) vx[i] = Math.Sign(dx) * .5f;      // or friction would hold it where it lies
+                        vy[i] = Math.Min(3, vy[i] * .9f + dy / far * pull);
+                        // up through a liquid too
+                        if (vy[i] > Pull && KindAt(x, y + 1) == Kind.Liquid && stamp[i] != frame) Swap(x, y, x, y + 1);
+                    }
+        }
+    }
+}

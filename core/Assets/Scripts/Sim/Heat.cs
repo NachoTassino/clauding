@@ -106,6 +106,7 @@ namespace Core
                 if (there == (byte)Mat.Ice) { near = true; if (Chance() < .08f) Set(X, Y, Mat.Steam); continue; }
                 Heat(X, Y);
                 if (there == (byte)Mat.Metal || there == (byte)Mat.Filings) { near = true; if (Chance() < .01f) Set(X, Y, Mat.Molten); }
+                if (there == (byte)Mat.Glass) { near = true; if (Chance() < .01f) Set(X, Y, Mat.MoltenGlass); }
                 if (Material.All[there].burns == 0 || life[Y * W + X] != 0) continue;
                 near = true;
                 if (Chance() < .1f) Ignite(X, Y);

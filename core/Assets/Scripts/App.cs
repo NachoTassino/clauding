@@ -103,7 +103,7 @@ public class App : MonoBehaviour
         bar.Category("Líquidos", k => k == Kind.Liquid, Tip, Choose, Chosen);
         bar.Category("Polvos", k => k == Kind.Powder, Tip, Choose, Chosen);
         bar.Category("Gases", k => k == Kind.Gas, Tip, Choose, Chosen);
-        bar.Category("Energías", k => k == Kind.Fire, Tip, Choose, Chosen);
+        bar.Category("Energías", k => k == Kind.Energy, Tip, Choose, Chosen);
 
         bar.Label("Dibujar como");
         var kind = bar.Add(Toolbar.Icon("............/............/....####..../...#++++#.../..#++++++#../..#++++++#../..#++++++#../..#++++++#../...#++++#.../....####..../............/............"),
@@ -249,6 +249,7 @@ public class App : MonoBehaviour
                 var there = grid.Get(cx + x, cy + y);
                 if (m == Mat.Air ? there != Mat.Air && there != Mat.Actor : there == Mat.Air) grid.Set(cx + x, cy + y, m);
                 else if (m == Mat.Fire) grid.Ignite(cx + x, cy + y);          // the torch lights what it touches
+                else if (m == Mat.Spark) grid.Electrify(cx + x, cy + y);
                 if (m == Mat.Air) grid.Wake(cx + x, cy + y);
             }
     }
@@ -291,6 +292,8 @@ public class App : MonoBehaviour
         {
             pixels[i] = tones[grid.mat[i] << 8 | grid.shade[i]];
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), Random.Range(.4f, 1f));      // glowing embers
+            if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), Random.Range(.2f, .9f));      // electrified
+            else if (grid.mat[i] == (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(215, 200, 255, 255), grid.life[i] / 255f);      // the fuller, the brighter
         }
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         picture.SetPixels32(pixels);

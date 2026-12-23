@@ -68,7 +68,7 @@ public class Toolbar
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
-                bool there = kind == Kind.Gas ? random.Next(100) < 45 : kind != Kind.Fire || random.Next(n) > y - 2 && Math.Abs(x - n / 2) < n / 2 - y / 3;
+                bool there = kind == Kind.Gas ? random.Next(100) < 45 : kind != Kind.Energy || random.Next(n) > y - 2 && Math.Abs(x - n / 2) < n / 2 - y / 3;
                 picture.SetPixel(x, y, App.Colour((byte)(there ? mat : 0), (byte)random.Next(256)));
             }
         picture.Apply();
