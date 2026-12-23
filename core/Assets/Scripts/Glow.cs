@@ -13,12 +13,15 @@ public class Glow
     readonly Vector3[] light, last, soft;
     readonly float[] clear;                    // what each point lets through
     readonly Color32[] pixels;
+    readonly float[] crystal, stored;          // the share of each point that is crystal, and how full that is
+    // the crystals more than half full, each as the points of the map it takes, by a cell of them: for whoever draws what they give off
+    public readonly System.Collections.Generic.List<System.Collections.Generic.List<(int x, int y)>> loaded = new System.Collections.Generic.List<System.Collections.Generic.List<(int x, int y)>>();
     public readonly Texture2D picture;
 
     public Glow(int cellsWide, int cellsHigh)
     {
         w = (cellsWide + Side - 1) / Side; h = (cellsHigh + Side - 1) / Side;
-        light = new Vector3[w * h]; last = new Vector3[w * h]; soft = new Vector3[w * h]; clear = new float[w * h]; pixels = new Color32[w * h];
+        light = new Vector3[w * h]; last = new Vector3[w * h]; soft = new Vector3[w * h]; clear = new float[w * h]; crystal = new float[w * h]; stored = new float[w * h]; pixels = new Color32[w * h];
         // drawn over the picture it must match it: it may reach past the last cell
         picture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
     }
@@ -41,13 +44,14 @@ public class Glow
         {
             for (int x = 0; x < w; x++)
             {
-                float r = 0, g = 0, b = 0; int solid = 0;
+                float r = 0, g = 0, b = 0; int solid = 0, gems = 0, held = 0;
                 for (int v = y * Side; v < (y + 1) * Side && v < grid.H; v++)
                     for (int u = x * Side, i = v * grid.W + u; u < (x + 1) * Side && u < grid.W; u++, i++)
                     {
                         byte m = mat[i];
                         if (m == 0) continue;
                         if (stops[m]) solid++;
+                        if (m == (byte)Mat.Crystal) { gems++; held += life[i]; }
                         var c = shine[m]; float part = 1;
                         if (charge[i] != 0) { c = Electric; if (m != (byte)Mat.Crystal) part = .1f; }      // (its light is that of the bolts)
                         else if (life[i] != 0)
@@ -58,12 +62,14 @@ public class Glow
                         r += c.x * part; g += c.y * part; b += c.z * part;
                     }
                 int at = y * w + x;
+                crystal[at] = gems / (float)(Side * Side); stored[at] = held;
                 // a few lit cells are enough. All three alike, or its colour would wash out
                 float most = r > g ? r > b ? r : b : g > b ? g : b, by = most > 5 ? 1 / most : .2f;
                 light[at] = new Vector3(r * by, g * by, b * by);
                 clear[at] = Air + (Wall - Air) * solid / (Side * Side);
             }
         });
+        Load();
         foreach (var (at, c) in lamps) { var sum = light[at] + c * .4f; float most = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)); light[at] = most > 1 ? sum / most : sum; }
         lamps.Clear();
         // it runs along the rows and the columns, both ways, twice: enough to turn round a corner
@@ -82,11 +88,34 @@ public class Glow
                 var c = last[i] = Vector3.Lerp(last[i], light[i], .35f);
                 float most = Mathf.Max(c.x, Mathf.Max(c.y, c.z));
                 if (most < .01f) { pixels[i] = default; continue; }
-                pixels[i] = new Color(c.x / most, c.y / most, c.z / most, most * Strongest);
+                pixels[i] = new Color(c.x / most, c.y / most, c.z / most, most * Strongest * (1 - .8f * crystal[i]));      // (over a crystal hardly any: it would hide its texture)
             }
         });
         picture.SetPixels32(pixels);
         picture.Apply(false);
+    }
+
+    // which crystals are more than half full: each taken whole, as its charge is not even through it
+    void Load()
+    {
+        loaded.Clear();
+        var seen = new System.Collections.Generic.HashSet<int>();
+        for (int start = 0; start < crystal.Length; start++)
+        {
+            if (crystal[start] == 0 || !seen.Add(start)) continue;
+            var all = new System.Collections.Generic.List<int> { start }; float held = 0, cells = 0;
+            for (int n = 0; n < all.Count; n++)
+            {
+                int at = all[n], x = at % w, y = at / w; held += stored[at]; cells += crystal[at] * Side * Side;
+                for (int v = -1; v <= 1; v++)
+                    for (int u = -1; u <= 1; u++)
+                    {
+                        int j = (y + v) * w + x + u;
+                        if (x + u >= 0 && x + u < w && y + v >= 0 && y + v < h && crystal[j] > 0 && seen.Add(j)) all.Add(j);
+                    }
+            }
+            if (held > cells * Cells.Full * .5f) loaded.Add(all.ConvertAll(at => (at % w * Side, at / w * Side)));
+        }
     }
 
     void Run(int from, int step, int count)

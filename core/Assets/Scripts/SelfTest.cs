@@ -800,6 +800,35 @@ public partial class SelfTest : MonoBehaviour
         Add("only what is in a liquid is drawn wet", bad.Count == 0, tried + " liquids, five ways each; " + string.Join(" | ", bad));
     }
 
+    // a full crystal is brighter, but its texture is still seen; it throws bolts when it is more than half full, and they touch nothing
+    void Charged()
+    {
+        app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects;
+        var g = app.grid; Fill(g, Mat.Crystal, 400, 60, 459, 119); Fill(g, Mat.Gunpowder, 470, 60, 480, 70); Fill(g, Mat.Rock, 465, 55, 485, 59);
+        for (int i = 0; i < 30; i++) app.Step();
+        (float mean, float spread) Look(byte held)
+        {
+            for (int y = 60; y < 120; y++) for (int x = 400; x < 460; x++) g.SetLife(x, y, held);
+            for (int i = 0; i < 12; i++) app.Draw();
+            // as on the screen: with the light laid over it
+            double sum = 0, square = 0; int n = 0;
+            for (int y = 66; y < 114; y++) for (int x = 406; x < 454; x++) { var c = app.Seen(x, y); var l = app.glow.Tint(x, y); float a = l.a / 255f, v = Mathf.Lerp(c.r + c.g + c.b, l.r + l.g + l.b, a); sum += v; square += v * v; n++; }
+            float mean = (float)(sum / n); return (mean, Mathf.Sqrt((float)(square / n) - mean * mean));
+        }
+        var empty = Look(0); var full = Look(Cells.Full);
+        var told = new List<string>(); bool good = full.mean > empty.mean * 1.25f && full.spread > empty.spread * .9f;
+        foreach (int share in new[] { 30, 45, 55, 100 })
+        {
+            Look((byte)(Cells.Full * share / 100)); app.bolts = new Bolts(); int seen = 0, gems = g.Count(Mat.Crystal), powder = g.Count(Mat.Gunpowder), sparks = 0, charges = 0;
+            for (int i = 0; i < 120; i++) { app.Step(); if (i % 2 == 0) app.Draw(); foreach (var _ in app.bolts.Cells) seen++; }
+            foreach (byte c in g.charge) if (c != 0) charges++; sparks = g.Count(Mat.Spark) + g.Count(Mat.Fire);
+            bool right = seen > 0 == share > 50 && g.Count(Mat.Crystal) == gems && g.Count(Mat.Gunpowder) == powder && sparks == 0 && charges == 0; good &= right;
+            told.Add(share + "%: " + (seen > 0 ? "bolts" : "none") + (right ? "" : " WRONG"));
+        }
+        Add("a charged crystal shines and is still seen, and throws bolts over half", good, "from empty to full, brightness " + empty.mean.ToString("0") + " to " + full.mean.ToString("0") + " and contrast " + empty.spread.ToString("0") + " to " + full.spread.ToString("0") + "; " + string.Join(", ", told));
+        app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects;
+    }
+
     // the bolts stay in what conducts, go out by themselves, and need something that conducts; a charge goes along with what moves
     void Lightning()
     {
@@ -820,6 +849,7 @@ public partial class SelfTest : MonoBehaviour
         int after = 0; foreach (var _ in app.bolts.Cells) after++;
         Add("bolts keep to what conducts, and go out", drawn > 5000 && astray == 0 && after == 0, "up to " + most + " cells of them at once, " + astray + " where nothing conducts; " + after + " left 3 s later");
 
+        Charged(); g = app.grid;
         var kept = new List<string>(); bool all = true;
         foreach (bool falls in new[] { false, true })
         {

@@ -18,7 +18,8 @@ namespace Core
         // it takes a new charge when it has none, or when it is a while since the last
         bool Ready(int i) => charge[i] == 0 || Lasting(mat[i]) - charge[i] >= Lit;
         const byte Fading = 3;                   // a spark with no more life than this is only a trace of where it went
-        const byte Full = 240, Dose = 120;       // what a cell of crystal holds, and what it gets from each charge
+        public const byte Full = 240;
+        const byte Dose = 120;                   // (Full:) what a cell of crystal holds, and what it gets from each charge
         // the cells it goes on from: what it has left, where it came into this material, and how far from there it may get. An echo is
         // what a charged cell lets go into what is beside it: it goes into nothing else, or the two would charge each other for ever
         List<(int i, int left, int x, int y, int far, bool echo)> front = new List<(int, int, int, int, int, bool)>(), ahead = new List<(int, int, int, int, int, bool)>();

@@ -7,7 +7,7 @@ using UnityEngine;
 // they crawl along its surface. Only drawn: how far the charge reaches, and what it does there, is in the grid (see Energies).
 public class Bolts
 {
-    class Bolt { public List<(int x, int y)> cells = new List<(int x, int y)>(); public int age, wait, level; public float force = 1; }
+    class Bolt { public List<(int x, int y)> cells = new List<(int x, int y)>(); public int age, wait, level; public float force = 1; public bool violet; }
     readonly List<Bolt> bolts = new List<Bolt>();
     readonly List<(int x, int y, int age)> recent = new List<(int x, int y, int age)>();      // where the last ones began
     public IEnumerable<(int x, int y)> Cells { get { foreach (var b in bolts) foreach (var c in b.cells) yield return c; } }      // for the self-test
@@ -17,8 +17,12 @@ public class Bolts
     const int Again = 6, Near = 24;            // steps until another starts so near, in cells
     const int Most = 6;                        // that start in one step
 
-    public void Step(Cells grid, Player he)
+    // where a bolt may go: through what conducts, but for those of a crystal
+    System.Func<int, int, bool> may;
+
+    public void Step(Cells grid, Player he, List<List<(int x, int y)>> loaded)
     {
+        may = grid.Conducts;
         for (int i = bolts.Count - 1; i >= 0; i--) if (++bolts[i].age > bolts[i].wait + bolts[i].cells.Count / Runs + Stays) bolts.RemoveAt(i);
         for (int i = recent.Count - 1; i >= 0; i--) { var r = recent[i]; if (++r.age > Again) recent.RemoveAt(i); else recent[i] = r; }
         for (int tries = 0, begun = 0; tries < 60 && begun < Most && grid.strikes.Count > 0; tries++)
@@ -33,9 +37,36 @@ public class Bolts
             for (int n = before; n < bolts.Count; n++) bolts[n].force = .35f + .65f * force;
         }
         grid.strikes.Clear();
+        foreach (var crystal in loaded) if (Random.value < Mathf.Min(.8f, .25f + crystal.Count * .004f)) Discharge(grid, crystal);
     }
 
     // (what metal lets go once the electricity is no longer coming is weaker and weaker)
+    // a crystal more than half full: short bolts over it, and out of its sides into the air. They touch nothing
+    void Discharge(Cells grid, List<(int x, int y)> points)
+    {
+        bool Gem(int x, int y) => grid.In(x, y) && grid.Get(x, y) == Mat.Crystal;
+        bool out_ = Random.value < .7f;
+        for (int tries = 0; tries < 12; tries++)
+        {
+            var (px, py) = points[Random.Range(0, points.Count)]; int x = px + Random.Range(0, 4), y = py + Random.Range(0, 4);
+            if (!Gem(x, y)) continue;
+            float angle = Random.value * Mathf.PI * 2; var from = new Vector2(x + .5f, y + .5f); int before = bolts.Count;
+            if (out_)
+            {
+                // on to its side that way, and from the first cell of air
+                var way = Way(angle); int far = 0;
+                while (far < 60 && Gem(Mathf.FloorToInt(from.x), Mathf.FloorToInt(from.y))) { from += way; far++; }
+                if (grid.Get(Mathf.FloorToInt(from.x), Mathf.FloorToInt(from.y)) != Mat.Air) continue;
+                may = (u, v) => grid.In(u, v) && grid.Get(u, v) == Mat.Air;
+                Run(grid, from, from, angle, Random.Range(14f, 32f), 34, 0, 0, null);
+            }
+            else { may = Gem; Run(grid, from, from, angle, Random.Range(16f, 44f), 48, 0, 0, null); }
+            may = grid.Conducts;
+            for (int n = before; n < bolts.Count; n++) bolts[n].violet = true;
+            return;
+        }
+    }
+
     // through a liquid: a few all round, one of them to him if he is in reach, and one to some metal
     void Burst(Cells grid, Player he, int x, int y, float force)
     {
@@ -66,10 +97,10 @@ public class Bolts
 
     static Vector2 Way(float angle) => new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
 
-    static bool Through(Cells grid, Vector2 a, Vector2 b)
+    bool Through(Cells grid, Vector2 a, Vector2 b)
     {
         int far = Mathf.CeilToInt((b - a).magnitude);
-        for (int k = 1; k <= far; k++) { var p = Vector2.Lerp(a, b, k / (float)far); if (!grid.Conducts(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y))) return false; }
+        for (int k = 1; k <= far; k++) { var p = Vector2.Lerp(a, b, k / (float)far); if (!may(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y))) return false; }
         return true;
     }
 
@@ -88,7 +119,7 @@ public class Bolts
             }
             if (!found) break;
             int far = Mathf.CeilToInt(Mathf.Max(Mathf.Abs(next.x - at.x), Mathf.Abs(next.y - at.y)));
-            for (int k = 0; k < far; k++) { var p = Vector2.Lerp(at, next, k / (float)far); int u = Mathf.FloorToInt(p.x), v = Mathf.FloorToInt(p.y); if (grid.Conducts(u, v)) bolt.cells.Add((u, v)); }      // (it may graze a corner between two of the points looked at)
+            for (int k = 0; k < far; k++) { var p = Vector2.Lerp(at, next, k / (float)far); int u = Mathf.FloorToInt(p.x), v = Mathf.FloorToInt(p.y); if (may(u, v)) bolt.cells.Add((u, v)); }      // (it may graze a corner between two of the points looked at)
             at = next; length -= piece;
             if (level < 2 && length > 8 && Random.value < .3f)
                 Run(grid, from, at, heading + (Random.value < .5f ? -1 : 1) * Random.Range(.45f, 1f), length * Random.Range(.25f, .55f), reach, level + 1, wait + bolt.cells.Count / Runs, null);
@@ -139,7 +170,7 @@ public class Bolts
         if (bolt.cells.Count > 2) bolts.Add(bolt);
     }
 
-    static readonly Color32 White = new Color32(240, 250, 255, 255), Halo = new Color32(110, 190, 255, 255);
+    static readonly Color32 White = new Color32(240, 250, 255, 255), Halo = new Color32(110, 190, 255, 255), Violet = new Color32(175, 125, 255, 255);
 
     public void Draw(Color32[] pixels, Cells grid, Glow glow)
     {
@@ -154,7 +185,7 @@ public class Bolts
                 {
                     var (x, y) = b.cells[k];
                     if (pass == 1) { Lay(x, y, White, much); continue; }
-                    for (int v = -2; v <= 2; v++) for (int u = -2; u <= 2; u++) { int d = u * u + v * v; if (d > 0 && d <= 4) Lay(x + u, y + v, Halo, (d == 1 ? .4f : .14f) * much); }
+                    for (int v = -2; v <= 2; v++) for (int u = -2; u <= 2; u++) { int d = u * u + v * v; if (d > 0 && d <= 4) Lay(x + u, y + v, b.violet ? Violet : Halo, (d == 1 ? .4f : .14f) * much * (b.violet ? .8f : 1)); }
                     if (k % 4 == 0 && grid.In(x, y)) glow.Lamp(x, y, new Vector3(.45f, .75f, 1) * (.5f * much));
                 }
             }

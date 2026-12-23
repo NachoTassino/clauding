@@ -155,6 +155,8 @@ Dentro de lo que conduce, la electricidad carga un **círculo** alrededor de don
 
 **Cuánto dura** la carga en una celda: agua 0,17 s, ácido 0,3, salmuera 0,8, metal (y su arena, derretido) y mercurio 2,3. En los que dura se va debilitando, y con ella el daño, el brillo, las chispas y los rayos, que siguen naciendo mientras quede. Mientras tanto va soltando descargas a lo que toca y conduce peor; esas no vuelven a cargar a otro material, o no se apagarían nunca.
 
+El **cristal** se ilumina según su carga: todos sus tonos suben igual, así que la textura se sigue viendo. Con más del 50% (el cristal entero, no cada celda) larga rayos violetas cortos por su superficie y hacia el aire: solo dibujo, no tocan nada.
+
 ## Lo que se ve dentro de un líquido
 
 Una sola regla para objetos y jugador, fila por fila: está adentro si a sus costados hay una **masa** de líquido (cuatro celdas, o encerrada por algo sólido). Gotas y películas no cuentan. Un objeto que tiene aire de un lado es un dique y se ve seco. Los polvos se tiñen según cuánto líquido tienen encima.

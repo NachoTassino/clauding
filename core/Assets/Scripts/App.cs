@@ -203,7 +203,7 @@ public partial class App : MonoBehaviour
         bodies.Step(player.Dead ? null : player);
         bodies.Show(exhaust);
         grid.Step();
-        bolts.Step(grid, player);
+        bolts.Step(grid, player, glow.loaded);
         Keep();
     }
 
@@ -413,6 +413,13 @@ public partial class App : MonoBehaviour
         return c;
     }
 
+    // a crystal, the fuller the brighter: every tone of it by as much, so that its points are still told apart
+    static Color32 Lit(Color32 c, float full)
+    {
+        float by = 1 + .75f * full;
+        return new Color32((byte)Mathf.Min(255, c.r * by + 10 * full), (byte)Mathf.Min(255, c.g * by + 8 * full), (byte)Mathf.Min(255, c.b * by * .92f + 14 * full), 255);
+    }
+
     // the top of a liquid catches the light, in broken strokes that shift slowly: more on water, which is clear
     Color32 Surface(int i, int x, Color32 c)
     {
@@ -448,8 +455,8 @@ public partial class App : MonoBehaviour
             else if (y > 0 && y < H - 1 && grid.KindAt(i - y * W, y) == Kind.Liquid) pixels[i] = Surface(i, i - y * W, pixels[i]);
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
             if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | Skin.At((int)Mat.Rock, i - y * W, y)], pixels[i], grid.life[i] / 255f);      // greyer as it sets
-            if (grid.charge[i] != 0) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), grid.mat[i] == (byte)Mat.Crystal ? .2f + .7f * flicker : (.1f + .06f * flicker) * Mathf.Min(1, grid.charge[i] / 10f) * (.3f + .7f * grid.Strength(i)));      // electrified: the bolts are in Bolts
-            else if (grid.mat[i] == (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(215, 200, 255, 255), grid.life[i] / 255f);      // the fuller, the brighter
+            if (grid.charge[i] != 0 && m != (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), (.1f + .06f * flicker) * Mathf.Min(1, grid.charge[i] / 10f) * (.3f + .7f * grid.Strength(i)));      // electrified: the bolts are in Bolts
+            else if (m == (byte)Mat.Crystal) pixels[i] = Lit(pixels[i], grid.life[i] / (float)Cells.Full);
           }
         });
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
