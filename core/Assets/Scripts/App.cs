@@ -464,6 +464,7 @@ public class App : MonoBehaviour
             }
         }
         bar.Draw(Pointer, "Pincel " + radius + "  (rueda)     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
+        if (player.Air < 1 && !player.Dead) bar.Gauge(2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
         bar.Gauge(0, player.Health / Player.Full, player.Dead ? "Muerto" : "Vida " + Mathf.CeilToInt(player.Health) + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));
     }

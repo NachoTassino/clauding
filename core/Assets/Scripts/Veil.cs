@@ -9,8 +9,9 @@ public class Veil
     readonly Cells grid;
     readonly Color32[] tones;
     const int Deep = 48;                       // rows into a bed of sand until the liquid over it no longer shows
-    public readonly Texture2D rows = new Texture2D(1, Figure.H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+    public readonly Texture2D rows = new Texture2D(Figure.W, Figure.H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
     public readonly Color32[] over = new Color32[Figure.H];       // the same, over each row of the player's model
+    readonly Color32[] laidOver = new Color32[Figure.W * Figure.H];      // and with the powder on him, cell by cell
 
     public Veil(Cells grid, Color32[] tones) { this.grid = grid; this.tones = tones; laid = new byte[grid.W * grid.H]; }
 
@@ -20,6 +21,9 @@ public class Veil
     {
         hides[(int)Mat.Acid] = .66f; hides[(int)Mat.Molecular] = .7f; hides[(int)Mat.Oil] = .8f;
         foreach (var m in new[] { Mat.Lava, Mat.Molten, Mat.MoltenGlass, Mat.Mercury, Mat.Cement }) hides[(int)m] = .88f;
+        // powder covers him whole; salt lets a little through
+        for (int i = 0; i < hides.Length; i++) if (Core.Material.All[i].kind == Kind.Powder) hides[i] = 1;
+        hides[(int)Mat.Salt] = .75f;
     }
 
     // the grain of the liquid stands still over what moves in it
@@ -172,8 +176,17 @@ public class Veil
                 if (n > 0) { c = tones[gas << 8 | 128]; c.a = .3f * n / 36; }
             }
             over[row] = c;
+            for (int k = 0; k < Figure.W; k++)
+            {
+                // what sticks out of his box, arms and pack, only when he is in it: beside a bank he stands before it
+                int x = he.Cx + Player.Wide / 2 - Figure.W / 2 + k; bool within = box && x >= he.Cx && x < he.Cx + Player.Wide;
+                Color32 lies = over[row];
+                if ((within || he.Sunk >= 4) && grid.KindAt(x, y) == Kind.Powder) { lies = pixels[y * grid.W + x]; lies.a = (byte)(255 * hides[(int)grid.Get(x, y)]); }
+                else if (he.Sunk >= 4 && y < he.Cy && grid.In(x, y)) { lies = pixels[y * grid.W + x]; lies.a = 255; }      // nor his outline on the ground
+                laidOver[row * Figure.W + k] = lies;
+            }
         }
-        rows.SetPixels32(over);
+        rows.SetPixels32(laidOver);
         rows.Apply(false);
     }
 }

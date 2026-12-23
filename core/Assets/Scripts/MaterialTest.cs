@@ -39,6 +39,8 @@ namespace Core
             Bursting();
             Emptied();
             Kegs();
+            Buried();
+            Breathless();
             Pairs();
         }
 
@@ -78,6 +80,50 @@ namespace Core
             for (int i = 0; i < 200; i++) t.Step();
             good &= end > 60 && end < 400 && first < 30 && chips < 150 && t.Count(Mat.Gunpowder) == 0;
             add("gunpowder goes off as large as there is of it together", good, string.Join("; ", told) + "; a trail of 220 took " + end + " steps, in bursts of radius " + first + " at most and " + chips + " chips of rock, and then the heap" + (t.Count(Mat.Gunpowder) == 0 ? "" : ", BUT SOME IS LEFT"));
+        }
+
+        // powder falls through him and covers him; to the knees he walks out of it, under a hill he hardly moves, and digs himself out
+        // a little at a time. Nothing of it is lost, and what is solid does not go through him
+        static void Buried()
+        {
+            var told = new List<string>(); bool good = true;
+            // (deep of sand poured over him) how far he walks in three seconds, and how long until his head is out with the jump key held
+            (float sunk, float walked, int rise, bool kept) Bury(int deep, Mat m = Mat.Sand)
+            {
+                Cells Pour(out Player he) { var g = Box(400, 320); he = new Player(g, 195, 1) { Immortal = false }; Fill(g, m, 1, 40, 398, 39 + deep); for (int i = 0; i < 300; i++) { he.Step(0, false, false); g.Step(); } return g; }
+                var a = Pour(out var walker); float sunk = walker.Sunk, from = walker.X; int n = a.Count(m); for (int i = 0; i < 180; i++) { walker.Step(1, false, false); a.Step(); }
+                var b = Pour(out var digger); int rise = 0; while (rise < 2400 && !digger.Dead && digger.Cy < deep - 20) { digger.Step(0, false, true); b.Step(); rise++; }
+                return (sunk, walker.X - from, digger.Dead ? -1 : rise, n == 398 * deep && a.Count(m) == n && b.Count(m) == n);
+            }
+            var knee = Bury(8); var waist = Bury(16); var head = Bury(30); var hill = Bury(120); var heavy = Bury(16, Mat.Filings);
+            foreach (var (name, r) in new[] { ("8 deep", knee), ("16", waist), ("30", head), ("120", hill), ("16 of metal", heavy) }) { good &= r.kept; told.Add(name + ": " + r.sunk.ToString("0") + " rows of him in it, walks " + r.walked.ToString("0") + " in 3 s" + (r.rise < 0 ? ", drowns before he is out" : ", out in " + (r.rise / 60f).ToString("0.0") + " s") + (r.kept ? "" : ", SOME LOST")); }
+            good &= Math.Abs(knee.sunk - 8) < 2 && Math.Abs(hill.sunk - 28) < 1 && knee.walked > 150 && waist.walked < 160 && head.walked < waist.walked && hill.walked < 20 && hill.walked > 1 && heavy.walked < waist.walked && head.rise > 0 && head.rise < 600 && (hill.rise < 0 || hill.rise > 900);
+            var over = Box(200, 120); var on = new Player(over, 95, 1); Fill(over, Mat.Sand, 1, 1, 90, 6); for (int i = 0; i < 60; i++) { on.Step(0, false, false); over.Step(); } for (int i = 0; i < 40; i++) { on.Step(-1, false, false); over.Step(); }
+            bool above = on.Cy >= 5 && on.Sunk < 2; good &= above;
+            add("powder covers him and weighs on him", good, string.Join("; ", told) + "; over a bank of 6 he walks " + (above ? "on top" : "INSIDE, at " + on.Cy));
+        }
+
+        // what cannot be breathed takes his air in twenty seconds, and then his health a point at a time; it comes back at a middling pace
+        static void Breathless()
+        {
+            var told = new List<string>(); bool good = true;
+            foreach (var (m, bad) in new[] { (Mat.Water, true), (Mat.Oil, true), (Mat.Smoke, true), (Mat.Fumes, true), (Mat.Heavy, true), (Mat.Sand, true), (Mat.Oxygen, false), (Mat.Air, false) })
+            {
+                // a closed cell full of it, kept full
+                var g = Box(60, 61); Fill(g, Mat.Rock, 0, 60, 59, 60); var he = new Player(g, 25, 1) { Immortal = false }; int empty = 0, dead = 0; bool single = true; float was = Player.Full;
+                for (int i = 1; i < 2400 && dead == 0; i++)
+                {
+                    if (i % 20 == 1) for (int y = 1; y < 60; y++) for (int x = 1; x < 59; x++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, m);
+                    he.Step(0, false, false); g.Step(); if (empty == 0 && he.Air == 0) empty = i; if (he.Dead) dead = i; else { single &= was - he.Health < 1.01f; was = he.Health; }
+                }
+                bool right = bad ? empty > 1150 && empty < 1350 && dead - empty > 560 && dead - empty < 640 && single : empty == 0 && dead == 0; good &= right;
+                told.Add((right ? "" : "WRONG ") + m + (empty == 0 ? " never" : " " + (empty / 60f).ToString("0.0") + " s and dies " + ((dead - empty) / 60f).ToString("0.0") + " later"));
+            }
+            // head out of the water he breathes, and wisps of smoke do not matter
+            var pool = Box(100, 100); Fill(pool, Mat.Water, 1, 1, 98, 18); var wader = new Player(pool, 40, 1); for (int y = 20; y < 60; y++) for (int x = 1; x < 99; x++) if ((x * 7 + y * 5) % 9 == 0) pool.Set(x, y, Mat.Smoke); for (int i = 0; i < 300; i++) { wader.Step(0, false, false); pool.Step(); }
+            var deep = Box(100, 100); Fill(deep, Mat.Water, 1, 1, 98, 60); var diver = new Player(deep, 40, 1); for (int i = 0; i < 600; i++) { diver.Step(0, false, false, true); deep.Step(); } float half = diver.Air; for (int y = 1; y < 100; y++) for (int x = 1; x < 99; x++) if (deep.Get(x, y) == Mat.Water) deep.Set(x, y, Mat.Air); int back = 0; while (diver.Air < 1 && back < 900) { diver.Step(0, false, false); deep.Step(); back++; }
+            good &= wader.Air == 1 && half > .45f && half < .6f && back > 150 && back < 400;
+            add("he drowns in what he cannot breathe", good, "air gone in: " + string.Join("; ", told) + "; to the waist in water, with wisps of smoke, " + (wader.Air * 100).ToString("0") + "%; ten seconds under leave " + (half * 100).ToString("0") + "%, back in " + (back / 60f).ToString("0.0") + " s");
         }
 
         // an explosion in a pool empties the middle of it and throws what was there up, loses none, and the pool closes again
@@ -163,8 +209,8 @@ namespace Core
             add("the current of a broken dam carries him, still water does not", most > 110 && Math.Abs(calm.X - rest) < 3, "from 70 to " + most.ToString("0") + "; in still water he drifts " + (calm.X - rest).ToString("0.0") + " in 10 s");
             add("a liquid goes past the player, thin or deep", all, "depth at his left and right: " + string.Join(", ", told));
             var s = Box(200, 80); var stop = new Player(s, 95, 1); Fill(s, Mat.Sand, 70, 1, 94, 20); for (int i = 0; i < 300; i++) { stop.Step(0, false, false); s.Step(); }
-            int past = 0; for (int y = 1; y < 20; y++) for (int x = 106; x < 199; x++) if (s.Get(x, y) == Mat.Sand) past++;
-            add("...but he stops sand", past == 0, past + " grains got past him");
+            int past = 0, into = 0; for (int y = 1; y < 20; y++) for (int x = 95; x < 199; x++) if (s.Get(x, y) == Mat.Sand) { if (x > 104) past++; else into++; }
+            add("a bank of sand beside him slides over his feet, none lost", into > 10 && s.Count(Mat.Sand) == 500 && stop.X == 95, into + " grains on him and " + past + " past him, of " + s.Count(Mat.Sand));
         }
 
         // what falls into heavy gas parts it to the sides: it is not flung up through what falls

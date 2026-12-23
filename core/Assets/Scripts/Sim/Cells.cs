@@ -382,8 +382,11 @@ namespace Core
         {
             if (x < 0 || y < 0 || x >= W || y >= H) return false;
             var there = mat[y * W + x];
-            return Opens[there] || there != m && Kinds[there] == Kind.Liquid && Weights[m] > Weights[there];
+            return Opens[there] || there == (byte)Mat.Actor && Kinds[m] == Kind.Powder || there != m && Kinds[there] == Kind.Liquid && Weights[m] > Weights[there];
         }
+
+        // powder falls through him, and covers him: nothing else does
+        bool Free(Kind kind, int x, int y) => Open(x, y) || kind == Kind.Powder && In(x, y) && mat[y * W + x] == (byte)Mat.Actor;
 
         // the same liquid, for what it holds on to and what it levels with: brine is only water with something in it
         static bool Alike(byte a, byte b) => a == b || Wet((Mat)a) && Wet((Mat)b);
@@ -396,6 +399,8 @@ namespace Core
             (side[a], side[b]) = (side[b], side[a]); (roamed[a], roamed[b]) = (roamed[b], roamed[a]); (alone[a], alone[b]) = (alone[b], alone[a]); (life[a], life[b]) = (life[b], life[a]);
             (node[a], node[b]) = (node[b], node[a]); (charge[a], charge[b]) = (charge[b], charge[a]);
             stamp[a] = stamp[b] = frame;
+            // he is not moved by what comes into his cells: he gives them up, and takes them again when it goes (see Player.Hold)
+            if (mat[a] == (byte)Mat.Actor) mat[a] = (byte)Mat.Air; else if (mat[b] == (byte)Mat.Actor) mat[b] = (byte)Mat.Air;
             Wake(x, y); Wake(X, Y);
             // the hole left behind may be the drop that liquid far along the row above was waiting for
             Mark(x - Sight, y, x + Sight, y + 1);
@@ -420,7 +425,7 @@ namespace Core
 
             if (vy[i] > 0) { Climb(x, y, i, kind); return; }
             float v = -vy[i];
-            if (Open(x, y - 1)) { Fall(x, y, i, kind, v); return; }
+            if (Free(kind, x, y - 1)) { Fall(x, y, i, kind, v); return; }
 
             byte under = y > 0 ? mat[i - W] : (byte)Mat.Rock;
             var beneath = KindOf(under);
@@ -459,7 +464,7 @@ namespace Core
             // what falls as a mass rounds alike and keeps its shape; loose grains each their own way, or they fall in stripes
             // (at least one cell: a hole is filled at once, or liquids keep seams in them)
             int want = Math.Max(1, alone[i] ? (int)(v + (phase + shade[i] * .381966f) % 1) : Whole(v)), to = y;
-            while (y - to < want && Open(x, to - 1)) to--;
+            while (y - to < want && Free(kind, x, to - 1)) to--;
             if (to != y) { if (mat[to * W + x] == (byte)Mat.Heavy) Part(x, to); i = Swap(x, y, x, to); }
             vy[i] = -v;
             roamed[i] = 0;
@@ -490,7 +495,7 @@ namespace Core
         void Climb(int x, int y, int i, Kind kind)
         {
             int want = Whole(vy[i]), to = y;
-            while (to - y < want && Open(x, to + 1)) to++;
+            while (to - y < want && Free(kind, x, to + 1)) to++;
             if (to != y) i = Swap(x, y, x, to);
             if (to - y < want) vy[i] = 0;
             Glide(x, to, i, kind);
@@ -509,7 +514,7 @@ namespace Core
 
             int dir = s > 0 ? 1 : -1, want = Math.Max(1, Whole(Math.Abs(s))), k = 0;
             int to = x;
-            for (; k < want; k++) { int next = kind == Kind.Liquid ? Past(to, y, dir) : to + dir; if (!Open(next, y)) break; to = next; }
+            for (; k < want; k++) { int next = kind == Kind.Liquid ? Past(to, y, dir) : to + dir; if (!Free(kind, next, y)) break; to = next; }
             if (k < want)
             {
                 int X = kind == Kind.Liquid ? Past(to, y, dir) : to + dir;
@@ -620,7 +625,7 @@ namespace Core
             for (int turn = 0; turn < 2; turn++, dir = -dir)
                 if (Yields(m, x + dir, y - 1))
                 {
-                    bool off = Open(x + dir, y - 1);
+                    bool off = Free(kind, x + dir, y - 1);
                     int k = Swap(x, y, x + dir, y - 1);
                     if (off) { vy[k] = -Chance() * 1.5f; alone[k] = true; }      // each grain leaves at its own speed, or a stream falls in slabs
                     return;

@@ -31,6 +31,13 @@ public class SelfTest : MonoBehaviour
         return g;
     }
     static void Fill(Cells g, Mat m, int x0, int y0, int x1, int y1) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) g.Set(x, y, m); }
+    // his cells: those that are him, wherever they are, and those of his box that powder or what follows it is going through
+    static int His(Cells g, Player he)
+    {
+        int n = g.Count(Mat.Actor);
+        for (int y = he.Cy; y < he.Cy + Player.Tall; y++) for (int x = he.Cx; x < he.Cx + Player.Wide; x++) if (g.KindAt(x, y) != Kind.Static) n++;
+        return n;
+    }
     static void Run(Cells g, int steps) { for (int i = 0; i < steps; i++) g.Step(); }
     static int Top(Cells g, int x, Mat m) { for (int y = g.H - 1; y >= 0; y--) if (g.Get(x, y) == m) return y; return 0; }
     static float Height(Cells g, Mat m) { long sum = 0; int n = 0; for (int y = 0; y < g.H; y++) for (int x = 0; x < g.W; x++) if (g.Get(x, y) == m) { sum += y; n++; } return n == 0 ? 0 : sum / (float)n; }
@@ -704,7 +711,7 @@ public class SelfTest : MonoBehaviour
                 {
                     him.Step(i % 120 < 60 ? 1 : -1, i % 50 == 0, i % 3 == 0, i > 300); bodies.Step(him); g.Step();
                     if (i % 60 != 59) continue;
-                    if (g.Count(Mat.Actor) != Player.Wide * Player.Tall) { bad.Add(name + ": player of " + g.Count(Mat.Actor)); break; }
+                    if (His(g, him) != Player.Wide * Player.Tall) { bad.Add(name + ": player of " + His(g, him)); break; }
                     int held = 0, own = 0, wrong = 0; foreach (bool h in g.held) if (h) held++;
                     foreach (var b in bodies.list)
                     {
@@ -1028,7 +1035,7 @@ public class SelfTest : MonoBehaviour
                     foreach (var c in body.cells) mine.Add(c);
                 }
                 for (int y = 0; y < App.H; y++) for (int x = 0; x < App.W; x++) if (app.grid.held[y * App.W + x] != mine.Contains((x, y))) strays++;
-                int he = app.grid.Count(Mat.Actor);
+                int he = His(app.grid, app.player);
                 if (he != Player.Wide * Player.Tall) { broken++; if (first.Length < 300) first += " player of " + he + " cells after " + m + " " + tool; }
             }
         }

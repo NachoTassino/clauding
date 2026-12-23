@@ -3,8 +3,8 @@ using System.Collections.Generic;
 
 namespace Core
 {
-    // The player: a box of 10 x 28 cells with its own control, not a physics body (as in Noita). Rock and sand hold it up: sand is
-    // never pushed aside. Liquid is moved out of its way, none of it erased. While it stands in the grid its cells are Mat.Actor,
+    // The player: a box of 10 x 28 cells with its own control, not a physics body (as in Noita). Rock and sand hold it up, but the
+    // powder that falls on him goes through him: it heaps up in his cells, covers him and weighs on him. Liquid is moved out of its way, none of it erased. While it stands in the grid its cells are Mat.Actor,
     // which nothing flows into.
     public sealed class Player
     {
@@ -33,6 +33,14 @@ namespace Core
         public bool Flying { get; private set; }
         const int Tank = 180, Tap = 7, Pause = 44;        // steps it lasts, steps of holding until it lights, steps in the air until it fills
         int holding, aloft;
+        // his air: it goes down while what is round his head cannot be breathed, and with none left he drowns
+        public float Air { get; private set; } = 1;       // the share of it
+        const float Lasts = 20 * 60, Back = 8 * 60, Quick = 2 * 60;      // steps it lasts, that it takes to come back, and in oxygen
+        const int Head = 8;                              // the rows of it, at the top
+        float foul; int drowning;                        // how much of what is round his head cannot be breathed, evened out
+        public float Sunk { get; private set; }          // rows of him that are in powder
+        public float Ease { get; private set; } = 1;     // what that, and what lies over him, leaves of his strength to move
+        bool wading;
         const int Rest = 120;                            // steps from his death until he is back where he began
         int waiting;
         readonly int homeX, homeY;
@@ -47,9 +55,11 @@ namespace Core
 
         public void MoveTo(int x, int y)
         {
+            wading = false;
             while (y < grid.H && !Fits(x, y)) y++;       // never into rock or sand: up to the first room for it
             if (y >= grid.H) return;
             if (Dead) { waiting = 0; Health = Full; Pain = 0; }
+            Air = 1; foul = 0;
             X = x; Y = y; Vx = Vy = 0; flung = false;
             Write(x, y, 0);
         }
@@ -78,13 +88,67 @@ namespace Core
                 flung |= px * px + py * py > .1f;
                 Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py));
             }
-            if (hurt <= 0) return;
-            Pain = 1;
+            if (hurt > 0) { Pain = 1; Lose(hurt); }
+        }
+
+        void Lose(float hurt)
+        {
             if (Immortal) return;
             Health = Math.Max(0, Health - hurt);
             if (Health > 0) return;
             waiting = Rest; Push = 0; written = false; Flying = false; Fuel = 1;
             for (int dy = 0; dy < Tall; dy++) for (int dx = 0; dx < Wide; dx++) if (grid.Get(atX + dx, atY + dy) == Mat.Actor) grid.Set(atX + dx, atY + dy, Mat.Air);
+        }
+
+        // what he breathes: whatever is round his head, three cells out. Any liquid, any gas but oxygen when it is thick, or powder
+        // over his face stops him. Without air he loses his health a point at a time, ten a second
+        void Breathe()
+        {
+            int n = 0, bad = 0, good = 0, face = 0;
+            for (int y = atY + Tall - Head; y < atY + Tall + 3; y++)
+                for (int x = atX - 3; x < atX + Wide + 3; x++)
+                {
+                    var kind = grid.KindAt(x, y);
+                    if (x >= atX && x < atX + Wide && y < atY + Tall) { if (kind == Kind.Powder) face++; continue; }
+                    if (kind == Kind.Static || kind == Kind.Powder) continue;
+                    n++;
+                    if (grid.Get(x, y) == Mat.Oxygen) good++; else if (kind == Kind.Liquid || kind == Kind.Gas) bad++;
+                }
+            bool buried = face * 2 >= Wide * Head;
+            foul += ((n == 0 ? 0 : bad / (float)n) - foul) * .1f;
+            if (!buried && n > 0 && good > .15f * n) Air = Math.Min(1, Air + 1 / Quick);
+            else if (buried || foul > .4f)
+            {
+                Air = Math.Max(0, Air - 1 / Lasts);
+                if (Air == 0 && ++drowning % 6 == 0) { Pain = Math.Max(Pain, .6f); Lose(1); }
+            }
+            else Air = Math.Min(1, Air + 1 / Back);
+        }
+
+        // how deep he is in powder, and how much of it lies on him: to the knees he goes at half his speed, under a hill he hardly moves
+        void Wade()
+        {
+            float held = 0, over = 0; wading = false;
+            for (int dy = 0; dy < Tall; dy++)
+                for (int dx = 0; dx < Wide; dx++)
+                {
+                    if (grid.KindAt(atX + dx, atY + dy) != Kind.Powder) continue;
+                    held += Material.All[(int)grid.Get(atX + dx, atY + dy)].density / 6;
+                    wading |= Settled(atX + dx, atY + dy);
+                }
+            Sunk = held / Wide;
+            if (!wading) { Ease = 1; return; }
+            for (int dx = 0; dx < Wide; dx++)
+                for (int y = atY + Tall; y < atY + Tall + 200 && grid.KindAt(atX + dx, y) == Kind.Powder; y++) over += Material.All[(int)grid.Get(atX + dx, y)].density / 6;
+            Ease = 1 / (1 + (float)Math.Pow(Sunk / 8, 1.5)) / (1 + over / Wide / 15);
+        }
+
+        // his cells are his again when what was in them has gone on
+        void Hold()
+        {
+            for (int dy = 0; dy < Tall; dy++)
+                for (int dx = 0; dx < Wide; dx++)
+                    if (grid.Get(atX + dx, atY + dy) != Mat.Actor && grid.KindAt(atX + dx, atY + dy) != Kind.Powder) { Write(atX, atY, 0); return; }
         }
         const float Thrown = 3.5f;                          // cells a step
 
@@ -93,7 +157,12 @@ namespace Core
             if (grid.Get(x, y) == Mat.Actor) return false;
             var kind = grid.KindAt(x, y);
             if (kind == Kind.Static) return true;
-            if (kind != Kind.Powder) return false;
+            if (kind != Kind.Powder || wading && y >= atY) return false;      // (in it, he goes through it; but what is under his feet holds him)
+            return Settled(x, y);
+        }
+
+        bool Settled(int x, int y)
+        {
             // sand holds weight once it lies on something: a grain in the air or adrift in a liquid, or one sitting on the head, does not
             var below = grid.KindAt(x, y - 1);
             return below != Kind.Empty && below != Kind.Liquid && grid.Get(x, y - 1) != Mat.Actor;
@@ -130,6 +199,10 @@ namespace Core
             if (Immortal) Health = Full;
             Feel();
             if (Dead) return;
+            Breathe();
+            if (Dead) return;
+            Hold();
+            Wade();
             int cx = atX, cy = atY;
             // the liquid at both sides says how deep the player is, how heavy the liquid is and where it is going
             int rows = 0, left = 0, right = 0, samples = 0; float weight = 0, flow = 0; int walls = 0;
@@ -190,6 +263,16 @@ namespace Core
             if (aloft == 0) Fuel = Math.Min(1, Fuel + 6f / Tank);
             else if (!swim && aloft > Pause) Fuel = Math.Min(1, Fuel + .4f / Tank);
             Vy = Math.Max(-8, Vy);
+            if (wading)
+            {
+                // up with the jump key held, as slowly as what is on him lets him; no blow throws him out of it either
+                if (swim) Vy = Jump;
+                Vy = Math.Min(Vy, Jump * Ease); Vx = Math.Max(-Run * Ease, Math.Min(Run * Ease, Vx));
+                // to the knees or less, he climbs out of it as he walks
+                int top = 0;
+                for (int dy = 0; dy < Tall; dy++) for (int dx = 0; dx < Wide; dx++) if (Settled(atX + dx, atY + dy) && grid.KindAt(atX + dx, atY + dy) == Kind.Powder) top = dy + 1;
+                if (walk != 0 && top <= Stair) { Vy = Math.Max(Vy, .5f); }
+            }
 
             // carried along by a current, and by deeper liquid on one side than on the other
             float push = slip;
@@ -253,11 +336,12 @@ namespace Core
                 for (int dy = 0; dy < Tall; dy++)
                     for (int dx = 0; dx < Wide; dx++)
                     {
+                        if (grid.Get(atX + dx, atY + dy) != Mat.Actor) continue;          // powder: it stays
                         grid.Set(atX + dx, atY + dy, Mat.Air);
                         if (!Inside(atX + dx, atY + dy)) left.Add((atX + dx, atY + dy));
                     }
             for (int dy = 0; dy < Tall; dy++)
-                for (int dx = 0; dx < Wide; dx++) taken.Add((x + dx, y + dy));
+                for (int dx = 0; dx < Wide; dx++) if (grid.KindAt(x + dx, y + dy) != Kind.Powder) taken.Add((x + dx, y + dy));
             if (!grid.MakeRoom(taken, Inside, left, x + Wide / 2, hit, false)) return;      // no room at all: better not to be written
             foreach (var (X, Y) in taken) grid.Set(X, Y, Mat.Actor);
             atX = x; atY = y; written = true;

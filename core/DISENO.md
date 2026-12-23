@@ -132,6 +132,14 @@ Manteniendo la tecla de saltar (un toque corto solo salta). Sube a 150 celdas/s,
 
 En la sala empieza **inmortal** (botón o tecla I): el daño se ve y las explosiones lo empujan, pero no pierde vida.
 
+## Aire
+
+20 segundos de reserva. Baja cuando lo que le rodea la **cabeza** (tres celdas alrededor) no se puede respirar: cualquier líquido, un gas espeso (más del 40% de ese espacio; unas motas no cuentan) o polvo que le tapa la mitad de la cara. Sin aire pierde vida de a 1 punto, 10 por segundo. Al respirar se llena en 8 segundos; con **oxígeno** alrededor, en 2, incluso bajo el agua. La barra aparece cuando baja del 100%. Inmortal, el aire baja igual pero no muere.
+
+## Polvo encima
+
+El polvo que cae **atraviesa** al jugador: ocupa sus celdas y lo tapa (del todo; la sal deja ver un poco). El que está bajo sus pies lo sostiene como siempre. Lo que tiene adentro y encima le saca fuerza: hasta la rodilla va a la mitad y sale caminando para arriba; a la cintura, a un cuarto; bajo una montaña casi no avanza (unas 3 celdas por segundo). Con la tecla de saltar cava hacia arriba al mismo ritmo, sin gastar jetpack: de 120 celdas de arena sale en unos 20 segundos, casi sin aire. Los polvos más pesados frenan más. Los sólidos no lo atraviesan. El peso no lastima.
+
 ## Lo que se ve dentro de un líquido
 
 Una sola regla para objetos y jugador, fila por fila: está adentro si a sus costados hay una **masa** de líquido (cuatro celdas, o encerrada por algo sólido). Gotas y películas no cuentan. Un objeto que tiene aire de un lado es un dique y se ve seco. Los polvos se tiñen según cuánto líquido tienen encima.
