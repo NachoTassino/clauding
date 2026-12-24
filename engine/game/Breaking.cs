@@ -96,7 +96,7 @@ public partial class Bodies
             var centre = World(pose, s, x + part.Mx, y + part.My);
             Scatter(Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop), centre - at, reach, blow);
         }
-        foreach (int i in dust) { var p = World(pose, s, i % s.W + .5f, i / s.W + .5f); Crumble(b.mat, p, p - at, blow); }
+        foreach (int i in dust) { var p = World(pose, s, i % s.W + .5f, i / s.W + .5f); Crumble(b.mat, p, p - at, blow, s.made[i]); }
         b.physics.Destroy();
         return true;
     }
@@ -121,7 +121,7 @@ public partial class Bodies
             if (Mathf.Abs(u) > size || Mathf.Abs(v) > size || piece.Has(u + size, v + size) || !Pane(x, y) || grid.Get(x, y) != mat) continue;
             float angle = Mathf.Atan2(v, u);
             if (u * u + v * v > 2 && Mathf.Sqrt(u * u + v * v) > reach * (.6f + .8f * Mathf.PerlinNoise(bend + Mathf.Cos(angle) * 2.5f, bend + Mathf.Sin(angle) * 2.5f))) continue;
-            piece.Add(u + size, v + size, Skin.At((int)mat, x, y));
+            piece.Add(u + size, v + size, Skin.At((int)mat, x, y)); piece.made[(v + size) * piece.W + u + size] = grid.made[y * grid.W + x];
             todo.Push((x + 1, y)); todo.Push((x - 1, y)); todo.Push((x, y + 1)); todo.Push((x, y - 1));
         }
         var shards = Shards(piece, new Vector2(size + .5f, size + .5f), reach * 3, out var dust);
@@ -132,7 +132,7 @@ public partial class Bodies
             Scatter(Create(part, mat, centre, PhysicsRotate.identity, striker * .4f, 0), centre - at, reach, blow);
         }
         Hanging(mat, fx, fy, size, striker * .1f);
-        foreach (int i in dust) { var p = new Vector2(fx - size + i % piece.W + .5f, fy - size + i / piece.W + .5f); Crumble(mat, p, p - at, blow); }
+        foreach (int i in dust) { var p = new Vector2(fx - size + i % piece.W + .5f, fy - size + i / piece.W + .5f); Crumble(mat, p, p - at, blow, piece.made[i]); }
         return true;
     }
     // what is left of the pane round the hole falls too, if it no longer touches anything else that stands
@@ -153,7 +153,7 @@ public partial class Bodies
                     }
                 if (held || cells.Count >= Slab) continue;
                 var whole = new Shape(x1 - x0 + 1, y1 - y0 + 1);
-                foreach (var (x, y) in cells) { whole.Add(x - x0, y - y0, Skin.At((int)mat, x, y)); grid.Set(x, y, Mat.Air); }
+                foreach (var (x, y) in cells) { whole.Add(x - x0, y - y0, Skin.At((int)mat, x, y)); whole.made[(y - y0) * whole.W + x - x0] = grid.made[y * grid.W + x]; grid.Set(x, y, Mat.Air); }
                 if (cells.Count < Crumb) continue;
                 whole.Weigh();
                 Create(whole, mat, new Vector2(x0 + whole.Mx, y0 + whole.My), PhysicsRotate.identity, speed, 0);
@@ -202,7 +202,7 @@ public partial class Bodies
                 // a crack is a cell wide: with none between them they would hold together like a puzzle
                 bool crack = s.Has(u + 1, v) && owner[i + 1] != k || s.Has(u, v + 1) && owner[i + s.W] != k;
                 if (crack) { dust.Add(i); continue; }
-                one.Add(u, v, s.tone[i]); one.burn[i] = s.burn[i]; one.charge[i] = s.charge[i];
+                one.Add(u, v, s.tone[i]); one.burn[i] = s.burn[i]; one.charge[i] = s.charge[i]; one.made[i] = s.made[i];
             }
             if (one.Count == 0) continue;
             foreach (var (part, x, y) in one.Parts())
@@ -220,12 +220,13 @@ public partial class Bodies
         b.physics.angularVelocity += Random.Range(-22f, 22f) * blow * near;
     }
 
-    void Crumble(Mat m, Vector2 at, Vector2 from, float blow)
+    void Crumble(Mat m, Vector2 at, Vector2 from, float blow, byte made)
     {
         // most of it is too fine to see
         int x = Mathf.FloorToInt(at.x), y = Mathf.FloorToInt(at.y);
         if (Random.value > .35f || grid.Get(x, y) != Mat.Air) return;
         var v = (from.normalized + new Vector2(Random.Range(-.4f, .4f), Random.Range(0f, .7f))) * Mathf.Min(blow * .06f, 1.8f) * Random.value;
         grid.Spout(x, y, Core.Material.All[(int)m].loosens, v.x, v.y);
+        if (made != 0) grid.Recall(x, y, (Mat)made);
     }
 }

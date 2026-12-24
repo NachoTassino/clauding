@@ -173,7 +173,21 @@ public partial class App : Script
         var body = bodies.Holding(x, y); var prop = body?.prop;
         if (prop != null && prop.still) return prop.name + "  (inmortal)";
         if (prop != null) return prop.name + " de " + Core.Material.All[(int)m].name + "  (objeto)" + (body.barrel != null ? "   vida " + body.barrel.life + "%" : prop.life > 0 ? "   chatarra" : "");
+        if (m == Mat.Alloy || m == Mat.Slag || m == Mat.SlagDust) return NameOf(m) + Mixed(x, y);
         return NameOf(m) + (Solid(m) && m != Mat.Actor ? grid.Holds(x, y) ? "  (objeto)" : "  (terreno)" : "");
+    }
+
+    // the colour of a metal when it is molten
+    static Color32 Molten(byte metal) => metal == (byte)Mat.Coal ? new Color32(70, 48, 44, 255) : tones[(int)Core.Material.All[metal].melts << 8 | 128];
+
+    // what a pool of alloy or a piece of slag is made of, the most first, and what comes of it as it is
+    readonly int[] parts = new int[Core.Material.All.Length];
+    public string Mixed(int x, int y)
+    {
+        int all = grid.Contents(x, y, parts, out int left); if (all == 0) return "";
+        var found = new List<int>(); for (int k = 1; k < parts.Length; k++) if (parts[k] > 0) found.Add(k); found.Sort((a, b) => parts[b].CompareTo(parts[a]));
+        string s = ""; for (int n = 0; n < found.Count; n++) { float share = parts[found[n]] * 100f / all; s += (n == 0 ? "   " : "  +  ") + Core.Material.All[found[n]].name + " " + (share < 10 ? share.ToString("0.0") : share.ToString("0")) + "%"; }
+        s += "   →  " + Core.Material.All[(int)Alloy.Judge(parts, all)].name; return grid.Get(x, y) != Mat.Alloy ? s : left > 0 ? s + ", en " + Mathf.CeilToInt(left / 60f) + " s" : s + "  (caliente)";
     }
 
     // ...what the pointer is on: a swatch of the bar, or else the room
@@ -510,6 +524,7 @@ public partial class App : Script
             if (m == 0 && !own[i] && grid.charge[i] == 0) { pixels[i] = tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             pixels[i] = own[i] ? Prop.Palette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] ? grid.shade[i] : m == (byte)Mat.Lava || m == (byte)Mat.Mercury ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
+            if (m == (byte)Mat.Alloy) pixels[i] = Color32.Lerp(pixels[i], Molten(grid.made[i]), .6f);      // what goes into it is seen in it, until it has stirred
             bool liquid = grid.KindAt(i - y * W, y) == Kind.Liquid;
             if (Skin.Has(m) && !liquid) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
             else if (y > 0 && y < H - 1 && liquid) pixels[i] = Surface(i, i - y * W, pixels[i]);

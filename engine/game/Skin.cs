@@ -61,6 +61,8 @@ public static class Skin
         Paint(Mat.Cupronickel, Cupronickel, 0x5f534c, 0x8d7f76, 0xaa9c92, 0xc3b7ad, 0xe3dad2, 0xc9835f);
         Paint(Mat.Solder, Solder, 0x5c646c, 0x868f97, 0xa3acb3, 0xbfc7cc, 0xe6ebee, 0xffffff);
         Paint(Mat.Steel, Steel, 0x2a333d, 0x4b5866, 0x657484, 0x8292a3, 0xb6c4d1, 0x5f8fd0);
+        Paint(Mat.Slag, Slag, 0x1f1a17, 0x352d28, 0x483e36, 0x5b4f44, 0x776858, 0x8c4a24);
+        Grain(Mat.SlagDust, .09f, 0x2b2420, 0x41372f, 0x56493e, 0x6e5f50, 0x9a5026);
         // powders: every grain has its own tone of a ramp and takes it along, a few of them the odd one
         Grain(Mat.Soil, .04f, 0x3a271c, 0x553b2a, 0x6e4e39, 0x89664b, 0x9b9184);
         Grain(Mat.Gravel, .06f, 0x3e3a42, 0x625c65, 0x868089, 0xaca6ac, 0x7d655c);
@@ -412,6 +414,17 @@ public static class Skin
         var a = Stones(x + (Value(x, y, 8, 8, 311) - .5f) * 6, y + (Value(x, y, 8, 8, 312) - .5f) * 6, 6.5f, 5.4f, 313);
         if (a.edge < .95f) return Value(x, y, 15, 12, 316) > .52f ? 1.05f + Hash(x, y, 317) * .4f : .04f;
         return .4f + (a.id - .5f) * .38f + a.dy * .3f - a.dx * .18f + (Hash(x, y, 318) > .985f ? .4f : 0) + Broad(x, y, 319);
+    }
+
+    // slag: what is left of a bad melt: a dark crust full of holes, each with a lip of light under it, and rust in the damp ones
+    static float Slag(int x, int y)
+    {
+        float bx = x + (Value(x, y, 9, 9, 401) - .5f) * 6, by = y + (Value(x, y, 9, 9, 402) - .5f) * 5; var hole = Stones(bx, by, 7.5f, 6, 403); var small = Stones(x + 80, y + 33, 3.6f, 3.2f, 406);
+        float rust = Value(x, y, 30, 24, 409) * .65f + Value(x, y, 8, 7, 410) * .35f, far = hole.dx * hole.dx + hole.dy * hole.dy * 1.4f, wide = hole.id > .45f ? .05f + hole.id * .07f : 0;
+        if (far < wide) return hole.dy < -.12f ? .34f : .02f; if (small.id > .8f && small.dx * small.dx + small.dy * small.dy < .1f) return .05f;
+        if (far < wide + .05f && hole.dy < 0) return .92f;                                               // the lip
+        if (rust > .6f && Hash(x, y, 411) < (rust - .56f) * 7) return 1.05f + (rust - .5f) * 1.2f + Hash(x, y, 412) * .25f;
+        return .46f + (small.id - .5f) * .26f + (Value(x, y, 13, 9, 413) - .5f) * .34f + small.dy * .14f + Broad(x, y, 414);
     }
 
     // wood: rows of thin short boards, each of its own shade, with the grain along them, and a knot in some

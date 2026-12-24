@@ -53,6 +53,10 @@ public partial class SelfTest
         app.Reset(); var walls = new[] { (3425, 3508, Mat.Bronze), (3551, 3615, Mat.Brass), (3677, 3749, Mat.RoseGold), (3803, 3890, Mat.Sterling), (3929, 3987, Mat.Electrum), (4105, 4177, Mat.Cupronickel), (4231, 4289, Mat.Solder), (4357, 4449, Mat.Steel) };
         foreach (var (_, wall, _) in walls) for (int x = wall - 2; x <= wall + 5; x++) for (int y = f; y < f + 40; y++) if (app.grid.Get(x, y) == Mat.Dirt) app.grid.Set(x, y, Mat.Air);
         for (int i = 0; i < 2400; i++) app.Step(); foreach (var (x, _, m) in walls) Is(m + " in its crucible", In(m, x, x + 100) + In(Core.Material.All[(int)m].melts, x, x + 100), 1200);
+        // the furnace: molten by itself; the copper let in; the lava out, or put out; and it is bronze
+        int Basin(Mat m) { int n = 0; for (int y = 154; y < 184; y++) for (int x = 4404; x <= 4456; x++) if (app.grid.Get(x, y) == m) n++; return n; }
+        Is("slag that the furnace melts", Basin(Mat.Alloy), 200); for (int x = 4404; x <= 4456; x++) for (int y = 168; y <= 169; y++) app.grid.Set(x, y, Mat.Air); for (int i = 0; i < 900; i++) app.Step(); app.grid.Contents(4430, 155, new int[Core.Material.All.Length], out _); told.Add(app.Mixed(4430, 155));
+        for (int x = 4456; x <= 4462; x++) for (int y = 140; y <= 149; y++) app.grid.Set(x, y, Mat.Air); for (int i = 0; i < 1500; i++) app.Step(); Is("bronze of it once the lava ran out", Basin(Mat.Bronze), 300);
         Add("the examples of the new half do what they show", wrong.Count == 0, string.Join(", ", told) + (wrong.Count > 0 ? "; WRONG: " + string.Join(", ", wrong) : "")); app.plan = TestRoom;
     }
     int Diamonds;

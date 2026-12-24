@@ -11,12 +11,13 @@ namespace Core
         public readonly byte[] tone;              // each pixel keeps its own shade wherever the body goes
         public readonly byte[] burn;              // and its own fire, as Cells.life has it
         public readonly byte[] charge;            // and electricity, as Cells.charge
+        public readonly byte[] made;              // and of slag, what metal it was, as Cells.made
         public int Count { get; private set; }
         public float Mx, My;                      // centre of mass, in pixels from the bottom left corner
 
         public Shape(int w, int h)
         {
-            W = w; H = h; full = new bool[w * h]; tone = new byte[w * h]; burn = new byte[w * h]; charge = new byte[w * h];
+            W = w; H = h; full = new bool[w * h]; tone = new byte[w * h]; burn = new byte[w * h]; charge = new byte[w * h]; made = new byte[w * h];
         }
 
         public void Add(int x, int y, byte shade) { if (!full[y * W + x]) Count++; full[y * W + x] = true; tone[y * W + x] = shade; }
@@ -57,7 +58,7 @@ namespace Core
                 {
                     part.Add(i % W - x0, i / W - y0, tone[i]);
                     int j = (i / W - y0) * part.W + i % W - x0;
-                    part.burn[j] = burn[i]; part.charge[j] = charge[i];
+                    part.burn[j] = burn[i]; part.charge[j] = charge[i]; part.made[j] = made[i];
                 }
                 part.Weigh();
                 parts.Add((part, x0, y0));

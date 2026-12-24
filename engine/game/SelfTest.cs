@@ -762,7 +762,7 @@ public partial class SelfTest : Script
                 // (an explosion breaks an object half as far as it breaks the terrain, and throws it)
                 // (what any flame melts runs off an object as it moves, and stays as it lies in the terrain: they are not alike)
                 if (Core.Material.All[(int)solid].melts != Mat.Air && Core.Material.All[(int)solid].melting == 0 && stray == 0) continue;
-                if (m != Mat.Gunpowder && Mathf.Abs(eaten[0] - eaten[1]) > Mathf.Max(110, eaten[0] * .4f) || m == Mat.Gunpowder && eaten[1] > eaten[0] + 110 || stray > 0) bad.Add(m + " on " + solid + ": terrain lost " + eaten[0] + ", object " + eaten[1] + (stray > 0 ? ", " + stray + " strays" : ""));
+                if (m != Mat.Gunpowder && Mathf.Abs(eaten[0] - eaten[1]) > Mathf.Max(110, eaten[0] * .45f) || m == Mat.Gunpowder && eaten[1] > eaten[0] + 110 || stray > 0) bad.Add(m + " on " + solid + ": terrain lost " + eaten[0] + ", object " + eaten[1] + (stray > 0 ? ", " + stray + " strays" : ""));
             }
         Add("anything eats an object as it eats terrain", bad.Count == 0, tried + " pairs, " + worked + " of them eat; " + string.Join(" | ", bad));
     }

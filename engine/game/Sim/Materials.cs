@@ -14,7 +14,8 @@ namespace Core
         // more metals and what comes of mixing them molten: see Alloy
         Tin, Zinc, Lead, Nickel, Bronze, Brass, RoseGold, Sterling, Electrum, Cupronickel, Solder, Steel,
         TinDust, ZincDust, LeadDust, NickelDust, BronzeDust, BrassDust, RoseGoldDust, SterlingDust, ElectrumDust, CupronickelDust, SolderDust, SteelDust,
-        MoltenTin, MoltenZinc, MoltenLead, MoltenNickel, MoltenBronze, MoltenBrass, MoltenRoseGold, MoltenSterling, MoltenElectrum, MoltenCupronickel, MoltenSolder, MoltenSteel }
+        MoltenTin, MoltenZinc, MoltenLead, MoltenNickel, MoltenBronze, MoltenBrass, MoltenRoseGold, MoltenSterling, MoltenElectrum, MoltenCupronickel, MoltenSolder, MoltenSteel,
+        Alloy, Slag, SlagDust }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
@@ -171,6 +172,10 @@ namespace Core
             new Material("cuproníquel derretido", Kind.Liquid, 8.22f, 5, .3f, .25f, 0xffc8a0, 6, harm: 100, resists: 1, lasts: 100, life: 150, spread: 100, hides: .88f, shines: 0xff9058, sets: Mat.Cupronickel, quenched: Mat.CupronickelDust),
             new Material("soldadura derretida", Kind.Liquid, 8.37f, 5, .3f, .25f, 0xd8d4d2, 6, harm: 100, resists: 2, lasts: 60, life: 150, spread: 100, hides: .88f, shines: 0xe89a70, sets: Mat.Solder, quenched: Mat.SolderDust),
             new Material("acero derretido", Kind.Liquid, 7.61f, 5, .3f, .25f, 0xffd08a, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xffa050, sets: Mat.Steel, quenched: Mat.SteelDust),
+            // any metals together: see Alloy
+            new Material("aleación", Kind.Liquid, 9, 5, .3f, .25f,          0xffa860, 6, harm: 100, resists: 2, lasts: 60, hides: .88f, shines: 0xffa050, sets: Mat.Slag, quenched: Mat.SlagDust),
+            new Material("escoria", Kind.Static, 7.5f, 0, 0, 0,             0x4a4038, 18, eaten: .1f, stands: .8f, loosens: Mat.SlagDust, snaps: 10, resists: 4, tough: 8, melts: Mat.Alloy),
+            new Material("polvo de escoria", Kind.Powder, 7.2f, 0, 0, 0,    0x453b34, 44, eaten: .1f, resists: 4, melts: Mat.Alloy),
         };
     }
 }

@@ -90,7 +90,13 @@ Todo metal tiene su sólido, su polvo y su líquido derretido.
 
 **Estaño, zinc, plomo y níquel.** Los tres primeros se funden con cualquier llama (`melting` 0). El plomo frena la radiación, como todo metal. Al níquel lo atrae el imán.
 
-Dos metales derretidos que se tocan hacen su aleación en la proporción real (`Sim/Alloys.cs`, una fila cada una), contando celdas; lo que sobra queda como estaba y no se pierde nada:
+Los metales derretidos que se tocan, sean cuales sean, se vuelven un solo líquido: **aleación** (`Sim/Alloys.cs`). Cada celda recuerda de qué metal era, así que los porcentajes se cuentan y no se pierde nada. Apuntándole se ve la mezcla, en qué va a terminar y cuánto falta.
+
+- **Caliente** no se solidifica: con lava, plasma o algo que arda al lado, o del otro lado de una pared de hasta 4 celdas.
+- **Quieta y sin calor**, a los 5 segundos se solidifica toda junta. Si la proporción es la de una aleación, sale esa; si no, **escoria**.
+- **Margen:** 15% sobre la parte del metal que menos lleva (en el bronce, estaño de 10,6% a 14,4%), y nunca menos de un punto (acero: de 1% a 3% de carbón). De otros metales se admite hasta 1%.
+- **La escoria recuerda** de qué está hecha, también como objeto, rota o en polvo. Recalentada es la misma mezcla, y se corrige agregando lo que falta: el polvo y lo derretido entran siempre; un metal sólido, sólo si la mezcla está al fuego. El agua la vuelve polvo.
+- Se quiebra, conduce mal, no la atrae el imán y el ácido la come rápido. El carbón sólo entra en una mezcla con hierro.
 
 | Aleación | De | Qué tiene de propio |
 |---|---|---|
@@ -103,7 +109,7 @@ Dos metales derretidos que se tocan hacen su aleación en la proporción real (`
 | Soldadura | estaño 3, plomo 2 | se funde con una llama |
 | Acero | metal 49, carbón 1 | duro como la obsidiana y no se quiebra; la lava no lo funde; magnético |
 
-El "metal" de siempre hace de hierro. En la sala, la fundición tiene un crisol por aleación: se rompe la pared de tierra y se mezclan.
+El "metal" de siempre hace de hierro. En la sala, la fundición tiene un crisol por aleación (se rompe la pared de tierra y se mezclan) y un horno con escoria para corregir.
 
 **Plasma:** la energía más caliente. Funde piedra en lava y todo lo demás que se funda; en oxígeno se propaga. Aparece cuando una chispa toca oxígeno. **Radiación:** va derecho y atraviesa todo menos el metal, perdiéndose de a poco (en líquidos, menos). Carga cristales, enciende diamantes, excita uranio, prende fósforo y gas, y lastima al jugador. A los barriles no les hace nada.
 

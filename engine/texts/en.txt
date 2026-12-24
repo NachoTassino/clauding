@@ -274,6 +274,12 @@ Carbón y presión = Coal and pressure
 Minerales sueltos = Loose minerals
 Obsidiana fina = Thin obsidian
 Mármol fino = Thin marble
+aleación = alloy
+escoria = slag
+polvo de escoria = slag dust
+en = in
+caliente = hot
+Horno para corregir = Furnace to put right
 # kinds of part
 PROYECTILES = Projectiles
 salen volando = they fly out

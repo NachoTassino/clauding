@@ -228,5 +228,14 @@ public partial class App
             kept.Add((a, x + 4, f + 4, wall - 1, f + 27)); if (b != Mat.Coal) kept.Add((b, wall + 3, f + 4, x + 96, f + 27));
             Sign(x + 50, f + 48, NameOf(alloy));
         }
+
+        // a furnace: slag, of copper with too much tin, over lava that melts it through the wall; and on a board of earth the copper it lacks to be
+        // bronze. At the foot, a stopper of earth to let the lava out, for it to cool
+        int o = 4400, g = First; Fill(o, g, o + 60, g + 44, Mat.Granite); Fill(o + 4, g, o + 60, g + 9, Mat.Lava); Fill(o + 57, g, o + 60, g + 9, Mat.Dirt); Fill(o + 4, g + 14, o + 56, g + 44, Mat.Air);
+        for (int k = 0; k < 212; k++) { int x = o + 4 + k % 53, y = g + 14 + k / 53; grid.Set(x, y, Mat.Slag); grid.Recall(x, y, k % 5 == 2 ? Mat.Tin : Mat.Copper); }
+        Fill(o + 4, g + 28, o + 56, g + 29, Mat.Dirt); for (int k = 0; k < 126; k++) grid.Set(o + 9 + k % 42, g + 30 + k / 42, Mat.CopperDust);
+        Sign(o + 30, g + 60, "Horno para corregir");
+        // and a heap of the dust of slag, and a block of it
+        Fill(4500, g, 4540, g + 9, Mat.SlagDust); Fill(4570, g, 4609, g + 39, Mat.Slag); Sign(4552, g + 52, NameOf(Mat.Slag));
     }
 }

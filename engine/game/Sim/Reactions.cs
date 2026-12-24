@@ -10,7 +10,7 @@ namespace Core
         // what a loose material does to its neighbours before it moves. True when it is no longer there to move
         bool Reacts(int x, int y, int i, Mat m) => m switch
         {
-            Mat.Lava => Lava(x, y), Mat.Acid => Acid(x, y), Mat.Molecular => Acid(x, y), _ when Material.All[(int)m].sets != Mat.Air => Molten(x, y, i),
+            Mat.Lava => Lava(x, y), Mat.Acid => Acid(x, y), Mat.Molecular => Acid(x, y), Mat.Alloy => Blend(x, y, i), _ when Material.All[(int)m].sets != Mat.Air => Molten(x, y, i),
             Mat.Freezing => Freezing(x, y), Mat.Cement => Cement(x, y, i), Mat.Salt => Salt(x, y), Mat.Sodium => Sodium(x, y, i),
             Mat.Soil => Soil(x, y), Mat.Snow => Snow(x, y), Mat.Phosphorus => Phosphorus(x, y, i),
             _ => false
@@ -177,10 +177,10 @@ namespace Core
                 if (!In(X, Y)) continue;
                 if (Wet((Mat)mat[Y * W + X])) { Boil(X, Y); Set(x, y, info.quenched); return true; }
                 Heat(X, Y); if (Material.All[(int)info.sets].melting > 0) Melt(X, Y, 0, .02f);      // (one that melts so easily is not hot enough to melt another, or they would keep each other molten)
-                if (Material.All[mat[Y * W + X]].burns != 0 && Chance() < .1f) Ignite(X, Y);
+                if (Material.All[mat[Y * W + X]].burns != 0 && !(mat[i] == (byte)Mat.Molten && mat[Y * W + X] == (byte)Mat.Coal) && Chance() < .1f) Ignite(X, Y);      // (coal goes into iron, see Alloy)
             }
             Wake(x, y);
-            byte was = mat[i]; Mingle(x, y); if (mat[i] != was) return true;
+            if (Mingle(x, y, i)) return true;
             if (!Open(x, y - 1) && Chance() < .25f && --life[i] == 0) { Harden(x, y, info.sets); return true; }      // not in mid air
             return false;
         }

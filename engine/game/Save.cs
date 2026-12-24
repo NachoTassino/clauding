@@ -11,7 +11,7 @@ using Engine;
 // and sparks, is not kept. Materials, parts and ready-made objects go by name, so that a later version, with others or in another order, still reads it
 public partial class App
 {
-    const string Mark = "COREFALL"; const int Format = 3; public const string Slot = "partida.sav";
+    const string Mark = "COREFALL"; const int Format = 4; public const string Slot = "partida.sav";
     public static bool Saved => File.Exists(Path.Combine(Game.Folder, Slot)) || File.Exists(Path.Combine(Game.Folder, Slot + ".bak"));
     Task writing;
 
@@ -74,7 +74,7 @@ public partial class Bodies
         foreach (var b in all)
         {
             var s = b.shape; var p = b.physics; w.Write((byte)b.mat); w.Write(b.prop?.name ?? ""); w.Write(s.W); w.Write(s.H); w.Write(s.Mx); w.Write(s.My);
-            foreach (bool f in s.full) w.Write(f); w.Write(s.tone); w.Write(s.burn); w.Write(s.charge);
+            foreach (bool f in s.full) w.Write(f); w.Write(s.tone); w.Write(s.burn); w.Write(s.charge); w.Write(s.made);
             var at = p.position; w.Write(at.x); w.Write(at.y); w.Write(p.rotation.cos); w.Write(p.rotation.sin); var v = p.linearVelocity; w.Write(v.x); w.Write(v.y); w.Write(p.angularVelocity); w.Write(b.owed);
             var k = b.barrel; w.Write(k != null); if (k == null) continue;
             w.Write(k.life); w.Write(k.left); w.Write(k.owed); w.Write(k.hurt); w.Write(k.since); w.Write(k.tick); w.Write(k.fuse); w.Write(k.holes.Count); foreach (var (hu, hv, du, dv) in k.holes) { w.Write(hu); w.Write(hv); w.Write(du); w.Write(dv); }
@@ -88,7 +88,7 @@ public partial class Bodies
         {
             var mat = (Mat)mats[r.ReadByte()]; string name = r.ReadString(); int w = r.ReadInt32(), h = r.ReadInt32(); if (w < 1 || h < 1 || w > App.W || h > App.W) throw new InvalidDataException("an object of " + w + " x " + h);
             float mx = r.ReadSingle(), my = r.ReadSingle(); var s = new Shape(w, h); var full = r.ReadBytes(w * h); var tone = r.ReadBytes(w * h); for (int i = 0; i < full.Length; i++) if (full[i] != 0) s.Add(i % w, i / w, tone[i]);
-            r.ReadBytes(w * h).CopyTo(s.burn, 0); r.ReadBytes(w * h).CopyTo(s.charge, 0); s.Mx = mx; s.My = my;
+            r.ReadBytes(w * h).CopyTo(s.burn, 0); r.ReadBytes(w * h).CopyTo(s.charge, 0); r.ReadBytes(w * h).CopyTo(s.made, 0); for (int i = 0; i < s.made.Length; i++) s.made[i] = mats[s.made[i]]; s.Mx = mx; s.My = my;
             var at = new Vector2(r.ReadSingle(), r.ReadSingle()); float cos = r.ReadSingle(), sin = r.ReadSingle(); var turn = PhysicsRotate.FromRadians(MathF.Atan2(sin, cos));
             var speed = new Vector2(r.ReadSingle(), r.ReadSingle()); float spin = r.ReadSingle(); int owed = r.ReadInt32(); Barrel k = null;
             if (r.ReadBoolean()) { k = new Barrel { life = r.ReadInt32(), left = r.ReadSingle(), owed = r.ReadInt32(), hurt = r.ReadBoolean(), since = r.ReadInt32(), tick = r.ReadInt32(), fuse = r.ReadInt32() }; k.was = k.life * 60 - k.owed; for (int i = r.ReadInt32(); i > 0; i--) k.holes.Add((r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32())); }
@@ -108,7 +108,7 @@ namespace Core
         {
             w.Write(W); w.Write(H); w.Write(seed); w.Write(frame); int n = W * H; var m = new byte[n]; for (int i = 0; i < n; i++) m[i] = held[i] || mat[i] == (byte)Mat.Actor ? (byte)0 : mat[i];
             var tone = (byte[])shade.Clone(); for (int i = 0; i < n; i++) if (m[i] != mat[i]) tone[i] = 0;
-            w.Write(m); w.Write(tone); w.Write(life); w.Write(charge); w.Write(roamed); foreach (var a in new[] { vx, vy }) w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())); w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan()));
+            w.Write(m); w.Write(tone); w.Write(life); w.Write(charge); w.Write(made); w.Write(roamed); foreach (var a in new[] { vx, vy }) w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())); w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan()));
             w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(alone.AsSpan())); w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(calm.AsSpan()));
             w.Write(due.Count); foreach (var d in due) { w.Write(d.x); w.Write(d.y); w.Write(d.r); w.Write((byte)d.holds); w.Write(d.amount); w.Write((byte)d.energy); }
         }
@@ -117,9 +117,9 @@ namespace Core
         {
             if (r.ReadInt32() != W || r.ReadInt32() != H) throw new InvalidDataException("a room of another size"); seed = r.ReadUInt32() | 1; frame = r.ReadByte(); int n = W * H;
             void Into(Span<byte> a) { while (a.Length > 0) { int got = r.Read(a); if (got == 0) throw new EndOfStreamException(); a = a.Slice(got); } }
-            Into(mat); Into(shade); Into(life); Into(charge); Into(roamed); foreach (var a in new[] { vx, vy }) Into(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())); Into(System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan()));
+            Into(mat); Into(shade); Into(life); Into(charge); Into(made); Into(roamed); foreach (var a in new[] { vx, vy }) Into(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())); Into(System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan()));
             var flags = new byte[n]; Into(flags); for (int i = 0; i < n; i++) alone[i] = flags[i] != 0; Into(flags); for (int i = 0; i < n; i++) calm[i] = flags[i] != 0;
-            for (int i = 0; i < n; i++) { mat[i] = mats[mat[i]]; if (mat[i] == 0) life[i] = charge[i] = 0; if (!float.IsFinite(vx[i])) vx[i] = 0; if (!float.IsFinite(vy[i])) vy[i] = 0; }
+            for (int i = 0; i < n; i++) { mat[i] = mats[mat[i]]; made[i] = Keeps[mat[i]] ? mats[made[i]] : (byte)0; if (mat[i] == 0) life[i] = charge[i] = 0; if (!float.IsFinite(vx[i])) vx[i] = 0; if (!float.IsFinite(vy[i])) vy[i] = 0; }
             for (int k = r.ReadInt32(); k > 0; k--) due.Add((r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), (Mat)mats[r.ReadByte()], r.ReadInt32(), (Mat)mats[r.ReadByte()]));
             Mark(0, 0, W - 1, H - 1);
         }

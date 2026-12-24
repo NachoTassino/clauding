@@ -9,30 +9,43 @@ namespace Core
     {
         public static void Alloys(Action<string, bool, string> report) { add = report; Mixed(); Left(); Metals(); Weighed(); }
 
-        // in the real proportion it all becomes the alloy, and sets as it; with too much of one, that is left over
+        static Mat Pour(Mat metal) => metal == Mat.Coal ? Mat.Coal : Material.All[(int)metal].melts;
+        // `n` cells of two metals molten, so many of them of the second, spread evenly
+        static Cells Melt2(Mat a, Mat b, int n, int second) { var g = Box(62, 60); for (int k = 0; k < n; k++) g.Set(1 + k % 60, 1 + k / 60, (k + 1) * second / n > k * second / n ? Pour(b) : Pour(a)); return g; }
+
+        // in the real proportion all of it sets, at once, as the alloy; and within the margin, not past it
         static void Mixed()
         {
             var wrong = new List<string>(); var told = new List<string>();
             foreach (var r in Alloy.All)
             {
-                var g = Box(62, 60); int n = 60 * 20, second = (int)Math.Round(n * r.with / (double)(r.of + r.with)); bool coal = r.b == Mat.Coal;
-                // the lighter below, so that they have to go through each other; coal in bits
-                for (int k = 0; k < n; k++) { int x = 1 + k % 60, y = 1 + k / 60; bool other = coal ? k % 50 == 25 : Material.All[(int)r.a].density < Material.All[(int)r.b].density ? k >= n - second : k < second; g.Set(x, y, other ? r.b : r.a); }
-                int a = g.Count(r.a), b = g.Count(r.b); Run(g, 900); int made = g.Count(r.makes), sets = 0; Run(g, 6000); var solid = Material.All[(int)r.makes].sets; sets = g.Count(solid) + g.Count(Material.All[(int)solid].loosens); int all = Matter(g) - Matter(Box(62, 60));
-                told.Add(solid + " " + sets * 100 / n + "%"); if (sets < n * .8f) wrong.Add(solid + ": " + a + " " + r.a + " and " + b + " " + r.b + " gave " + made + ", then " + sets + " of " + n); if (all > n || all < n - 60) wrong.Add(solid + ": of " + n + " cells " + all + " are left");
+                const int n = 1200; int right = (int)Math.Round(n * r.with / (double)(r.of + r.with)); var g = Melt2(r.a, r.b, n, right); int set = 0, before = Matter(g); while (set < 4000 && g.Count(r.makes) == 0) { g.Step(); set++; }
+                if (g.Count(r.makes) != n || Matter(g) != before) wrong.Add(r.makes + ": " + g.Count(r.makes) + " of " + n + ", matter " + Matter(g) + " of " + before); told.Add(r.makes + " " + (set / 60f).ToString("0.0") + " s"); if (set < 300 || set > 1500) wrong.Add(r.makes + " sets in " + set);
+                float margin = Math.Max(Alloy.Error * right, Alloy.Grain * n);
+                foreach (var (off, good) in new[] { (-.9f, true), (.9f, true), (-1.3f, false), (1.3f, false) })
+                {
+                    int second = right + (int)Math.Round(margin * off); if (second < 1) continue; g = Melt2(r.a, r.b, n, second); Run(g, 1800); bool made = g.Count(r.makes) == n; if (made != good && !(second < n * Alloy.Grain)) wrong.Add(r.makes + " with " + second * 100f / n + "% of " + r.b + ": " + g.Count(r.makes) + ", slag " + g.Count(Mat.Slag));
+                }
             }
-            Judge("each alloy comes of its two metals molten, in the real proportion", wrong, "of 1200 cells: " + string.Join(", ", told));
+            Judge("each alloy comes of its real proportion, give or take 15%, all at once", wrong, "sets in: " + string.Join(", ", told));
         }
 
+        // what is wrong is slag, which remembers; hot, it stays molten; and put right, it is the alloy
         static void Left()
         {
-            var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); }
-            // half copper and half tin: all the bronze there can be takes seven of copper to one of tin, and the rest of the tin is tin
-            var g = Box(62, 40); Fill(g, Mat.MoltenTin, 1, 1, 60, 5); Fill(g, Mat.MoltenCopper, 1, 6, 60, 10); Run(g, 8000); int bronze = g.Count(Mat.Bronze), tin = g.Count(Mat.Tin), copper = g.Count(Mat.Copper); Is("bronze " + bronze + ", tin " + tin + ", copper " + copper, bronze > 250 && bronze <= 344 && tin >= 257 && bronze % 8 == 0 && tin + copper + bronze + g.Count(Mat.TinDust) + g.Count(Mat.CopperDust) == 600);
-            // what has no business with each other stays apart
-            g = Box(62, 40); Fill(g, Mat.MoltenLead, 1, 1, 60, 5); Fill(g, Mat.MoltenGold, 1, 6, 60, 10); Run(g, 8000); Is("lead and gold " + g.Count(Mat.Lead) + " " + g.Count(Mat.Gold), g.Count(Mat.Lead) == 300 && g.Count(Mat.Gold) == 300);
+            var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var of = new int[Material.All.Length];
+            int Made(Cells c, Mat m) { int k = 0; for (int i = 0; i < c.mat.Length; i++) if (c.made[i] == (byte)m) k++; return k; }
+            var g = Melt2(Mat.Copper, Mat.Tin, 600, 300); Run(g, 1800); Is("half and half: slag " + g.Count(Mat.Slag) + ", of tin " + Made(g, Mat.Tin), g.Count(Mat.Slag) == 600 && Made(g, Mat.Tin) == 300 && Made(g, Mat.Copper) == 300);
+            var l = Melt2(Mat.Lead, Mat.Gold, 600, 200); Run(l, 1800); Is("lead and gold: slag " + l.Count(Mat.Slag), l.Count(Mat.Slag) == 600);
+            var three = Melt2(Mat.Copper, Mat.Tin, 600, 75); for (int x = 1; x <= 60; x++) three.Set(x, 12, Mat.MoltenZinc); Run(three, 1800); Is("a third metal: slag " + three.Count(Mat.Slag), three.Count(Mat.Slag) == 660);
+            var bronze = Box(62, 60); Fill(bronze, Mat.MoltenBronze, 1, 1, 60, 10); Fill(bronze, Mat.MoltenBronze, 1, 11, 60, 12); for (int x = 1; x <= 60; x++) bronze.Set(x, 13, x % 8 == 0 ? Mat.MoltenTin : Mat.MoltenCopper); Run(bronze, 2400); Is("bronze with more of the same is bronze " + bronze.Count(Mat.Bronze), bronze.Count(Mat.Bronze) == 780);
+            // in a crucible over lava: slag melts through its floor, stays molten a minute, takes in dust, and sets once the fire is gone
+            var c = Box(62, 60); Fill(c, Mat.Lava, 1, 1, 60, 5); Fill(c, Mat.Granite, 1, 6, 60, 9); for (int k = 0; k < 240; k++) { int x = 1 + k % 60, y = 10 + k / 60; c.Set(x, y, Mat.Slag); c.Recall(x, y, k % 5 == 0 ? Mat.Tin : Mat.Copper); }
+            Run(c, 1200); Is("slag over lava: molten " + c.Count(Mat.Alloy), c.Count(Mat.Alloy) == 240); Run(c, 3600); int still = c.Count(Mat.Alloy); c.Contents(30, 11, of, out int left); Is("after a minute " + still + ", " + of[(int)Mat.Tin] + " of tin, sets in " + left, still == 240 && of[(int)Mat.Tin] == 48 && left < 0);
+            Fill(c, Mat.CopperDust, 1, 20, 60, 21); for (int x = 1; x <= 24; x++) c.Set(x, 22, Mat.CopperDust); Run(c, 1200); int all = c.Contents(30, 11, of, out _); Is("with copper " + all + ", " + of[(int)Mat.Tin] + " of tin", all == 384 && of[(int)Mat.Tin] == 48);
+            Fill(c, Mat.Air, 1, 1, 60, 5); int cools = 0; while (cools < 2000 && c.Count(Mat.Bronze) == 0) { c.Step(); cools++; } Is("put right it is bronze " + c.Count(Mat.Bronze) + " after " + cools, c.Count(Mat.Bronze) == 384 && cools >= 280 && cools <= 420);
             g = Box(62, 40); Fill(g, Mat.Copper, 1, 1, 60, 5); Fill(g, Mat.Tin, 1, 6, 60, 10); Run(g, 2000); Is("cold they do nothing", g.Count(Mat.Copper) == 300 && g.Count(Mat.Tin) == 300);
-            Judge("what is over the proportion is left as it was, and strangers do not mix", wrong, "half and half of copper and tin: " + bronze + " of bronze, " + tin + " of tin and " + copper + " of copper");
+            Judge("a wrong mix is slag, which remembers what it is of and can be put right", wrong, "slag of 20% of tin, molten over lava, with the copper it lacked: 384 cells of bronze, " + (cools / 60f).ToString("0.0") + " s after the fire went");
         }
 
         // a flame melts tin, lead and solder; lava all but steel; and a magnet takes its own
@@ -67,9 +80,19 @@ namespace Core
 
 public partial class SelfTest
 {
+    // a block of slag that falls, is cut in two and melts is of what it was
+    void Remembered()
+    {
+        Bare(); var g = app.grid; var b = app.bodies.Drop(new Vector2(320, 26), 24, 24, Mat.Slag); app.Step(); foreach (var (x, y) in b.cells) g.Recall(x, y, (x + y) % 4 == 0 ? Mat.Lead : Mat.Tin); int lead = 0; void Leads() { lead = 0; for (int i = 0; i < g.mat.Length; i++) if (g.made[i] == (byte)Mat.Lead) lead++; }
+        Leads(); int was = lead; for (int i = 0; i < 200; i++) app.Step(); Leads(); int fallen = lead; app.bodies.Slice(new Vector2(320, 5), new Vector2(320, 80), 1, 14); for (int i = 0; i < 100; i++) app.Step(); Leads(); int two = app.bodies.list.Count, kept = 0, all = 0; foreach (var o in app.bodies.list) { all += o.shape.Count; } kept = lead;
+        Fill(g, Mat.Lava, 300, 12, 306, 60); Fill(g, Mat.Lava, 345, 12, 352, 60); Fill(g, Mat.Lava, 300, 40, 352, 60); for (int i = 0; i < 900; i++) app.Step(); int melted = g.Count(Mat.Alloy); Leads();
+        Add("an object of slag remembers too, falling, cut and molten", was == 144 && Mathf.Abs(fallen - was) <= 2 && two == 2 && Mathf.Abs(kept - all / 4f) < 8 && melted > 200 && Mathf.Abs(lead - (g.Count(Mat.Alloy) + g.Count(Mat.Slag) + g.Count(Mat.SlagDust)) / 4f) < 14, was + " of lead, " + fallen + " once it fell, " + kept + " of " + all + " in " + two + " pieces; " + melted + " molten, " + lead + " of lead");
+    }
+
     // radiation does a barrel nothing, though it hurts him
     void Kegless()
     {
+        Remembered();
         Bare(); foreach (int k in new[] { 0, 1, 2 }) app.bodies.Drop(new Vector2(300 + k * 60, 22), new[] { Prop.Barrel, Prop.Cold, Prop.Acid }[k]); for (int i = 0; i < 30; i++) app.Step();
         for (int i = 0; i < 600; i++) { for (int k = 0; k < 30; k++) { int x = Engine.Random.Range(280, 440), y = Engine.Random.Range(12, 50); if (app.grid.Get(x, y) == Mat.Air) app.grid.Set(x, y, Mat.Radiation); } app.Step(); }
         var kegs = app.bodies.list.FindAll(b => b.barrel != null); Add("radiation does nothing to a barrel", kegs.Count == 3 && kegs.TrueForAll(b => b.barrel.life == 100 && !b.barrel.hurt), kegs.Count + " barrels in it for ten seconds, life " + string.Join(", ", kegs.ConvertAll(b => b.barrel.life)));
