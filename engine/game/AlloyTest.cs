@@ -82,6 +82,28 @@ public partial class SelfTest
 {
     // a table of steel with lava under it, not touching it, and a ball of bronze on it, loose or fixed: it melts from below, little by little.
     // And a furnace half full. How it goes, by the second
+    // a vessel made of one object: what it holds is its load, and does not lift it, nor dye who stands beside it
+    void Silo()
+    {
+        Cells g; const int L = 300, R = 376;
+        void Build(Mat of, int tall, int floor) { Bare(); g = app.grid; var d = new Dictionary<(int x, int y), byte>(); for (int y = 12; y <= tall; y++) for (int x = L; x <= R; x++) if (x <= L + 10 || x >= R - 10 || y >= floor && y <= floor + 4) d[(x, y)] = 100; app.bodies.Adopt(d, of); }
+        Build(Mat.Wood, 100, 31); for (int i = 0; i < 60; i++) app.Step();
+        float from = app.bodies.list[0].physics.position.y * 10, top = from;
+        for (int i = 0; i < 340; i++) { if (i < 40) Fill(app.grid, Mat.Water, 314, 50 + i, 362, 50 + i); app.Step(); top = Mathf.Max(top, app.bodies.list[0].physics.position.y * 10); }
+        int held = app.grid.Count(Mat.Water);
+        Add("a silo of wood stays on the floor when it is filled with water", top < from + 1.5f && held > 1500, "rises " + (top - from).ToString("0.0") + " cells, holds " + held + " of water");
+
+        int Tinted() { app.Draw(); int n = 0; foreach (var c in app.veil.over) if (c.a > 0) n++; return n; }
+        string told = ""; bool good = true;
+        foreach (var what in new[] { Mat.Water, Mat.Lava }) foreach (int way in new[] { 1, -1 })
+        {
+            Build(Mat.Steel, 60, 12); Fill(app.grid, what, L + 11, 17, R - 11, 45); app.player.MoveTo(way > 0 ? 275 : 390, 12); for (int i = 0; i < 90; i++) app.Step(way, false, false);
+            var b = app.bodies.list[0]; int gap = way > 0 ? b.x0 - (app.player.Cx + Player.Wide) : app.player.Cx - b.x1 - 1, n = Tinted(); good &= n == 0 && gap == 0; told += what + ": " + n + " rows, " + gap + " cells off it; ";
+        }
+        Bare(); g = app.grid; Fill(g, Mat.Rock, 250, 12, 255, 90); Fill(g, Mat.Rock, 450, 12, 455, 90); app.bodies.Drop(new Vector2(320, 24), 24, 24, Mat.Metal); app.bodies.Drop(new Vector2(359, 24), 24, 24, Mat.Metal); Fill(g, Mat.Water, 256, 12, 449, 80); app.player.MoveTo(335, 12); for (int i = 0; i < 20; i++) app.Step(0, false, true);
+        int under = Tinted(); Add("beside a full silo he is not dyed, under water he is", good && under > 40, told + "under water between two objects " + under + " rows");
+    }
+
     void Kettle()
     {
         var wrong = new List<string>(); var told = new List<string>();

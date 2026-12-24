@@ -23,6 +23,7 @@ public partial class Bodies
         public bool Lives => Still || barrel != null;                       // what is hurt, rather than broken
         internal (Vector2 p, float cos, float sin) placed; internal bool whole;      // where it was last written, and whether every pixel found its cell
         public float wet;                                                   // the share of it under liquid
+        internal readonly List<(int x, int y, int pixel)> cover = new List<(int, int, int)>();      // where its pixels fall in this step; kept, as for something large it is a lot of memory to throw away sixty times a second
         internal int joined;                                                // what it is joined to, in the last survey of the grid
         internal int age;                                                   // steps since it was made
         internal Vector2 before;                                            // its speed before the last step of Box2D
@@ -214,11 +215,11 @@ public partial class Bodies
 
     // the cells whose middle falls inside the drawing where the body now is
     List<(int x, int y, int pixel)> Cover(Body b) => Cover(b.shape, Pose(b));
-    List<(int x, int y, int pixel)> Cover(Shape s, (Vector2 p, float cos, float sin) pose)
+    List<(int x, int y, int pixel)> Cover(Shape s, (Vector2 p, float cos, float sin) pose, List<(int x, int y, int pixel)> found = null)
     {
         var (p, cos, sin) = pose;
         float reach = Reach(s);
-        var found = new List<(int, int, int)>(s.Count + 64);
+        if (found == null) found = new List<(int, int, int)>(s.Count + 64); else found.Clear();
         int x0 = Mathf.Max(0, Mathf.FloorToInt(p.x - reach)), x1 = Mathf.Min(grid.W - 1, Mathf.FloorToInt(p.x + reach));
         int y0 = Mathf.Max(0, Mathf.FloorToInt(p.y - reach)), y1 = Mathf.Min(grid.H - 1, Mathf.FloorToInt(p.y + reach));
         for (int y = y0; y <= y1; y++)
@@ -267,7 +268,7 @@ public partial class Bodies
         var poses = new (Vector2 p, float cos, float sin)[list.Count]; var covers = new List<(int x, int y, int pixel)>[list.Count];
         for (int i = 0; i < poses.Length; i++) poses[i] = Pose(list[i]);
         // (what lies still, all of it in its place, is left as it is)
-        Parallel.For(0, poses.Length, i => { if (!list[i].whole || list[i].placed != poses[i]) covers[i] = Cover(list[i].shape, poses[i]); });
+        Parallel.For(0, poses.Length, i => { if (!list[i].whole || list[i].placed != poses[i]) covers[i] = Cover(list[i].shape, poses[i], list[i].cover); });
         for (int i = 0; i < covers.Length; i++)
             if (covers[i] != null) { Write(list[i], covers[i]); list[i].placed = poses[i]; list[i].whole = list[i].cells.Count == covers[i].Count; }
         grid.spared.Clear();
@@ -292,12 +293,12 @@ public partial class Bodies
     }
 
     void Write(Body b) => Write(b, Cover(b));
+    readonly List<(int x, int y)> taken = new List<(int x, int y)>(); List<int> pixels = new List<int>();        // of Write alone
     void Write(Body b, List<(int x, int y, int pixel)> cover)
     {
         int mine = ++turn;
         foreach (var (x, y) in b.cells) mark[y * grid.W + x] = mine;
-        var taken = new List<(int x, int y)>();
-        var pixels = new List<int>();
+        taken.Clear(); pixels.Clear();
         foreach (var (x, y, pixel) in cover)
         {
             int i = y * grid.W + x;
@@ -310,7 +311,7 @@ public partial class Bodies
         {
             bool same = true;
             for (int i = 0; i < taken.Count && same; i++) same = taken[i] == b.cells[i] && grid.Get(taken[i].x, taken[i].y) == b.mat;
-            if (same) { b.pixels = pixels; return; }                            // unmoved: leave the water around it asleep
+            if (same) { (b.pixels, pixels) = (pixels, b.pixels); return; }                            // unmoved: leave the water around it asleep
         }
 
         int now = ++turn;
@@ -495,7 +496,16 @@ public partial class Bodies
             int root = grid.Joined(n, grid.H);
             votes.TryGetValue(root, out var v); votes[root] = (v.count + weight, n);
         }
-        foreach (var (x, y) in b.cells) { Touch(x, y - 1, 4); Touch(x - 1, y, 1); Touch(x + 1, y, 1); }
+        // only from outside: what it holds inside, between its own walls, is its load and not its sea. And with liquid at one side and air at the
+        // other it is a dam, which nothing lifts
+        int wide = b.x1 - b.x0 + 1, tall = b.y1 - b.y0 + 1; var foot = new int[wide]; var first = new int[tall]; var last = new int[tall]; System.Array.Fill(foot, int.MaxValue); System.Array.Fill(first, int.MaxValue); System.Array.Fill(last, int.MinValue);
+        foreach (var (x, y) in b.cells) { ref int f = ref foot[x - b.x0]; if (y < f) f = y; ref int l = ref first[y - b.y0]; if (x < l) l = x; ref int r = ref last[y - b.y0]; if (x > r) r = x; }
+        for (int k = 0; k < wide; k++) if (foot[k] != int.MaxValue) Touch(b.x0 + k, foot[k] - 1, 4);
+        for (int k = 0; k < tall; k++)
+        {
+            if (first[k] > last[k]) continue; int y = b.y0 + k; var l = grid.KindAt(first[k] - 1, y); var r = grid.KindAt(last[k] + 1, y);
+            if (l == Kind.Liquid && r != Kind.Empty && r != Kind.Gas) Touch(first[k] - 1, y, 1); if (r == Kind.Liquid && l != Kind.Empty && l != Kind.Gas) Touch(last[k] + 1, y, 1);
+        }
         int best = 0, most = 0;
         foreach (var v in votes.Values) if (v.count > most) { most = v.count; best = v.node; }
         return best;

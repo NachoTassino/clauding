@@ -32,11 +32,12 @@ public class Veil
     // is a body of it, some cells thick or shut in by something solid: a drop or a film running down does not count.
     // 0: air; -1: something solid, which says nothing; otherwise the liquid
     const int Thick = 4;
-    int Side(int x, int y, int way)
+    int Side(int x, int y, int way, bool him = false)
     {
         for (int bubbles = 0; grid.In(x, y); x += way)
         {
             int i = y * grid.W + x; byte m = grid.mat[i];
+            if (him && grid.held[i]) return -1;                                 // (beside him, an object is a wall like any other)
             if (grid.held[i] || m == (byte)Mat.Actor) continue;                 // past other objects, and him
             var kind = Core.Material.All[m].kind;
             if (kind == Kind.Static || kind == Kind.Powder) return -1;
@@ -126,7 +127,7 @@ public class Veil
     // the liquid beside him at each row of his box: what he is in, or 0. He is no dam: one side is enough
     int Beside(Player he, int y)
     {
-        int l = Side(he.Cx - 1, y, -1), r = Side(he.Cx + Player.Wide, y, 1);
+        int l = Side(he.Cx - 1, y, -1, true), r = Side(he.Cx + Player.Wide, y, 1, true);
         return l > 0 ? l : r > 0 ? r : 0;
     }
 
