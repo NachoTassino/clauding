@@ -23,7 +23,7 @@ public partial class App
             bool most = there * 2 >= (x1 - x0 + 1) * (y1 - y0 + 1);
             for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) grid.calm[y * W + x] = most;
             if (!most) continue;
-            var turns = m == Mat.Cement ? Mat.Rock : m == Mat.Molten ? Mat.Metal : m == Mat.MoltenGlass ? Mat.Glass : m == Mat.Freezing ? Mat.Frost : m == Mat.Steam ? Mat.Water : m == Mat.AcidVapour ? Mat.Acid : Mat.Air;
+            var turns = Core.Material.All[(int)m].sets != Mat.Air ? Core.Material.All[(int)m].sets : m == Mat.Cement ? Mat.Rock : m == Mat.Freezing ? Mat.Frost : m == Mat.Steam ? Mat.Water : m == Mat.AcidVapour ? Mat.Acid : Mat.Air;
             for (int y = y0; y <= y1; y++)
                 for (int x = x0; x <= x1; x++)
                 {
@@ -45,7 +45,7 @@ public partial class App
         Fill(0, 0, W - 1, Ground - 1, Mat.Rock); Fill(0, 0, 3, H - 1, Mat.Rock); Fill(W - 4, 0, W - 1, H - 1, Mat.Rock);
         // the floors, with holes to fly through, and at the left a stair from one to the next
         foreach (int top in new[] { First, Second, Third })
-            foreach (var (from, to) in new[] { (64, 415), (456, 1255), (1296, 2095), (2136, 2935), (2976, W - 5) }) Fill(from, top - 6, to, top - 1, Mat.Rock);
+            foreach (var (from, to) in new[] { (64, 415), (456, 1255), (1296, 2095), (2136, 2935), (2976, 3375), (3416, 4055), (4096, W - 5) }) Fill(from, top - 6, to, top - 1, Mat.Rock);
         for (int y = Ground + 22, n = 0; y < Third; y += 22, n++) Fill(n % 2 == 0 ? 4 : 36, y - 4, n % 2 == 0 ? 27 : 59, y - 1, Mat.Rock);
 
         // the pools. What eats or sets off its neighbours has a bed of its own, and the hot ones stand together
@@ -129,7 +129,7 @@ public partial class App
         for (int k = 0; k < 4; k++) bodies.Drop(new Vector2(1540 + k * 24, First + 9), Prop.Barrel);
         bodies.Drop(new Vector2(1660, First + 10), Prop.Crate);
         Sign(1580, First + 58, "Barriles en cadena");
-        East(Fill, Box, Sign);
+        East(Fill, Box, Sign); Foundry(Fill, Sign);
     }
 
     // the second half: the stones and minerals, their powders, and the two energies, with the same four floors
@@ -189,5 +189,42 @@ public partial class App
         // panes that crack
         foreach (var (x, thick, m, text) in new[] { (2300, 5, Mat.Obsidian, "Obsidiana fina"), (2380, 4, Mat.Marble, "Mármol fino") }) { Fill(x, First, x + thick - 1, First + 49, m); Sign(x + thick / 2, First + 60, text); }
         bodies.Drop(new Vector2(3180, Ground + 13.5f), Prop.Dummy); bodies.Drop(new Vector2(3300, Ground + 10), Prop.Crate);
+    }
+
+    // the third part: more metals, and the alloys they make molten
+    void Foundry(System.Action<int, int, int, int, Mat> Fill, System.Action<float, float, string> Sign)
+    {
+        var metals = new[] { Mat.Tin, Mat.Zinc, Mat.Lead, Mat.Nickel, Mat.Bronze, Mat.Brass, Mat.RoseGold, Mat.Sterling, Mat.Electrum, Mat.Cupronickel, Mat.Solder, Mat.Steel };
+        // the pools: the dust of each, and then each molten. The names at two heights, as the pools are narrow
+        int at = 3425, n = 0;
+        foreach (int kind in new[] { (int)Mat.TinDust, (int)Mat.MoltenTin })
+            for (int k = 0; k < metals.Length; k++, n++, at += 53)
+            {
+                var m = (Mat)(kind + k); Fill(at, Ground - 40, at + 35, Ground - 1, Mat.Air); Fill(at, Ground - 40, at + 35, Ground - 3, m);
+                if (kind == (int)Mat.MoltenTin) kept.Add((m, at, Ground - 40, at + 35, Ground - 3));
+                Sign(at + 18, Ground + (n % 2 == 0 ? 20 : 34), NameOf(m));
+            }
+
+        // the solids, a square, a ball, a beam and a smaller square of each; and a loose block
+        for (int k = 0; k < metals.Length; k++)
+        {
+            int left = k < 6 ? 3425 + k * 104 : 4105 + (k - 6) * 98, b = Third + 38; var m = metals[k];
+            Fill(left, b, left + 39, b + 39, m); for (int y = -12; y <= 12; y++) for (int x = -12; x <= 12; x++) if (x * x + y * y <= 12 * 13) grid.Set(left + 58 + x, b + 27 + y, m);
+            Fill(left + 46, b, left + 84, b + 7, m); Fill(left + 74, b + 15, left + 84, b + 25, m); Sign(left + 42, b - 10, NameOf(m));
+            bodies.Drop(new Vector2(3440 + k * 45, First + 12), 24, 24, m);
+        }
+        Sign(3690, First + 40, "Metales sueltos");
+
+        // crucibles: two metals kept molten, in what the alloy takes of each, and a wall of earth between them for one shot to open
+        n = 0;
+        foreach (var (alloy, a, b, share) in new[] { (Mat.Bronze, Mat.MoltenCopper, Mat.MoltenTin, 88f), (Mat.Brass, Mat.MoltenCopper, Mat.MoltenZinc, 67), (Mat.RoseGold, Mat.MoltenGold, Mat.MoltenCopper, 75), (Mat.Sterling, Mat.MoltenSilver, Mat.MoltenCopper, 92.5f), (Mat.Electrum, Mat.MoltenGold, Mat.MoltenSilver, 60),
+            (Mat.Cupronickel, Mat.MoltenCopper, Mat.MoltenNickel, 75), (Mat.Solder, Mat.MoltenTin, Mat.MoltenLead, 60), (Mat.Steel, Mat.Molten, Mat.Coal, 98) })
+        {
+            int x = n < 5 ? 3425 + n * 126 : 4105 + (n - 5) * 126, f = Second, wall = x + 4 + Mathf.RoundToInt(share * .9f); n++;
+            Fill(x, f, x + 100, f + 31, Mat.Granite); Fill(x + 4, f + 4, x + 96, f + 31, Mat.Air);
+            Fill(x + 4, f + 4, wall - 1, f + 27, a); Fill(wall, f + 4, wall + 2, f + 31, Mat.Dirt); Fill(wall + 3, f + 4, x + 96, f + 27, b);
+            kept.Add((a, x + 4, f + 4, wall - 1, f + 27)); if (b != Mat.Coal) kept.Add((b, wall + 3, f + 4, x + 96, f + 27));
+            Sign(x + 50, f + 48, NameOf(alloy));
+        }
     }
 }

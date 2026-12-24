@@ -18,8 +18,8 @@ public class Toolbar
         public Func<string> caption;
     }
 
-    public const float Tall = 62;
-    const float Side = 32, Gap = 5, Small = 19;      // (the materials, smaller and in two rows: there are many)
+    float Tall => low ? 58 : 81;
+    const float Side = 32, Gap = 5, Small = 18, Near = 22; const int Rows = 3;      // (the materials, smaller and in rows: there are many. Near: from one to the next)
     public readonly List<Button> buttons = new List<Button>();
     readonly List<(float x, string text)> labels = new List<(float x, string text)>();
     float end = 10;
@@ -37,9 +37,9 @@ public class Toolbar
         {
             var mat = (Mat)i;
             if (mat == Mat.Actor || !belongs(Core.Material.All[i].kind)) continue;
-            buttons.Add(new Button { place = new Rect(start + n / 2 * (Small + Gap), 15 + n % 2 * (Small + Gap), Small, Small), icon = Swatch(i), tip = tip(mat), left = () => choose(mat), mat = mat, lit = () => chosen(mat) }); n++;
+            buttons.Add(new Button { place = new Rect(start + n / Rows * Near, 15 + n % Rows * Near, Small, Small), icon = Swatch(i), tip = tip(mat), left = () => choose(mat), mat = mat, lit = () => chosen(mat) }); n++;
         }
-        end = start + (n + 1) / 2 * (Small + Gap); end = Mathf.Max(end + 10, start + name.Length * 7 + 12);          // never narrower than its name
+        end = start + (n + Rows - 1) / Rows * Near; end = Mathf.Max(end + 10, start + name.Length * 7 + 12);          // never narrower than its name
     }
 
     // room before the next group: never narrower than the name of this one
@@ -48,7 +48,7 @@ public class Toolbar
 
     public Button Add(Texture2D icon, string tip, Action left, float wide = Side)
     {
-        var button = new Button { place = new Rect(end, 17, wide, Side), icon = icon, tip = tip, left = left };
+        var button = new Button { place = new Rect(end, low ? 17 : 30, wide, Side), icon = icon, tip = tip, left = left };
         buttons.Add(button);
         end += wide + Gap;
         return button;
