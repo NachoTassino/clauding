@@ -44,25 +44,27 @@ public class Menu
 
     // ---- the catalogue
     readonly List<(object thing, Rect at)> shelf = new List<(object, Rect)>();
-    readonly List<(string text, float y)> heads = new List<(string, float)>();
+    readonly List<(string text, string about, Rect at, uint ground)> heads = new List<(string, string, Rect, uint)>();
     readonly List<(string text, Rect at, Action does, Func<bool> lit)> buttons = new List<(string, Rect, Action, Func<bool>)>();
-    const float Aisle = 1180, Broad = 12 * Step + 12;
+    const float Aisle = 1180, Broad = 732, Small = 41, Pace = 47;
     float foot;                                                        // where it ends
     string says = "";                                                  // what the last click could not do
 
     void Stock()
     {
-        float y = 200; var dice = new System.Random(3);
-        void Row(string head, IEnumerable<object> things)
+        float y = 196; var dice = new System.Random(3);
+        // one kind along the whole width, or two side by side
+        void Row(float x, int across, string head, string about, uint ground, object[] things)
         {
-            heads.Add((head, y)); y += 28; int n = 0;
-            foreach (var t in things) { shelf.Add((t, new Rect(Aisle + 12 + n % 12 * Step, y + n / 12 * Step, Side, Side))); n++; }
-            y += (n + 11) / 12 * Step + 14;
+            int rows = (things.Length + across - 1) / across; heads.Add((head, about, new Rect(x - 4, y, across * Pace + 2, 26 + rows * Pace), ground));
+            for (int n = 0; n < things.Length; n++) shelf.Add((things[n], new Rect(x + n % across * Pace, y + 24 + n / across * Pace, Small, Small)));
         }
-        Row("PROYECTILES", Projectile.All);
-        Row("MÓDULOS", Array.FindAll(Module.All, m => m.draws == 1)); Row("DISPARO MÚLTIPLE", Array.FindAll(Module.All, m => m.draws > 1));
-        Row("ARMAS", Array.ConvertAll(WeaponType.All, t => new Weapon(t, dice))); Row("ÍTEMS", new object[] { Item.Rock });
-        float x = Aisle + 12; y += 4;
+        void Kind(float x, int across, Sort sort) { var (name, about, ground) = Part.Sorts[(int)sort]; Row(x, across, name, about, ground, Array.FindAll(Part.All, p => p.sort == sort)); }
+        const float Near = Aisle + 14, Far = Near + 8 * Pace;
+        Kind(Near, 15, Sort.Projectile); y += 2 * Pace + 34; Kind(Near, 7, Sort.Static); Kind(Far, 7, Sort.Matter); y += Pace + 34;
+        Kind(Near, 15, Sort.Modifier); y += Pace + 34; Kind(Near, 7, Sort.Multiple); Kind(Far, 7, Sort.Utility); y += Pace + 34; Kind(Near, 7, Sort.Other); Kind(Far, 7, Sort.Passive); y += Pace + 34;
+        Row(Near, 7, "ARMAS", "", 0x22222a, Array.ConvertAll(WeaponType.All, t => (object)new Weapon(t, dice))); Row(Far, 7, "ÍTEMS", "", 0x22222a, new object[] { Item.Rock }); y += Pace + 34;
+        float x = Aisle + 12; y += 6;
         void Button(string text, float wide, Action does, Func<bool> lit = null) { buttons.Add((text, new Rect(x, y, wide, 34), does, lit)); x += wide + 12; }
         Button("Energía infinita", 170, () => app.limitless = !app.limitless, () => app.limitless);
         Button("Vaciar mochila", 160, () => Array.Clear(app.pack.bag, 0, app.pack.bag.Length));
@@ -108,51 +110,6 @@ public class Menu
 
     // ---- how it looks
     static readonly Color Line = new Color(.36f, .36f, .45f), Ground = new Color(.07f, .07f, .1f, .9f), Gold = new Color(1, .78f, .25f), Faint = new Color(.66f, .67f, .74f), Good = new Color(.5f, .95f, .55f), Bad = new Color(1, .5f, .48f);
-    // the drawing of each part, in its own colour; 'w' is white
-    static readonly Dictionary<Part, string> Looks = new Dictionary<Part, string>
-    {
-        [Projectile.Bolt] = "............/........###./.......#ww##/......#www##/.....##ww##./....+#####../...+++##..../..+++......./.++........./++........../............/............",
-        [Projectile.Trigger] = "............/........###./.......#ww##/......#www##/.....##ww##./....+#####../...+++##..../..+++......./.++......w../++......w#w./.........w../............",
-        [Projectile.Timed] = "............/........###./.......#ww##/......#www##/.....##ww##./....+#####../...+++##..../..+++......./.++.....www./++......w#w./........www./............",
-        [Projectile.Ball] = "............/.+........../..+.....###./...+...#ww##/....+..#ww##/.....+.####./.....+.+##../......+...../............/############/............/............",
-        [Projectile.Sphere] = "............/.....++...../...++##++.../..+######+../..+##ww##+../.+##wwww##+./.+##wwww##+./..+##ww##+../..+######+../...++##++.../.....++...../............",
-        [Projectile.Orb] = ".....++...../...++++++.../..+######+../.+########+./.+##wwww##+./++##wwww##++/++##wwww##++/.+##wwww##+./.+########+./..+######+../...++++++.../.....++.....",
-        [Projectile.Heavy] = "............/.......####./......#wwww#/.....##wwww#/....###wwww#/...++######./..++++####../.++++++...../.++++......./++++......../++........../............",
-        [Projectile.Saw] = "......w...../...w..ww..../..wwwwww.w../...w####www./.ww######w../www##++##w../..w##++##www/..w######ww./.www####w.../..w.wwwwww../....ww..w.../.....w......",
-        [Projectile.Pellets] = "............/.........##./.......+#w#./.....++.##../...++......./.........##./.....+++#w#./.........##./...++......./.....++.##../.......+#w#./.........##.",
-        [Projectile.Digger] = "............/......####../....###..##./...##.....#./..#...##..#./.....##...../....##....../...##......./..##......../.##........./............/............",
-        [Projectile.Blaster] = "............/..########../.##......##./.#........#./.....ww...../....#ww#..../....####..../....+##+..../....+##+..../....+##+..../.....++...../............",
-        [Projectile.Drill] = "............/............/............/............/...#######../wwwwwwwwwww./wwwwwwwwwwww/...#######../............/............/............/............",
-        [Projectile.Fire] = "......+...../.....+#...../..+..##..+../..##.###+#../.+#######+../.########+../.##wwww##+../##wwwwww##../##wwwwww##../.##wwww##.../..######..../............",
-        [Projectile.Rocket] = "............/......#####./.....##www#./....#wwwww#./...##ww#ww#./.####wwww##./.#..#####.../...+.###..../..+++.#...../.+++..#...../.++........./............",
-        [Projectile.Dynamite] = "........w.../.......+..../......+...../..####+##.../..#.##.##.../..#.##.##.../..wwwwwww.../..#.##.##.../..#.##.##.../..#.##.##.../..#######.../............",
-        [Projectile.Bomb] = "........ww../.......+..w./......++..../....####..../...######.../..##w#####../..#ww#####../..########../..########../...######.../....####..../............",
-        [Projectile.Acid] = "............/.....#....../....##....../....###...../...#####..../..#######.../.##w######../.#ww######../.#ww######../.#########../..#######.../....###.....",
-        [Projectile.Ice] = ".....#....../..#..#..#.../...#.#.#..../....###...../.#..###..#../..##www##.../...#www#..../..##www##.../.#..###..#../....###...../...#.#.#..../..#..#..#...",
-        [Projectile.Lightning] = "............/.......###../......###.../.....###..../....###...../...#######../......###.../.....##...../....##....../...##......./..#........./............",
-        [Projectile.Void] = "............/.....##.#.../..###kk###../.##kkkkkk##./.##kkkkkk##./##kkkkkkkk#./##kkkkkkkk#./..#kkkkkk#../..#kkkkkk#../...##kk##.../....#####.../.....##.....",
-        [Module.Faster] = "............/............/.##..##...../..##..##..../...##..##.../....##..##../....##..##../...##..##.../..##..##..../.##..##...../............/............",
-        [Module.Slower] = "............/............/.....##..##./....##..##../...##..##.../..##..##..../..##..##..../...##..##.../....##..##../.....##..##./............/............",
-        [Module.Homing] = "....#..../..##.##../.#.....#./.#..w..#./#..www..#/.#..w..#./.#.....#./..##.##../....#....",
-        [Module.Magnet] = "........./....#..../...#.#.../..#...#../.#..w..#./..#...#../...#.#.../....#..../.........",
-        [Module.Pierce] = "....#..../....#..../....#..w./....#..ww/wwwwwwwww/....#..ww/....#..w./....#..../....#....",
-        [Module.Bounce] = "......#../.....#.#./#...#...#/#...#..../.#.#...../.#.#...../..#....../wwwwwwwww/.........",
-        [Module.Harder] = "....#..../...###.../..#####../.#######./...###.../...###.../...###.../...###.../.........",
-        [Module.Heavy] = "...###.../...#.#.../..#####../.#######./.#######./#########/#########/#########/.........",
-        [Module.Quick] = "..####.#./.#....##./#....###./#......../#...w..../#...ww..#/.#.....#./..#####../.........",
-        [Module.Focus] = "#.......#/.#.....#./..#...#../...#.#.../....w..../....w..../....w..../....w..../....w....",
-        [Module.Longer] = "..#####../.#..w..#./#...w...#/#...w...#/#...www.#/#.......#/#.......#/.#.....#./..#####..",
-        [Module.Bursting] = "#...#...#/.#..#..#./..#.#.#../...www.../###www###/...www.../..#.#.#../.#..#..#./#...#...#",
-        [Module.Giver] = "....#..../...###.../..##w##../.###w###./.#wwwww#./.###w###./.###w###./..#####../.........",
-        [Module.Burning] = "...#...../...##..../..###..#./.####.##./.#######./##www####/##wwww##./.##ww##../..####...",
-        [Module.Dripping] = "..#....../.###...../.###...#./..#...###/......###/..#....#./.###...../.###...../..#......",
-        [Module.Two] = ".......##/.....##../...##..../###....../#......../###....../...##..../.....##../.......##",
-        [Module.Three] = ".....####/...##..../.##....../#......../#########/#......../.##....../...##..../.....####",
-        [Module.Four] = "....#####/..##...../##....###/##.###.../###....../##.###.../##....###/..##...../....#####",
-    };
-    static Color Hue(Part p) => new Color((p.colour >> 16) / 255f, (p.colour >> 8 & 255) / 255f, (p.colour & 255) / 255f);
-    public static Texture2D Look(Part p) => Toolbar.Icon(Looks[p], Hue(p));
-
     void Box(Rect r, Color c) { GUI.color = c; GUI.DrawTexture(r, white); GUI.color = Color.white; }
     void Frame(Rect r, Color edge, Color inside, float thick = 2) { Box(new Rect(r.x - thick, r.y - thick, r.width + 2 * thick, r.height + 2 * thick), edge); Box(r, inside); }
     void Say(float x, float y, string what, Color colour, int size = 18)
@@ -167,13 +124,16 @@ public class Menu
     {
         if (thing is Weapon w) return Picture(App.Drawings[Array.IndexOf(WeaponType.All, w.type)]);
         if (thing is Item item) return pictures.TryGetValue(item.name, out var p) ? p : pictures[item.name] = Prop.Of(item).Icon();
-        var part = (Part)thing; return pictures.TryGetValue(part.name, out var q) ? q : pictures[part.name] = Look(part);
+        var part = (Part)thing; return pictures.TryGetValue(part.name, out var q) ? q : pictures[part.name] = Icons.Of(part);
     }
-    // the modules lie on blue, to tell them from the projectiles
-    static Color Bed(object thing) => thing is Module ? new Color(.12f, .19f, .34f) : new Color(.13f, .13f, .17f);
+    static Color Of(uint c) => new Color((c >> 16) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
+    // each kind lies on its own colour, wherever it is
+    static Color Bed(object thing) => thing is Part p ? Of(Part.Sorts[(int)p.sort].colour) : new Color(.13f, .13f, .17f);
+    // what is under the pointer is a module, and this a projectile it does nothing to; or the other way round
+    static bool Strangers(object a, object b) => a is Module m && b is Projectile p ? !m.Helps(p) : b is Module n && a is Projectile q && !n.Helps(q);
     void Thing(object thing, Rect at, float faded = 1)
     {
-        var p = Picture(thing); float s = (at.width - 12) / Mathf.Max(p.width, p.height), w = p.width * s, h = p.height * s;
+        var p = Picture(thing); float s = (at.width - (at.width < 50 ? 6 : 8)) / Mathf.Max(p.width, p.height), w = p.width * s, h = p.height * s;
         GUI.color = new Color(1, 1, 1, faded); GUI.DrawTexture(new Rect(at.center.x - w / 2, at.center.y - h / 2, w, h), p); GUI.color = Color.white;
     }
 
@@ -189,7 +149,7 @@ public class Menu
         {
             Frame(new Rect(Aisle, 156, Broad, foot - 156), Line, Ground);
             Say(Aisle + 12, 166, "CATÁLOGO", Color.white, 20); Say(Aisle + 130, 169, says != "" ? says : "clic: a la mochila     arrastrar: a su lugar     clic derecho sobre lo tuyo: sacarlo", says != "" ? Bad : Faint, 15);
-            foreach (var (head, y) in heads) Say(Aisle + 12, y + 4, head, Faint, 15);
+            foreach (var (head, about, r, ground) in heads) { var c = Of(ground); Box(r, new Color(c.r, c.g, c.b, .45f)); Say(r.x + 5, r.y + 3, head, Color.white, 14); Say(r.x + 15 + Width(head, 14), r.y + 4, about, Faint, 13); }
             foreach (var (label, r, _, lit) in buttons) { bool on = lit != null && lit(); Frame(r, on ? Gold : r.Contains(at) ? Faint : Line, new Color(.16f, .16f, .21f)); Say(r.x + (r.width - Width(label, 17)) / 2, r.y + 7, label, on ? Gold : Color.white, 17); }
         }
         if (open)
@@ -208,7 +168,7 @@ public class Menu
             var thing = At(spot); bool mine = spot.place == Place.Arm && spot.index == app.held || spot.place == Place.Item && pack.arms.Length + spot.index == app.held;
             bool takes = dragged != null && spot.place != Place.Shelf && (dragged.Value.place == Place.Shelf ? Pack.Fits(At(dragged.Value), spot.place) && (spot.place != Place.Slot || pack.arms[spot.of] != null) : pack.May(dragged.Value, spot));
             Frame(r, takes ? Good : mine ? Gold : over != null && over.Value.Is(spot) ? Faint : new Color(.24f, .24f, .31f), Bed(thing));
-            if (thing != null) Thing(thing, r, dragged != null && dragged.Value.Is(spot) && spot.place != Place.Shelf ? .25f : 1);
+            if (thing != null) Thing(thing, r, dragged != null && dragged.Value.Is(spot) && spot.place != Place.Shelf || dragged == null && Strangers(seen, thing) ? .22f : 1);
             if (spot.place == Place.Arm || spot.place == Place.Item) Say(r.x + 4, r.y + 1, (spot.index + 1 + (spot.place == Place.Item ? pack.arms.Length : 0)).ToString(), Faint, 13);
             if (spot.place == Place.Arm && thing is Weapon w)
             {
@@ -230,13 +190,15 @@ public class Menu
         if (thing is Part part)
         {
             string Signed(int steps) => (steps < 0 ? "−" : "+") + (Mathf.Abs(steps) / 60f).ToString("0.00") + " s";
-            name = part.name; lines.Add(part.about); lines.Add("Energía  " + (part.energy < 0 ? "devuelve " + -part.energy : part.energy.ToString()));
-            if (part is Projectile p) { if (p.harm + p.splash > 0) lines.Add("Daño  " + (p.harm + p.splash) + (p.count > 1 ? " cada uno" : "") + (p.splash > 0 && p.hole > 3 ? ", y " + p.splash + " alrededor" : "") + (p.fades ? ", menos si pierde velocidad" : "")); if (p.slowest > 0) lines.Add("Velocidad  " + Mathf.Round((p.slowest + p.fastest) * 30) + " celdas/s"); if (p.blast > 0) lines.Add("Explosión  " + p.blast + " celdas de radio"); }
+            name = part.name; lines.Add(part.about); var kind = Part.Sorts[(int)part.sort].name; lines.Add("Categoría  " + kind[0] + kind.Substring(1).ToLower()); lines.Add("Energía  " + (part.energy < 0 ? "devuelve " + -part.energy : part.energy.ToString()));
+            if (part is Projectile p) { if (p.harm + p.splash > 0) lines.Add("Daño  " + (p.harm + p.splash) + (p.count > 1 ? " cada uno" : "") + (p.splash > 0 && p.hole > 3 ? ", y " + p.splash + " alrededor" : "") + (p.fades ? ", menos si pierde velocidad" : "")); if (p.slowest > 0) lines.Add("Velocidad  " + Mathf.Round((p.slowest + p.fastest) * 30) + " celdas/s"); if (p.field > 0) lines.Add("Alcance  " + p.field + " celdas"); if (p.blast > 0) lines.Add("Explosión  " + p.blast + " celdas de radio"); }
             if (part is Module m)
             {
                 if (m.speed != 1) lines.Add("Velocidad  ×" + m.speed); if (m.harm != 0) lines.Add("Daño  " + (m.harm < 0 ? "−" : "+") + Mathf.Abs(m.harm));
-                if (m.wide != 0) lines.Add("Radio  +" + m.wide + " celdas, y +" + m.splash + " de daño alrededor"); if (m.bounces != 0) lines.Add("Rebotes  +" + m.bounces); if (m.life != 0) lines.Add("Duración  +" + (m.life / 60f).ToString("0.00") + " s");
+                if (m.wide != 0) lines.Add("Radio  " + (m.wide < 0 ? "−" : "+") + Mathf.Abs(m.wide) + " celdas" + (m.splash > 0 ? ", y +" + m.splash + " de daño alrededor" : "")); if (m.bounces != 0) lines.Add("Rebotes  +" + m.bounces); if (m.life != 0) lines.Add("Duración  +" + (m.life / 60f).ToString("0.00") + " s");
             }
+            if (part is Projectile one) { var likes = new List<string>(); foreach (var (trait, tells, _) in Part.Traits) if ((one.Traits & trait) != 0) likes.Add(tells); lines.Add("Atributos  " + (likes.Count == 0 ? "ninguno: los modificadores no le hacen nada" : string.Join(" · ", likes))); }
+            else if (((Module)part).Needs != Trait.None) { var needs = new List<string>(); foreach (var (trait, _, needed) in Part.Traits) if ((((Module)part).Needs & trait) != 0) needs.Add(needed); lines.Add("Sirve con  " + string.Join(", o ", needs)); }
             if (part.delay != 0) lines.Add("Tiempo de disparo  " + Signed(part.delay)); if (part.recharge != 0) lines.Add("Tiempo de recarga  " + Signed(part.recharge));
             if (part.spread != 0) lines.Add("Dispersión  " + (part.spread < 0 ? "−" : "+") + Mathf.Abs(part.spread) + "°");
         }

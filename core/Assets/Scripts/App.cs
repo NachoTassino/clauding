@@ -500,6 +500,7 @@ public partial class App : MonoBehaviour
         bolts.Draw(pixels, grid, glow);
         exhaust.Draw(pixels, grid, glow);
         shots.Draw(pixels, grid, glow);
+        Companions();
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         if (measured != null)
         {

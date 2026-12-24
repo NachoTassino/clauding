@@ -71,9 +71,11 @@ public partial class App
             if (limitless) Gun.energy = 1e6f;
             Gun.Fire(out_, Dice);
             if (limitless) Gun.energy = Gun.most;
+            if (Gun.bled > 0) { player.Bleed(Gun.bled); Gun.bled = 0; }
             float angle = Mathf.Atan2(Aim.y, Aim.x);
             foreach (var o in out_) shots.Launch(grid, Shoulder, angle, Muzzle, o);
         }
+        Accompany();
         shots.Step(grid, bodies, exhaust);
     }
 

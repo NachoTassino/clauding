@@ -58,16 +58,16 @@ public partial class SelfTest
             // at a dummy: it is hurt, and the projectile spent
             Bare(); app.player.MoveTo(100, 12); app.immortal = true; var d = Dummy(near + 10); Load(p); int steps = 0; Once(new Vector2(near + 10, p.waits ? 40 : 30)); int out_ = app.shots.Count;
             while (app.shots.Count > 0 && steps < 900) { app.Step(); steps++; } int spent = steps; float most = 0; for (int i = 0; i < 8; i++) { app.Step(); most = Mathf.Max(most, Told(d)); }
-            float expected = p.eats > 0 || p.blast > 0 ? 10 : p.count * (p.harm + p.splash);
-            if (most < expected * .5f || p.eats == 0 && p.blast == 0 && p != Projectile.Acid && p != Projectile.Fire && most > expected * 1.7f + 2) wrong.Add(p.name + " hurts " + most + " not " + expected);
-            if (spent > (p.life + p.more) * 1.05f + 3) wrong.Add(p.name + " lasts " + spent); if (p.slowest < 20 && out_ != p.count) wrong.Add(p.name + " leaves " + out_);
+            float expected = p.eats > 0 || p.blast > 0 ? 10 : p.every > 0 ? 0 : p.count * (p.harm + p.splash);
+            if (most < expected * .5f || p.eats == 0 && p.blast == 0 && p != Projectile.Acid && p != Projectile.Fire && p.every == 0 && most > expected * 1.7f + 2) wrong.Add(p.name + " hurts " + most + " not " + expected);
+            if (spent > (p.life + p.more) * 1.05f + 3) wrong.Add(p.name + " lasts " + spent); if (p.slowest < 20 && p.life > 1 && out_ != p.count) wrong.Add(p.name + " leaves " + out_);
             // at a wall of wood, and at one of rock
             int Lost(Mat m)
             {
                 Bare(); app.player.MoveTo(100, 40); Fill(app.grid, m, near + 4, 12, near + 60, 110); Fill(app.grid, m, 6, 12, near + 3, 18); app.player.MoveTo(100, 19); int was = app.grid.Count(m); Load(p); Once(new Vector2(near + 10, 40)); Until(900); for (int i = 0; i < (p == Projectile.Acid ? 400 : 20); i++) app.Step(); return was - app.grid.Count(m);
             }
-            int wood = Lost(Mat.Wood), rock = Lost(Mat.Rock); bool digsWood = p.hole > 0 && p.digs >= 8 || p.blast > 0 || p.eats > 0 || p.amount > 0 || p.cuts > 0, digsRock = p.cuts > 0 || p.hole > 0 && p.digs >= 10 || p.blast > 20 || p.eats > 0;
-            if (digsWood != wood > 8) wrong.Add(p.name + " takes " + wood + " of wood"); if (digsRock ? rock < 8 : p.amount == 0 && rock > 0) wrong.Add(p.name + " takes " + rock + " of rock");
+            int wood = Lost(Mat.Wood), rock = Lost(Mat.Rock); bool digsWood = p.hole > 0 && p.digs >= 8 || p.blast > 0 || p.eats > 0 || p == Projectile.Acid || p.cuts > 0, digsRock = p.cuts > 0 || p.hole > 0 && p.digs >= 10 || p.blast >= 28 || p.eats > 0;
+            if (p.every == 0 && digsWood != wood > 8) wrong.Add(p.name + " takes " + wood + " of wood"); if (digsRock ? rock < 8 : p.amount == 0 && p.blast == 0 && rock > 0) wrong.Add(p.name + " takes " + rock + " of rock");
             told.Add(p.name + " " + most.ToString("0") + "/" + wood + "/" + rock);
         }
         Add("each of the " + Projectile.All.Length + " projectiles does its own", wrong.Count == 0 && Projectile.All.Length >= 15, (wrong.Count > 0 ? "WRONG: " + string.Join(", ", wrong) + ". " : "") + "harm/wood/rock: " + string.Join(", ", told));
@@ -97,7 +97,7 @@ public partial class SelfTest
         Bare(); Stand(310); Fire(new Vector2(290, 22), Vector2.right); var keg = Alive(); Is("a barrel in " + app.bodies.list.Count, app.bodies.list.Count == 2 && keg != null && keg.hurt && keg.life < 80);
         // through two that live, each hurt once and whole, and what is behind them is cut
         Bare(); var d = Dummy(305); var e = Dummy(320); Fill(app.grid, Mat.Wood, 328, 12, 333, 60); int wood = app.grid.Count(Mat.Wood), whole = d.cells.Count; Fire(new Vector2(295, 27.5f), Vector2.right); app.Step(); Is("dummies " + Told(d) + " " + Told(e) + " " + d.cells.Count, Told(d) == 10 && Told(e) == 10 && d.cells.Count == whole && e.cells.Count == whole && app.grid.Count(Mat.Wood) == wood - 18);
-        Bare(); d = Dummy(310); Fill(app.grid, Mat.Wood, 320, 12, 325, 60); wood = app.grid.Count(Mat.Wood); var o = new List<Thrown>(); Load(Module.Pierce, Projectile.Drill).Fire(o, new System.Random(1)); Fire(new Vector2(295, 27.5f), Vector2.right, o[0].what); app.Step(); Is("through a dummy " + Told(d), Told(d) == 1 && app.grid.Count(Mat.Wood) == wood - 18 && d.cells.Count == d.shape.Count);
+        Bare(); d = Dummy(310); Fill(app.grid, Mat.Wood, 320, 12, 325, 60); wood = app.grid.Count(Mat.Wood); var o = new List<Thrown>(); Load(Module.Pierce, Projectile.Drill).Fire(o, new System.Random(1)); Fire(new Vector2(295, 27.5f), Vector2.right, o[0].what); app.Step(); Is("through a dummy " + Told(d), Told(d) == 10 && app.grid.Count(Mat.Wood) == wood - 18 && d.cells.Count == d.shape.Count);
         Bare(); app.player.MoveTo(310, 12); app.immortal = false; float health = app.player.Health; Fire(new Vector2(295, 27), Vector2.right); Is("him", app.player.Health == health && His(app.grid, app.player) == Player.Wide * Player.Tall); app.immortal = true;
         // off what it cannot cut, with bounces; and longer with speed
         Bare(); Fill(app.grid, Mat.Crystal, 330, 12, 340, 100); Fill(app.grid, Mat.Wood, 280, 70, 329, 72); wood = app.grid.Count(Mat.Wood); o.Clear(); Load(Module.Bounce, Module.Faster, Projectile.Drill).Fire(o, new System.Random(1)); app.shots.Launch(app.grid, new Vector2(300, 30), new Vector2(.7071f, .7071f), 0, o[0].what, o[0].speed); app.Step(); Is("bounced " + (wood - app.grid.Count(Mat.Wood)), wood - app.grid.Count(Mat.Wood) > 8 && app.grid.Count(Mat.Crystal) == 11 * 89);
@@ -159,9 +159,11 @@ public partial class SelfTest
             Bare(); app.player.MoveTo(100, 12); app.immortal = true; Dummy(200); Dummy(170, 90); Fill(app.grid, Mat.Wood, 260, 12, 275, 140); Fill(app.grid, Mat.Rock, 60, 12, 66, 140); app.bodies.Drop(new Vector2(230, 22), Prop.Crate);
             foreach (var m in Module.All)
             {
+                if (m.sort == Sort.Passive) continue;
+                if (p.look == Projectile.Look.Drop) for (int i = 0; i < app.grid.mat.Length; i++) if (app.grid.mat[i] == (byte)p.spills) app.grid.Set(i % App.W, i / App.W, Mat.Air);      // what the ones before have poured would stand in his way
                 Load(m, p, p, p, p); app.target = new Vector2(180, 40); app.shots = new Shots(); app.firing = true; int most = 0;
                 for (int i = 0; i < 10; i++) { app.Step(); most = Mathf.Max(most, app.shots.Count); if (i == 5 || i == 9) app.Draw(); }
-                app.firing = false; tried++; if (most == 0 && p.look != Projectile.Look.Beam && p.life > 3) wrong.Add(m.name + " + " + p.name);
+                app.firing = false; tried++; if (most == 0 && p.look != Projectile.Look.Beam && p.life > 3 && !m.again) wrong.Add(m.name + " + " + p.name);
             }
             app.shots = new Shots(); Load(Module.Four, Module.Homing, Module.Bounce, Module.Longer, Module.Burning, p, p, p, p); app.firing = true; var clock = System.Diagnostics.Stopwatch.StartNew(); int n = 0;
             for (int i = 0; i < 60; i++) { clock.Restart(); app.Step(); double ms = clock.Elapsed.TotalMilliseconds; if (ms > 34) n++; if (ms > worst) { worst = ms; slow = p.name; } } app.firing = false; if (n > 6) wrong.Add(p.name + " slow in " + n + " steps");
@@ -174,7 +176,7 @@ public partial class SelfTest
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); }
         Bare(); if (!app.armed) app.Arm(); app.menu.open = true; var menu = app.menu; var pack = app.pack; Array.Clear(pack.bag, 0, 16); Array.Clear(pack.items, 0, 4); void Click(Vector2 at) { menu.Press(at); menu.Release(at); } void Drag(Vector2 from, Vector2 to) { menu.Press(from); menu.Release(to); }
-        int k = 0; foreach (var part in Part.All) { Click(menu.Middle(menu.On(part))); Is(part.name, pack.bag[k % 16] == part); if (++k % 16 == 0) Array.Clear(pack.bag, 0, 16); if (Menu.Look(part) == null) wrong.Add("no picture of " + part.name); }
+        int k = 0; foreach (var part in Part.All) { Click(menu.Middle(menu.On(part))); Is(part.name, pack.bag[k % 16] == part); if (++k % 16 == 0) Array.Clear(pack.bag, 0, 16); if (Icons.Of(part) == null) wrong.Add("no picture of " + part.name); }
         Click(menu.Middle(menu.On(Item.Rock))); Is("the rock", pack.items[0] == Item.Rock);
         for (int i = 0; i < 4; i++) pack.arms[i] = null; foreach (var t in WeaponType.All) Click(menu.Middle(menu.On(t))); Is("four weapons, and no more", pack.arms[3]?.type == WeaponType.All[3] && pack.arms[0].type == WeaponType.All[0]);
         Drag(menu.Middle(menu.On(WeaponType.All[5])), menu.Middle(new Spot(Place.Arm, 1))); Is("a weapon over another", pack.arms[1].type == WeaponType.All[5]); var second = pack.arms[1]; Drag(menu.Middle(menu.On(WeaponType.All[5])), menu.Middle(new Spot(Place.Arm, 2))); Is("each its own", pack.arms[2] != second && pack.arms[2].slots != second.slots);

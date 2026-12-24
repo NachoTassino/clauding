@@ -232,7 +232,19 @@ Cada arma tiene: energía máxima, carga por segundo, tiempo entre disparos, rec
 
 El **perno de energía** es el proyectil básico de Noita con sus números: 750 a 850 celdas/s, 40 pasos de vuelo (unas 350 celdas), 3 de daño, 5 de energía, hueco de radio 2. Rompe lo que no es más duro que `digs` (`tough` en la tabla): madera y hielo sí; piedra, metal, carbón y cristal no. En Noita la madera es tan dura como la piedra; acá no, por pedido. Raja el vidrio fino como cualquier golpe, empuja objetos, daña barriles, y en un líquido se frena. No prende fuego.
 
-Hay **20 proyectiles** (`Projectile.All`), con los números de Noita de cada uno; el nombre original está al lado de cada fila. Un proyectil es solo una fila: cuánto rompe y hasta qué dureza (`hole`, `digs`), daño directo y alrededor, rebotes, gatillo, mecha, y qué suelta al estallar. Los que destrozan roca: Excavador, Excavador ancho, Taladro luminoso (también metal), Misil, Dinamita, Bomba, Agujero negro y, con tiempo, la Bola de ácido.
+### Las ocho categorías
+
+Son las de Noita (`Part.Sorts`), con cinco o más de cada una. Las tres primeras salen del arma (`Projectile`); las otras cambian lo que sale o cómo (`Module`), salvo cuatro de Utilidad, que son proyectiles.
+
+- **Proyectiles** (20): vuelan. **Estáticos** (7): aparecen en la punta del arma y no vuelan (explosión, llamarada, campos, aspiradoras, nube). **Materia** (7): sueltan material; los chorros no gastan energía.
+- **Modificadores** (15): cambian a los proyectiles de su disparo. **Múltiples** (7): varias ranuras juntas, o en formación (la última formación manda). **Utilidad** (6): sangre por energía, reinicio, disparar desde más lejos o desde el objetivo, muro y plataforma. **Otros** (6): actúan sobre la ranura que sigue o repiten lo que salió. **Pasivos** (5): actúan con el arma en la mano, desde cualquier ranura, sin disparar (`Passives.cs`).
+
+**Qué va con qué** no lo dice la categoría sino los **atributos** de cada proyectil (`Trait`), que se deducen de su fila: vuela, se puede guiar, choca, golpea, se gasta al golpear, rompe. Un módulo solo actúa sobre los que tienen lo que él cambia (`Module.Needs`, `Helps`); a los demás no les hace nada, ni a favor ni en contra, aunque su energía y sus esperas se pagan igual. Por ejemplo, Teledirigido necesita que se pueda guiar: ni el láser ni el rayo ni los campos. En Noita el láser sí se guía; acá no, por pedido. El menú apaga lo que no va con lo que está bajo el puntero.
+
+- **Agregar gatillo / temporizador / gatillo final**: buscan el próximo proyectil, que sale gratis llevando lo que viene después; los modificadores salteados son del portador. **Duplicar** repite gratis lo que ya salió. **Dividir** dispara la ranura que sigue 2 o 4 veces, gratis y más débil; uno sobre otro se multiplican (tope: 64 por disparo).
+- Diferencias nuestras: no hay usos limitados, los campos duran 10 s (en Noita, 2 minutos), los chorros recargan antes, y los escudos frenan explosiones, porque todavía nadie le dispara al jugador.
+
+Hay **20 proyectiles que vuelan** (`Projectile.All`), con los números de Noita de cada uno; el nombre original está al lado de cada fila. Un proyectil es solo una fila: cuánto rompe y hasta qué dureza (`hole`, `digs`), daño directo y alrededor, rebotes, gatillo, mecha, y qué suelta al estallar. Los que destrozan roca: Excavador, Excavador ancho, Taladro luminoso (también metal), Misil, Dinamita, Bomba, Agujero negro y, con tiempo, la Bola de ácido.
 
 - **Gatillo y temporizador**: llevan la ranura que sigue y la sueltan donde pegan, o a los 10 pasos. Se encadenan. Lo que llevan tiene su propio estado: los módulos de antes son del portador; los de después, de la carga. La carga no suma espera.
 - **Láseres** (`cuts`; por ahora, el Taladro luminoso): están enteros en un paso y borran una franja recta de tres celdas, sin polvo ni astillas. Cortan todo material y parten los objetos, barriles incluidos, que pierden vida por lo que se les saca. A los **actores** (muñecos, y enemigos cuando haya) los atraviesan: los dañan una vez y no los parten. Al jugador su propio láser no le hace nada. Solo el **cristal de energía** los frena.
@@ -247,11 +259,11 @@ Igual que en el `gun.lua` de Noita (`Weapon.Fire`). Todo lo que se saca de las r
 - La **velocidad se multiplica** (dos de ×2,5 son ×6,25, con tope ×20). La espera, la recarga y la dispersión **se suman**, y pueden ser negativas. Lo que se suma a la recarga se junta en todos los disparos hasta que toca recargar.
 - Un módulo que queda al final **da la vuelta** y toma el primero del arma; después recarga.
 
-Hay **15 módulos y 3 disparos múltiples** (`Module.All`). Todos se juntan en un estado (`Boost`) y ese estado transforma al proyectil antes de salir (`Projectile.With`), así que cualquiera va con cualquiera. De Noita: Acelerador, Teledirigido (150 celdas) y su versión corta (60), Perforante, Rebotador, Más daño, Disparo pesado, Recarga rápida, Puntería, Más duración, Carga explosiva, Batería extra (devuelve energía), Estela de fuego y de ácido, Doble, Triple y Cuádruple. El **Freno** es nuestro.
+Los **modificadores** que le sirven a un proyectil se juntan en un estado (`Boost`) que lo transforma antes de salir (`Projectile.With`). De Noita: Acelerador, Teledirigido (150 celdas) y su versión corta (60), Perforante, Rebotador, Más daño, Disparo pesado, Recarga rápida, Puntería, Más duración, Carga explosiva, Batería extra (devuelve energía), Estela de fuego y de ácido, Doble, Triple y Cuádruple. El **Freno** es nuestro.
 
 Diferencias nuestras: lo que resta daño nunca lo deja en cero, y varios proyectiles juntos siempre abren un poco, para que se vean.
 
-En la sala de pruebas, **Control** cambia entre dibujar y disparar. Disparando, una barra chica abajo pone en la mano un arma nueva de cualquier tipo, con números sorteados. Con Tab, a la derecha, está el **catálogo**: todo lo que hay, sin límite. Un clic lo guarda, arrastrar lo pone en su lugar, y el clic derecho sobre lo propio lo saca. Ahí mismo: energía infinita, vaciar la mochila y vaciar el arma.
+En la sala de pruebas, **Control** cambia entre dibujar y disparar. Disparando, una barra chica abajo pone en la mano un arma nueva de cualquier tipo, con números sorteados. Con Tab, a la derecha, está el **catálogo**: todo lo que hay, por categoría y sin límite. Los iconos están en `Icons.cs`; una versión con gatillo o temporizador usa el dibujo de la original con la marca arriba a la derecha. Un clic lo guarda, arrastrar lo pone en su lugar, y el clic derecho sobre lo propio lo saca. Ahí mismo: energía infinita, vaciar la mochila y vaciar el arma.
 
 ### Muñeco y números de daño
 

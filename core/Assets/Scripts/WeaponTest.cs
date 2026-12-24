@@ -102,7 +102,7 @@ public partial class SelfTest
         Weapon With(int shots, params Part[] parts) { type.shots = shots; type.slots = (parts.Length, parts.Length); var w = new Weapon(type, dice); for (int i = 0; i < parts.Length; i++) w.slots[i] = parts[i]; return w; }
         List<Thrown> Go(Weapon w) { w.wait = w.reload = 0; var o = new List<Thrown>(); w.Fire(o, dice); return o; }
         bool Near(float a, float b) => Mathf.Abs(a - b) < .01f;
-        var shot = new Projectile { name = "20", energy = 20 }; var dear = new Module { name = "15", energy = 15, speed = 2, delay = 6, recharge = -20 };
+        var shot = new Projectile { name = "20", energy = 20, slowest = 1, fastest = 1 }; var dear = new Module { name = "15", energy = 15, speed = 2, delay = 6, recharge = -20 };
 
         var w = With(1, dear, shot, shot, shot); var o = Go(w);
         Is("15 and 20 are 35", Near(w.energy, 65) && o.Count == 1 && Near(o[0].speed, 2) && w.wait == 16 && w.next == 2);

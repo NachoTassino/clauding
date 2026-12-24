@@ -82,6 +82,7 @@ namespace Core
                 float power = grid.Power(blast, atX, atY, atX + Wide - 1, atY + Tall - 1);
                 if (power <= 0) continue;
                 float cx = atX + Wide * .5f - blast.x, cy = atY + Tall * .5f - blast.y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
+                if (Guarded(-cx, -cy, Cells.Blow(blast.force, power))) continue;
                 float one = Cells.Blow(blast.force, power), kick = 4.5f * Cells.Punch(blast.force); blow += one; most = Math.Max(most, one); px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
             }
             if (blow > 0)
@@ -91,6 +92,19 @@ namespace Core
                 Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py));
             }
             if (hurt > 0) { Pain = 1; Lose(hurt); }
+        }
+
+        // life taken from him for something: it shows, but the last of it is his
+        public void Bleed(float much) { if (Dead) return; Pain = 1; Lose(Math.Min(much, Math.Max(0, Health - 1))); }
+
+        // what stops explosions before they get to him: how much of it there is, and towards where it faces; (0, 0): all round
+        public float Guard, GuardX, GuardY;
+        const float Least = .2f, Cost = .06f;             // with less than this it stops nothing; and what each point of harm takes from it (Noita)
+        bool Guarded(float dx, float dy, float harm)
+        {
+            float far = Math.Max(1, (float)Math.Sqrt(dx * dx + dy * dy));
+            if (Guard < Least || (GuardX != 0 || GuardY != 0) && (dx * GuardX + dy * GuardY) / far < .087f) return false;      // (170 degrees of it)
+            Guard = Math.Max(0, Guard - Cost * harm); return true;
         }
 
         void Lose(float hurt)
