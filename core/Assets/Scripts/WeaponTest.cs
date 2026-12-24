@@ -8,7 +8,7 @@ public partial class SelfTest
 {
     void Weapons()
     {
-        Rolled(); Sequence(); Struck(); Flight(); Mouse(); Carried(); Rocks();
+        Rolled(); Sequence(); Struck(); Flight(); Mouse(); Carried(); Rocks(); Modules(); Bouncing(); Orbs();
         if (app.armed) app.Arm();
         app.firing = false; app.radius = 12;
     }
@@ -23,7 +23,7 @@ public partial class SelfTest
             for (int i = 0; i < 200; i++)
             {
                 var w = new Weapon(t, dice); kinds.Add(w.most + " " + w.charge + " " + w.delay + " " + w.recharge + " " + w.slots.Length);
-                if (!In(w.most, t.energy) || !In(w.charge, t.charge) || !In(w.delay, t.delay) || !In(w.recharge, t.recharge) || !In(w.slots.Length, t.slots) || !In(w.spread, t.spread) || !In(w.speed, t.speed)) { wrong.Add(t.name); break; }
+                if (!In(w.most, t.energy) || !In(w.charge, t.charge) || !In(w.delay, t.delay) || !In(w.recharge, t.recharge) || !In(w.slots.Length, t.slots) || !In(w.spread, t.spread)) { wrong.Add(t.name); break; }
             }
             if (kinds.Count == 1 != (t == WeaponType.Starter)) wrong.Add(t.name + " " + kinds.Count + " kinds");
         }
@@ -38,13 +38,13 @@ public partial class SelfTest
         var w = new Weapon(new WeaponType { energy = (100, 100), charge = (60, 60), delay = (5, 5), recharge = (20, 20), slots = (4, 4) }, dice);
         w.slots[0] = kinds[0]; w.slots[1] = null; w.slots[2] = kinds[1]; w.slots[3] = kinds[2];
         string order = ""; var at = new List<int>();
-        for (int i = 0; i < 200 && order.Length < 9; i++) { var o = new List<(Projectile what, float turn)>(); if (w.Fire(o, dice)) { order += o[0].what.name; at.Add(i); } w.Step(); }
+        for (int i = 0; i < 200 && order.Length < 9; i++) { var o = new List<Thrown>(); if (w.Fire(o, dice)) { order += o[0].what.name; at.Add(i); } w.Step(); }
         bool pace = at[1] - at[0] == 5 && at[2] - at[1] == 5 && at[3] - at[2] == 20;
         // with no energy it waits for it, and then goes at the pace it comes back
         var poor = new Weapon(new WeaponType { energy = (10, 10), charge = (30, 30), delay = (1, 1), recharge = (1, 1), slots = (3, 3) }, dice); int fired = 0;
-        for (int i = 0; i < 600; i++) { var o = new List<(Projectile, float)>(); if (poor.Fire(o, dice)) fired += o.Count; poor.Step(); }
+        for (int i = 0; i < 600; i++) { var o = new List<Thrown>(); if (poor.Fire(o, dice)) fired += o.Count; poor.Step(); }
         // three at once, within the cone
-        var fan = new Weapon(new WeaponType { energy = (100, 100), slots = (6, 6), shots = 3, spread = (20, 20) }, dice); var all = new List<(Projectile what, float turn)>(); fan.Fire(all, dice);
+        var fan = new Weapon(new WeaponType { energy = (100, 100), slots = (6, 6), shots = 3, spread = (20, 20) }, dice); var all = new List<Thrown>(); fan.Fire(all, dice);
         bool cone = all.Count == 3 && all.TrueForAll(s => Mathf.Abs(s.turn) <= 10) && all[0].turn != all[1].turn;
         Add("a weapon fires in order, at its pace, and as long as it has energy", order == "abcabcabc" && pace && fired >= 58 && fired <= 63 && cone,
             order + " at steps " + string.Join(", ", at) + "; with energy for 62 in ten seconds, " + fired + "; " + all.Count + " at once");
@@ -92,6 +92,59 @@ public partial class SelfTest
         app.firing = false; app.immortal = true;
         Add("a bolt flies as in Noita, less in water, and not through a wall", air > 230 && air < 380 && time >= 33 && time <= 48 && water < air * .5f && water > 30 && stopped == 0 && app.player.Health == health,
             air.ToString("0") + " cells in " + time + " steps, " + water.ToString("0") + " in water; past the wall, " + stopped);
+    }
+
+    // how the modules add up, as in Noita
+    void Modules()
+    {
+        var dice = new System.Random(5); var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); }
+        var type = new WeaponType { energy = (100, 100), delay = (10, 10), recharge = (30, 30), slots = (4, 4) };
+        Weapon With(int shots, params Part[] parts) { type.shots = shots; type.slots = (parts.Length, parts.Length); var w = new Weapon(type, dice); for (int i = 0; i < parts.Length; i++) w.slots[i] = parts[i]; return w; }
+        List<Thrown> Go(Weapon w) { w.wait = w.reload = 0; var o = new List<Thrown>(); w.Fire(o, dice); return o; }
+        bool Near(float a, float b) => Mathf.Abs(a - b) < .01f;
+        var shot = new Projectile { name = "20", energy = 20 }; var dear = new Module { name = "15", energy = 15, speed = 2, delay = 6, recharge = -20 };
+
+        var w = With(1, dear, shot, shot, shot); var o = Go(w);
+        Is("15 and 20 are 35", Near(w.energy, 65) && o.Count == 1 && Near(o[0].speed, 2) && w.wait == 16 && w.next == 2);
+        o = Go(w); Is("only the shot it is in", Near(o[0].speed, 1) && w.wait == 10 && w.reload == 0);
+        o = Go(w); Is("the recharge adds up until it comes", w.reload == 10 && w.next == 0);
+        w = With(1, Module.Faster, Module.Faster, shot); o = Go(w); Is("two multiply", o.Count == 1 && Near(o[0].speed, 6.25f) && Near(w.energy, 74));
+        w = With(1, Module.Faster, Module.Slower, shot); o = Go(w); Is("one undoes the other", Near(o[0].speed, 1) && w.wait == 6);
+        w = With(1, Module.Faster, Module.Faster, Module.Faster, Module.Faster, shot); o = Go(w); Is("no more than 20", Near(o[0].speed, 20));
+        w = With(3, shot, Module.Faster, shot, shot); o = Go(w); Is("all of a shot, and it is not one of the three", o.Count == 3 && o.TrueForAll(t => Near(t.speed, 2.5f)));
+        w = With(1, shot, shot, Module.Faster); Go(w); Go(w); o = Go(w); Is("past the last, round to the first", o.Count == 1 && Near(o[0].speed, 2.5f) && w.reload == 30 && w.next == 0);
+        w = With(1, dear, shot, shot); w.energy = 30; o = Go(w); Is("what it took is lost", o.Count == 0 && Near(w.energy, 15) && w.reload > 0);
+        w = With(1, Module.Slower, null, shot); w.energy = 100; o = Go(w); Is("over an empty slot", o.Count == 1 && Near(o[0].speed, .4f));
+        w = With(1, Module.Faster, Module.Slower); o = Go(w); Is("modules alone", o.Count == 0 && w.reload > 0);
+        w = With(1, new Projectile { name = "far too dear", energy = 500 }, shot); o = Go(w); Is("what it cannot pay is passed over", o.Count == 1 && o[0].what == shot && w.reload > 0);
+        Add("modules change their shot as Noita's do", wrong.Count == 0, wrong.Count == 0 ? "energy, speed, delay, recharge, and round to the first" : "WRONG: " + string.Join(", ", wrong));
+
+        float Far(float faster) { Bare(); app.player.MoveTo(840, 300); var s = new Shots(); s.Launch(app.grid, new Vector2(860, 300), Vector2.right, 0, Projectile.Bolt, faster); float far = 0; while (s.Count > 0) { s.Step(app.grid, app.bodies, app.exhaust); far = Mathf.Max(far, s.Reached); } return far - 860; }
+        float slow = Far(.4f), plain = Far(1), fast = Far(2.5f);
+        Add("a faster one goes further, a slower one less", slow > 80 && slow < plain * .55f && fast > plain * 1.8f, "slower " + slow.ToString("0") + ", plain " + plain.ToString("0") + ", faster " + fast.ToString("0") + " cells");
+    }
+
+    void Bouncing()
+    {
+        // off the floor and between two walls: ten times, and it breaks nothing
+        Bare(); var g = app.grid; Fill(g, Mat.Wood, 300, 12, 310, 200); Fill(g, Mat.Glass, 100, 12, 103, 200); Fill(g, Mat.Wood, 104, 12, 299, 16); int wood = g.Count(Mat.Wood), glass = g.Count(Mat.Glass);
+        var s = new Shots(); s.Launch(g, new Vector2(200, 60), new Vector2(.8f, -.6f), 0, Projectile.Ball, 1); int steps = 0, turns = 0; float was = 0, x = 200; var seen = new HashSet<int>();
+        while (s.Count > 0 && steps < 900) { s.Step(g, app.bodies, app.exhaust); steps++; if (s.Count == 0) break; float now = s.Reached - x; if (now * was < 0) turns++; if (now != 0) was = now; x = s.Reached; seen.Add((int)x / 20); }
+        // straight at a floor it comes back up
+        s = new Shots(); s.Launch(g, new Vector2(200, 60), new Vector2(.7071f, -.7071f), 0, Projectile.Ball, 1); float low = 999, after = 0; for (int i = 0; i < 9; i++) { s.Step(g, app.bodies, app.exhaust); float y = s.Height; if (y < low) low = y; else after = Mathf.Max(after, y - low); }
+        Bare(); var keg = Stand(310); app.shots = new Shots(); app.shots.Launch(app.grid, new Vector2(200, 24), Vector2.right, 0, Projectile.Ball, 1); for (int i = 0; i < 12; i++) app.Step(); bool hurt = keg.barrel.hurt;
+        Add("the ball bounces and breaks nothing", turns >= 3 && steps > 40 && steps < 800 && g.Count(Mat.Wood) == wood && g.Count(Mat.Glass) == glass && after > 8 && hurt, turns + " turns between two walls in " + steps + " steps; off the floor it rises " + after.ToString("0") + "; a barrel is hurt " + hurt);
+    }
+
+    void Orbs()
+    {
+        // a wall of wood, and another behind one of rock
+        Bare(); var g = app.grid; Fill(g, Mat.Wood, 300, 12, 340, 120); int wood = g.Count(Mat.Wood); app.shots = new Shots(); app.shots.Launch(g, new Vector2(240, 60), Vector2.right, 0, Projectile.Orb, 1); for (int i = 0; i < 80; i++) app.Step(); int bite = wood - g.Count(Mat.Wood);
+        Bare(); g = app.grid; Fill(g, Mat.Rock, 300, 12, 304, 120); Fill(g, Mat.Wood, 305, 12, 340, 120); wood = g.Count(Mat.Wood); int rock = g.Count(Mat.Rock); app.shots.Launch(g, new Vector2(240, 60), Vector2.right, 0, Projectile.Orb, 1); for (int i = 0; i < 80; i++) app.Step(); bool behind = g.Count(Mat.Wood) == wood && g.Count(Mat.Rock) == rock;
+        // by itself in the air, near two barrels, one of them behind a wall; and a crate
+        Bare(); var near = Stand(352); var far = Stand(400); Fill(app.grid, Mat.Rock, 380, 12, 384, 60); app.shots.Launch(app.grid, new Vector2(300, 39), new Vector2(1, 0), 0, new Projectile { slowest = 3, fastest = 3, life = 15, hole = 15, digs = 8, splash = 4.5f, harm = 11, shoves = 40 }, 1); for (int i = 0; i < 25; i++) app.Step(); bool splash = near.barrel.hurt && !far.barrel.hurt;
+        Bare(); app.immortal = false; float health = app.player.Health; app.bodies.Drop(new Vector2(300, 22), Prop.Crate); for (int i = 0; i < 30; i++) app.Step(); int whole = app.bodies.list[0].cells.Count; app.shots.Launch(app.grid, new Vector2(240, 26), Vector2.right, 0, Projectile.Orb, 1); for (int i = 0; i < 80; i++) app.Step(); int left = 0; foreach (var b in app.bodies.list) left += b.cells.Count; app.immortal = true;
+        Add("the orb goes off, and does nothing behind a wall", bite > 150 && bite < 500 && behind && splash && left < whole - 60 && app.player.Health == health, "wood loses " + bite + " cells, behind rock none " + behind + "; barrels in its reach only " + splash + "; crate " + whole + " to " + left);
     }
 
     // what goes where, and the menu worked as with the mouse
@@ -155,7 +208,7 @@ public partial class SelfTest
     void Mouse()
     {
         Bare(); app.player.MoveTo(100, 12); if (app.armed) app.Arm();
-        var drawing = app.bar; bool pencil = drawing.buttons.Exists(b => b.mat == Mat.Water); app.Arm(); var arms = app.bar; bool weapons = arms != drawing && arms.buttons.Count == 7;
+        var drawing = app.bar; bool pencil = drawing.buttons.Exists(b => b.mat == Mat.Water); app.Arm(); var arms = app.bar; bool weapons = arms != drawing && arms.buttons.Count == 1 + WeaponType.All.Length + Part.All.Length;
         app.held = 2; arms.buttons[4].left(); var got = app.arms[2].type; app.held = 0; arms.buttons[1].left();
         app.target = new Vector2(400, 40); app.firing = true; int most = 0; float spent = 0; for (int i = 0; i < 50; i++) { float had = app.arms[0].energy; app.Step(); spent += Mathf.Max(0, had - app.arms[0].energy); most = Mathf.Max(most, app.shots.Count); }
         // three in 15 + 15 steps, then the recharge

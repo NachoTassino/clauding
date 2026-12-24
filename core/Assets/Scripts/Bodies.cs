@@ -116,6 +116,7 @@ public partial class Bodies
                 for (int u = 0; u < shape.W; u++)
                 {
                     if (!shape.Has(u, v) || (World(pose, shape, u + .5f, v + .5f) - at).sqrMagnitude > (radius + .5f) * (radius + .5f)) continue;
+                    if (digs < int.MaxValue && radius > 3) { var c = World(pose, shape, u + .5f, v + .5f); if (!grid.Reaches(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.y), Mathf.FloorToInt(c.x), Mathf.FloorToInt(c.y), digs)) continue; }
                     Lose(b, u, v); cut = true;
                 }
             if (cut) Remake(i, true);

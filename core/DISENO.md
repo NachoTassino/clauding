@@ -225,18 +225,34 @@ Con **Shift** apretado, el pincel y la goma hacen trazos rectos: horizontales, v
 Funcionan como las varitas de Noita: el arma pone la energía y el ritmo, y lo que hay en sus **ranuras** decide qué sale (`Sim/Weapons.cs`). Las diferencias acordadas:
 
 - **Siempre disparan en secuencia**, de la primera ranura a la última. No existe la mezcla.
-- Se llaman **proyectiles** (lo que se dispara) y **módulos** (los modificadores, que todavía no hay). Los dos ocupan ranuras.
+- Se llaman **proyectiles** (lo que se dispara) y **módulos** (los modificadores). Los dos ocupan ranuras.
 - El jugador lleva **4 armas**.
 
-Cada arma tiene: energía máxima, carga por segundo, tiempo entre disparos, recarga (al pasar la última ranura), ranuras, ranuras por disparo, dispersión (el cono, en grados) y velocidad (por cuánto multiplica la del proyectil). Las seis **base** son una fila de `WeaponType.All` con un rango para cada número, bajos porque salen en los primeros niveles: Reglamentaria (la inicial, siempre igual, con los números medios de la varita inicial de Noita), Ráfaga, Dispersora, Tirador, Batería y Cargador. Las **especiales**, con números fijos, vienen después. Lo que no se puede pagar se saltea; las cuatro cargan energía aunque no estén en la mano.
+Cada arma tiene: energía máxima, carga por segundo, tiempo entre disparos, recarga (al pasar la última ranura), ranuras, ranuras por disparo y dispersión (el cono, en grados; negativa, corrige la que suman las ranuras). **No tiene velocidad**: esa la ponen el proyectil y los módulos. Las seis **base** son una fila de `WeaponType.All` con un rango para cada número, bajos porque salen en los primeros niveles: Reglamentaria (la inicial, siempre igual, con los números medios de la varita inicial de Noita), Ráfaga, Dispersora, Tirador, Batería y Cargador. Las **especiales**, con números fijos, vienen después. Lo que no se puede pagar se saltea; las cuatro cargan energía aunque no estén en la mano.
 
 El **perno de energía** es el proyectil básico de Noita con sus números: 750 a 850 celdas/s, 40 pasos de vuelo (unas 350 celdas), 3 de daño, 5 de energía, hueco de radio 2. Rompe lo que no es más duro que `digs` (`tough` en la tabla): madera y hielo sí; piedra, metal, carbón y cristal no. En Noita la madera es tan dura como la piedra; acá no, por pedido. Raja el vidrio fino como cualquier golpe, empuja objetos, daña barriles, y en un líquido se frena. No prende fuego.
+
+Otros dos proyectiles, también con los números de Noita:
+
+- **Rebote** (*bouncing burst*): 10 rebotes que conservan el 90% de la velocidad, 3 de daño que baja con ella, 5 de energía, −2 pasos de espera. No rompe nada.
+- **Orbe de energía** (*energy orb*): lento (180 a 240 celdas/s), sin caída, 30 de energía, 11 de daño y 4,5 alrededor. Estalla al chocar o al apagarse, con un hueco de radio 15 en lo blando; detrás de lo duro no hace nada (`Reaches`).
+
+### Cómo se calcula un disparo
+
+Igual que en el `gun.lua` de Noita (`Weapon.Fire`). Todo lo que se saca de las ranuras para un disparo comparte un solo estado:
+
+- Cada ranura cobra su energía al salir: un módulo de 15 con un proyectil de 20 cuestan 35. Lo que no se puede pagar se saltea, y lo que un módulo ya cobró no vuelve.
+- Un **módulo** cambia el estado y saca una ranura más, que no cuenta en las "por disparo". Afecta a **todos** los proyectiles de ese disparo: en un arma de a uno, al siguiente; en la Dispersora, a los tres.
+- La **velocidad se multiplica** (dos de ×2,5 son ×6,25, con tope ×20). La espera, la recarga y la dispersión **se suman**, y pueden ser negativas. Lo que se suma a la recarga se junta en todos los disparos hasta que toca recargar.
+- Un módulo que queda al final **da la vuelta** y toma el primero del arma; después recarga.
+
+**Acelerador**: ×2,5 y 3 de energía, el *Speed Up* de Noita. **Freno**: ×0,4 y 3 de energía, y el disparo siguiente sale 4 pasos antes. Es nuestro: los que frenan en Noita hacen además otra cosa.
 
 En la sala de pruebas, **Control** cambia entre dibujar y disparar. Disparando, una barra chica abajo pone en la mano un arma nueva de cualquier tipo, con números sorteados.
 
 ## Inventario
 
-Con el orden del de Noita (`Sim/Pack.cs` la lógica, `Menu.cs` la pantalla): arriba, **4 armas**, **4 ítems** a mano y la **mochila** de 16 lugares. En la mochila entra todo menos las armas; en las ranuras de un arma, solo proyectiles (y los módulos cuando existan). Al soltar algo sobre un lugar ocupado, los dos se intercambian si cada uno puede ir donde estaba el otro.
+Con el orden del de Noita (`Sim/Pack.cs` la lógica, `Menu.cs` la pantalla): arriba, **4 armas**, **4 ítems** a mano y la **mochila** de 16 lugares. En la mochila entra todo menos las armas; en las ranuras de un arma, solo proyectiles y módulos. Al soltar algo sobre un lugar ocupado, los dos se intercambian si cada uno puede ir donde estaba el otro.
 
 - **1 a 8** o la rueda eligen qué tiene en la mano: arma o ítem.
 - **Tab** abre el menú: aparece la mochila, que cerrado no se ve, y las armas una debajo de otra con sus ranuras, para arrastrar cosas. Un clic sin arrastrar la pone en la mano. El juego no se detiene, y con el menú abierto no se dispara.

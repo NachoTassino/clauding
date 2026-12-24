@@ -47,7 +47,10 @@ public partial class App
             piece.lit = () => Gun?.type == type;
             if (i < arms.Length) arms[i] = new Weapon(type, Dice);
         }
-        pack.items[0] = Item.Rock; pack.bag[0] = Item.Rock; for (int i = 1; i < 4; i++) pack.bag[i] = Projectile.Bolt;
+        pack.items[0] = Item.Rock; pack.bag[0] = Item.Rock; { int at = 1; foreach (var part in new Part[] { Module.Faster, Module.Faster, Module.Slower, Module.Slower, Projectile.Ball, Projectile.Ball, Projectile.Ball, Projectile.Orb, Projectile.Orb }) pack.bag[at++] = part; }
+        guns.Space();
+        guns.Label("Poner en la mochila");
+        foreach (var part in Part.All) guns.Add(Menu.Look(part), part.name + ": " + part.about, () => { int at = System.Array.IndexOf(pack.bag, null); if (at >= 0) pack.bag[at] = part; });
         Switch(draws);
     }
 
@@ -65,10 +68,10 @@ public partial class App
         foreach (var w in arms) w?.Step();
         if (armed && firing && !player.Dead && Gun != null)
         {
-            var out_ = new List<(Projectile what, float turn)>();
+            var out_ = new List<Thrown>();
             Gun.Fire(out_, Dice);
             float angle = Mathf.Atan2(Aim.y, Aim.x);
-            foreach (var (what, turn) in out_) { float a = angle + turn * Mathf.Deg2Rad; shots.Launch(grid, Shoulder, new Vector2(Mathf.Cos(a), Mathf.Sin(a)), Muzzle, what, Gun.speed); }
+            foreach (var o in out_) { float a = angle + o.turn * Mathf.Deg2Rad; shots.Launch(grid, Shoulder, new Vector2(Mathf.Cos(a), Mathf.Sin(a)), Muzzle, o.what, o.speed); }
         }
         shots.Step(grid, bodies, exhaust);
     }

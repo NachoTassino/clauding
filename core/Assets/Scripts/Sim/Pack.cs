@@ -36,12 +36,12 @@ namespace Core
                     case Place.Arm: arms[s.index] = (Weapon)value; break;
                     case Place.Item: items[s.index] = (Item)value; break;
                     case Place.Bag: bag[s.index] = value; break;
-                    default: arms[s.of].slots[s.index] = (Projectile)value; arms[s.of].next = 0; break;      // it begins again from the first
+                    default: arms[s.of].slots[s.index] = (Part)value; arms[s.of].Changed(); break;
                 }
             }
         }
 
-        static bool Fits(object thing, Place place) => place switch { Place.Arm => thing is Weapon, Place.Item => thing is Item, Place.Bag => !(thing is Weapon), _ => thing is Projectile };
+        static bool Fits(object thing, Place place) => place switch { Place.Arm => thing is Weapon, Place.Item => thing is Item, Place.Bag => !(thing is Weapon), _ => thing is Part };
 
         public bool May(Spot from, Spot to) => this[from] != null && !from.Is(to) && Fits(this[from], to.place) && (this[to] == null || Fits(this[to], from.place));
 

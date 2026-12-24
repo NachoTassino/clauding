@@ -59,8 +59,17 @@ public class Menu
 
     // ---- how it looks
     static readonly Color Line = new Color(.36f, .36f, .45f), Ground = new Color(.07f, .07f, .1f, .9f), Gold = new Color(1, .78f, .25f), Faint = new Color(.66f, .67f, .74f), Good = new Color(.5f, .95f, .55f), Bad = new Color(1, .5f, .48f);
-    const string Bolt = "............/........###./.......#####/......######/.....######./....+#####../...+++##..../..+++......./.++........./++........../............/............",
-        Core = "............/............/........##../.......####./.......###../.......##.../............/............/............/............/............/............";      // its white head
+    // the drawing of each part, in its own colour; 'w' is white
+    static readonly Dictionary<Part, string> Looks = new Dictionary<Part, string>
+    {
+        [Projectile.Bolt] = "............/........###./.......#ww##/......#www##/.....##ww##./....+#####../...+++##..../..+++......./.++........./++........../............/............",
+        [Projectile.Ball] = "............/.+........../..+.....###./...+...#ww##/....+..#ww##/.....+.####./.....+.+##../......+...../............/############/............/............",
+        [Projectile.Orb] = "............/....++++..../..++####++../..+######+../.+##wwww##+./.+##wwww##+./.+##wwww##+./.+##wwww##+./..+######+../..++####++../....++++..../............",
+        [Module.Faster] = "............/............/.##..##...../..##..##..../...##..##.../....##..##../....##..##../...##..##.../..##..##..../.##..##...../............/............",
+        [Module.Slower] = "............/............/.....##..##./....##..##../...##..##.../..##..##..../..##..##..../...##..##.../....##..##../.....##..##./............/............",
+    };
+    static Color Hue(Part p) => new Color((p.colour >> 16) / 255f, (p.colour >> 8 & 255) / 255f, (p.colour & 255) / 255f);
+    public static Texture2D Look(Part p) => Toolbar.Icon(Looks[p], Hue(p));
 
     void Box(Rect r, Color c) { GUI.color = c; GUI.DrawTexture(r, white); GUI.color = Color.white; }
     void Frame(Rect r, Color edge, Color inside, float thick = 2) { Box(new Rect(r.x - thick, r.y - thick, r.width + 2 * thick, r.height + 2 * thick), edge); Box(r, inside); }
@@ -76,14 +85,14 @@ public class Menu
     {
         if (thing is Weapon w) return Picture(App.Drawings[Array.IndexOf(WeaponType.All, w.type)]);
         if (thing is Item item) return pictures.TryGetValue(item.name, out var p) ? p : pictures[item.name] = Prop.Of(item).Icon();
-        return Picture(Bolt);
+        var part = (Part)thing; return pictures.TryGetValue(part.name, out var q) ? q : pictures[part.name] = Look(part);
     }
+    // the modules lie on blue, to tell them from the projectiles
+    static Color Bed(object thing) => thing is Module ? new Color(.12f, .19f, .34f) : new Color(.13f, .13f, .17f);
     void Thing(object thing, Rect at, float faded = 1)
     {
         var p = Picture(thing); float s = (at.width - 12) / Mathf.Max(p.width, p.height), w = p.width * s, h = p.height * s;
-        GUI.color = thing is Projectile shot ? new Color((shot.colour >> 16) / 255f, (shot.colour >> 8 & 255) / 255f, (shot.colour & 255) / 255f, faded) : new Color(1, 1, 1, faded);
-        GUI.DrawTexture(new Rect(at.center.x - w / 2, at.center.y - h / 2, w, h), p); GUI.color = new Color(1, 1, 1, faded);
-        if (thing is Projectile) GUI.DrawTexture(new Rect(at.center.x - w / 2, at.center.y - h / 2, w, h), Picture(Core)); GUI.color = Color.white;
+        GUI.color = new Color(1, 1, 1, faded); GUI.DrawTexture(new Rect(at.center.x - w / 2, at.center.y - h / 2, w, h), p); GUI.color = Color.white;
     }
 
     public void Draw(Vector2 mouse)
@@ -109,7 +118,7 @@ public class Menu
         {
             var thing = pack[spot]; bool mine = spot.place == Place.Arm && spot.index == app.held || spot.place == Place.Item && pack.arms.Length + spot.index == app.held;
             bool takes = dragged != null && pack.May(dragged.Value, spot);
-            Frame(r, takes ? Good : mine ? Gold : over != null && over.Value.Is(spot) ? Faint : new Color(.24f, .24f, .31f), new Color(.13f, .13f, .17f));
+            Frame(r, takes ? Good : mine ? Gold : over != null && over.Value.Is(spot) ? Faint : new Color(.24f, .24f, .31f), Bed(thing));
             if (thing != null) Thing(thing, r, dragged != null && dragged.Value.Is(spot) ? .25f : 1);
             if (spot.place == Place.Arm || spot.place == Place.Item) Say(r.x + 4, r.y + 1, (spot.index + 1 + (spot.place == Place.Item ? pack.arms.Length : 0)).ToString(), Faint, 13);
             if (spot.place == Place.Arm && thing is Weapon w)
@@ -128,9 +137,21 @@ public class Menu
 
     void Name(object thing, Vector2 at)
     {
-        var (name, about) = thing is Item item ? (item.name, item.about) : thing is Projectile p ? (p.name, "Daño " + p.harm + "    Energía " + p.energy + "    Espera +" + (p.delay / 60f).ToString("0.00") + " s") : ("", "");
-        float wide = Mathf.Max(Width(name, 20), Width(about, 18)) + 32; var r = new Rect(Mathf.Min(at.x + 18, 1912 - wide), at.y + 22, wide, 64);
-        Frame(r, Line, new Color(.05f, .05f, .07f, .97f)); Say(r.x + 16, r.y + 8, name, Color.white, 20); Say(r.x + 16, r.y + 34, about, Faint);
+        var lines = new List<string>(); string name;
+        if (thing is Part part)
+        {
+            string Signed(int steps) => (steps < 0 ? "−" : "+") + (Mathf.Abs(steps) / 60f).ToString("0.00") + " s";
+            name = part.name; lines.Add(part.about); lines.Add("Energía  " + part.energy);
+            if (part is Projectile p) { lines.Add("Daño  " + p.harm + (p.splash > 0 ? ", y " + p.splash + " alrededor" : "") + (p.fades ? ", menos si pierde velocidad" : "")); lines.Add("Velocidad  " + Mathf.Round((p.slowest + p.fastest) * 30) + " celdas/s"); }
+            if (part.speed != 1) lines.Add("Velocidad  ×" + part.speed);
+            if (part.delay != 0) lines.Add("Tiempo de disparo  " + Signed(part.delay)); if (part.recharge != 0) lines.Add("Tiempo de recarga  " + Signed(part.recharge));
+            if (part.spread != 0) lines.Add("Dispersión  " + (part.spread < 0 ? "−" : "+") + Mathf.Abs(part.spread) + "°");
+        }
+        else { var item = (Item)thing; name = item.name; lines.Add(item.about); }
+        float wide = Width(name, 20); foreach (var line in lines) wide = Mathf.Max(wide, Width(line, 18)); wide += 32;
+        var r = new Rect(Mathf.Min(at.x + 18, 1912 - wide), at.y + 22, wide, 46 + lines.Count * 23);
+        Frame(r, Line, new Color(.05f, .05f, .07f, .97f)); Say(r.x + 16, r.y + 8, name, Color.white, 20);
+        for (int i = 0; i < lines.Count; i++) Say(r.x + 16, r.y + 36 + i * 23, lines[i], i == 0 ? Faint : Color.white);
     }
 
     // all of its numbers. In green what is better than in the weapon in his hands, in red what is worse
@@ -143,7 +164,6 @@ public class Menu
         (".....##../....##.../...##..../..######./.....##../....##.../...##..../...#...../.........", "Carga de energía", w => w.charge, w => w.charge.ToString("0") + "/s", 1),
         ("#########/#.......#/#.#.#.#.#/#.......#/#########/#.......#/#.#.#.#.#/#.......#/#########", "Ranuras", w => w.slots.Length, w => w.slots.Length.ToString(), 1),
         (".......##/.....##../...##..../.##....../#......../.##....../...##..../.....##../.......##", "Dispersión", w => w.spread, w => w.spread.ToString("0.0") + "°", -1),
-        ("........./#...#..../.#...#.../..#...#../...#...#./..#...#../.#...#.../#...#..../.........", "Velocidad", w => w.speed, w => "×" + w.speed.ToString("0.00"), 1),
     };
 
     void Detail(Weapon w, Vector2 at)
@@ -163,7 +183,7 @@ public class Menu
         for (int i = 0; i < w.slots.Length; i++)
         {
             var s = new Rect(r.x + 20 + i % 8 * 45, y + 10 + i / 8 * 44, 36, 36);
-            Frame(s, new Color(.24f, .24f, .31f), new Color(.13f, .13f, .17f)); if (w.slots[i] != null) Thing(w.slots[i], s);
+            Frame(s, new Color(.24f, .24f, .31f), Bed(w.slots[i])); if (w.slots[i] != null) Thing(w.slots[i], s);
         }
     }
 }
