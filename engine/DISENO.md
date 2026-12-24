@@ -162,6 +162,7 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 - Al romperse, cada parte conectada pasa a ser un cuerpo, con la velocidad y el giro que le corresponden. Los pedacitos quedan como partículas.
 - El terreno fijo cercano se convierte en bordes de colisión, y solo se rehace si cambió.
 - Flotan según su densidad contra la del líquido que los rodea. El nivel sale de los **vasos comunicantes** (`Levels.cs`): líquido unido por debajo queda a la misma altura, también en un tubo en U de roca. Los objetos sí separan: lo que hay dentro de un bote no se une con lo de afuera. Sólo hace flotar el líquido **de afuera**: lo que un silo o un bote guarda entre sus paredes es carga. Una pared con líquido de un lado y aire del otro es un dique, y nada la levanta. Tampoco a un tapón que tiene aire abajo. Entre dos líquidos cada objeto queda donde le toca por su peso, un pistón justo se apoya en lo que encierra, y a las paredes de un recipiente en movimiento el líquido no las atraviesa.
+- Al hundirse o subir, el líquido pasa directo al lugar que dejan: no queda aire adentro.
 - Lo que llevan encima **les pesa** según el material (arena 6, agua 4, aceite 1 por celda): se hunden más, se inclinan si está de un lado, y pasados de peso se van a pique. Un bote flota también por el aire que tiene adentro.
 - Se parten cortándolos con la goma. Las partes de menos de 6 píxeles se vuelven polvo y desaparecen.
 - **La madera del terreno no cae**, igual que la roca (tecla 5 para dibujarla). Una caja o una tabla es un objeto aparte, hecho del mismo material.
@@ -226,7 +227,7 @@ El **cristal** se ilumina según su carga: todos sus tonos suben igual, así que
 
 ## Lo que se ve dentro de un líquido
 
-Una sola regla para objetos y jugador, fila por fila: está adentro si a sus costados hay una **masa** de líquido (cuatro celdas, o encerrada por algo sólido). Gotas y películas no cuentan. Un objeto que tiene aire de un lado es un dique y se ve seco. Los polvos se tiñen según cuánto líquido tienen encima. Para el jugador un objeto es una pared: al lado de un silo lleno se ve seco. Y un objeto que separa dos líquidos distintos se ve entero, como el terreno.
+Una sola regla para objetos y jugador, fila por fila: está adentro si a sus costados hay una **masa** de líquido (cuatro celdas, o encerrada por algo sólido). Gotas y películas no cuentan. Un objeto que tiene aire de un lado es un dique y se ve seco. Los polvos se tiñen según cuánto líquido tienen encima. Para el jugador un objeto es una pared: al lado de un silo lleno se ve seco. Y un objeto que separa dos líquidos distintos se ve entero, como el terreno. El color no aparece de golpe: cada fila del objeto se tiñe en medio segundo, cada vez más rápido, y se seca en la mitad; así una ola que la moja un instante no deja rayas.
 
 Los **gases** se dibujan al 70%: el 30% restante es el fondo que tienen detrás (`hides` en la tabla).
 

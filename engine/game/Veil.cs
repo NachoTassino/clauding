@@ -69,6 +69,8 @@ public class Veil
     readonly int[] owner;
     (int low, int[] first, int[] last)[] ends;
 
+    const float Soaks = 30, Steep = 30;      // steps it takes an object to be seen wholly wet, and how much faster at the end than at the start; it dries twice as fast
+
     // which liquid was laid over each cell in the last picture: for the self-test
     public readonly byte[] laid;
 
@@ -127,10 +129,20 @@ public class Veil
             for (int r = 1; r < rows - 1; r++)
                 if (left[r] == 0 && left[r - 1] != 0)
                     for (int up = 1; up <= 4 && r + up < rows; up++) if (left[r + up] != 0) { (left[r], right[r]) = (left[r - 1], right[r - 1]); break; }
+            // the colour comes little by little, and ever faster: a row that a wave wets for a moment is hardly seen
+            if (b.soaked == null) { b.soaked = new float[grid.H]; b.dyes = new byte[2 * grid.H]; b.seen = b.age; }
+            float passed = (b.age - b.seen) / Soaks; b.seen = b.age;
+            for (int y = 0; y < grid.H; y++)
+            {
+                int r = y - b.y0; bool wet = r >= 0 && r < rows && left[r] != 0;
+                b.soaked[y] = Mathf.Clamp01(b.soaked[y] + (wet ? passed : -2 * passed));
+                if (wet) { b.dyes[2 * y] = (byte)left[r]; b.dyes[2 * y + 1] = (byte)right[r]; }
+            }
             foreach (var (x, y) in b.cells)
             {
-                int r = y - b.y0;
-                if (left[r] != 0) Tint(pixels, y * grid.W + x, x - first[r] <= last[r] - x ? left[r] : right[r], 1);
+                int r = y - b.y0, i = y * grid.W + x, liquid = b.dyes[2 * y + (x - first[r] <= last[r] - x ? 0 : 1)]; if (left[r] != 0) laid[i] = (byte)liquid;
+                float much = (Mathf.Pow(Steep, b.soaked[y]) - 1) / (Steep - 1);
+                if (much > 0) pixels[i] = Color32.Lerp(pixels[i], Tone(liquid, i), hides[liquid] * much);
             }
         }
         // loose grains, column by column from the top: as deep as there is liquid over them to tell, four rows for each of it, so

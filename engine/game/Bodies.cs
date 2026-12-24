@@ -27,6 +27,7 @@ public partial class Bodies
         internal int joined;                                                // what it is joined to, in the last survey of the grid
         internal readonly List<int> layers = new List<int>();               // and the other liquids it is in, over that one or under it
         internal bool shut;                                                 // it closes a vessel, and what is under it cannot get out
+        internal float[] soaked; internal byte[] dyes; internal int seen;      // for Veil: how long each row of the room it is in has been wet, with what at each side, and its age when that was last looked at
         internal int age;                                                   // steps since it was made
         internal Vector2 before;                                            // its speed before the last step of Box2D
         internal float load;                                                // what lay on it in the last step
@@ -158,7 +159,7 @@ public partial class Bodies
         {
             if (part.Count < Crumb) { if (grains) Grains(b.mat, part, pose, shape, px, py); continue; }
             var centre = World(pose, shape, px + part.Mx, py + part.My);
-            var piece = Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop); Write(piece); foreach (var l in b.levels) piece.levels[l.Key] = l.Value;      // (in its cells at once, or nothing would hold it up in this step)
+            var piece = Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop); Write(piece); foreach (var l in b.levels) piece.levels[l.Key] = l.Value; piece.seen = b.seen - b.age; piece.soaked = (float[])b.soaked?.Clone(); piece.dyes = (byte[])b.dyes?.Clone();      // (in its cells at once, or nothing would hold it up in this step)
             if (b.barrel == null || part.Count < most) continue;
             // its life stays with the largest piece; the rest is scrap
             piece.barrel = b.barrel; b.barrel = null;

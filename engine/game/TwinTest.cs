@@ -149,4 +149,33 @@ partial class SelfTest
         Add("a floor that rises lifts him, a rock takes him down, and nothing leaps over him or stays inside him", feet >= top && lap == 0 && feet > 45 && fell < 80 && inside == 0 && leap < 8 && squeezed == 0,
             "feet at " + feet + " on a raft up to " + top + ", " + lap + " cells inside him; a rock ends at " + fell.ToString("0") + ", " + inside + "; a tall one leaps " + leap.ToString("0.0") + "; two that shut on him " + squeezed);
     }
+
+    // the colour of the liquid over an object comes little by little
+    void Soaked()
+    {
+        // a ball that rolls through shallow water, a wave before it: how many pictures show a dry stripe between wet ones
+        Bare(); Ground(Mat.Rock, (280, 12, 285, 60), (600, 12, 605, 60)); Ground(Mat.Water, (286, 12, 599, 18));
+        var d = new Dictionary<(int x, int y), byte>(); for (int y = -11; y <= 11; y++) for (int x = -11; x <= 11; x++) if (x * x + y * y <= 11 * 12) d[(352 + x, 24 + y)] = 100; app.bodies.Adopt(d, Mat.Copper); var ball = app.bodies.list[0]; int striped = 0, laid = 0;
+        int Edges(Func<int, bool> wet) { bool was = false; int n = 0; for (int y = ball.y0; y <= ball.y1; y++) { bool now = wet(y); if (now != was) n++; was = now; } return n; }
+        for (int i = 0; i < 200; i++)
+        {
+            if (i < 140) { ball.physics.linearVelocity = new Vector2(9, ball.physics.linearVelocity.y); ball.physics.angularVelocity = -480; }
+            app.Step(); app.Draw(); if (Edges(y => ball.soaked[y] > .8f) > 2) striped++;
+            if (Edges(y => { for (int x = ball.x0; x <= ball.x1; x++) if (app.veil.laid[y * App.W + x] != 0) return true; return false; }) > 2) laid++;
+        }
+        // one that lies deep: hardly dyed at first, wholly in half a second
+        Bare(); Ground(Mat.Rock, (296, 12, 300, 90), (380, 12, 384, 90)); var block = Obj(Mat.Metal, (320, 12, 349, 41)); for (int y = 12; y <= 80; y++) for (int x = 301; x < 380; x++) if (app.grid.Get(x, y) == Mat.Air) app.grid.Set(x, y, Mat.Water);
+        float Least() { float n = 1; for (int y = block.y0; y <= block.y1; y++) n = Mathf.Min(n, block.soaked[y]); return n; } float early = 0; for (int i = 0; i < 45; i++) { app.Step(); app.Draw(); if (i == 8) early = Least(); } float late = Least();
+        Add("a wave leaves no stripes on what rolls through it, and what lies under water is dyed in half a second", laid > 30 && striped < laid / 5 && early < .5f && late == 1, "pictures with a stripe " + striped + ", " + laid + " if it were at once; a block under water " + early.ToString("0.00") + " after 9 steps, " + late.ToString("0.00") + " after 45");
+
+        // nor does what sinks or rises leave a stripe of air going up through the liquid
+        int most = 0; string told = "";
+        foreach (var what in new[] { Mat.Copper, Mat.Wood })
+        {
+            Bare(); Ground(Mat.Rock, (295, 12, 300, 85), (366, 12, 371, 85)); Ground(Mat.Water, (301, 12, 365, 60)); Obj(what, (320, 72, 339, 91)); int water = app.grid.Count(Mat.Water), air = 0;
+            for (int i = 0; i < 300; i++) { app.Step(); if (i < 60) continue; int n = 0; for (int y = 13; y < 55; y++) for (int x = 301; x <= 365; x++) if (app.grid.Get(x, y) == Mat.Air) n++; air = Math.Max(air, n); }
+            most = Math.Max(most, air); told += what + " " + air + " cells of air" + (app.grid.Count(Mat.Water) == water ? "" : ", WATER LOST") + "; "; if (app.grid.Count(Mat.Water) != water) most = 999;
+        }
+        Add("what sinks or rises leaves no air in the liquid", most <= 4, told);
+    }
 }

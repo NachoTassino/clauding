@@ -159,6 +159,14 @@ namespace Core
                         }
                         if (best >= 0) break;
                     }
+                // far above, only into what is under the surface: left empty, that would go up through the liquid as a stripe of air
+                if (best < 0 && root != 0)
+                    foreach (var row in rows)
+                    {
+                        if (row.Key <= c.y + 2) continue;
+                        for (int i = row.Value.Count - 1; i >= 0 && best < 0; i--) if (Kin(root, what, row.Value[i], row.Key + 1)) (best, at, found) = (i, row.Key, row.Value);
+                        if (best >= 0) break;
+                    }
                 if (best < 0) { if (!seals || !Raise(c.x, c.y, inside)) homeless.Add(c); continue; }        // what lies on it is lifted
                 Carry(c.x, c.y, found[best], at, 0, 0);
                 found.RemoveAt(best);
@@ -218,6 +226,7 @@ namespace Core
             }
             left.Clear();
             foreach (var row in rows) foreach (int X in row.Value) left.Add((X, row.Key));
+            if (seals && homeless.Count == 0) Sink(left);
             if (homeless.Count == 0) return true;
 
             // out through the liquid to the nearest open surfaces, as many as there are cells to place
@@ -276,6 +285,24 @@ namespace Core
             for (int i = 0; next < homeless.Count && i < left.Count; i++)
                 if (Get(left[i].x, left[i].y) == Mat.Air) { Carry(homeless[next].x, homeless[next].y, left[i].x, left[i].y, 0, 0); next++; }
             return next == homeless.Count;
+        }
+
+        // What rises leaves a row of nothing under it, in the liquid: that comes down from the surface it is joined with, or it would go up beside it as a stripe of air
+        void Sink(List<(int x, int y)> left)
+        {
+            Surface from = null; int column = 0, root = 0;
+            foreach (var (x, y) in left)
+            {
+                if (Get(x, y) != Mat.Air || !Holds(x, y + 1) && KindAt(x, y + 1) != Kind.Liquid || NodeAt(x, y - 1) == 0) continue;
+                int now = Joined(NodeAt(x, y - 1), H);
+                if (now != root) { root = now; column = 0; from = surfaces.Find(f => (byte)f.what == mat[(y - 1) * W + x] && f.level > y + 2 && Joined(f.node, H) == root); }
+                for (; from != null && column < from.columns.Count; column++)
+                {
+                    var (X, top) = from.columns[column];
+                    if (top <= y + 1 || Get(X, top) != from.what || Get(X, top + 1) != Mat.Air) continue;
+                    Carry(X, top, x, y, 0, 0); column++; break;
+                }
+            }
         }
 
         // liquid met from below, nearer the top of the object than the bottom, comes out on top of what lies there. False when it was not

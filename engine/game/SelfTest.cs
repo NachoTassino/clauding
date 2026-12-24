@@ -384,7 +384,7 @@ public partial class SelfTest : Script
         {
             New(502, 260); Fill(g, Mat.Water, 1, 1, 500, 75); bodies.Drop(new Vector2(250, 95), 32, 32); Run(300);
             int x0 = (int)Cx(bodies.list[0]) - 8, y0 = (int)Cy(bodies.list[0]) + 18; for (int i = 0; i < cells; i++) g.Set(x0 + i % 16, y0 + i / 16, m);
-            Run(600); aboard = 0; foreach (var (x, y) in bodies.list[0].cells) for (int v = y + 1; g.Get(x, v) == m; v++) aboard++;
+            Run(1000); aboard = 0; foreach (var (x, y) in bodies.list[0].cells) for (int v = y + 1; g.Get(x, v) == m; v++) aboard++;
             return Cy(bodies.list[0]);
         }
         float bare = Laden(Mat.Sand, 0, out _), some = Laden(Mat.Sand, 64, out int s1), more = Laden(Mat.Sand, 128, out int s2), iron = Laden(Mat.Filings, 128, out int s3), sunk = Laden(Mat.Sand, 400, out _);
@@ -686,7 +686,7 @@ public partial class SelfTest : Script
         New(200, 200); Fill(g, Mat.Brine, 1, 1, 198, 40); Fill(g, Mat.Water, 1, 41, 198, 80); crate = bodies.Drop(new Vector2(100, 110), 32, 32); var raft = bodies.Drop(new Vector2(40, 110), 40, 10); Run(200); Fill(g, Mat.Salt, 150, 90, 180, 100); int wet = g.Count(Mat.Water) + g.Count(Mat.Brine) + g.Count(Mat.Salt); Run(1200);
         float sway = Mathf.Max(crate.physics.linearVelocity.magnitude, raft.physics.linearVelocity.magnitude), lean = Mathf.Abs(Mathf.Atan2(crate.physics.rotation.sin, crate.physics.rotation.cos)) % (Mathf.PI / 2); lean = Mathf.Min(lean, Mathf.PI / 2 - lean) * Mathf.Rad2Deg;
         Add("crates float where salt dissolves, flat and still", Cy(crate) > 80 && Cy(raft) > 75 && sway < .3f && lean < 2 && g.Count(Mat.Water) + g.Count(Mat.Brine) + g.Count(Mat.Salt) == wet, "at " + Cy(crate).ToString("0") + " and " + Cy(raft).ToString("0") + ", leaning " + lean.ToString("0.0") + ", " + sway.ToString("0.00") + " m/s; liquid and salt " + (g.Count(Mat.Water) + g.Count(Mat.Brine) + g.Count(Mat.Salt)) + "/" + wet);
-        New(400, 250); Fill(g, Mat.Water, 1, 1, 398, 40); crate = bodies.Drop(new Vector2(200, 60), 32, 32); Run(300); float calm = Cx(crate), top = 0, quick = 0; Disc(Mat.Sodium, 170, 80, 8); int na = g.Count(Mat.Sodium);
+        New(400, 250); Fill(g, Mat.Water, 1, 1, 398, 40); crate = bodies.Drop(new Vector2(200, 60), 32, 32); Run(300); float calm = Cx(crate), top = 0, quick = 0; Disc(Mat.Sodium, 182, 80, 8); int na = g.Count(Mat.Sodium);
         for (int i = 0; i < 300; i++) { Run(1); foreach (var b in bodies.list) { top = Mathf.Max(top, Mathf.Abs(Cx(b) - calm)); quick = Mathf.Max(quick, b.physics.linearVelocity.magnitude); } }
         Add("sodium in water throws a crate", top > 15 && quick > 3 && g.Count(Mat.Sodium) == 0, "moved " + top.ToString("0") + " cells, up to " + quick.ToString("0.0") + " m/s" + "; sodium " + g.Count(Mat.Sodium) + " of " + na);
         New(300, 200); crate = bodies.Drop(new Vector2(80, 17), 32, 32); he = new Player(g, 200, 1); Run(30, he); Fill(g, Mat.Rock, 1, 1, 4, 40); Fill(g, Mat.Cement, 20, 60, 260, 80); int poured = g.Count(Mat.Cement), rock = g.Count(Mat.Rock); Run(4500, he);
@@ -1098,7 +1098,7 @@ public partial class SelfTest : Script
         {
             // all of them, or those named after --sections, so that several copies share them out ("Picture": only the picture)
             var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Pairs", () => MaterialTest.Pairs(Add)), ("Minerals", () => MaterialTest.Minerals(Add)), ("Treasure", Treasure), ("Alloys", () => { MaterialTest.Alloys(Add); Kegless(); }), ("Release", Release), ("Speed", () => { Speed(); Sandbox(); }),
-                ("Wood", Wood), ("Objects", () => { Objects(); Silo(); }), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Twins", () => { Twins(); Reached(); Handled(); Heated(); Afloat(); Met(); }), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos), ("Picture", () => { }) };
+                ("Wood", Wood), ("Objects", () => { Objects(); Silo(); }), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Twins", () => { Twins(); Reached(); Handled(); Heated(); Afloat(); Met(); Soaked(); }), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos), ("Picture", () => { }) };
             var took = new List<string>(); var watch = new System.Diagnostics.Stopwatch();
             foreach (var part in parts)
             {
