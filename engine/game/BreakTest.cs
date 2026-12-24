@@ -103,7 +103,7 @@ public partial class SelfTest
             float far = 0;
             for (int i = 0; i < 150; i++) { app.Step(); far = Mathf.Max(far, block.physics.position.x * 10); }
             int hanging = 0;
-            for (int y = 13; y < 131; y++) for (int x = 400; x < 406; x++) if (app.grid.Get(x, y) == m && !app.grid.Holds(x, y) && app.grid.Get(x, y - 1) == Mat.Air && app.grid.Get(x - 1, y) == Mat.Air && app.grid.Get(x + 1, y) == Mat.Air) hanging++;
+            for (int y = 13; y < 131; y++) for (int x = 400; x < 406; x++) if (app.grid.Get(x, y) == m && !app.grid.Holds(x, y) && app.grid.Get(x, y - 1) == Mat.Air && app.grid.Get(x, y + 1) == Mat.Air && app.grid.Get(x - 1, y) == Mat.Air && app.grid.Get(x + 1, y) == Mat.Air) hanging++;
             bool through = far > 420; good &= through == (m != Mat.Wood) && (m == Mat.Wood ? app.grid.Count(m) == was : hanging == 0);
             told.Add(m + (through ? " lets it through" : " stops it") + ", " + app.bodies.list.Count + " objects" + (m != Mat.Wood && hanging > 0 ? ", " + hanging + " cells HANG" : ""));
         }

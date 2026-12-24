@@ -88,7 +88,7 @@ public partial class Bodies
         var pose = Pose(b); var s = b.shape;
         var local = Local(b, at.x, at.y);
         var shards = Shards(s, new Vector2(Mathf.Clamp(local.x, 0, s.W), Mathf.Clamp(local.y, 0, s.H)), reach, out var dust);
-        if (shards.Count < 2) return false;
+        if (dust.Count == 0) return false;
         var turn = b.physics.rotation; float spin = b.physics.angularVelocity;
         Lift(b); list.Remove(b);
         foreach (var (part, x, y) in shards)
@@ -121,7 +121,7 @@ public partial class Bodies
             if (Mathf.Abs(u) > size || Mathf.Abs(v) > size || piece.Has(u + size, v + size) || !Pane(x, y) || grid.Get(x, y) != mat) continue;
             float angle = Mathf.Atan2(v, u);
             if (u * u + v * v > 2 && Mathf.Sqrt(u * u + v * v) > reach * (.6f + .8f * Mathf.PerlinNoise(bend + Mathf.Cos(angle) * 2.5f, bend + Mathf.Sin(angle) * 2.5f))) continue;
-            piece.Add(u + size, v + size, Skin.At((int)mat, x, y)); piece.made[(v + size) * piece.W + u + size] = grid.made[y * grid.W + x];
+            piece.Add(u + size, v + size, Skin.At((int)mat, x, y)); piece.made[(v + size) * piece.W + u + size] = grid.made[y * grid.W + x]; piece.warmth[(v + size) * piece.W + u + size] = grid.warmth[y * grid.W + x];
             todo.Push((x + 1, y)); todo.Push((x - 1, y)); todo.Push((x, y + 1)); todo.Push((x, y - 1));
         }
         var shards = Shards(piece, new Vector2(size + .5f, size + .5f), reach * 3, out var dust);
@@ -153,7 +153,7 @@ public partial class Bodies
                     }
                 if (held || cells.Count >= Slab) continue;
                 var whole = new Shape(x1 - x0 + 1, y1 - y0 + 1);
-                foreach (var (x, y) in cells) { whole.Add(x - x0, y - y0, Skin.At((int)mat, x, y)); whole.made[(y - y0) * whole.W + x - x0] = grid.made[y * grid.W + x]; grid.Set(x, y, Mat.Air); }
+                foreach (var (x, y) in cells) { whole.Add(x - x0, y - y0, Skin.At((int)mat, x, y)); whole.made[(y - y0) * whole.W + x - x0] = grid.made[y * grid.W + x]; whole.warmth[(y - y0) * whole.W + x - x0] = grid.warmth[y * grid.W + x]; grid.Set(x, y, Mat.Air); }
                 if (cells.Count < Crumb) continue;
                 whole.Weigh();
                 Create(whole, mat, new Vector2(x0 + whole.Mx, y0 + whole.My), PhysicsRotate.identity, speed, 0);
@@ -202,7 +202,7 @@ public partial class Bodies
                 // a crack is a cell wide: with none between them they would hold together like a puzzle
                 bool crack = s.Has(u + 1, v) && owner[i + 1] != k || s.Has(u, v + 1) && owner[i + s.W] != k;
                 if (crack) { dust.Add(i); continue; }
-                one.Add(u, v, s.tone[i]); one.burn[i] = s.burn[i]; one.charge[i] = s.charge[i]; one.made[i] = s.made[i];
+                one.Add(u, v, s.tone[i]); one.burn[i] = s.burn[i]; one.charge[i] = s.charge[i]; one.made[i] = s.made[i]; one.warmth[i] = s.warmth[i];
             }
             if (one.Count == 0) continue;
             foreach (var (part, x, y) in one.Parts())

@@ -92,6 +92,8 @@ Cada celda tiene su temperatura (`Sim/Warmth.cs`), en grados nuestros: la lava e
 
 Lo que llega a su punto se derrite de a poco, por donde entra el calor: 60 estaño, zinc, plomo y soldadura; 130 los demás metales, el vidrio y la escoria; 205 el acero (la lava no alcanza; la termita y el plasma sí). Un metal muy caliente se ve al rojo, da luz, prende lo que arde, hierve el agua y derrite el hielo que toca. Una bola de bronce sobre una mesa de acero con lava abajo: primera gota a los 8 s, la mitad a los 20, toda a los 24. La temperatura no se guarda con la partida.
 
+El hielo y la nieve se derriten a los 40. Un objeto que se derrite, se quema o se corroe no pierde materia: los pedacitos demasiado chicos para ser objeto quedan como su polvo.
+
 ### Más metales y aleaciones
 
 **Estaño, zinc, plomo y níquel.** Los tres primeros se funden con cualquier llama (`melting` 0). El plomo frena la radiación, como todo metal. Al níquel lo atrae el imán.
@@ -159,7 +161,7 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 - Cada paso: se saca de la grilla, se mueve y se vuelve a escribir; lo que tapa se desplaza con las reglas de arriba.
 - Al romperse, cada parte conectada pasa a ser un cuerpo, con la velocidad y el giro que le corresponden. Los pedacitos quedan como partículas.
 - El terreno fijo cercano se convierte en bordes de colisión, y solo se rehace si cambió.
-- Flotan según su densidad contra la del líquido que los rodea. El nivel sale de los **vasos comunicantes** (`Levels.cs`): líquido unido por debajo queda a la misma altura, también en un tubo en U de roca. Los objetos sí separan: lo que hay dentro de un bote no se une con lo de afuera. Sólo hace flotar el líquido **de afuera**: lo que un silo o un bote guarda entre sus paredes es carga. Una pared con líquido de un lado y aire del otro es un dique, y nada la levanta.
+- Flotan según su densidad contra la del líquido que los rodea. El nivel sale de los **vasos comunicantes** (`Levels.cs`): líquido unido por debajo queda a la misma altura, también en un tubo en U de roca. Los objetos sí separan: lo que hay dentro de un bote no se une con lo de afuera. Sólo hace flotar el líquido **de afuera**: lo que un silo o un bote guarda entre sus paredes es carga. Una pared con líquido de un lado y aire del otro es un dique, y nada la levanta. Tampoco a un tapón que tiene aire abajo. Entre dos líquidos cada objeto queda donde le toca por su peso, un pistón justo se apoya en lo que encierra, y a las paredes de un recipiente en movimiento el líquido no las atraviesa.
 - Lo que llevan encima **les pesa** según el material (arena 6, agua 4, aceite 1 por celda): se hunden más, se inclinan si está de un lado, y pasados de peso se van a pique. Un bote flota también por el aire que tiene adentro.
 - Se parten cortándolos con la goma. Las partes de menos de 6 píxeles se vuelven polvo y desaparecen.
 - **La madera del terreno no cae**, igual que la roca (tecla 5 para dibujarla). Una caja o una tabla es un objeto aparte, hecho del mismo material.
@@ -224,7 +226,7 @@ El **cristal** se ilumina según su carga: todos sus tonos suben igual, así que
 
 ## Lo que se ve dentro de un líquido
 
-Una sola regla para objetos y jugador, fila por fila: está adentro si a sus costados hay una **masa** de líquido (cuatro celdas, o encerrada por algo sólido). Gotas y películas no cuentan. Un objeto que tiene aire de un lado es un dique y se ve seco. Los polvos se tiñen según cuánto líquido tienen encima. Para el jugador un objeto es una pared: al lado de un silo lleno se ve seco.
+Una sola regla para objetos y jugador, fila por fila: está adentro si a sus costados hay una **masa** de líquido (cuatro celdas, o encerrada por algo sólido). Gotas y películas no cuentan. Un objeto que tiene aire de un lado es un dique y se ve seco. Los polvos se tiñen según cuánto líquido tienen encima. Para el jugador un objeto es una pared: al lado de un silo lleno se ve seco. Y un objeto que separa dos líquidos distintos se ve entero, como el terreno.
 
 Los **gases** se dibujan al 70%: el 30% restante es el fondo que tienen detrás (`hides` en la tabla).
 
@@ -395,3 +397,7 @@ Motor propio en `engine/`: C# con .NET, SDL3 (ventana, teclado, mouse e imagen) 
 ---
 
 Dos ideas tomadas de proyectos abiertos (sin usar su código): desplazar hacia las celdas recién liberadas, y salpicar solo sobre un umbral.
+
+### El jugador y los objetos
+
+Lo que se le viene encima lo empuja o se frena donde lo toca, y no queda dentro de él. Un piso que sube lo levanta. Parado, sostiene lo que se le apoya en la cabeza; en el aire o nadando no: se lo lleva para abajo, y con el jetpack sólo levanta lo liviano (una caja de 20 celdas sí, una de 32 no).

@@ -102,6 +102,17 @@ public partial class SelfTest
         }
         Bare(); g = app.grid; Fill(g, Mat.Rock, 250, 12, 255, 90); Fill(g, Mat.Rock, 450, 12, 455, 90); app.bodies.Drop(new Vector2(320, 24), 24, 24, Mat.Metal); app.bodies.Drop(new Vector2(359, 24), 24, 24, Mat.Metal); Fill(g, Mat.Water, 256, 12, 449, 80); app.player.MoveTo(335, 12); for (int i = 0; i < 20; i++) app.Step(0, false, true);
         int under = Tinted(); Add("beside a full silo he is not dyed, under water he is", good && under > 40, told + "under water between two objects " + under + " rows");
+
+        // a ball that keeps two liquids apart is seen as the same ball of terrain is; in one liquid it is seen through it
+        int Laid(Mat left, Mat right, int deep)
+        {
+            Bare(); g = app.grid; Fill(g, Mat.Rock, 300, 12, 305, 60); Fill(g, Mat.Rock, 394, 12, 399, 60);
+            var d = new Dictionary<(int x, int y), byte>(); for (int y = -14; y <= 14; y++) for (int x = -14; x <= 14; x++) if (x * x + y * y <= 14 * 15) d[(350 + x, 26 + y)] = 100; app.bodies.Adopt(d, Mat.Rock);
+            Fill(g, left, 306, 12, 334, 11 + deep); Fill(g, right, 366, 12, 393, 11 + deep); for (int i = 0; i < 120; i++) app.Step(); app.Draw();
+            int n = 0; foreach (var (x, y) in app.bodies.list[0].cells) if (app.veil.laid[y * App.W + x] != 0) n++; return n;
+        }
+        int apart = Laid(Mat.Water, Mat.Lava, 12), one = Laid(Mat.Water, Mat.Water, 40);
+        Add("an object between two liquids is seen whole, as terrain is", apart == 0 && one > 500, "cells dyed between water and lava: " + apart + "; deep in water: " + one);
     }
 
     void Kettle()

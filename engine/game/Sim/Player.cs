@@ -362,6 +362,14 @@ namespace Core
             if (cx != atX || cy != atY) Write(cx, cy, hit);
         }
 
+        // something comes up under his feet, so many rows: he goes up with it. False when there is no room for him
+        public bool Raise(int rows)
+        {
+            int y = atY; while (y < atY + rows && Fits(atX, y + 1)) y++;
+            if (y == atY) return false;
+            Y = y; Vy = Math.Max(Vy, 0); Write(atX, y, 0); return true;
+        }
+
         // lifts the box out of the grid and writes it at (x, y)
         void Write(int x, int y, float hit)
         {

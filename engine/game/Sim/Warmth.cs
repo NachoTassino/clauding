@@ -13,7 +13,7 @@ namespace Core
         float[] warmer;                                    // that of the next look
         static readonly float[] Carries = Array.ConvertAll(Material.All, m => m.warms);
         static readonly float[] Points = { 60, 130, 205, 245 };      // by Material.melting: that of any flame, of lava, of thermite, of plasma
-        const float Lava_ = 190, Flame_ = 125, Coals = 165, Thermite_ = 235, Plasma_ = 255;
+        const float Lava_ = 190, Flame_ = 125, Coals = 165, Thermite_ = 235, Plasma_ = 255, Thaws = 40;
         const int Beat = 1, Passes = 3, Gap = 24;                      // steps between one look and the next; cells of air over which it is felt, from below
         readonly bool[] warmed, near;                      // the blocks where there is any heat, and those about them
         readonly List<(int i, bool melts)>[] ripe; readonly List<int> sites = new List<int>();      // by block; and the blocks of `near`
@@ -46,6 +46,7 @@ namespace Core
                 foreach (var (i, melts) in ripe[b])
                 {
                     int x = i % W, y = i / W;
+                    if (mat[i] == (byte)Mat.Ice || mat[i] == (byte)Mat.Snow) { if (Chance() < .06f) Set(x, y, Mat.Steam); continue; }
                     if (melts) { if (Chance() < .06f) { float left = warmth[i] - 12; Set(x, y, Material.All[mat[i]].melts); warmth[i] = left; } continue; }
                     // a hot plate: what is on it is lit, boiled or thawed
                     if (Chance() >= .02f) continue; int k = (int)(Roll() & 7), X = x + Ax[k], Y = y + Ay[k]; if (!In(X, Y)) continue; byte there = mat[Y * W + X];
@@ -94,6 +95,7 @@ namespace Core
                 }
             }
             float then = Math.Max(0, now + gains); warmer[i] = then;
+            if ((m == (byte)Mat.Ice || m == (byte)Mat.Snow) && then >= Thaws) { found.Add((i, true)); return; }
             if (Material.All[m].melts != Mat.Air && Kinds[m] != Kind.Liquid && Material.All[m].melting < 3 && then >= Point(m)) found.Add((i, true)); else if (then > 140 && Metal[m] != 0 && m != (byte)Mat.Coal && Kinds[m] == Kind.Static) found.Add((i, false));
         }
     }

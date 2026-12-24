@@ -268,7 +268,7 @@ public partial class App : Script
         if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
         if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
         if (Input.GetKeyDown(KeyCode.Z)) far = !far;
-        if (Input.GetKeyDown(KeyCode.B) && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
+        if (Input.GetKeyDown(KeyCode.B) && Free(cell)) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
         if (Input.GetKeyDown(KeyCode.C)) Reset();
         if (Input.GetKeyDown(KeyCode.G)) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
         int walk = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
@@ -329,19 +329,23 @@ public partial class App : Script
             measured = (last == null || measured == null ? here : measured.Value.from, here);
             last = cell; return;
         }
-        if (with == Tool.Place) { if (last == null && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) Put(cell, placing); last = cell; return; }      // one for each click, in the room
+        if (with == Tool.Place) { if (last == null && Free(cell)) Put(cell, placing); last = cell; return; }      // one for each click, in the room
         if (straight) cell = Straight(cell); else (anchor, along) = (null, Vector2.zero);
         var from = last ?? cell;
         int hops = Mathf.Max(1, Mathf.CeilToInt((cell - from).magnitude / Mathf.Max(1, Mathf.Min(radius * .5f, 2 * Mathf.Sqrt(radius)))));
         for (int i = 1; i <= hops; i++)
         {
             var at = Vector2.Lerp(from, cell, (float)i / hops);
-            if (with == Tool.Eraser) { Paint(at, Mat.Air, 1); bodies.Cut(at, radius); }
+            if (with == Tool.Eraser) Paint(at, Mat.Air, 1);
             else if (loose && Solid(brush)) Sketch(at);
             else Paint(at, brush, Solid(brush) ? 1f : .35f);
         }
+        if (with == Tool.Eraser) bodies.Cut(cell, radius, from: from);
         last = cell;
     }
+
+    // inside the terrain an object would be stuck for good, and not be seen
+    bool Free(Vector2 cell) { int x = Mathf.FloorToInt(cell.x), y = Mathf.FloorToInt(cell.y); return grid.In(x, y) && (grid.KindAt(x, y) != Kind.Static || grid.Holds(x, y) || grid.Get(x, y) == Mat.Actor); }
 
     // a ready-made object where it is asked for. One that never moves would shut him in: he steps out of its way, to the side there is room
     public Bodies.Body Put(Vector2 cell, Prop prop)

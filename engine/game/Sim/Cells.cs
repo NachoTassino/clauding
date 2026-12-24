@@ -30,6 +30,7 @@ namespace Core
         readonly bool[] alone;                   // came off a support by itself, so it rounds its own way (see Fall)
         readonly sbyte[] side;                   // which way a liquid last ran
         byte frame; int steps;
+        bool unread;                             // something changed since the last survey (see Levels): also what came to rest at once
         float phase;                             // this step's rounding, the same for every cell, so what falls together stays together
         uint seed;
 
@@ -232,10 +233,10 @@ namespace Core
             while (head < tail && open.Count < homeless.Count)
             {
                 int at = trail[head++], Y = at / W, X = at - Y * W;
-                for (int k = 0; k < 4; k++)                 // up, right, left, down
+                for (int k = 0, ways = seals && inside(X, Y) ? 8 : 4; k < ways; k++)                 // up, right, left, down; and slantwise out of the corner of a vessel
                 {
                     int u = X, v = Y;
-                    if (k == 0) v++; else if (k == 1) u++; else if (k == 2) u--; else v--;
+                    if (k == 0) v++; else if (k == 1) u++; else if (k == 2) u--; else if (k == 3) v--; else { u += k < 6 ? 1 : -1; v += k % 2 == 0 ? 1 : -1; }
                     if (u < west || u > east || v < bottom || v > top) continue;
                     int j = v * W + u;
                     if (seen[j] == tour) continue;
@@ -281,7 +282,7 @@ namespace Core
         bool Raise(int x, int y, Func<int, int, bool> inside)
         {
             int up = 1;
-            for (; inside(x, y + up); up++) if (!inside(x, y - up)) return false;
+            for (; inside(x, y + up); up++) if (!inside(x, y - up) || !inside(x - up, y) || !inside(x + up, y)) return false;      // nor over a wall that comes at it from the side
             if (!inside(x, y - up)) return false;
             int Y = y + up;
             while (KindAt(x, Y) == Kind.Liquid) Y++;
@@ -332,6 +333,7 @@ namespace Core
         public void Step()
         {
             // before the step has its number: what they move would pass for already moved in it, and hang there asleep
+            unread |= Awake > 0;
             blasts.Clear();
             Detonate();
             // the stamps start over with the count, or one from 256 steps ago would pass for this step's and put its cell to sleep
@@ -381,7 +383,7 @@ namespace Core
             Attract();
             if (++steps % Beat == 0) Warm();
             if (steps % Look == 0) Pools();
-            if ((frame & 1) == 0 && Awake > 0) { Survey(); Even(); }
+            if ((frame & 1) == 0 && unread) { Survey(); Even(); unread = false; }
         }
 
         // may a cell of `m` take the place of what is at (x, y)? Empty always; a liquid lighter than it too

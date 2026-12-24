@@ -751,11 +751,11 @@ public partial class SelfTest : Script
                     for (int i = 0; i < 200; i++) { if (i == 5) for (int x = 32; x < 58; x++) for (int y = 32; y < 44; y++) g.Ignite(x, y); bodies.Step(null); g.Step(); }
                     bodies.Step(null);          // it learns of what the last step ate
                     // (molten stuff that sets, or water that freezes, may give some of it back)
-                    int left = 0; foreach (var b in bodies.list) left += b.shape.Count;
+                    int left = 0; foreach (var b in bodies.list) { left += b.shape.Count; if (solid != Mat.Slag) for (int i = 0; i < b.shape.made.Length; i++) if (b.shape.full[i] && b.shape.made[i] != 0) left--; }
                     if (way == 0) { for (int y = 1; y <= 30; y++) for (int x = 30; x < 60; x++) if (g.Get(x, y) == solid) left++; }
                     eaten[way] = 900 - left;
                     // nothing loose may turn up inside what is left of the object
-                    if (way == 1 && bodies.list.Count == 1) foreach (var (x, y) in bodies.list[0].cells) if (g.Get(x, y) != solid) stray++;
+                    if (way == 1 && bodies.list.Count == 1) foreach (var (x, y) in bodies.list[0].cells) if (g.KindAt(x, y) != Kind.Static) stray++;
                     bodies.Clear();
                 }
                 tried++; if (eaten[0] > 40) worked++;
@@ -1098,7 +1098,7 @@ public partial class SelfTest : Script
         {
             // all of them, or those named after --sections, so that several copies share them out ("Picture": only the picture)
             var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Pairs", () => MaterialTest.Pairs(Add)), ("Minerals", () => MaterialTest.Minerals(Add)), ("Treasure", Treasure), ("Alloys", () => { MaterialTest.Alloys(Add); Kegless(); }), ("Release", Release), ("Speed", () => { Speed(); Sandbox(); }),
-                ("Wood", Wood), ("Objects", () => { Objects(); Silo(); }), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos), ("Picture", () => { }) };
+                ("Wood", Wood), ("Objects", () => { Objects(); Silo(); }), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Twins", () => { Twins(); Reached(); Handled(); Heated(); Afloat(); Met(); }), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos), ("Picture", () => { }) };
             var took = new List<string>(); var watch = new System.Diagnostics.Stopwatch();
             foreach (var part in parts)
             {

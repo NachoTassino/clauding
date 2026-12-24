@@ -119,6 +119,8 @@ namespace Core
                 foreach (var c in f.columns) { if (c.x < first.x) first = c; if (c.x > last.x) last = c; }
                 int walls = 0;
                 while (walls < 24 && !Open(first.x - 1, first.top + walls + 1) && !Open(last.x + 1, last.top + walls + 1)) walls++;
+                // walls that open out from here, as those of a funnel, hold it too: it is given a row at a time, and spreads over the ledge
+                if (walls == 0 && Ends(first.x, first.top, -1) && Ends(last.x, last.top, 1)) walls = 1;
                 f.room = Math.Min(24, walls * f.columns.Count);
                 int above = 0, below = 0, lying = 0, hollow = 0;
                 foreach (var (x, y) in f.columns)
@@ -131,6 +133,13 @@ namespace Core
                 f.above = above * 2 > f.columns.Count; f.below = below * 2 > f.columns.Count;
                 f.loose = f.below ? -hollow : f.above ? lying : 0;
             }
+        }
+
+        // whether a surface comes to a wall on that side (a solid one: not the same puddle, higher there), along solid ground if it does not reach it yet
+        bool Ends(int x, int y, int way)
+        {
+            for (int n = 0; n < 60; n++) { x += way; if (!Open(x, y)) return !In(x, y) || Kinds[mat[y * W + x]] == Kind.Static; if (y == 0 || Kinds[mat[(y - 1) * W + x]] != Kind.Static) return false; }
+            return false;
         }
 
         // from each stretch of surface to the lowest one it is joined to under its own height

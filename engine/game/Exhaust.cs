@@ -22,8 +22,13 @@ public class Exhaust
             if (s.hot || s.wet) s.speed.y -= .097f;
             if (s.wet) s.speed.x *= .97f;                                        // as the drops lose it
             var next = s.at + s.speed;
-            int x = Mathf.FloorToInt(next.x), y = Mathf.FloorToInt(next.y);
-            var kind = grid.KindAt(x, y);
+            // cell by cell to the first solid one, or it would go through a thin floor
+            int x = 0, y = 0, far = Mathf.Max(1, Mathf.CeilToInt(s.speed.magnitude)); var kind = Kind.Empty;
+            for (int k = 1; k <= far; k++)
+            {
+                var p = Vector2.Lerp(s.at, next, k / (float)far); x = Mathf.FloorToInt(p.x); y = Mathf.FloorToInt(p.y); kind = grid.KindAt(x, y);
+                if ((kind == Kind.Static || kind == Kind.Powder) && grid.Get(x, y) != Mat.Actor) break;
+            }
             if (s.wet && (kind == Kind.Liquid && s.age > 2 && grid.KindAt(x, y - 1) != Kind.Empty || (kind == Kind.Static || kind == Kind.Powder) && grid.Get(x, y) != Mat.Actor)) { ions.RemoveAt(i); continue; }
             // against something solid it splashes to the sides; in a liquid it does not get far
             if ((kind == Kind.Static || kind == Kind.Powder) && grid.Get(x, y) != Mat.Actor) { s.speed = new Vector2(Random.Range(-3f, 3f), Random.Range(0, .6f)); s.age += 2; }

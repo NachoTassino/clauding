@@ -157,6 +157,7 @@ namespace Core
                 {
                     int X = piece[n] % W + Ax[k], Y = piece[n] / W + Ay[k], j = Y * W + X;
                     if (Open(X, Y)) continue;
+                    if (In(X, Y) && held[j] && k != 1) continue;      // what lies on it, or beside it, does not hold it up
                     if (!In(X, Y) || !Crust(mat[j]) || life[j] == 0 || held[j] || piece.Count > 600 || seen[j] > judged && seen[j] != tour) return false;      // something holds it
                     if (seen[j] == tour) continue;
                     seen[j] = tour; piece.Add(j);

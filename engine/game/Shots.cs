@@ -343,6 +343,7 @@ public partial class Bodies
             {
                 if (b == on) continue;
                 var (x0, y0, x1, y1) = Around(b); int nx = Mathf.Clamp(cx, x0, x1), ny = Mathf.Clamp(cy, y0, y1); float far = new Vector2(nx - cx, ny - cy).magnitude;
+                if (far < Mathf.Max(3, p.hole) && b.cells.Count > 0) { (nx, ny) = Nearest(b, cx, cy); far = new Vector2(nx - cx, ny - cy).magnitude; }
                 if (far >= Mathf.Max(3, p.hole) || !grid.Reaches(cx, cy, nx, ny, p.digs)) continue;
                 if (!b.Still) { b.physics.linearVelocity += (Pose(b).p - at).normalized * Mathf.Min(p.shoves * (1 - far / Mathf.Max(3, p.hole)) / b.physics.mass, 5); b.physics.awake = true; }
                 Wound(b, p.splash, nx + .5f, ny + .5f, cx - nx, cy - ny);
@@ -359,7 +360,7 @@ public partial class Bodies
         // (a wide one from the last free cell, as from inside the wall it would reach nothing)
         if (p.hole > 3) (x, y) = (cx, cy);
         grid.Chip(x, y, p, way.x, way.y);
-        Cut(new Vector2(x + .5f, y + .5f), p.hole, p.digs);
+        Cut(new Vector2(x + .5f, y + .5f), p.hole, p.digs, true);
     }
 
     // a laser goes through the objects: each loses what the strip covers, and what is no longer joined goes its own way. A barrel too, which is

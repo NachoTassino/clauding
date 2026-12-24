@@ -40,6 +40,7 @@ namespace Engine
         public float linearDamping { set => b2Body_SetLinearDamping(id, value); }
         public float angularDamping { set => b2Body_SetAngularDamping(id, value); }
         public float mass => b2Body_GetMass(id);
+        public float inertia => b2Body_GetRotationalInertia(id);
         public bool awake { get => b2Body_IsAwake(id); set => b2Body_SetAwake(id, value); }
         public Vector2 GetLocalPoint(Vector2 p) => b2Body_GetLocalPoint(id, p.B()).U();
         public Vector2 GetWorldPoint(Vector2 p) => b2Body_GetWorldPoint(id, p.B()).U();
