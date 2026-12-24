@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Runtime.InteropServices;
+
+// Pictures, and what is laid on the window with them: boxes, icons and words
+namespace UnityEngine
+{
+    public enum TextureFormat { RGBA32 } public enum RenderTextureFormat { ARGB32 } public enum FilterMode { Point, Bilinear } public enum TextureWrapMode { Clamp, Repeat }
+
+    public abstract class Texture : Object
+    {
+        public int width, height; public FilterMode filterMode = FilterMode.Bilinear; public TextureWrapMode wrapMode;
+        internal Color32[] pixels; internal bool changed = true; IntPtr made;      // the rows go from the bottom up
+        protected Texture(int w, int h) { width = w; height = h; pixels = new Color32[w * h]; }
+        internal unsafe IntPtr Ready()
+        {
+            if (made == IntPtr.Zero) { made = Sdl.SDL_CreateTexture(Window.renderer, Sdl.Rgba, 1, width, height); if (made == IntPtr.Zero) throw new Exception("no texture: " + Sdl.Error); Sdl.SDL_SetTextureScaleMode(made, filterMode == FilterMode.Point ? 0 : 1); Sdl.SDL_SetTextureBlendMode(made, 1); changed = true; }
+            if (changed) { fixed (Color32* p = pixels) Sdl.SDL_UpdateTexture(made, IntPtr.Zero, p, width * 4); changed = false; }
+            return made;
+        }
+        internal void Free() { if (made != IntPtr.Zero) Sdl.SDL_DestroyTexture(made); made = IntPtr.Zero; }
+    }
+
+    public class RenderTexture : Texture { public static RenderTexture active; public RenderTexture(int w, int h, int _, RenderTextureFormat __) : base(w, h) { } }
+
+    public class Texture2D : Texture
+    {
+        public Texture2D(int w, int h, TextureFormat _ = TextureFormat.RGBA32, bool __ = false) : base(w, h) { }
+        public void SetPixel(int x, int y, Color c) => pixels[y * width + x] = c;
+        public Color GetPixel(int x, int y) => pixels[Math.Clamp(y, 0, height - 1) * width + Math.Clamp(x, 0, width - 1)];
+        public void SetPixels32(Color32[] from) => Array.Copy(from, pixels, pixels.Length);
+        public Color32[] GetPixels32() => (Color32[])pixels.Clone();
+        public void Apply(bool _ = true) => changed = true;
+        public void ReadPixels(Rect r, int x, int y) => Array.Copy(RenderTexture.active.pixels, pixels, pixels.Length);
+
+        public byte[] EncodeToPNG()
+        {
+            var raw = new byte[(width * 4 + 1) * height]; for (int y = 0; y < height; y++) MemoryMarshal.AsBytes(pixels.AsSpan((height - 1 - y) * width, width)).CopyTo(raw.AsSpan(y * (width * 4 + 1) + 1));
+            var packed = new MemoryStream(); using (var z = new ZLibStream(packed, CompressionLevel.Fastest, true)) z.Write(raw);
+            var file = new MemoryStream(); file.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+            byte[] Four(uint v) => new[] { (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v };
+            void Piece(string kind, byte[] data)
+            {
+                var all = new byte[4 + data.Length]; for (int i = 0; i < 4; i++) all[i] = (byte)kind[i]; data.CopyTo(all, 4); uint crc = uint.MaxValue;
+                foreach (byte b in all) { crc ^= b; for (int k = 0; k < 8; k++) crc = (crc & 1) != 0 ? crc >> 1 ^ 0xEDB88320 : crc >> 1; }
+                file.Write(Four((uint)data.Length)); file.Write(all); file.Write(Four(~crc));
+            }
+            var head = new MemoryStream(); head.Write(Four((uint)width)); head.Write(Four((uint)height)); head.Write(new byte[] { 8, 6, 0, 0, 0 });
+            Piece("IHDR", head.ToArray()); Piece("IDAT", packed.ToArray()); Piece("IEND", new byte[0]); return file.ToArray();
+        }
+    }
+
+    public static class ScreenCapture
+    {
+        public static unsafe Texture2D CaptureScreenshotAsTexture()
+        {
+            var shot = new Texture2D(Screen.width, Screen.height); if (Window.renderer == IntPtr.Zero) return shot;
+            var raw = Sdl.SDL_RenderReadPixels(Window.renderer, IntPtr.Zero); var s = Sdl.SDL_ConvertSurface(raw, Sdl.Rgba);
+            for (int y = 0; y < Math.Min(s->h, shot.height); y++) new Span<Color32>((byte*)s->pixels + y * s->pitch, Math.Min(s->w, shot.width)).CopyTo(shot.pixels.AsSpan((shot.height - 1 - y) * shot.width));
+            Sdl.SDL_DestroySurface(s); Sdl.SDL_DestroySurface(raw); return shot;
+        }
+    }
+
+    public static class Screen { public static int width = 1280, height = 726; public static void SetResolution(int w, int h, bool _) => Window.Resize(w, h); }
+    public class Display { public static readonly Display main = new Display(); public int systemWidth => Window.Desk.w; public int systemHeight => Window.Desk.h; }
+
+    public enum EventType { Repaint } public class Event { public static readonly Event current = new Event(); public EventType type => EventType.Repaint; }
+    public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
+    public enum FontStyle { Normal, Bold }
+    public class RectOffset { }
+    public class GUIContent { internal readonly string text; public GUIContent(string t) => text = t; }
+    public class GUIStyleState { public Color textColor = Color.white; }
+    public class GUIStyle
+    {
+        public int fontSize = 13; public RectOffset padding; public TextAnchor alignment; public bool wordWrap; public FontStyle fontStyle; public GUIStyleState normal = new GUIStyleState();
+        public GUIStyle() { }
+        public GUIStyle(GUIStyle o) { fontSize = o.fontSize; alignment = o.alignment; fontStyle = o.fontStyle; }
+        public Vector2 CalcSize(GUIContent c) => Words.Size(c.text, fontSize, fontStyle == FontStyle.Bold);
+    }
+    public class GUISkin { public readonly GUIStyle label = new GUIStyle(); }
+
+    public static class GUI
+    {
+        public static Matrix4x4 matrix = Matrix4x4.identity; public static Color color = Color.white; public static readonly GUISkin skin = new GUISkin();
+        static Vector2 shift;                       // of what is clipped
+        static Sdl.FRect On(Rect r) { var a = matrix.MultiplyPoint3x4(new Vector3(r.x + shift.x, r.y + shift.y)); return new Sdl.FRect { x = a.x, y = a.y, w = r.width * matrix.a.x, h = r.height * matrix.b.y }; }
+
+        public static void DrawTexture(Rect at, Texture t) => Lay(On(at), t, color);
+        static void Lay(Sdl.FRect to, Texture t, Color c)
+        {
+            if (to.w == 0 || to.h == 0) return; var made = t.Ready();
+            Sdl.SDL_SetTextureColorModFloat(made, c.r, c.g, c.b); Sdl.SDL_SetTextureAlphaModFloat(made, c.a); Sdl.SDL_RenderTextureRotated(Window.renderer, made, IntPtr.Zero, ref to, 0, IntPtr.Zero, 2);
+        }
+
+        // the letters are made at the size they are seen at, not stretched
+        public static void Label(Rect at, string text, GUIStyle style)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            var box = On(at); var t = Words.Picture(text, Math.Max(1, (int)MathF.Round(style.fontSize * matrix.b.y)), style.fontStyle == FontStyle.Bold); int across = (int)style.alignment % 3, down = (int)style.alignment / 3;
+            Lay(new Sdl.FRect { x = MathF.Round(box.x + (box.w - t.width) * across / 2), y = MathF.Round(box.y + (box.h - t.height) * down / 2), w = t.width, h = t.height }, t, style.normal.textColor * color);
+        }
+
+        public static unsafe void BeginClip(Rect r) { var c = On(r); var i = new Sdl.IRect { x = (int)c.x, y = (int)c.y, w = (int)c.w, h = (int)c.h }; Sdl.SDL_SetRenderClipRect(Window.renderer, &i); shift = new Vector2(r.x, r.y); }
+        public static unsafe void EndClip() { Sdl.SDL_SetRenderClipRect(Window.renderer, null); shift = default; }
+    }
+
+    public static class Graphics
+    {
+        static Texture2D made;
+        // the model over the room: hard pixels, a dark line one cell wide round it, and over both the liquid it is in
+        public static void DrawTexture(Rect at, RenderTexture model, Material with)
+        {
+            int w = model.width, h = model.height; made ??= new Texture2D(w, h) { filterMode = FilterMode.Point }; var line = new Color(.03f, .025f, .045f); bool There(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && model.pixels[y * w + x].a > 127;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int i = y * w + x; bool on = There(x, y); if (!on && !There(x + 1, y) && !There(x - 1, y) && !There(x, y + 1) && !There(x, y - 1)) { made.pixels[i] = default; continue; }
+                    Color veil = with.veil.pixels[i], c = Color.Lerp(on ? model.pixels[i] : line, veil, veil.a); c.a = 1; made.pixels[i] = c;
+                }
+            made.Apply(); GUI.DrawTexture(at, made);
+        }
+    }
+
+    // Words, drawn by Windows with one of its own letters and kept as pictures
+    // shortcut: Windows only, take the letters from a file of ours when it is to run elsewhere or to have its own look
+    static unsafe class Words
+    {
+        const string G = "gdi32"; [StructLayout(LayoutKind.Sequential)] struct Extent { public int w, h; } [StructLayout(LayoutKind.Sequential)] struct Info { public int size, w, h; public short planes, bits; public int packed, bytes, a, b, c, d; }
+        [DllImport(G)] static extern IntPtr CreateCompatibleDC(IntPtr dc); [DllImport(G)] static extern IntPtr SelectObject(IntPtr dc, IntPtr o); [DllImport(G)] static extern bool DeleteObject(IntPtr o);
+        [DllImport(G, CharSet = CharSet.Unicode)] static extern IntPtr CreateFontW(int h, int w, int e, int o, int weight, int i, int u, int s, int set, int outp, int clip, int quality, int pitch, string face);
+        [DllImport(G, CharSet = CharSet.Unicode)] static extern bool GetTextExtentPoint32W(IntPtr dc, string s, int n, out Extent e); [DllImport(G, CharSet = CharSet.Unicode)] static extern bool TextOutW(IntPtr dc, int x, int y, string s, int n);
+        [DllImport(G)] static extern IntPtr CreateDIBSection(IntPtr dc, ref Info i, uint use, out byte* bits, IntPtr s, uint o); [DllImport(G)] static extern uint SetTextColor(IntPtr dc, uint c); [DllImport(G)] static extern int SetBkMode(IntPtr dc, int m); [DllImport(G)] static extern bool GdiFlush();
+        static readonly IntPtr dc = CreateCompatibleDC(IntPtr.Zero); static readonly Dictionary<(int, bool), IntPtr> fonts = new Dictionary<(int, bool), IntPtr>(); static readonly Dictionary<(string, int, bool), Texture2D> made = new Dictionary<(string, int, bool), Texture2D>();
+        const int Most = 600, Fine = 4;       // drawn so many times larger and brought down: at their own size Windows moves the letters to whole pixels, and small ones crowd
+
+        static Extent Measure(string text, int size, bool bold) { if (!fonts.TryGetValue((size, bold), out var f)) fonts[(size, bold)] = f = CreateFontW(-size * Fine, 0, 0, 0, bold ? 700 : 400, 0, 0, 0, 1, 0, 0, 4, 0, "Arial"); SelectObject(dc, f); GetTextExtentPoint32W(dc, text, text.Length, out var e); return e; }
+        public static Vector2 Size(string text, int size, bool bold) { var e = Measure(text, size, bold); return new Vector2(MathF.Ceiling(e.w / (float)Fine), MathF.Ceiling(e.h / (float)Fine)); }
+        public static Texture2D Picture(string text, int size, bool bold)
+        {
+            if (made.TryGetValue((text, size, bold), out var t)) return t;
+            if (made.Count >= Most) { foreach (var old in made.Values) old.Free(); made.Clear(); }
+            var e = Size(text, size, bold); int W = Math.Max(1, (int)e.x + 1), H = Math.Max(1, (int)e.y), w = W * Fine, h = H * Fine; var info = new Info { size = 40, w = w, h = h, planes = 1, bits = 32 };
+            var sheet = CreateDIBSection(dc, ref info, 0, out var bits, IntPtr.Zero, 0); var before = SelectObject(dc, sheet); SetTextColor(dc, 0xffffff); SetBkMode(dc, 1); TextOutW(dc, 0, 0, text, text.Length); GdiFlush();
+            t = new Texture2D(W, H) { filterMode = FilterMode.Point };
+            for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { int sum = 0; for (int v = 0; v < Fine; v++) for (int u = 0; u < Fine; u++) sum += bits[((y * Fine + v) * w + x * Fine + u) * 4 + 1]; t.pixels[y * W + x] = new Color32(255, 255, 255, (byte)Math.Min(255, sum * 1.25f / (Fine * Fine))); }
+            SelectObject(dc, before); DeleteObject(sheet); return made[(text, size, bold)] = t;
+        }
+    }
+}

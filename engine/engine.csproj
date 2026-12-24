@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The game's own files are those of ../core, compiled here as they are: src/ is what stands where Unity stood -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net10.0</TargetFramework><AssemblyName>Core</AssemblyName><RootNamespace /><LangVersion>12</LangVersion>
+    <Optimize>true</Optimize><DebugType>portable</DebugType><AllowUnsafeBlocks>true</AllowUnsafeBlocks><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries><EnableSourceLink>false</EnableSourceLink><PlatformTarget>x64</PlatformTarget><ConcurrentGarbageCollection>true</ConcurrentGarbageCollection><SatelliteResourceLanguages>en</SatelliteResourceLanguages><NoWarn>CS0649;CS0169;CS0414;CS8981</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/*.cs" /><Compile Include="../core/Assets/Scripts/**/*.cs" LinkBase="game" />
+    <Reference Include="Box2D.NET"><HintPath>lib/Box2D.NET.dll</HintPath></Reference>
+    <Content Include="lib/SDL3.dll" Link="SDL3.dll" CopyToOutputDirectory="PreserveNewest" /><Content Include="lib/*-LICENSE.txt" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

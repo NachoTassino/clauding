@@ -7,3 +7,5 @@ Only what the design lists goes in, and each stage is tried by the user before t
 - Build: `Unity.exe -batchmode -nographics -quit -projectPath . -executeMethod Build.Windows` (or `-buildTarget WebGL ... Build.Web`).
 - Test: `Tools\test.ps1` (all the sections at once, about 90 s, with no window; it stops if the build is older than the code, and every section starts from the same random numbers; the timings are truer with nothing else running). `Tools\shot.ps1 <exe> <report.json>` for the picture alone: its window stays behind the others. The user does not want windows of ours in front. Under them, `Build\Core.exe --self-test Logs\test.json` (add `--sections Tools,Barrels` for only those, several at once; every check `passed: true`; a picture lands beside it).
 - The simulation alone can be iterated much faster in a console project that compiles `Assets/Scripts/Sim/*.cs`.
+
+The same scripts are also compiled by our own engine, in `../engine` (see its CLAUDE.md): after a change here, `Tools/test.ps1 -engine` too.
