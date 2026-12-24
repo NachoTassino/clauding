@@ -216,8 +216,9 @@ namespace Core
         }
 
         // liquid cannot be squeezed: what is near the middle goes on out, past the rest of it, to the air beyond the hollow, and flies
-        // from there; not to the first of it, as drops one against another do not let each other rise. Against the floor or a wall it goes up instead. Where there is no way out it stays
-        void Expel(int x, int y, int cx, int cy, int r)
+        // from there; not to the first of it, as drops one against another do not let each other rise. Against the floor or a wall it goes up instead. Where there is no way out it stays.
+        // `hard`: how much of that speed it gets, `along`: what is added sideways, `sinks`: how much less for each cell it was deep
+        void Expel(int x, int y, int cx, int cy, int r, float hard = 1, float along = 0, float sinks = 0)
         {
             float dx = x - cx, dy = Math.Abs(y - cy) + 1, far = (float)Math.Sqrt(dx * dx + dy * dy);
             dx = dx / far + .7f * (Chance() - .5f); dy /= far;
@@ -233,8 +234,8 @@ namespace Core
                     if (skip-- == 0) break;
                 }
                 if (U < 0) continue;
-                float speed = (1.2f + 2 * Chance()) * (1.2f - far / r);
-                Carry(x, y, U, V, dx * speed, dy * speed + .4f);
+                float deep = 1 / (1 + sinks * (V - y)), speed = (1.2f + 2 * Chance()) * (1.2f - far / r) * hard * deep;
+                Carry(x, y, U, V, dx * speed + along * deep, dy * speed + .4f * hard);
                 alone[V * W + U] = true; Wake(x, y); Wake(U, V);
                 return;
             }

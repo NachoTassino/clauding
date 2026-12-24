@@ -3,7 +3,7 @@ using Core;
 using UnityEngine;
 
 // The projectiles in the air. They are not in the grid: each goes along its way cell by cell, and strikes the first thing that stands,
-// terrain, powder or object. Gas and flames they go through, and liquid, which slows them. What each does is told by its row of the
+// terrain, powder or object. Gas and flames they go through, and liquid, which slows them and which they push aside. What each does is told by its row of the
 // table, already changed by the modules of its shot: see Sim/Weapons
 public class Shots
 {
@@ -15,7 +15,7 @@ public class Shots
     public int Count => list.Count;
     public float Reached { get { float x = 0; foreach (var s in list) x = Mathf.Max(x, s.at.x); return x; } }      // the furthest to the right: for the self-test
     public float Height => list.Count == 0 ? 0 : list[0].at.y;
-    const float Wet = .1f;                     // the share of its speed it loses in a step inside a liquid
+    const float Wet = .7f;                     // how much of its way it makes under a liquid; out of it, it goes on as before
     const int Fields = 12;
     const int Most = 400;                      // shortcut: past so many in the air no trigger lets go what it carries, raise it if chains that long are wanted
 
@@ -26,6 +26,15 @@ public class Shots
     }
 
     static bool Pool(Cells grid, int x, int y) { int n = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (grid.KindAt(x + u, y + v) == Kind.Liquid) n++; return n >= 7; }
+
+    // whether it is under a liquid: also in the hollow it, or one before it, has just made there
+    static bool Under(Cells grid, Shot s)
+    {
+        int x = Mathf.FloorToInt(s.at.x), y = Mathf.FloorToInt(s.at.y), d = s.kind.size + 3, n = 0;
+        if (grid.KindAt(x, y) == Kind.Liquid) return true;
+        for (int v = -d; v <= d; v += d) for (int u = -d; u <= d; u += d) if (grid.KindAt(x + u, y + v) == Kind.Liquid) n++;
+        return n >= 5;
+    }
 
     // from his shoulder to the muzzle first: with a wall in between, it strikes that
     public void Launch(Cells grid, Vector2 shoulder, Vector2 way, float muzzle, Projectile kind, float faster, List<Thrown> then = null)
@@ -49,18 +58,18 @@ public class Shots
         for (int i = list.Count - 1; i >= 0; i--)
         {
             var s = list[i]; var p = s.kind;
-            s.speed *= 1 - p.drag - (p.eats == 0 && grid.KindAt(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y)) == Kind.Liquid ? Wet : 0); s.speed.y -= p.falls;
+            s.speed *= 1 - p.drag; s.speed.y -= p.falls;
             if (p.timer > 0 && s.age == p.timer && s.then != null) { carried.Add((s.at, s.speed.normalized, s.then)); s.then = null; Burst(exhaust, s.at, 3, Hue(p)); }
             if (p.Stays) { if (!Stay(s, grid, bodies, exhaust)) { list.RemoveAt(i); Last(s); } continue; }
             if (p.homes > 0 || p.turns > 0) Seek(s, bodies);
-            if (p.eats > 0) { bodies.Swallow(s.at, p.eats); grid.Devour(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), p.eats); s.at += s.speed; if (++s.age >= s.life) { list.RemoveAt(i); rings.Add((s.at, p.eats, 0, Hue(p))); Last(s); } continue; }
+            if (p.eats > 0) { bodies.Swallow(s.at, p.eats); grid.Devour(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), p.eats); s.at += s.speed * (Under(grid, s) ? Wet : 1); if (++s.age >= s.life) { list.RemoveAt(i); rings.Add((s.at, p.eats, 0, Hue(p))); Last(s); } continue; }
             if (p.cuts > 0) { Beam(s, grid, bodies, hits); list.RemoveAt(i); if (!hits.Exists(h => h.s == s && h.ends)) Last(s); continue; }
-            Hit Now(int x, int y, Bodies.Body on, bool last) => new Hit { s = s, at = s.at, way = s.speed.normalized, fast = s.speed.magnitude, x = x, y = y, on = on, ends = last };
+            Hit Now(int x, int y, Bodies.Body on, bool last) => new Hit { s = s, at = s.at, way = s.speed.normalized, fast = s.speed.magnitude * (Under(grid, s) ? Wet : 1), x = x, y = y, on = on, ends = last };
 
             int hops = Mathf.Max(1, Mathf.CeilToInt(s.speed.magnitude)); bool ends = false; float hop = s.speed.magnitude / hops;
             for (int k = 0; k < hops && !ends; k++)
             {
-                var to = s.at + s.speed / hops; int x = Mathf.FloorToInt(to.x), y = Mathf.FloorToInt(to.y);
+                bool under = Under(grid, s); float part = under ? Wet : 1; var to = s.at + s.speed / hops * part; int x = Mathf.FloorToInt(to.x), y = Mathf.FloorToInt(to.y);
                 // a drop is one with the first pool it gets to; past loose ones, as those before it, it goes on
                 if (p.look == Projectile.Look.Drop && s.gone > 2 && Pool(grid, x, y)) { ends = true; hits.Add(Now(x, y, null, true)); break; }
                 if (Stops(grid, to.x, to.y))
@@ -81,8 +90,9 @@ public class Shots
                         s.bounced++; s.speed = Off(grid, s.at, s.speed) * p.keeps; s.gone = 0; continue;
                     }
                 }
-                s.at = to; s.gone += hop; s.left += hop;
-                if (p.trails != Mat.Air && s.left >= 3 && grid.Get(x, y) == Mat.Air && s.gone > 6) { s.left = 0; grid.Set(x, y, p.trails); }
+                s.at = to; s.gone += hop * part; s.left += hop * part;
+                if (p.look != Projectile.Look.Drop && s.speed.magnitude > .5f) grid.Plough(x, y, p.size, s.speed.x, s.speed.y);
+                if (p.trails != Mat.Air && !under && s.left >= 3 && grid.Get(x, y) == Mat.Air && s.gone > 6) { s.left = 0; grid.Set(x, y, p.trails); }
             }
             bool still = s.speed.magnitude < .08f && s.life > 2 && !p.waits;
             if (!ends && ++s.age < s.life && !still) continue;

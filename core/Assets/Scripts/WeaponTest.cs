@@ -8,7 +8,7 @@ public partial class SelfTest
 {
     void Weapons()
     {
-        Rolled(); Sequence(); Struck(); Flight(); Mouse(); Carried(); Rocks(); Clicks(); Killed(); Fuses(); Modules(); Bouncing(); Orbs();
+        Rolled(); Sequence(); Struck(); Flight(); Wade(); Mouse(); Carried(); Rocks(); Clicks(); Killed(); Fuses(); Modules(); Bouncing(); Orbs();
         if (app.armed) app.Arm();
         app.firing = false; app.radius = 12;
     }
@@ -80,7 +80,7 @@ public partial class SelfTest
         float Far(bool wet, out int steps)
         {
             Bare(); if (wet) { Fill(app.grid, Mat.Water, 4, 12, 849, 150); }
-            var shots = new Shots(); shots.Launch(app.grid, new Vector2(20, 100), Vector2.right, 0, Projectile.Bolt, 1); steps = 0; float far = 0;
+            UnityEngine.Random.InitState(5); var shots = new Shots(); shots.Launch(app.grid, new Vector2(20, 100), Vector2.right, 0, Projectile.Bolt, 1); steps = 0; float far = 0;
             while (shots.Count > 0 && steps < 200) { shots.Step(app.grid, app.bodies, app.exhaust); steps++; far = Mathf.Max(far, shots.Reached); }
             return far - 20;
         }
@@ -90,8 +90,38 @@ public partial class SelfTest
         if (!app.armed) app.Arm(); app.target = new Vector2(600, 31); app.held = 0; app.firing = true;
         for (int i = 0; i < 120; i++) { app.Step(); if (app.shots.Reached > 314) stopped++; }
         app.firing = false; app.immortal = true;
-        Add("a bolt flies as in Noita, less in water, and not through a wall", air > 230 && air < 380 && time >= 33 && time <= 48 && water < air * .5f && water > 30 && stopped == 0 && app.player.Health == health,
+        Add("a bolt flies as in Noita, less in water, and not through a wall", air > 230 && air < 380 && time >= 33 && time <= 48 && water > air * .62f && water < air * .78f && stopped == 0 && app.player.Health == health,
             air.ToString("0") + " cells in " + time + " steps, " + water.ToString("0") + " in water; past the wall, " + stopped);
+    }
+
+    // through a pool: each makes 70% of its way, throws some of the liquid up, and loses none of it. And many at once do not hold up the game
+    void Wade()
+    {
+        var wrong = new List<string>(); var told = new List<string>();
+        foreach (var p in Projectile.All)
+        {
+            if (p.fastest == 0 || p.cuts > 0 || p.Stays || p.look == Projectile.Look.Drop) continue;
+            float Way(bool wet)
+            {
+                Bare(); if (wet) Fill(app.grid, Mat.Water, 4, 12, 849, 150); var shots = new Shots(); UnityEngine.Random.InitState(2);
+                shots.Launch(app.grid, new Vector2(300, 100), Vector2.right, 0, p, 1); for (int i = 0; i < 2; i++) shots.Step(app.grid, app.bodies, app.exhaust); return shots.Count == 0 ? 0 : shots.list[0].at.x - 300;
+            }
+            float share = Way(true) / Mathf.Max(.01f, Way(false)); if (share < .68f || share > .72f) wrong.Add(p.name + " goes at " + share.ToString("0.00"));
+            // down into a pool 40 deep, from the air
+            Bare(); Fill(app.grid, Mat.Rock, 250, 12, 253, 90); Fill(app.grid, Mat.Rock, 350, 12, 353, 90); Fill(app.grid, Mat.Water, 254, 12, 349, 52); for (int i = 0; i < 20; i++) app.Step(); int was = app.grid.Count(Mat.Water), high = 0, top = 0;
+            app.shots.Launch(app.grid, new Vector2(302, 70), Vector2.down, 0, p, 1);
+            for (int i = 0; i < 40; i++)
+            {
+                app.Step(); if (app.shots.Count == 0 && i > 5) break; int up = 0;      // (one that is there at once has gone by then)
+                for (int y = 55; y < 200; y++) for (int x = 254; x < 350; x++) if (app.grid.Get(x, y) == Mat.Water) { up++; top = Mathf.Max(top, y); } high = Mathf.Max(high, up);
+            }
+            if (p.eats == 0 && high < 3) wrong.Add(p.name + " throws up " + high); if (p.eats == 0 && p.blast == 0 && p.frees == Mat.Air && p.amount == 0 && app.grid.Count(Mat.Water) != was) wrong.Add(p.name + " loses " + (was - app.grid.Count(Mat.Water)));
+            told.Add(p.name + " " + high + " to " + (top - 52));
+        }
+        Bare(); Fill(app.grid, Mat.Water, 4, 12, 849, 150); double worst = 0; var clock = new System.Diagnostics.Stopwatch(); for (int k = 0; k < 64; k++) app.shots.Launch(app.grid, new Vector2(300, 80), new Vector2(Mathf.Cos(k * .1f), Mathf.Sin(k * .1f)), 0, k % 2 == 0 ? Projectile.Bolt : Projectile.Orb, 1);
+        for (int i = 0; i < 40; i++) { clock.Restart(); app.Step(); worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds); }
+        if (worst > 60) wrong.Add("slow");
+        Add("what is shot goes slower under a liquid and throws it up", wrong.Count == 0 && told.Count > 12, (wrong.Count > 0 ? "WRONG: " + string.Join(", ", wrong) + ". " : "") + "cells up, and how high: " + string.Join(", ", told) + "; 64 at once, the slowest step " + worst.ToString("0") + " ms");
     }
 
     // how the modules add up, as in Noita

@@ -248,6 +248,7 @@ Hay **20 proyectiles que vuelan** (`Projectile.All`), con los números de Noita 
 
 - **Gatillo y temporizador**: llevan la ranura que sigue y la sueltan donde pegan, o a los 10 pasos. Se encadenan. Lo que llevan tiene su propio estado: los módulos de antes son del portador; los de después, de la carga. La carga no suma espera.
 - **Láseres** (`cuts`; por ahora, el Taladro luminoso): están enteros en un paso y borran una franja recta de tres celdas, sin polvo ni astillas. Cortan todo material y parten los objetos, barriles incluidos, que pierden vida por lo que se les saca. A los **actores** (muñecos, y enemigos cuando haya) los atraviesan: los dañan una vez y no los parten. Al jugador su propio láser no le hace nada. Solo el **cristal de energía** los frena.
+- **Bajo un líquido** todo lo que vuela avanza al 70% (`Shots.Wet`) y recupera su velocidad al salir. A su paso empuja el líquido hacia la superficie, de donde salta: más cuanto más rápido, más ancho y menos hondo va, y menos si es espeso (`Cells.Plough`). No se pierde líquido. Los láseres, que son instantáneos, lo cortan como a todo.
 - **Bomba y dinamita** usan las explosiones del juego (`Blast`), y por eso también lastiman al jugador.
 
 ### Cómo se calcula un disparo

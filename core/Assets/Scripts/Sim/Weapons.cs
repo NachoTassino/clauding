@@ -470,6 +470,22 @@ namespace Core
             }
         }
 
+        // A projectile goes by at (cx, cy) with this speed: the liquid in its way, as wide as it is, goes out to the surface and flies off
+        // there, more the faster, the wider and the nearer. The hollow it leaves closes by itself. With no way out it stays, and it goes through
+        public void Plough(int cx, int cy, int r, float sx, float sy)
+        {
+            float fast = (float)Math.Sqrt(sx * sx + sy * sy), hard = Math.Min(1, fast * (r + 1) / 25);
+            for (int y = r; y >= -r; y--)
+                for (int x = -r; x <= r; x++)
+                {
+                    int X = cx + x, Y = cy + y;
+                    // (not what is still ahead of it)
+                    if (x * x + y * y > r * (r + 1) || x * sx + y * sy > .5f * fast || KindAt(X, Y) != Kind.Liquid) continue;
+                    float thin = Math.Max(.05f, 1 - 1.5f * Material.All[mat[Y * W + X]].viscosity);
+                    Expel(X, Y, cx, cy, r + 2, hard * thin, .12f * sx * thin, .06f);
+                }
+        }
+
         // the energy a projectile lets go where it goes off: it takes to what it reaches, and some of it is left in the air
         public void Release(int cx, int cy, int r, Mat energy, int digs)
         {
