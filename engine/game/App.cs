@@ -3,11 +3,11 @@ using Engine;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-// The sandbox: a room of 3416 x 484 cells (see Room), seen through a window of 854 x 484 (Noita's picture, twice as wide and as tall)
+// The sandbox: a room of 4700 x 484 cells (see Room), seen through a window of 854 x 484 (Noita's picture, twice as wide and as tall)
 // that follows him, and painted with the mouse. The window, the input and Box2D are in ../src.
 public partial class App : Script
 {
-    public const int W = 3416, H = 484;
+    public const int W = 4700, H = 484;
     public const int WideView = 854, HighView = 484; // the cells the window shows
     public const float CellsPerMetre = 10;          // for Box2D, which likes objects of about a metre
 

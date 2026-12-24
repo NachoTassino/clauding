@@ -10,7 +10,7 @@ namespace Core
         // what a loose material does to its neighbours before it moves. True when it is no longer there to move
         bool Reacts(int x, int y, int i, Mat m) => m switch
         {
-            Mat.Lava => Lava(x, y), Mat.Acid => Acid(x, y), Mat.Molecular => Acid(x, y), Mat.Molten or Mat.MoltenGlass or Mat.MoltenGold or Mat.MoltenSilver or Mat.MoltenCopper => Molten(x, y, i),
+            Mat.Lava => Lava(x, y), Mat.Acid => Acid(x, y), Mat.Molecular => Acid(x, y), _ when Material.All[(int)m].sets != Mat.Air => Molten(x, y, i),
             Mat.Freezing => Freezing(x, y), Mat.Cement => Cement(x, y, i), Mat.Salt => Salt(x, y), Mat.Sodium => Sodium(x, y, i),
             Mat.Soil => Soil(x, y), Mat.Snow => Snow(x, y), Mat.Phosphorus => Phosphorus(x, y, i),
             _ => false
