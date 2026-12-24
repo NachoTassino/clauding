@@ -75,6 +75,8 @@ namespace Core
                     int i = y * W + x;
                     byte m = mat[i];
                     if (m == 0) { node[i] = 0; continue; }          // most of the room
+                    // well inside a pool, the most of it: what the rest of this comes to there, with much less to ask
+                    if (x > 0 && y > 0 && y + 1 < H && mat[i - 1] == m && mat[i - W] == m && mat[i + W] == m && node[i - 1] != 0 && node[i - 1] == node[i - W] && Math.Abs(vy[i]) <= 1) { node[i] = node[i - 1]; continue; }
                     // a stream in full fall joins nothing; what only stirs, or seeps down a gap, does
                     // (the player does not stop it: he is not as deep as the world)
                     bool he = m == (byte)Mat.Actor;

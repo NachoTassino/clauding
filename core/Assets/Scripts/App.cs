@@ -165,7 +165,7 @@ public partial class App : MonoBehaviour
         if (m == Mat.Air) return null;
         var body = bodies.Holding(x, y); var prop = body?.prop;
         if (prop != null && prop.still) return prop.name + "  (inmortal)";
-        if (prop != null) return prop.name + " de " + Core.Material.All[(int)m].name + "  (objeto)" + (body.barrel != null ? "   vida " + Mathf.CeilToInt(body.barrel.life) + "%" : prop.life > 0 ? "   chatarra" : "");
+        if (prop != null) return prop.name + " de " + Core.Material.All[(int)m].name + "  (objeto)" + (body.barrel != null ? "   vida " + body.barrel.life + "%" : prop.life > 0 ? "   chatarra" : "");
         return NameOf(m) + (Solid(m) && m != Mat.Actor ? grid.Holds(x, y) ? "  (objeto)" : "  (terreno)" : "");
     }
 
@@ -444,6 +444,9 @@ public partial class App : MonoBehaviour
     Color32 Edge(int i, int x, int y, Color32 c)
     {
         byte m = grid.mat[i]; bool held = grid.held[i];
+        // well inside, as most are
+        if (x > 0 && y > 0 && x < W - 1 && y < H - 2 && Same(i + W) && Same(i - W) && Same(i + 2 * W) && Same(i + 1) && Same(i - 1)) return c;
+        bool Same(int j) => grid.mat[j] == m && grid.held[j] == held;
         bool Ends(int u, int v) { if (!grid.In(u, v)) return false; int j = v * W + u; return grid.mat[j] != m || grid.held[j] != held; }
         if (Ends(x, y + 1)) return Color32.Lerp(c, new Color32(255, 250, 235, 255), .3f);
         if (Ends(x, y - 1)) return Color32.Lerp(c, new Color32(8, 6, 14, 255), .42f);
@@ -488,8 +491,9 @@ public partial class App : MonoBehaviour
         {
           for (int i = y * W + from, end = y * W + to; i < end; i++)
           {
-            float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             byte m = grid.mat[i];
+            if (m == 0 && !own[i] && grid.charge[i] == 0) { pixels[i] = tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
+            float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             pixels[i] = own[i] ? Prop.Palette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] ? grid.shade[i] : m == (byte)Mat.Lava || m == (byte)Mat.Mercury ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
             bool liquid = grid.KindAt(i - y * W, y) == Kind.Liquid;
             if (Skin.Has(m) && !liquid) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
@@ -557,7 +561,7 @@ public partial class App : MonoBehaviour
             {
                 // over the bar of its life, if it shows one
                 float gone = Mathf.Max(0, o.since - Harms.Window) / (float)Harms.Fading; bool bar_ = vitals && o.who is Bodies.Barrel;
-                bar.Harm(new Vector2(x + o.over.x * scale, y + (H - o.over.y) * scale - (bar_ ? 46 : 14) - gone * 26), Harms.Says(o.sum), 20 + Mathf.Min(10, o.sum / 20) + o.pop * 7, 1 - gone);
+                bar.Harm(new Vector2(x + o.over.x * scale, y + (H - o.over.y) * scale - (bar_ ? 46 : 14) - gone * 26), o.says, 20 + Mathf.Min(10, o.sum / 20f) + o.pop * 7, 1 - gone);
             }
             if (measured != null)
             {
@@ -574,7 +578,7 @@ public partial class App : MonoBehaviour
         if (armed && Gun != null) bar.Gauge(2, Gun.energy / Gun.most, "Energía " + Mathf.FloorToInt(Gun.energy) + " / " + Gun.most, new Color(.2f, .25f, .45f), new Color(.2f, .5f, .8f));
         if (player.Air < 1 && !player.Dead) bar.Gauge(armed && Gun != null ? 3 : 2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
-        bar.Gauge(0, player.Health / Player.Full, player.Dead ? "Muerto" : "Vida " + Mathf.CeilToInt(player.Health) + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));
+        bar.Gauge(0, player.Health / (float)Player.Full, player.Dead ? "Muerto" : "Vida " + player.Health + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));
         if (armed) menu.Draw(Pointer);
     }
 }

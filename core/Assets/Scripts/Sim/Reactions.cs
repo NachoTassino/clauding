@@ -163,12 +163,17 @@ namespace Core
             else if (there == Mat.Acid && Chance() < .05f) Set(x, y, Mat.Fumes);
         }
 
+        // Harm is whole points. What hurts little by little is said by the second and taken by the step: the sixtieths wait here until they
+        // make a point. Whoever is hurt begins with nearly one, so that all he has lost is always rounded up
+        public const int Rest = 59;
+        public static int Due(ref int owed, int second) { owed += second; int whole = owed / 60; owed -= whole * 60; return whole; }
+
         // what a cell does to the player, or to an object with a life, that touches it: in health a second, when enough of it does
-        public float Harm(int x, int y)
+        public int Harm(int x, int y)
         {
             if (!In(x, y)) return 0;
             int i = y * W + x;
-            if (charge[i] != 0 && mat[i] != (byte)Mat.Crystal) return 40 * Strength(i);
+            if (charge[i] != 0 && mat[i] != (byte)Mat.Crystal) return (int)Math.Ceiling(40 * Strength(i));
             return OnFire(i) ? Material.All[mat[i]].alight : Material.All[mat[i]].harm;
         }
 

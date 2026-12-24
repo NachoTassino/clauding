@@ -53,7 +53,7 @@ namespace Core
     public class Boost : Part
     {
         public float speed = 1;             // what it multiplies their speed by
-        public float harm, splash;          // what it adds to their harm, and to that round where they go off
+        public int harm, splash;            // what it adds to their harm, and to that round where they go off
         public int bounces, life, wide;     // to the times they bounce, to how long they fly, and to the radius they break
         public bool pierces;                // they go through what lives
         public float homes, steady = 1, sees;    // they turn towards what lives and is no nearer to them than `sees`: see Shots
@@ -66,14 +66,14 @@ namespace Core
         }
     }
 
-    // The numbers are Noita's, of the one named on each row. In its files a harm of 1 is 25 points
+    // The numbers are Noita's, of the one named on each row. In its files a harm of 1 is 25 points: whole ones here, rounded up
     public enum Adds { Nothing, Trigger, Timer, Last }
     public sealed class Module : Boost
     {
         public Module() { sort = Sort.Modifier; }
         public int draws = 1;               // how many slots it takes after it: more than one is a multiple shot
         public float fan;                   // degrees to each side over which the shot opens, evenly; 180: all round
-        public float blood;                 // the life it takes from him
+        public int blood;                   // the life it takes from him
         public Adds adds;                   // the next projectile gets a trigger, and lets go what comes after it
         public int copies = 1;              // the next slot is fired so many times
         public bool twice, again;           // all that has gone out in this shot goes out once more; it goes back to the first slot, with no recharge
@@ -90,7 +90,7 @@ namespace Core
             Pierce = new Module { name = "Perforante", about = "Atraviesa lo que tiene vida en vez de gastarse", energy = 140, harm = -15, pierces = true, colour = 0xff5d5d },      // Piercing Shot
             Bounce = new Module { name = "Rebotador", about = "Rebota 10 veces más", energy = 0, bounces = 10, colour = 0xffd23c },                                                  // Bounce
             Harder = new Module { name = "Más daño", about = "Cada proyectil pega más", energy = 5, harm = 10, delay = 5, colour = 0xff9a4a },                                       // Damage Plus
-            Heavy = new Module { name = "Disparo pesado", about = "Mucho más daño, mucho más lento", energy = 7, harm = 43.75f, speed = .3f, delay = 10, colour = 0xc9a27a },        // Heavy Shot
+            Heavy = new Module { name = "Disparo pesado", about = "Mucho más daño, mucho más lento", energy = 7, harm = 44, speed = .3f, delay = 10, colour = 0xc9a27a },        // Heavy Shot
             Quick = new Module { name = "Recarga rápida", about = "Dispara y recarga antes", energy = 12, delay = -10, recharge = -20, colour = 0x7fd8ff },                          // Reduce recharge time
             Focus = new Module { name = "Puntería", about = "Cierra la dispersión", energy = 1, spread = -60, colour = 0x9fe8c8 },                                                   // Reduce spread
             Longer = new Module { name = "Más duración", about = "Vuela 1,25 s más", energy = 40, life = 75, delay = 13, colour = 0xd6c6ff },                                        // Increase lifetime
@@ -132,10 +132,10 @@ namespace Core
         public float slowest, fastest;
         public int life, more;              // how long it flies: so much, give or take
         public float falls, drag;           // what it gains downwards, and the share of its speed it loses, each step (less than nothing: it gains it)
-        public float harm;                  // to what has a life; `fades`: in proportion to the speed it has left
+        public int harm;                    // to what has a life; `fades`: in proportion to the speed it has left
         public bool fades;
         public int hole, digs;              // the radius of what it breaks off, and the toughest it can (see Material.tough)
-        public float splash;                // the harm to what is within that radius but was not struck
+        public int splash;                  // the harm to what is within that radius but was not struck
         public float blow, shoves;          // how hard it strikes what is brittle, in m/s (see Material.snaps), and pushes an object
         public int bounces; public float keeps;      // times it comes back off what it strikes, and the share of its speed it keeps
         public int count = 1;               // how many leave at once
@@ -207,20 +207,20 @@ namespace Core
                 harm = 10, fades = true, shoves = 14, bounces = 5, keeps = .5f, hole = 2, digs = 8, blow = 7.2f, look = Look.Ball, size = 2, colour = 0x3fc8ff },
             // Energy orb
             Orb = new Projectile { name = "Orbe de energía", about = "Lento y potente: estalla al chocar o al apagarse", energy = 30, delay = 6, spread = 3.6f, slowest = 180 * S, fastest = 240 * S, life = 50, more = 7, drag = 1 * S,
-                harm = 11.25f, splash = 4.5f, hole = 15, digs = 8, blow = 9, shoves = 40, look = Look.Ball, size = 3, colour = 0x6a86ff },
+                harm = 12, splash = 5, hole = 15, digs = 8, blow = 9, shoves = 40, look = Look.Ball, size = 3, colour = 0x6a86ff },
             // Magic bolt
             Heavy = new Projectile { name = "Perno pesado", about = "Pega fuerte y muerde grande", energy = 30, delay = 7, spread = 5, slowest = 600 * S, fastest = 750 * S, life = 30, more = 7, falls = 200 * G, drag = .3f * S,
-                harm = 12.75f, splash = 3, hole = 6, digs = 8, blow = 9, shoves = 30, look = Look.Ball, size = 2, colour = 0xff3f6a },
+                harm = 13, splash = 3, hole = 6, digs = 8, blow = 9, shoves = 30, look = Look.Ball, size = 2, colour = 0xff3f6a },
             // Disc projectile
             Saw = new Projectile { name = "Disco sierra", about = "Corta fuerte y rebota 2 veces", energy = 20, delay = 10, spread = 2, slowest = 350 * S, fastest = 450 * S, life = 750, more = 7, falls = 250 * G, drag = .6f * S,
                 harm = 20, fades = true, shoves = 15, bounces = 2, keeps = .5f, look = Look.Saw, size = 4, colour = 0xc9d6e2 },
             // Buckshot
             Pellets = new Projectile { name = "Perdigones", about = "Tres a la vez, abiertos", energy = 25, delay = 8, spread = 14, slowest = 500 * S, fastest = 600 * S, life = 120, more = 7, falls = 100 * G, drag = 1 * S, count = 3,
-                harm = 4.6f, hole = 3, digs = 8, blow = 7.2f, shoves = 12, colour = 0xffe08a },
+                harm = 5, hole = 3, digs = 8, blow = 7.2f, shoves = 12, colour = 0xffe08a },
             // Digging bolt
-            Digger = new Projectile { name = "Excavador", about = "Rompe roca, pegado al arma. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 7.5f, hole = 6, digs = 10, blow = 9, shoves = 6, colour = 0xe8c070 },
+            Digger = new Projectile { name = "Excavador", about = "Rompe roca, pegado al arma. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 8, hole = 6, digs = 10, blow = 9, shoves = 6, colour = 0xe8c070 },
             // Digging blast
-            Blaster = new Projectile { name = "Excavador ancho", about = "Como el excavador, pero abre más. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 2.5f, hole = 9, digs = 10, blow = 9, shoves = 10, colour = 0xffa04a },
+            Blaster = new Projectile { name = "Excavador ancho", about = "Como el excavador, pero abre más. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 3, hole = 9, digs = 10, blow = 9, shoves = 10, colour = 0xffa04a },
             // Luminous drill
             Drill = new Projectile { name = "Taladro luminoso", about = "Láser corto: corta en limpio casi todo, y atraviesa lo que tiene vida", energy = 10, delay = -35, recharge = -10, slowest = 1400 * S, fastest = 1400 * S, life = 2, harm = 10, cuts = 1.6f, digs = 14,
                 look = Look.Beam, colour = 0xfff08a },
@@ -252,7 +252,7 @@ namespace Core
             // Explosion
             Explosion = new Projectile { sort = Sort.Static, name = "Explosión", about = "Explota en la punta del arma. A vos también te pega", energy = 80, delay = 3, life = 1, blast = 24, look = Look.None, colour = 0xffb04a },
             // Explosion of brimstone
-            Blaze = new Projectile { sort = Sort.Static, name = "Llamarada", about = "Una bola de llamas en la punta del arma", energy = 10, delay = 3, life = 1, splash = 7.5f, hole = 16, digs = 8, blow = 9, shoves = 20, frees = Mat.Fire, look = Look.None, colour = 0xff7a1a },
+            Blaze = new Projectile { sort = Sort.Static, name = "Llamarada", about = "Una bola de llamas en la punta del arma", energy = 10, delay = 3, life = 1, splash = 8, hole = 16, digs = 8, blow = 9, shoves = 20, frees = Mat.Fire, look = Look.None, colour = 0xff7a1a },
             // Circle of stillness
             FreezeField = new Projectile { sort = Sort.Static, name = "Campo congelante", about = "Durante 10 s congela los líquidos y apaga el fuego a su alrededor", energy = 50, delay = 15, life = 600, field = 40, every = 3, frees = Mat.Frost, look = Look.Field, colour = 0x9fe8ff },
             // Circle of thunder
@@ -345,7 +345,7 @@ namespace Core
 
         // what is drawn for one shot shares this
         sealed class Shot { public float spread, fan; public int after; public readonly List<Module> modules = new List<Module>(); public readonly List<(Projectile what, List<Thrown> then)> list = new List<(Projectile, List<Thrown>)>(); }
-        public float bled;                                          // the life its slots have taken from him, until whoever fires it takes it off
+        public int bled;                                            // the life its slots have taken from him, until whoever fires it takes it off
         const int Most = 64;                                        // shortcut: no more than so many in one shot, copies of copies would never end; raise it if chains that large are wanted
 
         // whether it is in it, wherever: for those that work by being there

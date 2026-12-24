@@ -15,6 +15,7 @@ public partial class Bodies
         public Shape shape;
         public Mat mat;
         public Prop prop;                                                   // what it is a piece of, if it came ready made: how it looks
+        internal int owed = Cells.Rest;                                     // of the harm that what does not die is told of: see Cells.Due
         public Barrel barrel;                                               // its life, if it has one
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
         public List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
@@ -76,7 +77,7 @@ public partial class Bodies
     public Body Drop(Vector2 centre, Prop prop)
     {
         var b = Create(prop.Draw(), prop.mat, centre, PhysicsRotate.identity, Vector2.zero, 0, prop);
-        if (prop.life > 0) b.barrel = new Barrel { life = prop.life, left = prop.full };
+        if (prop.life > 0) b.barrel = new Barrel { life = prop.life, was = prop.life * 60 - Cells.Rest, left = prop.full };
         return b;
     }
 

@@ -22,11 +22,12 @@ namespace Core
         public int Cx => atX;                            // the cell of its bottom left corner as written in the grid
         public int Cy => atY;
 
-        public const float Full = 100;
-        public float Health { get; private set; } = Full;
+        public const int Full = 100;
+        public int Health { get; private set; } = Full;
         public bool Immortal = true;                      // what hurts him shows, and blasts push him, but his health stays: the sandbox starts like this
-        public float Took;                                // the harm done to him since whoever shows it last asked, though he be immortal
+        public int Took;                                  // the harm done to him since whoever shows it last asked, though he be immortal
         public float Pain { get; private set; }          // 1 when just hurt, fading to 0: for whoever draws him
+        int owed = Cells.Rest;                            // see Cells.Due
         public bool Dead => waiting > 0;
         // the jetpack: the jump key held on. It climbs as fast as he jumps, for three seconds, and fills on the ground in half a second
         public bool Endless = true;                       // it never runs out: the sandbox starts like this
@@ -70,20 +71,20 @@ namespace Core
         void Feel()
         {
             Pain = Math.Max(0, Pain - .05f);
-            float sum = 0, worst = 0;
-            void Touch(int x, int y) { float harm = grid.Harm(x, y); sum += harm; worst = Math.Max(worst, harm); }
+            int sum = 0, worst = 0;
+            void Touch(int x, int y) { int harm = grid.Harm(x, y); sum += harm; worst = Math.Max(worst, harm); }
             for (int dy = 0; dy < Tall; dy++) { Touch(atX - 1, atY + dy); Touch(atX + Wide, atY + dy); }
             for (int dx = 0; dx < Wide; dx++) { Touch(atX + dx, atY - 1); Touch(atX + dx, atY + Tall); }
-            float hurt = Math.Min(worst, sum / Wide) / 60;             // as many cells as he is wide are enough for all of it
+            int hurt = Cells.Due(ref owed, Math.Min(worst, (sum + Wide - 1) / Wide));      // as many cells as he is wide are enough for all of it
 
-            float blow = 0, most = 45, px = 0, py = 0;
+            int blow = 0, most = 45; float px = 0, py = 0;
             foreach (var blast in grid.blasts)
             {
                 float power = grid.Power(blast, atX, atY, atX + Wide - 1, atY + Tall - 1);
                 if (power <= 0) continue;
                 float cx = atX + Wide * .5f - blast.x, cy = atY + Tall * .5f - blast.y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
-                if (Guarded(-cx, -cy, Cells.Blow(blast.force, power))) continue;
-                float one = Cells.Blow(blast.force, power), kick = 4.5f * Cells.Punch(blast.force); blow += one; most = Math.Max(most, one); px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
+                int one = Cells.Blow(blast.force, power); if (Guarded(-cx, -cy, one)) continue;
+                float kick = 4.5f * Cells.Punch(blast.force); blow += one; most = Math.Max(most, one); px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
             }
             if (blow > 0)
             {
@@ -91,11 +92,12 @@ namespace Core
                 flung |= px * px + py * py > .1f;
                 Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py));
             }
-            if (hurt > 0) { Pain = 1; Lose(hurt); }
+            if (worst > 0 || blow > 0) Pain = 1;
+            if (hurt > 0) Lose(hurt);
         }
 
         // life taken from him for something: it shows, but the last of it is his
-        public void Bleed(float much) { if (Dead) return; Pain = 1; Lose(Math.Min(much, Math.Max(0, Health - 1))); }
+        public void Bleed(int much) { if (Dead) return; Pain = 1; Lose(Math.Min(much, Math.Max(0, Health - 1))); }
 
         // what stops explosions before they get to him: how much of it there is, and towards where it faces; (0, 0): all round
         public float Guard, GuardX, GuardY;
@@ -107,7 +109,7 @@ namespace Core
             Guard = Math.Max(0, Guard - Cost * harm); return true;
         }
 
-        void Lose(float hurt)
+        void Lose(int hurt)
         {
             Took += hurt;
             if (Immortal) return;

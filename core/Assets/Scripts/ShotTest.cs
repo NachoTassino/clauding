@@ -45,7 +45,9 @@ public partial class SelfTest
         // the barrel's does not count what it loses by itself; his, though he be immortal
         Bare(); var keg = Stand(310); app.shots.Launch(app.grid, new Vector2(280, 22), Vector2.right, 0, Projectile.Bolt, 1); for (int i = 0; i < 30; i++) app.Step(); float barrel = Told(keg.barrel); var over = app.bodies.harms.all.Find(o => o.who == keg.barrel);
         app.player.MoveTo(100, 12); Fill(app.grid, Mat.Acid, 90, 12, 120, 30); app.immortal = true; for (int i = 0; i < 60; i++) app.Step(); float his = Told(app.player);
-        Add("numbers of harm add up within a second and a half", one == 1 && first == 3 && same && both == 6 && apart && last == 3 && gone && barrel == 3 && over != null && Mathf.Abs(over.over.x - 310) < 3 && over.over.y > 28 && his > 20 && his < 40 && Harms.Says(3) == "3" && Harms.Says(2.55f) != "3" && Harms.Says(137.4f) == "137",
+        // what hurts by the second comes to whole points, and all of it together is never less than it should be, nor a point more
+        bool whole = true; foreach (int second in new[] { 1, 10, 15, 25, 35, 100, 400 }) { int owed = Cells.Rest, sum = 0; for (int i = 1; i <= 300; i++) { sum += Cells.Due(ref owed, second); whole &= sum == Mathf.CeilToInt(second * i / 60f - .0001f); } }
+        Add("numbers of harm add up within a second and a half", one == 1 && first == 3 && same && both == 6 && apart && last == 3 && gone && barrel == 3 && over != null && Mathf.Abs(over.over.x - 310) < 3 && over.over.y > 28 && his == 35 && whole,
             "3, then " + both + " in the same number, then " + last + " in a new one; a barrel " + barrel + ", he in acid " + his.ToString("0"));
     }
 
@@ -110,7 +112,7 @@ public partial class SelfTest
         // fired level from him at a dummy further on, or somewhere else: how much it is hurt
         float At(Vector2 dummy, Vector2 goal, params Part[] parts) { Bare(); app.player.MoveTo(100, 12); var d = Dummy(dummy.x, dummy.y); Load(parts); Once(goal); Until(900); return Told(d); }
         var ahead = new Vector2(220, 25.5f); var middle = new Vector2(220, 27); var bolt = Projectile.Bolt;
-        Is("plain", At(ahead, middle, bolt) == 3); Is("Harder", At(ahead, middle, Module.Harder, bolt) == 13); Is("Heavy", Mathf.Abs(At(new Vector2(170, 25.5f), new Vector2(170, 30), Module.Heavy, bolt) - 46.75f) < .1f);
+        Is("plain", At(ahead, middle, bolt) == 3); Is("Harder", At(ahead, middle, Module.Harder, bolt) == 13); Is("Heavy", Mathf.Abs(At(new Vector2(170, 25.5f), new Vector2(170, 30), Module.Heavy, bolt) - 47) < .1f);
         // homing: aimed well over it, it misses; with it, it strikes. And the short one, only from nearer
         var over = new Vector2(220, 95); var wide = new Vector2(200, 60);
         Is("the plain one strikes by itself", At(ahead, over, bolt) == 0); Is("Homing", At(ahead, over, Module.Homing, bolt) == 3); Is("Homing behind him", At(new Vector2(60, 25.5f), new Vector2(150, 60), Module.Homing, Projectile.Orb) > 10); Is("Magnet", At(ahead, wide, bolt) == 0 && At(ahead, wide, Module.Magnet, bolt) == 3); Is("Magnet from afar", At(new Vector2(290, 25.5f), new Vector2(150, 140), Module.Magnet, bolt) == 0);
@@ -137,7 +139,7 @@ public partial class SelfTest
     void Chains()
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); }
-        Bare(); app.player.MoveTo(100, 12); var d = Dummy(220); var w = Load(Projectile.Trigger, Projectile.Orb); Once(new Vector2(220, 27)); float paid = 1000 - w.energy; int alone = app.shots.Count; Until(300); Is("a trigger and an orb: " + Told(d), alone == 1 && Mathf.Abs(Told(d) - 18.75f) < .1f && paid == 40);
+        Bare(); app.player.MoveTo(100, 12); var d = Dummy(220); var w = Load(Projectile.Trigger, Projectile.Orb); Once(new Vector2(220, 27)); float paid = 1000 - w.energy; int alone = app.shots.Count; Until(300); Is("a trigger and an orb: " + Told(d), alone == 1 && Told(d) == 20 && paid == 40);
         Bare(); app.player.MoveTo(100, 12); d = Dummy(220); Load(Projectile.Trigger, Projectile.Trigger, Projectile.Trigger, Module.Three, Projectile.Bolt, Projectile.Bolt, Projectile.Bolt); Once(new Vector2(220, 27)); Until(300); Is("three triggers and three bolts: " + Told(d), Told(d) == 18);
         // the modules before a trigger are its own, those after it, of what it carries
         var o = new List<Thrown>(); Load(Module.Faster, Projectile.Trigger, Module.Harder, Projectile.Bolt).Fire(o, new System.Random(1)); Is("each its own modules", o.Count == 1 && o[0].speed == 2.5f && o[0].what.harm == 3 && o[0].then.Count == 1 && o[0].then[0].speed == 1 && o[0].then[0].what.harm == 13);

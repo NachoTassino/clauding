@@ -108,7 +108,7 @@ public class Shots
             if (p.blast == 0) Burst(exhaust, h.at, drop ? 0 : bites ? 4 : 2, Hue(p));
             if (!drop && grid.In(h.x, h.y) && Stops(grid, h.x, h.y)) Burst(exhaust, h.at, 2, App.Colour((byte)grid.Get(h.x, h.y), 128));         // and of what it strikes
             if (bites && p.hole > 3) { rings.Add((h.at, p.hole, 0, Hue(p))); Burst(exhaust, h.at, 10, Hue(p)); }
-            bodies.Shot(h.at, h.x, h.y, h.way, p, p.harm * (p.fades ? h.fast / h.s.began : 1), h.on, bites);
+            bodies.Shot(h.at, h.x, h.y, h.way, p, p.fades ? Mathf.CeilToInt(p.harm * h.fast / h.s.began - .001f) : p.harm, h.on, bites);
             if (!bites) continue;
             int cx = Mathf.FloorToInt(h.at.x), cy = Mathf.FloorToInt(h.at.y);
             if (p.blast > 0) grid.Detonate(cx, cy, p.blast, Mat.Air, 0, Mat.Fire);
@@ -330,10 +330,10 @@ public partial class Bodies
     // A projectile strikes at the cell (x, y), of the object `on` or of the terrain, or goes off there in the air. It pushes the object, and
     // takes life from what has it. If it `bites`, and does not go on or bounce, what is brittle cracks and what is soft enough loses a
     // piece; one that goes off does it to all within its reach
-    public void Shot(Vector2 at, int x, int y, Vector2 way, Projectile p, float harm, Body on, bool bites)
+    public void Shot(Vector2 at, int x, int y, Vector2 way, Projectile p, int harm, Body on, bool bites)
     {
         int cx = Mathf.FloorToInt(at.x), cy = Mathf.FloorToInt(at.y);
-        void Wound(Body b, float much, float px, float py, float fx, float fy) { if (much <= 0) return; if (b.barrel != null) Hurt(b, b.barrel, much, Local(b, px, py), Facing(b, fx, fy)); else if (b.Still) Tell(b, much); }
+        void Wound(Body b, int much, float px, float py, float fx, float fy) { if (much <= 0) return; if (b.barrel != null) Hurt(b, b.barrel, much, Local(b, px, py), Facing(b, fx, fy)); else if (b.Still) Tell(b, much); }
         if (p.splash > 0 && bites)
             foreach (var b in list)
             {
@@ -384,11 +384,11 @@ public partial class Bodies
     // a hole that swallows: objects lose what is within it and are pulled to it from further off, and what lives is hurt
     public void Swallow(Vector2 at, int r)
     {
-        const float Pull = 100;
+        const float Pull = 100; const int Bite = 30;      // the second, life a second
         foreach (var b in list)
         {
             var (x0, y0, x1, y1) = Around(b); var near = new Vector2(Mathf.Clamp(at.x, x0, x1 + 1), Mathf.Clamp(at.y, y0, y1 + 1)); float far = (near - at).magnitude;
-            if (b.Lives && far < r) { if (b.barrel != null) Hurt(b, b.barrel, .5f, Local(b, near.x, near.y), Facing(b, at.x - near.x, at.y - near.y)); else Tell(b, .5f); }
+            if (b.Lives && far < r) { if (b.barrel != null) Hurt(b, b.barrel, Cells.Due(ref b.barrel.owed, Bite), Local(b, near.x, near.y), Facing(b, at.x - near.x, at.y - near.y)); else Tell(b, Cells.Due(ref b.owed, Bite)); }
             if (b.Still || far > Pull) continue;
             b.physics.linearVelocity += (at - Pose(b).p).normalized * 1.1f * (1 - far / Pull); b.physics.awake = true;
         }

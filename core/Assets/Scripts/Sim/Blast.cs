@@ -282,6 +282,6 @@ namespace Core
 
         // what that takes from the player's health, or from a barrel's, on a curve: with all its force, all of it beside the barrel, a third
         // halfway, nothing at the edge
-        public static float Blow(float force, float power) => 125 * Punch(force) * power * power;
+        public static int Blow(float force, float power) => (int)Math.Ceiling(125 * Punch(force) * power * power);
     }
 }

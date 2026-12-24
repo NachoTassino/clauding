@@ -133,7 +133,7 @@ public partial class SelfTest
         }
         app.limitless = false;
         Is("twice", Leaves(Module.Two, b, Module.Twice, orb).Count == 3); w = Load(Module.Twice, b); w.Fire(new List<Thrown>(), new System.Random(1)); Is("twice costs", w.energy == 745);
-        o = Leaves(Module.Halves, orb, b); Is("halves", o.Count == 2 && o.TrueForAll(t => Mathf.Abs(t.what.harm - 6.25f) < .01f && t.what.hole == 10)); Is("quarters", Leaves(Module.Quarters, b).Count == 4); Is("one on another " + Leaves(Module.Halves, Module.Quarters, b).Count, Leaves(Module.Halves, Module.Quarters, b).Count == 8);
+        o = Leaves(Module.Halves, orb, b); Is("halves", o.Count == 2 && o.TrueForAll(t => t.what.harm == 7 && t.what.hole == 10)); Is("quarters", Leaves(Module.Quarters, b).Count == 4); Is("one on another " + Leaves(Module.Halves, Module.Quarters, b).Count, Leaves(Module.Halves, Module.Quarters, b).Count == 8);
         w = Load(Module.Halves, Projectile.Void); w.Fire(new List<Thrown>(), new System.Random(1)); Is("free, what is divided", w.energy == 965); var many = new Part[10]; for (int i = 0; i < 9; i++) many[i] = i % 2 == 0 ? (Part)Module.Quarters : Module.Twice; many[9] = b; Is("no more than so many", Leaves(many).Count <= 64);
         w = Load(Module.Quarters, Module.BloodMagic, b); w.energy = 100; w.Fire(new List<Thrown>(), new System.Random(1)); Is("blood taken for nothing", w.bled == 0); Is("wider than it may be", Leaves(Module.Bursting, Module.Bursting, Module.Bursting, Module.Bursting, orb)[0].what.hole == 45);
         Is("a trigger divided", Leaves(Module.Halves, Projectile.Trigger, orb).Count == 2);

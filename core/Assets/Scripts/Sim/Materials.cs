@@ -25,8 +25,8 @@ namespace Core
         public readonly float catching;     // how readily fire beside it takes hold
 
         // what it does beyond moving. What a row leaves out is 0, or what is given in the constructor
-        public readonly float harm;         // health a second it takes from what touches it...
-        public readonly float alight;       // ...and when it burns
+        public readonly int harm;           // health a second it takes from what touches it...
+        public readonly int alight;         // ...and when it burns
         public readonly float eaten;        // how readily acid bites it
         public readonly float stands;       // the share of an explosion's radius up to which the largest breaks it, if it is solid
         public readonly Mat loosens;        // what it comes apart into, when it set by itself and nothing holds it, or in an explosion; Air: it does not
@@ -39,7 +39,7 @@ namespace Core
         public readonly uint shines;        // the light it gives, 0xRRGGBB
 
         Material(string name, Kind kind, float density, int flow, float viscosity, float cohesion, uint color, int grain, int burns = 0, float catching = 0,
-            float harm = 0, float alight = 25, float eaten = 0, float stands = 1, Mat loosens = Mat.Air, float snaps = 0, int resists = 0, byte lasts = 10, byte life = 0, byte spread = 0, float hides = -1, uint shines = 0, int tough = 0)
+            int harm = 0, int alight = 25, float eaten = 0, float stands = 1, Mat loosens = Mat.Air, float snaps = 0, int resists = 0, byte lasts = 10, byte life = 0, byte spread = 0, float hides = -1, uint shines = 0, int tough = 0)
         {
             this.burns = burns; this.catching = catching;
             this.name = name; this.kind = kind; this.density = density; this.flow = flow;

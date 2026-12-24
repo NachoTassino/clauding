@@ -9,7 +9,7 @@ public class Prop
     public string name;
     public Mat mat;
     public string[] looks;                    // the drawings to pick from: rows from the top, joined by '/'; '.' is nothing
-    public float life;                        // 0 when it has none: then it is only a look
+    public int life;                        // 0 when it has none: then it is only a look
     public bool still;                        // it stays where it is put, and nothing breaks it: something to shoot at
     public Item item;                         // what it is in his pack, if he can take it
     public Mat holds; public float full;      // what is inside, and how many cells of it

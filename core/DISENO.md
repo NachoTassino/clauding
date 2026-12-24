@@ -270,6 +270,8 @@ En la sala de pruebas, **Control** cambia entre dibujar y disparar. Disparando, 
 
 El **muñeco de prueba** es un objeto prearmado (`Prop.still`): queda donde se lo pone, también en el aire; nada lo mueve ni lo rompe, y lo que se le come vuelve. Todo proyectil se gasta al tocarlo salvo que sea perforante, que lo atraviesa y lo hiere una vez. Es a lo que apunta el teledirigido. La goma lo borra. Si se pone encima del jugador, el jugador se corre.
 
+El daño y la vida son siempre **números enteros**. Si un modificador, la distancia o la velocidad dejan un decimal, se redondea para arriba. Lo que lastima de a poco (ácido, lava, fuego) se dice en puntos por segundo, y las fracciones de cada paso se guardan hasta juntar un punto (`Cells.Due`): 35 por segundo son 35 justos.
+
 Sobre lo que recibe daño (muñecos, barriles y el jugador, aunque sea inmortal) flota un **número** (`Harms.cs`). Mientras entre un golpe y el siguiente pase menos de 1,5 s, es el mismo y va sumando; después sube, se apaga, y el próximo empieza de cero. Lo que un barril pierde solo no se cuenta.
 
 ## Inventario
