@@ -166,6 +166,8 @@ namespace Core
         public Look look;
         public int size = 1;                // the radius of its head, to draw it
 
+        const int Widest = 45;              // shortcut: each cell of the hole looks back to its middle, and a wider one takes longer than a step; go out by rays as Burst does if wider ones are wanted
+
         // changed by the modules of its shot. (Its speed is told apart, as what it has when it leaves)
         public Projectile With(Boost b)
         {
@@ -179,14 +181,14 @@ namespace Core
             if (Has(Trait.Opens))
             {
                 p.splash += b.splash;
-                if (blast > 0) p.blast = Math.Max(5, Math.Min(Cells.Largest, blast + b.wide)); else { p.hole = Math.Max(0, hole + b.wide); if (b.wide > 0) p.digs = Math.Max(digs, 8); }
+                if (blast > 0) p.blast = Math.Max(5, Math.Min(Cells.Largest, blast + b.wide)); else { p.hole = Math.Max(0, Math.Min(Math.Max(hole, Widest), hole + b.wide)); if (b.wide > 0) p.digs = Math.Max(digs, 8); }
             }
             if (Has(Trait.Steers) && b.homes > 0) (p.homes, p.steady, p.sees, p.turns) = (b.homes, b.steady, b.sees, 0);
             return p;
         }
 
-        // the same, letting go what it carries at another time
-        public Projectile With(Adds one) { var p = (Projectile)MemberwiseClone(); p.triggers = 1; p.timer = one == Adds.Timer ? 20 : 0; p.last = one == Adds.Last; return p; }
+        // the same, letting go what it carries at another time. What never strikes anything, or ends before its time comes, does it as it ends
+        public Projectile With(Adds one) { var p = (Projectile)MemberwiseClone(); p.triggers = 1; p.timer = one == Adds.Timer ? 20 : 0; p.last = one != Adds.Trigger || Stays || eats > 0 || cuts > 0; return p; }
 
         const float S = 1 / 60f, G = 1 / 3600f;      // from Noita's units, which are by the second
         // Of our own, in all: they dig wood but not rock unless it is said (there both stand the same), and thin glass cracks
@@ -371,7 +373,7 @@ namespace Core
                 }
                 int i = deck[0]; deck.RemoveAt(0); var part = slots[i];
                 if (part.energy > energy) { gone.Add(i); return false; }
-                energy = Math.Min(Math.Max(most, energy), energy - part.energy); hand.Add(part);
+                energy = Math.Min(Math.Max(most, energy), energy - part.energy); if (part is Module taker) bled += taker.blood; hand.Add(part);
                 shot.after += part.delay; extra += part.recharge; Run(part, shot, true);
                 return true;
             }
@@ -385,7 +387,7 @@ namespace Core
             {
                 shot.spread += part.spread;
                 if (part is Projectile p) { if (shot.list.Count < Most) shot.list.Add((p, draws && p.triggers > 0 ? Carried(p.triggers) : null)); return; }
-                var m = (Module)part; shot.modules.Add(m); bled += m.blood; if (m.fan > 0) shot.fan = m.fan;
+                var m = (Module)part; shot.modules.Add(m); if (m.fan > 0) shot.fan = m.fan;
                 if (m.again) { ended = again = true; return; }
                 if (m.adds != Adds.Nothing) { Attach(m.adds, shot); return; }
                 if (m.copies > 1) { Divide(m, shot); return; }
@@ -509,7 +511,7 @@ namespace Core
                 for (int y = -r; y <= r && bag.Count > 0; y++)
                     for (int x = -r; x <= r && bag.Count > 0; x++)
                     {
-                        int d = x * x + y * y; if (d >= (r + 1) * (r + 1) || d < r * r || Get(cx + x, cy + y) != Mat.Air || !Reaches(cx, cy, cx + x, cy + y, 0)) continue;
+                        int d = x * x + y * y; if (d >= (r + 1) * (r + 1) || d < r * r || Get(cx + x, cy + y) != Mat.Air || !Reaches(cx, cy, cx + x, cy + y, -1)) continue;
                         Set(cx + x, cy + y, (Mat)bag[bag.Count - 1]); bag.RemoveAt(bag.Count - 1);
                     }
         }

@@ -92,8 +92,8 @@ public class Toolbar
         };
     }
 
-    // an icon from a drawing of 12 x 12: '#' light, '+' its shade, 'o' wood, anything else clear
-    public static Texture2D Icon(string drawing, Color? of = null)
+    // an icon from a drawing of 12 x 12: '#' light, '+' its shade, anything else clear
+    public static Texture2D Icon(string drawing)
     {
         var rows = drawing.Split('/');
         var picture = new Texture2D(rows[0].Length, rows.Length, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
@@ -101,7 +101,7 @@ public class Toolbar
             for (int x = 0; x < rows[y].Length; x++)
             {
                 char c = rows[rows.Length - 1 - y][x];
-                picture.SetPixel(x, y, c == '#' ? of ?? new Color(.93f, .92f, .9f) : c == '+' ? of == null ? new Color(.55f, .56f, .62f) : Color.Lerp(Color.black, of.Value, .6f) : c == 'w' ? Color.white : c == 'k' ? new Color(.03f, 0, .06f) : c == 'o' ? new Color(.64f, .42f, .21f) : Color.clear);
+                picture.SetPixel(x, y, c == '#' ? new Color(.93f, .92f, .9f) : c == '+' ? new Color(.55f, .56f, .62f) : Color.clear);
             }
         picture.Apply();
         return picture;

@@ -174,7 +174,7 @@ public class Menu
             {
                 // its energy, and over it how its recharge goes
                 Box(new Rect(r.x, r.yMax - 5, r.width * w.energy / w.most, 5), new Color(.3f, .6f, .95f));
-                if (w.reload > 0) Box(new Rect(r.x, r.yMax - 10, r.width * (1 - w.reload / (float)w.recharge), 4), new Color(.95f, .55f, .25f));
+                if (w.reload > 0) Box(new Rect(r.x, r.yMax - 10, r.width * Mathf.Clamp01(1 - w.reload / (float)w.recharge), 4), new Color(.95f, .55f, .25f));
             }
         }
 

@@ -16,6 +16,7 @@ public class Shots
     public float Reached { get { float x = 0; foreach (var s in list) x = Mathf.Max(x, s.at.x); return x; } }      // the furthest to the right: for the self-test
     public float Height => list.Count == 0 ? 0 : list[0].at.y;
     const float Wet = .1f;                     // the share of its speed it loses in a step inside a liquid
+    const int Fields = 12;
     const int Most = 400;                      // shortcut: past so many in the air no trigger lets go what it carries, raise it if chains that long are wanted
 
     public static bool Stops(Cells grid, float x, float y)
@@ -31,6 +32,8 @@ public class Shots
     {
         float far = 0; while (far < muzzle && !Stops(grid, shoulder.x + way.x * (far + 1), shoulder.y + way.y * (far + 1))) far++;
         float fast = Random.Range(kind.slowest, kind.fastest) * faster; var at = shoulder + way * far;
+        // so many fields at once and no more, as each works and is drawn all the time: the oldest ends, as it would by itself
+        if (kind.field > 0) { var there = list.FindAll(s => s.kind.field > 0 && s.age < s.life - 1); if (there.Count >= Fields) there[0].life = there[0].age + 1; }
         // (one with no speed of its own still faces somewhere)
         list.Add(new Shot { at = at, from = at, speed = way * Mathf.Max(fast, .001f), began = Mathf.Max(fast, .001f), life = Mathf.Max(1, kind.life + Random.Range(-kind.more, kind.more + 1)), kind = kind, then = then });
     }
@@ -319,7 +322,7 @@ public partial class Bodies
     public void Shot(Vector2 at, int x, int y, Vector2 way, Projectile p, float harm, Body on, bool bites)
     {
         int cx = Mathf.FloorToInt(at.x), cy = Mathf.FloorToInt(at.y);
-        void Wound(Body b, float much, float px, float py, float fx, float fy) { if (b.barrel != null) Hurt(b, b.barrel, much, Local(b, px, py), Facing(b, fx, fy)); else if (b.Still) Tell(b, much); }
+        void Wound(Body b, float much, float px, float py, float fx, float fy) { if (much <= 0) return; if (b.barrel != null) Hurt(b, b.barrel, much, Local(b, px, py), Facing(b, fx, fy)); else if (b.Still) Tell(b, much); }
         if (p.splash > 0 && bites)
             foreach (var b in list)
             {

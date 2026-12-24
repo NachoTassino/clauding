@@ -67,6 +67,8 @@ public partial class SelfTest
             Set(); Fill(app.grid, Mat.Rock, 344, 12, 345, 60); Fill(app.grid, m, 314, 12, 343, 40); Go(30); int all = app.grid.Count(m); Load(p); Once(ahead); Go(200); int rest = app.grid.Count(m); Go(110); int back = app.grid.Count(m); Is(m + " " + all + ", " + rest + " left, " + back + " back", rest < all / 5 && back > all * .98f && back <= all);
         }
         Set(); Load(Projectile.Cloud); Once(ahead); Go(60); int high = 0; for (int y = 12; y < 200; y++) for (int x = 280; x < 360; x++) if (app.grid.Get(x, y) == Mat.Water) high = y; Go(540); int rain = app.grid.Count(Mat.Water); Is("rain " + rain + " from " + high, rain > 150 && rain < 900 && high > 50);
+        // sixty-four at once, and no more than a dozen stay
+        Set(); Load(Module.Quarters, Module.Quarters, Module.Quarters, Projectile.LiquidVacuum); Once(ahead); Go(3); Is(app.shots.Count + " fields of 64", app.shots.Count <= 12); app.shots = new Shots();
         Add("each of those that stay does its own", wrong.Count == 0, (wrong.Count == 0 ? "" : "WRONG: " + string.Join("; ", wrong) + ". ") + string.Join("; ", told));
     }
     int Burning() { int n = 0; for (int i = 0; i < app.grid.mat.Length; i++) if (app.grid.OnFire(i)) n++; return n; }
@@ -80,7 +82,9 @@ public partial class SelfTest
             float energy = w.energy; int most = 0; for (int i = 0; i < 90; i++) { app.Step(); most = Mathf.Max(most, app.grid.Count(p.spills)); } app.firing = false; Until(400); most = Mathf.Max(most, app.grid.Count(p.spills));
             int far = 0; for (int x = 100; x < 840; x++) for (int y = 11; y < 16; y++) if (app.grid.Get(x, y) == p.spills) far = x; told.Add(p.name + " " + most + " to " + (far - 118)); if (most < 150 || p.spills != Mat.Cement && far < 170 || w.energy < energy - 1) wrong.Add(p.name + " " + most + ", energy " + w.energy);
         }
-        Bare(); app.player.MoveTo(100, 12); Load(Projectile.SandHeap); Once(new Vector2(400, 31)); int heap = app.grid.Count(Mat.Sand); told.Add("heap " + heap); if (heap < 450) wrong.Add("heap " + heap);
+        Bare(); app.player.MoveTo(100, 12); Load(Projectile.SandHeap); Once(new Vector2(400, 31)); int heap = app.grid.Count(Mat.Sand); told.Add("heap " + heap); Bare(); app.player.MoveTo(100, 12); Fill(app.grid, Mat.Wood, 124, 12, 127, 120); Load(Projectile.SandHeap); Once(new Vector2(400, 31)); if (Count(Mat.Sand, 128, 12, 200, 120) > 0) wrong.Add("sand through a wall of wood"); if (heap < 450) wrong.Add("heap " + heap);
+        // on a barrel, what hurts nobody does not hurt it either
+        Bare(); app.player.MoveTo(100, 12); var keg = Stand(170); Load(Projectile.OilJet, Projectile.OilJet, Projectile.OilJet); app.target = new Vector2(170, 34); app.firing = true; Go(60); app.firing = false; Go(30); if (keg.barrel.hurt || keg.barrel.life < 100) wrong.Add("oil hurts a barrel: " + keg.barrel.life);
         Add("each jet pours its matter, for nothing", wrong.Count == 0, (wrong.Count == 0 ? "" : "WRONG: " + string.Join("; ", wrong) + ". ") + string.Join(", ", told));
     }
 
@@ -121,10 +125,18 @@ public partial class SelfTest
         int Carried(Part add) { Bare(); app.player.MoveTo(100, 200); Load(add, Projectile.Saw, Projectile.Sphere); Once(new Vector2(200, 400)); int most = 0; for (int i = 0; i < 45; i++) { app.Step(); most = Mathf.Max(most, app.shots.list.FindAll(s => s.kind.look == Projectile.Look.Ball).Count); } return most; }
         Is("in the air", Carried(Module.AddTrigger) == 0 && Carried(Module.AddTimer) == 1);
         Bare(); app.player.MoveTo(100, 200); Load(Module.AddLast, b, orb); Once(new Vector2(400, 300)); bool came = false; for (int i = 0; i < 80; i++) { app.Step(); came |= app.shots.list.Exists(s => s.kind == orb); } Is("when it dies out", came);
-        Bare(); app.player.MoveTo(100, 12); var d = Dummy(200); Load(Module.AddTrigger, Projectile.Drill, b); Once(new Vector2(200, 28)); Until(100); Is("a laser that carries: " + Told(d), true);
+        Bare(); app.player.MoveTo(100, 12); var d = Dummy(200); Load(Module.AddTrigger, Projectile.Drill, b); Once(new Vector2(200, 28)); Until(100); Is("a laser that carries: " + Told(d), Told(d) == 3);      // (it ends short of the dummy)
+        // whatever it is that carries, what it carries comes out
+        foreach (var add in new[] { Module.AddTrigger, Module.AddTimer, Module.AddLast }) foreach (var p in Projectile.All)
+        {
+            if (add == Module.AddTrigger && !(p.Stays || p.eats > 0 || p.cuts > 0)) continue;
+            Bare(); app.player.MoveTo(300, 200); app.limitless = true; app.immortal = true; var mark = new Projectile { name = "mark", slowest = .1f, fastest = .1f, life = 5 }; Load(add, p, mark); Once(new Vector2(500, 380)); bool out_ = app.shots.list.Exists(s => s.kind == mark); for (int i = 0; i < p.life + p.more + 5 && !out_; i++) { app.Step(); out_ = app.shots.list.Exists(s => s.kind == mark); } if (!out_) wrong.Add(add.name + " on " + p.name + " loses what it carries");
+        }
+        app.limitless = false;
         Is("twice", Leaves(Module.Two, b, Module.Twice, orb).Count == 3); w = Load(Module.Twice, b); w.Fire(new List<Thrown>(), new System.Random(1)); Is("twice costs", w.energy == 745);
         o = Leaves(Module.Halves, orb, b); Is("halves", o.Count == 2 && o.TrueForAll(t => Mathf.Abs(t.what.harm - 6.25f) < .01f && t.what.hole == 10)); Is("quarters", Leaves(Module.Quarters, b).Count == 4); Is("one on another " + Leaves(Module.Halves, Module.Quarters, b).Count, Leaves(Module.Halves, Module.Quarters, b).Count == 8);
         w = Load(Module.Halves, Projectile.Void); w.Fire(new List<Thrown>(), new System.Random(1)); Is("free, what is divided", w.energy == 965); var many = new Part[10]; for (int i = 0; i < 9; i++) many[i] = i % 2 == 0 ? (Part)Module.Quarters : Module.Twice; many[9] = b; Is("no more than so many", Leaves(many).Count <= 64);
+        w = Load(Module.Quarters, Module.BloodMagic, b); w.energy = 100; w.Fire(new List<Thrown>(), new System.Random(1)); Is("blood taken for nothing", w.bled == 0); Is("wider than it may be", Leaves(Module.Bursting, Module.Bursting, Module.Bursting, Module.Bursting, orb)[0].what.hole == 45);
         Is("a trigger divided", Leaves(Module.Halves, Projectile.Trigger, orb).Count == 2);
         Add("those that change the next slot do it", wrong.Count == 0, wrong.Count == 0 ? "trigger, timer, at the end, twice, halves, quarters, one on another" : "WRONG: " + string.Join("; ", wrong));
     }
