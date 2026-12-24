@@ -114,7 +114,7 @@ public partial class Bodies
                 if (One(p, x, y) == null) continue; n++; few--; if (!some) { some = true; mid = (x, y); at.Add(new Vector2(x, y)); clumped.Add((p, new Vector2(x, y))); }
             }
         }
-        return n;
+        Behind(); return n;
     }
     bool Turned(Prop p, int x, int y) => p.mount == Prop.Mount.Wall ? Faces(x, y, 5).x < 0 : Random.value < .5f;
 
@@ -137,6 +137,8 @@ public partial class Bodies
         var loose = Create(s, p.mat, new Vector2(cx - s.W / 2 + s.Mx, cy - s.H / 2 + s.My), PhysicsRotate.identity, Vector2.zero, 0, p); Write(loose); return loose;
     }
 
+    void Behind() { grid.behind.Clear(); foreach (var b in list) if (b.hung) foreach (var (x, y) in b.cells) grid.behind.Add(y * grid.W + x); }
+
     void Fix(Body b) { b.hung = true; b.physics.still = true; }
     public void Loosen(Body b) { if (!b.hung) return; b.hung = false; b.physics.still = false; b.physics.awake = true; }
 
@@ -149,9 +151,8 @@ public partial class Bodies
         for (int i = list.Count - 1; i >= 0; i--)
         {
             var b = list[i]; if (!b.Lit) continue;
-            // (with less than half of what held it, it comes off)
-            if (b.hung && (looked + b.id) % 12 == 0 && Grip(b) * 2 < b.grip) Loosen(b);
-            if (b.hung) foreach (var blast in grid.blasts) if (Reached(blast, b) > .12f) { Loosen(b); break; }
+            // it holds fast: only what breaks it brings it down, or that hardly any of its ground is left
+            if (b.hung && (looked + b.id) % 12 == 0 && Grip(b) * 4 < b.grip) Loosen(b);
             if ((looked + b.id) % 4 == 0) Tell(b, Cells.Due(ref b.owed, 4 * Touching(b, Mat.Air).second));
             var (x0, y0, x1, y1) = Around(b); foreach (var blast in grid.blasts) { float power = grid.Power(blast, x0, y0, x1, y1); if (power > 0) Tell(b, Cells.Blow(blast.force, power)); }
         }
@@ -162,7 +163,8 @@ public partial class Bodies
     {
         float mass = by == null || by.Still ? b.physics.mass : by.physics.mass; if (by != null && !by.Still && mass < .4f) return;
         if (b.prop.falls > 6 && speed < b.prop.falls && (by == null || by.Still)) return;      // (a short fall is nothing to what is made to be carried)
-        Tell(b, speed >= b.prop.falls ? b.hp : Mathf.Min(b.hp, Blows.Harm(mass, speed)));
+        // (fixed, it only feels what has weight: a brush does nothing to it)
+        Tell(b, !b.hung && speed >= b.prop.falls ? b.hp : Mathf.Min(b.hp, Blows.Harm(mass, speed)));
     }
 
     public void Hurt(Body b, int harm) { if (b != null && b.Lit) Wear(b, harm); }

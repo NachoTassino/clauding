@@ -17,6 +17,8 @@ namespace Core
         readonly List<(int x, int y, int r, Mat holds, int amount, Mat energy)> due = new List<(int, int, int, Mat, int, Mat)>();
         // the cells of the barrels, by index: no explosion breaks them, as they have a life of their own, and he does not step over them
         public readonly HashSet<int> spared = new HashSet<int>();
+        public readonly HashSet<int> behind = new HashSet<int>();      // the cells of what is fixed to the terrain and he passes before, without touching it: the lamps. See Bodies.Behind
+        public bool Behind(int x, int y) => In(x, y) && behind.Count > 0 && behind.Contains(y * W + x) && held[y * W + x];
 
         // the share of the radius up to which it breaks a solid; of the hard ones, the less the weaker it is
         static float Breaks(byte m, float force) => Material.All[m].stands < 1 ? Material.All[m].stands * Dent(force) : 1;

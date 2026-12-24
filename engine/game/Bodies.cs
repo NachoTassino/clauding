@@ -194,7 +194,6 @@ public partial class Bodies
         for (int i = list.Count - 1; i >= 0; i--)
         {
             var b = list[i];
-            if (b.hung) { foreach (var (x, y) in b.cells) if (grid.mat[y * grid.W + x] != (byte)b.mat) { Loosen(b); break; } }
             if (b.Still) { foreach (var (x, y) in b.cells) if (grid.mat[y * grid.W + x] != (byte)b.mat) { b.whole = false; break; } continue; }      // what was eaten of it comes back
             bool lost = false;
             for (int k = 0; k < b.cells.Count; k++)
@@ -341,7 +340,7 @@ public partial class Bodies
         Parallel.For(0, poses.Length, i => { if (!list[i].whole || Moved(list[i], poses[i]) > (list[i].wet > 0 ? .1f : 0)) covers[i] = Cover(list[i].shape, poses[i], list[i].cover); });
         for (int i = 0; i < covers.Length; i++)
             if (covers[i] != null) { Between(list[i], poses[i]); Write(list[i], covers[i]); list[i].placed = poses[i]; list[i].whole = list[i].cells.Count == covers[i].Count; }
-        grid.spared.Clear();
+        Behind(); grid.spared.Clear();
         foreach (var b in list) if (b.Lives) foreach (var (x, y) in b.cells) grid.spared.Add(y * grid.W + x);
     }
 

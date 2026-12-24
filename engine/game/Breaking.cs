@@ -74,8 +74,6 @@ public partial class Bodies
     void Smash(Player he)
     {
         if (he.Hit == 0) return;
-        // what grows gives way to him when he runs into it
-        if (he.HitX != 0 && he.Hit > Player.Run * .6f) for (int k = 0; k < Player.Tall; k++) { var b = Holding(he.HitX > 0 ? he.Cx + Player.Wide : he.Cx - 1, he.Cy + k); if (b != null && b.Lit && b.prop.grown != null) { Tell(b, b.hp); break; } }
         // the brittle cells that stopped him, and how thick it is behind each
         int touched = 0; float deep = 0; var at = Vector2.zero; Mat mat = Mat.Air; Body of = null;
         for (int k = 0; k < (he.HitX != 0 ? Player.Tall : Player.Wide); k++)

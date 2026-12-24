@@ -36,7 +36,7 @@ public partial class Bodies
         Body under = null; Vector2 sole = default; int most = 0; float bears = 0, pressed = 0;
         foreach (var b in list)
         {
-            if (!Near(b, he)) continue;
+            if (b.hung || !Near(b, he)) continue;                                   // (he passes before what is fixed to the terrain)
             var pose = Pose(b); var t = Scan(b, pose, he); var v = b.physics.linearVelocity;
             // what goes more than a cell in a step is met where it first touches him, not wherever it got to
             float hops = v.magnitude / Hop;

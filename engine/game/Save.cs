@@ -100,6 +100,7 @@ public partial class Bodies
             var prop = name == "" ? null : Prop.Any(name); if (prop == null) k = null;
             var b = Create(s, mat, at * Unit, turn, speed, spin, prop); b.barrel = k; if (prop != null && prop.Lamp) Recall(b, owed); else b.owed = owed; Write(b); if (b.hung) b.grip = Mathf.Max(1, Grip(b));
         }
+        Behind();
     }
 }
 

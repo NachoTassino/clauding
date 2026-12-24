@@ -80,8 +80,23 @@ partial class SelfTest
         l = Hung(); var stone = Obj(Mat.Rock, (300, mid - 8, 312, mid + 4)); stone.physics.linearVelocity = new Vector2(14, 3); Go(20); bool struck = !l.Lit;
         l = Hung(); app.Take(App.Tool.Hand); app.Use(new Vector2(345, mid), App.Tool.Hand); bool taken = !l.hung; app.Finish(); app.Take(App.Tool.Draw);
         l = Hung("Cristales azules"); Fill(app.grid, Mat.Fire, l.x0 - 2, l.y0 - 2, l.x1 + 2, l.y0 - 1); Go(40); bool burnt = !l.Lit;
-        Bare(); app.bodies.Clear(); Fill(app.grid, Mat.Rock, 330, 12, 420, 13); app.player.MoveTo(300, 12); l = app.Put(new Vector2(370, 20), Prop.Any("Cristales violetas")); Go(3); for (int i = 0; i < 60; i++) app.Step(1); bool run = !l.Lit && app.player.Cx > 372;
-        Add("a shot, a blast, a stone and fire break a lamp, he runs through what grows, and the hand takes one down whole", shot && blown && struck && taken && burnt && run, "shot " + shot + ", blast " + blown + ", stone " + struck + ", hand " + taken + ", fire " + burnt + ", he runs through " + run + " (at " + app.player.Cx + ")");
+        Add("a shot, a blast, a stone and fire break a lamp, and the hand takes one down whole", shot && blown && struck && taken && burnt, "shot " + shot + ", blast " + blown + ", stone " + struck + ", hand " + taken + ", fire " + burnt);
+
+        // he passes before them all, walking, jumping and flying, and stands there: none of them feels it, nor stops him; and what only brushes them does nothing
+        wrong.Clear();
+        foreach (var p in Prop.Lamps) if (p.mount != Prop.Mount.None)
+        {
+            Bare(); app.bodies.Clear(); app.immortal = true; Fill(app.grid, Mat.Rock, 330, 90, 450, 96); if (p.mount == Prop.Mount.Wall) Fill(app.grid, Mat.Rock, 380, 42, 384, 89); app.player.MoveTo(300, 12); var b = app.Put(new Vector2(388, p.mount == Prop.Mount.Floor || p.grown != null ? 16 : 66), p); if (b == null) { wrong.Add(p.name + " not put"); continue; } int hp = b.hp, cells = b.cells.Count, low = 0;
+            for (int i = 0; i < 60; i++) app.Step(1); if (app.player.Cx < 440) wrong.Add(p.name + " stops him at " + app.player.Cx); for (int i = 0; i < 50; i++) app.Step(-1); app.player.MoveTo(b.x0 + 1, b.y0); for (int i = 0; i < 90; i++) { app.player.Step(i % 40 < 20 ? 1 : -1, i % 30 == 0, i % 30 < 12, false); app.bodies.Step(app.player); app.grid.Step(); if (b.cells.Count != cells) low++; }
+            if (!b.hung || !b.Lit || b.hp != hp || low > 0) wrong.Add(p.name + " feels him: fixed " + b.hung + ", " + b.hp + " of " + hp + ", " + low + " steps without all its cells");
+            app.player.MoveTo(700, 12); Fill(app.grid, Mat.Sand, b.x0, b.y1 + 1, b.x1, Mathf.Min(b.y1 + 6, 89)); var crumb = Obj(Mat.Wood, (b.x0 - 14, b.y0 + 1, b.x0 - 9, b.y0 + 6)); crumb.physics.linearVelocity = new Vector2(7, 2); Go(60); if (!b.hung || !b.Lit) wrong.Add(p.name + " falls at a brush");
+        }
+        app.immortal = false;
+        // broken while he stands before it, it neither hurts him nor holds him
+        Bare(); app.bodies.Clear(); app.player.MoveTo(300, 12); l = app.Put(new Vector2(305, 16), Prop.Any("Celda de plasma")); Go(3); int life = app.player.Health; if (l == null) wrong.Add("nothing to break before him"); else { app.bodies.Hurt(l, 99); for (int y = 12; y < 60; y++) for (int x = 280; x < 340; x++) if (app.grid.Get(x, y) == Mat.Plasma) app.grid.Set(x, y, Mat.Air); for (int i = 0; i < 90; i++) app.Step(1); if (app.player.Health < life) wrong.Add("what breaks before him costs him " + (life - app.player.Health)); if (app.player.Cx < 330) wrong.Add("what breaks before him holds him at " + app.player.Cx); }
+        // and shot from where he stands, only what is further on
+        Bare(); app.bodies.Clear(); l = app.Put(new Vector2(345, 16), Prop.Any("Celda de plasma")); Go(3); app.shots.Launch(app.grid, new Vector2((l.x0 + l.x1) / 2, (l.y0 + l.y1) / 2), Vector2.right, 0, Projectile.Bolt, 1); Go(20); if (!l.Lit || !l.hung) wrong.Add("he breaks what he shoots from before");
+        Add("he passes before every lamp and it does not feel it, nor a brush", wrong.Count == 0, wrong.Count == 0 ? "18 of 18" : "WRONG: " + string.Join("; ", wrong));
 
         // a saved game: the whole cave as it was, with one that is broken
         app.plan = null; Random.InitState(77); app.Reset(); Go(5); app.bodies.Hurt(app.bodies.list.Find(b => b.prop?.name == "Cartel de salida"), 99); Go(60); string Now() { var s = new List<string>(); foreach (var b in app.bodies.list) if (b.prop != null && b.prop.Lamp) s.Add(b.prop.name + (b.hung ? b.x0 + "," + b.y0 : "") + b.hung + b.dead + b.turned + b.hp + Mathf.RoundToInt(b.lean * 57.2958f + 360) % 360); s.Sort(); return string.Join("|", s); }

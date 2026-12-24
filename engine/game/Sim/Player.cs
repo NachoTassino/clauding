@@ -187,13 +187,13 @@ namespace Core
         {
             for (int dy = 0; dy < Tall; dy++)
                 for (int dx = 0; dx < Wide; dx++)
-                    if (grid.Get(atX + dx, atY + dy) != Mat.Actor && grid.KindAt(atX + dx, atY + dy) != Kind.Powder) { Write(atX, atY, 0); return; }
+                    if (grid.Get(atX + dx, atY + dy) != Mat.Actor && grid.KindAt(atX + dx, atY + dy) != Kind.Powder && !grid.Behind(atX + dx, atY + dy)) { Write(atX, atY, 0); return; }
         }
         const float Thrown = 3.5f;                          // cells a step
 
         bool Blocks(int x, int y)
         {
-            if (grid.Get(x, y) == Mat.Actor || Down && grid.Holds(x, y)) return false;      // (lying under an object he is not stopped by it)
+            if (grid.Get(x, y) == Mat.Actor || Down && grid.Holds(x, y) || grid.Behind(x, y)) return false;      // (lying under an object he is not stopped by it)
             var kind = grid.KindAt(x, y);
             if (kind == Kind.Static) return true;
             if (kind != Kind.Powder || wading && y >= atY) return false;      // (in it, he goes through it; but what is under his feet holds him)
@@ -224,7 +224,7 @@ namespace Core
             int front = dir > 0 ? x + Wide : x - 1; bool open = true;
             for (int dy = 0; dy < Stair; dy++)
             {
-                if (grid.In(front, y + dy) && grid.spared.Contains((y + dy) * grid.W + front)) return 0;
+                if (grid.In(front, y + dy) && grid.spared.Contains((y + dy) * grid.W + front) && !grid.Behind(front, y + dy)) return 0;
                 if (open && Blocks(front, y + dy)) { open = false; if (dy >= 2 && leaning < Patience && grid.Holds(front, y + dy)) return 0; }
             }
             int up = 0, first = 0;
@@ -417,7 +417,7 @@ namespace Core
                         if (!Inside(atX + dx, atY + dy)) left.Add((atX + dx, atY + dy));
                     }
             for (int dy = 0; dy < Tall; dy++)
-                for (int dx = 0; dx < Wide; dx++) if (grid.KindAt(x + dx, y + dy) != Kind.Powder) taken.Add((x + dx, y + dy));
+                for (int dx = 0; dx < Wide; dx++) if (grid.KindAt(x + dx, y + dy) != Kind.Powder && !grid.Behind(x + dx, y + dy)) taken.Add((x + dx, y + dy));
             if (!grid.MakeRoom(taken, Inside, left, x + Wide / 2, hit, false)) return;      // no room at all: better not to be written
             foreach (var (X, Y) in taken) grid.Set(X, Y, Mat.Actor);
             atX = x; atY = y; written = true;

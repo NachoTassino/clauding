@@ -40,7 +40,7 @@ public class Shots
     // from his shoulder to the muzzle first: with a wall in between, it strikes that
     public void Launch(Cells grid, Vector2 shoulder, Vector2 way, float muzzle, Projectile kind, float faster, List<Thrown> then = null)
     {
-        float far = 0; while (far < muzzle && !Stops(grid, shoulder.x + way.x * (far + 1), shoulder.y + way.y * (far + 1))) far++;
+        float far = 0; while (far < muzzle && (!Stops(grid, shoulder.x + way.x * (far + 1), shoulder.y + way.y * (far + 1)) || grid.Behind(Mathf.FloorToInt(shoulder.x + way.x * (far + 1)), Mathf.FloorToInt(shoulder.y + way.y * (far + 1))))) far++;
         float fast = Random.Range(kind.slowest, kind.fastest) * faster; var at = shoulder + way * far;
         // so many fields at once and no more, as each works and is drawn all the time: the oldest ends, as it would by itself
         if (kind.field > 0) { var there = list.FindAll(s => s.kind.field > 0 && s.age < s.life - 1); if (there.Count >= Fields) there[0].life = there[0].age + 1; }
@@ -73,7 +73,8 @@ public class Shots
                 bool under = Under(grid, s); float part = under ? Wet : 1; var to = s.at + s.speed / hops * part; int x = Mathf.FloorToInt(to.x), y = Mathf.FloorToInt(to.y);
                 // a drop is one with the first pool it gets to; past loose ones, as those before it, it goes on
                 if (p.look == Projectile.Look.Drop && s.gone > 2 && Pool(grid, x, y)) { ends = true; hits.Add(Now(x, y, null, true)); break; }
-                if (Stops(grid, to.x, to.y))
+                // (what he stands before is behind the muzzle too)
+                if (Stops(grid, to.x, to.y) && !(grid.Behind(x, y) && (to - s.from).sqrMagnitude < 144))
                 {
                     var on = bodies.Holding(x, y);
                     if (on != null && on.Lives && p.pierces)
