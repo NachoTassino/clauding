@@ -75,7 +75,7 @@ public partial class Bodies
     {
         foreach (var b in list)
         {
-            if (!b.Still) continue;
+            if (!b.Still || b.hung) continue;
             Tell(b, Cells.Due(ref b.owed, Touching(b, Mat.Air).second));
             var (x0, y0, x1, y1) = Around(b);
             foreach (var blast in grid.blasts) { float power = grid.Power(blast, x0, y0, x1, y1); if (power > 0) Tell(b, Cells.Blow(blast.force, power)); }

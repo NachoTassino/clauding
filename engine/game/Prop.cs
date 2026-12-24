@@ -4,7 +4,7 @@ using Engine;
 
 // The ready-made objects: each has a look of its own, drawn cell by cell, over a material there already is. What they
 // weigh, how they burn, float or break is the material's; some also have a life and hold something, see Barrels. A new one is a row of `All`, and its button shows up by itself.
-public class Prop
+public partial class Prop
 {
     public string name;
     public Mat mat;
@@ -101,9 +101,11 @@ public class Prop
             for (int k = 0; k < 8; k++)
             {
                 uint c = Paints[i].colour; int more = (k - 4) * 2;
-                Palette[i * 8 + k] = new Color32((byte)Mathf.Clamp((int)(c >> 16) + more, 0, 255), (byte)Mathf.Clamp((int)(c >> 8 & 255) + more, 0, 255), (byte)Mathf.Clamp((int)(c & 255) + more, 0, 255), 255);
+                Palette[i * 8 + k] = Shade(c, more);
             }
+        for (int i = 0; i < LampPaints.Length; i++) for (int k = 0; k < 8; k++) LampPalette[i * 8 + k] = Shade(LampPaints[i].colour, k - 4);
     }
+    static Color32 Shade(uint c, int more) => new Color32((byte)Mathf.Clamp((int)(c >> 16) + more, 0, 255), (byte)Mathf.Clamp((int)(c >> 8 & 255) + more, 0, 255), (byte)Mathf.Clamp((int)(c & 255) + more, 0, 255), 255);
 
     // one of its looks, by chance, and as often as not the other way round
     public Shape Draw() => Draw(Random.Range(0, looks.Length), Random.value < .5f);
@@ -116,7 +118,7 @@ public class Prop
             {
                 char c = rows[shape.H - 1 - y][turned ? shape.W - 1 - x : x];
                 if (c == '.') continue;
-                shape.Add(x, y, (byte)(System.Array.FindIndex(Paints, p => p.key == c) * 8 + Random.Range(0, 8)));
+                shape.Add(x, y, (byte)(System.Array.FindIndex(Paint, p => p.key == c) * 8 + Random.Range(0, 8)));
             }
         shape.Weigh();
         return shape;
@@ -124,9 +126,10 @@ public class Prop
 
     public Texture2D Icon()
     {
-        var shape = Draw(0, false);
-        var picture = new Texture2D(shape.W, shape.H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-        for (int y = 0; y < shape.H; y++) for (int x = 0; x < shape.W; x++) picture.SetPixel(x, y, shape.Has(x, y) ? (Color)Palette[shape.tone[y * shape.W + x]] : Color.clear);
+        // (a lamp square, as they are of all shapes: of a long one, only its upper part)
+        var shape = Draw(0, false); int w = shape.W, h = shape.H, top = 0; if (Lamp) { h = w = Mathf.Min(Mathf.Max(w, h), 27); top = Mathf.Max(0, shape.H - h); }
+        var picture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point }; int left = (shape.W - w) / 2, low = top > 0 ? top : (shape.H - h) / 2;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) picture.SetPixel(x, y, shape.Has(x + left, y + low) ? (Color)Colours[shape.tone[(y + low) * shape.W + x + left]] : Color.clear);
         picture.Apply();
         return picture;
     }

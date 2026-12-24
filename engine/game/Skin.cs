@@ -124,12 +124,12 @@ public static class Skin
     }
 
     // ---- noise that meets itself at the far side
-    static float Hash(int x, int y, int seed)
+    internal static float Hash(int x, int y, int seed)
     {
         unchecked { uint h = (uint)(x * 374761393 + y * 668265263 + seed * 1274126177); h = (h ^ h >> 13) * 1103515245u; return ((h ^ h >> 16) & 0xffff) / 65536f; }
     }
-    static int Round(int a, int n) => (a % n + n) % n;
-    static float Value(float x, float y, float wide, float high, int seed)
+    internal static int Round(int a, int n) => (a % n + n) % n;
+    internal static float Value(float x, float y, float wide, float high, int seed)
     {
         int nx = Mathf.Max(1, Mathf.RoundToInt(W / wide)), ny = Mathf.Max(1, Mathf.RoundToInt(H / high));
         x *= nx / (float)W; y *= ny / (float)H;
@@ -139,7 +139,7 @@ public static class Skin
         return Mathf.Lerp(Mathf.Lerp(V(x0, y0), V(x0 + 1, y0), fx), Mathf.Lerp(V(x0, y0 + 1), V(x0 + 1, y0 + 1), fx), fy);
     }
     // stones of about so many cells: how far the edge between two is, which one this is, and where in it this lies, from its middle
-    static (float edge, float id, float dx, float dy) Stones(float x, float y, float wide, float high, int seed)
+    internal static (float edge, float id, float dx, float dy) Stones(float x, float y, float wide, float high, int seed)
     {
         int nx = Mathf.RoundToInt(W / wide), ny = Mathf.RoundToInt(H / high); float w = W / (float)nx, h = H / (float)ny;
         int cx = Mathf.FloorToInt(x / w), cy = Mathf.FloorToInt(y / h); float near = 1e9f, next = 1e9f, id = 0, ox = 0, oy = 0;

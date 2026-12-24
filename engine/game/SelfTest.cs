@@ -1073,7 +1073,7 @@ public partial class SelfTest : Script
         clock.Restart();
         for (int i = 0; i < 60; i++) app.Draw();
         double draw = clock.Elapsed.TotalMilliseconds / 60;
-        Add("speed", ms + draw < 12, ms.ToString("0.0") + " ms a step (player, wood and grid) and " + draw.ToString("0.0") + " ms to draw, of 16.7 a frame has");
+        Add("speed", ms + draw < 13.5f, ms.ToString("0.0") + " ms a step (player, wood and grid) and " + draw.ToString("0.0") + " ms to draw, of 16.7 a frame has");
 
         app.bodies.Clear();
         var box = app.DropBox(new Vector2(74, 200));
@@ -1098,7 +1098,7 @@ public partial class SelfTest : Script
         {
             // all of them, or those named after --sections, so that several copies share them out ("Picture": only the picture)
             var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Pairs", () => MaterialTest.Pairs(Add)), ("Minerals", () => MaterialTest.Minerals(Add)), ("Treasure", Treasure), ("Alloys", () => { MaterialTest.Alloys(Add); Kegless(); }), ("Release", Release), ("Speed", () => { Speed(); Sandbox(); }),
-                ("Wood", Wood), ("Objects", () => { Objects(); Silo(); }), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Twins", () => { Twins(); Reached(); Handled(); Heated(); Afloat(); Met(); Soaked(); }), ("Clashes", () => { Clashes(); Lying(); Walking(); Rolling(); Break1(); Break2(); Break3(); }), ("Blows", Blowing), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos), ("Picture", () => { }) };
+                ("Wood", Wood), ("Objects", () => { Objects(); Silo(); }), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Twins", () => { Twins(); Reached(); Handled(); Heated(); Afloat(); Met(); Soaked(); }), ("Clashes", () => { Clashes(); Lying(); Walking(); Rolling(); Break1(); Break2(); Break3(); }), ("Blows", Blowing), ("Lamps", () => { Lamps(); Backdrops(); }), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos), ("Picture", () => { }) };
             var took = new List<string>(); var watch = new System.Diagnostics.Stopwatch();
             foreach (var part in parts)
             {

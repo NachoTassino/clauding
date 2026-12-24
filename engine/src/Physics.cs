@@ -39,6 +39,7 @@ namespace Engine
         public float angularVelocity { get => b2Body_GetAngularVelocity(id) * Mathf.Rad2Deg; set => b2Body_SetAngularVelocity(id, value * Mathf.Deg2Rad); }
         public float linearDamping { set => b2Body_SetLinearDamping(id, value); }
         public float angularDamping { set => b2Body_SetAngularDamping(id, value); }
+        public bool still { set => b2Body_SetType(id, value ? B2BodyType.b2_staticBody : B2BodyType.b2_dynamicBody); }
         public float mass => b2Body_GetMass(id);
         public float inertia => b2Body_GetRotationalInertia(id);
         public bool awake { get => b2Body_IsAwake(id); set => b2Body_SetAwake(id, value); }

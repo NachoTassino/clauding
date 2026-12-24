@@ -21,8 +21,10 @@ public class Veil
     int frame;                                 // taken before the threads begin: it is to be the same for them all
 
     // the grain of the liquid stands still over what moves in it
+    public Color32[] behind;                   // the backdrop, if there is one: what is seen where he is and no liquid
     Color32 Tone(int liquid, int i)
     {
+        if (liquid == 0 && behind != null) return behind[i];
         if (Skin.Has(liquid)) return tones[liquid << 8 | Skin.Flow(liquid, i % grid.W, i / grid.W, frame)];
         uint h = (uint)i * 2654435761u; h ^= h >> 15; h *= 2246822519u;
         return tones[liquid << 8 | (int)(h >> 24)];

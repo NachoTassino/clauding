@@ -3,11 +3,11 @@ using Engine;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-// The sandbox: a room of 4700 x 484 cells (see Room), seen through a window of 854 x 484 (Noita's picture, twice as wide and as tall)
+// The sandbox: a room of 5400 x 484 cells (see Room), seen through a window of 854 x 484 (Noita's picture, twice as wide and as tall)
 // that follows him, and painted with the mouse. The window, the input and Box2D are in ../src.
 public partial class App : Script
 {
-    public const int W = 4700, H = 484;
+    public const int W = 5400, H = 484;
     public const int WideView = 854, HighView = 484; // the cells the window shows
     public const float CellsPerMetre = 10;          // for Box2D, which likes objects of about a metre
 
@@ -35,7 +35,8 @@ public partial class App : Script
     public enum Tool { Draw, Hand, Eraser, Place, Ruler }
     public Tool tool;
     public Prop placing = Prop.Crate;                // what a click leaves with Tool.Place
-    readonly bool[] own = new bool[W * H];           // the cells of ready-made objects, which have colours of their own
+    Color32[] behind;                                // the backdrop, as it is lit in this picture
+    readonly byte[] own = new byte[W * H];           // the cells of ready-made objects, which have colours of their own
     public bool loose;                               // a solid drawn is an object rather than terrain
     public enum Clean { Objects, Material, All }
     public Clean clean;
@@ -72,7 +73,7 @@ public partial class App : Script
         picture = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         pixels = new Color32[W * H];
         Skin.Make();
-        glow = new Glow(W, H);
+        glow = new Glow(W, H); if (!SelfTest.Wanted) Backdrop.Chosen = Options.now.backdrop;
         figure = new Figure();
         var cam = new GameObject("Camera").AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.cullingMask = 0;
@@ -130,6 +131,12 @@ public partial class App : Script
             "Ver la vida de los objetos, y cuánta pierden por segundo  (Q)", () => vitals = !vitals);
         pulse.lit = () => vitals;
         bar.Space();
+        bar.Many("Luces", System.Array.ConvertAll(Prop.Lamps, lamp => (lamp.Icon(), lamp.name + (lamp.mount switch { Prop.Mount.Ceiling => ": se cuelga del techo", Prop.Mount.Wall => ": se fija a la pared", Prop.Mount.Floor => ": se para en el piso", _ => ": queda suelta" }), (System.Action)(() => { placing = lamp; Take(Tool.Place); }), (System.Func<bool>)(() => tool == Tool.Place && placing == lamp))));
+        bar.Label("Fondo");
+        var back = bar.Add(Toolbar.Icon("............/############/#..........#/#.+......#.#/#.....+....#/#..#.......#/#...++....+#/#..++++..++#/#.+++++++++#/#++++++++++#/############/............"),
+            "Cambiar el fondo. No afecta el juego  (F, clic derecho: el anterior)", () => Behind(1), 156);
+        back.right = () => Behind(-1); back.caption = () => Backdrop.All[Backdrop.Chosen].name; back.lit = () => Backdrop.Shows;
+        bar.Space();
         bar.Label("Jugador");
         var forever = bar.Add(Toolbar.Icon("............/..##....##../.####..####./.##########./.##########./.##########./..########../...######.../....####..../.....##...../............/............"),
             "Inmortal: el daño se ve, pero no le baja la vida  (I)", () => immortal = !immortal, 104);
@@ -164,6 +171,8 @@ public partial class App : Script
         bar.Add(Toolbar.Icon("............/....#####.../...#.....#../..#.......#./..#........./..#......#../..#.....###./..#....#####/...#.....#../....#####.../............/............"),
             "Reiniciar la sala  (C)", Reset);
     }
+
+    void Behind(int by) { Backdrop.Chosen += by; if (!SelfTest.Wanted) { Options.now.backdrop = Backdrop.Chosen; Options.Keep(); } drawn = false; }
 
     // what there is in a cell, for the label in the corner; null when it is air
     public string Named(int x, int y)
@@ -267,6 +276,7 @@ public partial class App : Script
         if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
         if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
         if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
+        if (Input.GetKeyDown(KeyCode.F)) Behind(1);
         if (Input.GetKeyDown(KeyCode.Z)) far = !far;
         if (Input.GetKeyDown(KeyCode.B) && Free(cell)) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
         if (Input.GetKeyDown(KeyCode.C)) Reset();
@@ -350,6 +360,7 @@ public partial class App : Script
     // a ready-made object where it is asked for. One that never moves would shut him in: he steps out of its way, to the side there is room
     public Bodies.Body Put(Vector2 cell, Prop prop)
     {
+        if (prop.Lamp) return bodies.Hang(cell, prop);
         var b = bodies.Drop(cell, prop); int half = b.shape.W / 2 + 1, left = (int)cell.x - half - Player.Wide, right = (int)cell.x + half + 1;
         if (!prop.still || player.Cx + Player.Wide < cell.x - half || player.Cx > cell.x + half || player.Cy > cell.y + b.shape.H / 2 + 1 || player.Cy + Player.Tall < cell.y - b.shape.H / 2 - 1) return b;
         bool Room(int x) { for (int y = player.Cy; y < player.Cy + Player.Tall; y++) for (int k = 0; k < Player.Wide; k++) if (Shots.Stops(grid, x + k, y)) return false; return true; }
@@ -393,7 +404,7 @@ public partial class App : Script
         if (last == null)
         {
             grabbed = bodies.Holding(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y));
-            if (grabbed != null) grip = grabbed.physics.GetLocalPoint(cell / CellsPerMetre);
+            if (grabbed != null) { bodies.Loosen(grabbed); grip = grabbed.physics.GetLocalPoint(cell / CellsPerMetre); }
         }
         last = cell;
         if (grabbed == null || !bodies.list.Contains(grabbed)) return;           // nothing there, or it broke
@@ -516,19 +527,27 @@ public partial class App : Script
         }
         var (from, to) = Shown();
         for (int y = 0; y < H; y++) System.Array.Clear(own, y * W + from, to - from);
-        foreach (var b in bodies.list) if (b.prop != null && b.x1 >= from && b.x0 < to) foreach (var (cx, cy) in b.cells) if (cx >= from && cx < to) own[cy * W + cx] = true;
+        foreach (var b in bodies.list) if (b.prop != null && b.x1 >= from && b.x0 < to) { byte sheet = (byte)(b.prop.Lamp ? 2 : 1); foreach (var (cx, cy) in b.cells) if (cx >= from && cx < to) own[cy * W + cx] = sheet; }
         // by rows, on every core; so its flicker comes from a sum, not from the dice, which only one thread may throw
         frames = Time.frameCount;
         uint now = (uint)frames * 2654435761u;
+        bool backed = Backdrop.Shows; if (backed) behind ??= new Color32[W * H]; var air = tones[128];
         Parallel.For(0, H, y =>
         {
+          if (backed) Backdrop.Row(behind, y * W + from, y, from, to - from, glow);
           for (int i = y * W + from, end = y * W + to; i < end; i++)
           {
             byte m = grid.mat[i];
-            if (m == 0 && !own[i] && grid.charge[i] == 0) { pixels[i] = tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
+            if (m == 0 && own[i] == 0 && grid.charge[i] == 0) { pixels[i] = backed ? behind[i] : tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
-            pixels[i] = own[i] ? Prop.Palette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] ? grid.shade[i] : m == (byte)Mat.Lava || m == (byte)Mat.Mercury ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
+            pixels[i] = own[i] == 1 ? Prop.Palette[grid.shade[i]] : own[i] == 2 ? Prop.LampPalette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] ? grid.shade[i] : m == (byte)Mat.Lava || m == (byte)Mat.Mercury ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
             if (m == (byte)Mat.Alloy) pixels[i] = Color32.Lerp(pixels[i], Molten(grid.made[i]), .6f);      // what goes into it is seen in it, until it has stirred
+            if (backed && own[i] == 0 && (m == 0 || Core.Material.All[m].kind == Kind.Gas))
+            {
+                // (the tone of a gas has the plain air behind it in it already: that goes, and this comes)
+                float through = m == 0 ? 1 : 1 - Core.Material.All[m].hides; var c = pixels[i]; var b = behind[i]; if (m == 0) c = air;
+                pixels[i] = new Color32((byte)Mathf.Clamp(c.r + (int)((b.r - air.r) * through), 0, 255), (byte)Mathf.Clamp(c.g + (int)((b.g - air.g) * through), 0, 255), (byte)Mathf.Clamp(c.b + (int)((b.b - air.b) * through), 0, 255), 255);
+            }
             bool liquid = grid.KindAt(i - y * W, y) == Kind.Liquid;
             if (Skin.Has(m) && !liquid) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
             else if (y > 0 && y < H - 1 && liquid) pixels[i] = Surface(i, i - y * W, pixels[i]);
@@ -542,7 +561,8 @@ public partial class App : Script
           }
         });
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
-        veil.Lay(pixels, bodies, from, to);
+        bodies.Shine(pixels, glow, from, to);
+        veil.behind = backed ? behind : null; veil.Lay(pixels, bodies, from, to);
         if (!player.Dead) veil.Wet(pixels, player);
         bolts.Draw(pixels, grid, glow);
         exhaust.Draw(pixels, grid, glow);

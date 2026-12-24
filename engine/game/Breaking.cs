@@ -35,6 +35,7 @@ public partial class Bodies
             var blow = (a, c, e.point * Unit, e.approachSpeed, mass);
             if (known < 0) blows.Add(blow); else if (blows[known].speed < e.approachSpeed) blows[known] = blow;
         }
+        foreach (var (a, b, _, speed, mass) in blows) if (speed > 3 && mass > 1.5f) { Loosen(a); if (b != null) Loosen(b); }      // a lamp comes off its wall
         // (before anything breaks, or what struck would be gone)
         foreach (var (a, b, at, speed, _) in blows) { Bruise(a, b, at, speed); if (b != null) Bruise(b, a, at, speed); }
         blows.Sort((p, q) => q.speed.CompareTo(p.speed));
@@ -57,7 +58,7 @@ public partial class Bodies
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Sore> sores = new System.Runtime.CompilerServices.ConditionalWeakTable<object, Sore>();
     void Bruise(Body b, Body by, Vector2 at, float speed)
     {
-        if (!b.Lives) return;
+        if (!b.Lives || b.hung) return;
         // by what strikes it; against the ground, or something heavier that was not coming at it, by what it weighs itself
         float own = b.physics.mass, mass = by == null || by.Still ? own : by.physics.mass;
         if (!b.Still && by != null && b.before.sqrMagnitude > by.before.sqrMagnitude) mass = Mathf.Min(own, mass);

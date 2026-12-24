@@ -47,7 +47,7 @@ public partial class App
         Fill(0, 0, W - 1, Ground - 1, Mat.Rock); Fill(0, 0, 3, H - 1, Mat.Rock); Fill(W - 4, 0, W - 1, H - 1, Mat.Rock);
         // the floors, with holes to fly through, and at the left a stair from one to the next
         foreach (int top in new[] { First, Second, Third })
-            foreach (var (from, to) in new[] { (64, 415), (456, 1255), (1296, 2095), (2136, 2935), (2976, 3375), (3416, 4055), (4096, W - 5) }) Fill(from, top - 6, to, top - 1, Mat.Rock);
+            foreach (var (from, to) in new[] { (64, 415), (456, 1255), (1296, 2095), (2136, 2935), (2976, 3375), (3416, 4055), (4096, 4655), (4696, W - 5) }) Fill(from, top - 6, to, top - 1, Mat.Rock);
         for (int y = Ground + 22, n = 0; y < Third; y += 22, n++) Fill(n % 2 == 0 ? 4 : 36, y - 4, n % 2 == 0 ? 27 : 59, y - 1, Mat.Rock);
 
         // the pools. What eats or sets off its neighbours has a bed of its own, and the hot ones stand together
@@ -131,7 +131,7 @@ public partial class App
         for (int k = 0; k < 4; k++) bodies.Drop(new Vector2(1540 + k * 24, First + 9), Prop.Barrel);
         bodies.Drop(new Vector2(1660, First + 10), Prop.Crate);
         Sign(1580, First + 58, "Barriles en cadena");
-        East(Fill, Box, Sign); Foundry(Fill, Sign);
+        East(Fill, Box, Sign); Foundry(Fill, Sign); Lighting(Fill, Sign);
     }
 
     // the second half: the stones and minerals, their powders, and the two energies, with the same four floors
@@ -237,5 +237,27 @@ public partial class App
         Sign(o + 30, g + 60, "Horno para corregir");
         // and a heap of the dust of slag, and a block of it
         Fill(4500, g, 4540, g + 9, Mat.SlagDust); Fill(4570, g, 4609, g + 39, Mat.Slag); Sign(4552, g + 52, NameOf(Mat.Slag));
+    }
+
+    // the fourth: the lamps, a floor for those of each place, and at the top those that grow, among rocks
+    void Lighting(System.Action<int, int, int, int, Mat> Fill, System.Action<float, float, string> Sign)
+    {
+        const int From = 4730, To = W - 30; int n = 0; var of = System.Array.FindAll(Prop.Lamps, p => p.mat != Mat.Crystal && p.mat != Mat.Wood);
+        int[] at = { 0, 0, 0 }; int Kind(Prop p) => p.mount == Prop.Mount.Ceiling ? 0 : p.mount == Prop.Mount.Wall ? 1 : 2; int Count(int kind) => System.Array.FindAll(of, p => Kind(p) == kind).Length;
+        foreach (var p in of)
+        {
+            int kind = Kind(p), x = From + (To - From) * (2 * at[kind]++ + 1) / (2 * Count(kind)), y = kind == 0 ? Ground : kind == 1 ? First : Second;
+            if (kind == 1) { Fill(x - 12, y, x - 5, y + 74, Mat.Metal); bodies.Hang(new Vector2(x + 24, y + 44), p); } else bodies.Hang(new Vector2(x, y + (kind == 0 ? 48 : 30)), p);
+            Sign(x + (kind == 1 ? 8 : 0), y + (kind == 0 ? 8 : kind == 1 ? 82 : 66), p.name); n++;
+        }
+        // a cave of its own: ground and roof as they come, and a wall to grow on
+        for (int x = 4696; x < W - 4; x++)
+        {
+            float a = Skin.Value(x, 10, 60, 60, 901) * 16 + Skin.Value(x, 90, 17, 17, 902) * 5, b = Skin.Value(x, 200, 90, 90, 903) * 34 + Skin.Value(x, 300, 21, 21, 904) * 7;
+            Fill(x, Third, x, Third + (int)a, Mat.Rock); Fill(x, H - 12 - (int)b, x, H - 1, Mat.Rock);
+        }
+        for (int y = Third; y < Third + 84; y++) { int wide = 12 + (int)(Skin.Value(40, y, 30, 30, 905) * 13); Fill(5060 - wide, y, 5060 + wide / 2, y, Mat.Rock); }
+        foreach (var (name, x, y) in new[] { ("Hongos luminosos", 4800, 400), ("Cristales azules", 4930, 400), ("Cristales ámbar", 5100, 385), ("Cristales violetas", 5190, 420), ("Hongos luminosos", 5275, 400), ("Cristales azules", 5330, 400) }) { bodies.Hang(new Vector2(x, y), Prop.Any(name)); if (x < 5250) Sign(x, y - 12, name); }
+        Sign(5050, Ground + 24, "Luces");
     }
 }

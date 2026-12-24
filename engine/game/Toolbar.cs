@@ -42,6 +42,14 @@ public class Toolbar
         end = start + (n + Rows - 1) / Rows * Near; end = Mathf.Max(end + 10, start + name.Length * 7 + 12);          // never narrower than its name
     }
 
+    // small ones in rows, as the materials are
+    public void Many(string name, IReadOnlyList<(Texture2D icon, string tip, Action left, Func<bool> lit)> all)
+    {
+        Label(name); float start = end;
+        for (int n = 0; n < all.Count; n++) buttons.Add(new Button { place = new Rect(start + n / Rows * Near, 15 + n % Rows * Near, Small, Small), icon = all[n].icon, tip = all[n].tip, left = all[n].left, lit = all[n].lit });
+        end = Mathf.Max(start + (all.Count + Rows - 1) / Rows * Near + 10, start + name.Length * 7 + 12);
+    }
+
     // room before the next group: never narrower than the name of this one
     public void Space() => end = Mathf.Max(end + 10, labels[labels.Count - 1].x + labels[labels.Count - 1].text.Length * 7 + 12);
     public void Label(string text) => labels.Add((end, text));
@@ -224,7 +232,7 @@ public class Toolbar
             Box(frame, lit ? new Color(1, .78f, .25f) : b == over ? new Color(.75f, .76f, .82f) : new Color(.24f, .24f, .3f));
             if (b.mat == Mat.Air) Box(b.place, new Color(.16f, .16f, .2f));
             GUI.color = dim ? new Color(1, 1, 1, .35f) : Color.white;
-            var picture = b.mat != Mat.Air ? b.place : new Rect(b.place.x + 4, b.place.y + 4, 24, 24);
+            var picture = b.mat != Mat.Air || b.place.width == Small ? b.place : new Rect(b.place.x + 4, b.place.y + 4, 24, 24);
             if (b.icon != null) GUI.DrawTexture(picture, b.icon);
             if (b.caption != null)
             {

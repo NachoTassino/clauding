@@ -209,7 +209,7 @@ public class Shots
         Vector2? goal = null;
         foreach (var b in bodies.list)
         {
-            if (!b.Still || b.cells.Count == 0 || but != null && but.Contains(b)) continue;
+            if (!b.Still || b.hung || b.cells.Count == 0 || but != null && but.Contains(b)) continue;
             var middle = new Vector2((b.x0 + b.x1 + 1) * .5f, (b.y0 + b.y1 + 1) * .5f); float far = (middle - from).magnitude;
             if (far < least) (least, goal) = (far, middle);
         }
@@ -337,7 +337,7 @@ public partial class Bodies
     public void Shot(Vector2 at, int x, int y, Vector2 way, Projectile p, int harm, Body on, bool bites)
     {
         int cx = Mathf.FloorToInt(at.x), cy = Mathf.FloorToInt(at.y);
-        void Wound(Body b, int much, float px, float py, float fx, float fy) { if (much <= 0) return; if (b.barrel != null) Hurt(b, b.barrel, much, Local(b, px, py), Facing(b, fx, fy)); else if (b.Still) Tell(b, much); }
+        void Wound(Body b, int much, float px, float py, float fx, float fy) { if (much <= 0) return; if (b.barrel != null) Hurt(b, b.barrel, much, Local(b, px, py), Facing(b, fx, fy)); else if (b.hung) Loosen(b); else if (b.Still) Tell(b, much); }
         if (p.splash > 0 && bites)
             foreach (var b in list)
             {

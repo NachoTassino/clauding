@@ -420,3 +420,17 @@ Los choques (`Clash.cs`, `Sim/Down.cs`) salen del punto donde el contorno del ob
 - **En el piso** los objetos le pasan por encima; el terreno, los líquidos, el fuego y las explosiones lo tocan igual, y puede disparar. Lo que tiene encima le saca vida de a poco (ver Golpes). Gatea con A y D, más lento cuanto más peso: media celda por paso sin nada, casi la mitad bajo la bola de 33. Cuando no le queda nada encima y tiene lugar, se levanta solo en medio segundo, aunque siga con la tecla apretada. En un pozo de su ancho sale trepando con la tecla de saltar.
 - **En el aire** no es una columna: lo empuja según el peso (a 10 m/s, una caja de 20 le da 4,7 m/s; una de 32, 7,4). Algo pesado se lo lleva hasta el piso y ahí lo aplasta.
 - Un piso o un objeto que sube lo levanta, y si sube rápido lo lanza.
+
+## Fondos y luces
+
+**Fondos** (`Backdrop.cs`). Sólo se ven: no cambian nada del juego. Se eligen con F o en la barra, y la elección queda guardada en las opciones. Cada uno son dos capas pintadas en código: la pared del fondo, quieta, y por sus huecos el cielo, que acompaña a la vista y por eso parece lejano. Son más oscuros que lo que se toca, y la luz los ilumina. Uno nuevo es una fila en `All`. Hay seis: Asteroide, Luna gris, Basalto, Luna de hielo, Geoda y Desierto de óxido.
+
+**Luces** (`Lamps.cs`). Veinte objetos que alumbran, cada uno con su color, su fuerza y su manera de titilar:
+
+- Techo: tubo, panel, foco industrial, lámpara de mina, guirnalda.
+- Pared: aplique enrejado, luz de emergencia, neón, cartel de salida, reflector.
+- Piso: baliza de aterrizaje, poste, reflector de obra, celda de plasma.
+- Sueltas: farol portátil, barra luminosa.
+- Naturales: cristales azules (piso), violetas (techo) y ámbar (pared), hongos.
+
+Al ponerlas van solas hasta el techo, la pared o el piso más cercano, hasta 220 celdas, y quedan fijas al terreno. Se sueltan si el terreno desaparece, o con un disparo, una explosión, un golpe o la mano; caen encendidas, y son un objeto más de su material. Si se rompe la mayor parte de lo que alumbra, se apagan. Una nueva es una fila en `Lamps`.

@@ -23,7 +23,7 @@ public static class Game
 // What the player chooses. A file that cannot be read is as if there were none
 public sealed class Options
 {
-    public float all = .8f, effects = 1, music = .7f; public bool full, sync = true; public string language = ""; public Dictionary<string, int> keys = new Dictionary<string, int>();
+    public float all = .8f, effects = 1, music = .7f; public bool full, sync = true; public string language = ""; public int backdrop = 1; public Dictionary<string, int> keys = new Dictionary<string, int>();
 
     public static Options now = new Options(); static readonly JsonSerializerOptions how = new JsonSerializerOptions { IncludeFields = true, WriteIndented = true };
     static string File_ => Path.Combine(Game.Folder, "options.json");

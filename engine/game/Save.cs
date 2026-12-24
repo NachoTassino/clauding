@@ -75,7 +75,7 @@ public partial class Bodies
         {
             var s = b.shape; var p = b.physics; w.Write((byte)b.mat); w.Write(b.prop?.name ?? ""); w.Write(s.W); w.Write(s.H); w.Write(s.Mx); w.Write(s.My);
             foreach (bool f in s.full) w.Write(f); w.Write(s.tone); w.Write(s.burn); w.Write(s.charge); w.Write(s.made);
-            var at = p.position; w.Write(at.x); w.Write(at.y); w.Write(p.rotation.cos); w.Write(p.rotation.sin); var v = p.linearVelocity; w.Write(v.x); w.Write(v.y); w.Write(p.angularVelocity); w.Write(b.owed);
+            var at = p.position; w.Write(at.x); w.Write(at.y); w.Write(p.rotation.cos); w.Write(p.rotation.sin); var v = p.linearVelocity; w.Write(v.x); w.Write(v.y); w.Write(p.angularVelocity); w.Write(b.hung ? b.turned ? 2 : 1 : b.prop != null && b.prop.Lamp && b.turned ? 3 : b.owed);      // (what is hurt by the second is never a lamp)
             var k = b.barrel; w.Write(k != null); if (k == null) continue;
             w.Write(k.life); w.Write(k.left); w.Write(k.owed); w.Write(k.hurt); w.Write(k.since); w.Write(k.tick); w.Write(k.fuse); w.Write(k.holes.Count); foreach (var (hu, hv, du, dv) in k.holes) { w.Write(hu); w.Write(hv); w.Write(du); w.Write(dv); }
         }
@@ -93,8 +93,8 @@ public partial class Bodies
             var speed = new Vector2(r.ReadSingle(), r.ReadSingle()); float spin = r.ReadSingle(); int owed = r.ReadInt32(); Barrel k = null;
             if (r.ReadBoolean()) { k = new Barrel { life = r.ReadInt32(), left = r.ReadSingle(), owed = r.ReadInt32(), hurt = r.ReadBoolean(), since = r.ReadInt32(), tick = r.ReadInt32(), fuse = r.ReadInt32() }; k.was = k.life * 60 - k.owed; for (int i = r.ReadInt32(); i > 0; i--) k.holes.Add((r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32())); }
             if (mat == Mat.Air || s.Count == 0) continue;
-            var prop = name == "" ? null : Array.Find(Prop.All, p => p.name == name); if (prop == null) k = null;
-            var b = Create(s, mat, at * Unit, turn, speed, spin, prop); b.owed = owed; b.barrel = k; Write(b);
+            var prop = name == "" ? null : Prop.Any(name); if (prop == null) k = null;
+            var b = Create(s, mat, at * Unit, turn, speed, spin, prop); b.barrel = k; if (prop != null && prop.Lamp) { b.turned = owed == 2 || owed == 3; if (owed == 1 || owed == 2) Fix(b); } else b.owed = owed; Write(b);
         }
     }
 }
@@ -115,12 +115,14 @@ namespace Core
 
         public void Read(BinaryReader r, byte[] mats)
         {
-            if (r.ReadInt32() != W || r.ReadInt32() != H) throw new InvalidDataException("a room of another size"); seed = r.ReadUInt32() | 1; frame = r.ReadByte(); int n = W * H;
-            void Into(Span<byte> a) { while (a.Length > 0) { int got = r.Read(a); if (got == 0) throw new EndOfStreamException(); a = a.Slice(got); } }
+            int wide = r.ReadInt32(); if (wide > W || wide < 100 || r.ReadInt32() != H) throw new InvalidDataException("a room of another size"); seed = r.ReadUInt32() | 1; frame = r.ReadByte(); int n = W * H;
+            void Into(Span<byte> all) { int one = all.Length / n; for (int y = 0; y < H; y++) Some(all.Slice(y * W * one, wide * one)); }      // (row by row: it may be of when the room was narrower)
+            void Some(Span<byte> a) { while (a.Length > 0) { int got = r.Read(a); if (got == 0) throw new EndOfStreamException(); a = a.Slice(got); } }
             Into(mat); Into(shade); Into(life); Into(charge); Into(made); Into(roamed); foreach (var a in new[] { vx, vy }) Into(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())); Into(System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan()));
             var flags = new byte[n]; Into(flags); for (int i = 0; i < n; i++) alone[i] = flags[i] != 0; Into(flags); for (int i = 0; i < n; i++) calm[i] = flags[i] != 0;
             for (int i = 0; i < n; i++) { mat[i] = mats[mat[i]]; made[i] = Keeps[mat[i]] ? mats[made[i]] : (byte)0; if (mat[i] == 0) life[i] = charge[i] = 0; if (!float.IsFinite(vx[i])) vx[i] = 0; if (!float.IsFinite(vy[i])) vy[i] = 0; }
             for (int k = r.ReadInt32(); k > 0; k--) due.Add((r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), (Mat)mats[r.ReadByte()], r.ReadInt32(), (Mat)mats[r.ReadByte()]));
+            for (int y = 0; y < H && wide < W; y++) for (int x = wide - 4; x < W; x++) Set(x, y, y < 56 || x >= W - 4 ? Mat.Rock : Mat.Air);      // (what is new of it: ground, and the wall at the far end)
             Mark(0, 0, W - 1, H - 1);
         }
     }

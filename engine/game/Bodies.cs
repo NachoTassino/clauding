@@ -19,7 +19,9 @@ public partial class Bodies
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
         public List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
-        public bool Still => prop != null && prop.still;
+        public bool Still => hung || prop != null && prop.still;
+        internal bool hung;                                                 // a lamp, fixed to the terrain: see Hangs
+        internal bool turned; static int made; internal readonly int id = ++made * 7919;      // (drawn the other way round; and what sets it apart from the rest)
         public bool Lives => Still || barrel != null;                       // what is hurt, rather than broken
         internal (Vector2 p, float cos, float sin) placed; internal bool whole;      // where it was last written, and whether every pixel found its cell
         public float wet;                                                   // the share of it under liquid
@@ -159,7 +161,7 @@ public partial class Bodies
         {
             if (part.Count < Crumb) { if (grains) Grains(b.mat, part, pose, shape, px, py); continue; }
             var centre = World(pose, shape, px + part.Mx, py + part.My);
-            var piece = Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop); Write(piece); foreach (var l in b.levels) piece.levels[l.Key] = l.Value; piece.seen = b.seen - b.age; piece.soaked = (float[])b.soaked?.Clone(); piece.dyes = (byte[])b.dyes?.Clone();      // (in its cells at once, or nothing would hold it up in this step)
+            var piece = Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop); Write(piece); foreach (var l in b.levels) piece.levels[l.Key] = l.Value; piece.turned = b.turned; piece.seen = b.seen - b.age; piece.soaked = (float[])b.soaked?.Clone(); piece.dyes = (byte[])b.dyes?.Clone();      // (in its cells at once, or nothing would hold it up in this step)
             if (b.barrel == null || part.Count < most) continue;
             // its life stays with the largest piece; the rest is scrap
             piece.barrel = b.barrel; b.barrel = null;
@@ -191,6 +193,7 @@ public partial class Bodies
         for (int i = list.Count - 1; i >= 0; i--)
         {
             var b = list[i];
+            if (b.hung) { foreach (var (x, y) in b.cells) if (grid.mat[y * grid.W + x] != (byte)b.mat) { Loosen(b); break; } }
             if (b.Still) { foreach (var (x, y) in b.cells) if (grid.mat[y * grid.W + x] != (byte)b.mat) { b.whole = false; break; } continue; }      // what was eaten of it comes back
             bool lost = false;
             for (int k = 0; k < b.cells.Count; k++)
@@ -289,6 +292,7 @@ public partial class Bodies
 
     public void Step(Player player)
     {
+        Hangs();
         Scorch();
         if (list.Count > 0) Ground();
         // the grid moves water by whole cells and an object moves smoothly: what each really puts aside, beyond its cells

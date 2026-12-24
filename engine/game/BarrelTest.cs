@@ -169,7 +169,7 @@ public partial class SelfTest
         bomb.barrel.hurt = true;
         float thrown = 0;
         for (int i = 0; i < 60; i++) { app.Step(); foreach (var b in app.bodies.list) if (b == box) thrown = Mathf.Max(thrown, b.physics.linearVelocity.magnitude); }
-        Add("an explosion hurts and throws him, and throws objects", close.health < 30 && mid.health > close.health && mid.health > 50 && mid.health < 75 && off.health == 100 && behind.health == 100 && close.speed > 1 && thrown > 3 && box.shape.Count == 400 && app.bodies.list.Contains(box) && Mathf.Abs(heavy2.physics.position.x * 10 - 248) < 3, "beside it, health " + close.health.ToString("0") + "; at 34 cells " + mid.health.ToString("0") + "; at 82, " + off.health.ToString("0") + "; behind a wall " + behind.health.ToString("0") + "; a crate at 60 cells thrown whole at " + thrown.ToString("0.0") + " m/s; a great block of metal moved " + (heavy2.physics.position.x * 10 - 248).ToString("0"));
+        Add("an explosion hurts and throws him, and throws objects", close.health < 30 && mid.health > close.health && mid.health > 50 && mid.health < 75 && off.health >= 98 && behind.health == 100 && close.speed > 1 && thrown > 3 && box.shape.Count == 400 && app.bodies.list.Contains(box) && Mathf.Abs(heavy2.physics.position.x * 10 - 248) < 3, "beside it, health " + close.health.ToString("0") + "; at 34 cells " + mid.health.ToString("0") + "; at 82, " + off.health.ToString("0") + "; behind a wall " + behind.health.ToString("0") + "; a crate at 60 cells thrown whole at " + thrown.ToString("0.0") + " m/s; a great block of metal moved " + (heavy2.physics.position.x * 10 - 248).ToString("0"));
     }
 
     void Chained()

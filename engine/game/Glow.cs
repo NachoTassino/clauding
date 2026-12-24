@@ -145,6 +145,22 @@ public class Glow
         }
     }
 
+    // the light that falls along a row, cell by cell, evened out between the points of the map
+    public struct Ray
+    {
+        readonly Vector3[] of; readonly int low, high, w; readonly float up; int x; Vector3 a, b; int at;
+        public Ray(Glow g, int from, int y)
+        {
+            of = g.last; w = g.w; float v = (y + .5f) / Side - .5f; int row = Mathf.FloorToInt(v); up = v - row; low = Mathf.Clamp(row, 0, g.h - 1) * w; high = Mathf.Clamp(row + 1, 0, g.h - 1) * w; x = from; at = int.MinValue; a = b = default;
+        }
+        Vector3 Point(int k) { k = k < 0 ? 0 : k >= w ? w - 1 : k; return Vector3.Lerp(of[low + k], of[high + k], up); }
+        public Vector3 Next()
+        {
+            float u = (x++ + .5f) / Side - .5f; int k = (int)(u + 1) - 1; if (k != at) { a = k == at + 1 ? b : Point(k); b = Point(k + 1); at = k; }
+            return Vector3.Lerp(a, b, u - k);
+        }
+    }
+
     public Color32 Tint(int cellX, int cellY) => pixels[cellY / Side * w + cellX / Side];
     public float At(int cellX, int cellY) => pixels[cellY / Side * w + cellX / Side].a / 255f;
 }
