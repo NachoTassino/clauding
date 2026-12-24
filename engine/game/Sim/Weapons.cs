@@ -560,8 +560,8 @@ namespace Core
                     }
             }
         }
-        // what a laser that digs so much does not cut: what is too tough, and silver, off which it goes
-        public static bool Proof(byte m, int digs) => m == (byte)Mat.Silver || Material.All[m].tough > digs;
+        // what a laser that digs so much does not cut: what is too tough, and what is a mirror to it
+        public static bool Proof(byte m, int digs) => Material.All[m].mirror || Material.All[m].tough > digs;
         // how far a point is from a line that goes from one place to another. Past its ends, it is out of it: they are cut square
         public static float Away(float x, float y, float ax, float ay, float bx, float by)
         {

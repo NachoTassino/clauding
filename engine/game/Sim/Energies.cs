@@ -243,7 +243,7 @@ namespace Core
         const int Dash = 5;                      // cells a step
         public int Dosed;                        // what of it has gone into the player since he last asked
         // the share of it that is stopped by a cell
-        static float Shields(byte m) => m == 0 ? 0 : Kinds[m] == Kind.Gas || Kinds[m] == Kind.Energy ? 0 : Resists[m] == 1 || m == (byte)Mat.Uranium ? 1 : Kinds[m] == Kind.Liquid ? .05f : m == (byte)Mat.Crystal || m == (byte)Mat.Diamond ? .3f : .1f;
+        static float Shields(byte m) => m == 0 ? 0 : Kinds[m] == Kind.Gas || Kinds[m] == Kind.Energy ? 0 : Resists[m] != 0 && (Kinds[m] != Kind.Liquid || Melted[m]) || m == (byte)Mat.Mercury || m == (byte)Mat.Uranium ? 1 : Kinds[m] == Kind.Liquid ? .05f : m == (byte)Mat.Crystal || m == (byte)Mat.Diamond ? .3f : .1f;
 
         void Radiation(int x, int y, int i)
         {
@@ -392,6 +392,7 @@ namespace Core
             if (--life[i] == 0) Set(x, y, Mat.Air);
         }
 
+        static readonly bool[] Pulled = Array.ConvertAll(Material.All, m => m.magnetic && m.kind == Kind.Powder);
         void Attract()
         {
             poles.Clear();
@@ -403,7 +404,7 @@ namespace Core
                     for (int x = Math.Max(0, (int)px - Range); x <= Math.Min(W - 1, (int)px + Range); x++)
                     {
                         int i = y * W + x;
-                        if (mat[i] != (byte)Mat.Filings) continue;
+                        if (!Pulled[mat[i]]) continue;
                         float dx = px - x, dy = py - y, far = (float)Math.Sqrt(dx * dx + dy * dy), pull = Tug(strength, far);
                         if (pull < .03f) continue;
                         Wake(x, y);

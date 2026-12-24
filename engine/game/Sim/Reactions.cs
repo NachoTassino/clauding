@@ -18,13 +18,17 @@ namespace Core
 
         static bool Wet(Mat m) => m == Mat.Water || m == Mat.Brine;
 
-        // loose earth lying in water packs, little by little
+        // loose earth lying in water packs, in a second or two
         bool Soil(int x, int y)
         {
             if (Open(x, y - 1) || KindAt(x, y - 1) == Kind.Liquid) return false;
-            for (int k = 0; k < 8; k++)
-                if (Wet(Get(x + Ax[k], y + Ay[k]))) { Wake(x, y); if (Chance() >= .003f) return false; Harden(x, y, Mat.Dirt); return true; }
-            return false;
+            float packs = 0; for (int k = 0; k < 8; k++) if (Wet(Get(x + Ax[k], y + Ay[k]))) packs = .012f;
+            // and under any weight, through as much loose earth as lies between: him, an object, a liquid, another powder, or earth that
+            // has packed already. Loose earth alone is no weight, or there would be no heap of it
+            int up = 1; while (up < 24 && Get(x, y + up) == Mat.Soil) up++;
+            if (In(x, y + up)) { int i = (y + up) * W + x; byte over = mat[i]; var kind = Kinds[over]; if (over == (byte)Mat.Actor || held[i] || kind == Kind.Liquid || kind == Kind.Powder && over != (byte)Mat.Soil || over == (byte)Mat.Dirt && life[i] != 0) packs = Math.Max(packs, .02f); }
+            if (packs == 0) return false;
+            Wake(x, y); if (Chance() >= packs) return false; Harden(x, y, Mat.Dirt); return true;
         }
 
         // snow goes in water, and on what is hot (see Heat)
@@ -175,6 +179,7 @@ namespace Core
                 if (Material.All[mat[Y * W + X]].burns != 0 && Chance() < .1f) Ignite(X, Y);
             }
             Wake(x, y);
+            byte was = mat[i]; Mingle(x, y); if (mat[i] != was) return true;
             if (!Open(x, y - 1) && Chance() < .25f && --life[i] == 0) { Harden(x, y, info.sets); return true; }      // not in mid air
             return false;
         }
@@ -186,9 +191,10 @@ namespace Core
             var there = (Mat)mat[y * W + x];
             if (there == Mat.Fumes || there == Mat.Gunpowder) Ignite(x, y);
             else if ((there == Mat.Ice || there == Mat.Snow) && Chance() < .4f) Set(x, y, Mat.Water);
-            else if (there == Mat.Clay && Chance() < .08f) Set(x, y, Mat.Rock);
+            else if (there == Mat.Clay) { if (Chance() < .08f) Set(x, y, Mat.Rock); }
             else if (there == Mat.Molecular && Chance() < .05f) Set(x, y, Mat.AcidVapour);
             else if (there == Mat.Acid && Chance() < .05f) Set(x, y, Mat.Fumes);
+            else Melt(x, y, 0, .02f);                       // tin, lead and solder need no more than a flame
         }
 
         // Harm is whole points. What hurts little by little is said by the second and taken by the step: the sixtieths wait here until they

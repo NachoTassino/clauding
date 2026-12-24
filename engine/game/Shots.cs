@@ -176,7 +176,7 @@ public class Shots
                 {
                     var on = bodies.Holding(x, y);
                     if (on != null && on.Still) { if ((s.through ??= new HashSet<object>()).Add(on)) hits.Add(new Hit { s = s, at = s.at, way = way, fast = s.began, x = x, y = y, on = on }); }
-                    else if (grid.Get(x, y) == Mat.Silver && mirrors < 12) { stopped = true; mirrors++; break; }      // it goes off silver as off a mirror, and leaves it whole
+                    else if (Core.Material.All[(int)grid.Get(x, y)].mirror && mirrors < 12) { stopped = true; mirrors++; break; }      // as off a mirror, which is left whole
                     else if (Core.Material.All[(int)grid.Get(x, y)].tough > p.digs) { stopped = true; break; }
                 }
                 s.at = to;

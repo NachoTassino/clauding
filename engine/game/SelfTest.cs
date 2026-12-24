@@ -1095,7 +1095,7 @@ public partial class SelfTest : Script
         try
         {
             // all of them, or those named after --sections, so that several copies share them out ("Picture": only the picture)
-            var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Pairs", () => MaterialTest.Pairs(Add)), ("Minerals", () => MaterialTest.Minerals(Add)), ("Release", Release), ("Speed", () => { Speed(); Sandbox(); }),
+            var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Pairs", () => MaterialTest.Pairs(Add)), ("Minerals", () => MaterialTest.Minerals(Add)), ("Alloys", () => { MaterialTest.Alloys(Add); Kegless(); }), ("Release", Release), ("Speed", () => { Speed(); Sandbox(); }),
                 ("Wood", Wood), ("Objects", Objects), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos), ("Picture", () => { }) };
             var took = new List<string>(); var watch = new System.Diagnostics.Stopwatch();
             foreach (var part in parts)

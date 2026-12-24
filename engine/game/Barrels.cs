@@ -62,6 +62,7 @@ public partial class Bodies
                 if (grid.held[i] && grid.charge[i] == 0) continue;
                 if (!grid.held[i]) { outside++; if (grid.mat[i] == (byte)Mat.Water || grid.mat[i] == (byte)Mat.Brine) water++; }
                 if (grid.mat[i] == (byte)holds) { if (!grid.OnFire(i)) continue; }      // what it can hold does not hurt it
+                if (b.barrel != null && grid.mat[i] == (byte)Mat.Radiation) continue;      // it goes through what it holds and does it nothing
                 int harm = grid.Harm(x + dx, y + dy);
                 sum += harm;
                 if (harm > worst) { worst = harm; where = (x, y, dx, dy); }

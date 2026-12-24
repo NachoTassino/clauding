@@ -1,5 +1,5 @@
-# runs the self-test of what is built, with no window, in a dozen copies at once, each with some of its sections
-param([string]$show = "xx", [int]$most = 300, [string[]]$parts = @("Materials,Minerals", "Pairs:1/3", "Pairs:2/3", "Pairs:3/3", "Weapons,Projectiles,Matter,Pour,Body,Fire,Chemistry,Wood,Objects", "Everywhere:1/4", "Everywhere:2/4", "Everywhere:3/4", "Everywhere:4/4", "Chaos", "Alike:1/2", "Alike:2/2", "Range,Meeting,Drawn,Tools,Barrels,Speed,Release"))
+# runs the self-test of what is built, with no window, in two dozen copies at once, each with some of its sections
+param([string]$show = "xx", [int]$most = 300, [string[]]$parts = @("Materials,Minerals,Alloys", "Pairs:1/6", "Pairs:2/6", "Pairs:3/6", "Pairs:4/6", "Pairs:5/6", "Pairs:6/6", "Weapons,Projectiles,Matter,Pour,Body,Fire,Chemistry,Wood,Objects", "Everywhere:1/9", "Everywhere:2/9", "Everywhere:3/9", "Everywhere:4/9", "Everywhere:5/9", "Everywhere:6/9", "Everywhere:7/9", "Everywhere:8/9", "Everywhere:9/9", "Chaos", "Alike:1/4", "Alike:2/4", "Alike:3/4", "Alike:4/4", "Range,Meeting,Drawn,Tools,Barrels,Speed,Release"))
 Set-Location (Split-Path $PSScriptRoot); $null = New-Item -ItemType Directory -Force Logs
 $newer = Get-ChildItem game, src -Recurse -File | Where-Object LastWriteTime -gt (Get-Item bin\Release\net10.0\Corefall.exe).LastWriteTime
 if ($newer) { "BUILD OLDER THAN THE CODE, nothing tested: $($newer.Name -join ', ')"; exit 1 }

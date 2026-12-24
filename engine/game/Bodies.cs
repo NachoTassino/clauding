@@ -570,7 +570,7 @@ public partial class Bodies
         foreach (var (x, y, strength) in grid.poles)
             foreach (var b in list)
             {
-                if (b.mat != Mat.Metal) continue;
+                if (!Core.Material.All[(int)b.mat].magnetic) continue;
                 var (p, _, _) = Pose(b);
                 var way = new Vector2(x, y) - p;
                 float far = Mathf.Max(0, way.magnitude - Mathf.Min(b.shape.W, b.shape.H) * .5f), pull = Cells.Tug(strength, far);
