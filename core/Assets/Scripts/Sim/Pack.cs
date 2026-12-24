@@ -9,7 +9,7 @@ namespace Core
         public static readonly Item Rock = new Item { name = "Roca", about = "Clic derecho: tirarla. Rompe vidrio y empuja objetos" };
     }
 
-    public enum Place { Arm, Item, Bag, Slot }
+    public enum Place { Arm, Item, Bag, Slot, Shelf }      // the last is the catalogue's: see Menu
 
     // One place of what he carries; of a weapon's slots, `of` says which weapon's
     public readonly struct Spot
@@ -41,7 +41,7 @@ namespace Core
             }
         }
 
-        static bool Fits(object thing, Place place) => place switch { Place.Arm => thing is Weapon, Place.Item => thing is Item, Place.Bag => !(thing is Weapon), _ => thing is Part };
+        public static bool Fits(object thing, Place place) => place switch { Place.Arm => thing is Weapon, Place.Item => thing is Item, Place.Bag => !(thing is Weapon), Place.Shelf => false, _ => thing is Part };
 
         public bool May(Spot from, Spot to) => this[from] != null && !from.Is(to) && Fits(this[from], to.place) && (this[to] == null || Fits(this[to], from.place));
 
@@ -53,11 +53,19 @@ namespace Core
             return true;
         }
 
-        // something found: at hand if there is room, or else in the backpack
-        public bool Take(Item thing)
+        // something new comes to that place, or nothing does, and what was there is gone; false when it has no business there
+        public bool Put(object thing, Spot at)
         {
-            int at = Array.IndexOf(items, null);
-            if (at >= 0) { items[at] = thing; return true; }
+            if (thing != null && !Fits(thing, at.place) || at.place == Place.Slot && arms[at.of] == null) return false;
+            this[at] = thing; return true;
+        }
+
+        // something found or taken: a weapon with the others; an item at hand if there is room, or else in the backpack, as the rest
+        public bool Stow(object thing)
+        {
+            if (thing is Weapon w) { int free = Array.IndexOf(arms, null); if (free >= 0) arms[free] = w; return free >= 0; }
+            int at = thing is Item ? Array.IndexOf(items, null) : -1;
+            if (at >= 0) { items[at] = (Item)thing; return true; }
             at = Array.IndexOf(bag, null);
             if (at >= 0) bag[at] = thing;
             return at >= 0;

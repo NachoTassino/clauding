@@ -232,10 +232,10 @@ Cada arma tiene: energía máxima, carga por segundo, tiempo entre disparos, rec
 
 El **perno de energía** es el proyectil básico de Noita con sus números: 750 a 850 celdas/s, 40 pasos de vuelo (unas 350 celdas), 3 de daño, 5 de energía, hueco de radio 2. Rompe lo que no es más duro que `digs` (`tough` en la tabla): madera y hielo sí; piedra, metal, carbón y cristal no. En Noita la madera es tan dura como la piedra; acá no, por pedido. Raja el vidrio fino como cualquier golpe, empuja objetos, daña barriles, y en un líquido se frena. No prende fuego.
 
-Otros dos proyectiles, también con los números de Noita:
+Hay **20 proyectiles** (`Projectile.All`), con los números de Noita de cada uno; el nombre original está al lado de cada fila. Un proyectil es solo una fila: cuánto rompe y hasta qué dureza (`hole`, `digs`), daño directo y alrededor, rebotes, gatillo, mecha, y qué suelta al estallar. Los que destrozan roca: Excavador, Excavador ancho, Taladro luminoso (también metal), Misil, Dinamita, Bomba, Agujero negro y, con tiempo, la Bola de ácido.
 
-- **Rebote** (*bouncing burst*): 10 rebotes que conservan el 90% de la velocidad, 3 de daño que baja con ella, 5 de energía, −2 pasos de espera. No rompe nada.
-- **Orbe de energía** (*energy orb*): lento (180 a 240 celdas/s), sin caída, 30 de energía, 11 de daño y 4,5 alrededor. Estalla al chocar o al apagarse, con un hueco de radio 15 en lo blando; detrás de lo duro no hace nada (`Reaches`).
+- **Gatillo y temporizador**: llevan la ranura que sigue y la sueltan donde pegan, o a los 10 pasos. Se encadenan. Lo que llevan tiene su propio estado: los módulos de antes son del portador; los de después, de la carga. La carga no suma espera.
+- **Bomba y dinamita** usan las explosiones del juego (`Blast`), y por eso también lastiman al jugador.
 
 ### Cómo se calcula un disparo
 
@@ -246,9 +246,17 @@ Igual que en el `gun.lua` de Noita (`Weapon.Fire`). Todo lo que se saca de las r
 - La **velocidad se multiplica** (dos de ×2,5 son ×6,25, con tope ×20). La espera, la recarga y la dispersión **se suman**, y pueden ser negativas. Lo que se suma a la recarga se junta en todos los disparos hasta que toca recargar.
 - Un módulo que queda al final **da la vuelta** y toma el primero del arma; después recarga.
 
-**Acelerador**: ×2,5 y 3 de energía, el *Speed Up* de Noita. **Freno**: ×0,4 y 3 de energía, y el disparo siguiente sale 4 pasos antes. Es nuestro: los que frenan en Noita hacen además otra cosa.
+Hay **15 módulos y 3 disparos múltiples** (`Module.All`). Todos se juntan en un estado (`Boost`) y ese estado transforma al proyectil antes de salir (`Projectile.With`), así que cualquiera va con cualquiera. De Noita: Acelerador, Teledirigido (150 celdas) y su versión corta (60), Perforante, Rebotador, Más daño, Disparo pesado, Recarga rápida, Puntería, Más duración, Carga explosiva, Batería extra (devuelve energía), Estela de fuego y de ácido, Doble, Triple y Cuádruple. El **Freno** es nuestro.
 
-En la sala de pruebas, **Control** cambia entre dibujar y disparar. Disparando, una barra chica abajo pone en la mano un arma nueva de cualquier tipo, con números sorteados.
+Diferencias nuestras: lo que resta daño nunca lo deja en cero, y varios proyectiles juntos siempre abren un poco, para que se vean.
+
+En la sala de pruebas, **Control** cambia entre dibujar y disparar. Disparando, una barra chica abajo pone en la mano un arma nueva de cualquier tipo, con números sorteados. Con Tab, a la derecha, está el **catálogo**: todo lo que hay, sin límite. Un clic lo guarda, arrastrar lo pone en su lugar, y el clic derecho sobre lo propio lo saca. Ahí mismo: energía infinita, vaciar la mochila y vaciar el arma.
+
+### Muñeco y números de daño
+
+El **muñeco de prueba** es un objeto prearmado (`Prop.still`): queda donde se lo pone, también en el aire; nada lo mueve ni lo rompe, y lo que se le come vuelve. Todo proyectil se gasta al tocarlo salvo que sea perforante, que lo atraviesa y lo hiere una vez. Es a lo que apunta el teledirigido. La goma lo borra. Si se pone encima del jugador, el jugador se corre.
+
+Sobre lo que recibe daño (muñecos, barriles y el jugador, aunque sea inmortal) flota un **número** (`Harms.cs`). Mientras entre un golpe y el siguiente pase menos de 1,5 s, es el mismo y va sumando; después sube, se apaga, y el próximo empieza de cero. Lo que un barril pierde solo no se cuenta.
 
 ## Inventario
 

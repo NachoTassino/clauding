@@ -101,7 +101,7 @@ public class Toolbar
             for (int x = 0; x < rows[y].Length; x++)
             {
                 char c = rows[rows.Length - 1 - y][x];
-                picture.SetPixel(x, y, c == '#' ? of ?? new Color(.93f, .92f, .9f) : c == '+' ? of == null ? new Color(.55f, .56f, .62f) : Color.Lerp(Color.black, of.Value, .6f) : c == 'w' ? Color.white : c == 'o' ? new Color(.64f, .42f, .21f) : Color.clear);
+                picture.SetPixel(x, y, c == '#' ? of ?? new Color(.93f, .92f, .9f) : c == '+' ? of == null ? new Color(.55f, .56f, .62f) : Color.Lerp(Color.black, of.Value, .6f) : c == 'w' ? Color.white : c == 'k' ? new Color(.03f, 0, .06f) : c == 'o' ? new Color(.64f, .42f, .21f) : Color.clear);
             }
         picture.Apply();
         return picture;
@@ -160,6 +160,18 @@ public class Toolbar
     {
         small ??= new GUIStyle(GUI.skin.label) { fontSize = 11, padding = new RectOffset(), alignment = TextAnchor.UpperLeft, wordWrap = false };
         big ??= new GUIStyle(GUI.skin.label) { fontSize = 13, padding = new RectOffset(), alignment = TextAnchor.MiddleCenter, wordWrap = false };
+    }
+
+    // a number of harm, its foot at the middle of `at`
+    GUIStyle harm;
+    public void Harm(Vector2 at, string text, float size, float shown)
+    {
+        harm ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter, fontStyle = FontStyle.Bold, wordWrap = false, padding = new RectOffset() };
+        harm.fontSize = Mathf.RoundToInt(size);
+        var r = new Rect(Mathf.Round(at.x) - 100, Mathf.Round(at.y) - 60, 200, 60);
+        harm.normal.textColor = new Color(.08f, .03f, .03f, shown);
+        foreach (var (u, v) in new[] { (-2, 0), (2, 0), (0, -2), (0, 2) }) GUI.Label(new Rect(r.x + u, r.y + v, r.width, r.height), text, harm);
+        harm.normal.textColor = new Color(1, .86f, .42f, shown); GUI.Label(r, text, harm);
     }
 
     // the life of an object, over it: `at` is the middle of its top, in pixels of the window; how fast it goes, over that

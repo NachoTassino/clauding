@@ -25,6 +25,7 @@ namespace Core
         public const float Full = 100;
         public float Health { get; private set; } = Full;
         public bool Immortal = true;                      // what hurts him shows, and blasts push him, but his health stays: the sandbox starts like this
+        public float Took;                                // the harm done to him since whoever shows it last asked, though he be immortal
         public float Pain { get; private set; }          // 1 when just hurt, fading to 0: for whoever draws him
         public bool Dead => waiting > 0;
         // the jetpack: the jump key held on. It climbs as fast as he jumps, for three seconds, and fills on the ground in half a second
@@ -94,6 +95,7 @@ namespace Core
 
         void Lose(float hurt)
         {
+            Took += hurt;
             if (Immortal) return;
             Health = Math.Max(0, Health - hurt);
             if (Health > 0) return;

@@ -10,6 +10,7 @@ public class Prop
     public Mat mat;
     public string[] looks;                    // the drawings to pick from: rows from the top, joined by '/'; '.' is nothing
     public float life;                        // 0 when it has none: then it is only a look
+    public bool still;                        // it stays where it is put, and nothing breaks it: something to shoot at
     public Item item;                         // what it is in his pack, if he can take it
     public Mat holds; public float full;      // what is inside, and how many cells of it
     public Mat energy;                        // and what comes out with it when it goes off
@@ -79,7 +80,15 @@ public class Prop
                 "...CCCC.../.CCCBBCB../CCBBBBBBB./CBBBABBBBA/BBBBBBABBA/BABBBBBBAA/.BBABBAAA./..AAAAAA..",
                 "..CCCC..../.CCBBCCB../.CBBBBBBB./CCBBABBBBA/CBBBBBBBAA/BBABBBABA./.ABBBBAA../..AAAA....",
             } },
+        new Prop { name = "Muñeco de prueba", mat = Mat.Rock, still = true, looks = new[]
+            {
+                // canvas on a post, with a target on his chest
+                "....wwwww..../...wwwwwww.../...wkwwwkw.../...wwwwwww.../...wwwwwww.../....wwwww..../.....333...../..555555555../.55wwwwwww55./5wwwwwwwwwww5/" +
+                "5wwwRRRRRwww5/5wwRRwwwRRww5/5wwRwwwwwRww5/5wwRwwRwwRww5/5wwRwwwwwRww5/5wwRRwwwRRww5/5wwwRRRRRwww5/5wwwwwwwwwww5/.5wwwwwwwww5./..5wwwwwww5../" +
+                "...5555555.../.....343...../.....343...../.....343...../.....343...../...2234322.../..122222221..",
+            } },
     };
+    public static Prop Dummy => System.Array.Find(All, p => p.still);
     public static Prop Of(Item item) => System.Array.Find(All, p => p.item == item);
     public static Prop Crate => All[0];
     public static Prop Barrel => All[1];

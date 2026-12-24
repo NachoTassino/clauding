@@ -26,7 +26,7 @@ public partial class Bodies
     const float Again = 15;                    // the damage that opens another
     const float Jet = 1.9f, Rise = 1.5f;       // how fast it comes out of a hole, and how much of that goes up when the hole is at a side, in cells a step
     const float Doused = .25f;                 // the share of its outside that water has to touch to save it
-    const int Touching = 10;                   // as many cells as this are enough for all the damage of what touches it
+    const int Enough = 10;                   // as many cells as this are enough for all the damage of what touches it
 
 
     void Barrels()
@@ -47,9 +47,9 @@ public partial class Bodies
         grid.Detonate(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), Cells.Largest, b.prop.holds, (int)b.barrel.left, b.prop.energy);
     }
 
-    void Live(Body b, Barrel it)
+    // what touches it: all the harm in it, the worst of it and where, and how much of its outside is wet
+    (float sum, float worst, int outside, int water, (int x, int y, int dx, int dy) where) Touching(Body b, Mat holds)
     {
-        // what touches it
         float sum = 0, worst = 0; int outside = 0, water = 0;
         (int x, int y, int dx, int dy) where = default;
         foreach (var (x, y) in b.cells)
@@ -60,12 +60,38 @@ public partial class Bodies
                 int i = (y + dy) * grid.W + x + dx;
                 if (grid.held[i] && grid.charge[i] == 0) continue;
                 if (!grid.held[i]) { outside++; if (grid.mat[i] == (byte)Mat.Water || grid.mat[i] == (byte)Mat.Brine) water++; }
-                if (grid.mat[i] == (byte)b.prop.holds) { if (!grid.OnFire(i)) continue; }      // what it can hold does not hurt it
+                if (grid.mat[i] == (byte)holds) { if (!grid.OnFire(i)) continue; }      // what it can hold does not hurt it
                 float harm = grid.Harm(x + dx, y + dy);
                 sum += harm;
                 if (harm > worst) { worst = harm; where = (x, y, dx, dy); }
             }
-        if (worst > 0) Hurt(b, it, Mathf.Min(worst, sum / Touching) / 60, Local(b, where.x + .5f, where.y + .5f), Facing(b, where.dx, where.dy));
+        return (sum, worst, outside, water, where);
+    }
+
+    // the dummies: what would hurt anybody hurts them, and they never have less life for it
+    void Dummies()
+    {
+        foreach (var b in list)
+        {
+            if (!b.Still) continue;
+            var (sum, worst, _, _, _) = Touching(b, Mat.Air);
+            Tell(b, Mathf.Min(worst, sum / Enough) / 60);
+            var (x0, y0, x1, y1) = Around(b);
+            foreach (var blast in grid.blasts) { float power = grid.Power(blast, x0, y0, x1, y1); if (power > 0) Tell(b, Cells.Blow(blast.force, power)); }
+        }
+    }
+
+    // the number over it. A barrel is told by its life, as the object is another each time it loses a piece
+    void Tell(Body b, float much)
+    {
+        object who = (object)b.barrel ?? b;
+        harms.Add(who, much, () => { var on = list.Find(o => o == who || o.barrel != null && o.barrel == who); if (on == null || on.cells.Count == 0) return null; return new Vector2((on.x0 + on.x1 + 1) * .5f, on.y1 + 1); });
+    }
+
+    void Live(Body b, Barrel it)
+    {
+        var (sum, worst, outside, water, where) = Touching(b, b.prop.holds);
+        if (worst > 0) Hurt(b, it, Mathf.Min(worst, sum / Enough) / 60, Local(b, where.x + .5f, where.y + .5f), Facing(b, where.dx, where.dy));
         // what goes off near it
         foreach (var blast in grid.blasts)
         {
@@ -92,7 +118,7 @@ public partial class Bodies
     // `at` is on the drawing, and (du, dv) is the way out from there
     void Hurt(Body b, Barrel it, float much, Vector2 at, (int du, int dv) way)
     {
-        it.hurt = true;
+        it.hurt = true; Tell(b, much);
         it.life = Mathf.Max(0, it.life - much);
         it.since += much;
         if (it.holes.Count >= Holes || it.holes.Count > 0 && it.since < Again) return;

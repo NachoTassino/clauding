@@ -118,6 +118,7 @@ public partial class App
         player = new Player(grid, 90, Ground);
         bodies = new Bodies(grid);
         bodies.Drop(new Vector2(110, Ground + 4), Prop.Of(Item.Rock)); bodies.Drop(new Vector2(122, Ground + 4), Prop.Of(Item.Rock));
+        bodies.Drop(new Vector2(1640, Ground + 13.5f), Prop.Dummy);
         // the objects: crates, a barrel of each kind out of reach of the others, a loose block of each solid, and a chain of barrels
         foreach (var (x, y) in new[] { (100, 0), (122, 0), (111, 20) }) bodies.Drop(new Vector2(x, First + 10 + y), Prop.Crate);
         Sign(111, First + 52, "Cajas");

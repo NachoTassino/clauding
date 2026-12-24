@@ -3,16 +3,20 @@ using Core;
 using UnityEngine;
 
 // The projectiles in the air. They are not in the grid: each goes along its way cell by cell, and strikes the first thing that stands,
-// terrain, powder or object. Gas and flames they go through, and liquid, which slows them.
+// terrain, powder or object. Gas and flames they go through, and liquid, which slows them. What each does is told by its row of the
+// table, already changed by the modules of its shot: see Sim/Weapons
 public class Shots
 {
-    struct Shot { public Vector2 at, speed; public int age, life; public float gone, began; public int bounced; public Projectile kind; }
-    readonly List<Shot> list = new List<Shot>();
+    public class Shot { public Vector2 at, speed, from; public int age, life, bounced; public float gone, began, left; public Projectile kind; public List<Thrown> then; public HashSet<object> through; }
+    struct Hit { public Shot s; public Vector2 at, way; public float fast; public int x, y; public Bodies.Body on; public bool ends; }
+    public readonly List<Shot> list = new List<Shot>();
     readonly List<(Vector2 at, int r, int age, Color hue)> rings = new List<(Vector2, int, int, Color)>();      // of those that go off
+    readonly List<(Vector2 from, Vector2 to, int age, Color hue)> bolts = new List<(Vector2, Vector2, int, Color)>();      // of those that are there at once
     public int Count => list.Count;
     public float Reached { get { float x = 0; foreach (var s in list) x = Mathf.Max(x, s.at.x); return x; } }      // the furthest to the right: for the self-test
     public float Height => list.Count == 0 ? 0 : list[0].at.y;
     const float Wet = .1f;                     // the share of its speed it loses in a step inside a liquid
+    const int Most = 400;                      // shortcut: past so many in the air no trigger lets go what it carries, raise it if chains that long are wanted
 
     public static bool Stops(Cells grid, float x, float y)
     {
@@ -21,44 +25,97 @@ public class Shots
     }
 
     // from his shoulder to the muzzle first: with a wall in between, it strikes that
-    public void Launch(Cells grid, Vector2 shoulder, Vector2 way, float muzzle, Projectile kind, float faster)
+    public void Launch(Cells grid, Vector2 shoulder, Vector2 way, float muzzle, Projectile kind, float faster, List<Thrown> then = null)
     {
         float far = 0; while (far < muzzle && !Stops(grid, shoulder.x + way.x * (far + 1), shoulder.y + way.y * (far + 1))) far++;
-        float fast = Random.Range(kind.slowest, kind.fastest) * faster;
-        list.Add(new Shot { at = shoulder + way * far, speed = way * fast, began = fast, life = kind.life + Random.Range(-kind.more, kind.more + 1), kind = kind });
+        float fast = Random.Range(kind.slowest, kind.fastest) * faster; var at = shoulder + way * far;
+        // (one with no speed of its own still faces somewhere)
+        list.Add(new Shot { at = at, from = at, speed = way * Mathf.Max(fast, .001f), began = Mathf.Max(fast, .001f), life = Mathf.Max(1, kind.life + Random.Range(-kind.more, kind.more + 1)), kind = kind, then = then });
     }
+
+    // the same, turned as the shot says
+    public void Launch(Cells grid, Vector2 from, float angle, float muzzle, Thrown t) { float a = angle + t.turn * Mathf.Deg2Rad; Launch(grid, from, new Vector2(Mathf.Cos(a), Mathf.Sin(a)), muzzle, t.what, t.speed, t.then); }
 
     public void Step(Cells grid, Bodies bodies, Exhaust exhaust)
     {
         // all of them move before any of them breaks something, so that those that come together strike the same thing
-        var hits = new List<(Shot s, int x, int y, Bodies.Body on)>();
+        var hits = new List<Hit>(); var carried = new List<(Vector2 at, Vector2 way, List<Thrown> what)>();
         for (int i = list.Count - 1; i >= 0; i--)
         {
-            var s = list[i];
-            s.speed *= 1 - s.kind.drag - (grid.KindAt(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y)) == Kind.Liquid ? Wet : 0); s.speed.y -= s.kind.falls;
-            int hops = Mathf.Max(1, Mathf.CeilToInt(s.speed.magnitude)); bool ends = false;
+            var s = list[i]; var p = s.kind;
+            s.speed *= 1 - p.drag - (p.eats == 0 && grid.KindAt(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y)) == Kind.Liquid ? Wet : 0); s.speed.y -= p.falls;
+            if (p.homes > 0 || p.turns > 0) Seek(s, bodies);
+            if (p.eats > 0) { bodies.Swallow(s.at, p.eats); grid.Devour(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), p.eats); s.at += s.speed; if (++s.age >= s.life) { list.RemoveAt(i); rings.Add((s.at, p.eats, 0, Hue(p))); } continue; }
+            if (p.timer > 0 && s.age == p.timer && s.then != null) { carried.Add((s.at, s.speed.normalized, s.then)); s.then = null; Burst(exhaust, s.at, 3, Hue(p)); }
+            Hit Now(int x, int y, Bodies.Body on, bool last) => new Hit { s = s, at = s.at, way = s.speed.normalized, fast = s.speed.magnitude, x = x, y = y, on = on, ends = last };
+
+            int hops = Mathf.Max(1, Mathf.CeilToInt(s.speed.magnitude)); bool ends = false; float hop = s.speed.magnitude / hops;
             for (int k = 0; k < hops && !ends; k++)
             {
-                var to = s.at + s.speed / hops;
-                if (!Stops(grid, to.x, to.y)) { s.at = to; s.gone += s.speed.magnitude / hops; continue; }
-                int x = Mathf.FloorToInt(to.x), y = Mathf.FloorToInt(to.y);
-                hits.Add((s, x, y, bodies.Holding(x, y))); ends = s.bounced == s.kind.bounces;
-                if (ends) break;
-                s.bounced++; s.speed = Off(grid, s.at, s.speed) * s.kind.keeps; s.gone = 0;
+                var to = s.at + s.speed / hops; int x = Mathf.FloorToInt(to.x), y = Mathf.FloorToInt(to.y);
+                if (Stops(grid, to.x, to.y))
+                {
+                    var on = bodies.Holding(x, y); var mat = grid.Get(x, y);
+                    if (on != null && on.Lives && p.pierces)
+                    {
+                        // through it, and it hurts it once
+                        object who = (object)on.barrel ?? on;
+                        if ((s.through ??= new HashSet<object>()).Add(who)) hits.Add(Now(x, y, on, false));
+                    }
+                    else if (p.bores && (on == null || !on.Lives) && Core.Material.All[(int)mat].tough <= p.digs) hits.Add(Now(x, y, on, true));      // it bites there, and goes on
+                    else
+                    {
+                        // off what does not live it bounces, if it still can
+                        ends = s.bounced >= p.bounces || on != null && on.Still; hits.Add(Now(x, y, on, ends));
+                        if (ends) break;
+                        s.bounced++; s.speed = Off(grid, s.at, s.speed) * p.keeps; s.gone = 0; continue;
+                    }
+                }
+                s.at = to; s.gone += hop; s.left += hop;
+                if (p.trails != Mat.Air && s.left >= 3 && grid.Get(x, y) == Mat.Air && s.gone > 6) { s.left = 0; grid.Set(x, y, p.trails); }
             }
-            if (!ends && ++s.age < s.life && s.speed.magnitude > .08f) { list[i] = s; continue; }
+            bool still = s.speed.magnitude < .08f && s.life > 2 && !p.waits;
+            if (!ends && ++s.age < s.life && !still) continue;
             list.RemoveAt(i);
+            if (p.look == Projectile.Look.Bolt || p.look == Projectile.Look.Beam) bolts.Add((s.from, s.at, 0, Hue(p)));
             // out in the air: those that go off do so just the same
-            if (!ends && s.kind.hole > 0) hits.Add((s, Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), null));
+            if (!ends && !p.bores && (p.hole > 0 || p.blast > 0 || p.amount > 0)) hits.Add(Now(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), null, true));
         }
-        foreach (var (s, x, y, on) in hits)
+        foreach (var h in hits)
         {
-            Burst(exhaust, s, s.kind.bounces > 0 ? 2 : 4, Hue(s.kind));
-            if (grid.In(x, y) && Stops(grid, x, y)) Burst(exhaust, s, 2, App.Colour((byte)grid.Get(x, y), 128));         // and of what it strikes
-            if (s.kind.hole > 3) { rings.Add((s.at, s.kind.hole, 0, Hue(s.kind))); Burst(exhaust, s, 10, Hue(s.kind)); }
-            bodies.Shot(s.at, x, y, s.speed.normalized, s.kind, s.kind.harm * (s.kind.fades ? s.speed.magnitude / s.began : 1), on);
+            var p = h.s.kind; bool bites = h.ends;
+            if (p.blast == 0) Burst(exhaust, h.at, bites ? 4 : 2, Hue(p));
+            if (grid.In(h.x, h.y) && Stops(grid, h.x, h.y)) Burst(exhaust, h.at, 2, App.Colour((byte)grid.Get(h.x, h.y), 128));         // and of what it strikes
+            if (bites && p.hole > 3) { rings.Add((h.at, p.hole, 0, Hue(p))); Burst(exhaust, h.at, 10, Hue(p)); }
+            bodies.Shot(h.at, h.x, h.y, h.way, p, p.harm * (p.fades ? h.fast / h.s.began : 1), h.on, bites);
+            if (!bites || p.bores) continue;
+            int cx = Mathf.FloorToInt(h.at.x), cy = Mathf.FloorToInt(h.at.y);
+            if (p.blast > 0) grid.Detonate(cx, cy, p.blast, Mat.Air, 0, Mat.Fire);
+            if (p.frees != Mat.Air) grid.Release(cx, cy, Mathf.Max(3, p.hole), p.frees, p.digs);
+            if (p.amount > 0) grid.Spill(cx, cy, p.spills, p.amount);
+            if (h.s.then != null) { carried.Add((h.at, h.way, h.s.then)); h.s.then = null; }
         }
+        foreach (var (at, way, what) in carried) foreach (var t in what) if (list.Count < Most) Launch(grid, at, Mathf.Atan2(way.y, way.x), 0, t);
         for (int i = rings.Count - 1; i >= 0; i--) { var g = rings[i]; g.age++; if (g.age > 9) rings.RemoveAt(i); else rings[i] = g; }
+        for (int i = bolts.Count - 1; i >= 0; i--) { var g = bolts[i]; g.age++; if (g.age > 8) bolts.RemoveAt(i); else bolts[i] = g; }
+    }
+
+    // towards the nearest of what lives and is there to be shot at. As in Noita: each step it loses some of its speed and gains so much that
+    // way; or it only turns, no more than so far
+    static void Seek(Shot s, Bodies bodies)
+    {
+        var p = s.kind; float least = p.sees; Vector2? goal = null;
+        foreach (var b in bodies.list)
+        {
+            if (!b.Still || b.cells.Count == 0 || s.through != null && s.through.Contains(b)) continue;
+            var middle = new Vector2((b.x0 + b.x1 + 1) * .5f, (b.y0 + b.y1 + 1) * .5f); float far = (middle - s.at).magnitude;
+            if (far < least) (least, goal) = (far, middle);
+        }
+        if (goal == null) return;
+        var way = (goal.Value - s.at).normalized;
+        if (p.homes > 0) { s.speed = s.speed * p.steady + way * p.homes / 60; return; }
+        float now = Mathf.Atan2(s.speed.y, s.speed.x), turn = Mathf.Clamp(Mathf.DeltaAngle(now * Mathf.Rad2Deg, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg) * Mathf.Deg2Rad, -p.turns, p.turns);
+        s.speed = new Vector2(Mathf.Cos(now + turn), Mathf.Sin(now + turn)) * s.speed.magnitude;
     }
 
     // the way it goes on after striking what is before it: which way that faces is told by the cells round it that stand
@@ -71,34 +128,65 @@ public class Shots
     }
 
     static Color Hue(Projectile p) => new Color((p.colour >> 16) / 255f, (p.colour >> 8 & 255) / 255f, (p.colour & 255) / 255f);
-    static void Burst(Exhaust exhaust, Shot s, int sparks, Color hue) { for (int k = 0; k < sparks; k++) exhaust.Spark(s.at, hue, hue * .4f); }
+    static void Burst(Exhaust exhaust, Vector2 at, int sparks, Color hue) { for (int k = 0; k < sparks; k++) exhaust.Spark(at, hue, hue * .4f); }
 
-    // a white head, and a tail of its colour as long as what it has just gone
+    // ---- how they look
+    static readonly Color White = new Color(1, .97f, .9f);
     public void Draw(Color32[] pixels, Cells grid, Glow glow)
     {
+        // laid over what is there; what stands is before it
+        void Dot(int x, int y, Color c, float much, bool over = false) { if (!grid.In(x, y) || !over && Stops(grid, x, y)) return; int i = y * grid.W + x; pixels[i] = Color32.Lerp(pixels[i], c, much); }
+        void Lamp(Vector2 at, Color hue, float much) { int x = Mathf.FloorToInt(at.x), y = Mathf.FloorToInt(at.y); if (grid.In(x, y)) glow.Lamp(x, y, new Vector3(hue.r, hue.g, hue.b) * much); }
         foreach (var s in list)
         {
-            var hue = Hue(s.kind); int size = s.kind.size; var back = -s.speed.normalized; float tail = Mathf.Min(s.gone, 5 + s.speed.magnitude * 1.3f);
-            // a round one is a ball of light; its tail is behind it
-            if (size > 1)
-                for (int v = -size - 2; v <= size + 2; v++)
-                    for (int u = -size - 2; u <= size + 2; u++)
-                    {
-                        float far = Mathf.Sqrt(u * u + v * v); int x = Mathf.FloorToInt(s.at.x) + u, y = Mathf.FloorToInt(s.at.y) + v;
-                        if (far > size + 2 || !grid.In(x, y) || Stops(grid, x, y)) continue;
-                        int i = y * grid.W + x; pixels[i] = Color32.Lerp(pixels[i], Color.Lerp(Color.white, hue, far / size), far <= size ? 1 : .35f);
-                    }
-            for (int side = -1; side <= 1; side++)
-                for (float d = 0; d <= tail; d++)
+            var p = s.kind; var hue = Hue(p); int size = p.size, cx = Mathf.FloorToInt(s.at.x), cy = Mathf.FloorToInt(s.at.y); var look = p.look;
+            if (look == Projectile.Look.Bolt || look == Projectile.Look.Beam) continue;                  // seen once they are there
+            for (int v = -size - 2; v <= size + 2 && look != Projectile.Look.Streak; v++)
+                for (int u = -size - 2; u <= size + 2; u++)
                 {
-                    if (side != 0 && d > 5 || size > 1 && d < size) { if (side != 0) break; continue; }                                             // the head is three wide
-                    var p = s.at + back * d + new Vector2(-back.y, back.x) * side; int x = Mathf.FloorToInt(p.x), y = Mathf.FloorToInt(p.y);
-                    if (!grid.In(x, y) || Stops(grid, p.x, p.y)) continue;
-                    var c = side == 0 ? Color.Lerp(new Color(1, .97f, .9f), hue, d / 7) : hue; int i = y * grid.W + x;
-                    pixels[i] = Color32.Lerp(pixels[i], c, side == 0 ? 1 - .85f * d / tail : .7f - d * .1f);
+                    float far = Mathf.Sqrt(u * u + v * v);
+                    if (look == Projectile.Look.Ball) { if (far <= size + 2) Dot(cx + u, cy + v, Color.Lerp(Color.white, hue, far / size), far <= size ? 1 : .35f); }
+                    else if (look == Projectile.Look.Solid) { if (far <= size + .3f) Dot(cx + u, cy + v, hue * (1.1f + .12f * (v - u)), 1); }
+                    else if (look == Projectile.Look.Saw)
+                    {
+                        // teeth that go round
+                        float edge = size + (Mathf.Repeat(Mathf.Atan2(v, u) * 6 / (2 * Mathf.PI) + s.age * .23f, 1) < .5f ? .4f : -.9f);
+                        if (far <= edge) Dot(cx + u, cy + v, far < 1.2f ? new Color(.2f, .2f, .25f) : far > size - 1.2f ? Color.white : hue * .8f, 1);
+                    }
+                    else if (far <= size + 1)
+                    {
+                        // nothing in the middle, and round it what it is swallowing
+                        float turn = Mathf.Repeat(Mathf.Atan2(v, u) / (2 * Mathf.PI) * 3 + s.age * .08f + far * .12f, 1);
+                        Dot(cx + u, cy + v, far > size - 2.5f ? Color.Lerp(hue, Color.white, turn * .6f) : new Color(.02f, 0, .04f), far > size - 2.5f ? .35f + .6f * turn : .96f, true);
+                    }
                 }
-            int gx = Mathf.FloorToInt(s.at.x), gy = Mathf.FloorToInt(s.at.y);
-            if (grid.In(gx, gy)) glow.Lamp(gx, gy, new Vector3(hue.r, hue.g, hue.b) * (size > 1 ? 1.8f : .9f));
+            bool dark = look == Projectile.Look.Solid || look == Projectile.Look.Saw || look == Projectile.Look.Hole;
+            if (!dark)
+            {
+                var back = -s.speed.normalized; float tail = Mathf.Min(s.gone, 5 + s.speed.magnitude * 1.3f); bool round = look == Projectile.Look.Ball;
+                for (int side = -1; side <= 1; side++)
+                    for (float d = round ? size : 0; d <= tail; d++)
+                    {
+                        if (side != 0 && (round || d > 5)) break;                                             // the head is three wide
+                        var q = s.at + back * d + new Vector2(-back.y, back.x) * side;
+                        Dot(Mathf.FloorToInt(q.x), Mathf.FloorToInt(q.y), side == 0 ? Color.Lerp(White, hue, d / 7) : hue, side == 0 ? 1 - .85f * d / tail : .7f - d * .1f);
+                    }
+            }
+            // a charge winks, the faster the nearer its time is
+            if (p.blast > 0 && s.age / Mathf.Max(3, (s.life - s.age) / 10) % 2 == 0) { Dot(cx, cy + size, Color.white, 1); Dot(cx, cy + size + 1, new Color(1, .5f, .1f), 1); Lamp(s.at, new Color(1, .4f, .1f), 1.2f); }
+            else if (!dark || look == Projectile.Look.Hole) Lamp(s.at, hue, look == Projectile.Look.Hole ? 1.4f : size > 1 ? 1.8f : .9f);
+        }
+        foreach (var (from, to, age, hue) in bolts)
+        {
+            // crooked, another way each step, or a straight beam
+            float far = (to - from).magnitude, old = age / 9f; var way = (to - from) / Mathf.Max(1, far); var across = new Vector2(-way.y, way.x); bool beam = hue.b < .7f; const float Joint = 7;
+            float Bent(int joint) => beam || joint == 0 || joint * Joint >= far ? 0 : (Mathf.Repeat(Mathf.Sin(joint * 12.9f + age / 2 * 78.2f + from.x) * 43758.5f, 1) - .5f) * 13;
+            for (float d = 0; d <= far; d += .4f)
+            {
+                int joint = (int)(d / Joint); float off = Mathf.Lerp(Bent(joint), Bent(joint + 1), d / Joint - joint); var q = from + way * d + across * off;
+                for (int side = -1; side <= 1; side++) Dot(Mathf.FloorToInt(q.x + across.x * side), Mathf.FloorToInt(q.y + across.y * side), side == 0 ? Color.white : hue, (side == 0 ? 1 : .6f) * (1 - old), beam);
+                if ((int)(d * 2.5f) % 30 == 0) Lamp(q, hue, 1.6f * (1 - old));
+            }
         }
         foreach (var (at, r, age, hue) in rings)
         {
@@ -107,11 +195,10 @@ public class Shots
             for (int v = -r; v <= r; v++)
                 for (int u = -r; u <= r; u++)
                 {
-                    float far = Mathf.Sqrt(u * u + v * v); int x = cx + u, y = cy + v;
-                    if (far > edge || !grid.In(x, y) || Stops(grid, x, y)) continue;
-                    int i = y * grid.W + x; pixels[i] = Color32.Lerp(pixels[i], Color.Lerp(hue, Color.white, far > edge - 2 ? .6f : 0), (far > edge - 2 ? .9f : .45f) * (1 - old));
+                    float far = Mathf.Sqrt(u * u + v * v);
+                    if (far <= edge) Dot(cx + u, cy + v, Color.Lerp(hue, Color.white, far > edge - 2 ? .6f : 0), (far > edge - 2 ? .9f : .45f) * (1 - old));
                 }
-            if (grid.In(cx, cy)) glow.Lamp(cx, cy, new Vector3(hue.r, hue.g, hue.b) * 5 * (1 - old));
+            Lamp(at, hue, 5 * (1 - old));
         }
     }
 }
@@ -119,31 +206,47 @@ public class Shots
 public partial class Bodies
 {
     // A projectile strikes at the cell (x, y), of the object `on` or of the terrain, or goes off there in the air. It pushes the object, and
-    // takes life from a barrel; what is brittle cracks, and what is soft enough loses a bite. One that goes off does it to all within its reach
-    public void Shot(Vector2 at, int x, int y, Vector2 way, Projectile p, float harm, Body on)
+    // takes life from what has it. If it `bites`, and does not go on or bounce, what is brittle cracks and what is soft enough loses a
+    // piece; one that goes off does it to all within its reach
+    public void Shot(Vector2 at, int x, int y, Vector2 way, Projectile p, float harm, Body on, bool bites)
     {
         int cx = Mathf.FloorToInt(at.x), cy = Mathf.FloorToInt(at.y);
-        if (p.splash > 0)
+        void Wound(Body b, float much, float px, float py, float fx, float fy) { if (b.barrel != null) Hurt(b, b.barrel, much, Local(b, px, py), Facing(b, fx, fy)); else if (b.Still) Tell(b, much); }
+        if (p.splash > 0 && bites)
             foreach (var b in list)
             {
                 if (b == on) continue;
                 var (x0, y0, x1, y1) = Around(b); int nx = Mathf.Clamp(cx, x0, x1), ny = Mathf.Clamp(cy, y0, y1); float far = new Vector2(nx - cx, ny - cy).magnitude;
-                if (far >= p.hole || !grid.Reaches(cx, cy, nx, ny, p.digs)) continue;
-                b.physics.linearVelocity += (Pose(b).p - at).normalized * Mathf.Min(p.shoves * (1 - far / p.hole) / b.physics.mass, 5); b.physics.awake = true;
-                if (b.barrel != null) Hurt(b, b.barrel, p.splash, Local(b, nx + .5f, ny + .5f), Facing(b, cx - nx, cy - ny));
+                if (far >= Mathf.Max(3, p.hole) || !grid.Reaches(cx, cy, nx, ny, p.digs)) continue;
+                if (!b.Still) { b.physics.linearVelocity += (Pose(b).p - at).normalized * Mathf.Min(p.shoves * (1 - far / Mathf.Max(3, p.hole)) / b.physics.mass, 5); b.physics.awake = true; }
+                Wound(b, p.splash, nx + .5f, ny + .5f, cx - nx, cy - ny);
             }
         bool cracked = false;
         if (on != null && list.Contains(on))
         {
-            on.physics.linearVelocity += way * Mathf.Min(p.shoves / on.physics.mass, 5); on.physics.awake = true;
-            if (on.barrel != null) Hurt(on, on.barrel, harm, Local(on, x + .5f, y + .5f), Facing(on, -way.x, -way.y));
-            else cracked = Snap(on, at, p.blow);
+            if (!on.Still) { on.physics.linearVelocity += way * Mathf.Min(p.shoves / on.physics.mass, 5); on.physics.awake = true; }
+            if (on.Lives) Wound(on, harm + (bites ? p.splash : 0), x + .5f, y + .5f, -way.x, -way.y);
+            else cracked = bites && p.blow > 0 && Snap(on, at, p.blow);
         }
-        else if (on == null) cracked = Pane(x, y) && SnapRoom(way * 6, at, p.blow);
-        if (p.hole == 0 || p.hole <= 3 && (cracked || on?.barrel != null)) return;
+        else if (on == null && bites && p.blow > 0) cracked = Pane(x, y) && SnapRoom(way * 6, at, p.blow);
+        if (!bites || p.hole == 0 || p.hole <= 3 && (cracked || on != null && on.Lives)) return;
         // (a wide one from the last free cell, as from inside the wall it would reach nothing)
         if (p.hole > 3) (x, y) = (cx, cy);
         grid.Chip(x, y, p, way.x, way.y);
         Cut(new Vector2(x + .5f, y + .5f), p.hole, p.digs);
+    }
+
+    // a hole that swallows: objects lose what is within it and are pulled to it from further off, and what lives is hurt
+    public void Swallow(Vector2 at, int r)
+    {
+        const float Pull = 100;
+        foreach (var b in list)
+        {
+            var (x0, y0, x1, y1) = Around(b); var near = new Vector2(Mathf.Clamp(at.x, x0, x1 + 1), Mathf.Clamp(at.y, y0, y1 + 1)); float far = (near - at).magnitude;
+            if (b.Lives && far < r) { if (b.barrel != null) Hurt(b, b.barrel, .5f, Local(b, near.x, near.y), Facing(b, at.x - near.x, at.y - near.y)); else Tell(b, .5f); }
+            if (b.Still || far > Pull) continue;
+            b.physics.linearVelocity += (at - Pose(b).p).normalized * 1.1f * (1 - far / Pull); b.physics.awake = true;
+        }
+        Cut(at, r, 99);
     }
 }

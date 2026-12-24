@@ -924,7 +924,8 @@ public partial class SelfTest : MonoBehaviour
         int Blue(int x, int y) { var c = app.Seen(x, y); return (c.g + c.b) / 2 - c.r; }      // how far it leans to the colour of the water
         float surface = seen.levels.TryGetValue(Mat.Water, out var lv) ? lv : 0; int cy = Mathf.RoundToInt(seen.physics.position.y * 10), sandy = Blue(320, 15); var boat = app.bodies.list.Find(b => b != seen);
         int inside = Mathf.RoundToInt(surface) - 5, bx = Mathf.RoundToInt(boat.physics.position.x * 10); int wetRows = 0; foreach (var c in app.veil.over) if (c.a > 0) wetRows++;
-        Add("what is under a liquid is seen through it", Blue(350, cy - 12) > Blue(350, cy + 12) + 25 && sandy > -40 && app.grid.Get(bx, inside) == Mat.Air && Blue(bx, inside) < 15 && wetRows > 25 && wetRows < Figure.H - 8,
+        float Along(int y) { float sum = 0; for (int x = 340; x <= 360; x++) sum += Blue(x, y); return sum / 21; }      // (its grain is drawn by lot: one cell says little)
+        Add("what is under a liquid is seen through it", Along(cy - 12) > Along(cy + 12) + 18 && sandy > -40 && app.grid.Get(bx, inside) == Mat.Air && Blue(bx, inside) < 15 && wetRows > 25 && wetRows < Figure.H - 8,
             "crate, blue under " + Blue(350, cy - 12) + " and over " + Blue(350, cy + 12) + " the surface at " + surface.ToString("0") + "; sand " + sandy + "; inside the boat " + Blue(bx, inside) + "; " + wetRows + " rows of the model wet");
 
         // the shine is on the surface, and not under what is in the water, him included
@@ -1098,7 +1099,7 @@ public partial class SelfTest : MonoBehaviour
         {
             // all of them, or those named after --sections, so that several copies share them out
             var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Speed", () => { Speed(); Sandbox(); }),
-                ("Wood", Wood), ("Objects", Objects), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Weapons", Weapons), ("Chaos", Chaos) };
+                ("Wood", Wood), ("Objects", Objects), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Chaos", Chaos) };
             var took = new List<string>(); var watch = new System.Diagnostics.Stopwatch();
             foreach (var part in parts)
             {

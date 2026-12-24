@@ -15,6 +15,7 @@ public partial class App
     public Shots shots = new Shots();
     public Vector2 target;                           // the cell he aims at
     public bool firing;                              // the trigger is down
+    public bool limitless;                           // the weapons never lack energy: for the sandbox
     Toolbar draws, guns;                             // the bar of each
     static readonly System.Random Dice = new System.Random();
     const float Muzzle = 13;                         // cells from his shoulder
@@ -47,10 +48,7 @@ public partial class App
             piece.lit = () => Gun?.type == type;
             if (i < arms.Length) arms[i] = new Weapon(type, Dice);
         }
-        pack.items[0] = Item.Rock; pack.bag[0] = Item.Rock; { int at = 1; foreach (var part in new Part[] { Module.Faster, Module.Faster, Module.Slower, Module.Slower, Projectile.Ball, Projectile.Ball, Projectile.Ball, Projectile.Orb, Projectile.Orb }) pack.bag[at++] = part; }
-        guns.Space();
-        guns.Label("Poner en la mochila");
-        foreach (var part in Part.All) guns.Add(Menu.Look(part), part.name + ": " + part.about, () => { int at = System.Array.IndexOf(pack.bag, null); if (at >= 0) pack.bag[at] = part; });
+        pack.items[0] = Item.Rock; pack.bag[0] = Item.Rock; { int at = 1; foreach (var part in new Part[] { Module.Two, Module.Faster, Module.Homing, Projectile.Trigger, Projectile.Ball, Projectile.Orb, Projectile.Digger, Projectile.Bomb }) pack.bag[at++] = part; }
         Switch(draws);
     }
 
@@ -69,9 +67,12 @@ public partial class App
         if (armed && firing && !player.Dead && Gun != null)
         {
             var out_ = new List<Thrown>();
+            // (enough for anything, and what is left of it is not kept)
+            if (limitless) Gun.energy = 1e6f;
             Gun.Fire(out_, Dice);
+            if (limitless) Gun.energy = Gun.most;
             float angle = Mathf.Atan2(Aim.y, Aim.x);
-            foreach (var o in out_) { float a = angle + o.turn * Mathf.Deg2Rad; shots.Launch(grid, Shoulder, new Vector2(Mathf.Cos(a), Mathf.Sin(a)), Muzzle, o.what, o.speed); }
+            foreach (var o in out_) shots.Launch(grid, Shoulder, angle, Muzzle, o);
         }
         shots.Step(grid, bodies, exhaust);
     }
@@ -112,5 +113,5 @@ public partial class App
         }
         return found;
     }
-    public bool Pick() { var b = Near(); if (b == null || player.Dead || !pack.Take(b.prop.item)) return false; bodies.Remove(b); return true; }
+    public bool Pick() { var b = Near(); if (b == null || player.Dead || !pack.Stow(b.prop.item)) return false; bodies.Remove(b); return true; }
 }

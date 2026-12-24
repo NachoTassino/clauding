@@ -19,6 +19,8 @@ public partial class Bodies
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
         public List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
+        public bool Still => prop != null && prop.still;
+        public bool Lives => Still || barrel != null;                       // what is hurt, rather than broken
         internal (Vector2 p, float cos, float sin) placed; internal bool whole;      // where it was last written, and whether every pixel found its cell
         public float wet;                                                   // the share of it under liquid
         internal int joined;                                                // what it is joined to, in the last survey of the grid
@@ -38,6 +40,7 @@ public partial class Bodies
     const float Upright = 50;                  // how hard the liquid turns a crate flat: enough to hold it, not to ignore a player on its edge
 
     public readonly List<Body> list = new List<Body>();
+    public readonly Harms harms = new Harms();
     readonly Cells grid;
     readonly Dictionary<int, PhysicsBody> ground = new Dictionary<int, PhysicsBody>();
     // for each set of joined liquid (see Cells.Joined): what the objects in it put aside beyond their cells, how wide they are
@@ -107,7 +110,7 @@ public partial class Bodies
         for (int i = list.Count - 1; i >= 0; i--)
         {
             var b = list[i];
-            if (digs < int.MaxValue && (b.barrel != null || Core.Material.All[(int)b.mat].tough > digs)) continue;
+            if (digs < int.MaxValue && (b.Lives || Core.Material.All[(int)b.mat].tough > digs)) continue;
             var pose = Pose(b);
             var shape = b.shape;
             if ((pose.p - at).magnitude > Reach(shape) + radius) continue;
@@ -117,9 +120,10 @@ public partial class Bodies
                 {
                     if (!shape.Has(u, v) || (World(pose, shape, u + .5f, v + .5f) - at).sqrMagnitude > (radius + .5f) * (radius + .5f)) continue;
                     if (digs < int.MaxValue && radius > 3) { var c = World(pose, shape, u + .5f, v + .5f); if (!grid.Reaches(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.y), Mathf.FloorToInt(c.x), Mathf.FloorToInt(c.y), digs)) continue; }
+                    if (b.Still) { cut = true; continue; }                          // whole, or not at all
                     Lose(b, u, v); cut = true;
                 }
-            if (cut) Remake(i, true);
+            if (cut && b.Still) Remove(b); else if (cut) Remake(i, true);
         }
     }
 
@@ -156,6 +160,7 @@ public partial class Bodies
         for (int i = list.Count - 1; i >= 0; i--)
         {
             var b = list[i];
+            if (b.Still) { foreach (var (x, y) in b.cells) if (grid.mat[y * grid.W + x] != (byte)b.mat) { b.whole = false; break; } continue; }      // what was eaten of it comes back
             bool lost = false;
             for (int k = 0; k < b.cells.Count; k++)
             {
@@ -172,7 +177,7 @@ public partial class Bodies
     Body Create(Shape shape, Mat mat, Vector2 centre, PhysicsRotate turn, Vector2 velocity, float spin, Prop prop = null)
     {
         var def = PhysicsBodyDefinition.defaultDefinition;
-        def.type = PhysicsBody.BodyType.Dynamic;
+        def.type = prop != null && prop.still ? PhysicsBody.BodyType.Static : PhysicsBody.BodyType.Dynamic;
         def.position = centre / Unit;
         def.rotation = turn;
         def.linearVelocity = velocity;
@@ -244,13 +249,14 @@ public partial class Bodies
             if (!beyond.TryGetValue(root, out var sum)) sum.top = float.MaxValue;
             beyond[root] = (sum.more + b.beyond, sum.wide + b.x1 - b.x0 + 1, Mathf.Min(sum.top, b.y1 + 1), Mathf.Max(sum.bottom, b.y0));
         }
-        foreach (var b in list) Float(b);
+        foreach (var b in list) if (!b.Still) Float(b);
         var bears = new (float net, float turn, float load)[list.Count]; var middles = new float[list.Count];
         for (int i = 0; i < bears.Length; i++) middles[i] = Pose(list[i]).p.x;
         Parallel.For(0, bears.Length, i => bears[i] = Bears(list[i], middles[i]));
-        for (int i = 0; i < bears.Length; i++) Carry(list[i], bears[i]);
+        for (int i = 0; i < bears.Length; i++) if (!list[i].Still) Carry(list[i], bears[i]);
         Blasted();
         Barrels();
+        Dummies();
         Attracted();
         if (player != null) { Meet(player); Smash(player); }
         foreach (var b in list) { b.age++; b.before = b.physics.linearVelocity; }
@@ -264,7 +270,7 @@ public partial class Bodies
         for (int i = 0; i < covers.Length; i++)
             if (covers[i] != null) { Write(list[i], covers[i]); list[i].placed = poses[i]; list[i].whole = list[i].cells.Count == covers[i].Count; }
         grid.spared.Clear();
-        foreach (var b in list) if (b.barrel != null) foreach (var (x, y) in b.cells) grid.spared.Add(y * grid.W + x);
+        foreach (var b in list) if (b.Lives) foreach (var (x, y) in b.cells) grid.spared.Add(y * grid.W + x);
     }
 
     // takes it out of the grid; or, with `stay`, only out of the cells without that mark
@@ -537,6 +543,7 @@ public partial class Bodies
         foreach (var blast in grid.blasts)
             foreach (var b in list)
             {
+                if (b.Still) continue;
                 var (x0, y0, x1, y1) = Around(b);
                 float power = grid.Power(blast, x0, y0, x1, y1);
                 if (power <= 0) continue;
@@ -594,13 +601,13 @@ public partial class Bodies
         if (player.Push != 0)
         {
             var b = Holding(player.PushX, player.PushY);
-            if (b != null && b != under && b.physics.linearVelocity.x * player.Push < ShoveSpeed)
+            if (b != null && b != under && !b.Still && b.physics.linearVelocity.x * player.Push < ShoveSpeed)
                 b.physics.ApplyForceToCenter(new Vector2(player.Push * Shove, 0), true);
         }
 
         foreach (var b in list)
         {
-            int depth = b == under ? 0 : Depth(b, player);          // how far up from its feet the object reaches into him
+            int depth = b == under || b.Still ? 0 : Depth(b, player);          // how far up from its feet the object reaches into him
             if (depth == 0) continue;
             var (p, _, _) = Pose(b);
             var v = b.physics.linearVelocity;

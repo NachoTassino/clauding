@@ -116,7 +116,7 @@ public partial class App : MonoBehaviour
         bar.Label("Objetos");
         foreach (var prop in Prop.All)
         {
-            var piece = bar.Add(prop.Icon(), prop.name + " de " + Core.Material.All[(int)prop.mat].name + ": cada clic pone uno" + (prop == Prop.Crate ? "  (B)" : ""), () => { placing = prop; Take(Tool.Place); });
+            var piece = bar.Add(prop.Icon(), (prop.still ? prop.name : prop.name + " de " + Core.Material.All[(int)prop.mat].name) + ": cada clic pone uno" + (prop == Prop.Crate ? "  (B)" : ""), () => { placing = prop; Take(Tool.Place); });
             piece.lit = () => tool == Tool.Place && placing == prop;
         }
         var pulse = bar.Add(Toolbar.Icon("............/............/############/#++++++++++#/#++++++....#/#++++++....#/#++++++....#/#++++++++++#/############/............/............/............"),
@@ -164,6 +164,7 @@ public partial class App : MonoBehaviour
         var m = grid.In(x, y) ? grid.Get(x, y) : Mat.Air;
         if (m == Mat.Air) return null;
         var body = bodies.Holding(x, y); var prop = body?.prop;
+        if (prop != null && prop.still) return prop.name + "  (inmortal)";
         if (prop != null) return prop.name + " de " + Core.Material.All[(int)m].name + "  (objeto)" + (body.barrel != null ? "   vida " + Mathf.CeilToInt(body.barrel.life) + "%" : prop.life > 0 ? "   chatarra" : "");
         return NameOf(m) + (Solid(m) && m != Mat.Actor ? grid.Holds(x, y) ? "  (objeto)" : "  (terreno)" : "");
     }
@@ -204,6 +205,8 @@ public partial class App : MonoBehaviour
         Shoot();
         bodies.Step(player.Dead ? null : player);
         bodies.Show(exhaust);
+        if (player.Took > 0) { var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall)); he.Took = 0; }
+        bodies.harms.Step();
         grid.Step();
         bolts.Step(grid, player, glow.loaded);
         Keep();
@@ -229,6 +232,7 @@ public partial class App : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.E)) Pick();
             if (menu.open && !onBar && Input.GetMouseButtonDown(0)) menu.Press(at);
             if (Input.GetMouseButtonUp(0)) menu.Release(at);
+            if (menu.open && !onBar && Input.GetMouseButtonDown(1)) menu.Empty(at);
         }
         else
         {
@@ -293,7 +297,7 @@ public partial class App : MonoBehaviour
             measured = (last == null || measured == null ? here : measured.Value.from, here);
             last = cell; return;
         }
-        if (with == Tool.Place) { if (last == null && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) bodies.Drop(cell, placing); last = cell; return; }      // one for each click, in the room
+        if (with == Tool.Place) { if (last == null && grid.In(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) Put(cell, placing); last = cell; return; }      // one for each click, in the room
         if (straight) cell = Straight(cell); else (anchor, along) = (null, Vector2.zero);
         var from = last ?? cell;
         int hops = Mathf.Max(1, Mathf.CeilToInt((cell - from).magnitude / Mathf.Max(1, Mathf.Min(radius * .5f, 2 * Mathf.Sqrt(radius)))));
@@ -305,6 +309,16 @@ public partial class App : MonoBehaviour
             else Paint(at, brush, Solid(brush) ? 1f : .35f);
         }
         last = cell;
+    }
+
+    // a ready-made object where it is asked for. One that never moves would shut him in: he steps out of its way, to the side there is room
+    public Bodies.Body Put(Vector2 cell, Prop prop)
+    {
+        var b = bodies.Drop(cell, prop); int half = b.shape.W / 2 + 1, left = (int)cell.x - half - Player.Wide, right = (int)cell.x + half + 1;
+        if (!prop.still || player.Cx + Player.Wide < cell.x - half || player.Cx > cell.x + half || player.Cy > cell.y + b.shape.H / 2 + 1 || player.Cy + Player.Tall < cell.y - b.shape.H / 2 - 1) return b;
+        bool Room(int x) { for (int y = player.Cy; y < player.Cy + Player.Tall; y++) for (int k = 0; k < Player.Wide; k++) if (Shots.Stops(grid, x + k, y)) return false; return true; }
+        player.MoveTo(Room(left) ? left : right, player.Cy);
+        return b;
     }
 
     // what the ruler says, both ends counted: wide and high, and straight from one to the other; null when it measures nothing
@@ -532,6 +546,12 @@ public partial class App : MonoBehaviour
             if (vitals)
                 foreach (var b in bodies.list)
                     if (b.barrel != null && b.cells.Count > 0) bar.Life(new Vector2(x + (b.x0 + b.x1 + 1) * .5f * scale, y + (H - b.y1 - 1) * scale), 14 * scale, b.barrel.life, b.barrel.pace);
+            foreach (var o in bodies.harms.all)
+            {
+                // over the bar of its life, if it shows one
+                float gone = Mathf.Max(0, o.since - Harms.Window) / (float)Harms.Fading; bool bar_ = vitals && o.who is Bodies.Barrel;
+                bar.Harm(new Vector2(x + o.over.x * scale, y + (H - o.over.y) * scale - (bar_ ? 46 : 14) - gone * 26), Harms.Says(o.sum), 20 + Mathf.Min(10, o.sum / 20) + o.pop * 7, 1 - gone);
+            }
             if (measured != null)
             {
                 var (a, b) = measured.Value; var low = Vector2Int.Min(a, b); var high = Vector2Int.Max(a, b) + Vector2Int.one;

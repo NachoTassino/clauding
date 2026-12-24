@@ -162,7 +162,7 @@ public partial class SelfTest
         Is("two weapons change places", pack.Move(Arm(0), Arm(1)) && pack.arms[0] == two && pack.arms[1] == one);
         Is("to an empty place", pack.Move(Arm(0), Arm(3)) && pack.arms[0] == null && pack.arms[3] == two);
         Is("nothing from nowhere", !pack.Move(Arm(0), Arm(1)) && !pack.Move(Bag(9), Bag(1)));
-        int took = 0; while (pack.Take(Item.Rock)) took++; Is("room for 18 more, not " + took, took == 18);
+        int took = 0; while (pack.Stow(Item.Rock)) took++; Is("room for 18 more, not " + took, took == 18);
         // by hand: a bolt out of the second weapon into the backpack, and a click to hold another
         Bare(); if (!app.armed) app.Arm(); app.menu.open = true; app.arms[1] = new Weapon(WeaponType.All[1], dice); app.pack.bag[10] = null; app.held = 0;
         app.menu.Press(app.menu.Middle(Slot(1, 0))); app.menu.Release(app.menu.Middle(Bag(10))); Is("dragged", app.arms[1].slots[0] == null && app.pack.bag[10] == Projectile.Bolt);
@@ -208,7 +208,7 @@ public partial class SelfTest
     void Mouse()
     {
         Bare(); app.player.MoveTo(100, 12); if (app.armed) app.Arm();
-        var drawing = app.bar; bool pencil = drawing.buttons.Exists(b => b.mat == Mat.Water); app.Arm(); var arms = app.bar; bool weapons = arms != drawing && arms.buttons.Count == 1 + WeaponType.All.Length + Part.All.Length;
+        var drawing = app.bar; bool pencil = drawing.buttons.Exists(b => b.mat == Mat.Water); app.Arm(); var arms = app.bar; bool weapons = arms != drawing && arms.buttons.Count == 1 + WeaponType.All.Length;
         app.held = 2; arms.buttons[4].left(); var got = app.arms[2].type; app.held = 0; arms.buttons[1].left();
         app.target = new Vector2(400, 40); app.firing = true; int most = 0; float spent = 0; for (int i = 0; i < 50; i++) { float had = app.arms[0].energy; app.Step(); spent += Mathf.Max(0, had - app.arms[0].energy); most = Mathf.Max(most, app.shots.Count); }
         // three in 15 + 15 steps, then the recharge
