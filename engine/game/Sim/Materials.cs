@@ -15,7 +15,9 @@ namespace Core
         Tin, Zinc, Lead, Nickel, Bronze, Brass, RoseGold, Sterling, Electrum, Cupronickel, Solder, Steel,
         TinDust, ZincDust, LeadDust, NickelDust, BronzeDust, BrassDust, RoseGoldDust, SterlingDust, ElectrumDust, CupronickelDust, SolderDust, SteelDust,
         MoltenTin, MoltenZinc, MoltenLead, MoltenNickel, MoltenBronze, MoltenBrass, MoltenRoseGold, MoltenSterling, MoltenElectrum, MoltenCupronickel, MoltenSolder, MoltenSteel,
-        Alloy, Slag, SlagDust }
+        Alloy, Slag, SlagDust,
+        // what grows in the dark
+        Fungus, FungusDust, FungusGas }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
@@ -178,6 +180,11 @@ namespace Core
             new Material("aleación", Kind.Liquid, 9, 5, .3f, .25f,          0xffa860, 6, harm: 100, resists: 2, lasts: 60, hides: .88f, shines: 0xffa050, sets: Mat.Slag, quenched: Mat.SlagDust, warms: .6f),
             new Material("escoria", Kind.Static, 7.5f, 0, 0, 0,             0x4a4038, 18, eaten: .1f, stands: .8f, loosens: Mat.SlagDust, snaps: 10, resists: 4, tough: 8, melts: Mat.Alloy, warms: 0.25f),
             new Material("polvo de escoria", Kind.Powder, 7.2f, 0, 0, 0,    0x453b34, 44, eaten: .1f, resists: 4, melts: Mat.Alloy, warms: .25f),
+
+            // for now it is as wood in everything, but for what comes off as it burns (see Burn)
+            new Material("hongo", Kind.Static, 2.5f, 0, 0, 0,               0x5b5246, 26, 200, .25f, eaten: .03f, loosens: Mat.FungusDust, warms: 0.02f),
+            new Material("polvo de hongo", Kind.Powder, 2.2f, 0, 0, 0,      0x6f654f, 44, 70, .3f, eaten: .03f, warms: 0.02f),
+            new Material("gas fungi", Kind.Gas, 0, 0, 0, 0,                 0x5f7a5a, 26, life: 200, spread: 56),
         };
     }
 }

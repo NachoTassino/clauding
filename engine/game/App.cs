@@ -131,7 +131,7 @@ public partial class App : Script
             "Ver la vida de los objetos, y cuánta pierden por segundo  (Q)", () => vitals = !vitals);
         pulse.lit = () => vitals;
         bar.Space();
-        bar.Many("Luces", System.Array.ConvertAll(Prop.Lamps, lamp => (lamp.Icon(), lamp.name + (lamp.mount switch { Prop.Mount.Ceiling => ": se cuelga del techo", Prop.Mount.Wall => ": se fija a la pared", Prop.Mount.Floor => ": se para en el piso", _ => ": queda suelta" }), (System.Action)(() => { placing = lamp; Take(Tool.Place); }), (System.Func<bool>)(() => tool == Tool.Place && placing == lamp))));
+        bar.Many("Luces", System.Array.ConvertAll(Prop.Lamps, lamp => (lamp.Icon(), lamp.name + (lamp.mount switch { Prop.Mount.Ceiling => ": se cuelga del techo", Prop.Mount.Wall => ": se fija a la pared", Prop.Mount.Floor => ": se para en el piso", Prop.Mount.Any => ": crece en cualquier superficie", _ => ": queda suelta" }), (System.Action)(() => { placing = lamp; Take(Tool.Place); }), (System.Func<bool>)(() => tool == Tool.Place && placing == lamp))));
         bar.Label("Fondo");
         var back = bar.Add(Toolbar.Icon("............/############/#..........#/#.+......#.#/#.....+....#/#..#.......#/#...++....+#/#..++++..++#/#.+++++++++#/#++++++++++#/############/............"),
             "Cambiar el fondo. No afecta el juego  (F, clic derecho: el anterior)", () => Behind(1), 156);
@@ -181,7 +181,7 @@ public partial class App : Script
         if (m == Mat.Air) return null;
         var body = bodies.Holding(x, y); var prop = body?.prop;
         if (prop != null && prop.still) return prop.name + "  (inmortal)";
-        if (prop != null) return prop.name + " de " + Core.Material.All[(int)m].name + "  (objeto)" + (body.barrel != null ? "   vida " + body.barrel.life + "%" : prop.life > 0 ? "   chatarra" : "");
+        if (prop != null && !body.dead) return prop.name + " de " + Core.Material.All[(int)m].name + "  (objeto)" + (body.barrel != null ? "   vida " + body.barrel.life + "%" : prop.life > 0 ? "   chatarra" : "");
         if (m == Mat.Alloy || m == Mat.Slag || m == Mat.SlagDust) return NameOf(m) + Mixed(x, y);
         return NameOf(m) + (Solid(m) && m != Mat.Actor ? grid.Holds(x, y) ? "  (objeto)" : "  (terreno)" : "");
     }

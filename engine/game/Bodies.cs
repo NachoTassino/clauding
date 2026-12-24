@@ -21,8 +21,9 @@ public partial class Bodies
         public int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
         public bool Still => hung || prop != null && prop.still;
         internal bool hung;                                                 // a lamp, fixed to the terrain: see Hangs
+        internal bool dead; public bool Lit => prop != null && prop.Lamp && !dead; internal int hp, grip; internal float lean;      // a lamp: broken, the harm it stands still, how much ground held it, and at what angle it was drawn
         internal bool turned; static int made; internal readonly int id = ++made * 7919;      // (drawn the other way round; and what sets it apart from the rest)
-        public bool Lives => Still || barrel != null;                       // what is hurt, rather than broken
+        public bool Lives => Still || barrel != null || Lit;                       // what is hurt, rather than broken
         internal (Vector2 p, float cos, float sin) placed; internal bool whole;      // where it was last written, and whether every pixel found its cell
         public float wet;                                                   // the share of it under liquid
         internal readonly List<(int x, int y, int pixel)> cover = new List<(int, int, int)>();      // where its pixels fall in this step; kept, as for something large it is a lot of memory to throw away sixty times a second
@@ -137,7 +138,7 @@ public partial class Bodies
                     if (rubble && Random.value < .3f) { var c = World(pose, shape, u + .5f, v + .5f); bits.Add((Mathf.FloorToInt(c.x), Mathf.FloorToInt(c.y), shape.made[v * shape.W + u])); }
                     Lose(b, u, v); cut = true;
                 }
-            if (cut && b.Still) Remove(b); else if (cut) Remake(i, true);
+            if (cut && b.Still) Remove(b); else if (cut) { if (b.Lit && digs == int.MaxValue) b.dead = true; Remake(i, true); }
             // some of it is left as what it comes apart into, as of the terrain: see Cells.Chip
             foreach (var (x, y, made) in bits) if (Core.Material.All[(int)b.mat].loosens != Mat.Air && grid.Get(x, y) == Mat.Air) { grid.Set(x, y, Core.Material.All[(int)b.mat].loosens); if (made != 0) grid.Recall(x, y, (Mat)made); }
             bits.Clear();
@@ -147,7 +148,7 @@ public partial class Bodies
     // a body that has lost pixels, to the eraser or to fire: each part still joined becomes a body of its own, moving as it was
     void Remake(int i, bool erased = false, bool grains = false)
     {
-        var b = list[i];
+        var b = list[i]; Break(b);
         var pose = Pose(b);
         var shape = b.shape;
         Torn(b);
@@ -161,7 +162,7 @@ public partial class Bodies
         {
             if (part.Count < Crumb) { if (grains) Grains(b.mat, part, pose, shape, px, py); continue; }
             var centre = World(pose, shape, px + part.Mx, py + part.My);
-            var piece = Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop); Write(piece); foreach (var l in b.levels) piece.levels[l.Key] = l.Value; piece.turned = b.turned; piece.seen = b.seen - b.age; piece.soaked = (float[])b.soaked?.Clone(); piece.dyes = (byte[])b.dyes?.Clone();      // (in its cells at once, or nothing would hold it up in this step)
+            var piece = Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop); Write(piece); foreach (var l in b.levels) piece.levels[l.Key] = l.Value; piece.turned = b.turned; piece.dead = b.dead; piece.lean = b.lean; piece.seen = b.seen - b.age; piece.soaked = (float[])b.soaked?.Clone(); piece.dyes = (byte[])b.dyes?.Clone();      // (in its cells at once, or nothing would hold it up in this step)
             if (b.barrel == null || part.Count < most) continue;
             // its life stays with the largest piece; the rest is scrap
             piece.barrel = b.barrel; b.barrel = null;
@@ -218,7 +219,7 @@ public partial class Bodies
         def.linearVelocity = velocity;
         def.angularVelocity = spin;
         def.fastCollisionsAllowed = true;                 // or a fast one goes through a floor one cell thick
-        var body = new Body { physics = App.Physics.CreateBody(def), shape = shape, mat = mat, prop = prop };
+        var body = new Body { physics = App.Physics.CreateBody(def), shape = shape, mat = mat, prop = prop, hp = prop?.frail ?? 0 };
         var of = PhysicsShapeDefinition.defaultDefinition;
         of.density = Core.Material.All[(int)mat].density;
         of.hitEvents = true;
@@ -292,7 +293,7 @@ public partial class Bodies
 
     public void Step(Player player)
     {
-        Hangs();
+        shattered.Clear(); Hangs();
         Scorch();
         if (list.Count > 0) Ground();
         // the grid moves water by whole cells and an object moves smoothly: what each really puts aside, beyond its cells

@@ -75,7 +75,7 @@ public partial class Bodies
     {
         foreach (var b in list)
         {
-            if (!b.Still || b.hung) continue;
+            if (!b.Still || b.Lit) continue;
             Tell(b, Cells.Due(ref b.owed, Touching(b, Mat.Air).second));
             var (x0, y0, x1, y1) = Around(b);
             foreach (var blast in grid.blasts) { float power = grid.Power(blast, x0, y0, x1, y1); if (power > 0) Tell(b, Cells.Blow(blast.force, power)); }
@@ -85,7 +85,7 @@ public partial class Bodies
     // the number over it. A barrel is told by its life, as the object is another each time it loses a piece
     void Tell(Body b, int much)
     {
-        if (much > 0) Told(b, much);
+        if (much > 0) { if (b.Lit) Wear(b, much); else Told(b, much); }
     }
     void Told(Body b, int much)      // (apart: what it asks later takes memory, also when there is nothing to tell)
     {

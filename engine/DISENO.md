@@ -421,9 +421,20 @@ Los choques (`Clash.cs`, `Sim/Down.cs`) salen del punto donde el contorno del ob
 - **En el aire** no es una columna: lo empuja según el peso (a 10 m/s, una caja de 20 le da 4,7 m/s; una de 32, 7,4). Algo pesado se lo lleva hasta el piso y ahí lo aplasta.
 - Un piso o un objeto que sube lo levanta, y si sube rápido lo lanza.
 
+## Tono
+
+Un colector de chatarra naufraga en el espacio por no poder pagar combustible y gasta lo último que le queda en acercarse a una señal que no entiende. Horror espacial, con Dead Space de guía: oscuro y serio, contrastes claros, nada muy brillante ni de colores de juguete. Lo monstruoso se insinúa, nunca se muestra entero.
+
 ## Fondos y luces
 
-**Fondos** (`Backdrop.cs`). Sólo se ven: no cambian nada del juego. Se eligen con F o en la barra, y la elección queda guardada en las opciones. Cada uno son dos capas pintadas en código: la pared del fondo, quieta, y por sus huecos el cielo, que acompaña a la vista y por eso parece lejano. Son más oscuros que lo que se toca, y la luz los ilumina. Uno nuevo es una fila en `All`. Hay seis: Asteroide, Luna gris, Basalto, Luna de hielo, Geoda y Desierto de óxido.
+**Fondos** (`Backdrop.cs`). Sólo se ven: no cambian nada del juego. Se eligen con F o en la barra, y la elección queda guardada en las opciones. Cada uno son dos capas pintadas en código: la pared del fondo, quieta, y por sus huecos lo lejano, que acompaña a la vista. La luz los ilumina. Uno nuevo es una fila en `All`:
+
+- Asteroide: roca carcomida; por los huecos, una nave partida y la señal.
+- Luna gris: algo tapa el sol y sólo se ve su borde; en las colinas, agujas que nadie puso ahí.
+- Basalto: columnas con grietas todavía calientes y, donde se abren, una garganta sin fondo.
+- Luna de hielo: algo enorme, entero, dentro del hielo.
+- Geoda: hileras de puntas como dientes, y al fondo un ágata con una ranura.
+- Desierto de óxido: tormenta, un costillar entre las dunas y un casco que no llegó más lejos.
 
 **Luces** (`Lamps.cs`). Veinte objetos que alumbran, cada uno con su color, su fuerza y su manera de titilar:
 
@@ -431,6 +442,10 @@ Los choques (`Clash.cs`, `Sim/Down.cs`) salen del punto donde el contorno del ob
 - Pared: aplique enrejado, luz de emergencia, neón, cartel de salida, reflector.
 - Piso: baliza de aterrizaje, poste, reflector de obra, celda de plasma.
 - Sueltas: farol portátil, barra luminosa.
-- Naturales: cristales azules (piso), violetas (techo) y ámbar (pared), hongos.
+- Naturales, en cualquier superficie: cristales azules, violetas y ámbar, y hongos. Cuatro formas de cada uno, de distinto tamaño, y ninguna pasa de 15 celdas **de esquina a esquina** (así se miden las cosas cuando se dice un solo número).
 
-Al ponerlas van solas hasta el techo, la pared o el piso más cercano, hasta 220 celdas, y quedan fijas al terreno. Se sueltan si el terreno desaparece, o con un disparo, una explosión, un golpe o la mano; caen encendidas, y son un objeto más de su material. Si se rompe la mayor parte de lo que alumbra, se apagan. Una nueva es una fila en `Lamps`.
+**Colocación** (`Planting.cs`), pensada para generar mapas. Se lee hacia dónde mira el terreno en ese punto, la luz se dibuja ya inclinada así, celda por celda, y toda su base tiene que tocar terreno: lo que el suelo tapa se quita y lo que falta se extiende (un cable, unas patas) hasta un límite. Si no se puede, no se genera. Lo que cuelga de un cable cuelga derecho. `Strew` reparte sobre cualquier parte de un mapa: una de cada una y grupos de cristales y hongos. La última parte de la sala es una cueva al azar (`Caves.cs`), otra cada vez que se reinicia.
+
+**Fragilidad.** Aguantan de 3 a 5 de daño y no resisten una caída de más de unas 5 celdas; el farol y la barra, 10 de daño y una caída de unas 65. Al que corre contra un cristal o un hongo, se le rompe. Rota, la luz se apaga y pasa a ser un objeto común de su material. Las eléctricas sueltan 1 celda de electricidad; la celda de plasma, 1 de plasma; la lámpara de mina y el farol, 1 de fuego. Los cristales, los hongos y la barra, nada.
+
+**Hongo.** Terreno, polvo y gas. Por ahora es como la madera en todo, salvo que al quemarse suelta gas fungi y al deshacerse deja su polvo. El gas todavía no hace nada propio: sube y se va, y muy denso no deja respirar, como los demás.

@@ -75,11 +75,15 @@ public partial class Bodies
         {
             var s = b.shape; var p = b.physics; w.Write((byte)b.mat); w.Write(b.prop?.name ?? ""); w.Write(s.W); w.Write(s.H); w.Write(s.Mx); w.Write(s.My);
             foreach (bool f in s.full) w.Write(f); w.Write(s.tone); w.Write(s.burn); w.Write(s.charge); w.Write(s.made);
-            var at = p.position; w.Write(at.x); w.Write(at.y); w.Write(p.rotation.cos); w.Write(p.rotation.sin); var v = p.linearVelocity; w.Write(v.x); w.Write(v.y); w.Write(p.angularVelocity); w.Write(b.hung ? b.turned ? 2 : 1 : b.prop != null && b.prop.Lamp && b.turned ? 3 : b.owed);      // (what is hurt by the second is never a lamp)
+            var at = p.position; w.Write(at.x); w.Write(at.y); w.Write(p.rotation.cos); w.Write(p.rotation.sin); var v = p.linearVelocity; w.Write(v.x); w.Write(v.y); w.Write(p.angularVelocity); w.Write(b.prop != null && b.prop.Lamp ? Kept(b) : b.owed);
             var k = b.barrel; w.Write(k != null); if (k == null) continue;
             w.Write(k.life); w.Write(k.left); w.Write(k.owed); w.Write(k.hurt); w.Write(k.since); w.Write(k.tick); w.Write(k.fuse); w.Write(k.holes.Count); foreach (var (hu, hv, du, dv) in k.holes) { w.Write(hu); w.Write(hv); w.Write(du); w.Write(dv); }
         }
     }
+
+    // of a lamp, in one number: fixed or loose and which way round (as it was before they broke), whether it is broken, its angle, and the harm it stands still
+    static int Kept(Body b) => (b.hung ? b.turned ? 2 : 1 : b.turned ? 3 : 0) + (b.dead ? 4 : 0) + 8 * (Mathf.RoundToInt(b.lean * Mathf.Rad2Deg + 720) % 360) + 8 * 360 * Mathf.Max(0, b.hp);
+    void Recall(Body b, int k) { int way = k & 3, hp = k / (8 * 360); b.turned = way >= 2; b.dead = (k & 4) != 0; b.lean = k / 8 % 360 * Mathf.Deg2Rad; if (hp > 0 || b.dead) b.hp = hp; if (way == 1 || way == 2) Fix(b); }
 
     // each takes the cells it had, which were saved as empty
     public void Read(BinaryReader r, byte[] mats)
@@ -94,7 +98,7 @@ public partial class Bodies
             if (r.ReadBoolean()) { k = new Barrel { life = r.ReadInt32(), left = r.ReadSingle(), owed = r.ReadInt32(), hurt = r.ReadBoolean(), since = r.ReadInt32(), tick = r.ReadInt32(), fuse = r.ReadInt32() }; k.was = k.life * 60 - k.owed; for (int i = r.ReadInt32(); i > 0; i--) k.holes.Add((r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32())); }
             if (mat == Mat.Air || s.Count == 0) continue;
             var prop = name == "" ? null : Prop.Any(name); if (prop == null) k = null;
-            var b = Create(s, mat, at * Unit, turn, speed, spin, prop); b.barrel = k; if (prop != null && prop.Lamp) { b.turned = owed == 2 || owed == 3; if (owed == 1 || owed == 2) Fix(b); } else b.owed = owed; Write(b);
+            var b = Create(s, mat, at * Unit, turn, speed, spin, prop); b.barrel = k; if (prop != null && prop.Lamp) Recall(b, owed); else b.owed = owed; Write(b); if (b.hung) b.grip = Mathf.Max(1, Grip(b));
         }
     }
 }

@@ -19,7 +19,6 @@ public partial class Bodies
     public readonly List<Vector2> shattered = new List<Vector2>();      // where, for whoever makes it heard
     void Struck()
     {
-        shattered.Clear();
         var blows = new List<(Body a, Body b, Vector2 at, float speed, float mass)>();
         foreach (var e in App.Physics.contactHitEvents)
         {
@@ -35,7 +34,6 @@ public partial class Bodies
             var blow = (a, c, e.point * Unit, e.approachSpeed, mass);
             if (known < 0) blows.Add(blow); else if (blows[known].speed < e.approachSpeed) blows[known] = blow;
         }
-        foreach (var (a, b, _, speed, mass) in blows) if (speed > 3 && mass > 1.5f) { Loosen(a); if (b != null) Loosen(b); }      // a lamp comes off its wall
         // (before anything breaks, or what struck would be gone)
         foreach (var (a, b, at, speed, _) in blows) { Bruise(a, b, at, speed); if (b != null) Bruise(b, a, at, speed); }
         blows.Sort((p, q) => q.speed.CompareTo(p.speed));
@@ -58,7 +56,8 @@ public partial class Bodies
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Sore> sores = new System.Runtime.CompilerServices.ConditionalWeakTable<object, Sore>();
     void Bruise(Body b, Body by, Vector2 at, float speed)
     {
-        if (!b.Lives || b.hung) return;
+        if (b.Lit) { Knock(b, by, speed); return; }
+        if (!b.Lives) return;
         // by what strikes it; against the ground, or something heavier that was not coming at it, by what it weighs itself
         float own = b.physics.mass, mass = by == null || by.Still ? own : by.physics.mass;
         if (!b.Still && by != null && b.before.sqrMagnitude > by.before.sqrMagnitude) mass = Mathf.Min(own, mass);
@@ -75,6 +74,8 @@ public partial class Bodies
     void Smash(Player he)
     {
         if (he.Hit == 0) return;
+        // what grows gives way to him when he runs into it
+        if (he.HitX != 0 && he.Hit > Player.Run * .6f) for (int k = 0; k < Player.Tall; k++) { var b = Holding(he.HitX > 0 ? he.Cx + Player.Wide : he.Cx - 1, he.Cy + k); if (b != null && b.Lit && b.prop.grown != null) { Tell(b, b.hp); break; } }
         // the brittle cells that stopped him, and how thick it is behind each
         int touched = 0; float deep = 0; var at = Vector2.zero; Mat mat = Mat.Air; Body of = null;
         for (int k = 0; k < (he.HitX != 0 ? Player.Tall : Player.Wide); k++)
@@ -103,7 +104,7 @@ public partial class Bodies
     bool Snap(Body b, Vector2 at, float blow)
     {
         // (a barrel has its own life, and knocks do not touch it)
-        if (!Brittle(b.mat) || b.barrel != null || b.age < Fresh || b.shape.Count < Whole || !list.Contains(b)) return false;
+        if (!Brittle(b.mat) || b.barrel != null || b.hung || b.age < Fresh || b.shape.Count < Whole || !list.Contains(b)) return false;
         float reach = Cracks(b.mat, blow);
         if (reach == 0) return false;
         var pose = Pose(b); var s = b.shape;
@@ -115,7 +116,7 @@ public partial class Bodies
         foreach (var (part, x, y) in shards)
         {
             var centre = World(pose, s, x + part.Mx, y + part.My);
-            Scatter(Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop), centre - at, reach, blow);
+            var shard = Create(part, b.mat, centre, turn, b.physics.GetWorldPointVelocity(centre / Unit), spin, b.prop); shard.dead = b.dead; Scatter(shard, centre - at, reach, blow);
         }
         foreach (int i in dust) { var p = World(pose, s, i % s.W + .5f, i / s.W + .5f); Crumble(b.mat, p, p - at, blow, s.made[i]); }
         b.physics.Destroy();

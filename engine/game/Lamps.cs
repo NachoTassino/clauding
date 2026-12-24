@@ -1,94 +1,126 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Core;
 using Engine;
 using Random = Engine.Random;
 
-// The things that give light: ready-made objects like the others (see Prop), but each hangs from what is over it, sticks to a wall or stands on the
-// ground, and stays there until that is gone or something hits it; then it falls, lit still, as any object of its material. A new one is a row of `Lamps`.
+// The things that give light: ready-made objects like the others (see Prop), but each hangs from the terrain, is fixed to it or grows out of it (see
+// Planting.cs). They are frail: a little harm or a fall breaks them, and what is left is an object of its material and no more. A new one is a row of `Lamps`.
 public partial class Prop
 {
-    public enum Mount { None, Ceiling, Wall, Floor }       // (those for a wall are drawn as they stick to one at their left)
+    public enum Mount { None, Ceiling, Wall, Floor, Any }  // (those for a wall are drawn as they stick to one at their left; those that go anywhere, standing)
     public enum Beat { Steady, Tube, Blink, Alarm, Breath, Flame }
     public Mount mount; public Beat beat;
-    public Color shed; public float power;                 // the colour of its light, and how strong: 1 is seen some twenty cells away, 2.5 some eighty
+    public Color shed; public float power;                 // the colour of its light, and how strong
     public (float x, float y, int far) beam;               // a lamp that points: which way, and how many cells
+    public int frail = 4;                                  // the harm it stands
+    public float falls = 6;                                // m/s: the blow that breaks it, whatever it weighs. 6 is a fall of some five cells
+    public Mat bears;                                      // the energy in it, of which one cell comes out when it breaks
+    public float leans = 20;                               // degrees: how far from level, or from upright, the ground may be under it
+    public int reach = 2;                                  // cells that each point of its base may go on to meet the ground...
+    public bool plumb;                                     // ...and, if it hangs from a cable, that is what it is: it hangs straight down, whatever the roof
+    public Func<int, float, float, char> grown;            // what grew has no drawing but this: which paint there is at a point of it, from the middle of its foot. So it is as sharp at any angle
     public bool Lamp => power > 0;
-    int bulbs = -1; public int Bulbs { get { if (bulbs < 0) { bulbs = 0; foreach (char c in looks[0]) if (Lit.IndexOf(c) >= 0) bulbs++; } return bulbs; } }      // the cells of it that shine
+    public const int Largest = 15;                         // cells from corner to corner of what grows
 
-    const string Lit = "WQNMEFGJUVPO123456789Ss";
+    const string Lit = "WQNMEFGJUVPO369S";
     // the paints of these drawings, apart from those of the others: they are as many as fit
     static readonly (char key, uint colour)[] LampPaints =
     {
-        ('k', 0x0d0e12), ('a', 0x1c2027), ('b', 0x343c47), ('c', 0x5f6d7f), ('d', 0x9fb0c2), ('Y', 0xd9a92c), ('R', 0xb8432f), ('w', 0xcfc7b2), ('T', 0x6f6a5a),
-        ('W', 0xfffdf2), ('Q', 0xbfe6ff), ('N', 0xffd58a), ('M', 0xf59a3c), ('E', 0xff4a3a), ('F', 0xa3161a), ('G', 0x4dff8a), ('J', 0x128a4a), ('U', 0x4af0ff), ('V', 0x1a86c8), ('P', 0xd9a0ff), ('O', 0x8038e0),
-        ('1', 0x1d4f9a), ('2', 0x3f9be8), ('3', 0xb8ecff), ('4', 0x4a1f86), ('5', 0x9552e0), ('6', 0xe3c2ff), ('7', 0x8a3f0c), ('8', 0xef9426), ('9', 0xffe39a), ('S', 0x36dcbc), ('s', 0x0f6f72),
+        ('k', 0x0a0b0d), ('a', 0x181a1d), ('b', 0x2b2e31), ('c', 0x484b4b), ('d', 0x74766e), ('Y', 0x8a6a22), ('R', 0x5c2117), ('w', 0x7f765f), ('T', 0x4b3729),
+        ('W', 0xe8e4cd), ('Q', 0x9db4b1), ('N', 0xd9a55c), ('M', 0xa65a22), ('E', 0xcb2a1e), ('F', 0x5c0f0e), ('G', 0x63b173), ('J', 0x1c3b27), ('U', 0x93d2cd), ('V', 0x295960), ('P', 0xb78fd4), ('O', 0x4b2569),
+        ('1', 0x14222f), ('2', 0x34566d), ('3', 0x7c9fab), ('4', 0x21142c), ('5', 0x573870), ('6', 0x8f74a6), ('7', 0x33190b), ('8', 0x84471a), ('9', 0xb5843f), ('S', 0x5e9b87), ('s', 0x1d3a36),
     };
     public static readonly Color32[] LampPalette = new Color32[256];
     public static bool Shines(byte tone) => Lit.IndexOf(LampPaints[tone / 8].key) >= 0;
+    public static byte Tone(char c) => (byte)(Array.FindIndex(LampPaints, p => p.key == c) * 8 + Random.Range(0, 8));
     public Color32[] Colours => Lamp ? LampPalette : Palette;
     (char key, uint colour)[] Paint => Lamp ? LampPaints : Paints;
 
-    static readonly Color White = new Color(1, .97f, .88f), Cool = new Color(.72f, .88f, 1), Warm = new Color(1, .74f, .4f), Amber = new Color(1, .56f, .2f), Red = new Color(1, .16f, .12f), Green = new Color(.25f, 1, .5f), Cyan = new Color(.2f, .85f, 1),
-        Blue = new Color(.3f, .55f, 1), Violet = new Color(.68f, .35f, 1), Teal = new Color(.15f, .95f, .78f);
+    static readonly Color White = new Color(.88f, .85f, .72f), Cool = new Color(.6f, .76f, .78f), Warm = new Color(.93f, .64f, .33f), Amber = new Color(.86f, .45f, .15f), Red = new Color(.85f, .1f, .07f), Green = new Color(.28f, .75f, .42f), Cyan = new Color(.24f, .68f, .72f),
+        Blue = new Color(.22f, .44f, .62f), Violet = new Color(.4f, .19f, .58f), Teal = new Color(.17f, .56f, .42f);
 
-    static string Rows(int times, string row) => string.Join("/", System.Linq.Enumerable.Repeat(row, times));
+    static string Rows(int times, string row) => string.Join("/", Enumerable.Repeat(row, times));
 
-    // points of crystal out of one place: where each begins, which way it goes (degrees, 90 up), how long and how thick; one side of each in the light
-    static string Gems(int w, int h, string dark_mid_light, params (float x, float y, float turn, float far, float half)[] points)
+    // splinters of crystal out of one foot: where each begins, which way it goes (degrees, 90 up), how long and how thick. One side of each is dark, and the light is in the ridge
+    static Func<int, float, float, char> Gems(string dark_mid_light, params (float x, float turn, float far, float half)[][] looks) => (look, u, v) =>
     {
-        var p = new char[w, h]; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) p[x, y] = '.';
-        foreach (var (px, py, turn, far, half) in points)
+        char c = '.';
+        foreach (var (x, turn, far, half) in looks[look])
         {
-            float cos = Mathf.Cos(turn * Mathf.Deg2Rad), sin = Mathf.Sin(turn * Mathf.Deg2Rad);
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    float dx = x + .5f - px, dy = y + .5f - py, along = dx * cos + dy * sin, over = dx * sin - dy * cos; if (along < -1 || along > far) continue;
-                    float wide = half * Mathf.Min(1, (far - along) / (half * 2.2f)); if (Mathf.Abs(over) > wide) continue; float side = over / Mathf.Max(.5f, half);
-                    p[x, y] = side < -.45f ? dark_mid_light[1] : side < .02f ? dark_mid_light[2] : side < .5f ? dark_mid_light[1] : dark_mid_light[0];
-                }
+            float cos = Mathf.Cos(turn * Mathf.Deg2Rad), sin = Mathf.Sin(turn * Mathf.Deg2Rad), dx = u - x, along = dx * cos + v * sin, over = dx * sin - v * cos; if (along < -4 || along > far) continue;
+            float wide = half * Mathf.Min(1, .35f + (far - along) / (half * 2.6f)); if (Mathf.Abs(over) > wide) continue;
+            c = over > wide * .4f ? dark_mid_light[0] : over > -wide * .15f && along > far * .35f ? dark_mid_light[2] : dark_mid_light[1];
         }
-        var rows = new string[h]; for (int y = 0; y < h; y++) { var r = new char[w]; for (int x = 0; x < w; x++) r[x] = p[x, h - 1 - y]; rows[y] = new string(r); } return string.Join("/", rows);
-    }
+        return c;
+    };
+
+    // toadstools: where the stalk begins, which way it goes and how far, and how wide and high the cap is. What light there is comes from under the cap
+    static Func<int, float, float, char> Caps(params (float x, float turn, float far, float wide, float high)[][] looks) => (look, u, v) =>
+    {
+        char c = '.';
+        foreach (var (x, turn, far, wide, high) in looks[look])
+        {
+            float cos = Mathf.Cos(turn * Mathf.Deg2Rad), sin = Mathf.Sin(turn * Mathf.Deg2Rad), dx = u - x, along = dx * cos + v * sin, over = dx * sin - v * cos;
+            if (along >= -4 && along < far && Mathf.Abs(over) < 1.15f) c = over < 0 ? 'w' : 'T';
+            float rise = along - far, out_ = over / wide; if (rise < -1.2f || Mathf.Abs(out_) > 1) continue;
+            if (rise < 0) { if (Mathf.Abs(out_) < .86f) c = 'S'; } else if (out_ * out_ + rise * rise / (high * high) < 1) c = rise > high * .45f && out_ < .1f ? 'c' : out_ > .45f ? 'k' : 's';
+        }
+        return c;
+    };
 
     // a cable that sags between two hooks, with a bulb every so often
     static string String(int w, int sag, int every)
     {
         int h = sag + 6; var p = new char[w, h]; for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) p[x, y] = '.'; int At(int x) { float u = x / (w - 1f) * 2 - 1; return Mathf.RoundToInt((1 - u * u) * sag); }
-        for (int x = 0; x < w; x++) for (int y = At(x), to = At(Mathf.Min(w - 1, x + 1)), d = to >= y ? 1 : -1; ; y += d) { p[x, y] = 'b'; if (y == to) break; }
-        for (int x = every / 2 + 1; x < w - 2; x += every) { int y = At(x) + 1; p[x, y] = 'k'; for (int v = 1; v <= 3; v++) for (int u = -1; u <= 1; u++) if (v < 3 || u == 0) p[x + u, y + v] = v == 1 && u == 0 ? 'W' : v == 3 ? 'M' : 'N'; }
+        for (int x = 0; x < w; x++) for (int y = At(x), to = At(Mathf.Min(w - 1, x + 1)), d = to >= y ? 1 : -1; ; y += d) { p[x, y] = 'a'; if (y == to) break; }
+        for (int x = every / 2 + 1, n = 0; x < w - 2; x += every, n++) { int y = At(x) + 1; bool dead = n == 1; for (int v = 0; v <= 4; v++) for (int u = -1; u <= 1; u++) if (u == 0 || v > 0 && v < 4) p[x + u, y + v] = v == 0 ? 'k' : u != 0 || v == 4 ? 'b' : dead ? 'a' : v == 2 ? 'W' : 'N'; }
         var rows = new string[h]; for (int y = 0; y < h; y++) { var r = new char[w]; for (int x = 0; x < w; x++) r[x] = p[x, y]; rows[y] = new string(r); } return string.Join("/", rows);
+    }
+
+    // what grew, drawn as it would stand on level ground: for the bar, and to say how many looks it has
+    static Prop Grown(string name, Mat mat, Color shed, int looks, Func<int, float, float, char> grown)
+    {
+        var size = new float[looks]; var plain = grown; grown = (n, u, v) => plain(n, u / size[n], v < 0 ? v : v / size[n]);
+        string Look(int n)
+        {
+            var rows = new List<string>(); for (int y = 14; y >= 0; y--) rows.Add(string.Concat(Enumerable.Range(-9, 19).Select(x => grown(n, x, y + .5f))));
+            rows.RemoveAll(r => r.All(c => c == '.')); int a = rows.Min(r => r.TakeWhile(c => c == '.').Count()), z = rows.Max(r => r.TrimEnd('.').Length); return string.Join("/", rows.Select(r => r.Substring(a, z - a)));
+        }
+        // (as large as it was thought, but never over the measure)
+        for (int n = 0; n < looks; n++) for (size[n] = 1; ; size[n] -= .04f) { string l = Look(n); int w = l.IndexOf('/'), h = l.Split('/').Length; if (w * w + h * h <= 200) break; }
+        return new Prop { name = name, mat = mat, mount = Mount.Any, shed = shed, power = 1.8f, beat = Beat.Breath, frail = 3, leans = 180, grown = grown, looks = Enumerable.Range(0, looks).Select(Look).ToArray() };
     }
 
     static Prop[] lamps;
     public static Prop[] Lamps => lamps ??= new[]
     {
         // from the ceiling
-        new Prop { name = "Tubo de techo", mat = Mat.Metal, mount = Mount.Ceiling, shed = Cool, power = 2.3f, beat = Beat.Tube, looks = new[] { "...b.............b.../...b.............b.../bccccccccccccccccccck/kdWWWWWWWWWWWWWWWWWdk/kQWWWWWWWWWWWWWWWWWQk/.QQQQQQQQQQQQQQQQQQQ." } },
-        new Prop { name = "Panel de techo", mat = Mat.Metal, mount = Mount.Ceiling, shed = White, power = 2.4f, looks = new[] { "aabbbbbbbbbbbbbbbbbbbbbaa/bcWWWWWkWWWWWkWWWWWWkWWcb/.bQQQQQkQQQQQkQQQQQQkQQb." } },
-        new Prop { name = "Foco industrial", mat = Mat.Metal, mount = Mount.Ceiling, shed = Warm, power = 2.2f, beam = (0, -1, 90), looks = new[] { ".......k......./.......k......./.......k......./.......k......./.......k......./......bcb....../.....abcda...../....aabbcda..../..aabbbbbccda../.aabbbbbbbbccda./kkkkkkkkkkkkkkk/..MNNNWWWWNNM../....MNNNNNM...." } },
-        new Prop { name = "Lámpara de mina", mat = Mat.Metal, mount = Mount.Ceiling, shed = Amber, power = 1.9f, beat = Beat.Flame, looks = new[] { "...k.../...k.../...k.../...k.../...k.../...k.../...k.../..bcb../.abcdb./kkkkkkk/kNkWkNk/kNkWkNk/kNWWWNk/kMkNkMk/kMkNkMk/.kkkkk./..kbk.." } },
-        new Prop { name = "Guirnalda de lamparitas", mat = Mat.Metal, mount = Mount.Ceiling, shed = Warm, power = 1.9f, looks = new[] { String(53, 9, 10) } },
+        new Prop { name = "Tubo de techo", mat = Mat.Metal, mount = Mount.Ceiling, plumb = true, reach = 24, shed = Cool, power = 2, beat = Beat.Tube, bears = Mat.Spark, looks = new[] { "...k.................k.../...k.................k.../..kbk...............kbk../.abcccbbbTbbbbbbbbbbcTbba/kbckkkkkkkkkkkkkkkkkkkbak/kcQWWWWWWWkkaaaakQWWWQcak/.kQQQQQQQQkkaaaakQQQQQkk./..bk.....bk.....bk...bk.." } },
+        new Prop { name = "Panel de techo", mat = Mat.Metal, mount = Mount.Ceiling, leans = 24, reach = 3, shed = White, power = 2, bears = Mat.Spark, looks = new[] { "kkbbbkkkkkkkkkkkkkbbbkk/abcccbTbbbbbbbbTTbbccba/bckkkkkkckkkkkckkkkkkcb/bkQWWWWkckaaakckQWWWQkb/akQQQQQkbkaaakbkQQQQQka/.akkkkkakkkkkkakkkkkka." } },
+        new Prop { name = "Foco industrial", mat = Mat.Metal, mount = Mount.Ceiling, plumb = true, reach = 24, shed = Warm, power = 2, beam = (0, -1, 90), bears = Mat.Spark, looks = new[] { ".......k......./.......k......./.......b......./.......k......./......kbk....../.....acdba...../.....abbba...../...kabcTbbak.../..kabbTcbbbbk../.kaabbbcbTbbak./kabbbbbbbbbbbak/kkkkkkkkkkkkkkk/.kNkNWkWNkWNkk./..kkkNNkNNkkk../.....kkkkk....." } },
+        new Prop { name = "Lámpara de mina", mat = Mat.Metal, mount = Mount.Ceiling, plumb = true, reach = 24, shed = Amber, power = 1.7f, beat = Beat.Flame, bears = Mat.Fire, looks = new[] { "...k.../...b.../...k.../...b.../.kkkkk./.k...k./.kbcbk./kabcbak/kkkkkkk/kakMkak/bakNkab/bMkWkMb/bakNkab/kakMkak/kkkkkkk/kabTbak/.kkkkk." } },
+        new Prop { name = "Guirnalda de lamparitas", mat = Mat.Metal, mount = Mount.Ceiling, plumb = true, reach = 24, shed = Warm, power = 1.7f, bears = Mat.Spark, looks = new[] { String(49, 8, 12) } },
         // on a wall
-        new Prop { name = "Aplique enrejado", mat = Mat.Metal, mount = Mount.Wall, shed = Warm, power = 1.9f, looks = new[] { "bck..../bcckk../bcNNNk./bckkkkk/bcNWWNk/bckkkkk/bcNWWNk/bckkkkk/bcNNNk./bcckk../bck...." } },
-        new Prop { name = "Luz de emergencia", mat = Mat.Metal, mount = Mount.Wall, shed = Red, power = 2.2f, beat = Beat.Alarm, looks = new[] { "bk...../bcccck./bckkkkk/bcFEEEF/bcEEEEE/bcEEEEE/bcFEEEF/bckkkkk/bcccck./bk....." } },
-        new Prop { name = "Neón de pared", mat = Mat.Glass, mount = Mount.Wall, shed = Cyan, power = 1.9f, beat = Beat.Tube, looks = new[] { "bbck/bkUk/" + Rows(26, "bUQV") + "/bkUk/bbck" } },
-        new Prop { name = "Cartel de salida", mat = Mat.Metal, mount = Mount.Wall, shed = Green, power = 1.6f, looks = new[] { "b..JJJJJJJJJJJJJJJJJ/bccJGGGGGGGGGGGGGGGJ/b..JGGGGGWGGGWWWWWGJ/b..JGGGGGWWGGWJJJWGJ/b..JGWWWWWWWGWJJJWGJ/b..JGWWWWWWWGWJWJWGJ/b..JGGGGGWWGGWJJJWGJ/b..JGGGGGWGGGWJJJWGJ/bccJGGGGGGGGGGGGGGGJ/b..JJJJJJJJJJJJJJJJJ" } },
-        new Prop { name = "Reflector de pared", mat = Mat.Metal, mount = Mount.Wall, shed = White, power = 2.3f, beam = (.94f, -.34f, 110), looks = new[] { "bc......../bc...kkk../bcckkccdkW/b.cckccdWW/b..kbbcdWW/b.cckbbcWW/bcckkbbckW/bc...kkk../bc........" } },
+        new Prop { name = "Aplique enrejado", mat = Mat.Metal, mount = Mount.Wall, leans = 26, reach = 3, shed = Warm, power = 1.7f, bears = Mat.Spark, looks = new[] { "bbk...../kckkkk../kcbcbak./kckkkkkk/kckNNkNk/bckkkkkk/bckWWkNk/kTkkkkkk/kckNNkNk/kckkkkkk/kcbTbak./kckkkk../bbk....." } },
+        new Prop { name = "Luz de emergencia", mat = Mat.Metal, mount = Mount.Wall, leans = 26, reach = 3, shed = Red, power = 2, beat = Beat.Alarm, bears = Mat.Spark, looks = new[] { "bk....../bckkkk../kcbcbbk./kckkkkkk/kckFEEFk/kckEEEEk/bckkkkkk/bckEEEEk/kckFEEFk/kckkkkkk/kcbTbbk./bckkkk../bk......" } },
+        new Prop { name = "Neón de pared", mat = Mat.Glass, mount = Mount.Wall, leans = 16, reach = 3, shed = Cyan, power = 1.7f, beat = Beat.Tube, bears = Mat.Spark, looks = new[] { "kbck./kbcbk/kbkak/" + Rows(9, "kbkUV") + "/kbcbk/" + Rows(4, "kbkaa") + "/kbcbk/" + Rows(9, "kbkUV") + "/kbkak/kbcbk/kbck." } },
+        new Prop { name = "Cartel de salida", mat = Mat.Metal, mount = Mount.Wall, leans = 16, reach = 3, shed = Green, power = 1.5f, bears = Mat.Spark, looks = new[] { "bk.kkkkkkkkkkkkkkkkkk/bckkbbcbbbbbTbbbbbbak/bk.kkkkkkkkkkkkkkkkkk/bk.kJJJJJGJJJJGGGGGJk/bk.kJJJJJGGJJJGJJJGJk/bk.kGGGGGGGGJJGJJJGJk/bk.kGGGGGGGGJJGJJGGJk/bk.kJJJJJGGJJJGJJJGJk/bk.kJJJJJGJJJJGJJJGJk/bckkkkkkkkkkkkkkkkkkk/bk.kbbbbTbbbbbbcbbbak/bk.kkkkkkkkkkkkkkkkkk" } },
+        new Prop { name = "Reflector de pared", mat = Mat.Metal, mount = Mount.Wall, leans = 26, reach = 3, shed = White, power = 2, beam = (.94f, -.34f, 110), bears = Mat.Spark, looks = new[] { "bk........./bck..kkkkk./kc..kbcbckk/kckkbcbckWk/bcbcbbbckQW/bckkTbbckkk/kc..kbbckQW/kck.kabckWk/bck..kkkkk./bk........." } },
         // on the ground
-        new Prop { name = "Baliza de aterrizaje", mat = Mat.Metal, mount = Mount.Floor, shed = Blue, power = 2.4f, beat = Beat.Blink, looks = new[] { "....kkk..../...kUUUk.../..kUQWQUk../..kUUUUUk../.kkkkkkkkk./kYYkkYYkkYY/bbbbbbbbbbb" } },
-        new Prop { name = "Poste de luz", mat = Mat.Metal, mount = Mount.Floor, shed = White, power = 2.5f, looks = new[] { "...kkkkkkkkk.../..kbccccccdbk../.kbbccccccddbk./.kQWWWWWWWWWQk./..kQWWWWWWWQk../...kkkkbkkkk.../" + Rows(38, "......bcd......") + "/.....abcdb...../....aabccdb..../..kkkkkkkkkkk.." } },
-        new Prop { name = "Reflector de obra", mat = Mat.Metal, mount = Mount.Floor, shed = Warm, power = 2.4f, beam = (.98f, .17f, 120), looks = new[] { "...kkkkkk....../..kYYYYYkN...../..kYYYYYkWW..../..kYYYYYkWW..../..kYYYYYkWW..../..kYYYYYkN...../...kkkkkk....../.....bc......../.....bc......../.....bc......../....bbcb......./...bb.c.bb....../...b..c..b....../..bb..c..bb...../..b...c...b...../.bb...c...bb..../.b....c....b..../kk....k....kk..." } },
-        new Prop { name = "Celda de plasma", mat = Mat.Glass, mount = Mount.Floor, shed = Violet, power = 2.1f, beat = Beat.Breath, looks = new[] { "..kkkkkkk../.kbcccdcbk./.kkkkkkkkk./..cOOPOOc../..cOPPPOc../..cOPWPOc../..cOPWWPc../..cOOWPOc../..cOPWPOc../..cPWWPOc../..cOPWOOc../..cOPWPOc../..cOPPPOc../..cOOPOOc../.kkkkkkkkk./.kbcccdcbk./kkkkkkkkkkk" } },
-        // to carry
-        new Prop { name = "Farol portátil", mat = Mat.Metal, shed = Warm, power = 1.8f, beat = Beat.Flame, looks = new[] { "...kkk.../..k...k../..k...k../.kccccdk./..kbcbk../.kNNNNNk./.kNWWWNk./.kNWWWNk./.kNWWWNk./.kMNNNMk./..kbcbk../kbccccdbk" } },
-        new Prop { name = "Barra luminosa", mat = Mat.Metal, shed = Green, power = 2.2f, looks = new[] { "kcJGGGGGGGGGGGJck/kdGWWWWWWWWWWWGdk/kcJGGGGGGGGGGGJck" } },
+        new Prop { name = "Baliza de aterrizaje", mat = Mat.Metal, mount = Mount.Floor, leans = 30, reach = 3, shed = Blue, power = 2, beat = Beat.Blink, bears = Mat.Spark, looks = new[] { "....kkkkk..../...kbcbbak.../...kUkUkUk.../...kUkUkUk.../..kkkkkkkkk../.kbcbbTbbbak./kbYkkYYkkYYkk/kkkYYkkYYkkYk/kaabbbbbbbaak" } },
+        new Prop { name = "Poste de luz", mat = Mat.Metal, mount = Mount.Floor, leans = 9, reach = 4, shed = White, power = 2.2f, frail = 5, bears = Mat.Spark, looks = new[] { "..kkkkkkkkkkkkk../.kbccbbbbbbTbbak./kbckkkkkkkkkkkbak/kckQWWWkQWWWQkcak/.kkkkkkkkkkkkkkk./.....kbkbk......./......kbbk......./" + Rows(7, "......kcbk.......") + "/......kTbk......./.....kkcbkk....../.....kYkbYk....../" + Rows(15, "......kcbk.......") + "/......kTTk......./.....kbcbbk....../....kbccbbak...../...kkkkkkkkkk...." } },
+        new Prop { name = "Reflector de obra", mat = Mat.Metal, mount = Mount.Floor, leans = 16, reach = 5, shed = Warm, power = 2, frail = 5, beam = (.98f, .17f, 120), bears = Mat.Spark, looks = new[] { "..kkkkkkkkk..../.kbYYYYbbkNk.../.kYYbYYYbkWN.../.kYbYYTYbkWW.../.kkkkkkkkkkk.../.kYYYYYYbkWW.../.kYYYTYYbkWN.../.kbYYYYbbkNk.../..kkkkkkkkk..../.....kbck....../......bc......./.....kbbk....../....kbkbbk...../....bk.b.bk..../...bk..b..bk.../...b...b...b.../..bk...b...kb../..b....b....b../.kb....b....bk./.kk....k....kk." } },
+        new Prop { name = "Celda de plasma", mat = Mat.Glass, mount = Mount.Floor, leans = 24, reach = 3, shed = Violet, power = 1.8f, beat = Beat.Breath, bears = Mat.Plasma, looks = new[] { "..kkkkkkk../.kbccbbbak./.kkkkkkkkk./.ckOOPOOkb./.ckOPPOOkb./.ckOPWPOkb./.kkkkkkkkk./.ckOPWPOkb./.ckOOWPOkb./.kkkkkkkkk./.ckOPWPOkb./.ckOPPOOkb./.ckOOPOOkb./.kkkkkkkkk./kbcTbbbbbak/kYkYYkYYkYk/kkkkkkkkkkk" } },
+        // to carry: they stand a short fall
+        new Prop { name = "Farol portátil", mat = Mat.Metal, leans = 14, frail = 10, falls = 22, shed = Warm, power = 1.6f, beat = Beat.Flame, bears = Mat.Fire, looks = new[] { "..kkkkk../..k...k../..k...k../.kbccbak./..kkkkk../.kaMkMak./.kNkWkNk./.kNkWkNk./.kaMkMak./..kkkkk../.kbTbbak./kbccbbbak/kkkkkkkkk" } },
+        new Prop { name = "Barra luminosa", mat = Mat.Metal, leans = 24, frail = 10, falls = 22, shed = Green, power = 1.8f, looks = new[] { "kkkJJJJJJJJJJkk/kcbGGWGGGWGGGbk/kbkJGGGJGGGJJkk" } },
         // that grew there
-        new Prop { name = "Cristales azules", mat = Mat.Crystal, mount = Mount.Floor, shed = Blue, power = 1.9f, beat = Beat.Breath, looks = new[] { Gems(27, 26, "123", (9, 0, 118, 15, 2.6f), (19, 0, 62, 17, 2.7f), (5, 0, 142, 8, 1.9f), (23, 0, 40, 7, 1.8f), (14, 0, 91, 25, 3.7f), (17, 0, 76, 13, 2.2f)) } },
-        new Prop { name = "Cristales violetas", mat = Mat.Crystal, mount = Mount.Ceiling, shed = Violet, power = 1.9f, beat = Beat.Breath, looks = new[] { Gems(25, 27, "456", (8, 27, 248, 15, 2.5f), (18, 27, 296, 17, 2.6f), (21, 27, 316, 8, 1.8f), (4, 27, 226, 8, 1.8f), (13, 27, 269, 26, 3.5f)) } },
-        new Prop { name = "Cristales ámbar", mat = Mat.Crystal, mount = Mount.Wall, shed = Amber, power = 1.9f, beat = Beat.Breath, looks = new[] { Gems(22, 24, "789", (0, 7, -28, 13, 2.4f), (0, 18, 32, 14, 2.5f), (0, 3, -48, 7, 1.8f), (0, 21, 52, 6, 1.7f), (0, 12, 4, 21, 3.4f)) } },
-        new Prop { name = "Hongos luminosos", mat = Mat.Wood, mount = Mount.Floor, shed = Teal, power = 1.6f, beat = Beat.Breath, looks = new[] { "......sSSSs......../....sSSWSSSSs....../...sSSSSSWSSSs...../..sSWSSSSSSSWSs..../..sssssssssssss..../.......TT........../.......TT....sSs.../.sSSs..TT..sSWSSs../sSWSSs.TT..sSSSSSs./ssssss.TT..ssssssss/..TT...TT.....TT.../..TT...TT.....TT.../...TT.TTTT...TT..../...TTTTTTTTTTT....." } },
+        Grown("Cristales azules", Mat.Crystal, Blue, 4, Gems("123", new[] { (0f, 96f, 5f, 1.5f), (1.2f, 58f, 3.6f, 1.2f) }, new[] { (0f, 80f, 9.5f, 1.6f), (-1.4f, 122f, 5f, 1.3f) }, new[] { (0f, 101f, 11.5f, 1.8f), (1.6f, 63f, 7f, 1.4f), (-1.8f, 138f, 4.5f, 1.2f) }, new[] { (-1.5f, 118f, 9f, 1.6f), (1.8f, 52f, 6.5f, 1.4f), (0f, 86f, 12f, 1.9f) })),
+        Grown("Cristales violetas", Mat.Crystal, Violet, 4, Gems("456", new[] { (0f, 82f, 4.5f, 1.8f) }, new[] { (-.8f, 112f, 7f, 1.8f), (1.4f, 66f, 6f, 1.6f) }, new[] { (2f, 48f, 7.5f, 1.5f), (-1.8f, 128f, 7.5f, 1.6f), (0f, 90f, 9f, 2.2f) }, new[] { (0f, 73f, 13f, 2f), (-1.6f, 107f, 8f, 1.6f) })),
+        Grown("Cristales ámbar", Mat.Crystal, Amber, 4, Gems("789", new[] { (-1f, 104f, 4f, 1.5f), (1.2f, 70f, 5.5f, 1.4f) }, new[] { (-3f, 97f, 5f, 1.7f), (0f, 88f, 8f, 1.8f), (2.8f, 78f, 4.5f, 1.5f) }, new[] { (0f, 118f, 10f, 1.8f), (1.6f, 82f, 7f, 1.8f) }, new[] { (-2f, 128f, 7f, 1.6f), (2.4f, 58f, 8f, 1.6f), (-.6f, 101f, 11f, 1.9f), (1.2f, 74f, 9f, 1.5f) })),
+        Grown("Hongos luminosos", Mat.Fungus, Teal, 4, Caps(new[] { (0f, 94f, 4f, 2.6f, 2.2f) }, new[] { (-1f, 104f, 6.5f, 3.4f, 2.6f), (1.6f, 66f, 3.4f, 2.2f, 1.8f) }, new[] { (0f, 86f, 9f, 4.2f, 3f), (-1.4f, 126f, 4.5f, 2.2f, 1.8f) }, new[] { (-1.6f, 116f, 6f, 2.8f, 2.2f), (0f, 88f, 9.6f, 3.2f, 2.6f), (1.8f, 56f, 5.4f, 2.6f, 2f) })),
     };
     public static Prop Any(string name) => Array.Find(All, p => p.name == name) ?? Array.Find(Lamps, p => p.name == name);
 
@@ -98,82 +130,12 @@ public partial class Prop
         int t = age + (own & 1023); uint Dice(int k) { uint h = (uint)(k * 374761393 + own); h = (h ^ h >> 13) * 1274126177u; return (h ^ h >> 16) & 0xffff; }
         switch (beat)
         {
-            case Beat.Tube: return Dice(t / 700) % 5 == 0 && Dice(t / 4) % 5 == 0 && t % 700 < 60 ? .25f : 1;       // (now and then it falters)
+            case Beat.Tube: return Dice(t / 400) % 4 == 0 && Dice(t / 4) % 4 == 0 && t % 400 < 70 ? .2f : 1;       // (now and then it falters)
             case Beat.Blink: return t % 90 < 14 || t % 90 >= 24 && t % 90 < 38 ? 1 : .12f;
-            case Beat.Alarm: return .15f + .85f * Mathf.Pow(.5f + .5f * Mathf.Sin(t * .11f), 2);
-            case Beat.Breath: return .8f + .2f * Mathf.Sin(t * .035f);
+            case Beat.Alarm: return .12f + .88f * Mathf.Pow(.5f + .5f * Mathf.Sin(t * .07f), 2);
+            case Beat.Breath: return .72f + .28f * Mathf.Sin(t * .024f);
             case Beat.Flame: return .9f + .1f * Mathf.Sin(t * .13f) * Mathf.Sin(t * .047f + 1) - (Dice(t / 5) % 9 == 0 ? .08f : 0);
             default: return 1;
-        }
-    }
-}
-
-public partial class Bodies
-{
-    // a lamp put at that place: it goes from there to the ceiling, the wall or the ground it is for, and is fixed to it; without any near, or where there is no
-    // room for it, it is a loose object. Nothing when it does not fit at all
-    public Body Hang(Vector2 cell, Prop prop)
-    {
-        const int Far = 220; int cx = Mathf.FloorToInt(cell.x), cy = Mathf.FloorToInt(cell.y); bool turned = false; (int x, int y) way = prop.mount switch { Prop.Mount.Ceiling => (0, 1), Prop.Mount.Floor => (0, -1), Prop.Mount.Wall => (-1, 0), _ => (0, 0) };
-        bool Stands(int x, int y) => !grid.In(x, y) || grid.KindAt(x, y) == Kind.Static;
-        if (prop.mount == Prop.Mount.Wall) for (int d = 1; d < Far; d++) { bool l = Stands(cx - d, cy), r = Stands(cx + d, cy); if (l) break; if (r) { turned = true; way = (1, 0); break; } }
-        var s = prop.Draw(0, prop.mount == Prop.Mount.Wall ? turned : false); int ox = cx - s.W / 2, oy = cy - s.H / 2;
-        bool Room(int X, int Y) { for (int v = 0; v < s.H; v++) for (int u = 0; u < s.W; u++) if (s.Has(u, v) && Stands(X + u, Y + v)) return false; return true; }
-        // (pointed at the very ceiling, or in a corner: a little to the side it is for or away from it)
-        for (int d = 0; d <= Mathf.Max(s.W, s.H) && !Room(ox, oy); d++) if (Room(ox - way.x * d, oy - way.y * d)) { ox -= way.x * d; oy -= way.y * d; }
-        if (!Room(ox, oy)) return null;
-        bool found = false; if (way != (0, 0)) { int x = ox, y = oy; for (int d = 0; d < Far && !found; d++) if (Room(x + way.x, y + way.y)) { x += way.x; y += way.y; } else found = true; if (found) (ox, oy) = (x, y); }
-        var b = Create(s, prop.mat, new Vector2(ox + s.Mx, oy + s.My), PhysicsRotate.identity, Vector2.zero, 0, prop); b.turned = turned; if (found) Fix(b); Write(b); return b;
-    }
-
-    void Fix(Body b) { b.hung = true; b.physics.still = true; }
-    public void Loosen(Body b) { if (!b.hung) return; b.hung = false; b.physics.still = false; b.physics.awake = true; }
-
-    // whether what it is fixed to is still there: terrain, and not another object
-    bool Anchored(Body b)
-    {
-        bool At(int x, int y) => !grid.In(x, y) || grid.KindAt(x, y) == Kind.Static && !grid.held[y * grid.W + x] && grid.Get(x, y) != Mat.Actor;
-        foreach (var (x, y) in b.cells) if (b.prop.mount switch { Prop.Mount.Ceiling => At(x, y + 1), Prop.Mount.Floor => At(x, y - 1), _ => At(x - 1, y) || At(x + 1, y) }) return true;
-        return false;
-    }
-
-    int looked;
-    void Hangs()
-    {
-        bool look = ++looked % 12 == 0;
-        for (int i = list.Count - 1; i >= 0; i--)
-        {
-            var b = list[i]; if (!b.hung) continue; bool falls = look && !Anchored(b);
-            if (!falls) foreach (var blast in grid.blasts) if (Reached(blast, b) > .12f) { falls = true; break; }
-            if (falls) Loosen(b);
-        }
-    }
-
-    // their light, for the next picture, between those columns; and the cells of them that shine, as bright as they are now
-    readonly List<int> lit = new List<int>();
-    public void Shine(Color32[] pixels, Glow glow, int from, int to)
-    {
-        foreach (var b in list)
-        {
-            var p = b.prop; if (p == null || !p.Lamp || b.cells.Count == 0 || b.x1 < from - 200 || b.x0 > to + 200) continue;
-            int whole = 0; foreach (byte t in b.shape.tone) if (Prop.Shines(t)) whole++; int n = 0; lit.Clear();
-            for (int k = 0; k < b.cells.Count; k++) if (Prop.Shines(b.shape.tone[b.pixels[k]])) { n++; var (x, y) = b.cells[k]; int at = y / 4 * 4096 + x / 4; if (!lit.Contains(at)) lit.Add(at); }
-            float now = n * 3 < p.Bulbs ? 0 : p.Now(b.age, b.id);                    // (with most of it broken off it is dead)
-            for (int k = 0; k < b.cells.Count; k++)
-            {
-                var (x, y) = b.cells[k]; byte t = b.shape.tone[b.pixels[k]]; if (x < from || x >= to || !Prop.Shines(t)) continue; int i = y * grid.W + x; var c = Prop.LampPalette[t]; float by = .16f + .84f * now;
-                pixels[i] = new Color32((byte)(c.r * by), (byte)(c.g * by), (byte)(c.b * by), 255);
-            }
-            if (now == 0) continue; var shed = new Vector3(p.shed.r, p.shed.g, p.shed.b) * (p.power * now);
-            foreach (int at in lit) glow.Lamp(at % 4096 * 4, at / 4096 * 4, shed);
-            if (p.beam.far == 0) continue;
-            // the way it points, from the middle of what shines, until something is in it
-            bool turned = b.turned; var turn = b.physics.rotation; float bx = turned ? -p.beam.x : p.beam.x, wx = turn.cos * bx - turn.sin * p.beam.y, wy = turn.sin * bx + turn.cos * p.beam.y, sx = 0, sy = 0; foreach (int at in lit) { sx += at % 4096 * 4 + 2; sy += at / 4096 * 4 + 2; } sx /= lit.Count; sy /= lit.Count;
-            for (int d = 6; d < p.beam.far; d += 2)
-            {
-                int x = Mathf.FloorToInt(sx + wx * d), y = Mathf.FloorToInt(sy + wy * d); if (!grid.In(x, y) || d > 9 && grid.KindAt(x, y) == Kind.Static && grid.Get(x, y) != Mat.Actor && grid.Get(x, y) != Mat.Glass) break;
-                if (d % 6 == 0) glow.Lamp(x, y, shed * (.8f * (1 - d / (float)p.beam.far)));
-            }
         }
     }
 }

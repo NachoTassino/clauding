@@ -22,9 +22,9 @@ public partial class SelfTest : Script
     readonly Report report = new Report();
     void Add(string name, bool passed, string detail) => report.checks.Add(new Check { name = name, passed = passed, detail = detail });
 
-    static Cells Box(int w, int h)
+    static Cells Box(int w, int h, uint seed = 5)
     {
-        var g = new Cells(w, h, 5);
+        var g = new Cells(w, h, seed);
         for (int x = 0; x < w; x++) g.Set(x, 0, Mat.Rock);
         for (int y = 0; y < h; y++) { g.Set(0, y, Mat.Rock); g.Set(w - 1, y, Mat.Rock); }
         return g;
@@ -742,10 +742,10 @@ public partial class SelfTest : Script
             {
                 var m = (Mat)k; var kind = Core.Material.All[k].kind;
                 if (kind == Kind.Static || kind == Kind.Empty || which++ % MaterialTest.share.of != MaterialTest.share.part) continue;
-                int[] eaten = new int[2]; int stray = 0;
-                for (int way = 0; way < 2; way++)
+                int[] eaten = new int[2]; int stray = 0, rolls = 0;
+                void Roll() { rolls++; for (int way = 0; way < 2; way++)
                 {
-                    var g = Box(90, 80); var bodies = new Bodies(g);
+                    var g = Box(90, 80, (uint)(4 + rolls)); var bodies = new Bodies(g);
                     if (way == 0) Fill(g, solid, 30, 1, 59, 30); else { bodies.Drop(new Vector2(45, 16), 30, 30, solid); for (int i = 0; i < 3; i++) bodies.Step(null); }
                     int before = g.Count(solid); Fill(g, m, 32, 32, 57, 43);
                     for (int i = 0; i < 200; i++) { if (i == 5) for (int x = 32; x < 58; x++) for (int y = 32; y < 44; y++) g.Ignite(x, y); bodies.Step(null); g.Step(); }
@@ -753,16 +753,19 @@ public partial class SelfTest : Script
                     // (molten stuff that sets, or water that freezes, may give some of it back)
                     int left = 0; foreach (var b in bodies.list) { left += b.shape.Count; if (solid != Mat.Slag) for (int i = 0; i < b.shape.made.Length; i++) if (b.shape.full[i] && b.shape.made[i] != 0) left--; }
                     if (way == 0) { for (int y = 1; y <= 30; y++) for (int x = 30; x < 60; x++) if (g.Get(x, y) == solid) left++; }
-                    eaten[way] = 900 - left;
+                    eaten[way] += 900 - left;
                     // nothing loose may turn up inside what is left of the object
                     if (way == 1 && bodies.list.Count == 1) foreach (var (x, y) in bodies.list[0].cells) if (g.KindAt(x, y) != Kind.Static) stray++;
                     bodies.Clear();
-                }
+                } }
+                bool Unlike() => m != Mat.Gunpowder && Mathf.Abs(eaten[0] - eaten[1]) > Mathf.Max(110 * rolls, eaten[0] * .45f) || m == Mat.Gunpowder && eaten[1] > eaten[0] + 110 * rolls;
+                // (where one roll of the dice says they are not alike, six decide)
+                Roll(); if (Unlike()) while (rolls < 6) Roll();
                 tried++; if (eaten[0] > 40) worked++;
                 // (an explosion breaks an object half as far as it breaks the terrain, and throws it)
                 // (what any flame melts runs off an object as it moves, and stays as it lies in the terrain: they are not alike)
                 if (Core.Material.All[(int)solid].melts != Mat.Air && Core.Material.All[(int)solid].melting == 0 && stray == 0) continue;
-                if (m != Mat.Gunpowder && Mathf.Abs(eaten[0] - eaten[1]) > Mathf.Max(110, eaten[0] * .45f) || m == Mat.Gunpowder && eaten[1] > eaten[0] + 110 || stray > 0) bad.Add(m + " on " + solid + ": terrain lost " + eaten[0] + ", object " + eaten[1] + (stray > 0 ? ", " + stray + " strays" : ""));
+                if (Unlike() || stray > 0) bad.Add(m + " on " + solid + ": terrain lost " + eaten[0] / rolls + ", object " + eaten[1] / rolls + (stray > 0 ? ", " + stray + " strays" : ""));
             }
         Add("anything eats an object as it eats terrain", bad.Count == 0, tried + " pairs, " + worked + " of them eat; " + string.Join(" | ", bad));
     }

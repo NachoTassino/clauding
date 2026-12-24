@@ -101,8 +101,8 @@ namespace Core
             {
                 Spread(x, y, 1);
                 if (Chance() >= (me == Mat.Coal ? .15f : .5f) || --life[i] != 0) continue;
-                // what is left: molten metal of thermite, acid smoke of sulphur, ash of wood and coal now and then
-                Set(x, y, thermite && Chance() < .5f ? Mat.Molten : me == Mat.Sulphur && Chance() < .3f ? Mat.AcidVapour : me == Mat.Phosphorus && Chance() < .5f ? Mat.Smoke : (me == Mat.Wood || me == Mat.Coal) && Chance() < .12f ? Mat.Ash : Chance() < .4f ? Mat.Fire : Mat.Air);
+                // what is left: molten metal of thermite, acid smoke of sulphur, ash of wood and coal now and then; and of fungus, its gas
+                Set(x, y, thermite && Chance() < .5f ? Mat.Molten : me == Mat.Sulphur && Chance() < .3f ? Mat.AcidVapour : me == Mat.Phosphorus && Chance() < .5f ? Mat.Smoke : (me == Mat.Fungus || me == Mat.FungusDust) && Chance() < .5f ? Mat.FungusGas : (me == Mat.Wood || me == Mat.Coal || me == Mat.Fungus) && Chance() < .12f ? Mat.Ash : Chance() < .4f ? Mat.Fire : Mat.Air);
                 return;
             }
         }

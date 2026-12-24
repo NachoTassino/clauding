@@ -3,7 +3,8 @@ using System.Threading.Tasks;
 using Core;
 using Engine;
 
-// What is seen behind the room, where there is nothing: only a picture, darker and softer than what one can touch. Two sheets as wide as Skin's
+// What is seen behind the room, where there is nothing: only a picture, darker and softer than what one can touch. Dead stone, and in the dark behind it
+// something too large to be stone: always black shapes on a dim haze, no more than half made out, and one cold light far off, the signal he came for. Two sheets as wide as Skin's
 // textures: the near one, the rock at the back of the cave, stands still with the room and lets the far one through its holes; the far one, the sky,
 // goes along with the view, and so looks far away. Lights fall on both. A new one is a row in `All`.
 public static class Backdrop
@@ -55,12 +56,51 @@ public static class Backdrop
     static float Cloud(float x, float y, float size, int seed) => Noise(x, y, size, seed) * .55f + Noise(x, y, size * .47f, seed + 1) * .28f + Noise(x, y, size * .21f, seed + 2) * .17f;
     static float Smooth(float from, float to, float v) { v = Mathf.Clamp01((v - from) / (to - from)); return v * v * (3 - 2 * v); }
 
-    // a wall in relief: `high` says how far each point of it comes out, and it is lit from above and to the left, in the few tones of a ramp; where `open`
-    // is over 1 there is a hole, and towards one the wall goes darker, with a thread of light on the lip under it. `over` paints what is not of the ramp
+    // ---- shapes laid down as tubes that swell and thin: ribs, spines, limbs, roots, hulls. What is kept of each point is how far it comes out
+    sealed class Relief
+    {
+        public readonly float[] high = new float[W * H];
+        public void Disc(float cx, float cy, float r, float flat = 1)
+        {
+            int x0 = Mathf.FloorToInt(cx - r), x1 = Mathf.CeilToInt(cx + r), y0 = Mathf.Max(0, Mathf.FloorToInt(cy - r * flat)), y1 = Mathf.Min(H - 1, Mathf.CeilToInt(cy + r * flat));
+            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) { float dx = x - cx, dy = (y - cy) / flat, d = r * r - dx * dx - dy * dy; if (d <= 0) continue; int i = y * W + (x & W - 1); float h = Mathf.Sqrt(d); if (h > high[i]) high[i] = h; }
+        }
+        // through those points, smoothly, from one thickness to another; `knots` swells it so many times along the way, as the bones of a spine
+        public void Tube(float from, float to, int knots, params (float x, float y)[] p)
+        {
+            for (int n = 0; n + 1 < p.Length; n++)
+            {
+                var a = p[Mathf.Max(0, n - 1)]; var b = p[n]; var c = p[n + 1]; var d = p[Mathf.Min(p.Length - 1, n + 2)]; int steps = Mathf.CeilToInt((Mathf.Abs(c.x - b.x) + Mathf.Abs(c.y - b.y)) / Mathf.Max(1, Mathf.Min(from, to) * .4f)) + 2;
+                for (int k = 0; k <= steps; k++)
+                {
+                    float t = k / (float)steps, all = (n + t) / (p.Length - 1); float Along(float A, float B, float C, float D) => .5f * (2 * B + (C - A) * t + (2 * A - 5 * B + 4 * C - D) * t * t + (3 * B - A - 3 * C + D) * t * t * t);
+                    float r = Mathf.Lerp(from, to, all); if (knots > 0) r *= .72f + .42f * Mathf.Abs(Mathf.Sin(all * knots * Mathf.PI)); Disc(Along(a.x, b.x, c.x, d.x), Along(a.y, b.y, c.y, d.y), Mathf.Max(.6f, r));
+                }
+            }
+        }
+        public float this[int x, int y] => high[(y & H - 1) * W + (x & W - 1)];
+        // the light on it from above and to the left, 0 to 1; and how near its edge that is
+        public float Lit(int x, int y) { float s = this[x - 1, y + 1] - this[x + 1, y - 1]; return Mathf.Clamp01(.5f - s * .28f); }
+    }
+
+    // a tone of a ramp, in steps that are lost in a grain as of old film: no lines between them
+    static Color Tone(Color[] ramp, float t, int x, int y)
+    {
+        const int Steps = 26; t = Mathf.Clamp01((Mathf.Floor(Mathf.Clamp01(t) * Steps + Skin.Hash(x, y, 91)) + .001f) / Steps) * (ramp.Length - 1); int n = Mathf.Min((int)t, ramp.Length - 2); return Color.Lerp(ramp[n], ramp[n + 1], t - n);
+    }
+    static Color[] Ramp(params uint[] c) => Array.ConvertAll(c, C);
+
+    // a wall in relief: `high` says how far each point of it comes out, and it is lit from above and to the left; where `open` is over 1 there is a hole, and
+    // towards one the wall goes black, with a thread of light on the lip under it. `over` paints what is not of the ramp
     static Color32[] Wall(Func<int, int, float> high, Func<int, int, float> open, float relief, uint[] ramp, Func<int, int, Color, Color> over = null)
     {
-        var h = new float[W * H]; var o = new float[W * H]; var p = new Color32[W * H]; var tones = Array.ConvertAll(ramp, C); const int Steps = 14;
+        var h = new float[W * H]; var o = new float[W * H]; var p = new Color32[W * H]; var tones = Ramp(ramp);
         Parallel.For(0, H, y => { for (int x = 0; x < W; x++) { h[y * W + x] = high(x, y); o[y * W + x] = open(x, y); } });
+        // (what is joined to neither the ground nor the roof would hang in the air: that is a hole too)
+        var held = new bool[W * H]; var todo = new System.Collections.Generic.Stack<int>(); void Hold(int i) { if (!held[i] && o[i] < 1) { held[i] = true; todo.Push(i); } }
+        for (int x = 0; x < W; x++) { Hold(x); Hold((H - 1) * W + x); }
+        while (todo.Count > 0) { int i = todo.Pop(), x = i & W - 1, row = i - x; Hold(row + (x + 1 & W - 1)); Hold(row + (x - 1 & W - 1)); if (row > 0) Hold(i - W); if (row < (H - 1) * W) Hold(i + W); }
+        for (int i = 0; i < o.Length; i++) if (!held[i]) o[i] = 1;
         Parallel.For(0, H, y =>
         {
             int up = (y + 1 & H - 1) * W, down = (y - 1 & H - 1) * W;
@@ -68,49 +108,28 @@ public static class Backdrop
             {
                 int i = y * W + x, l = x - 1 & W - 1, r = x + 1 & W - 1; if (o[i] >= 1) { p[i] = default; continue; }
                 float slope = h[down + r] - h[up + l] + .5f * (h[y * W + r] - h[y * W + l]) + .5f * (h[down + x] - h[up + x]);
-                float t = .14f + h[i] * .62f - slope * relief - .3f * Smooth(.72f, 1, o[i]);
-                if (o[up + x] >= 1) t += .3f;                                       // the lip under a hole
-                // in few tones, one crossed with the next as a pixel artist would
-                float at = Mathf.Clamp01(t) * Steps, part = at - Mathf.Floor(at); at = Mathf.Floor(at) + (part > .75f || part > .25f && (x + y & 1) == 0 ? 1 : 0);
-                float k = Mathf.Min(at / Steps, 1) * (tones.Length - 1); int n = Mathf.Min((int)k, tones.Length - 2); var c = Color.Lerp(tones[n], tones[n + 1], k - n);
-                p[i] = over == null ? c : over(x, y, c);
+                float t = .06f + h[i] * .56f - slope * relief, near = Smooth(.66f, 1, o[i]); t *= 1 - .78f * near; if (o[up + x] >= 1) t += .34f; else if (o[(y + 2 & H - 1) * W + x] >= 1) t += .14f;
+                var c = Tone(tones, t, x, y); p[i] = over == null ? c : over(x, y, c);
             }
         });
         return p;
     }
 
-    // the sky: black, with stars of a few sizes and a breath of cloud
-    static Color32[] Sky(uint deep, uint haze, int seed, float stars, Func<int, int, Color, Color> over = null)
+    // the sky: black, with few stars, small and cold, and a stain of haze
+    static Color Sky(int x, int y, Color deep, Color haze, int seed, float stars)
     {
-        var p = new Color32[W * H]; Color a = C(deep), b = C(haze);
-        Parallel.For(0, H, y =>
-        {
-            for (int x = 0; x < W; x++)
-            {
-                float cloud = Smooth(.45f, .85f, Cloud(x, y, 210, seed)); cloud = Mathf.Floor(cloud * 9 + (x + y & 1) * .5f) / 9; var c = Color.Lerp(a, b, cloud);
-                float thick = stars * (.5f + 1.6f * Noise(x, y, 120, seed + 5));
-                for (int v = -1; v <= 1; v++)
-                    for (int u = -1; u <= 1; u++)
-                    {
-                        if (u != 0 && v != 0) continue; float s = Skin.Hash(x + u & W - 1, y + v & H - 1, seed + 6); if (s > thick * .0042f) continue;
-                        float own = Skin.Hash(x + u & W - 1, y + v & H - 1, seed + 7); bool middle = u == 0 && v == 0; if (!middle && own < .93f) continue;      // (only the largest have a cross)
-                        var hue = own % .1f < .03f ? new Color(1, .8f, .62f) : own % .1f < .06f ? new Color(.68f, .82f, 1) : new Color(.95f, .95f, 1);
-                        c = Color.Lerp(c, hue, middle ? .3f + .6f * own * own : .24f);
-                    }
-                p[y * W + x] = over == null ? c : over(x, y, c);
-            }
-        });
-        return p;
+        float cloud = Smooth(.42f, .9f, Cloud(x, y, 230, seed)); var c = Color.Lerp(deep, haze, cloud * (.86f + .14f * Skin.Hash(x, y, 92))); float s = Skin.Hash(x, y, seed + 6); if (s > stars * .0021f * (.3f + 1.6f * Noise(x, y, 120, seed + 5))) return c;
+        float own = Skin.Hash(x, y, seed + 7); return Color.Lerp(c, C(0xb9c2c4), .12f + .6f * own * own * own);
     }
 
-    // a ball in the sky, lit from one side: `face` its colour at each point of the ball
-    static Color Ball(int x, int y, Color behind, float cx, float cy, float r, Vector2 sun, Func<float, float, Color> face, uint air)
+    // the signal: a point, and what of it is seen in the haze, straight up and down
+    static Color Signal(int x, int y, Color c, float cx, float cy, Color hue, float size = 1)
     {
-        float dx = (x - cx) / r, dy = (y - cy) / r, d = dx * dx + dy * dy; if (d > 1.16f) return behind;
-        if (d > 1) { float edge = Smooth(1.16f, 1, d) * Mathf.Clamp01(.25f + dx * sun.x + dy * sun.y) * .55f; return Color.Lerp(behind, C(air), Mathf.Floor(edge * 7) / 7); }
-        float z = Mathf.Sqrt(1 - d), light = dx * sun.x + dy * sun.y + z * .28f; light = Mathf.Clamp01(light * 1.25f + .1f); light = Mathf.Floor(light * 9 + (x + y & 1) * .5f) / 9;
-        var c = face(dx / (.4f + .6f * z + .0001f), dy); return Color.Lerp(new Color(.022f, .022f, .035f), c, .07f + .93f * light);
+        float dx = Mathf.Abs(x - cx), dy = Mathf.Abs(y - cy); if (dx > 90 * size || dy > 130 * size) return c; float d = Mathf.Sqrt(dx * dx + dy * dy) / size;
+        float much = .5f * Mathf.Exp(-d / 9) + .16f * Mathf.Exp(-d / 34) + (dx < 1 ? .4f * Mathf.Exp(-dy / (26 * size)) : 0) + (dy < 1 ? .22f * Mathf.Exp(-dx / (13 * size)) : 0); if (dx < 1 && dy < 1) much = .95f; return Color.Lerp(c, hue, Mathf.Clamp01(much * (.9f + .1f * Skin.Hash(x, y, 93))));
     }
+
+    static Color32[] Far(Func<int, int, Color> at) { var p = new Color32[W * H]; Parallel.For(0, H, y => { for (int x = 0; x < W; x++) { Color32 c = at(x, y); c.a = 255; p[y * W + x] = c; } }); return p; }
 
     // pits of many sizes, each with its rim: how much one comes out (over 0) or goes in
     static float Craters(float x, float y, float size, int seed, float many)
@@ -119,169 +138,146 @@ public static class Backdrop
         return d < .8f ? -.5f + .35f * d * d : d < 1 ? -.28f + (d - .8f) * 3 : d < 1.35f ? .32f * (1.35f - d) / .35f : 0;
     }
 
-    // 1. The inside of an asteroid: loose dark rock full of pits and hollows, open here and there to the stars and to other rocks that go by
+    // a ship broken in two, seen from the side: plates, ribs where they are gone, and what hangs out of it
+    static void Wreck(Relief r, float x, float y, float size, float tilt)
+    {
+        float cos = Mathf.Cos(tilt), sin = Mathf.Sin(tilt); (float, float) P(float u, float v) => (x + (u * cos - v * sin) * size, y + (u * sin + v * cos) * size);
+        r.Tube(7 * size, 15 * size, 0, P(-96, 2), P(-60, 0), P(-22, 1)); r.Tube(15 * size, 13 * size, 0, P(-40, 0), P(-14, 0)); for (int k = 0; k < 5; k++) { r.Tube(1.7f * size, .8f * size, 0, P(-8 + k * 8, -14 + k), P(-4 + k * 8, 0), P(-8 + k * 8, 14 - k * 2)); } r.Tube(1.8f * size, 1.2f * size, 0, P(-20, 11), P(6, 9), P(30, 3));
+        r.Tube(12 * size, 9 * size, 0, P(46, -9), P(70, -14)); r.Tube(9 * size, 4 * size, 0, P(70, -14), P(92, -19)); r.Tube(3 * size, 1.5f * size, 0, P(-52, 8), P(-58, 26), P(-70, 34)); r.Tube(2.4f * size, 1 * size, 0, P(-34, -10), P(-30, -28)); r.Tube(2 * size, .8f * size, 0, P(66, -6), P(74, 10), P(72, 18));
+        for (int k = 0; k < 9; k++) r.Disc(x + (14 + 30 * Skin.Hash(k, 1, 77)) * size, y + (-34 + 60 * Skin.Hash(k, 2, 77)) * size, (.8f + 2 * Skin.Hash(k, 3, 77)) * size);
+    }
+
+    // 1. An asteroid eaten hollow, as wood by worms: through the holes, the wreck of whoever came before, and the signal
     static void Asteroid(Look l)
     {
+        var roots = new Relief(); for (int k = 0; k < 13; k++) { float x = k * 79 + 40 * Skin.Hash(k, 1, 301), y = Skin.Hash(k, 2, 301) * 500, a = Skin.Hash(k, 3, 301) * 6.3f; var p = new (float, float)[6]; for (int n = 0; n < 6; n++) { p[n] = (x, y); a += (Skin.Hash(k, n, 302) - .5f) * 1.7f; x += Mathf.Cos(a) * 52; y += Mathf.Sin(a) * 40; } roots.Tube(4.5f + 4 * Skin.Hash(k, 4, 301), 1.2f, 9, p); }
         l.near = Wall((x, y) =>
         {
-            float bx = x + (Noise(x, y, 60, 301) - .5f) * 34, by = y + (Noise(x, y, 60, 302) - .5f) * 34; var big = Skin.Stones(bx, by, 74, 58, 303); var small = Skin.Stones(bx, by, 17, 14, 306);
-            float h = .28f + Cloud(x, y, 90, 308) * .42f + Mathf.Min(big.edge, 14) * .012f + (big.id - .5f) * .16f + (small.id - .5f) * .09f * Noise(x, y, 70, 309) + (Cloud(x, y, 13, 318) - .5f) * .3f;
-            return h + Craters(x, y, 88, 311, .55f) * .5f + Craters(x + 40, y + 17, 34, 314, .5f) * .34f + (Skin.Hash(x, y, 317) - .5f) * .05f;
-        }, (x, y) => Cloud(x + (Noise(x, y, 38, 320) - .5f) * 30, y, 230, 322) * 1.62f + Noise(x, y, 26, 326) * .1f, 1.5f, new uint[] { 0x0c0b10, 0x17151b, 0x232027, 0x312c34, 0x443d44, 0x5a5154 },
-        (x, y, c) => Noise(x, y, 11, 330) > .84f && Skin.Hash(x, y, 331) > .55f ? Color.Lerp(c, C(0x6b4a34), .4f) : c);      // iron in it
-        l.far = Sky(0x050509, 0x15101c, 340, 1, (x, y, c) =>
+            float bx = x + (Noise(x, y, 44, 303) - .5f) * 40, by = y + (Noise(x, y, 44, 304) - .5f) * 40; var small = Skin.Stones(bx, by, 15, 12, 306);
+            return .2f + Cloud(x, y, 96, 308) * .4f + (small.id - .5f) * .07f + (Cloud(x, y, 12, 318) - .5f) * .34f + (Cloud(x, y, 34, 319) - .5f) * .4f + Craters(bx, by, 88, 311, .3f) * .3f + Mathf.Min(roots[x, y], 6) * .075f;
+        }, (x, y) =>
         {
-            for (int n = 0; n < 9; n++)
-            {
-                float cx = 60 + n * 113 + Skin.Hash(n, 1, 341) * 40, cy = 60 + Skin.Hash(n, 2, 341) * 370, r = 5 + 17 * Skin.Hash(n, 3, 341) * Skin.Hash(n, 4, 341), dx = x - cx, dy = y - cy; if (dx * dx + dy * dy > r * r * 2) continue;
-                float a = Mathf.Atan2(dy, dx), edge = r * (.8f + .22f * Mathf.Sin(a * 3 + n) + .12f * Mathf.Sin(a * 7 + n * 2)); float d = Mathf.Sqrt(dx * dx + dy * dy); if (d > edge) continue;
-                float t = .25f + .5f * Mathf.Clamp01((-dx + dy) / (r * 1.6f) + .35f) + (Noise(x, y, 5, 345) - .5f) * .3f; c = Color.Lerp(C(0x08080c), C(0x4b434a), Mathf.Floor(t * 7) / 7);
-            }
-            return c;
-        });
+            // cells of many sizes, with thin walls between where it is most eaten
+            if (roots[x, y] > .8f) return .5f; float bx = x + (Noise(x, y, 52, 320) - .5f) * 46, by = y + (Noise(x, y, 52, 321) - .5f) * 46; var cell = Skin.Stones(bx, by, 104, 82, 322); float eaten = Smooth(.32f, .52f, Cloud(x, y, 250, 325)); return Mathf.Clamp01(cell.edge / 20) * 1.75f * eaten * (cell.id > .15f ? 1 : .5f);
+        }, .95f, new uint[] { 0x040405, 0x0d0d0f, 0x1b1b1d, 0x2d2c2b, 0x46423e, 0x675f56 });
+        var ship = new Relief(); Wreck(ship, 430, 250, 1.35f, -.28f); Color deep = C(0x020304), haze = C(0x152023), hue = C(0x9fd0c4); var iron = Ramp(0x040607, 0x0f1416, 0x283234, 0x4d5855);
+        l.far = Far((x, y) => { var c = Sky(x, y, deep, haze, 340, 1); c = Signal(x, y, c, 648, 322, hue, 1.3f); float s = ship[x, y]; return s <= 0 ? c : Tone(iron, (ship.Lit(x, y) - .42f) * 1.5f + (Noise(x, y, 9, 344) - .5f) * .16f + (x % 11 == 0 ? -.12f : 0), x, y); });
     }
 
-    // 2. On a grey moon: hills one behind another, full of craters, under a black sky with the planet it goes round
+    // 2. On a dead moon: what covers the sky hides its sun, and only the edge of it is lit. On the hills stand things that nobody raised there
     static void Moon(Look l)
     {
-        float Hill(int x, float high, float size, int seed) => high + (Noise(x, 7, size, seed) - .5f) * size * .55f + (Noise(x, 90, size * .3f, seed + 1) - .5f) * size * .14f + (Noise(x, 200, 9, seed + 2) - .5f) * 3;
+        float Hill(int x, float high, float size, int seed) => high + (Noise(x, 7, size, seed) - .5f) * size * .55f + (Noise(x, 90, size * .3f, seed + 1) - .5f) * size * .16f + (Noise(x, 200, 9, seed + 2) - .5f) * 3;
         l.near = Wall((x, y) =>
         {
-            float top = Hill(x, 150, 260, 401), into = (top - y) / 150f;
-            // seen from the side, its craters lie flat
-            float h = .62f - into * .34f + (Cloud(x, y * 2.1f, 70, 404) - .5f) * .3f + Craters(x, y * 3, 104, 407, .5f) * .34f + Craters(x + 50, y * 3, 42, 410, .5f) * .22f + (Skin.Hash(x, y, 413) - .5f) * .05f;
-            var stone = Skin.Stones(x, y, 23, 17, 414); if (stone.id > .84f && stone.dx * stone.dx + stone.dy * stone.dy < .03f) h += .2f - stone.dx * .6f;
-            return h;
-        }, (x, y) => y > Hill(x, 150, 260, 401) ? 1.2f : 0, 1.1f, new uint[] { 0x0d0e13, 0x191b22, 0x282a33, 0x3a3d47, 0x50535d, 0x6b6e77 });
-        var sun = new Vector2(-.78f, .5f);
-        l.far = Sky(0x04050a, 0x0d1020, 420, 1.15f, (x, y, c) =>
+            float top = Hill(x, 132, 250, 401), into = (top - y) / 150f; var stone = Skin.Stones(x, y, 23, 17, 414);
+            float h = .5f - into * .5f + (Cloud(x, y * 2.1f, 70, 404) - .5f) * .3f + Craters(x, y * 3, 104, 407, .5f) * .36f + Craters(x + 50, y * 3, 42, 410, .5f) * .22f + (Cloud(x, y * 1.6f, 14, 413) - .5f) * .2f; if (stone.id > .84f && stone.dx * stone.dx + stone.dy * stone.dy < .03f) h += .16f - stone.dx * .6f; return h;
+        }, (x, y) => y > Hill(x, 132, 250, 401) ? 1.2f : 0, 1, new uint[] { 0x030304, 0x0b0b0d, 0x17171a, 0x272729, 0x3a3937, 0x59554e });
+        // the spires, thin, leaning together, hooked at the end
+        var spires = new Relief(); foreach (var (x, tall, lean, thick) in new[] { (120f, 150f, 16f, 5f), (150f, 96f, 22f, 3.6f), (92f, 78f, 6f, 3f), (560f, 210f, -26f, 6.5f), (604f, 128f, -30f, 4.4f), (640f, 88f, -24f, 3f), (880f, 118f, 12f, 4f), (905f, 70f, 18f, 2.6f) }) spires.Tube(thick, .7f, 0, (x, 120), (x + lean * .3f, 150 + tall * .4f), (x + lean * .5f, 150 + tall * .75f), (x + lean * 1.5f, 150 + tall));
+        const float Cx = 360, Cy = 330, R = 168; Color deep = C(0x020203), haze = C(0x11100f), rim = C(0xc9b28a), dust = C(0x2b2824), black = C(0x030304);
+        l.far = Far((x, y) =>
         {
-            c = Ball(x, y, c, 640, 338, 88, sun, (u, v) =>
-            {
-                float bands = Skin.Value(u * 60 + 300, v * 190 + 300, 90, 17, 430) * .6f + Skin.Value(u * 60 + 300, v * 190 + 300, 30, 6, 433) * .4f, swirl = Cloud(u * 110 + 500, v * 110 + 200, 60, 436);
-                return Color.Lerp(C(0x1c4f78), swirl > .52f ? C(0xa9c4cf) : C(0x3f8a94), Mathf.Clamp01(bands * .9f + (swirl - .4f) * .8f));
-            }, 0x6fb4e0);
-            c = Ball(x, y, c, 236, 402, 13, sun, (u, v) => Color.Lerp(C(0x57463e), C(0x9a8674), Noise(u * 20 + 80, v * 20 + 80, 9, 440)), 0x04050a);
-            // the hills behind, fainter the further
-            for (int n = 0; n < 3; n++)
-            {
-                float top = Hill(x, 236 - n * 26, 190 - n * 30, 450 + n * 5); if (y > top) continue; float t = .32f + n * .1f + (y > top - 2.2f ? .16f : 0) - (top - y) / 300f + (Cloud(x, y * 2, 40, 470 + n) - .5f) * .2f + Craters(x + n * 77, y * 3, 66, 480 + n, .45f) * .12f;
-                c = Color.Lerp(C(0x080a10), C(0x3b404e), Mathf.Floor(Mathf.Clamp01(t) * 9 + (x + y & 1) * .5f) / 9);
-            }
+            var c = Sky(x, y, deep, haze, 420, 1.1f); float dx = x - Cx, dy = y - Cy, d = Mathf.Sqrt(dx * dx + dy * dy) - R, a = Mathf.Atan2(dy, dx);
+            if (d > 0) { float ray = .55f + .45f * Skin.Value((a + 3.1416f) * 163, 60, 40, 60, 430) + .3f * (Skin.Value((a + 3.1416f) * 163, 200, 7, 60, 431) - .5f), side = .35f + .65f * Mathf.Clamp01(.5f + .5f * Mathf.Cos(a - 2.4f)); c = Color.Lerp(c, rim, Mathf.Clamp01((Mathf.Exp(-d / 2.2f) * .8f + Mathf.Exp(-d / 17) * .3f + Mathf.Exp(-d / 62) * .12f) * ray * side * (.9f + .1f * Skin.Hash(x, y, 94)))); }
+            // on the black of it, barely, folds that go round: it is not a planet
+            else { float fold = Skin.Value((a + 3.1416f) * 163 + d * 1.1f, 256 + d, 42, 23, 436); c = Color.Lerp(black, dust, Mathf.Clamp01(Smooth(.5f, .95f, fold) * .13f * Smooth(-R, -20, d))); }
+            float mist = Mathf.Clamp01((250 - y) / 170f); c = Color.Lerp(c, dust, mist * .55f);
+            if (spires[x, y] > 0) c = Color.Lerp(C(0x060607), rim, spires[x, y] < 1.6f && spires[x - 1, y + 1] <= 0 ? .2f : 0);
+            for (int n = 0; n < 3; n++) { float top = Hill(x, 206 - n * 22, 190 - n * 30, 450 + n * 5); if (y > top) continue; c = Color.Lerp(dust, black, .5f + n * .2f - .3f * Mathf.Clamp01((top - y) / 60f) + (Cloud(x, y * 2, 40, 470 + n) - .5f) * .12f); if (y > top - 1.4f) c = Color.Lerp(c, rim, .13f - n * .03f); }
             return c;
         });
     }
 
-    // 3. Basalt: columns of six sides, broken at their own heights, and between some the glow of what is still molten under them
+    // 3. Basalt: columns broken at their own heights, still hot in the deepest cracks; and past them, where they part, a throat that goes down with no end
     static void Basalt(Look l)
     {
-        (float edge, float id, float dx, float across) Column(int x, int y)
+        (float edge, float id, float part) Column(int x, int y)
         {
-            float bend = (Skin.Value(x, y, 256, 480, 501) - .5f) * 44 + (Skin.Value(x, y, 90, 128, 502) - .5f) * 5; float at = x + bend; const float Wide = 1024f / 62;
-            int n = Mathf.FloorToInt(at / Wide); float left = n * Wide + (Skin.Hash((n + 62) % 62, 3, 503) - .5f) * 6, right = (n + 1) * Wide + (Skin.Hash((n + 63) % 62, 3, 503) - .5f) * 6;
-            if (at < left) { right = left; n--; left = n * Wide + (Skin.Hash((n + 62) % 62, 3, 503) - .5f) * 6; } else if (at > right) { left = right; n++; right = (n + 1) * Wide + (Skin.Hash((n + 63) % 62, 3, 503) - .5f) * 6; }
-            float part = (at - left) / (right - left); return (Mathf.Min(at - left, right - at), Skin.Hash((n + 62) % 62, 9, 504), part, right - left);
+            float at = x + (Skin.Value(x, y, 256, 480, 501) - .5f) * 44 + (Skin.Value(x, y, 90, 128, 502) - .5f) * 5; const float Wide = 1024f / 58; int n = Mathf.FloorToInt(at / Wide); float Line(int k) => k * Wide + (Skin.Hash(Skin.Round(k, 58), 3, 503) - .5f) * 8;
+            if (at < Line(n)) n--; else if (at > Line(n + 1)) n++; float left = Line(n), right = Line(n + 1); return (Mathf.Min(at - left, right - at), Skin.Hash(Skin.Round(n, 58), 9, 504), (at - left) / (right - left));
         }
-        float Molten(int x, int y) => Smooth(.56f, .74f, Cloud(x, y, 150, 520)) * (.55f + .45f * (1 - y / 484f));
+        float Parts(int x, int y) => Smooth(.26f, .62f, Skin.Value(x, y * .6f, 256, 190, 512) * .85f + Noise(x, y, 60, 513) * .15f) * 1.16f;
         l.near = Wall((x, y) =>
         {
-            var c = Column(x, y); float side = c.dx < .3f ? (.3f - c.dx) * 12 : c.dx > .74f ? (c.dx - .74f) * 14 : 0, joint = Mathf.Repeat(y + c.id * 211 + side, 47 + c.id * 40);
-            float face = c.dx < .3f ? .66f : c.dx < .74f ? .46f : .24f;                // three of its sides are seen
-            float h = face + (c.id - .5f) * .26f + (Noise(x * 3, y, 22, 508) - .5f) * .2f; if (c.edge < 1.2f) h = .04f; else if (joint < 1.3f) h -= .2f; else if (joint < 2.6f) h += .1f; else if (Skin.Hash(Mathf.FloorToInt((y + c.id * 211) / (47 + c.id * 40)), (int)(c.id * 9999), 512) > .72f) h -= .11f;
-            return h + (Skin.Hash(x, y, 510) - .5f) * .035f;
-        }, (x, y) => 0, .1f, new uint[] { 0x09080a, 0x141316, 0x201e22, 0x2d2b30, 0x3e3b40, 0x55514f }, (x, y, c) =>
+            var c = Column(x, y); float side = c.part < .3f ? (.3f - c.part) * 12 : c.part > .74f ? (c.part - .74f) * 14 : 0, joint = Mathf.Repeat(y + c.id * 211 + side, 90 + c.id * 170), face = c.part < .3f ? .74f : c.part < .74f ? .42f : .14f;
+            float h = face * (.6f + .5f * Noise(x, y, 120, 505)) + (c.id - .5f) * .34f + (Cloud(x * 2, y, 30, 508) - .5f) * .5f + (Cloud(x, y, 9, 511) - .5f) * .2f; if (c.edge < 1.2f) h = 0; else if (joint < 1.2f && Noise(x, y, 13, 514) > .3f) h -= .3f; return h;
+        }, (x, y) => { var c = Column(x, y); return Parts(x, y + (int)((c.id - .5f) * 120)) * (c.edge < 1 ? 1.03f : 1); }, .14f, new uint[] { 0x030303, 0x0b0a0b, 0x171516, 0x262322, 0x3b3532, 0x5a4f47 }, (x, y, c) =>
         {
-            var k = Column(x, y); float m = Molten(x, y); if (m < .05f) return c; if (k.edge < 1.2f) return Color.Lerp(c, Color.Lerp(C(0x9a2c0c), C(0xe07a24), Smooth(.4f, 1, m) * Noise(x, y, 9, 524)), m * .85f);
-            return Color.Lerp(c, C(0x7a2a12), m * .34f * Mathf.Clamp01(1 - k.edge / 7));
+            var k = Column(x, y); float hot = Smooth(.6f, .82f, Cloud(x, y, 150, 520)) * (1 - y / 460f); return hot <= .02f ? c : k.edge < 1.3f ? Color.Lerp(c, Color.Lerp(C(0x4a0f07), C(0xb0471a), Noise(x, y, 9, 524)), Mathf.Clamp01(hot * 1.3f)) : Color.Lerp(c, C(0x4a140a), hot * .4f * Mathf.Clamp01(1 - k.edge / 7));
         });
-        l.far = new Color32[W * H];
+        // rings of flesh or of stone, one inside another, towards a little red light
+        var ring = Ramp(0x030202, 0x120907, 0x30160e, 0x61291a); l.far = Far((x, y) =>
+        {
+            float px = Mathf.Repeat(x, 512) - 256, dx = px * .8f, dy = y - 226 + 24 * Mathf.Sin(px * .008f), a = Mathf.Atan2(dy, dx), d = Mathf.Sqrt(dx * dx + dy * dy); float wave = 5 * Mathf.Sin(a * 3 + 1) + 3 * Mathf.Sin(a * 7), t = MathF.Log(1 + Mathf.Max(0, d + wave * Mathf.Clamp01(d / 60)) / 9) * 3.3f, part = Mathf.Repeat(t, 1);
+            float tooth = Mathf.Abs(Mathf.Sin(a * (9 + Mathf.Floor(t) * 2) + Mathf.Floor(t) * 2)), lit = (part > .5f ? (part - .5f) * 1.5f * (.45f + .55f * tooth) : .1f * part) * Smooth(290, 40, d) + .5f * Mathf.Exp(-d / 20) + (Cloud(x, y, 40, 530) - .5f) * .1f; return Tone(ring, lit, x, y);
+        });
     }
 
-    // 4. Under the crust of a moon of ice: layers of old snow pressed blue, long cracks that catch the light, bubbles; and a break in it to the ringed planet
+    // 4. Under the crust of a moon of ice: through the breaks one sees down into the clear ice, and something is in it, whole, larger than the ship
     static void Frozen(Look l)
     {
         float Crack(float x, float y, float size, int seed) { var s = Skin.Stones(x + (Noise(x, y, 40, seed + 3) - .5f) * 30, y + (Noise(x, y, 40, seed + 4) - .5f) * 22, size, size * .7f, seed); return s.edge; }
         l.near = Wall((x, y) =>
         {
-            float bent = y + (Noise(x, y, 170, 601) - .5f) * 70 + (Noise(x, y, 44, 602) - .5f) * 10, layer = Skin.Value(x * .25f, bent, 260, 21, 603) * .6f + Skin.Value(x * .25f, bent, 260, 7, 604) * .4f;
-            float h = .2f + layer * .42f + Cloud(x, y, 110, 606) * .3f; float a = Crack(x, y, 128, 610); if (a < 1) h += .34f; else if (a < 5) h -= .1f * (1 - a / 5);
-            return h + Mathf.Min(Crack(x, y, 39, 616), 1.6f) * -.05f;
-        }, (x, y) => Smooth(.0f, 1, Cloud(x, y * 1.5f, 270, 622) * 1.55f) * 1.07f, .8f, new uint[] { 0x070d18, 0x0f1c2e, 0x193047, 0x274860, 0x3b687e, 0x6a9cad }, (x, y, c) =>
+            float bent = y + (Noise(x, y, 170, 601) - .5f) * 70 + (Noise(x, y, 44, 602) - .5f) * 12, layer = Skin.Value(x * .25f, bent, 260, 21, 603) * .6f + Skin.Value(x * .25f, bent, 260, 7, 604) * .4f, h = .08f + layer * .36f + Cloud(x, y, 110, 606) * .3f + (Cloud(x, y, 13, 607) - .5f) * .16f, a = Crack(x, y, 128, 610);
+            if (a < .9f) h += .3f; else if (a < 6) h -= .14f * (1 - a / 6); return h - Mathf.Min(Crack(x, y, 39, 616), 1.6f) * .06f;
+        }, (x, y) => Smooth(.3f, .66f, Cloud(x, y * 1.3f, 280, 622)) * 1.35f + (Noise(x, y, 14, 626) - .5f) * .08f, .75f, new uint[] { 0x030506, 0x080e11, 0x101b20, 0x1c2d33, 0x32494e, 0x66807f });
+        // it lies on its side: a skull without a face, the spine, the ribs, and limbs that are too many
+        var it = new Relief(); it.Disc(262, 300, 43, .8f); it.Disc(236, 284, 30, .8f); foreach (var (x, y, a, b) in new[] { (222f, 268f, -26f, -86f), (232f, 262f, 10f, -112f), (246f, 260f, -14f, -74f), (258f, 262f, 22f, -98f), (216f, 278f, -44f, -62f) }) it.Tube(4.5f, .8f, 0, (x, y), (x + a * .2f, y + b * .4f), (x + a, y + b * .75f), (x + a * .5f, y + b)); it.Tube(15, 5, 23, (290, 306), (370, 330), (470, 322), (580, 282), (690, 262), (800, 286), (880, 336), (930, 330));
+        for (int k = 0; k < 10; k++) { float x = 338 + k * 27, top = 326 - k * k * .55f, far = 104 - Mathf.Abs(k - 3) * 9; it.Tube(4.2f, 1.2f, 0, (x, top), (x - 24, top - far * .35f), (x - 18, top - far * .8f), (x + 8, top - far)); }
+        foreach (var (x, y, a, b, c, d) in new[] { (300f, 290f, -30f, -90f, 20f, -190f), (318f, 300f, 34f, -120f, -14f, -236f), (640f, 266f, -40f, -84f, 6f, -196f), (668f, 262f, 40f, -70f, 86f, -176f), (330f, 322f, 30f, 60f, 96f, 128f), (300f, 326f, -50f, 60f, -36f, 134f), (610f, 280f, 56f, 70f, 40f, 150f) }) { it.Tube(8, 1, 0, (x, y), (x + a, y + b), (x + c, y + d), (x + c - a * .8f, y + d - 34), (x + c - a * 1.7f, y + d - 12)); it.Tube(4.5f, .8f, 0, (x + 8, y), (x + a * 1.9f, y + b * .8f), (x + c + a, y + d * .8f), (x + c + a * 1.6f, y + d * .7f)); }
+        var ice = Ramp(0x010304, 0x061014, 0x10232a, 0x203d44, 0x3f6366); var soft = Blur(it.high, 3);
+        l.far = Far((x, y) =>
         {
-            var b = Skin.Stones(x, y, 19, 17, 630); float d = Mathf.Sqrt(b.dx * b.dx + b.dy * b.dy) * 18; bool some = Noise(x, y, 80, 633) > .58f && b.id > .45f; float r = 1.4f + b.id * 2.4f;
-            return some && d < r && d > r - 1.1f ? Color.Lerp(c, C(0x86b8c4), .45f) : c;
-        });
-        var sun = new Vector2(.7f, .55f);
-        l.far = Sky(0x03060c, 0x0a1a28, 640, 1.1f, (x, y, c) =>
-        {
-            for (int n = 0; n < 2; n++)
-            {
-                float cx = n == 0 ? 330 : 846, cy = n == 0 ? 300 : 190, r = n == 0 ? 66 : 34, dx = x - cx, dy = y - cy, ry = dy + dx * .3f, ring = Mathf.Sqrt(dx * dx + ry * ry * 19) / r; var before = c;
-                c = Ball(x, y, c, cx, cy, r, sun, (u, v) => Color.Lerp(C(0x9c7a4c), C(0xe2c892), Skin.Value(u * 20 + 200, (v + u * .3f) * 130 + 200, 200, 13, 650 + n)), n == 0 ? 0xd8b87au : 0x9fb6c8u);
-                if (n == 0 && ring > 1.32f && ring < 2.25f && (ry < 0 || dx * dx + dy * dy > r * r)) { float band = Skin.Value(ring * 90 + 100, 40, 9, 9, 660); if (ring > 1.8f && ring < 1.87f) band = 0; c = Color.Lerp(c, C(0xb9a482), Mathf.Floor(band * 6) / 6 * .62f); }
-            }
-            return c;
+            float deep = .16f + .52f * Smooth(40, 480, y) * (.6f + .6f * Cloud(x, y * .6f, 190, 640)) + (Skin.Value(x + y * .35f, y, 46, 300, 643) - .5f) * .12f, crack = Crack(x, y, 170, 646); if (crack < .8f) deep += .13f;
+            // black in the ice, and its back takes a little of what light comes down
+            float s = Mathf.Clamp01(soft[y * W + x] / 7); float back = Mathf.Clamp01((soft[(y - 4 & H - 1) * W + x] - soft[(y + 4 & H - 1) * W + x]) * .05f); return Tone(ice, deep * (1 - .84f * s) + back * .2f, x, y);
         });
     }
 
-    // 5. The inside of a geode: bands of violet stone and, lining its hollows, crystals that point inwards
+    static float[] Blur(float[] a, int r)
+    {
+        var b = new float[W * H]; var c = new float[W * H]; float n = 2 * r + 1;
+        Parallel.For(0, H, y => { for (int x = 0; x < W; x++) { float s = 0; for (int k = -r; k <= r; k++) s += a[y * W + (x + k & W - 1)]; b[y * W + x] = s / n; } }); Parallel.For(0, H, y => { for (int x = 0; x < W; x++) { float s = 0; for (int k = -r; k <= r; k++) s += b[(y + k & H - 1) * W + x]; c[y * W + x] = s / n; } }); return c;
+    }
+
+    // 5. The inside of a geode, that looks more like a mouth: rows of points about every hollow, and at the bottom of them something with the bands of an agate, and a slit
     static void Geode(Look l)
     {
-        float Hollow(float x, float y) => Cloud(x, y, 250, 701) * 1.5f;
+        float Hollow(float x, float y) => Smooth(.36f, .74f, Cloud(x, y, 260, 701)) * 1.32f;
+        (float dx, float id, float edge, float dy) Point(int x, int y) { var a = Skin.Stones(x + y * .55f, y - x * .2f, 14, 46, 712); var b = Skin.Stones(x - y * .6f + 300, y + x * .15f, 11, 36, 716); var p = a.id > b.id ? a : b; return (p.dx, p.id, p.edge, p.dy); }
         l.near = Wall((x, y) =>
         {
-            float o = Hollow(x, y); if (o < .74f)
-            {
-                // bands that follow the hollow, as in an agate
-                float band = Mathf.Repeat(o * 34 + (Noise(x, y, 26, 704) - .5f) * 1.1f, 1); var s = Skin.Stones(x, y, 13, 11, 706); return .2f + band * .2f + Smooth(.3f, .74f, o) * .24f + (s.id - .5f) * .1f + (s.edge < .8f ? -.07f : 0) + (Noise(x, y, 60, 708) - .5f) * .16f;
-            }
-            // the points: long stones, two sides to each
-            var a = Skin.Stones(x + y * .55f, y - x * .2f, 15, 38, 712); var b = Skin.Stones(x - y * .6f + 300, y + x * .15f, 11, 30, 716); bool first = a.id > b.id; var p = first ? a : b; float side = p.dx > 0 ? .3f : .62f;
-            return side + (p.id - .5f) * .3f + p.dy * .3f - (p.edge < 1 ? .22f : 0);
-        }, (x, y) => Hollow(x, y) * 1.04f, .25f, new uint[] { 0x0a0711, 0x170f24, 0x271a3b, 0x3b2857, 0x5a4183, 0x8c70bd }, (x, y, c) =>
+            float o = Hollow(x, y); if (o < .5f) { float band = Mathf.Repeat(o * 26 + (Noise(x, y, 26, 704) - .5f) * 1.4f, 1); var s = Skin.Stones(x, y, 13, 11, 706); return .17f + band * .22f + o * .34f + (s.id - .5f) * .1f + (s.edge < .8f ? -.07f : 0) + (Cloud(x, y, 60, 708) - .5f) * .36f; }
+            var p = Point(x, y); return (p.dx > .06f ? .1f : p.dx > -.1f ? .86f : .5f) * (.55f + .6f * p.id) + p.dy * .3f - (p.edge < 1 ? .3f : 0);
+        }, (x, y) => { float o = Hollow(x, y); if (o < .5f) return 0; var p = Point(x, y); return o + (p.id - .5f) * .34f + Mathf.Abs(p.dx) * .22f; }, .2f, new uint[] { 0x040305, 0x0e0a11, 0x1e1623, 0x33263a, 0x51405a, 0x86769a });
+        var agate = Ramp(0x020103, 0x0a060d, 0x190f1c, 0x2f1c2e, 0x57374a); l.far = Far((x, y) =>
         {
-            float o = Hollow(x, y); if (o < .74f) return Color.Lerp(c, C(0x17394a), .5f * Smooth(.45f, .85f, Cloud(x, y, 150, 720))); var a = Skin.Stones(x + y * .55f, y - x * .2f, 15, 38, 712);
-            return a.edge < 1.1f && a.id > .72f ? Color.Lerp(c, C(0xd9c4ff), .3f) : Skin.Hash(x, y, 722) > .9993f ? Color.Lerp(c, C(0xf4eaff), .7f) : c;
-        });
-        // and in the dark of them, more, far behind
-        l.far = new Color32[W * H]; Parallel.For(0, H, y =>
-        {
-            for (int x = 0; x < W; x++)
-            {
-                var a = Skin.Stones(x + y * .5f, y, 24, 66, 730); var b = Skin.Stones(x - y * .45f + 70, y, 34, 90, 734); var p = a.id > .5f ? a : b; float t = .1f + (p.dx > 0 ? 0 : .2f) + p.id * .2f - (p.edge < 1 ? .15f : 0) + (Cloud(x, y, 160, 738) - .5f) * .5f;
-                l.far[y * W + x] = Skin.Hash(x, y, 739) > .9997f ? C(0x7a68a4) : Color.Lerp(C(0x05030a), C(0x2c1d49), Mathf.Floor(Mathf.Clamp01(t) * 8 + (x + y & 1) * .5f) / 8);
-            }
+            float px = Mathf.Repeat(x + 90, 512) - 256, dx = px + (Noise(x, y, 70, 730) - .5f) * 26, dy = (y - 244) * 1.25f + (Noise(x, y, 70, 731) - .5f) * 26, d = Mathf.Sqrt(dx * dx + dy * dy), lid = Mathf.Abs(dy) / (150 * Mathf.Sqrt(Mathf.Max(.02f, 1 - dx * dx / 52000f)));
+            float ring = Mathf.Repeat(d / 15 + (Noise(x, y, 40, 733) - .5f) * .8f, 1), fibre = Skin.Value((Mathf.Atan2(dy, dx) + 3.1416f) * 163, d + 60, 6, 90, 735), slit = Mathf.Abs(dx) / (4 + 15 * Mathf.Max(0, 1 - dy * dy / 9000f));
+            float t = d < 104 ? .3f + .3f * (1 - d / 104) + (fibre - .5f) * .34f : .1f + ring * .16f * Smooth(260, 100, d); if (d > 98 && d < 106) t = .05f; if (Mathf.Abs(dy) < 96) t *= Mathf.Clamp01(slit - .6f); t *= Smooth(1.1f, .7f, lid) * .85f + .15f; return Tone(agate, t + (Cloud(x, y, 22, 738) - .5f) * .1f, x, y);
         });
     }
 
-    // 6. A desert of rust: beds of sandstone laid down one over another and worn into arches, under a sky of dust with two moons
+    // 6. A desert of rust: a storm that never ends, a sun one can look at, and in the dunes the ribs of what died here, and a hull that did not get further
     static void Rust(Look l)
     {
         float Bent(int x, int y) => y + (Noise(x, y, 260, 801) - .5f) * 96 + (Noise(x, y, 74, 802) - .5f) * 20 + (Noise(x, y, 17, 803) - .5f) * 5;
         l.near = Wall((x, y) =>
         {
-            // (each bed ends at a height of its own, and comes out as far as it is hard)
-            float at = Bent(x, y); const float Thick = 512f / 14; int n = Mathf.FloorToInt(at / Thick); float low = n * Thick + Skin.Hash(Skin.Round(n, 14), 1, 804) * 20, high = (n + 1) * Thick + Skin.Hash(Skin.Round(n + 1, 14), 1, 804) * 20;
-            if (at < low) { high = low; n--; low = n * Thick + Skin.Hash(Skin.Round(n, 14), 1, 804) * 20; } float hard = Skin.Hash(Skin.Round(n, 14), 2, 805), up = high - at, over = at - low;
-            float grain = Skin.Value(x * .5f + at * (hard - .5f) * 3, at, 330, 5, 806), worn = Cloud(x, y, 64, 808), h = .13f + hard * .3f + grain * .15f + (worn - .5f) * .5f + (Cloud(x, y, 19, 812) - .5f) * .22f;
-            float lip = Noise(x, n * 40, 46, 814); if (up < 5 * lip) h += .14f * lip; if (over < 7) h -= .2f * (1 - over / 7) * (.4f + lip);
-            return h + (Skin.Hash(x, y, 811) - .5f) * .05f;
-        }, (x, y) => (Skin.Value(x, y * .8f, 210, 190, 815) * .62f + Noise(x, Bent(x, y), 60, 816) * .3f + Noise(x, y, 18, 817) * .08f) * 1.7f, .9f, new uint[] { 0x120907, 0x23110d, 0x3a1d14, 0x54291b, 0x733a24, 0x9a5836 });
-        l.far = new Color32[W * H]; var sky = Sky(0x120a10, 0x2a1413, 830, .5f); var sun = new Vector2(-.6f, .6f);
-        Parallel.For(0, H, y =>
+            float at = Bent(x, y); const float Thick = 512f / 14; int n = Mathf.FloorToInt(at / Thick); float Bed(int k) => k * Thick + Skin.Hash(Skin.Round(k, 14), 1, 804) * 20; if (at < Bed(n)) n--; float hard = Skin.Hash(Skin.Round(n, 14), 2, 805), up = Bed(n + 1) - at, over = at - Bed(n);
+            float h = .06f + hard * .26f + Skin.Value(x * .5f + at * (hard - .5f) * 3, at, 330, 5, 806) * .14f + (Cloud(x, y, 64, 808) - .5f) * .5f + (Cloud(x, y, 15, 812) - .5f) * .3f, lip = Noise(x, n * 40, 46, 814); if (up < 5 * lip) h += .16f * lip; if (over < 7) h -= .22f * (1 - over / 7) * (.4f + lip); return h;
+        }, (x, y) => (Skin.Value(x, y * .8f, 210, 190, 815) * .62f + Noise(x, Bent(x, y), 60, 816) * .3f + Noise(x, y, 18, 817) * .08f) * 1.75f + .34f * Mathf.Exp(-(y - 250) * (y - 250) / 14000f), .85f, new uint[] { 0x050302, 0x0f0906, 0x1e120c, 0x321d13, 0x4c2e1d, 0x76503a });
+        var bones = new Relief(); bones.Tube(9, 5, 21, (150, 176), (220, 214), (320, 226), (420, 206), (500, 160)); for (int k = 0; k < 9; k++) { float x = 190 + k * 34, tall = 150 - (k - 4) * (k - 4) * 6; float low_ = 222 - (x - 330) * (x - 330) / 520f; bones.Tube(4.6f, 1.4f, 0, (x, low_), (x - 34, 210 + tall * .45f), (x - 22, 210 + tall * .9f), (x + 16, 214 + tall)); }
+        var hull = new Relief(); Wreck(hull, 790, 206, 1.5f, .42f); Color low = C(0x4a2a1b), top = C(0x0d0706), sun = C(0xc79a72), black = C(0x070403);
+        l.far = Far((x, y) =>
         {
-            for (int x = 0; x < W; x++)
-            {
-                float low = 1 - y / 484f; var c = Color.Lerp(sky[y * W + x], C(0x5a2c1a), Mathf.Floor(low * low * .9f * 12 + (x + y & 1) * .5f) / 12);
-                c = Ball(x, y, c, 632, 398, 26, sun, (u, v) => Color.Lerp(C(0x7a6250), C(0xc9ae90), Noise(u * 40 + 90, v * 40 + 90, 13, 840)), 0x5a2c1a); c = Ball(x, y, c, 190, 236, 11, sun, (u, v) => C(0xa08c7c), 0x5a2c1a);
-                for (int n = 0; n < 2; n++)
-                {
-                    // table mountains
-                    float shape = Skin.Value(x, 5, 150 - n * 40, 60, 850 + n), top = 96 - n * 34 + Smooth(.45f, .56f, shape) * (92 - n * 20) + (Noise(x, 9, 20, 854 + n) - .5f) * 7; if (y > top) continue;
-                    float t = .5f - n * .22f + (Skin.Value(x, y, 200, 9, 860 + n) - .5f) * .35f + (y > top - 2 ? .2f : 0); c = Color.Lerp(C(0x1c0d0b), C(0x5e3020), Mathf.Floor(Mathf.Clamp01(t) * 8 + (x + y & 1) * .5f) / 8);
-                }
-                l.far[y * W + x] = c;
-            }
+            float gust = Skin.Value(x + y * 1.7f, y, 300, 40, 830) * .6f + Skin.Value(x + y * 1.7f, y, 120, 15, 833) * .4f, height = Mathf.Clamp01((y - 60) / 400f), t = (1 - height) * .8f + (gust - .5f) * .5f; var c = Color.Lerp(top, low, Mathf.Clamp01(t + (Skin.Hash(x, y, 95) - .5f) * .05f));
+            float sx = x - 612, sy = y - 356, d = Mathf.Sqrt(sx * sx + sy * sy); c = Color.Lerp(c, sun, d < 21 ? .5f - .2f * gust : .24f * Mathf.Exp(-(d - 21) / 30));
+            float b = bones[x, y]; if (b > 0) c = Color.Lerp(black, low, .16f + .34f * Mathf.Clamp01(bones.Lit(x, y) - .5f) + .2f * gust * (1 - height)); float s = hull[x, y]; if (s > 0) c = Color.Lerp(black, low, .3f * Mathf.Clamp01(hull.Lit(x, y) - .45f) + .1f + .2f * gust * (1 - height));
+            for (int n = 0; n < 3; n++) { float dune = 206 - n * 40 + (Noise(x, 5, 220 - n * 50, 850 + n) - .5f) * 80 + (Noise(x, 90, 50, 854 + n) - .5f) * 12; if (y > dune) continue; c = Color.Lerp(low, black, .5f + n * .2f - .25f * Mathf.Clamp01((dune - y) / 50) + (Skin.Value(x, y + x * .1f, 90, 5, 860 + n) - .5f) * .14f); if (y > dune - 1.3f) c = Color.Lerp(c, sun, .15f - n * .04f); }
+            return c;
         });
     }
 }

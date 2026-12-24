@@ -62,6 +62,8 @@ public static class Skin
         Paint(Mat.Solder, Solder, 0x5c646c, 0x868f97, 0xa3acb3, 0xbfc7cc, 0xe6ebee, 0xffffff);
         Paint(Mat.Steel, Steel, 0x2a333d, 0x4b5866, 0x657484, 0x8292a3, 0xb6c4d1, 0x5f8fd0);
         Paint(Mat.Slag, Slag, 0x1f1a17, 0x352d28, 0x483e36, 0x5b4f44, 0x776858, 0x8c4a24);
+        Paint(Mat.Fungus, Fungus, 0x14120f, 0x2a261f, 0x413a2f, 0x5c5342, 0x857a5f, 0x3f7f6d);
+        Grain(Mat.FungusDust, .05f, 0x322c22, 0x4d4535, 0x6b614b, 0x8b8066, 0x4a9480);
         Grain(Mat.SlagDust, .09f, 0x2b2420, 0x41372f, 0x56493e, 0x6e5f50, 0x9a5026);
         // powders: every grain has its own tone of a ramp and takes it along, a few of them the odd one
         Grain(Mat.Soil, .04f, 0x3a271c, 0x553b2a, 0x6e4e39, 0x89664b, 0x9b9184);
@@ -246,6 +248,15 @@ public static class Skin
         if (clump.edge < 1 && Value(x, y, 9, 9, 214) > .5f) return .05f;
         float tone = .42f + (a.id - .5f) * .34f + (clump.id - .5f) * .16f + a.dy * .18f - a.dx * .1f + Broad(x, y, 215) * 1.3f;
         return a.edge < .8f ? tone - .2f : tone;
+    }
+
+    // fungus: flesh in folds that lie over one another, gills under each, and here and there a pore that still has some light
+    static float Fungus(int x, int y)
+    {
+        float bx = x + (Value(x, y, 13, 13, 281) - .5f) * 9, by = y + (Value(x, y, 13, 13, 282) - .5f) * 9; var fold = Stones(bx, by, 19, 9, 283); var pore = Stones(x, y, 5, 4.4f, 286);
+        if (fold.edge < .9f) return .04f; if (pore.id > .955f && fold.edge > 2 && pore.dx * pore.dx + pore.dy * pore.dy < .05f) return 1.5f;
+        float gill = fold.dy < -.12f ? (Mathf.Repeat(bx + fold.id * 7, 3) < 1 ? -.2f : .02f) : .1f;
+        return .44f + fold.dy * .5f + (fold.id - .5f) * .2f + gill + (pore.edge < .7f && fold.dy >= -.12f ? -.1f : 0) + Broad(x, y, 288);
     }
 
     // clay: a dried bed of mud, broken in plates that curl up pale at the rim, with finer cracks in some
