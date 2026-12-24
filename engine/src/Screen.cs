@@ -12,15 +12,16 @@ namespace Engine
     public abstract class Texture : Object
     {
         public int width, height; public FilterMode filterMode = FilterMode.Bilinear; public TextureWrapMode wrapMode;
-        internal Color32[] pixels; internal bool changed = true; IntPtr made;      // the rows go from the bottom up
+        internal Color32[] pixels; internal bool changed = true; IntPtr made; int era;      // the rows go from the bottom up
         protected Texture(int w, int h) { width = w; height = h; pixels = new Color32[w * h]; }
         internal unsafe IntPtr Ready()
         {
+            if (era != Window.era) { era = Window.era; made = IntPtr.Zero; }      // the card was lost, and all that was in it
             if (made == IntPtr.Zero) { made = Sdl.SDL_CreateTexture(Window.renderer, Sdl.Rgba, 1, width, height); if (made == IntPtr.Zero) throw new Exception("no texture: " + Sdl.Error); Sdl.SDL_SetTextureScaleMode(made, filterMode == FilterMode.Point ? 0 : 1); Sdl.SDL_SetTextureBlendMode(made, 1); changed = true; }
             if (changed) { fixed (Color32* p = pixels) Sdl.SDL_UpdateTexture(made, IntPtr.Zero, p, width * 4); changed = false; }
             return made;
         }
-        internal void Free() { if (made != IntPtr.Zero) Sdl.SDL_DestroyTexture(made); made = IntPtr.Zero; }
+        internal void Free() { if (made != IntPtr.Zero && era == Window.era) Sdl.SDL_DestroyTexture(made); made = IntPtr.Zero; }
     }
 
     public class RenderTexture : Texture { public static RenderTexture active; public RenderTexture(int w, int h, int _, RenderTextureFormat __) : base(w, h) { } }
@@ -63,7 +64,7 @@ namespace Engine
         }
     }
 
-    public static class Screen { public static int width = 1280, height = 726; public static void SetResolution(int w, int h, bool _) => Window.Resize(w, h); }
+    public static class Screen { public static int width = 1280, height = 726; public static void SetResolution(int w, int h, bool _) => Window.Resize(w, h); public static bool fullScreen { get => Window.full; set => Window.Fill(value); } }
     public class Display { public static readonly Display main = new Display(); public int systemWidth => Window.Desk.w; public int systemHeight => Window.Desk.h; }
 
     public enum EventType { Repaint } public class Event { public static readonly Event current = new Event(); public EventType type => EventType.Repaint; }
@@ -136,12 +137,14 @@ namespace Engine
         const int Most = 600, Fine = 4;       // drawn so many times larger and brought down: at their own size Windows moves the letters to whole pixels, and small ones crowd
 
         static Extent Measure(string text, int size, bool bold) { if (!fonts.TryGetValue((size, bold), out var f)) fonts[(size, bold)] = f = CreateFontW(-size * Fine, 0, 0, 0, bold ? 700 : 400, 0, 0, 0, 1, 0, 0, 4, 0, "Arial"); SelectObject(dc, f); GetTextExtentPoint32W(dc, text, text.Length, out var e); return e; }
-        public static Vector2 Size(string text, int size, bool bold) { var e = Measure(text, size, bold); return new Vector2(MathF.Ceiling(e.w / (float)Fine), MathF.Ceiling(e.h / (float)Fine)); }
+        // (every word on the screen goes by here, and is said in the language chosen)
+        public static Vector2 Size(string text, int size, bool bold) => Extents(Lang.Of(text), size, bold);
+        static Vector2 Extents(string text, int size, bool bold) { var e = Measure(text, size, bold); return new Vector2(MathF.Ceiling(e.w / (float)Fine), MathF.Ceiling(e.h / (float)Fine)); }
         public static Texture2D Picture(string text, int size, bool bold)
         {
-            if (made.TryGetValue((text, size, bold), out var t)) return t;
+            text = Lang.Of(text); if (made.TryGetValue((text, size, bold), out var t)) return t;
             if (made.Count >= Most) { foreach (var old in made.Values) old.Free(); made.Clear(); }
-            var e = Size(text, size, bold); int W = Math.Max(1, (int)e.x + 1), H = Math.Max(1, (int)e.y), w = W * Fine, h = H * Fine; var info = new Info { size = 40, w = w, h = h, planes = 1, bits = 32 };
+            var e = Extents(text, size, bold); int W = Math.Max(1, (int)e.x + 1), H = Math.Max(1, (int)e.y), w = W * Fine, h = H * Fine; var info = new Info { size = 40, w = w, h = h, planes = 1, bits = 32 };
             var sheet = CreateDIBSection(dc, ref info, 0, out var bits, IntPtr.Zero, 0); var before = SelectObject(dc, sheet); SetTextColor(dc, 0xffffff); SetBkMode(dc, 1); TextOutW(dc, 0, 0, text, text.Length); GdiFlush();
             t = new Texture2D(W, H) { filterMode = FilterMode.Point };
             for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { int sum = 0; for (int v = 0; v < Fine; v++) for (int u = 0; u < Fine; u++) sum += bits[((y * Fine + v) * w + x * Fine + u) * 4 + 1]; t.pixels[y * W + x] = new Color32(255, 255, 255, (byte)Math.Min(255, sum * 1.25f / (Fine * Fine))); }

@@ -313,7 +313,7 @@ namespace Core
     }
 
     // One weapon. It fires what is in its slots in order, always; past the last it recharges, and begins again
-    public sealed class Weapon
+    public sealed partial class Weapon
     {
         public readonly WeaponType type;
         public readonly float most, charge, spread; public readonly int delay, recharge, shots;

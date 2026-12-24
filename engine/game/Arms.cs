@@ -46,10 +46,16 @@ public partial class App
             var type = WeaponType.All[i];
             var piece = guns.Add(Toolbar.Icon(Drawings[i]), type.name + ": " + type.about, () => { if (held >= arms.Length) held = Mathf.Max(0, System.Array.IndexOf(arms, null)); arms[held] = new Weapon(type, Dice); });
             piece.lit = () => Gun?.type == type;
-            if (i < arms.Length) arms[i] = new Weapon(type, Dice);
         }
+        Kit(); Switch(draws);
+    }
+
+    // what he begins with
+    public void Kit()
+    {
+        for (int i = 0; i < arms.Length; i++) arms[i] = new Weapon(WeaponType.All[i], Dice);
+        System.Array.Clear(pack.items, 0, pack.items.Length); System.Array.Clear(pack.bag, 0, pack.bag.Length); held = 0;
         pack.items[0] = Item.Rock; pack.bag[0] = Item.Rock; { int at = 1; foreach (var part in new Part[] { Module.Two, Module.Faster, Module.Homing, Projectile.Trigger, Projectile.Ball, Projectile.Orb, Projectile.Digger, Projectile.Bomb }) pack.bag[at++] = part; }
-        Switch(draws);
     }
 
     void Switch(Toolbar on)
@@ -74,9 +80,11 @@ public partial class App
             if (Gun.bled > 0) { player.Bleed(Gun.bled); Gun.bled = 0; }
             float angle = Mathf.Atan2(Aim.y, Aim.x);
             foreach (var o in out_) shots.Launch(grid, Shoulder, angle, Muzzle, o);
+            if (out_.Count > 0) Noise(out_[0].what.look == Projectile.Look.Beam ? "laser" : out_[0].what.look == Projectile.Look.Drop ? "chorro" : "disparo", Shoulder, .8f);
         }
         Accompany();
         shots.Step(grid, bodies, exhaust);
+        foreach (var (at, wide) in shots.struck) Noise(wide > 3 ? "estallido" : "impacto", at, wide > 3 ? .8f : .4f); shots.struck.Clear();
     }
 
     // the wheel goes over what there is, and passes what is empty
@@ -99,7 +107,7 @@ public partial class App
         while (far < 14 && !Shots.Stops(grid, Shoulder.x + way.x * (far + 5), Shoulder.y + way.y * (far + 5))) far++;
         var b = bodies.Drop(Shoulder + way * far, Prop.Of(Handy));
         b.physics.linearVelocity = way * Throwing + new Vector2(player.Vx, player.Vy) * 30 / CellsPerMetre;      // and half of his own speed
-        b.physics.angularVelocity = Random.Range(-500f, 500f);
+        b.physics.angularVelocity = Random.Range(-500f, 500f); Noise("tirar", Shoulder);
         pack.items[held - arms.Length] = null;
     }
 
@@ -115,5 +123,5 @@ public partial class App
         }
         return found;
     }
-    public bool Pick() { var b = Near(); if (b == null || player.Dead || !pack.Stow(b.prop.item)) return false; bodies.Remove(b); return true; }
+    public bool Pick() { var b = Near(); if (b == null || player.Dead || !pack.Stow(b.prop.item)) return false; bodies.Remove(b); Noise("levantar", Shoulder); return true; }
 }

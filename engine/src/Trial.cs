@@ -1,30 +1,54 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Core;
 using Engine;
 
-// --try-input: keys and mouse sent through the window's own queue, with the window hidden, and what the game made of them, in the log
+// --try-input: the whole way of a player, from the title to going on with what was saved, by keys and mouse sent through the window's own queue
+// with the window hidden; and what the game made of them, in the log. It wants a -data folder of its own
 static class Trial
 {
-    public static readonly List<double> took = new List<double>(); static double began = -1; static int stage, water, bodies, shots; static float x0; static bool good = true;
+    public static readonly List<double> took = new List<double>(); static double began = -1, next; static int stage, water, bodies, shots; static float x0; static bool good = true, open;
     static void Key(uint code, bool down) { var e = new Sdl.Event { type = down ? Sdl.KeyDown : Sdl.KeyUp, scancode = code }; Sdl.SDL_PushEvent(ref e); }
-    static void Mouse(uint type, float x, float y, byte button = 0) { var e = new Sdl.Event { type = type, x = x, y = y }; if (type != Sdl.Motion) e.button = button; Sdl.SDL_PushEvent(ref e); }
+    static void Tap(uint code) { Key(code, true); Key(code, false); }
+    static void Mouse(uint type, Vector2 at, byte button = 0) { var e = new Sdl.Event { type = type, x = at.x, y = at.y }; if (type != Sdl.Motion) e.button = button; Sdl.SDL_PushEvent(ref e); }
+    static void Click(Vector2 at) { Mouse(Sdl.Motion, at); Mouse(Sdl.ButtonDown, at, 1); Mouse(Sdl.ButtonUp, at, 1); }
     static void Say(string what, bool right, string how) { good &= right; Program.Log((right ? "good  " : "WRONG ") + what + ": " + how); }
+    static void Shot(string name) { if (Program.Said(Environment.GetCommandLineArgs(), "-pictures") is string to) File.WriteAllBytes(Path.Combine(to, name + ".png"), ScreenCapture.CaptureScreenshotAsTexture().EncodeToPNG()); }
+
+    // each stage: how long after the one before, and what is looked at and done then
+    static (double after, Action<App> does)[] Way => new (double, Action<App>)[]
+    {
+        (.6, a => { Options.now.language = "es"; Options.Apply(); Say("the title", a.front.page == Front.Page.Title, a.front.page.ToString()); Shot("titulo"); Click(a.front.Middle("Partida nueva")); }),
+        (.3, a => { Say("a new game", !a.front.Shows, a.front.page.ToString()); took.Clear(); x0 = a.player.X; Key(7, true); }),
+        (1, a => { Key(7, false); Say("D walks", a.player.X > x0 + 20, (a.player.X - x0) + " cells"); x0 = a.player.Y; Key(44, true); }),
+        (.5, a => { Key(44, false); Say("space flies", a.player.Y > x0 + 10, (a.player.Y - x0) + " cells up"); water = a.grid.Count(Mat.Water); Mouse(Sdl.Motion, Middle); Mouse(Sdl.ButtonDown, Middle, 1); }),
+        (.5, a => { Mouse(Sdl.ButtonUp, Middle, 1); Say("the left button pours water", a.grid.Count(Mat.Water) > water + 100, (a.grid.Count(Mat.Water) - water) + " cells"); bodies = a.bodies.list.Count; Tap(5); }),
+        (.2, a => { Say("B leaves a crate", a.bodies.list.Count == bodies + 1, bodies + " to " + a.bodies.list.Count); Tap(43); }),
+        (.3, a => { Say("tab opens the menu", a.menu.open && a.armed, "open " + a.menu.open); a.player.MoveTo(20, 60); Tap(43); Mouse(Sdl.Motion, Middle + new Vector2(200, 0)); Mouse(Sdl.ButtonDown, Middle + new Vector2(200, 0), 1); }),
+        (.3, a => { Say("the button shoots", shots > 0, shots + " in the air"); Mouse(Sdl.ButtonUp, Middle, 1); }),
+        (1, a => { took.Sort(); Say("frames", took[took.Count / 2] < 10, took.Count + ", half under " + took[took.Count / 2].ToString("0.0") + " ms, one in a hundred over " + took[took.Count * 99 / 100].ToString("0.0")); water = a.grid.Count(Mat.Water); Tap(41); }),
+        (.3, a => { Say("escape stops it", a.front.page == Front.Page.Pause, a.front.page.ToString()); Shot("pausa"); Click(a.front.Middle("Opciones")); }),
+        (.3, a => { Say("the options", a.front.page == Front.Page.Options, a.front.page.ToString()); Shot("opciones"); Click(a.front.Middle("Idioma")); }),
+        (.3, a => { Say("another language", Lang.now != "es" && Lang.Of("Opciones") != "Opciones", Lang.now + ": " + Lang.Of("Opciones")); Lang.unsaid.Clear(); Click(a.front.Middle("Teclas")); }),
+        (.3, a => { Say("the keys", a.front.page == Front.Page.Keys, a.front.page.ToString()); Click(a.front.Middle("Ir a la derecha")); }),
+        (.3, a => { Tap(15); }),                                                                                       // L, which was a material's
+        (.3, a => { Say("a key changed", Input.Place(KeyCode.D) == 15 && Input.Place(KeyCode.L) == 0, "to the right with " + Input.Name(KeyCode.D)); Shot("teclas"); Tap(41); }), (.1, a => Tap(41)), (.1, a => Tap(41)),
+        (.3, a => { Say("back to the game", !a.front.Shows, a.front.page.ToString()); a.player.MoveTo(500, 340); x0 = a.player.X; Key(15, true); }),
+        (.5, a => { Key(15, false); Say("the new key walks", a.player.X > x0 + 10, (a.player.X - x0) + " cells"); a.menu.open = true; open = true; }),
+        // over all there is in the catalogue, a frame each, in the other language
+        (.1 * 8 + 1.2, a => { Say("the catalogue in " + Lang.now, Lang.unsaid.Count == 0, Lang.unsaid.Count == 0 ? "all of it" : "not said: " + string.Join(", ", Lang.unsaid)); Shot("catalogo"); open = false; a.pointer = null; a.menu.open = false; var e = new Sdl.Event { type = Sdl.DeviceReset }; Sdl.SDL_PushEvent(ref e); e.type = Sdl.DeviceLost; Sdl.SDL_PushEvent(ref e); }),
+        (.3, a => { Say("the card lost, and back", Window.era == 2, Window.card); Shot("despues"); a.grid.Set(850, 450, Mat.Crystal); Tap(41); }),
+        (.3, a => { Click(a.front.Middle("Guardar y volver al título")); }),
+        (.5, a => { Say("saved, at the title", a.front.page == Front.Page.Title && App.Saved, a.front.page.ToString()); a.Reset(); Click(a.front.Middle("Continuar")); }),
+        (.5, a => { Say("it goes on", !a.front.Shows && a.grid.Count(Mat.Crystal) > 0 && a.bodies.list.Count > bodies, a.bodies.list.Count + " objects"); Program.Log("sounds with no file: all but " + string.Join(", ", Sound.Known)); Application.Quit(good ? 0 : 1); }),
+    };
+    static Vector2 Middle => new Vector2(Screen.width * .5f, Screen.height * .3f); static (double after, Action<App> does)[] way; static int thing;
 
     public static void Step(App app)
     {
-        double now = Environment.TickCount64 / 1000.0; if (app.player == null) return; if (began < 0) began = now; double t = now - began; float mx = Screen.width * .5f, my = Screen.height * .3f;
-        bool At(double when) { if (t < when) return false; stage++; return true; }
-        switch (stage)
-        {
-            case 0: if (At(.5)) { took.Clear(); x0 = app.player.X; Key(7, true); } break;                                                                                       // D
-            case 1: if (At(1.5)) { Key(7, false); Say("D walks", app.player.X > x0 + 20, (app.player.X - x0) + " cells"); x0 = app.player.Y; Key(44, true); } break;             // space
-            case 2: if (At(2)) { Key(44, false); Say("space flies", app.player.Y > x0 + 10, (app.player.Y - x0) + " cells up"); water = app.grid.Count(Mat.Water); Mouse(Sdl.Motion, mx, my); Mouse(Sdl.ButtonDown, mx, my, 1); } break;
-            case 3: if (At(2.5)) { Mouse(Sdl.ButtonUp, mx, my, 1); Say("the left button pours water", app.grid.Count(Mat.Water) > water + 100, (app.grid.Count(Mat.Water) - water) + " cells"); bodies = app.bodies.list.Count; Key(5, true); Key(5, false); } break;      // B
-            case 4: if (At(2.7)) { Say("B leaves a crate", app.bodies.list.Count == bodies + 1, bodies + " to " + app.bodies.list.Count); Key(43, true); Key(43, false); } break;       // tab
-            case 5: if (At(3)) { Say("tab opens the menu", app.menu.open && app.armed, "open " + app.menu.open); app.player.MoveTo(20, 60); Key(43, true); Key(43, false); Mouse(Sdl.Motion, mx + 200, my); Mouse(Sdl.ButtonDown, mx + 200, my, 1); } break;
-            case 6: shots = Math.Max(shots, app.shots.Count); if (At(3.3)) { Say("the button shoots", shots > 0, shots + " in the air, open " + app.menu.open + ", held " + app.held + ", firing " + app.firing + ", target " + app.target); Mouse(Sdl.ButtonUp, mx + 200, my, 1); } break;
-            case 7: if (At(5)) { took.Sort(); Say("frames", took[took.Count / 2] < 10, took.Count + ", half under " + took[took.Count / 2].ToString("0.0") + " ms, one in a hundred over " + took[took.Count * 99 / 100].ToString("0.0")); Application.Quit(good ? 0 : 1); } break;
-        }
+        double now = Environment.TickCount64 / 1000.0; if (app.front == null) return; way ??= Way; if (began < 0) { began = now; next = now + way[0].after; }
+        shots = Math.Max(shots, app.shots.Count); if (open) { var all = new List<Vector2>(); foreach (var (spot, _) in app.menu.Spots()) all.Add(app.menu.Middle(spot)); app.pointer = all[thing++ % all.Count]; }
+        if (now < next || stage >= way.Length) return; way[stage++].does(app); if (stage < way.Length) next = Environment.TickCount64 / 1000.0 + way[stage].after;
     }
 }

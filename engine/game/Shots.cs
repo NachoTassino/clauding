@@ -12,6 +12,7 @@ public class Shots
     public readonly List<Shot> list = new List<Shot>();
     readonly List<(Vector2 at, int r, int age, Color hue)> rings = new List<(Vector2, int, int, Color)>();      // of those that go off
     readonly List<(Vector2 from, Vector2 to, int age, Color hue)> bolts = new List<(Vector2, Vector2, int, Color)>();      // of those that are there at once
+    public readonly List<(Vector2 at, int wide)> struck = new List<(Vector2 at, int wide)>();      // in the last step, for whoever makes it heard
     public int Count => list.Count;
     public float Reached { get { float x = 0; foreach (var s in list) x = Mathf.Max(x, s.at.x); return x; } }      // the furthest to the right: for the self-test
     public float Height => list.Count == 0 ? 0 : list[0].at.y;
@@ -105,6 +106,7 @@ public class Shots
         {
             var p = h.s.kind; bool bites = h.ends;
             bool drop = p.look == Projectile.Look.Drop;
+            if (!drop) struck.Add((h.at, bites ? p.hole : 0));
             if (p.blast == 0) Burst(exhaust, h.at, drop ? 0 : bites ? 4 : 2, Hue(p));
             if (!drop && grid.In(h.x, h.y) && Stops(grid, h.x, h.y)) Burst(exhaust, h.at, 2, App.Colour((byte)grid.Get(h.x, h.y), 128));         // and of what it strikes
             if (bites && p.hole > 3) { rings.Add((h.at, p.hole, 0, Hue(p))); Burst(exhaust, h.at, 10, Hue(p)); }

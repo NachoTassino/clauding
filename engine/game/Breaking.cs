@@ -16,8 +16,10 @@ public partial class Bodies
     static bool Brittle(Mat m) => Core.Material.All[(int)m].snaps > 0;
 
     // the blows of the step just simulated, gathered before anything in the world changes
+    public readonly List<Vector2> shattered = new List<Vector2>();      // where, for whoever makes it heard
     void Struck()
     {
+        shattered.Clear();
         var blows = new List<(Body a, Body b, Vector2 at, float speed, float mass)>();
         foreach (var e in App.Physics.contactHitEvents)
         {
@@ -40,7 +42,7 @@ public partial class Bodies
             if (broken >= Breaks || list.Count > Crowd) break;
             float blow = speed * Mathf.Clamp(Mathf.Sqrt(mass / Heft), .35f, 1.25f);
             bool one = Snap(a, at, blow), other = b != null ? Snap(b, at, blow) : SnapRoom(a.before, at, blow);
-            if (one) broken++; if (other) broken++;
+            if (one) broken++; if (other) broken++; if (one || other) shattered.Add(at);
             // what breaks gives way: the other goes on with most of the speed it had
             if (other && !one && list.Contains(a)) a.physics.linearVelocity = Vector2.Lerp(a.physics.linearVelocity, a.before, .65f);
             if (one && !other && b != null && list.Contains(b)) b.physics.linearVelocity = Vector2.Lerp(b.physics.linearVelocity, b.before, .65f);

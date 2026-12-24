@@ -1,0 +1,16 @@
+"AppBuild"
+{
+	// los dos números los da Steamworks al crear la aplicación: APPID es el juego (o la demo, que tiene el suyo) y DEPOTID su depósito
+	"AppID" "APPID"
+	"Desc" "Corefall 0.1.0"
+	"ContentRoot" "..\Release\Corefall"
+	"BuildOutput" "salida"
+	"Depots"
+	{
+		"DEPOTID"
+		{
+			"FileMapping" { "LocalPath" "*" "DepotPath" "." "recursive" "1" }
+			"FileExclusion" "createdump.exe"
+		}
+	}
+}

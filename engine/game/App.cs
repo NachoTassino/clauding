@@ -64,9 +64,10 @@ public partial class App : Script
         Application.targetFrameRate = 60;
         if (!SelfTest.Wanted)
         {
+            Sound.Load(System.IO.Path.Combine(System.AppContext.BaseDirectory, "sounds")); Sound.Open();
             // a window of whole pixels per cell, as large as the screen takes with room for the title and task bars
             int fit = Mathf.Max(1, Mathf.Min(Display.main.systemWidth / WideView, (Display.main.systemHeight - 80) / HighView));
-            Screen.SetResolution(WideView * fit, HighView * fit, false);
+            Screen.SetResolution(WideView * fit, HighView * fit, false); Options.Load();
         }
         picture = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         pixels = new Color32[W * H];
@@ -82,8 +83,12 @@ public partial class App : Script
         Bar();
         Arsenal();
         Reset();
-        if (SelfTest.Wanted) gameObject.AddComponent<SelfTest>().app = this;
+        if (SelfTest.Wanted) gameObject.AddComponent<SelfTest>().app = this; else front = new Front(this);
     }
+    public Front front;                              // the title, the pause and the options; for the self-test, none
+    float unsaved;                                   // seconds since it was last saved by itself
+    // on the way out: what was being played is kept
+    public void Leave() { if (front != null && front.page != Front.Page.Title && front.page != Front.Page.Sure) Save(true); writing?.Wait(); }
 
     public System.Action plan;                       // what builds the room, for the self-test, which has its own; otherwise Gallery
     public void Reset()
@@ -209,12 +214,15 @@ public partial class App : Script
         grid.Step();
         bolts.Step(grid, player, glow.loaded);
         Keep();
+        if (!SelfTest.Wanted) Hear();
     }
 
     void Update()
     {
         if (SelfTest.Wanted) return;
         var at = Pointer;
+        if (front.Update(at)) { pressed = erasing = firing = false; left = right = true; return; }      // (a button still down when it closes does nothing in the room)
+        if ((unsaved += Time.deltaTime) > 120) { unsaved = 0; Save(false); }
         var cell = MouseCell();
         if (Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl)) Arm();
         if (Input.GetKeyDown(KeyCode.Tab)) { if (!armed) Arm(); menu.open = !menu.open; menu.dragged = null; }
@@ -551,6 +559,7 @@ public partial class App : Script
             var reach = glow.Reach * scale;
             GUI.DrawTexture(new Rect(0, H * scale - reach.y, reach.x, reach.y), glow.picture);
             GUI.EndClip();
+            if (front != null && front.Shows) { front.Draw(); return; }      // alone over the room
             foreach (var (sx, sy, text) in signs) bar.Sign(new Vector2(x + sx * scale, y + (H - sy) * scale), text, scale > 1);
             if (lines) bar.Grid(x, y + H * scale, scale, W, H);
             if (vitals)
@@ -573,7 +582,7 @@ public partial class App : Script
             var on = near.physics.position * CellsPerMetre; bool room = System.Array.IndexOf(pack.items, null) >= 0 || System.Array.IndexOf(pack.bag, null) >= 0;
             bar.Sign(new Vector2(x + on.x * scale, y + (H - on.y - 14) * scale), room ? "E  " + near.prop.name : near.prop.name + ": no hay lugar", true);
         }
-        bar.Draw(Pointer, armed ? "Clic disparar   Clic derecho tirar el ítem   1 a 8 o rueda elegir   E levantar   TAB inventario   CTRL dibujar     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   Z ver toda la sala   G jugador al mouse   C reiniciar" : "CTRL disparar   TAB inventario   Pincel " + radius + "  (rueda)   SHIFT trazo recto   Z ver toda la sala     A D caminar   ESPACIO saltar, y mantenido volar   S hundirse   G jugador al mouse   B caja", Pointed());
+        bar.Draw(Pointer, armed ? "Clic disparar   Clic derecho tirar el ítem   1 a 8 o rueda elegir   " + Input.Name(KeyCode.E) + " levantar   " + Input.Name(KeyCode.Tab) + " inventario   " + Input.Name(KeyCode.LeftControl) + " dibujar     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse   Z ver toda la sala   G jugador al mouse   C reiniciar   ESC pausa" : "" + Input.Name(KeyCode.LeftControl) + " disparar   " + Input.Name(KeyCode.Tab) + " inventario   Pincel " + radius + "  (rueda)   SHIFT trazo recto   Z ver toda la sala     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse   G jugador al mouse   B caja   ESC pausa", Pointed());
         if (armed && Gun != null) bar.Gauge(2, Gun.energy / Gun.most, "Energía " + Mathf.FloorToInt(Gun.energy) + " / " + Gun.most, new Color(.2f, .25f, .45f), new Color(.2f, .5f, .8f));
         if (player.Air < 1 && !player.Dead) bar.Gauge(armed && Gun != null ? 3 : 2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));

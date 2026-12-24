@@ -1,5 +1,5 @@
 # runs the self-test of what is built, with no window, in six copies at once, each with some of its sections
-param([string]$show = "xx", [int]$most = 300, [string[]]$parts = @("Materials", "Pairs", "Weapons,Projectiles,Matter,Pour,Body,Fire,Chemistry,Wood,Objects", "Everywhere", "Chaos", "Range,Meeting,Alike,Drawn,Tools,Barrels,Speed"))
+param([string]$show = "xx", [int]$most = 300, [string[]]$parts = @("Materials", "Pairs", "Weapons,Projectiles,Matter,Pour,Body,Fire,Chemistry,Wood,Objects", "Everywhere", "Chaos", "Range,Meeting,Alike,Drawn,Tools,Barrels,Speed,Release"))
 Set-Location (Split-Path $PSScriptRoot); $null = New-Item -ItemType Directory -Force Logs
 $newer = Get-ChildItem game, src -Recurse -File | Where-Object LastWriteTime -gt (Get-Item bin\Release\net10.0\Corefall.exe).LastWriteTime
 if ($newer) { "BUILD OLDER THAN THE CODE, nothing tested: $($newer.Name -join ', ')"; exit 1 }

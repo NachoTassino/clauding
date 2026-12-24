@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Threading.Tasks;
+using Core;
+using Engine;
+
+// The game as it stands, in a file, and back: the grid, him and what he carries, and the objects. What is in the air at that moment, shots
+// and sparks, is not kept. Materials, parts and ready-made objects go by name, so that a later version, with others or in another order, still reads it
+public partial class App
+{
+    const string Mark = "COREFALL"; const int Format = 1; public const string Slot = "partida.sav";
+    public static bool Saved => File.Exists(Path.Combine(Game.Folder, Slot)) || File.Exists(Path.Combine(Game.Folder, Slot + ".bak"));
+    Task writing;
+
+    public void Write(BinaryWriter w)
+    {
+        w.Write(Mark); w.Write(Format); w.Write(Core.Material.All.Length); for (int i = 0; i < Core.Material.All.Length; i++) w.Write(((Mat)i).ToString());
+        grid.Write(w); player.Write(w); bodies.Write(w);
+        foreach (var a in arms) { w.Write(a != null); a?.Write(w); }
+        foreach (var i in pack.items) w.Write(i?.name ?? ""); foreach (var b in pack.bag) w.Write(b is Part p ? p.name : b is Item i ? i.name : "");
+        w.Write(held); w.Write(armed); w.Write(immortal); w.Write(endless); w.Write(limitless); w.Write(vitals); w.Write(brush.ToString()); w.Write(radius); w.Write(steps);
+        w.Write(kept.Count); foreach (var (m, x0, y0, x1, y1) in kept) { w.Write(m.ToString()); w.Write(x0); w.Write(y0); w.Write(x1); w.Write(y1); }
+        w.Write(signs.Count); foreach (var (x, y, text) in signs) { w.Write(x); w.Write(y); w.Write(text); }
+        w.Write(Mark);
+    }
+
+    static Mat Of(string name) => Enum.TryParse<Mat>(name, out var m) ? m : Mat.Air;
+    static object Thing(string name) => name == "" ? null : name == Item.Rock.name ? Item.Rock : Array.Find(Part.All, p => p.name == name);
+    public void Read(BinaryReader r)
+    {
+        if (r.ReadString() != Mark) throw new InvalidDataException("not a saved game"); int format = r.ReadInt32(); if (format != Format) throw new InvalidDataException("saved by another version: " + format);
+        var mats = new byte[256]; int n = r.ReadInt32(); if (n < 0 || n > 256) throw new InvalidDataException("materials"); for (int i = 0; i < n; i++) mats[i] = (byte)Of(r.ReadString());
+        bodies?.Clear(); signs.Clear(); kept.Clear(); sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots(); exhaust = new Exhaust(); bolts = new Bolts();
+        grid = new Cells(W, H, 7); grid.Read(r, mats); player = new Player(grid, 90, Ground, r); bodies = new Bodies(grid); bodies.Read(r, mats);
+        for (int i = 0; i < arms.Length; i++) arms[i] = r.ReadBoolean() ? Weapon.Read(r) : null;
+        for (int i = 0; i < pack.items.Length; i++) pack.items[i] = Thing(r.ReadString()) as Item; for (int i = 0; i < pack.bag.Length; i++) pack.bag[i] = Thing(r.ReadString());
+        held = Mathf.Clamp(r.ReadInt32(), 0, arms.Length + pack.items.Length - 1); bool shoots = r.ReadBoolean(); immortal = r.ReadBoolean(); endless = r.ReadBoolean(); limitless = r.ReadBoolean(); vitals = r.ReadBoolean(); brush = Of(r.ReadString()); radius = Mathf.Clamp(r.ReadInt32(), 1, 61); steps = r.ReadInt32();
+        for (int k = r.ReadInt32(); k > 0; k--) { var m = Of(r.ReadString()); int x0 = r.ReadInt32(), y0 = r.ReadInt32(), x1 = r.ReadInt32(), y1 = r.ReadInt32(); if (m != Mat.Air) kept.Add((m, x0, y0, x1, y1)); }
+        for (int k = r.ReadInt32(); k > 0; k--) signs.Add((r.ReadSingle(), r.ReadSingle(), r.ReadString()));
+        if (r.ReadString() != Mark) throw new InvalidDataException("cut short");
+        if (armed != shoots) Arm(); menu.open = false; firing = false; eye = null; drawn = false;
+    }
+
+    // the copy is made at once, and packed and written while the game goes on; with `wait`, before anything else
+    public void Save(bool wait)
+    {
+        writing?.Wait(); Finish(); var copy = new MemoryStream(); Write(new BinaryWriter(copy)); copy.Position = 0;
+        writing = Task.Run(() => { try { Game.Write(Slot, s => { using var z = new GZipStream(s, CompressionLevel.Fastest, true); copy.CopyTo(z); }); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Program.Log("game not saved: " + e.Message); } });
+        if (wait) writing.Wait();
+    }
+
+    // what was saved last, or, if that does not read, what was before it. False when neither does: then the room is as new
+    public bool Load()
+    {
+        writing?.Wait();
+        foreach (var file in new[] { Slot, Slot + ".bak" })
+        {
+            string at = Path.Combine(Game.Folder, file); if (!File.Exists(at)) continue;
+            try { using var z = new GZipStream(File.OpenRead(at), CompressionMode.Decompress); var all = new MemoryStream(); z.CopyTo(all); all.Position = 0; Read(new BinaryReader(all)); return true; }
+            catch (Exception e) when (!(e is OutOfMemoryException)) { Program.Log("not read: " + file + ": " + e.Message); }
+        }
+        Reset(); return false;
+    }
+}
+
+public partial class Bodies
+{
+    public void Write(BinaryWriter w)
+    {
+        var all = list.FindAll(b => b.shape.Count > 0); w.Write(all.Count);
+        foreach (var b in all)
+        {
+            var s = b.shape; var p = b.physics; w.Write((byte)b.mat); w.Write(b.prop?.name ?? ""); w.Write(s.W); w.Write(s.H); w.Write(s.Mx); w.Write(s.My);
+            foreach (bool f in s.full) w.Write(f); w.Write(s.tone); w.Write(s.burn); w.Write(s.charge);
+            var at = p.position; w.Write(at.x); w.Write(at.y); w.Write(p.rotation.cos); w.Write(p.rotation.sin); var v = p.linearVelocity; w.Write(v.x); w.Write(v.y); w.Write(p.angularVelocity); w.Write(b.owed);
+            var k = b.barrel; w.Write(k != null); if (k == null) continue;
+            w.Write(k.life); w.Write(k.left); w.Write(k.owed); w.Write(k.hurt); w.Write(k.since); w.Write(k.tick); w.Write(k.fuse); w.Write(k.holes.Count); foreach (var (hu, hv, du, dv) in k.holes) { w.Write(hu); w.Write(hv); w.Write(du); w.Write(dv); }
+        }
+    }
+
+    // each takes the cells it had, which were saved as empty
+    public void Read(BinaryReader r, byte[] mats)
+    {
+        for (int n = r.ReadInt32(); n > 0; n--)
+        {
+            var mat = (Mat)mats[r.ReadByte()]; string name = r.ReadString(); int w = r.ReadInt32(), h = r.ReadInt32(); if (w < 1 || h < 1 || w > App.W || h > App.W) throw new InvalidDataException("an object of " + w + " x " + h);
+            float mx = r.ReadSingle(), my = r.ReadSingle(); var s = new Shape(w, h); var full = r.ReadBytes(w * h); var tone = r.ReadBytes(w * h); for (int i = 0; i < full.Length; i++) if (full[i] != 0) s.Add(i % w, i / w, tone[i]);
+            r.ReadBytes(w * h).CopyTo(s.burn, 0); r.ReadBytes(w * h).CopyTo(s.charge, 0); s.Mx = mx; s.My = my;
+            var at = new Vector2(r.ReadSingle(), r.ReadSingle()); float cos = r.ReadSingle(), sin = r.ReadSingle(); var turn = PhysicsRotate.FromRadians(MathF.Atan2(sin, cos));
+            var speed = new Vector2(r.ReadSingle(), r.ReadSingle()); float spin = r.ReadSingle(); int owed = r.ReadInt32(); Barrel k = null;
+            if (r.ReadBoolean()) { k = new Barrel { life = r.ReadInt32(), left = r.ReadSingle(), owed = r.ReadInt32(), hurt = r.ReadBoolean(), since = r.ReadInt32(), tick = r.ReadInt32(), fuse = r.ReadInt32() }; k.was = k.life * 60 - k.owed; for (int i = r.ReadInt32(); i > 0; i--) k.holes.Add((r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32())); }
+            if (mat == Mat.Air || s.Count == 0) continue;
+            var prop = name == "" ? null : Array.Find(Prop.All, p => p.name == name); if (prop == null) k = null;
+            var b = Create(s, mat, at * Unit, turn, speed, spin, prop); b.owed = owed; b.barrel = k; Write(b);
+        }
+    }
+}
+
+namespace Core
+{
+    public sealed partial class Cells
+    {
+        // the cells of him and of the objects go as empty: they take them again
+        public void Write(BinaryWriter w)
+        {
+            w.Write(W); w.Write(H); w.Write(seed); w.Write(frame); int n = W * H; var m = new byte[n]; for (int i = 0; i < n; i++) m[i] = held[i] || mat[i] == (byte)Mat.Actor ? (byte)0 : mat[i];
+            var tone = (byte[])shade.Clone(); for (int i = 0; i < n; i++) if (m[i] != mat[i]) tone[i] = 0;
+            w.Write(m); w.Write(tone); w.Write(life); w.Write(charge); w.Write(roamed); foreach (var a in new[] { vx, vy }) w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())); w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan()));
+            w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(alone.AsSpan())); w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(calm.AsSpan()));
+            w.Write(due.Count); foreach (var d in due) { w.Write(d.x); w.Write(d.y); w.Write(d.r); w.Write((byte)d.holds); w.Write(d.amount); w.Write((byte)d.energy); }
+        }
+
+        public void Read(BinaryReader r, byte[] mats)
+        {
+            if (r.ReadInt32() != W || r.ReadInt32() != H) throw new InvalidDataException("a room of another size"); seed = r.ReadUInt32() | 1; frame = r.ReadByte(); int n = W * H;
+            void Into(Span<byte> a) { while (a.Length > 0) { int got = r.Read(a); if (got == 0) throw new EndOfStreamException(); a = a.Slice(got); } }
+            Into(mat); Into(shade); Into(life); Into(charge); Into(roamed); foreach (var a in new[] { vx, vy }) Into(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())); Into(System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan()));
+            var flags = new byte[n]; Into(flags); for (int i = 0; i < n; i++) alone[i] = flags[i] != 0; Into(flags); for (int i = 0; i < n; i++) calm[i] = flags[i] != 0;
+            for (int i = 0; i < n; i++) { mat[i] = mats[mat[i]]; if (mat[i] == 0) life[i] = charge[i] = 0; if (!float.IsFinite(vx[i])) vx[i] = 0; if (!float.IsFinite(vy[i])) vy[i] = 0; }
+            for (int k = r.ReadInt32(); k > 0; k--) due.Add((r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), (Mat)mats[r.ReadByte()], r.ReadInt32(), (Mat)mats[r.ReadByte()]));
+            Mark(0, 0, W - 1, H - 1);
+        }
+    }
+
+    public sealed partial class Player
+    {
+        public void Write(BinaryWriter w) { foreach (float f in new[] { X, Y, Vx, Vy, Fuel, Air, Sunk, Ease, foul, current }) w.Write(f); foreach (int i in new[] { atX, atY, Health, owed, holding, aloft, drowning, waiting }) w.Write(i); w.Write(wading); w.Write(flung); }
+        public Player(Cells grid, int homeX, int homeY, BinaryReader r)
+        {
+            this.grid = grid; this.homeX = homeX; this.homeY = homeY; X = r.ReadSingle(); Y = r.ReadSingle(); Vx = r.ReadSingle(); Vy = r.ReadSingle(); Fuel = r.ReadSingle(); Air = r.ReadSingle(); Sunk = r.ReadSingle(); Ease = r.ReadSingle(); foul = r.ReadSingle(); current = r.ReadSingle();
+            int x = r.ReadInt32(), y = r.ReadInt32(); Health = Math.Max(0, Math.Min(Full, r.ReadInt32())); owed = r.ReadInt32(); holding = r.ReadInt32(); aloft = r.ReadInt32(); drowning = r.ReadInt32(); waiting = r.ReadInt32(); wading = r.ReadBoolean(); flung = r.ReadBoolean();
+            atX = x; atY = y; if (!Dead) Write(x, y, 0);
+        }
+    }
+
+    public sealed partial class Weapon
+    {
+        public void Write(BinaryWriter w) { w.Write(type.name); w.Write(most); w.Write(charge); w.Write(spread); w.Write(delay); w.Write(recharge); w.Write(energy); w.Write(next); w.Write(wait); w.Write(reload); w.Write(extra); w.Write(slots.Length); foreach (var s in slots) w.Write(s?.name ?? ""); }
+        public static Weapon Read(BinaryReader r) { string name = r.ReadString(); return new Weapon(Array.Find(WeaponType.All, t => t.name == name) ?? WeaponType.Starter, r); }
+        Weapon(WeaponType type, BinaryReader r)
+        {
+            this.type = type; shots = type.shots; most = r.ReadSingle(); charge = r.ReadSingle(); spread = r.ReadSingle(); delay = r.ReadInt32(); recharge = r.ReadInt32(); energy = r.ReadSingle(); next = r.ReadInt32(); wait = r.ReadInt32(); reload = r.ReadInt32(); extra = r.ReadInt32();
+            int n = r.ReadInt32(); if (n < 1 || n > 64) throw new InvalidDataException("a weapon of " + n + " slots"); slots = new Part[n]; for (int i = 0; i < n; i++) { string s = r.ReadString(); slots[i] = s == "" ? null : Array.Find(Part.All, p => p.name == s); } next = Math.Max(0, Math.Min(n, next));
+        }
+    }
+}
