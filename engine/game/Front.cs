@@ -26,10 +26,10 @@ public class Front
         switch (page)
         {
             case Page.Title:
-                if (App.Saved) Do("Continuar", () => { bool read = app.Load(); Go(Page.None); if (!read) { Go(Page.Title); says = "No se pudo leer la partida guardada"; } });
+                if (App.Saved) Do("Continuar", () => { bool read = app.Load(); if (read) app.settled = -1; Go(Page.None); if (!read) { Go(Page.Title); says = "No se pudo leer la partida guardada"; } });
                 Do("Partida nueva", () => { if (App.Saved) Ask(Page.Title); else Begin(); }); Do("Opciones", () => Open(Page.Options)); Do("Salir", () => Application.Quit()); break;
             case Page.Sure: Do("No, volver", () => Go(back)); Do("Sí, empezar de nuevo", Begin); break;
-            case Page.Pause: Do("Seguir", () => Go(Page.None)); Do("Opciones", () => Open(Page.Options)); Do("Guardar y volver al título", () => { app.Save(true); Go(Page.Title); }); Do("Guardar y salir", () => { app.Leave(); Application.Quit(); }); break;
+            case Page.Pause: Do("Seguir", () => Go(Page.None)); Do("Opciones", () => Open(Page.Options)); Do("Guardar y volver al título", () => { app.Save(true); app.Reset(); Go(Page.Title); }); Do("Guardar y salir", () => { app.Leave(); Application.Quit(); }); break;
             case Page.Options:
                 Bar("Volumen", () => o.all, v => o.all = v); Bar("Efectos", () => o.effects, v => o.effects = v); Bar("Música", () => o.music, v => o.music = v);
                 Flip("Pantalla completa", () => o.full, v => o.full = v); Flip("Sincronizar con la pantalla", () => o.sync, v => o.sync = v);
@@ -43,7 +43,7 @@ public class Front
     }
     void Open(Page to) { var from = page; Go(to); back = from; }
     void Ask(Page from) { Go(Page.Sure); back = from; }
-    void Begin() { app.Kit(); app.Reset(); Go(Page.None); }
+    void Begin() { app.Kit(); if (app.settled < 0) app.Reset(); app.settled = -1; Go(Page.None); }
 
     // the key for what was asked. One that did something else of these changes places with it
     void Take(int at)
@@ -60,7 +60,7 @@ public class Front
     public bool Update(Vector2 mouse)
     {
         if (page == Page.None) { if (!Input.GetKeyDown(KeyCode.Escape)) return false; if (app.menu.open) { app.menu.open = false; app.menu.dragged = null; return true; } Go(Page.Pause); return true; }
-        if (asked != null) { if (Input.GetKeyDown(KeyCode.Escape)) asked = null; else if (Input.last > 3) Take(Input.last); return true; }
+        app.Settle(); if (asked != null) { if (Input.GetKeyDown(KeyCode.Escape)) asked = null; else if (Input.last > 3) Take(Input.last); return true; }
         var rows = Rows(); chosen = Mathf.Clamp(chosen, 0, rows.Count - 1); int over = -1; var at = Inside(mouse); for (int i = 0; i < rows.Count; i++) if (At(i, rows.Count).Contains(at)) over = i;
         if (mouse != was && over >= 0 && over != chosen) { chosen = over; Sound.Play("menu_pasar", .5f); } was = mouse;
         if (Input.GetKeyDown(KeyCode.DownArrow)) { chosen = (chosen + 1) % rows.Count; Sound.Play("menu_pasar", .5f); } if (Input.GetKeyDown(KeyCode.UpArrow)) { chosen = (chosen + rows.Count - 1) % rows.Count; Sound.Play("menu_pasar", .5f); }

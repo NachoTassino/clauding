@@ -18,7 +18,7 @@ namespace Core
                 var g = Box(62, 60); int n = 60 * 20, second = (int)Math.Round(n * r.with / (double)(r.of + r.with)); bool coal = r.b == Mat.Coal;
                 // the lighter below, so that they have to go through each other; coal in bits
                 for (int k = 0; k < n; k++) { int x = 1 + k % 60, y = 1 + k / 60; bool other = coal ? k % 50 == 25 : Material.All[(int)r.a].density < Material.All[(int)r.b].density ? k >= n - second : k < second; g.Set(x, y, other ? r.b : r.a); }
-                int a = g.Count(r.a), b = g.Count(r.b); Run(g, 900); int made = g.Count(r.makes), sets = 0; Run(g, 6000); var solid = Material.All[(int)r.makes].sets; sets = g.Count(solid) + g.Count(Material.All[(int)r.makes].loosens); int all = Matter(g) - Matter(Box(62, 60));
+                int a = g.Count(r.a), b = g.Count(r.b); Run(g, 900); int made = g.Count(r.makes), sets = 0; Run(g, 6000); var solid = Material.All[(int)r.makes].sets; sets = g.Count(solid) + g.Count(Material.All[(int)solid].loosens); int all = Matter(g) - Matter(Box(62, 60));
                 told.Add(solid + " " + sets * 100 / n + "%"); if (sets < n * .8f) wrong.Add(solid + ": " + a + " " + r.a + " and " + b + " " + r.b + " gave " + made + ", then " + sets + " of " + n); if (all > n || all < n - 60) wrong.Add(solid + ": of " + n + " cells " + all + " are left");
             }
             Judge("each alloy comes of its two metals molten, in the real proportion", wrong, "of 1200 cells: " + string.Join(", ", told));
@@ -28,7 +28,7 @@ namespace Core
         {
             var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); }
             // half copper and half tin: all the bronze there can be takes seven of copper to one of tin, and the rest of the tin is tin
-            var g = Box(62, 40); Fill(g, Mat.MoltenTin, 1, 1, 60, 5); Fill(g, Mat.MoltenCopper, 1, 6, 60, 10); Run(g, 8000); int bronze = g.Count(Mat.Bronze), tin = g.Count(Mat.Tin), copper = g.Count(Mat.Copper); Is("bronze " + bronze + ", tin " + tin + ", copper " + copper, bronze > 250 && bronze <= 344 && tin >= 257 && bronze % 8 == 0 && tin + copper + bronze == 600);
+            var g = Box(62, 40); Fill(g, Mat.MoltenTin, 1, 1, 60, 5); Fill(g, Mat.MoltenCopper, 1, 6, 60, 10); Run(g, 8000); int bronze = g.Count(Mat.Bronze), tin = g.Count(Mat.Tin), copper = g.Count(Mat.Copper); Is("bronze " + bronze + ", tin " + tin + ", copper " + copper, bronze > 250 && bronze <= 344 && tin >= 257 && bronze % 8 == 0 && tin + copper + bronze + g.Count(Mat.TinDust) + g.Count(Mat.CopperDust) == 600);
             // what has no business with each other stays apart
             g = Box(62, 40); Fill(g, Mat.MoltenLead, 1, 1, 60, 5); Fill(g, Mat.MoltenGold, 1, 6, 60, 10); Run(g, 8000); Is("lead and gold " + g.Count(Mat.Lead) + " " + g.Count(Mat.Gold), g.Count(Mat.Lead) == 300 && g.Count(Mat.Gold) == 300);
             g = Box(62, 40); Fill(g, Mat.Copper, 1, 1, 60, 5); Fill(g, Mat.Tin, 1, 6, 60, 10); Run(g, 2000); Is("cold they do nothing", g.Count(Mat.Copper) == 300 && g.Count(Mat.Tin) == 300);
@@ -48,7 +48,7 @@ namespace Core
                 g = Box(200, 80); Fill(g, info.loosens, 130, 1, 160, 3); if (info.loosens == Mat.Air || Material.All[(int)info.loosens].kind != Kind.Powder || m == Mat.Glass) continue; float before = Mean(g, info.loosens); for (int i = 0; i < 200; i++) { for (int y = 1; y < 20; y++) for (int x = 60; x < 80; x++) if (g.Get(x, y) == Mat.Air) g.Set(x, y, Mat.Magnet); g.Step(); }
                 bool came = before - Mean(g, info.loosens) > 5; if (came) pulled.Add(m.ToString()); if (came != info.magnetic) wrong.Add(m + " and a magnet");
             }
-            Judge("a flame melts tin, lead and solder, lava the rest but steel; a magnet pulls iron, nickel and steel", wrong, "by a flame: " + string.Join(", ", low) + "; by lava " + high.Count + "; by a magnet: " + string.Join(", ", pulled));
+            Judge("a flame melts tin, zinc, lead and solder, lava the rest but steel; a magnet pulls iron, nickel and steel", wrong, "by a flame: " + string.Join(", ", low) + "; by lava " + high.Count + "; by a magnet: " + string.Join(", ", pulled));
         }
 
         // loose earth packs under whatever is on it, and by itself does not

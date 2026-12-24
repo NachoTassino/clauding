@@ -97,8 +97,11 @@ public partial class App : Script
         sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots();
         grid = new Cells(W, H, 7);
         (plan ?? Gallery)();
-        eye = null;
+        eye = null; settled = 0;
     }
+    // a new room comes to rest behind the title, a step a frame: all its pools at once would hold up the first half second of the game
+    public int settled = -1;                         // steps it has had since it was made; less than nothing, it is being played
+    public void Settle() { if (settled < 0 || settled > 240) return; settled++; bodies.Step(null); grid.Step(); Keep(); drawn = false; }
 
     public Bodies.Body DropBox(Vector2 cell, Mat mat = Mat.Wood) => bodies.Drop(cell, Crate, Crate, mat);
 
@@ -223,6 +226,7 @@ public partial class App : Script
         if (SelfTest.Wanted) return;
         var at = Pointer;
         if (front.Update(at)) { pressed = erasing = firing = false; left = right = true; return; }      // (a button still down when it closes does nothing in the room)
+        settled = -1;
         if ((unsaved += Time.deltaTime) > 120) { unsaved = 0; Save(false); }
         var cell = MouseCell();
         if (Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl)) Arm();
@@ -493,8 +497,8 @@ public partial class App : Script
             for (int i = 0; i < tones.Length; i++) tones[i] = Colour((byte)(i >> 8), (byte)i);
         }
         var (from, to) = Shown();
-        System.Array.Clear(own, 0, own.Length);
-        foreach (var b in bodies.list) if (b.prop != null) foreach (var (cx, cy) in b.cells) own[cy * W + cx] = true;
+        for (int y = 0; y < H; y++) System.Array.Clear(own, y * W + from, to - from);
+        foreach (var b in bodies.list) if (b.prop != null && b.x1 >= from && b.x0 < to) foreach (var (cx, cy) in b.cells) if (cx >= from && cx < to) own[cy * W + cx] = true;
         // by rows, on every core; so its flicker comes from a sum, not from the dice, which only one thread may throw
         frames = Time.frameCount;
         uint now = (uint)frames * 2654435761u;
@@ -529,9 +533,8 @@ public partial class App : Script
             var (a, b) = measured.Value; int far = Mathf.Max(1, Mathf.Max(Mathf.Abs(b.x - a.x), Mathf.Abs(b.y - a.y)));
             for (int k = 0; k <= far; k++) pixels[Mathf.RoundToInt(Mathf.Lerp(a.y, b.y, k / (float)far)) * W + Mathf.RoundToInt(Mathf.Lerp(a.x, b.x, k / (float)far))] = new Color32(255, 217, 76, 255);
         }
-        picture.SetPixels32(pixels);
-        picture.Apply(false);
-        glow.Work(grid);
+        picture.Show(pixels, from, to);
+        glow.Work(grid, from, to);
     }
 
     // the model moves as he does, and is drawn small, before the frame is put together

@@ -37,14 +37,17 @@ namespace Core
             int i = y * W + x, j = Y * W + X; if (mat[i] == mat[j]) return;
             var recipe = Alloy.Of(mat[i], mat[j]);
             if (recipe != null && Chance() < .5f && Cast(i, recipe)) return;
-            if (Melted[mat[j]] && Chance() < .25f) Swap(x, y, X, Y);
+            if (!Melted[mat[j]]) return;
+            // and they stir: some way in, or what they make would keep them apart
+            int far = 1 + (int)(Roll() % 5), U = x + Ax[k] * far, V = y + Ay[k] * far;
+            if (Chance() < .4f && In(U, V) && Melted[mat[V * W + U]]) Swap(x, y, U, V);
         }
 
         // the cells it takes, the nearest, looked for from there through all that is molten of the three. False when there are not enough
         bool Cast(int from, Alloy r)
         {
             ones.Clear(); others.Clear(); melt.Clear(); tour++; melt.Add(from); seen[from] = tour;
-            for (int n = 0; n < melt.Count && n < 260 && (ones.Count < r.of || others.Count < r.with); n++)
+            for (int n = 0; n < melt.Count && n < 400 && (ones.Count < r.of || others.Count < r.with); n++)
             {
                 int i = melt[n]; if (mat[i] == (byte)r.a) { if (ones.Count < r.of) ones.Add(i); } else if (mat[i] == (byte)r.b) { if (others.Count < r.with) others.Add(i); if (Kinds[mat[i]] == Kind.Static) continue; }
                 for (int k = 0; k < 8; k++)

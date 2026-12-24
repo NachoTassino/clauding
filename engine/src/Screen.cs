@@ -12,13 +12,13 @@ namespace Engine
     public abstract class Texture : Object
     {
         public int width, height; public FilterMode filterMode = FilterMode.Bilinear; public TextureWrapMode wrapMode;
-        internal Color32[] pixels; internal bool changed = true; IntPtr made; int era;      // the rows go from the bottom up
+        internal Color32[] pixels; internal bool changed = true; internal int first, until; IntPtr made; int era;      // the rows go from the bottom up
         protected Texture(int w, int h) { width = w; height = h; pixels = new Color32[w * h]; }
         internal unsafe IntPtr Ready()
         {
             if (era != Window.era) { era = Window.era; made = IntPtr.Zero; }      // the card was lost, and all that was in it
             if (made == IntPtr.Zero) { made = Sdl.SDL_CreateTexture(Window.renderer, Sdl.Rgba, 1, width, height); if (made == IntPtr.Zero) throw new Exception("no texture: " + Sdl.Error); Sdl.SDL_SetTextureScaleMode(made, filterMode == FilterMode.Point ? 0 : 1); Sdl.SDL_SetTextureBlendMode(made, 1); changed = true; }
-            if (changed) { fixed (Color32* p = pixels) Sdl.SDL_UpdateTexture(made, IntPtr.Zero, p, width * 4); changed = false; }
+            if (changed) { var part = new Sdl.IRect { x = first, y = 0, w = (until == 0 ? width : until) - first, h = height }; fixed (Color32* p = pixels) Sdl.SDL_UpdateTexture(made, (IntPtr)(&part), p + first, width * 4); changed = false; }
             return made;
         }
         internal void Free() { if (made != IntPtr.Zero && era == Window.era) Sdl.SDL_DestroyTexture(made); made = IntPtr.Zero; }
@@ -34,6 +34,8 @@ namespace Engine
         public void SetPixels32(Color32[] from) => Array.Copy(from, pixels, pixels.Length);
         public Color32[] GetPixels32() => (Color32[])pixels.Clone();
         public void Apply(bool _ = true) => changed = true;
+        // these very pixels from now on, not a copy; and only those columns of them, when no others are seen
+        public void Show(Color32[] own, int from, int to) { pixels = own; first = from; until = to; changed = true; }
         public void ReadPixels(Rect r, int x, int y) => Array.Copy(RenderTexture.active.pixels, pixels, pixels.Length);
 
         public byte[] EncodeToPNG()

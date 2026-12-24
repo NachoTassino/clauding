@@ -1,10 +1,11 @@
 # runs the self-test of what is built, with no window, in two dozen copies at once, each with some of its sections
-param([string]$show = "xx", [int]$most = 300, [string[]]$parts = @("Materials,Minerals,Alloys,Treasure", "Pairs:1/6", "Pairs:2/6", "Pairs:3/6", "Pairs:4/6", "Pairs:5/6", "Pairs:6/6", "Weapons,Projectiles,Matter,Pour,Body,Fire,Chemistry,Wood,Objects", "Everywhere:1/9", "Everywhere:2/9", "Everywhere:3/9", "Everywhere:4/9", "Everywhere:5/9", "Everywhere:6/9", "Everywhere:7/9", "Everywhere:8/9", "Everywhere:9/9", "Chaos", "Alike:1/4", "Alike:2/4", "Alike:3/4", "Alike:4/4", "Range,Meeting,Drawn,Tools,Barrels,Speed,Release"))
+param([string]$show = "xx", [int]$most = 300, [string[]]$parts = @("Materials,Minerals,Alloys,Treasure", "Pairs:1/6", "Pairs:2/6", "Pairs:3/6", "Pairs:4/6", "Pairs:5/6", "Pairs:6/6", "Weapons,Projectiles,Matter,Pour,Body,Fire,Chemistry,Wood", "Everywhere:1/9", "Everywhere:2/9", "Everywhere:3/9", "Everywhere:4/9", "Everywhere:5/9", "Everywhere:6/9", "Everywhere:7/9", "Everywhere:8/9", "Everywhere:9/9", "Chaos", "Alike:1/4", "Alike:2/4", "Alike:3/4", "Alike:4/4", "Range,Meeting,Drawn,Tools,Barrels,Release", "Speed,Objects"))
 Set-Location (Split-Path $PSScriptRoot); $null = New-Item -ItemType Directory -Force Logs
 $newer = Get-ChildItem game, src -Recurse -File | Where-Object LastWriteTime -gt (Get-Item bin\Release\net10.0\Corefall.exe).LastWriteTime
 if ($newer) { "BUILD OLDER THAN THE CODE, nothing tested: $($newer.Name -join ', ')"; exit 1 }
 Remove-Item Logs\part*.json -ErrorAction SilentlyContinue
-$ps = for ($i = 0; $i -lt $parts.Count; $i++) { $p = Start-Process bin\Release\net10.0\Corefall.exe -ArgumentList "-batchmode -screen-width 860 -screen-height 490 -logFile Logs\part$i.log --self-test Logs\part$i.json --sections $($parts[$i])" -PassThru; $null = $p.Handle; $p }
+# (the last of them measures time, and waits for the others to end)
+$ps = for ($i = 0; $i -lt $parts.Count; $i++) { if ($i -eq $parts.Count - 1) { $ps_ | ForEach-Object { $null = $_.WaitForExit($most * 1000) } }; $p = Start-Process bin\Release\net10.0\Corefall.exe -ArgumentList "-batchmode -screen-width 860 -screen-height 490 -logFile Logs\part$i.log --self-test Logs\part$i.json --sections $($parts[$i])" -PassThru; $null = $p.Handle; $ps_ += @($p); $p }
 $end = (Get-Date).AddSeconds($most)
 foreach ($p in $ps) { $left = [math]::Max(1, ($end - (Get-Date)).TotalMilliseconds); if (-not $p.WaitForExit([int]$left)) { Stop-Process -Id $p.Id; "TIMEOUT $($p.Id)" } }
 $good = 0; $all = 0

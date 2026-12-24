@@ -20,7 +20,9 @@ public partial class App
         {
             int there = 0;
             for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (grid.Get(x, y) == m) there++;
-            bool most = there * 2 >= (x1 - x0 + 1) * (y1 - y0 + 1);
+            // (once another molten metal has come into it, it is let go: they are to mix, and set)
+            bool alloys = false; if (Core.Material.All[(int)m].sets != Mat.Air) for (int y = y0; y <= y1 && !alloys; y++) for (int x = x0; x <= x1; x++) { var o = grid.Get(x, y); if (o != m && Core.Material.All[(int)o].sets != Mat.Air) { alloys = true; break; } }
+            bool most = !alloys && there * 2 >= (x1 - x0 + 1) * (y1 - y0 + 1);
             for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) grid.calm[y * W + x] = most;
             if (!most) continue;
             var turns = Core.Material.All[(int)m].sets != Mat.Air ? Core.Material.All[(int)m].sets : m == Mat.Cement ? Mat.Rock : m == Mat.Freezing ? Mat.Frost : m == Mat.Steam ? Mat.Water : m == Mat.AcidVapour ? Mat.Acid : Mat.Air;
@@ -179,8 +181,8 @@ public partial class App
         Fill(2745, f, 2750, f + 44, Mat.Granite); Fill(2820, f, 2825, f + 44, Mat.Granite); Fill(2751, f, 2819, f + 16, Mat.Snow); Fill(2751, f + 28, 2819, f + 31, Mat.Dirt); Fill(2751, f + 32, 2819, f + 40, Mat.Lava); Sign(2785, f + 58, "Lava y nieve");
         // to burn: sulphur, whose smoke eats; and clay, which fire bakes
         Fill(2865, f, 2920, f + 12, Mat.Sulphur); Sign(2892, f + 34, "Azufre"); Fill(3000, f, 3060, f + 9, Mat.Coal); Fill(3005, f + 10, 3055, f + 24, Mat.Clay); Sign(3030, f + 42, "Arcilla al fuego");
-        // earth in a basin of water, for the loose to pack; and coal round gunpowder, to press
-        Fill(3110, f, 3115, f + 30, Mat.Rock); Fill(3190, f, 3195, f + 30, Mat.Rock); Fill(3116, f, 3189, f + 8, Mat.Soil); Fill(3116, f + 9, 3189, f + 24, Mat.Water); Sign(3152, f + 48, "Tierra y agua");
+        // loose earth, with water over it on a board to break, for it to pack; and coal round gunpowder, to press
+        Fill(3110, f, 3115, f + 30, Mat.Rock); Fill(3190, f, 3195, f + 30, Mat.Rock); Fill(3116, f, 3189, f + 8, Mat.Soil); Fill(3116, f + 14, 3189, f + 16, Mat.Wood); Fill(3116, f + 17, 3189, f + 28, Mat.Water); Sign(3152, f + 48, "Tierra y agua");
         Fill(3240, f, 3310, f + 40, Mat.Coal); Fill(3255, f + 6, 3295, f + 34, Mat.Gunpowder); Sign(3275, f + 58, "Carbón y presión");
 
         // the objects: a loose block of each

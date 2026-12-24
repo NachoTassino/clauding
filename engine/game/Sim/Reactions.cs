@@ -42,8 +42,9 @@ namespace Core
         // phosphorus with air beside it catches by itself in a few seconds
         bool Phosphorus(int x, int y, int i)
         {
-            for (int k = 0; k < 8 && life[i] == 0; k++)
-                if (Get(x + Ax[k], y + Ay[k]) == Mat.Air) { Wake(x, y); if (Chance() < .0001f) Ignite(x, y); return false; }
+            if (life[i] != 0) return false; bool air = false; int same = 0;
+            for (int k = 0; k < 8; k++) { var there = Get(x + Ax[k], y + Ay[k]); air |= there == Mat.Air; if (there == Mat.Phosphorus) same++; }
+            if (air) { Wake(x, y); if (Chance() < (same < 2 ? .002f : .0001f)) Ignite(x, y); }      // (a stray grain, by itself, no later than a heap does)
             return false;
         }
 
@@ -175,7 +176,7 @@ namespace Core
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (!In(X, Y)) continue;
                 if (Wet((Mat)mat[Y * W + X])) { Boil(X, Y); Set(x, y, info.quenched); return true; }
-                Heat(X, Y);
+                Heat(X, Y); if (Material.All[(int)info.sets].melting > 0) Melt(X, Y, 0, .02f);      // (one that melts so easily is not hot enough to melt another, or they would keep each other molten)
                 if (Material.All[mat[Y * W + X]].burns != 0 && Chance() < .1f) Ignite(X, Y);
             }
             Wake(x, y);
@@ -194,7 +195,6 @@ namespace Core
             else if (there == Mat.Clay) { if (Chance() < .08f) Set(x, y, Mat.Rock); }
             else if (there == Mat.Molecular && Chance() < .05f) Set(x, y, Mat.AcidVapour);
             else if (there == Mat.Acid && Chance() < .05f) Set(x, y, Mat.Fumes);
-            else Melt(x, y, 0, .02f);                       // tin, lead and solder need no more than a flame
         }
 
         // Harm is whole points. What hurts little by little is said by the second and taken by the step: the sixtieths wait here until they

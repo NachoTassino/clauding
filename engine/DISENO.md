@@ -6,7 +6,7 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 
 ## Medidas (tomadas de tu Noita)
 
-- Sala de **3416 × 484 celdas**, vista por una ventana de 854 × 484 que sigue al jugador: cuatro veces el ancho y el doble de alto que la imagen de Noita (427 × 242). Se amplía en números enteros; con Z se ve entera.
+- Sala de **4700 × 484 celdas**, vista por una ventana de 854 × 484 que sigue al jugador: once veces el ancho y el doble de alto que la imagen de Noita (427 × 242). Se amplía en números enteros; con Z se ve entera.
 - **60 pasos por segundo.**
 - Jugador: caja de 10 × 28 celdas (lo que mide el astronauta), corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala. Pesa 1200 sobre lo que pisa; las cajas son de 32 × 32.
 
@@ -70,25 +70,44 @@ Todo sale de la tabla (`Sim/Materials.cs`): en qué se funde cada cosa y con cu�
 | Oro | blando y el más pesado: se hunde hasta en mercurio. El ácido no lo toca; conduce |
 | Plata | conduce y guarda la carga más tiempo; **refleja los láseres** sin gastarse |
 | Cobre | electrificado, hace **magnetismo** a su alrededor |
-| Diamante | nada lo cava; la radiación lo hace brillar; el plasma lo vuelve carbón. Sale de una explosión grande dentro de carbón |
+| Diamante | nada lo cava; la radiación lo hace brillar; el plasma lo vuelve carbón. Una explosión grande dentro de carbón deja **un** diamante suelto, del tamaño de todo lo que apretó |
 | Uranio | larga radiación; una explosión, el plasma o demasiada radiación lo hacen estallar, más cuanto más haya junto |
 
 | Polvo | Qué tiene de propio |
 |---|---|
-| Tierra suelta | apoyada en agua, se compacta en tierra |
+| Tierra suelta | se compacta en tierra con cualquier peso encima (el jugador, un objeto, un líquido, otro polvo o tierra ya compacta), en medio segundo; sola, no |
 | Grava | con cemento, fragua antes |
 | Ceniza | neutraliza el ácido: queda agua y sal. La dejan madera y carbón al quemarse |
 | Nieve | flota, se derrite en agua y con calor, y la sal la vuelve salmuera |
 | Azufre | arde y su humo es vapor ácido |
 | Fósforo | se prende solo al aire en unos segundos; bajo el agua se conserva |
-| Polvo de oro, plata y cobre | conducen y se funden como su metal |
+| Polvo de oro, plata y cobre | conducen y se funden como su metal. El de oro va solo al jugador cuando lo toca, y se cuenta (`Player.Gold`) |
 | Polvo de diamante | sólo el plasma lo cambia: ceniza |
 
-Oro, plata y cobre tienen además su líquido derretido.
+Todo metal tiene su sólido, su polvo y su líquido derretido.
 
-**Plasma:** la energía más caliente. Funde piedra en lava y todo lo demás que se funda; en oxígeno se propaga. Aparece cuando una chispa toca oxígeno. **Radiación:** va derecho y atraviesa todo menos el metal, perdiéndose de a poco (en líquidos, menos). Carga cristales, enciende diamantes, excita uranio, prende fósforo y gas, y lastima al jugador.
+### Más metales y aleaciones
 
-La sala mide ahora **3416 × 484**: la mitad derecha es de lo nuevo, con un ejemplo de cada interacción.
+**Estaño, zinc, plomo y níquel.** Los tres primeros se funden con cualquier llama (`melting` 0). El plomo frena la radiación, como todo metal. Al níquel lo atrae el imán.
+
+Dos metales derretidos que se tocan hacen su aleación en la proporción real (`Sim/Alloys.cs`, una fila cada una), contando celdas; lo que sobra queda como estaba y no se pierde nada:
+
+| Aleación | De | Qué tiene de propio |
+|---|---|---|
+| Bronce | cobre 7, estaño 1 | más duro que los dos |
+| Latón | cobre 2, zinc 1 | conduce |
+| Oro rosa | oro 3, cobre 1 | el ácido no lo toca; pesado |
+| Plata esterlina | plata 12, cobre 1 | refleja láseres, y es más dura que la plata |
+| Electro | oro 3, plata 2 | es lo que más guarda la carga; refleja láseres |
+| Cuproníquel | cobre 3, níquel 1 | el ácido no lo toca |
+| Soldadura | estaño 3, plomo 2 | se funde con una llama |
+| Acero | metal 49, carbón 1 | duro como la obsidiana y no se quiebra; la lava no lo funde; magnético |
+
+El "metal" de siempre hace de hierro. En la sala, la fundición tiene un crisol por aleación: se rompe la pared de tierra y se mezclan.
+
+**Plasma:** la energía más caliente. Funde piedra en lava y todo lo demás que se funda; en oxígeno se propaga. Aparece cuando una chispa toca oxígeno. **Radiación:** va derecho y atraviesa todo menos el metal, perdiéndose de a poco (en líquidos, menos). Carga cristales, enciende diamantes, excita uranio, prende fósforo y gas, y lastima al jugador. A los barriles no les hace nada.
+
+La sala mide ahora **4700 × 484**: después de la mitad vieja viene lo nuevo, con un ejemplo de cada interacción.
 
 **La gravedad es la misma para todo** (350 celdas/s²). El peso decide qué se hunde en qué, cuánto salpica al caer y con qué velocidad se hunde en un líquido.
 

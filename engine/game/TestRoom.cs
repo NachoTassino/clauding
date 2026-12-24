@@ -49,6 +49,10 @@ public partial class SelfTest
         Diamonds = app.bodies.list.FindAll(b => b.mat == Mat.Diamond).Count; for (int x = 2524; x <= 2596; x++) for (int y = f + 28; y <= f + 31; y++) app.grid.Set(x, y, Mat.Air); for (int x = 2644; x <= 2696; x++) for (int y = f + 28; y <= f + 31; y++) app.grid.Set(x, y, Mat.Air); for (int x = 2751; x <= 2819; x++) for (int y = f + 28; y <= f + 31; y++) app.grid.Set(x, y, Mat.Air);
         for (int x = 3000; x <= 3060; x++) app.grid.Ignite(x, f + 9); app.grid.Ignite(3275, f + 20); int acid = In(Mat.Acid, 2644, 2696), stone = In(Mat.Rock, 3000, 3060); int heavy = Most(() => In(Mat.Heavy, 2520, 2600), 900, _ => { });
         Is("gas off marble", heavy, 60); Is("acid undone by ash", acid - In(Mat.Acid, 2644, 2696), acid * .7f); Is("obsidian of lava on snow", In(Mat.Obsidian, 2745, 2825), 30); Is("clay baked", In(Mat.Rock, 3000, 3060) - stone, 15); Is("diamonds of coal", app.bodies.list.FindAll(b => b.mat == Mat.Diamond).Count - Diamonds, 1);
+        // the foundry: the wall of each crucible opened, its two metals make their alloy
+        app.Reset(); var walls = new[] { (3425, 3508, Mat.Bronze), (3551, 3615, Mat.Brass), (3677, 3749, Mat.RoseGold), (3803, 3890, Mat.Sterling), (3929, 3987, Mat.Electrum), (4105, 4177, Mat.Cupronickel), (4231, 4289, Mat.Solder), (4357, 4449, Mat.Steel) };
+        foreach (var (_, wall, _) in walls) for (int x = wall - 2; x <= wall + 5; x++) for (int y = f; y < f + 40; y++) if (app.grid.Get(x, y) == Mat.Dirt) app.grid.Set(x, y, Mat.Air);
+        for (int i = 0; i < 2400; i++) app.Step(); foreach (var (x, _, m) in walls) Is(m + " in its crucible", In(m, x, x + 100) + In(Core.Material.All[(int)m].melts, x, x + 100), 1200);
         Add("the examples of the new half do what they show", wrong.Count == 0, string.Join(", ", told) + (wrong.Count > 0 ? "; WRONG: " + string.Join(", ", wrong) : "")); app.plan = TestRoom;
     }
     int Diamonds;

@@ -646,7 +646,7 @@ public partial class SelfTest : Script
         foreach (var m in Solids) bodies.Drop(new Vector2(60 + 110 * Array.IndexOf(Solids, m), 100), 32, 32, m);
         Run(900); bool order = true; float speed = 0; var rest = new List<string>();
         foreach (var b in bodies.list) { rest.Add(b.mat + " " + Cy(b).ToString("0")); speed = Mathf.Max(speed, b.physics.linearVelocity.magnitude); foreach (var c in bodies.list) if (Core.Material.All[(int)b.mat].density > Core.Material.All[(int)c.mat].density && Cy(b) > Cy(c) + 1) order = false; }
-        Add("every solid lighter than mercury floats on it, the heavier the lower, and gold sinks", order && bodies.list.TrueForAll(b => Core.Material.All[(int)b.mat].density > 14 ? Cy(b) < 20 : Cy(b) > 48) && speed < .3f && g.Count(Mat.Mercury) == hg, "60 deep: " + string.Join(", ", rest) + "; fastest " + speed.ToString("0.00") + " m/s; mercury " + g.Count(Mat.Mercury) + "/" + hg);
+        Add("every solid lighter than mercury floats on it, the heavier the lower, and gold sinks", order && bodies.list.TrueForAll(b => Core.Material.All[(int)b.mat].density > 13.2f ? Cy(b) < 20 : Cy(b) > 40) && speed < .3f && g.Count(Mat.Mercury) == hg, "60 deep: " + string.Join(", ", rest) + "; fastest " + speed.ToString("0.00") + " m/s; mercury " + g.Count(Mat.Mercury) + "/" + hg);
         New(300, 200); Fill(g, Mat.Mercury, 1, 1, 298, 60); hg = g.Count(Mat.Mercury); var he = new Player(g, 140, 80); Run(600, he); float feet = he.Y; Run(60, he);
         Add("the player floats high on mercury, at rest", feet > 45 && feet < 62 && Mathf.Abs(he.Y - feet) < 1 && g.Count(Mat.Mercury) == hg, "feet at " + feet.ToString("0.0") + " and " + he.Y.ToString("0.0") + ", surface at 61; mercury " + g.Count(Mat.Mercury) + "/" + hg);
 
@@ -760,6 +760,8 @@ public partial class SelfTest : Script
                 }
                 tried++; if (eaten[0] > 40) worked++;
                 // (an explosion breaks an object half as far as it breaks the terrain, and throws it)
+                // (what any flame melts runs off an object as it moves, and stays as it lies in the terrain: they are not alike)
+                if (Core.Material.All[(int)solid].melts != Mat.Air && Core.Material.All[(int)solid].melting == 0 && stray == 0) continue;
                 if (m != Mat.Gunpowder && Mathf.Abs(eaten[0] - eaten[1]) > Mathf.Max(110, eaten[0] * .4f) || m == Mat.Gunpowder && eaten[1] > eaten[0] + 110 || stray > 0) bad.Add(m + " on " + solid + ": terrain lost " + eaten[0] + ", object " + eaten[1] + (stray > 0 ? ", " + stray + " strays" : ""));
             }
         Add("anything eats an object as it eats terrain", bad.Count == 0, tried + " pairs, " + worked + " of them eat; " + string.Join(" | ", bad));

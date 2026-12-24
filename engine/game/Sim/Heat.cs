@@ -124,7 +124,7 @@ namespace Core
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (Get(X, Y) == Mat.Heavy) { Set(x, y, Chance() < .3f ? Mat.Smoke : Mat.Air); return; }
                 if (Get(X, Y) == Mat.Oxygen && Chance() < .06f) { Set(X, Y, Mat.Air); Spread(x, y, 3); Spread(x, y, 3); }      // it uses it up, but oxygen alone does not burn
-                Heat(X, Y);
+                Heat(X, Y); Melt(X, Y, 0, .02f);                 // tin, zinc, lead and solder need no more than a flame
             }
             Spread(x, y, .7f);
             shade[i] = (byte)Roll();
@@ -189,6 +189,7 @@ namespace Core
         // heat of that degree on the cell at (x, y). True when it is something that melts with it, though it may not have yet
         bool Melt(int x, int y, int heat, float often)
         {
+            if (!In(x, y)) return false;
             ref readonly var info = ref Material.All[mat[y * W + x]];
             if (info.melts == Mat.Air || info.melting > heat) return false;
             if (Chance() < often * info.ease) Set(x, y, info.melts);
