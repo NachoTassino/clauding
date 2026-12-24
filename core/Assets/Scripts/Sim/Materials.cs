@@ -71,7 +71,7 @@ namespace Core
             new Material("metal derretido", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xff9e47),
             new Material("arena de metal", Kind.Powder, 8, 0,    0,    0,        0x7d8b9a, 48, eaten: .03f, resists: 1, lasts: 138),
             new Material("vidrio", Kind.Static,  6,     0,    0,    0,        0x86b8b0, 14, loosens: Mat.Sand, snaps: 7, tough: 10),      // no acid touches it, and it does not conduct
-            new Material("cristal de energía", Kind.Static, 5, 0, 0, 0,       0x5b4a9c, 34, tough: 10),      // fills with electricity, then lets it all go
+            new Material("cristal de energía", Kind.Static, 5, 0, 0, 0,       0x5b4a9c, 34, tough: 15),      // fills with electricity, then lets it all go
             new Material("vidrio derretido", Kind.Liquid, 5, 3, .7f, .2f,     0xf59a5a, 5, harm: 100, life: 150, spread: 100, hides: .88f, shines: 0xcc6629),
             new Material("mercurio", Kind.Liquid, 13,   8,    .03f, .3f,      0xc3c8d2, 44, resists: 1, lasts: 138, hides: .88f),      // the heaviest there is: metal and rock float on it
             new Material("electricidad", Kind.Energy, 0, 0,   0,    0,        0x9fd8ff, 110, harm: 40, life: 12, spread: 14, shines: 0x73bfff),

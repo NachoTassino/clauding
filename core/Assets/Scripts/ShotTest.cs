@@ -6,7 +6,7 @@ using UnityEngine;
 // The checks of the dummy, the numbers of harm, every projectile, every module, and the catalogue
 public partial class SelfTest
 {
-    void Projectiles() { Dummied(); Numbered(); Each(); EachModule(); Chains(); Together(); Catalogue(); app.limitless = false; if (app.armed) app.Arm(); app.firing = false; app.radius = 12; }
+    void Projectiles() { Dummied(); Numbered(); Each(); Lasers(); EachModule(); Chains(); Together(); Catalogue(); app.limitless = false; if (app.armed) app.Arm(); app.firing = false; app.radius = 12; }
 
     Bodies.Body Dummy(float x, float y = 25.5f) { var b = app.bodies.Drop(new Vector2(x, y), Prop.Dummy); app.Step(); return b; }
     float Told(object who) { float sum = 0; foreach (var o in app.bodies.harms.all) if (o.who == who) sum += o.sum; return sum; }
@@ -54,7 +54,7 @@ public partial class SelfTest
         var wrong = new List<string>(); var told = new List<string>();
         foreach (var p in Projectile.All)
         {
-            int near = p.slowest == 0 || p.bores ? 116 : p.waits ? 150 : p == Projectile.Void ? 170 : p == Projectile.Acid ? 200 : 180;      // each from where it gets to
+            int near = p.slowest == 0 || p.cuts > 0 ? 116 : p.waits ? 150 : p == Projectile.Void ? 170 : p == Projectile.Acid ? 200 : 180;      // each from where it gets to
             // at a dummy: it is hurt, and the projectile spent
             Bare(); app.player.MoveTo(100, 12); app.immortal = true; var d = Dummy(near + 10); Load(p); int steps = 0; Once(new Vector2(near + 10, p.waits ? 40 : 30)); int out_ = app.shots.Count;
             while (app.shots.Count > 0 && steps < 900) { app.Step(); steps++; } int spent = steps; float most = 0; for (int i = 0; i < 8; i++) { app.Step(); most = Mathf.Max(most, Told(d)); }
@@ -66,11 +66,42 @@ public partial class SelfTest
             {
                 Bare(); app.player.MoveTo(100, 40); Fill(app.grid, m, near + 4, 12, near + 60, 110); Fill(app.grid, m, 6, 12, near + 3, 18); app.player.MoveTo(100, 19); int was = app.grid.Count(m); Load(p); Once(new Vector2(near + 10, 40)); Until(900); for (int i = 0; i < (p == Projectile.Acid ? 400 : 20); i++) app.Step(); return was - app.grid.Count(m);
             }
-            int wood = Lost(Mat.Wood), rock = Lost(Mat.Rock); bool digsWood = p.hole > 0 && p.digs >= 8 || p.blast > 0 || p.eats > 0 || p.amount > 0, digsRock = p.hole > 0 && p.digs >= 10 || p.blast > 20 || p.eats > 0;
+            int wood = Lost(Mat.Wood), rock = Lost(Mat.Rock); bool digsWood = p.hole > 0 && p.digs >= 8 || p.blast > 0 || p.eats > 0 || p.amount > 0 || p.cuts > 0, digsRock = p.cuts > 0 || p.hole > 0 && p.digs >= 10 || p.blast > 20 || p.eats > 0;
             if (digsWood != wood > 8) wrong.Add(p.name + " takes " + wood + " of wood"); if (digsRock ? rock < 8 : p.amount == 0 && rock > 0) wrong.Add(p.name + " takes " + rock + " of rock");
             told.Add(p.name + " " + most.ToString("0") + "/" + wood + "/" + rock);
         }
         Add("each of the " + Projectile.All.Length + " projectiles does its own", wrong.Count == 0 && Projectile.All.Length >= 15, (wrong.Count > 0 ? "WRONG: " + string.Join(", ", wrong) + ". " : "") + "harm/wood/rock: " + string.Join(", ", told));
+    }
+
+    // a laser wipes out a clean strip of almost anything, and goes through what lives, which stays whole
+    void Lasers()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var cut = new List<string>();
+        void Fire(Vector2 from, Vector2 way, Projectile p = null) { app.shots.Launch(app.grid, from, way.normalized, 0, p ?? Projectile.Drill, 1); app.Step(); }
+        for (int k = 1; k < Core.Material.All.Length; k++)
+        {
+            var m = (Mat)k; var kind = Core.Material.All[k].kind; if (m == Mat.Actor || kind == Kind.Energy || kind == Kind.Empty) continue;
+            // a block as wide as the strip is long, in a mould of rock if it is loose. Looked at before anything has time to fall into the gap
+            Bare(); var g = app.grid; Fill(g, m, 300, 40, 330, 90); bool loose = kind != Kind.Static; int was = g.Count(m), others = 0; var before = (byte[])g.mat.Clone();
+            app.shots.Launch(g, new Vector2(290, 65.5f), Vector2.right, 0, Projectile.Drill, 1); app.shots.Step(g, app.bodies, app.exhaust);
+            int rows = 0, ragged = 0; for (int y = 40; y <= 90; y++) { int gone = 0; for (int x = 300; x <= 330; x++) if (g.Get(x, y) == Mat.Air) gone++; if (gone == 31) rows++; else if (gone > 0) ragged++; }
+            for (int i = 0; i < before.Length; i++) if (g.mat[i] != before[i] && g.mat[i] != (byte)Mat.Air) others++;
+            bool holds = Core.Material.All[k].tough > Projectile.Drill.digs;
+            if (holds ? rows + ragged > 0 : rows != 3 || ragged > 0 || others > 0 || was - g.Count(m) != 93) wrong.Add(m + " " + rows + " rows, " + ragged + " ragged, " + others + " turned into something else"); (holds ? cut : null)?.Add(m.ToString());
+        }
+        // aslant, the two edges are as straight
+        Bare(); Fill(app.grid, Mat.Rock, 300, 40, 340, 90); Fire(new Vector2(296, 45), new Vector2(1, 1)); int far = 0, lines = 0; for (int y = 40; y <= 90; y++) for (int x = 300; x <= 328; x++) { float off = Mathf.Abs((x + .5f - 296) - (y + .5f - 45)) * .7071f; if (y < 77 && app.grid.Get(x, y) == Mat.Air != off <= Projectile.Drill.cuts) { if (off < 1.2f || off > 2) far++; } if (app.grid.Get(x, y) == Mat.Air) lines++; } Is("aslant " + far + " out of place, of " + lines, far == 0 && lines > 80);
+        // objects: a crate in two, which fall apart, and a barrel, which spills
+        Bare(); app.bodies.Drop(new Vector2(310, 22), Prop.Crate); for (int i = 0; i < 40; i++) app.Step(); Fire(new Vector2(290, 24), Vector2.right); int parts = app.bodies.list.Count, left = 0; foreach (var b in app.bodies.list) left += b.shape.Count; Is("a crate in " + parts + ", " + left, parts == 2 && left >= 320 && left <= 345 && app.grid.Count(Mat.Sand) == 0);
+        Bare(); Fill(app.grid, Mat.Rock, 300, 12, 320, 14); var metal = app.bodies.Drop(new Vector2(310, 31), 20, 32, Mat.Metal); for (int i = 0; i < 40; i++) app.Step(); Fire(new Vector2(310, 60), Vector2.down); Is("a block of metal in " + app.bodies.list.Count, app.bodies.list.Count == 2);
+        Bare(); Stand(310); Fire(new Vector2(290, 22), Vector2.right); var keg = Alive(); Is("a barrel in " + app.bodies.list.Count, app.bodies.list.Count == 2 && keg != null && keg.hurt && keg.life < 80);
+        // through two that live, each hurt once and whole, and what is behind them is cut
+        Bare(); var d = Dummy(305); var e = Dummy(320); Fill(app.grid, Mat.Wood, 328, 12, 333, 60); int wood = app.grid.Count(Mat.Wood), whole = d.cells.Count; Fire(new Vector2(295, 27.5f), Vector2.right); app.Step(); Is("dummies " + Told(d) + " " + Told(e) + " " + d.cells.Count, Told(d) == 10 && Told(e) == 10 && d.cells.Count == whole && e.cells.Count == whole && app.grid.Count(Mat.Wood) == wood - 18);
+        Bare(); d = Dummy(310); Fill(app.grid, Mat.Wood, 320, 12, 325, 60); wood = app.grid.Count(Mat.Wood); var o = new List<Thrown>(); Load(Module.Pierce, Projectile.Drill).Fire(o, new System.Random(1)); Fire(new Vector2(295, 27.5f), Vector2.right, o[0].what); app.Step(); Is("through a dummy " + Told(d), Told(d) == 1 && app.grid.Count(Mat.Wood) == wood - 18 && d.cells.Count == d.shape.Count);
+        Bare(); app.player.MoveTo(310, 12); app.immortal = false; float health = app.player.Health; Fire(new Vector2(295, 27), Vector2.right); Is("him", app.player.Health == health && His(app.grid, app.player) == Player.Wide * Player.Tall); app.immortal = true;
+        // off what it cannot cut, with bounces; and longer with speed
+        Bare(); Fill(app.grid, Mat.Crystal, 330, 12, 340, 100); Fill(app.grid, Mat.Wood, 280, 70, 329, 72); wood = app.grid.Count(Mat.Wood); o.Clear(); Load(Module.Bounce, Module.Faster, Projectile.Drill).Fire(o, new System.Random(1)); app.shots.Launch(app.grid, new Vector2(300, 30), new Vector2(.7071f, .7071f), 0, o[0].what, o[0].speed); app.Step(); Is("bounced " + (wood - app.grid.Count(Mat.Wood)), wood - app.grid.Count(Mat.Wood) > 8 && app.grid.Count(Mat.Crystal) == 11 * 89);
+        Add("a laser cuts clean through all but " + string.Join(", ", cut) + ", and through what lives", wrong.Count == 0 && cut.Count == 1, wrong.Count == 0 ? "three rows of each material and nothing else; crate, metal and barrel in two; two dummies hurt and whole, and the wall behind them cut" : "WRONG: " + string.Join("; ", wrong));
     }
 
     void EachModule()

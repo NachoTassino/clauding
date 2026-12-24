@@ -84,7 +84,7 @@ namespace Core
         public int bounces; public float keeps;      // times it comes back off what it strikes, and the share of its speed it keeps
         public int count = 1;               // how many leave at once
         public int triggers, timer;         // the slots it carries with it, and lets go where it strikes; or, with a timer, after so many steps
-        public bool bores;                  // it goes on through all it can dig
+        public float cuts;                  // a laser: it is there at once, and wipes out a clean strip this far to each side of it. What lives it goes through, and hurts; only what is too tough stops it
         public int eats;                    // it goes through everything, and leaves nothing within this radius
         public int blast;                   // it goes off as a barrel does, with this radius: see Blast
         public bool waits;                  // it lies where it stops until its time comes
@@ -141,7 +141,7 @@ namespace Core
             // Digging blast
             Blaster = new Projectile { name = "Excavador ancho", about = "Como el excavador, pero abre más. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 2.5f, hole = 9, digs = 10, blow = 9, shoves = 10, colour = 0xffa04a },
             // Luminous drill
-            Drill = new Projectile { name = "Taladro luminoso", about = "Rayo corto que atraviesa todo, hasta metal", energy = 10, delay = -35, recharge = -10, slowest = 1400 * S, fastest = 1400 * S, life = 2, harm = 10, hole = 2, digs = 14, bores = true, blow = 9,
+            Drill = new Projectile { name = "Taladro luminoso", about = "Láser corto: corta en limpio casi todo, y atraviesa lo que tiene vida", energy = 10, delay = -35, recharge = -10, slowest = 1400 * S, fastest = 1400 * S, life = 2, harm = 10, cuts = 1.6f, digs = 14,
                 look = Look.Beam, colour = 0xfff08a },
             // Firebolt
             Fire = new Projectile { name = "Bola de fuego", about = "Rebota y estalla en llamas", energy = 50, delay = 30, slowest = 250 * S, fastest = 280 * S, life = 500, more = 7, falls = 300 * G, bounces = 4, keeps = .5f,
@@ -338,6 +338,31 @@ namespace Core
                 double angle = 2 * Math.PI * Chance(), far = 5 * Math.Sqrt(Chance()); int x = cx + (int)Math.Round(Math.Cos(angle) * far), y = cy + (int)Math.Round(Math.Sin(angle) * far);
                 Spout(x, y, m, (float)Math.Cos(angle) * .7f * Chance(), (float)Math.Sin(angle) * .7f * Chance() + .3f);
             }
+        }
+
+        // a laser goes by: nothing is left between the two points and so far to each side, but what is too tough and what lives. No dust, no
+        // splinters, and nothing is thrown. What belongs to objects is up to them
+        public void Slice(float ax, float ay, float bx, float by, float wide, int digs)
+        {
+            float dx = bx - ax, dy = by - ay, far = (float)Math.Sqrt(dx * dx + dy * dy); int r = (int)Math.Ceiling(wide) + 1;
+            for (int k = 0; k <= (int)far + 1; k++)
+            {
+                float t = Math.Min(1, k / Math.Max(1, far)); int cx = (int)Math.Floor(ax + dx * t), cy = (int)Math.Floor(ay + dy * t);
+                for (int y = cy - r; y <= cy + r; y++)
+                    for (int x = cx - r; x <= cx + r; x++)
+                    {
+                        if (!In(x, y)) continue;
+                        int i = y * W + x;
+                        if (mat[i] == (byte)Mat.Air || held[i] || mat[i] == (byte)Mat.Actor || Material.All[mat[i]].tough > digs || Away(x + .5f, y + .5f, ax, ay, bx, by) > wide) continue;
+                        Set(x, y, Mat.Air);
+                    }
+            }
+        }
+        // how far a point is from a line that goes from one place to another. Past its ends, it is out of it: they are cut square
+        public static float Away(float x, float y, float ax, float ay, float bx, float by)
+        {
+            float dx = bx - ax, dy = by - ay, far = Math.Max(.001f, (float)Math.Sqrt(dx * dx + dy * dy)), along = ((x - ax) * dx + (y - ay) * dy) / far;
+            return along < -.5f || along > far + 1 ? float.MaxValue : Math.Abs((x - ax) * dy - (y - ay) * dx) / far;
         }
 
         // nothing is left within the radius: neither the hardest. What belongs to objects is up to them

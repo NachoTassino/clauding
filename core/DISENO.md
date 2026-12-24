@@ -235,6 +235,7 @@ El **perno de energía** es el proyectil básico de Noita con sus números: 750 
 Hay **20 proyectiles** (`Projectile.All`), con los números de Noita de cada uno; el nombre original está al lado de cada fila. Un proyectil es solo una fila: cuánto rompe y hasta qué dureza (`hole`, `digs`), daño directo y alrededor, rebotes, gatillo, mecha, y qué suelta al estallar. Los que destrozan roca: Excavador, Excavador ancho, Taladro luminoso (también metal), Misil, Dinamita, Bomba, Agujero negro y, con tiempo, la Bola de ácido.
 
 - **Gatillo y temporizador**: llevan la ranura que sigue y la sueltan donde pegan, o a los 10 pasos. Se encadenan. Lo que llevan tiene su propio estado: los módulos de antes son del portador; los de después, de la carga. La carga no suma espera.
+- **Láseres** (`cuts`; por ahora, el Taladro luminoso): están enteros en un paso y borran una franja recta de tres celdas, sin polvo ni astillas. Cortan todo material y parten los objetos, barriles incluidos, que pierden vida por lo que se les saca. A los **actores** (muñecos, y enemigos cuando haya) los atraviesan: los dañan una vez y no los parten. Al jugador su propio láser no le hace nada. Solo el **cristal de energía** los frena.
 - **Bomba y dinamita** usan las explosiones del juego (`Blast`), y por eso también lastiman al jugador.
 
 ### Cómo se calcula un disparo
