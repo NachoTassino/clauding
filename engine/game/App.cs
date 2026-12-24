@@ -227,7 +227,7 @@ public partial class App : Script
         Shoot();
         bodies.Step(player.Dead ? null : player);
         bodies.Show(exhaust);
-        if (player.Took > 0) { var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall)); he.Took = 0; }
+        if (player.Took > 0) { var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * (1 - .6f * figure.Lying))); he.Took = 0; }
         bodies.harms.Step();
         grid.Step();
         bolts.Step(grid, player, glow.loaded);
@@ -563,9 +563,11 @@ public partial class App : Script
 
     public void Pose(float dt)
     {
-        if (player.Dead) return;
-        bool Solid(int x, int y) { var kind = grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y); return (kind == Kind.Static || kind == Kind.Powder) && grid.Get(player.Cx + Player.Wide / 2 + x, player.Cy + y) != Mat.Actor; }
+        if (player.Dead) { figure.Upright(); return; }
+        // (what lies on him is no ground to him)
+        bool Solid(int x, int y) { if (player.Down && (grid.Holds(player.Cx + Player.Wide / 2 + x, player.Cy + y) || player.Sunk >= 2 && y >= 0 && grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y) == Kind.Powder)) return false; var kind = grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y); return (kind == Kind.Static || kind == Kind.Powder) && grid.Get(player.Cx + Player.Wide / 2 + x, player.Cy + y) != Mat.Actor; }
         figure.aim = armed ? Aim : (Vector2?)null; figure.gunned = Gun != null; figure.stoned = Handy != null;
+        figure.falls = player.Down ? player.Falls < 0 ? -1 : 1 : 0; figure.rising = player.Rising; figure.shoved = player.Staggers;
         figure.Pose(dt, new Vector2(player.Vx, player.Vy) * 60, player.Grounded, player.Submerged, player.Pain, Solid);
     }
 

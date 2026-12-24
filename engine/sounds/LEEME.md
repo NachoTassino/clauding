@@ -11,6 +11,7 @@ Poné acá archivos `.wav` con estos nombres y suenan solos; sin archivo, silenc
 | `explosion` | barriles, bombas, pólvora |
 | `vidrio` | algo quebradizo que se rompe |
 | `salto`, `caida`, `chapuzon`, `dolor`, `muerte` | el jugador |
+| `golpe` | un objeto que lo empuja fuerte (más bajo) o lo tira al piso |
 | `jetpack`, `bajo_liquido`, `fuego`, `barril_pierde` | duran mientras pasa (se repiten) |
 | `tirar`, `levantar` | los ítems |
 | `oro` | el polvo de oro que se absorbe |

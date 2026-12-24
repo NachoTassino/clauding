@@ -35,6 +35,8 @@ public partial class Bodies
             var blow = (a, c, e.point * Unit, e.approachSpeed, mass);
             if (known < 0) blows.Add(blow); else if (blows[known].speed < e.approachSpeed) blows[known] = blow;
         }
+        // (before anything breaks, or what struck would be gone)
+        foreach (var (a, b, at, speed, _) in blows) { Bruise(a, b, at, speed); if (b != null) Bruise(b, a, at, speed); }
         blows.Sort((p, q) => q.speed.CompareTo(p.speed));
         int broken = 0;
         foreach (var (a, b, at, speed, mass) in blows)
@@ -47,6 +49,24 @@ public partial class Bodies
             if (other && !one && list.Contains(a)) a.physics.linearVelocity = Vector2.Lerp(a.physics.linearVelocity, a.before, .65f);
             if (one && !other && b != null && list.Contains(b)) b.physics.linearVelocity = Vector2.Lerp(b.physics.linearVelocity, b.before, .65f);
         }
+    }
+
+    // What an object does to a dummy or a barrel that it strikes, or that falls. A blow a barrel stands is as if there had been none, as it
+    // would go off some seconds after the least harm: it can be pushed, stacked, loaded and fall from the height of six of him
+    const int Dents = 18;
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Sore> sores = new System.Runtime.CompilerServices.ConditionalWeakTable<object, Sore>();
+    void Bruise(Body b, Body by, Vector2 at, float speed)
+    {
+        if (!b.Lives) return;
+        // by what strikes it; against the ground, or something heavier that was not coming at it, by what it weighs itself
+        float own = b.physics.mass, mass = by == null || by.Still ? own : by.physics.mass;
+        if (!b.Still && by != null && b.before.sqrMagnitude > by.before.sqrMagnitude) mass = Mathf.Min(own, mass);
+        int harm = Blows.Harm(mass, speed);
+        if (harm == 0 || b.barrel != null && harm < Dents || (harm = sores.GetOrCreateValue((object)b.barrel ?? b).Take(harm, grid.Now)) == 0) return;
+        if (b.barrel == null) { Tell(b, harm); return; }
+        // it leaks to that side, as over it is what struck it and under it the ground
+        var local = Local(b, at.x, at.y);
+        Hurt(b, b.barrel, harm, new Vector2(Mathf.Clamp(local.x, .5f, b.shape.W - .5f), Mathf.Clamp(local.y, .5f, b.shape.H - .5f)), Facing(b, at.x - Pose(b).p.x, 0));
     }
 
     // He breaks what he runs, jumps or falls into, if it is thin: glass as thick as he is wide does not give, nor ice of less than

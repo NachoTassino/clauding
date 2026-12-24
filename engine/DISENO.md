@@ -8,7 +8,7 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 
 - Sala de **4700 × 484 celdas**, vista por una ventana de 854 × 484 que sigue al jugador: once veces el ancho y el doble de alto que la imagen de Noita (427 × 242). Se amplía en números enteros; con Z se ve entera.
 - **60 pasos por segundo.**
-- Jugador: caja de 10 × 28 celdas (lo que mide el astronauta), corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala. Pesa 1200 sobre lo que pisa; las cajas son de 32 × 32.
+- Jugador: caja de 10 × 28 celdas (lo que mide el astronauta), corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala (quieto sobre un objeto redondo, ya desde unos 34). Pesa 1200 sobre lo que pisa, o sea 12 en las masas de los golpes: una caja de madera de 20 × 20 pesa 10, y una de 32 × 32, 25,6.
 
 ## Materiales: los ocho del principio (más el vapor) y cinco que se agregaron
 
@@ -166,7 +166,7 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 - Lo que llevan encima **les pesa** según el material (arena 6, agua 4, aceite 1 por celda): se hunden más, se inclinan si está de un lado, y pasados de peso se van a pique. Un bote flota también por el aire que tiene adentro.
 - Se parten cortándolos con la goma. Las partes de menos de 6 píxeles se vuelven polvo y desaparecen.
 - **La madera del terreno no cae**, igual que la roca (tecla 5 para dibujarla). Una caja o una tabla es un objeto aparte, hecho del mismo material.
-- El jugador empuja una caja chica y no una grande, y se para encima. Pesa sobre lo que pisa (1200) y no lo arrastra.
+- El jugador empuja una caja chica y no una grande, y se para encima: pesa sobre lo que pisa (1200), va con ello si se mueve y sube si sube. Qué pasa cuando un objeto se le viene encima está en *El jugador y los objetos*.
 
 ## Lo que se rompe con un golpe
 
@@ -175,7 +175,18 @@ Vidrio y hielo (`Breaking.cs`; cuánto aguanta cada uno es `snaps` en la ficha: 
 - Los pedazos son objetos y se vuelven a romper mientras tengan 90 celdas o más. Los de menos de 24, y el ancho de las grietas, se hacen polvo: un tercio queda como arena o agua, el resto se pierde.
 - También se rompe lo fijo (ventanas, paredes de hielo) cuando lo golpea un objeto. Lo que golpea sigue con buena parte de su velocidad, y lo que queda sin apoyo se cae.
 - El **jugador** rompe lo fino al correr, saltar o caer contra eso: vidrio de menos de 10 celdas (su ancho) y hielo de menos de 5. Cuanto más grueso, más rápido tiene que llegar. Estar parado o apoyarse no rompe nada; no se lastima.
-- El tanque de ácido tampoco se rompe a golpes: tiene su vida.
+- El tanque de ácido no se rompe a golpes: tiene su vida, como los otros barriles.
+
+## Golpes
+
+Lo que pega un objeto (`Sim/Blows.cs`) sale de su masa y de la velocidad del choque: nada por debajo de 4 m/s, y 60 como mucho de un solo golpe. Desde 60 celdas de alto: una caja de madera de 20 saca 7, una de 32, 12; una de 48, 18; una de 32 de piedra, 24; una bola de piedra de 33, 39. Una astilla, 0 a 3.
+
+- **Un golpe cuenta una vez.** Durante medio segundo, otro solo saca lo que tenga de más sobre el primero, que mientras tanto se va apagando. Así un montón de cajas o una lluvia de vidrio no se suman.
+- **Muñecos:** no se mueven; muestran el número.
+- **Barriles:** con menos de 18 puntos no les pasa nada. Aguantan que se los empuje, apile, cargue o tire desde unas 180 celdas. Con más, pierden esa vida y se abren hacia el costado del golpe, como con un disparo.
+- **Caída del jugador:** hasta 100 celdas, nada; 150, 11; 200, 18; desde unas 330, 35. En un líquido, nada. Si lo que pisa también está cayendo, cuenta sólo la diferencia.
+- **Aplastado:** 1,5 puntos por segundo bajo una caja de madera de 32, 4 bajo la bola de 33, nunca más de 5. Lo que cuesta es el golpe: la bola de 33 que le cae desde 60 celdas saca unos 38, y salir gateando de abajo, unos 2 segundos y 4 puntos más.
+- Comparado con lo demás, por segundo: lava 100, ácido 35, fuego 25.
 
 ## Jugador
 
@@ -186,7 +197,7 @@ Control propio, **no** un cuerpo rígido (así es en Noita). Misma gravedad que 
 - Caminar no salpica; solo un golpe más rápido que correr.
 - **No es un dique:** el líquido le pasa por entre las piernas y queda igual a los dos lados, sea una capa fina o una pileta. Los polvos sí se frenan contra él.
 - **Para un gas casi no está:** el gas lo atraviesa, se nivela a sus dos lados y se cierra detrás; al caminar empuja apenas un poco. Los objetos sí lo frenan.
-- La corriente lo arrastra. Empujar cajas llega con la etapa 3.
+- La corriente lo arrastra.
 - Con la tecla abajo se hunde a voluntad mientras la mantenga.
 - Teclas: A y D para moverse, espacio para saltar y nadar hacia arriba, S para nadar hacia abajo, G lo lleva al mouse (para probar).
 
@@ -205,7 +216,7 @@ Manteniendo la tecla de saltar (un toque corto solo salta). Sube a 150 celdas/s,
 
 ## Vida del jugador
 
-100 puntos, que no se recuperan solos. Por segundo, con contacto pleno: lava y lo derretido 100, ácido molecular y termita encendida 80, electricidad 40, ácido 35, fuego 25, vapor ácido 15. Las explosiones lastiman según la distancia y lo empujan. Al morir desaparece y a los dos segundos vuelve entero a donde empezó.
+100 puntos, que no se recuperan solos. Los golpes de los objetos, las caídas y el peso de lo que lo aplasta también sacan (ver Golpes). Por segundo, con contacto pleno: lava y lo derretido 100, ácido molecular y termita encendida 80, electricidad 40, ácido 35, fuego 25, vapor ácido 15. Las explosiones lastiman según la distancia y lo empujan. Al morir desaparece y a los dos segundos vuelve entero a donde empezó.
 
 En la sala empieza **inmortal** (botón o tecla I): el daño se ve y las explosiones lo empujan, pero no pierde vida.
 
@@ -237,7 +248,7 @@ Un material nuevo entra solo: todos los pares de materiales; cada objeto y el ju
 
 ## La sala de pruebas
 
-`Room.cs`. 1708 × 484 celdas, vista por una ventana de 854 × 484 que sigue al jugador; con **Z** se ve entera, a un píxel por celda. Cuatro pisos, con carteles:
+`Room.cs`. 4700 × 484 celdas, vista por una ventana de 854 × 484 que sigue al jugador; con **Z** se ve entera, a un píxel por celda. Cuatro pisos, con carteles:
 
 - **Planta baja:** una piscina de 64 × 38 de cada líquido (11) y cada polvo (6), y una zona libre al final.
 - **Primero:** cajas, un barril de cada tipo a más de 75 celdas de los otros, un bloque suelto de cada sólido, paneles finos y gruesos de vidrio y hielo, y barriles en cadena.
@@ -254,7 +265,7 @@ Una categoría aparte (`Prop.cs`), para darle vida a la sala: cada uno es una fi
 
 El **barril explosivo**, de metal y 13 × 18, con dos dibujos (rojo con llama, y acero con franja a rayas) que son iguales por dentro: 800 celdas de aceite. Tiene 100 puntos de vida (`Barrels.cs`):
 
-- Lo daña lo mismo que al jugador, con los mismos números, y las explosiones según la distancia. Perder celdas (ácido, corte) también: un punto cada una. Los golpes y las caídas, no.
+- Lo daña lo mismo que al jugador, con los mismos números, y las explosiones según la distancia. Perder celdas (ácido, corte) también: un punto cada una. Un golpe fuerte o una caída de más de unas 180 celdas, también; los flojos no le hacen nada (ver Golpes).
 - Con el primer daño **pierde 10 puntos por segundo solo**, y por donde lo recibió sale un chorro de aceite a presión, sin prender (hasta tres agujeros): de un costado, un arco de unas 13 celdas de alto y 50 de largo. El líquido son gotas de verdad; el chorro continuo que las une es solo dibujo. Desde el 50% larga un poco de humo; en el último 10%, chispas, que son solo dibujo (naranjas; celestes en el congelante, verdes en el ácido).
 - El **agua** lo salva si le queda 30% o más y le toca al menos un cuarto del contorno: deja de perder vida y aceite, hasta que algo lo vuelva a dañar. Con menos, sigue.
 - Partido en dos, la vida se queda en el pedazo más grande; el otro es chatarra.
@@ -371,7 +382,7 @@ Brillan fuego, lo encendido, lava, lo derretido, la electricidad, el cristal seg
 
 ## Orden de cada paso
 
-cuerpos fuera de la grilla → Box2D → cuerpos a la grilla (desplazando) → jugador → grilla → partículas → daño y roturas → dibujo
+jugador → disparos → fuerzas sobre los objetos (flotar, cargar, explosiones) → choques entre jugador y objetos → Box2D → golpes y roturas → objetos a la grilla (desplazando) → grilla → dibujo
 
 ## Anotado para el futuro
 
@@ -401,4 +412,11 @@ Dos ideas tomadas de proyectos abiertos (sin usar su código): desplazar hacia l
 
 ### El jugador y los objetos
 
-Lo que se le viene encima lo empuja o se frena donde lo toca, y no queda dentro de él. Un piso que sube lo levanta. Parado, sostiene lo que se le apoya en la cabeza; en el aire o nadando no: se lo lleva para abajo, y con el jetpack sólo levanta lo liviano (una caja de 20 celdas sí, una de 32 no).
+Los choques (`Clash.cs`, `Sim/Down.cs`) salen del punto donde el contorno del objeto lo toca y de cuánto pesa cada uno: los dos se reparten el envión, casi sin rebote. Nada lo trepa.
+
+- **De pie** es bueno frenando: contra un empujón de costado sus piernas cuentan el doble de su peso. A 10 m/s, una caja de 20 lo mueve unas 3 celdas y una de 32, unas 11. Empujado, por un momento casi no hace pie. Contra una pared no cede.
+- **En la cabeza**, parado, aguanta hasta una caja de madera de 36 (una masa de 34). Con el jetpack sube con una de 20 o de 32, la grande a la mitad de velocidad.
+- **Lo tira al piso** lo que es demasiado: una masa de más de 95 apoyada en él (una bola de piedra de radio 17), o un golpe que las piernas no aguantan (la de 14 a 8 m/s, la de 12 a 14 m/s).
+- **En el piso** los objetos le pasan por encima; el terreno, los líquidos, el fuego y las explosiones lo tocan igual, y puede disparar. Lo que tiene encima le saca vida de a poco (ver Golpes). Gatea con A y D, más lento cuanto más peso: media celda por paso sin nada, casi la mitad bajo la bola de 33. Cuando no le queda nada encima y tiene lugar, se levanta solo en medio segundo, aunque siga con la tecla apretada. En un pozo de su ancho sale trepando con la tecla de saltar.
+- **En el aire** no es una columna: lo empuja según el peso (a 10 m/s, una caja de 20 le da 4,7 m/s; una de 32, 7,4). Algo pesado se lo lleva hasta el piso y ahí lo aplasta.
+- Un piso o un objeto que sube lo levanta, y si sube rápido lo lanza.

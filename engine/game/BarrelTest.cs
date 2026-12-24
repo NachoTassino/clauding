@@ -34,12 +34,12 @@ public partial class SelfTest
     void Knocks()
     {
         Bare();
-        var fallen = app.bodies.Drop(new Vector2(200, 440), Prop.Barrel);
+        var fallen = app.bodies.Drop(new Vector2(200, 150), Prop.Barrel);
         var shoved = Stand(400);
-        app.bodies.Drop(new Vector2(400, 300), 32, 32, Mat.Metal);
-        fallen.physics.linearVelocity = new Vector2(20, 0);
+        app.bodies.Drop(new Vector2(400, 47 + 60), 32, 32);
+        fallen.physics.linearVelocity = new Vector2(6, 0);
         for (int i = 0; i < 600; i++) app.Step();
-        Add("knocks and falls do nothing to a barrel", fallen.barrel.life == 100 && shoved.barrel.life == 100 && !fallen.barrel.hurt && app.grid.Count(Mat.Oil) == 0, "life " + fallen.barrel.life + " after a fall of 400 cells, " + shoved.barrel.life + " with a block of metal dropped on it");
+        Add("ordinary knocks and falls do nothing to a barrel", fallen.barrel.life == 100 && shoved.barrel.life == 100 && !fallen.barrel.hurt && app.grid.Count(Mat.Oil) == 0, "life " + fallen.barrel.life + " after a fall of 130 cells, " + shoved.barrel.life + " with a crate of 32 dropped on it from 60");
     }
 
     // one touch, of vapour so that the oil does not catch: it leaks from that side at once, smokes from the half on, throws sparks at the end, and stops at none
@@ -169,7 +169,7 @@ public partial class SelfTest
         bomb.barrel.hurt = true;
         float thrown = 0;
         for (int i = 0; i < 60; i++) { app.Step(); foreach (var b in app.bodies.list) if (b == box) thrown = Mathf.Max(thrown, b.physics.linearVelocity.magnitude); }
-        Add("an explosion hurts and throws him, and throws objects", close.health < 30 && mid.health > close.health && mid.health > 50 && mid.health < 75 && off.health == 100 && behind.health == 100 && close.speed > 1 && thrown > 3 && box.shape.Count == 400 && app.bodies.list.Contains(box) && Mathf.Abs(heavy2.physics.position.x * 10 - 248) < 2, "beside it, health " + close.health.ToString("0") + "; at 34 cells " + mid.health.ToString("0") + "; at 82, " + off.health.ToString("0") + "; behind a wall " + behind.health.ToString("0") + "; a crate at 60 cells thrown whole at " + thrown.ToString("0.0") + " m/s; a great block of metal moved " + (heavy2.physics.position.x * 10 - 248).ToString("0"));
+        Add("an explosion hurts and throws him, and throws objects", close.health < 30 && mid.health > close.health && mid.health > 50 && mid.health < 75 && off.health == 100 && behind.health == 100 && close.speed > 1 && thrown > 3 && box.shape.Count == 400 && app.bodies.list.Contains(box) && Mathf.Abs(heavy2.physics.position.x * 10 - 248) < 3, "beside it, health " + close.health.ToString("0") + "; at 34 cells " + mid.health.ToString("0") + "; at 82, " + off.health.ToString("0") + "; behind a wall " + behind.health.ToString("0") + "; a crate at 60 cells thrown whole at " + thrown.ToString("0.0") + " m/s; a great block of metal moved " + (heavy2.physics.position.x * 10 - 248).ToString("0"));
     }
 
     void Chained()

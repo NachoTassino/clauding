@@ -2,8 +2,8 @@ using System.Collections.Generic;
 using Core;
 using Engine;
 
-// The objects that have a life (see Prop.life) and hold something. What hurts the player hurts them, and so does losing cells, but
-// not knocks or falls. Once hurt they go on losing life until none is left, and what they hold trickles out where they were hit;
+// The objects that have a life (see Prop.life) and hold something. What hurts the player hurts them, and so does losing cells,
+// and a hard blow or a fall from high (see Bruise in Breaking.cs). Once hurt they go on losing life until none is left, and what they hold trickles out where they were hit;
 // water stops it, unless they are nearly gone. With no life left they go off (see Sim/Blast.cs), with what they still hold.
 public partial class Bodies
 {

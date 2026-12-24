@@ -19,7 +19,7 @@ namespace Engine
     public struct PhysicsRotate { internal B2Rot r; public float cos => r.c; public float sin => r.s; public float degrees => Mathf.Atan2(r.s, r.c) * Mathf.Rad2Deg; public static PhysicsRotate identity => new PhysicsRotate { r = new B2Rot(1, 0) }; public static PhysicsRotate FromRadians(float a) => new PhysicsRotate { r = new B2Rot(Mathf.Cos(a), Mathf.Sin(a)) }; }
     public struct PhysicsTransform { public Vector2 position; public PhysicsTransform(Vector2 at) => position = at; }
     public struct PolygonGeometry { internal B2Polygon p; public static PolygonGeometry CreateBox(Vector2 size, float radius, PhysicsTransform at, bool _) => new PolygonGeometry { p = b2MakeOffsetRoundedBox(size.x / 2, size.y / 2, at.position.B(), PhysicsRotate.identity.r, radius) }; }
-    public struct PhysicsShapeDefinition { public float density; public bool hitEvents; public static PhysicsShapeDefinition defaultDefinition => new PhysicsShapeDefinition { density = 1 }; }
+    public struct PhysicsShapeDefinition { public float density, drag; public bool hitEvents; public static PhysicsShapeDefinition defaultDefinition => new PhysicsShapeDefinition { density = 1 }; }
     public struct PhysicsBodyDefinition
     {
         public PhysicsBody.BodyType type; public Vector2 position, linearVelocity; public PhysicsRotate rotation; public float angularVelocity; public bool fastCollisionsAllowed;
@@ -49,7 +49,9 @@ namespace Engine
         public void ApplyForceToCenter(Vector2 f, bool wake) => b2Body_ApplyForceToCenter(id, f.B(), wake);
         public void ApplyTorque(float t, bool wake) => b2Body_ApplyTorque(id, t, wake);
         public PhysicsShape CreateShape(PolygonGeometry g) => CreateShape(g, PhysicsShapeDefinition.defaultDefinition);
-        public PhysicsShape CreateShape(PolygonGeometry g, PhysicsShapeDefinition d) { var def = b2DefaultShapeDef(); def.density = d.density; def.enableHitEvents = d.hitEvents; return new PhysicsShape { id = b2CreatePolygonShape(id, ref def, ref g.p) }; }
+        // a disc. `drag` is how much it resists rolling: the slope, as a tangent, on which it just does not roll
+        public PhysicsShape CreateBall(Vector2 centre, float radius, PhysicsShapeDefinition d) { var def = b2DefaultShapeDef(); def.density = d.density; def.enableHitEvents = d.hitEvents; def.material.rollingResistance = d.drag; var disc = new B2Circle(centre.B(), radius); return new PhysicsShape { id = b2CreateCircleShape(id, ref def, ref disc) }; }
+        public PhysicsShape CreateShape(PolygonGeometry g, PhysicsShapeDefinition d) { var def = b2DefaultShapeDef(); def.density = d.density; def.enableHitEvents = def.enablePreSolveEvents = d.hitEvents; return new PhysicsShape { id = b2CreatePolygonShape(id, ref def, ref g.p) }; }
         public void Destroy() { if (isValid) b2DestroyBody(id); }
         static long Key(B2BodyId i) => (long)i.index1 << 32 | (long)i.world0 << 16 | i.generation;
         public static bool operator ==(PhysicsBody a, PhysicsBody b) => Key(a.id) == Key(b.id); public static bool operator !=(PhysicsBody a, PhysicsBody b) => !(a == b);
@@ -62,7 +64,21 @@ namespace Engine
         public struct Hit { public PhysicsShape shapeA, shapeB; public Vector2 point; public float approachSpeed; }
         static PhysicsWorld one; public static PhysicsWorld defaultWorld => one ??= new PhysicsWorld();
         readonly B2WorldId id;
-        PhysicsWorld() { var def = b2DefaultWorldDef(); id = b2CreateWorld(ref def); }
+        // (contacts that push back softer than Box2D has them, 10: with what weighs thirty times more on top, a light thing threw it back up like a trampoline)
+        PhysicsWorld() { var def = b2DefaultWorldDef(); def.contactDampingRatio = 3; id = b2CreateWorld(ref def); b2World_SetPreSolveCallback(id, (a, b, point, normal, _) => Face(a, b, normal) > .025f, null); }
+        // How much of the two faces that touch lies one before the other, in metres. A thing sinks a hair into the floor it slides on, and where one block of
+        // floor joins the next that hair was a step to trip on: faces that meet by less than a quarter of a cell are none, what lies above and below holds
+        static float Face(B2ShapeId a, B2ShapeId b, B2Vec2 normal)
+        {
+            if (b2Shape_GetType(a) != B2ShapeType.b2_polygonShape || b2Shape_GetType(b) != B2ShapeType.b2_polygonShape) return 1;
+            var (low, high) = Along(a, normal); var (from, to) = Along(b, normal); return Mathf.Min(high, to) - Mathf.Max(low, from);
+        }
+        static (float, float) Along(B2ShapeId s, B2Vec2 normal)
+        {
+            var p = b2Shape_GetPolygon(s); var body = b2Shape_GetBody(s); var at = b2Body_GetPosition(body); var turn = b2Body_GetRotation(body); float low = float.MaxValue, high = float.MinValue;
+            for (int i = 0; i < p.count; i++) { var v = p.vertices[i]; float k = (at.Y + turn.s * v.X + turn.c * v.Y) * normal.X - (at.X + turn.c * v.X - turn.s * v.Y) * normal.Y; low = Mathf.Min(low, k); high = Mathf.Max(high, k); }
+            return (low, high);
+        }
         public SimulationType simulationType { set { } }
         public Vector2 gravity { set => b2World_SetGravity(id, value.B()); }
         public float contactHitEventThreshold { set => b2World_SetHitEventThreshold(id, value); }

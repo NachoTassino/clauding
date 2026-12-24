@@ -136,12 +136,12 @@ public partial class SelfTest
         Add("he breaks what is thin and not what is thick", good, string.Join("; ", told));
     }
 
-    // the tank of acid is of glass, but it is a barrel: knocks do nothing to it
+    // the tank of acid is of glass, but it is a barrel: a great fall takes life from it, and leaves it whole
     void Tank()
     {
         Bare();
         var tank = app.bodies.Drop(new Vector2(400, 400), Prop.Acid);
         for (int i = 0; i < 200; i++) app.Step();
-        Add("a fall does not break the tank of acid", app.bodies.list.Count == 1 && tank.barrel != null && tank.barrel.life == 100, app.bodies.list.Count + " objects, life " + tank.barrel?.life);
+        Add("a fall does not break the tank of acid", app.bodies.list.Count == 1 && tank.barrel != null && tank.barrel.life < 90 && tank.shape.Count > 200, app.bodies.list.Count + " objects, life " + tank.barrel?.life);
     }
 }

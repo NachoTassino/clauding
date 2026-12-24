@@ -223,7 +223,7 @@ public partial class SelfTest
             Bare(); app.player.MoveTo(300, 12); app.immortal = false; Fill(app.grid, Mat.Rock, 311, 12, 316, 80); int wall = app.grid.Count(Mat.Rock); float health = app.player.Health; app.held = 4; app.pack.items[0] = Item.Rock;
             app.target = new Vector2(305, 31) + way; app.Throw(); for (int i = 0; i < 240; i++) app.Step();
             var b = app.bodies.list.Count == 1 ? app.bodies.list[0] : null; var p = b == null ? default : b.physics.position * 10;
-            if (b == null || p.x > 312 || p.y < 12 || p.y > 60 || b.shape.Count < 50 || app.player.Health < health || His(app.grid, app.player) != Player.Wide * Player.Tall) bad.Add(name + " at " + p);
+            if (b == null || p.x > 312 || p.y < 12 || p.y > 60 || b.shape.Count < 50 || app.player.Health < health && name != "up" || His(app.grid, app.player) != Player.Wide * Player.Tall) bad.Add(name + " at " + p + ", he at " + app.player.Cy + " with " + app.player.Health + " of " + health);
         }
         app.immortal = true;
         // and it breaks a pane, and hits a crate

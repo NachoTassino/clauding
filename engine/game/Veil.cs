@@ -179,9 +179,36 @@ public class Veil
         return l > 0 ? l : r > 0 ? r : 0;
     }
 
+    // lying on the ground he is not in the grid, and the liquid is there, where he is: over him goes what each cell has, and before an object the liquid laid over that
+    void Under(Color32[] pixels, Player he)
+    {
+        for (int row = 0; row < Figure.H; row++)
+        {
+            Color32 most = default; int y = he.Cy + row - Figure.Below;
+            for (int k = 0; k < Figure.W; k++)
+            {
+                int x = he.Cx + Player.Wide / 2 - Figure.W / 2 + k, i = y * grid.W + x; Color32 lies = default;
+                if (grid.In(x, y))
+                {
+                    var kind = grid.KindAt(x, y); bool floor = kind == Kind.Static && !grid.held[i]; var on = floor ? grid.KindAt(x, y + 1) : kind;
+                    if (on == Kind.Liquid) { if (floor) i += grid.W; kind = on; }      // (his outline, on the bottom)
+                    int of = grid.held[i] ? laid[i] : kind is Kind.Liquid or Kind.Gas ? grid.mat[i] : 0;
+                    if (of != 0) { lies = tones[of << 8 | 128]; lies.a = (byte)(255 * (kind == Kind.Gas ? .2f : hides[of])); }
+                    else if (floor && on == Kind.Powder) { lies = pixels[i]; lies.a = 255; }
+                    else if (kind == Kind.Powder) { lies = pixels[i]; lies.a = (byte)(255 * hides[grid.mat[i]]); }
+                }
+                laidOver[row * Figure.W + k] = lies; if (lies.a > most.a) most = lies;
+            }
+            over[row] = most;
+        }
+        rows.SetPixels32(laidOver);
+        rows.Apply(false);
+    }
+
     // his box is not drawn: round the model shows the liquid he is in, or the air; and over the model, the same liquid
     public void Wet(Color32[] pixels, Player he)
     {
+        if (he.Down) { Under(pixels, he); return; }
         int above = 0;
         for (int row = Figure.H - 1; row >= 0; row--)
         {

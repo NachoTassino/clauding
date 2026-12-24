@@ -37,6 +37,8 @@ namespace Core
         public bool Flying { get; private set; }
         const int Tank = 180, Tap = 7, Pause = 44;        // steps it lasts, steps of holding until it lights, steps in the air until it fills
         int holding, aloft;
+        const int Late = 8, Early = 6, Patience = 20;     // steps in which he can still jump after the ground ends, in which a jump asked for before it is there is kept, and of pushing in vain until he climbs over
+        int asked, leaning;
         // his air: it goes down while what is round his head cannot be breathed, and with none left he drowns
         public float Air { get; private set; } = 1;       // the share of it
         const float Lasts = 20 * 60, Back = 8 * 60, Quick = 2 * 60;      // steps it lasts, that it takes to come back, and in oxygen
@@ -60,7 +62,7 @@ namespace Core
 
         public void MoveTo(int x, int y)
         {
-            wading = false;
+            wading = false; Upright();
             while (y < grid.H && !Fits(x, y)) y++;       // never into rock or sand: up to the first room for it
             if (y >= grid.H) return;
             if (Dead) { waiting = 0; Health = Full; Pain = 0; }
@@ -69,23 +71,27 @@ namespace Core
             Write(x, y, 0);
         }
 
+        // where he is, upright or lying: his box, or that box on its side round the middle of his feet
+        (int x, int y, int w, int h) Self => Down ? (atX + Wide / 2 - Tall / 2, atY, Tall, Wide) : (atX, atY, Wide, Tall);
+
         // what touches him hurts him, and what explodes near him hurts him and throws him
         void Feel()
         {
             Pain = Math.Max(0, Pain - .05f);
             int sum = 0, worst = 0;
             void Touch(int x, int y) { int harm = grid.Harm(x, y); sum += harm; worst = Math.Max(worst, harm); }
-            for (int dy = 0; dy < Tall; dy++) { Touch(atX - 1, atY + dy); Touch(atX + Wide, atY + dy); }
-            for (int dx = 0; dx < Wide; dx++) { Touch(atX + dx, atY - 1); Touch(atX + dx, atY + Tall); }
+            var (bx, by, bw, bh) = Self;
+            for (int dy = 0; dy < bh; dy++) { Touch(bx - 1, by + dy); Touch(bx + bw, by + dy); }
+            for (int dx = 0; dx < bw; dx++) { Touch(bx + dx, by - 1); Touch(bx + dx, by + bh); if (Down) Touch(bx + dx, by); }      // (lying he is out of the grid, and what lies on the ground is where he is)
             int hurt = Cells.Due(ref owed, Math.Min(worst, (sum + Wide - 1) / Wide));      // as many cells as he is wide are enough for all of it
 
             if (grid.Dosed > 0) { hurt += 2 * grid.Dosed; worst = 1; grid.Dosed = 0; }      // radiation goes into him, rather than touch him
             int blow = 0, most = 45; float px = 0, py = 0;
             foreach (var blast in grid.blasts)
             {
-                float power = grid.Power(blast, atX, atY, atX + Wide - 1, atY + Tall - 1);
+                float power = grid.Power(blast, bx, by, bx + bw - 1, by + bh - 1);
                 if (power <= 0) continue;
-                float cx = atX + Wide * .5f - blast.x, cy = atY + Tall * .5f - blast.y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
+                float cx = bx + bw * .5f - blast.x, cy = by + bh * .5f - blast.y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
                 int one = Cells.Blow(blast.force, power); if (Guarded(-cx, -cy, one)) continue;
                 float kick = 4.5f * Cells.Punch(blast.force); blow += one; most = Math.Max(most, one); px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
             }
@@ -132,15 +138,17 @@ namespace Core
         }
 
         // what he breathes: whatever is round his head, three cells out. Any liquid, any gas but oxygen when it is thick, or powder
-        // over his face stops him. Without air he loses his health a point at a time, ten a second
+        // over his face stops him. Without air he loses his health a point at a time, ten a second. Lying, his head is at the side he fell to,
+        // out of the grid like the rest of him: it is what is in its own cells and before it that he breathes
         void Breathe()
         {
             int n = 0, bad = 0, good = 0, face = 0;
-            for (int y = atY + Tall - Head; y < atY + Tall + 3; y++)
-                for (int x = atX - 3; x < atX + Wide + 3; x++)
+            var (bx, by, bw, bh) = Self; int hx = Down && Falls > 0 ? bx + bw - Head : bx, hy = Down ? by : by + bh - Head, hw = Down ? Head : bw;
+            for (int y = hy; y < (Down ? by + bh : by + bh + 3); y++)
+                for (int x = Down && Falls > 0 ? hx : hx - 3; x < (Down && Falls < 0 ? hx + hw : hx + hw + 3); x++)
                 {
                     var kind = grid.KindAt(x, y);
-                    if (x >= atX && x < atX + Wide && y < atY + Tall) { if (kind == Kind.Powder) face++; continue; }
+                    if (x >= hx && x < hx + hw && y < by + bh && (!Down || kind == Kind.Powder)) { if (kind == Kind.Powder) face++; continue; }
                     if (kind == Kind.Static || kind == Kind.Powder) continue;
                     n++;
                     if (grid.Get(x, y) == Mat.Oxygen) good++; else if (kind == Kind.Liquid || kind == Kind.Gas) bad++;
@@ -185,7 +193,7 @@ namespace Core
 
         bool Blocks(int x, int y)
         {
-            if (grid.Get(x, y) == Mat.Actor) return false;
+            if (grid.Get(x, y) == Mat.Actor || Down && grid.Holds(x, y)) return false;      // (lying under an object he is not stopped by it)
             var kind = grid.KindAt(x, y);
             if (kind == Kind.Static) return true;
             if (kind != Kind.Powder || wading && y >= atY) return false;      // (in it, he goes through it; but what is under his feet holds him)
@@ -207,21 +215,31 @@ namespace Core
             return true;
         }
 
-        // how high it must step to go on from (x, y) towards dir; 0 when that is a wall. It takes as much level ground beyond as the
-        // step is high: so it climbs stairs, and slopes of up to 45 degrees, but anything steeper stops it
+        // how high it must step to get to the next cell towards dir; 0 when that is a wall. It feels its way over the ground ahead: it is no
+        // wall if somewhere within two stairs of here he has risen no more than he has advanced. So he climbs stairs, rough ground, and
+        // slopes of up to 45 degrees, but anything steeper stops him
         int Climb(int x, int y, int dir)
         {
-            // a barrel is no step, however low: he pushes it, or jumps
-            int front = dir > 0 ? x + Wide : x - 1;
-            for (int dy = 0; dy < Stair; dy++) if (grid.In(front, y + dy) && grid.spared.Contains((y + dy) * grid.W + front)) return 0;
-            for (int up = 1; up <= Stair && Fits(x, y + up); up++)
+            // a barrel is no step, however low: he pushes it, or jumps. Nor is what is round, or hangs over his feet, until it does not give way
+            int front = dir > 0 ? x + Wide : x - 1; bool open = true;
+            for (int dy = 0; dy < Stair; dy++)
             {
-                int k = 1;
-                while (k <= up && Fits(x + dir * k, y + up)) k++;
-                if (k > up) return up;
+                if (grid.In(front, y + dy) && grid.spared.Contains((y + dy) * grid.W + front)) return 0;
+                if (open && Blocks(front, y + dy)) { open = false; if (dy >= 2 && leaning < Patience && grid.Holds(front, y + dy)) return 0; }
+            }
+            int up = 0, first = 0;
+            for (int k = 1; k <= 2 * Stair; k++)
+            {
+                int most = up + Stair;
+                while (!Fits(x + dir * k, y + up)) if (++up > most || !Fits(x + dir * (k - 1), y + up)) return 0;
+                if (k == 1) first = up;
+                if (up <= k) return first;
             }
             return 0;
         }
+
+        // whether an object is what he stands on
+        bool Aboard(int x, int y) { for (int dx = 0; dx < Wide; dx++) if (grid.Holds(x + dx, y - 1)) return true; return false; }
 
         // one step of 1/60 s. walk: -1, 0 or 1. jump: pressed just now. swim: the same key held. dive: the down key held
         public void Step(int walk, bool jump, bool swim, bool dive = false)
@@ -234,8 +252,9 @@ namespace Core
             Breathe();
             if (Dead) return;
             Gather();
-            Hold();
+            if (!Down) Hold();
             Wade();
+            if (Down) { Lie(walk, jump || swim); return; }
             int cx = atX, cy = atY;
             // the liquid at both sides says how deep the player is, how heavy the liquid is and where it is going
             int rows = 0, left = 0, right = 0, samples = 0; float weight = 0, flow = 0; int walls = 0;
@@ -264,13 +283,15 @@ namespace Core
             if (samples > 0) { weight /= samples; flow /= samples; }
 
             Grounded = !Fits(cx, cy - 1);
-            // held up by no more than the edge of something steeper than 45 degrees it finds no footing: it slides off, and cannot jump
-            int slip = 0;
+            // held up by no more than the edge of something steeper than 45 degrees it finds no footing: it slides off, and cannot jump.
+            // On an object that is so already at some 34, when he does not walk: he does not stand on the side of a ball
+            bool touches = Grounded; int slip = 0, steep = walk == 0 && Grounded && Aboard(cx, cy) ? 2 : 4;
             for (int d = -1; d <= 1 && Grounded; d += 2)
-                if (Fits(cx + d, cy) && Fits(cx + 3 * d, cy - 4)) { slip = d; Grounded = false; }
+                if (Fits(cx + d, cy) && Fits(cx + 3 * d, cy - steep)) { slip = d; Grounded = false; }
             // thrown by an explosion he goes on until he comes down, whatever he does with his legs
             if (Grounded && Vy <= 0 || s > .5f) flung = false;
-            float want = walk * Run * (1 - .5f * s), grip = flung ? .02f : Grounded ? .7f : .35f;
+            float want = walk * Run * (1 - .5f * s), grip = flung ? .02f : shoved > 0 ? Footing : Grounded ? .7f : .35f;
+            if (shoved > 0) shoved--;
             Vx += Math.Max(-grip, Math.Min(grip, want - Vx));
 
             Vy -= Cells.Pull;
@@ -282,7 +303,8 @@ namespace Core
                 else if (swim) Vy = Math.Max(Vy, Stroke);
                 else if (Math.Abs(Vy) < .15f && Math.Abs(rows - Tall * Weight / weight) <= 1) Vy = 0;     // afloat: at rest, not bobbing for ever
             }
-            if (jump && (Grounded || s > 0 && s < 1)) Vy = Jump;
+            asked = jump ? Early : asked - 1;
+            if (jump && s > 0 && s < 1 || asked > 0 && (Grounded || aloft < Late && Vy <= 0 && !flung)) { Vy = Jump; asked = aloft = 0; }
             // (deep in a liquid the same key swims)
             holding = swim ? holding + 1 : 0;
             if (Endless) Fuel = 1;
@@ -308,7 +330,7 @@ namespace Core
             }
 
             // carried along by a current, and by deeper liquid on one side than on the other
-            float push = slip;
+            float push = walk == slip ? 0 : slip;
             // what goes through him in a step, over the rows it has to do it, is how fast it runs
             current += (Math.Max(-2.5f, Math.Min(2.5f, grid.Passed / (float)Math.Max(6, rows))) - current) * .3f;
             if (s >= .5f)
@@ -329,7 +351,7 @@ namespace Core
                 }
 
             HitX = HitY = 0; Hit = 0;
-            bool stood = Grounded && Vy <= 0;
+            bool stood = touches && Vy <= 0;
             float nx = X + Vx + push;
             int to = (int)Math.Floor(nx), dir = Math.Sign(to - cx), lift = Lift;
             while (cx != to)
@@ -340,25 +362,35 @@ namespace Core
                 if (rise > 0) Vy = Math.Max(Vy, 0);                   // the foot is on the step: it does not drop back
                 if (up > 0 && rise == up) { cx += dir; continue; }
                 if (up == 0) { HitX = dir; Hit = Math.Abs(Vx + push); }
-                nx = cx; if (up == 0) Vx = 0;                          // a wall; or the rest of the stair, in the next step
+                nx = cx; if (up == 0) Vx = Push == dir ? dir * .32f : 0;      // a wall; or the rest of the stair, in the next step. (He keeps up with what he pushes, or he would go after it by jerks)
                 break;
             }
             X = nx;
-            // walking down a slope it keeps its feet on the ground, or it could not jump from one
-            if (stood && s < .5f && cx != atX && Fits(cx, cy - 1))
-                for (int down = 1; down <= Math.Abs(cx - atX); down++)      // as steep as it climbs: off anything steeper it falls
+            leaning = walk != 0 && cx == atX ? leaning + 1 : 0;
+            // walking down a slope or low steps it keeps its feet on the ground, or it could not jump from one
+            if (stood && s < .5f && cx != atX && lift == Lift && Fits(cx, cy - 1))
+                for (int down = 1; down <= Lift; down++)      // as fast as it climbs: off anything higher it falls
                     if (!Fits(cx, cy - down - 1)) { cy -= down; Y -= down; break; }
                     else if (!Fits(cx, cy - down)) break;
 
-            float hit = -Vy, ny = Y + Vy;
-            int toY = (int)Math.Floor(ny), dirY = Math.Sign(toY - cy);
+            float hit = -Vy, ny = Y + Vy; bool soft = s > .1f || wading;
+            int toY = (int)Math.Floor(ny), dirY = Math.Sign(toY - cy); bool aside = false;
             while (cy != toY)
             {
                 if (Fits(cx, cy + dirY)) { cy += dirY; continue; }
+                // his head caught by the corner of something: round it, if that is no more than three cells
+                for (int d = 1; d <= 6 && dirY > 0 && !aside; d++)
+                {
+                    int by = (d + 1) / 2 * (d % 2 == 0 ? -1 : 1);
+                    if (by * walk >= 0 && Fits(cx + by, cy) && Fits(cx + by, cy + 4)) { cx += by; X += by; aside = true; }
+                }
+                if (aside && Fits(cx, cy + dirY)) continue;
                 if (Math.Abs(Vy) > Hit) { HitX = 0; HitY = dirY; Hit = Math.Abs(Vy); }
+                if (dirY < 0 && !soft) Alight(-Vy, cx, cy);
                 ny = cy; Vy = 0; break;
             }
             Y = ny;
+            if (Dead) return;
             if (cx != atX || cy != atY) Write(cx, cy, hit);
         }
 

@@ -4,7 +4,7 @@ using Engine;
 // What is heard of the game: after each step, what has changed since the one before. The names are those of the files, see ../sounds/LEEME.md
 public partial class App
 {
-    bool stood = true, wet, dead; float fell; int hurt; int bits = 1;
+    bool stood = true, wet, dead, down, reeling; float fell; int hurt; int bits = 1;
 
     // louder the nearer to the middle of the window, and at its side
     public void Noise(string name, Vector2 cell, float volume = 1)
@@ -20,11 +20,13 @@ public partial class App
             if (stood && !player.Grounded && player.Vy > 1.5f && !wades) Noise("salto", he, .7f);
             if (!stood && player.Grounded && fell < -2.2f) Noise("caida", he, Mathf.Clamp01(-fell / 8 + .2f));
             if (wades && !wet) Noise("chapuzon", he, Mathf.Clamp01(.3f - fell / 6));
-            if (player.Pain == 1 && hurt <= 0) { Noise("dolor", he); hurt = 24; }
+            // a hard blow: it throws him down, or he keeps his feet. And under a weight he does not cry out all the time
+            if (player.Down && !down) Noise("golpe", he); else if (player.Staggers && !reeling && Mathf.Abs(player.Vx) > .8f) Noise("golpe", he, .5f);
+            if (player.Pain == 1 && hurt <= 0) { Noise("dolor", he); hurt = player.Down ? 90 : 24; }
             if (player.Taken.Count > 0) Noise("oro", he, .5f);
             if (player.Flying) Sound.Loop("jetpack", .8f); if (player.Submerged > .9f) Sound.Loop("bajo_liquido", .8f);
         }
-        hurt--; stood = player.Grounded; fell = player.Vy; wet = wades; dead = player.Dead;
+        hurt--; stood = player.Grounded; fell = player.Vy; wet = wades; dead = player.Dead; down = player.Down; reeling = player.Staggers;
         foreach (var b in grid.blasts) Noise("explosion", new Vector2(b.x, b.y), Mathf.Clamp01(.4f + b.r / 80f));
         foreach (var at in bodies.shattered) Noise("vidrio", at);
         if (bodies.list.Exists(b => b.barrel != null && b.barrel.hurt && b.barrel.life > 0 && b.cells.Count > 0 && Mathf.Abs(b.physics.position.x * CellsPerMetre - he.x) < WideView / 2)) Sound.Loop("barril_pierde", .6f);

@@ -20,7 +20,7 @@ public partial class App
     public static System.Random Dice = SelfTest.Wanted ? new System.Random(1) : new System.Random();
     const float Muzzle = 13;                         // cells from his shoulder
 
-    Vector2 Shoulder => new Vector2(player.X + Player.Wide * .5f, player.Y + 19);
+    Vector2 Shoulder => player.Down ? new Vector2(player.X + Player.Wide * .5f + player.Falls * 5, player.Y + 6) : new Vector2(player.X + Player.Wide * .5f, player.Y + 19);
     Vector2 Aim { get { var way = target - Shoulder; return way.magnitude < 1 ? new Vector2(figure.Facing, 0) : way.normalized; } }
 
     public static readonly string[] Drawings =

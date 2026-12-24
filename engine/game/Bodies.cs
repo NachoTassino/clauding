@@ -219,6 +219,12 @@ public partial class Bodies
         var of = PhysicsShapeDefinition.defaultDefinition;
         of.density = Core.Material.All[(int)mat].density;
         of.hitEvents = true;
+        if (Ball(shape, out float radius))
+        {
+            // (it weighs what its pixels do; and it rolls as over ground that gives a cell, so it comes to a stop: the smaller, the sooner)
+            of.density *= shape.Count / (Mathf.PI * radius * radius); of.drag = 1 / radius; body.physics.CreateBall(new Vector2(shape.W * .5f - shape.Mx, shape.H * .5f - shape.My) / Unit, radius / Unit, of);
+        }
+        else
         foreach (var r in Shape.Cover(shape.Has, 0, 0, shape.W - 1, shape.H - 1))
         {
             var offset = new Vector2(r.x + r.w * .5f - shape.Mx, r.y + r.h * .5f - shape.My) / Unit;
@@ -226,6 +232,20 @@ public partial class Bodies
         }
         list.Add(body);
         return body;
+    }
+
+    // Whether it is round, but for a nick or two. Such a one is a true disc: by the steps of its pixels it would go like a wheel with corners
+    internal static bool Ball(Shape s, out float radius)
+    {
+        radius = (s.W + s.H) / 4f; if (Mathf.Abs(s.W - s.H) > 1 + s.W / 40 || s.W < 6) return false;
+        int gone = 0;
+        for (int v = 0; v < s.H; v++)
+            for (int u = 0; u < s.W; u++)
+            {
+                float dx = u + .5f - s.W * .5f, dy = v + .5f - s.H * .5f, far = Mathf.Sqrt(dx * dx + dy * dy);
+                if (s.full[v * s.W + u]) { if (far > radius + .5f) return false; } else if (far < radius - 1) gone++;
+            }
+        return gone <= s.Count / 25;
     }
 
     static (Vector2 p, float cos, float sin) Pose(Body b) => (b.physics.position * Unit, b.physics.rotation.cos, b.physics.rotation.sin);
@@ -750,72 +770,6 @@ public partial class Bodies
                 b.physics.ApplyForceToCenter(way.normalized * Mathf.Min(1, way.magnitude / 12) * a * b.physics.mass, true);
                 if (way.magnitude < 40) b.physics.linearVelocity *= .92f;
             }
-    }
-
-    // the player is not in Box2D, where he would be something no wood can move and would drag whatever he stands on. Instead:
-    // he shoves what blocks his way, weighs on what he stands on, and what comes down on him or runs into him stops there
-    void Meet(Player player)
-    {
-        var centre = new Vector2(player.Cx + Player.Wide * .5f, player.Cy + Player.Tall * .5f);
-        Body under = null;
-        int held = 0; float feet = 0;
-        for (int dx = 0; dx < Player.Wide; dx++)
-        {
-            var b = Holding(player.Cx + dx, player.Cy - 1);
-            if (b == null || under != null && b != under) continue;
-            under = b; held++; feet += player.Cx + dx + .5f;
-        }
-        if (under != null)
-            under.physics.ApplyForce(new Vector2(0, -Player.Load / (Unit * Unit) * Gravity), new Vector2(feet / held, player.Cy) / Unit, true);
-
-        if (player.Push != 0)
-        {
-            var b = Holding(player.PushX, player.PushY);
-            if (b != null && b != under && !b.Still && b.physics.linearVelocity.x * player.Push < ShoveSpeed)
-                b.physics.ApplyForceToCenter(new Vector2(player.Push * Shove, 0), true);
-        }
-
-        foreach (var b in list)
-        {
-            if (b.Still || !Inside(b, player, out var low, out var high, out var at)) continue;
-            // it goes back out the shortest way, off his head or off a side; and it stops where it touches him, not the whole of it: what is off balance tips.
-            // What comes up under his feet lifts him, unless something over him holds him down
-            int up = Player.Tall - low.y, left = high.x + 1, right = Player.Wide - low.x, rise = high.y + 1, side = Mathf.Min(left, right);
-            var speed = b.physics.GetWorldPointVelocity(at / Unit); if (rise <= side && rise < up && (speed.y < -ShoveSpeed || player.Raise(Mathf.Min(rise, 3)))) continue;
-            var n = up <= side + 2 ? Vector2.up : rise <= side ? Vector2.down : left < right ? Vector2.left : Vector2.right; float far = n.y > 0 ? up : n.y < 0 ? rise : side;
-            var arm = at / Unit - b.physics.position; float turns = arm.x * n.y - arm.y * n.x, into = Vector2.Dot(speed, n), mass = b.physics.mass;
-            // (not into the terrain: between him and a wall with no room for it, it stays)
-            int go = (int)Mathf.Min(far, 3), dx = (int)n.x, dy = (int)n.y; bool Bare(int x, int y) => grid.In(x, y) && !solid[y * grid.W + x];
-            var cover = go > 0 ? Cover(b) : null; for (; go > 0; go--) if (cover.TrueForAll(c => !Bare(c.x, c.y) || Bare(c.x + dx * go, c.y + dy * go))) break;
-            if (go > 0) b.physics.position += n * go / Unit;
-            // off the ground he is no pillar: it takes him down with it, and he lifts what is light, each as much as it weighs
-            if (n.y > 0 && (!player.Grounded || player.Vy > 0))
-            {
-                const float His = Player.Load / (Unit * Unit), Cell = 60 / Unit; float his = player.HitY > 0 ? player.Hit : player.Vy; if (speed.y >= his * Cell) continue;
-                float both = (mass * speed.y + His * his * Cell) / (mass + His); player.Vy = both / Cell; into = speed.y - both;
-            }
-            if (into >= 0) continue;
-            float inertia = b.physics.inertia, blow = -into / (1 / mass + turns * turns / inertia);
-            b.physics.linearVelocity += n * (blow / mass); b.physics.angularVelocity += turns * blow / inertia * Mathf.Rad2Deg; b.physics.awake = true;
-        }
-    }
-
-    // whether it is inside him, between which rows and columns of his, and where the middle of that is in the grid
-    bool Inside(Body b, Player player, out (int x, int y) low, out (int x, int y) high, out Vector2 at)
-    {
-        low = (int.MaxValue, int.MaxValue); high = (-1, -1); at = Vector2.zero; int n = 0;
-        var (p, cos, sin) = Pose(b); var s = b.shape;
-        float reach = Reach(s);
-        if (p.x + reach < player.Cx || p.x - reach > player.Cx + Player.Wide || p.y + reach < player.Cy || p.y - reach > player.Cy + Player.Tall) return false;
-        for (int v = 0; v <= Player.Tall; v++)                      // (one row more: what lies on his head touches him)
-            for (int u = 0; u < Player.Wide; u++)
-            {
-                float dx = player.Cx + u + .5f - p.x, dy = player.Cy + v + .5f - p.y;
-                if (!s.Has(Mathf.FloorToInt(cos * dx + sin * dy + s.Mx), Mathf.FloorToInt(cos * dy - sin * dx + s.My))) continue;
-                low = (Mathf.Min(low.x, u), Mathf.Min(low.y, v)); high = (Mathf.Max(high.x, u), Mathf.Max(high.y, v)); at += new Vector2(player.Cx + u + .5f, player.Cy + v + .5f); n++;
-            }
-        if (n > 0) at /= n;
-        return n > 0;
     }
 
     public Body Holding(int x, int y)
