@@ -37,6 +37,8 @@ namespace Core
             else if (mat[i] == (byte)Mat.Spark) Spark(x, y, i);
             else if (mat[i] == (byte)Mat.Magnet) Magnet(x, y, i);
             else if (mat[i] == (byte)Mat.Frost) Frost(x, y, i);
+            else if (mat[i] == (byte)Mat.Plasma) Plasma(x, y, i);
+            else if (mat[i] == (byte)Mat.Radiation) Radiation(x, y, i);
         }
 
         // the cold reaches the cell at (x, y): it puts out fire, freezes water, and sets what is molten. True when it changed something
@@ -51,9 +53,9 @@ namespace Core
                 case Mat.Steam: into = Mat.Water; break;
                 case Mat.Water: into = Mat.Ice; break;
                 case Mat.Lava: into = Mat.Rock; break;
-                case Mat.Molten: into = Mat.Metal; break;
-                case Mat.MoltenGlass: into = Mat.Glass; break;
+                case Mat.Plasma: into = Mat.Air; break;
                 default:
+                    into = Material.All[mat[i]].sets; if (into != Mat.Air) break;      // what is molten
                     if (!OnFire(i) || mat[i] == (byte)Mat.Thermite) return false;
                     life[i] = 0; Wake(x, y);
                     return true;
@@ -154,6 +156,7 @@ namespace Core
             charge[i]--;
             Wake(x, y);
             if (mat[i] == (byte)Mat.Crystal) return;
+            if (mat[i] == (byte)Mat.Copper && Chance() < .04f * strength) { int c = (int)(Roll() & 7); if (Get(x + Ax[c], y + Ay[c]) == Mat.Air) Set(x + Ax[c], y + Ay[c], Mat.Magnet); }      // a coil
             bool stays = Lasting(mat[i]) > Lit;
             int k = (int)(Roll() & 7), X = x + Ax[k], Y = y + Ay[k];
             if (Get(X, Y) == Mat.Air) { if (Chance() < (stays ? .005f * strength : .02f)) { Set(X, Y, Mat.Spark); life[Y * W + X] = Fading; } }
@@ -176,6 +179,7 @@ namespace Core
             if (life[i] < Fading) return;
             for (int k = 0; k < 8; k++)
             {
+                if (Get(x + Ax[k], y + Ay[k]) == Mat.Oxygen) { Set(x + Ax[k], y + Ay[k], Mat.Plasma); Set(x, y, Mat.Air); return; }      // as in a lamp
                 if (Electrify(x + Ax[k], y + Ay[k])) { life[i] = 2; return; }
                 if (Chance() < .3f) Ignite(x + Ax[k], y + Ay[k]);
             }
@@ -207,6 +211,99 @@ namespace Core
                 int X = x + (int)Math.Round(dx * d + (Chance() - .5f)), Y = y + (int)Math.Round(dy * d + (Chance() - .5f));
                 if (Get(X, Y) == Mat.Air) { Set(X, Y, Mat.Spark); life[Y * W + X] = Fading; }
             }
+        }
+
+        // ---- plasma: loose, it dies in a moment, but there is nothing it touches that it does not change
+        void Plasma(int x, int y, int i)
+        {
+            shade[i] = (byte)Roll(); Wake(x, y);
+            for (int k = 0; k < 8 && life[i] > 1; k++) if (Sear(x + Ax[k], y + Ay[k]) && Chance() < .5f) life[i] = (byte)Math.Max(1, life[i] - 4);
+            if (--life[i] == 0) { Set(x, y, Chance() < .2f ? Mat.Fire : Mat.Air); return; }
+            int way = Chance() < .5f ? 5 + (int)(Roll() % 3) : (int)(Roll() & 7);
+            if (Get(x + Ax[way], y + Ay[way]) == Mat.Air) Swap(x, y, x + Ax[way], y + Ay[way]);
+        }
+
+        // its heat on the cell at (x, y). True when it did something
+        public bool Sear(int x, int y)
+        {
+            if (!In(x, y)) return false;
+            int i = y * W + x; var m = (Mat)mat[i];
+            if (m == Mat.Air || m == Mat.Actor || Kinds[mat[i]] == Kind.Energy) return false;
+            if (m == Mat.Oxygen) { if (Chance() < .3f) Set(x, y, Mat.Plasma); return false; }
+            if (m == Mat.Uranium) { if (Chance() < .3f) Excite(x, y, 30); return true; }
+            if (m == Mat.Crystal) { if (charge[i] == 0 && Chance() < .2f) Store(x, y); return true; }
+            if (Wet(m)) { if (Chance() < .5f) Boil(x, y); return true; }
+            if (m == Mat.Ice || m == Mat.Snow) { if (Chance() < .5f) Set(x, y, Mat.Steam); return true; }
+            if (Material.All[mat[i]].melts != Mat.Air && Melt(x, y, 3, .5f)) return true;
+            if (Material.All[mat[i]].burns != 0 || m == Mat.Fumes || m == Mat.Gunpowder) { Ignite(x, y); return true; }
+            Heat(x, y); return false;
+        }
+
+        // ---- radiation: it goes straight on, through what is not metal, a cell of it taking some of it at a time. What takes it answers
+        const int Dash = 5;                      // cells a step
+        public int Dosed;                        // what of it has gone into the player since he last asked
+        // the share of it that is stopped by a cell
+        static float Shields(byte m) => m == 0 ? 0 : Kinds[m] == Kind.Gas || Kinds[m] == Kind.Energy ? 0 : Resists[m] == 1 || m == (byte)Mat.Uranium ? 1 : Kinds[m] == Kind.Liquid ? .05f : m == (byte)Mat.Crystal || m == (byte)Mat.Diamond ? .3f : .1f;
+
+        void Radiation(int x, int y, int i)
+        {
+            Wake(x, y); shade[i] = (byte)Roll();
+            if (--life[i] == 0) { Set(x, y, Mat.Air); return; }
+            float dx = vx[i], dy = vy[i];
+            if (dx * dx + dy * dy < .5f) { double a = 2 * Math.PI * Chance(); vx[i] = dx = (float)Math.Cos(a); vy[i] = dy = (float)Math.Sin(a); }
+            float whole = (float)Math.Sqrt(dx * dx + dy * dy); dx /= whole; dy /= whole; int toX = x, toY = y;
+            for (int d = 1; d <= 60; d++)
+            {
+                int X = x + (int)Math.Round(dx * d), Y = y + (int)Math.Round(dy * d);
+                if (!In(X, Y)) { Set(x, y, Mat.Air); return; }
+                byte there = mat[Y * W + X];
+                if (there == (byte)Mat.Actor) { Dosed++; Set(x, y, Mat.Air); return; }
+                if (there == 0) { (toX, toY) = (X, Y); if (d >= Dash) break; continue; }
+                if (Chance() < Shields(there)) { Set(x, y, Mat.Air); Irradiate(X, Y); return; }
+            }
+            if (toX == x && toY == y) { Set(x, y, Mat.Air); return; }                 // lost in something thick
+            Swap(x, y, toX, toY);
+        }
+
+        // what a cell does that has taken some
+        public void Irradiate(int x, int y)
+        {
+            if (!In(x, y)) return;
+            int i = y * W + x;
+            switch ((Mat)mat[i])
+            {
+                case Mat.Crystal: if (charge[i] == 0) Store(x, y); break;
+                case Mat.Diamond: life[i] = 255; Wake(x, y); break;
+                case Mat.Uranium: Excite(x, y, 24); break;
+                case Mat.Water: case Mat.Brine: if (Chance() < .02f) Boil(x, y); break;
+                case Mat.Snow: case Mat.Ice: if (Chance() < .3f) Set(x, y, Mat.Water); break;
+                case Mat.Phosphorus: case Mat.Fumes: Ignite(x, y); break;
+            }
+        }
+
+        // uranium in the air gives it off all the time, a little; a diamond that has taken some shines for a while
+        void Glows(int x, int y, int i)
+        {
+            if (mat[i] == (byte)Mat.Diamond) { if (life[i] != 0) { Wake(x, y); if (Chance() < .6f) life[i]--; } return; }
+            if (life[i] != 0) { Wake(x, y); if (Chance() < .5f) life[i]--; }
+            for (int k = 0; k < 8; k++)
+            {
+                if (Get(x + Ax[k], y + Ay[k]) != Mat.Air) continue;
+                Wake(x, y);
+                if (Chance() >= .002f) return;
+                Set(x + Ax[k], y + Ay[k], Mat.Radiation); int j = (y + Ay[k]) * W + x + Ax[k]; double a = Math.Atan2(Ay[k], Ax[k]) + (Chance() - .5f) * 2; vx[j] = (float)Math.Cos(a); vy[j] = (float)Math.Sin(a);
+                return;
+            }
+        }
+
+        // more at once than it can bear, and all there is together goes off
+        void Excite(int x, int y, int much)
+        {
+            int i = y * W + x; Wake(x, y);
+            if (life[i] + much < 250) { life[i] += (byte)much; return; }
+            int n = 0; long sx = 0, sy = 0; const int r = 20;
+            for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r && Get(x + dx, y + dy) == Mat.Uranium) { n++; sx += x + dx; sy += y + dy; Set(x + dx, y + dy, Mat.Air); }
+            Detonate((int)(sx / n), (int)(sy / n), (int)Math.Min(Largest, 8 + 2.2f * Math.Sqrt(n)), Mat.Radiation, n / 6, Mat.Fire);
         }
 
         int searches;
@@ -268,6 +365,7 @@ namespace Core
                     var there = Get(X, Y);
                     if (there == Mat.Crystal) { seen[Y * W + X] = tour; queue.Enqueue((X, Y)); }
                     else if (there == Mat.Air) { seen[Y * W + X] = tour; Set(X, Y, Mat.Spark); life[Y * W + X] = (byte)(40 + Roll() % 40); }
+                    else if (there == Mat.Oxygen) Set(X, Y, Mat.Plasma);
                     else if (Resistance(mat[Y * W + X]) != 0) Electrify(X, Y, 3 * Reach);
                     else Ignite(X, Y);
                 }

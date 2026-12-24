@@ -33,15 +33,35 @@ public partial class SelfTest
         app.bodies.Drop(new Vector2(430, 223), Prop.Cold);  app.bodies.Drop(new Vector2(500, 223), Prop.Acid);
     }
 
-    // the real one: all there is in it, still there and at rest after twenty seconds; and the window that follows him
+    // the examples of the second half, each set going as he would, do what they are there to show
+    void Shown()
+    {
+        var wrong = new List<string>(); var told = new List<string>(); int f = 236; void Is(string what, float got, float least) { told.Add(what + " " + got.ToString("0")); if (got < least) wrong.Add(what + " " + got.ToString("0")); }
+        int In(Mat m, int x0, int x1) { int n = 0; for (int y = f; y < f + 60; y++) for (int x = x0; x <= x1; x++) if (app.grid.Get(x, y) == m) n++; return n; }
+        int Lit(int x0, int x1) { int n = 0; for (int y = f; y < f + 30; y++) for (int x = x0; x <= x1; x++) if (app.grid.Get(x, y) == Mat.Diamond && app.grid.Life(x, y) > 0) n++; return n; }
+        int Most(System.Func<int> of, int steps, System.Action<int> each) { int most = 0; for (int i = 0; i < steps; i++) { each(i); app.Step(); most = Mathf.Max(most, of()); } return most; }
+        app.plan = null; app.Reset();
+        Is("plasma in the lamp", Most(() => In(Mat.Plasma, 1744, 1799), 900, i => { for (int k = 0; k < 4; k++) app.grid.Electrify(1763 + (i + k * 5) % 18, f + 5 + k * 2); }), 60); Is("lava of its lid", In(Mat.Lava, 1740, 1803), 1);
+        float before = 0, after = 0; int n0 = 0, n1 = 0; void Mean(ref float sum, ref int n) { for (int y = f; y < f + 60; y++) for (int x = 1900; x < 2020; x++) if (app.grid.Get(x, y) == Mat.Filings) { sum += x; n++; } }
+        Mean(ref before, ref n0); int field = Most(() => In(Mat.Magnet, 1860, 1935), 900, i => { for (int k = 0; k < 4; k++) app.grid.Electrify(1851 + (i + k * 4) % 14, f + 1 + k * 3); }); Mean(ref after, ref n1); Is("magnetism of the coil", field, 15); Is("filings it pulls nearer, in tenths of a cell", (before / n0 - after / Mathf.Max(1, n1)) * 10, 10);
+        app.Reset(); int left = 0, right = 0, held = 0; for (int i = 0; i < 1800; i++) { app.Step(); left = Mathf.Max(left, Lit(2170, 2185)); right = Mathf.Max(right, Lit(2262, 2277)); } for (int y = f; y < f + 16; y++) for (int x = 2056; x < 2072; x++) held += app.grid.Life(x, y);
+        Is("diamond lit behind glass", left, 3); if (right > left / 2) wrong.Add("behind gold " + right); Is("charge in the atomic battery", held, 240);
+        Diamonds = app.grid.Count(Mat.Diamond); for (int x = 2524; x <= 2596; x++) for (int y = f + 28; y <= f + 31; y++) app.grid.Set(x, y, Mat.Air); for (int x = 2644; x <= 2696; x++) for (int y = f + 28; y <= f + 31; y++) app.grid.Set(x, y, Mat.Air); for (int x = 2751; x <= 2819; x++) for (int y = f + 28; y <= f + 31; y++) app.grid.Set(x, y, Mat.Air);
+        for (int x = 3000; x <= 3060; x++) app.grid.Ignite(x, f + 9); app.grid.Ignite(3275, f + 20); int acid = In(Mat.Acid, 2644, 2696), stone = In(Mat.Rock, 3000, 3060); int heavy = Most(() => In(Mat.Heavy, 2520, 2600), 900, _ => { });
+        Is("gas off marble", heavy, 60); Is("acid undone by ash", acid - In(Mat.Acid, 2644, 2696), acid * .7f); Is("obsidian of lava on snow", In(Mat.Obsidian, 2745, 2825), 30); Is("clay baked", In(Mat.Rock, 3000, 3060) - stone, 15); Is("diamonds of coal", app.grid.Count(Mat.Diamond) - Diamonds, 1);
+        Add("the examples of the new half do what they show", wrong.Count == 0, string.Join(", ", told) + (wrong.Count > 0 ? "; WRONG: " + string.Join(", ", wrong) : "")); app.plan = TestRoom;
+    }
+    int Diamonds;
+
+    // the real one: all there is in it, still there and at rest after a minute; and the window that follows him
     void Sandbox()
     {
         app.plan = null; app.Reset();
         var hurt = new List<string>(); var was = new int[Core.Material.All.Length];
         for (int k = 0; k < was.Length; k++) was[k] = app.grid.Count((Mat)k);
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        for (int i = 0; i < 1200; i++) app.Step();
-        double ms = clock.Elapsed.TotalMilliseconds / 1200;
+        for (int i = 0; i < 3600; i++) app.Step();
+        double ms = clock.Elapsed.TotalMilliseconds / 3600;
         for (int k = 1; k < was.Length; k++)
         {
             var kind = Core.Material.All[k].kind; int now = app.grid.Count((Mat)k);
@@ -50,6 +70,8 @@ public partial class SelfTest
         foreach (var prop in Prop.All) if (!app.bodies.list.Exists(b => b.prop == prop)) hurt.Add("no " + prop.name);
         foreach (var b in app.bodies.list) if (b.barrel != null && b.barrel.life < 100 || b.physics.linearVelocity.magnitude > .5f) hurt.Add((b.prop?.name ?? b.mat.ToString()) + " not at rest");
         Add("the sandbox has everything and keeps it", hurt.Count == 0 && ms < 8, app.bodies.list.Count + " objects, " + ms.ToString("0.0") + " ms a step" + (hurt.Count > 0 ? "; WRONG: " + string.Join(", ", hurt) : ""));
+
+        Shown(); app.plan = null; app.Reset();
 
         // he is always in the window, and it never shows past the walls when the room is larger than it
         var told = new List<string>(); bool good = true;

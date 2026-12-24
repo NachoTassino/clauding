@@ -18,8 +18,8 @@ public class Toolbar
         public Func<string> caption;
     }
 
-    public const float Tall = 58;
-    const float Side = 32, Gap = 5;
+    public const float Tall = 62;
+    const float Side = 32, Gap = 5, Small = 19;      // (the materials, smaller and in two rows: there are many)
     public readonly List<Button> buttons = new List<Button>();
     readonly List<(float x, string text)> labels = new List<(float x, string text)>();
     float end = 10;
@@ -32,15 +32,14 @@ public class Toolbar
     public void Category(string name, Func<Kind, bool> belongs, Func<Mat, string> tip, Action<Mat> choose, Func<Mat, bool> chosen)
     {
         Label(name);
-        float start = end;
+        float start = end; int n = 0;
         for (int i = 1; i < Core.Material.All.Length; i++)
         {
             var mat = (Mat)i;
             if (mat == Mat.Actor || !belongs(Core.Material.All[i].kind)) continue;
-            var button = Add(Swatch(i), tip(mat), () => choose(mat), Side);
-            button.mat = mat; button.lit = () => chosen(mat);
+            buttons.Add(new Button { place = new Rect(start + n / 2 * (Small + Gap), 15 + n % 2 * (Small + Gap), Small, Small), icon = Swatch(i), tip = tip(mat), left = () => choose(mat), mat = mat, lit = () => chosen(mat) }); n++;
         }
-        end = Mathf.Max(end + 10, start + name.Length * 7 + 12);          // never narrower than its name
+        end = start + (n + 1) / 2 * (Small + Gap); end = Mathf.Max(end + 10, start + name.Length * 7 + 12);          // never narrower than its name
     }
 
     // room before the next group: never narrower than the name of this one
@@ -88,6 +87,8 @@ public class Toolbar
         {
             Mat.Spark => y >= 7 ? Mathf.Abs(x - y * .8f + 1) < 2 && y < 15 || y == 7 && x > 3 && x < 12 : Mathf.Abs(x - y * .8f - 4) < 1.6f && y > 0,
             Mat.Frost => far < 9 && Mathf.Abs(dy) < 7.5f && (Mathf.Abs(dx) < 1 || Mathf.Abs(dy) < 1 || Mathf.Abs(Mathf.Abs(dx) - Mathf.Abs(dy)) < 1 && Mathf.Abs(dx) < 5.5f),
+            Mat.Plasma => far < 3.2f || Mathf.Abs(Mathf.Sin(Mathf.Atan2(dy, dx) * 2.5f + far * .5f)) < .3f && far < 7.8f,
+            Mat.Radiation => far < 1.7f || far > 2.9f && far < 7.6f && Mathf.Repeat(Mathf.Atan2(dy, dx) / Mathf.PI * 1.5f + .25f, 1) < .5f,
             Mat.Magnet => far > 2.8f && far < 6.8f && y < 14,
             _ => random.Next(16) > y - 2 && Mathf.Abs(x - 8) < 8 - y / 3
         };

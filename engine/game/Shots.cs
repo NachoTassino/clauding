@@ -165,7 +165,8 @@ public class Shots
     void Beam(Shot s, Cells grid, Bodies bodies, List<Hit> hits)
     {
         var p = s.kind; var way = s.speed.normalized; float left = Mathf.Min(1500, s.speed.magnitude * s.life);
-        for (int turn = 0; turn <= p.bounces && left > 1; turn++)
+        int mirrors = 0;
+        for (int turn = 0; turn <= p.bounces + mirrors && left > 1; turn++)
         {
             var from = s.at; bool stopped = false; int x = 0, y = 0;
             for (float d = .5f; d <= left && !stopped; d += .5f)
@@ -175,6 +176,7 @@ public class Shots
                 {
                     var on = bodies.Holding(x, y);
                     if (on != null && on.Still) { if ((s.through ??= new HashSet<object>()).Add(on)) hits.Add(new Hit { s = s, at = s.at, way = way, fast = s.began, x = x, y = y, on = on }); }
+                    else if (grid.Get(x, y) == Mat.Silver && mirrors < 12) { stopped = true; mirrors++; break; }      // it goes off silver as off a mirror, and leaves it whole
                     else if (Core.Material.All[(int)grid.Get(x, y)].tough > p.digs) { stopped = true; break; }
                 }
                 s.at = to;
@@ -183,7 +185,7 @@ public class Shots
             grid.Slice(from.x, from.y, s.at.x, s.at.y, p.cuts, p.digs); bodies.Slice(from, s.at, p.cuts, p.digs);
             bolts.Add((from, s.at, 0, Hue(p)));
             if (p.trails != Mat.Air) for (float d = 6; d < (s.at - from).magnitude; d += 3) { int tx = Mathf.FloorToInt(from.x + way.x * d), ty = Mathf.FloorToInt(from.y + way.y * d); if (grid.Get(tx, ty) == Mat.Air) grid.Set(tx, ty, p.trails); }
-            bool last = !stopped || turn == p.bounces;
+            bool last = !stopped || turn == p.bounces + mirrors;
             if (stopped || p.hole > 0) hits.Add(new Hit { s = s, at = s.at, way = way, fast = s.began, x = x, y = y, ends = last });
             if (last) break;
             way = Off(grid, s.at, way).normalized;
@@ -367,7 +369,7 @@ public partial class Bodies
         for (int i = list.Count - 1; i >= 0; i--)
         {
             var it = list[i]; var shape = it.shape; var pose = Pose(it);
-            if (it.Still || Core.Material.All[(int)it.mat].tough > digs) continue;
+            if (it.Still || Cells.Proof((byte)it.mat, digs)) continue;
             var along = b - a; float t = Mathf.Clamp01(Vector2.Dot(pose.p - a, along) / Mathf.Max(.01f, along.sqrMagnitude));
             if ((pose.p - a - along * t).magnitude > Reach(shape) + wide) continue;
             bool cut = false;

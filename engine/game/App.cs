@@ -3,11 +3,11 @@ using Engine;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-// The sandbox: a room of 1708 x 484 cells (see Room), seen through a window of 854 x 484 (Noita's picture, twice as wide and as tall)
+// The sandbox: a room of 3416 x 484 cells (see Room), seen through a window of 854 x 484 (Noita's picture, twice as wide and as tall)
 // that follows him, and painted with the mouse. The window, the input and Box2D are in ../src.
 public partial class App : Script
 {
-    public const int W = 1708, H = 484;
+    public const int W = 3416, H = 484;
     public const int WideView = 854, HighView = 484; // the cells the window shows
     public const float CellsPerMetre = 10;          // for Box2D, which likes objects of about a metre
 
@@ -393,6 +393,8 @@ public partial class App : Script
                 else if (m == Mat.Fire) grid.Ignite(cx + x, cy + y);          // the torch lights what it touches
                 else if (m == Mat.Spark) grid.Electrify(cx + x, cy + y);
                 else if (m == Mat.Frost) grid.Chill(cx + x, cy + y);
+                else if (m == Mat.Plasma) grid.Sear(cx + x, cy + y);
+                else if (m == Mat.Radiation) grid.Irradiate(cx + x, cy + y);
                 if (m == Mat.Air) grid.Wake(cx + x, cy + y);
             }
     }
@@ -444,6 +446,7 @@ public partial class App : Script
         int tone = m.grain == 0 ? 0 : shade % m.grain - m.grain / 2;
         var c = new Color32((byte)Mathf.Clamp((int)(m.color >> 16) + tone, 0, 255), (byte)Mathf.Clamp((int)(m.color >> 8 & 255) + tone, 0, 255),
             (byte)Mathf.Clamp((int)(m.color & 255) + tone, 0, 255), 255);
+        if (Skin.Grains(mat, shade) is Color32 grain) return grain;
         return m.kind == Kind.Gas ? Color32.Lerp(Colour(0, shade), c, m.hides) : c;      // the air behind it is seen through
     }
 
@@ -509,6 +512,7 @@ public partial class App : Script
             if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | Skin.At((int)Mat.Rock, i - y * W, y)], pixels[i], grid.life[i] / 255f);      // greyer as it sets
             if (grid.charge[i] != 0 && m != (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), (.1f + .06f * flicker) * Mathf.Min(1, grid.charge[i] / 10f) * (.3f + .7f * grid.Strength(i)));      // electrified: the bolts are in Bolts
             else if (m == (byte)Mat.Crystal) pixels[i] = Lit(pixels[i], grid.life[i] / (float)Cells.Full);
+            else if (m == (byte)Mat.Diamond && grid.life[i] != 0) pixels[i] = Lit(pixels[i], grid.life[i] / 255f);
           }
         });
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);

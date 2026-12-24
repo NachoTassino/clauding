@@ -364,6 +364,7 @@ namespace Core
                             if (life[i] != 0 && !held[i] && Adrift(x, y)) continue;
                             if (mat[i] == (byte)Mat.Ice) Ice(x, y);
                         }
+                        if (mat[i] == (byte)Mat.Uranium || mat[i] == (byte)Mat.Diamond) Glows(x, y, i);
                         var kind = KindOf(mat[i]);
                         if (kind == Kind.Liquid && vx[i] == 0 && vy[i] == 0 && x > 0 && y > 0 && x < W - 1 && Still(i)) { side[i] = 0; alone[i] = false; continue; }
                         if (kind == Kind.Powder || kind == Kind.Liquid) Move(x, y, i, kind);

@@ -75,12 +75,10 @@ namespace Core
                 {
                     // hot enough to melt metal and glass, under water too
                     if (Wet(there)) { if (Chance() < .15f) Boil(X, Y); }
-                    else if (there == Mat.Metal || there == Mat.Filings) { if (Chance() < .02f) Set(X, Y, Mat.Molten); }
-                    else if (there == Mat.Sand) { if (Chance() < .01f) Set(X, Y, Mat.MoltenGlass); }
-                    else if (there == Mat.Glass) { if (Chance() < .02f) Set(X, Y, Mat.MoltenGlass); }
-                    else Heat(X, Y);
+                    else if (!Melt(X, Y, 2, .02f)) Heat(X, Y);
                     continue;
                 }
+                if (there == Mat.Clay || there == Mat.Snow) Heat(X, Y);
                 if (there == Mat.Heavy) { if (Chance() < .1f) { life[i] = 0; Wake(x, y); return; } continue; }
                 if (there == Mat.Oxygen) { fed++; if (Chance() < .03f) Set(X, Y, Mat.Fire); }
                 // water under it does not put it out: oil floating on water burns, to the edges of the film
@@ -103,7 +101,8 @@ namespace Core
             {
                 Spread(x, y, 1);
                 if (Chance() >= (me == Mat.Coal ? .15f : .5f) || --life[i] != 0) continue;
-                Set(x, y, thermite && Chance() < .5f ? Mat.Molten : Chance() < .4f ? Mat.Fire : Mat.Air);
+                // what is left: molten metal of thermite, acid smoke of sulphur, ash of wood and coal now and then
+                Set(x, y, thermite && Chance() < .5f ? Mat.Molten : me == Mat.Sulphur && Chance() < .3f ? Mat.AcidVapour : me == Mat.Phosphorus && Chance() < .5f ? Mat.Smoke : (me == Mat.Wood || me == Mat.Coal) && Chance() < .12f ? Mat.Ash : Chance() < .4f ? Mat.Fire : Mat.Air);
                 return;
             }
         }
@@ -187,6 +186,15 @@ namespace Core
             }
         }
 
+        // heat of that degree on the cell at (x, y). True when it is something that melts with it, though it may not have yet
+        bool Melt(int x, int y, int heat, float often)
+        {
+            ref readonly var info = ref Material.All[mat[y * W + x]];
+            if (info.melts == Mat.Air || info.melting > heat) return false;
+            if (Chance() < often * info.ease) Set(x, y, info.melts);
+            return true;
+        }
+
         // lava meeting water freezes to rock and boils it off; meeting what burns, it sets it alight. True when it is no longer lava
         bool Lava(int x, int y)
         {
@@ -197,11 +205,11 @@ namespace Core
                 if (!In(X, Y)) continue;
                 var there = mat[Y * W + X];
                 if (Wet((Mat)there)) { Boil(X, Y); Harden(x, y, Mat.Rock); return true; }
+                if (there == (byte)Mat.Snow) { Set(X, Y, Mat.Steam); Harden(x, y, Mat.Obsidian); return true; }      // cooled so fast it is glass
                 // lava flashes ice to steam: as water it would freeze the lava to rock and shield the rest of the ice
                 if (there == (byte)Mat.Ice) { near = true; if (Chance() < .08f) Set(X, Y, Mat.Steam); continue; }
                 Heat(X, Y);
-                if (there == (byte)Mat.Metal || there == (byte)Mat.Filings) { near = true; if (Chance() < .01f) Set(X, Y, Mat.Molten); }
-                if (there == (byte)Mat.Glass) { near = true; if (Chance() < .01f) Set(X, Y, Mat.MoltenGlass); }
+                near |= Melt(X, Y, 1, .01f) || there == (byte)Mat.Clay;
                 if (Material.All[there].burns == 0 || life[Y * W + X] != 0) continue;
                 near = true;
                 if (Chance() < .1f) Ignite(X, Y);

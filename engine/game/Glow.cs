@@ -31,7 +31,7 @@ public class Glow
     static readonly Vector3[] shine = System.Array.ConvertAll(Core.Material.All, m => new Vector3(m.shines >> 16, m.shines >> 8 & 255, m.shines & 255) / 255);
     static readonly bool[] stops = System.Array.ConvertAll(Core.Material.All, m => m.kind == Kind.Static || m.kind == Kind.Powder);
     static Glow() { stops[(int)Mat.Actor] = stops[(int)Mat.Glass] = false; }
-    static readonly Vector3 Electric = new Vector3(.45f, .75f, 1), Embers = new Vector3(1, .55f, .18f), Stored = new Vector3(.55f, .4f, .95f);
+    static readonly Vector3 Electric = new Vector3(.45f, .75f, 1), Embers = new Vector3(1, .55f, .18f), Stored = new Vector3(.55f, .4f, .95f), Radiant = new Vector3(.35f, .85f, 1);
 
     // a light that is not in the grid, for the next picture
     readonly System.Collections.Generic.List<(int at, Vector3 c)> lamps = new System.Collections.Generic.List<(int at, Vector3 c)>();
@@ -58,6 +58,7 @@ public class Glow
                         {
                             if (m == (byte)Mat.Crystal) { c = Stored; part = life[i] / 255f; }
                             else if (grid.OnFire(i)) c = Embers;
+                            else if (m == (byte)Mat.Diamond) { c = Radiant; part = life[i] / 255f; }
                         }
                         r += c.x * part; g += c.y * part; b += c.z * part;
                     }

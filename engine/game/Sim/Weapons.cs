@@ -555,11 +555,13 @@ namespace Core
                     {
                         if (!In(x, y)) continue;
                         int i = y * W + x;
-                        if (mat[i] == (byte)Mat.Air || held[i] || mat[i] == (byte)Mat.Actor || Material.All[mat[i]].tough > digs || Away(x + .5f, y + .5f, ax, ay, bx, by) > wide) continue;
+                        if (mat[i] == (byte)Mat.Air || held[i] || mat[i] == (byte)Mat.Actor || Proof(mat[i], digs) || Away(x + .5f, y + .5f, ax, ay, bx, by) > wide) continue;
                         Set(x, y, Mat.Air);
                     }
             }
         }
+        // what a laser that digs so much does not cut: what is too tough, and silver, off which it goes
+        public static bool Proof(byte m, int digs) => m == (byte)Mat.Silver || Material.All[m].tough > digs;
         // how far a point is from a line that goes from one place to another. Past its ends, it is out of it: they are cut square
         public static float Away(float x, float y, float ax, float ay, float bx, float by)
         {

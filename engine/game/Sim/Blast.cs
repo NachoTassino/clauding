@@ -51,8 +51,9 @@ namespace Core
 
         void Detonate()
         {
-            foreach (var d in due) Burst(d.x, d.y, d.r, d.holds, d.amount, d.energy);
-            due.Clear();
+            // (one may set off another, which goes in the next step)
+            if (due.Count == 0) return; var all = due.ToArray(); due.Clear();
+            foreach (var d in all) Burst(d.x, d.y, d.r, d.holds, d.amount, d.energy);
         }
 
         void Burst(int cx, int cy, int r, Mat holds, int amount, Mat energy)
@@ -114,6 +115,8 @@ namespace Core
             if (kind == Kind.Energy && m != Mat.Fire || m == Mat.Smoke) return;
             if (energy == Mat.Frost && m == Mat.Water && Chance() < .92f) { Harden(x, y, Mat.Ice); return; }      // a block of it, all at once
             if (energy == Mat.Frost && m != Mat.Fire && Chill(x, y)) return;                 // the cold freezes it where it is
+            if (m == Mat.Uranium) { Excite(x, y, fast > .45f && Chance() < .05f ? 250 : 50); return; }
+            if (m == Mat.Coal && energy == Mat.Fire && fast > .7f && far < .5f && Chance() < .03f) { Set(x, y, Mat.Diamond); return; }      // pressed hard enough
             if (m == Mat.Fumes) { if (energy == Mat.Frost) Throw(x, y, dx, dy, .5f); else Ignite(x, y); return; }
             if (kind == Kind.Empty || m == Mat.Fire || m == Mat.Oxygen)
             {

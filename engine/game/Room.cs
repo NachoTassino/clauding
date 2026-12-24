@@ -45,7 +45,7 @@ public partial class App
         Fill(0, 0, W - 1, Ground - 1, Mat.Rock); Fill(0, 0, 3, H - 1, Mat.Rock); Fill(W - 4, 0, W - 1, H - 1, Mat.Rock);
         // the floors, with holes to fly through, and at the left a stair from one to the next
         foreach (int top in new[] { First, Second, Third })
-            foreach (var (from, to) in new[] { (64, 415), (456, 1255), (1296, W - 5) }) Fill(from, top - 6, to, top - 1, Mat.Rock);
+            foreach (var (from, to) in new[] { (64, 415), (456, 1255), (1296, 2095), (2136, 2935), (2976, W - 5) }) Fill(from, top - 6, to, top - 1, Mat.Rock);
         for (int y = Ground + 22, n = 0; y < Third; y += 22, n++) Fill(n % 2 == 0 ? 4 : 36, y - 4, n % 2 == 0 ? 27 : 59, y - 1, Mat.Rock);
 
         // the pools. What eats or sets off its neighbours has a bed of its own, and the hot ones stand together
@@ -129,5 +129,65 @@ public partial class App
         for (int k = 0; k < 4; k++) bodies.Drop(new Vector2(1540 + k * 24, First + 9), Prop.Barrel);
         bodies.Drop(new Vector2(1660, First + 10), Prop.Crate);
         Sign(1580, First + 58, "Barriles en cadena");
+        East(Fill, Box, Sign);
+    }
+
+    // the second half: the stones and minerals, their powders, and the two energies, with the same four floors
+    void East(System.Action<int, int, int, int, Mat> Fill, System.Action<int, int, int, int, Mat, int> Box, System.Action<float, float, string> Sign)
+    {
+        // the pools. Phosphorus lies under water, or it would burn
+        int at = 1730;
+        foreach (var m in new[] { Mat.Soil, Mat.Gravel, Mat.Ash, Mat.Snow, Mat.Sulphur, Mat.Phosphorus, Mat.GoldDust, Mat.SilverDust, Mat.CopperDust, Mat.DiamondDust, Mat.MoltenGold, Mat.MoltenSilver, Mat.MoltenCopper })
+        {
+            Fill(at, Ground - 40, at + 63, Ground - 1, Mat.Air); Fill(at, Ground - 40, at + 63, m == Mat.Phosphorus ? Ground - 16 : Ground - 3, m); if (m == Mat.Phosphorus) Fill(at, Ground - 15, at + 63, Ground - 3, Mat.Water);
+            if (Core.Material.All[(int)m].kind == Kind.Liquid) kept.Add((m, at, Ground - 40, at + 63, Ground - 3));
+            Sign(at + 32, Ground + 20, NameOf(m)); at += 80;
+        }
+        Sign(3100, Ground + 40, "Zona libre");
+
+        // the solids, a square, a ball, a beam and two smaller squares of each
+        int left = 1730;
+        foreach (var m in new[] { Mat.Dirt, Mat.Clay, Mat.Granite, Mat.Marble, Mat.Obsidian, Mat.Gold, Mat.Silver, Mat.Copper, Mat.Diamond, Mat.Uranium })
+        {
+            int b = Third + 38;
+            Fill(left, b, left + 55, b + 55, m); for (int y = -16; y <= 16; y++) for (int x = -16; x <= 16; x++) if (x * x + y * y <= 16 * 17) grid.Set(left + 78 + x, b + 39 + y, m);
+            Fill(left + 62, b, left + 125, b + 7, m); Fill(left + 105, b + 38, left + 120, b + 53, m); Fill(left + 109, b + 18, left + 116, b + 25, m);
+            Sign(left + 62, b - 10, NameOf(m)); left += 166;
+        }
+
+        // ---- what they do
+        int f = Second;
+        // a lamp: a chamber of oxygen with a crystal on it, and stone over it to melt. A spark on the crystal, when it is full, makes plasma
+        Fill(1740, f, 1743, f + 40, Mat.Glass); Fill(1800, f, 1803, f + 40, Mat.Glass); Fill(1744, f, 1799, f + 3, Mat.Glass); Fill(1744, f + 4, 1799, f + 34, Mat.Oxygen); Fill(1744, f + 35, 1799, f + 40, Mat.Rock); Fill(1762, f + 4, 1781, f + 13, Mat.Crystal); kept.Add((Mat.Oxygen, 1744, f + 14, 1799, f + 34));
+        Sign(1772, f + 55, "Lámpara de plasma");
+        // a coil: a crystal, a bar of copper, and filings to pull
+        Fill(1850, f, 1865, f + 15, Mat.Crystal); Fill(1866, f + 6, 1925, f + 11, Mat.Copper); Fill(1920, f + 12, 1925, f + 40, Mat.Copper); Fill(1935, f, 1985, f + 7, Mat.Filings);
+        Sign(1915, f + 55, "Electroimán de cobre");
+        // uranium beside a crystal: it fills it by itself, little by little, until it lets go
+        Fill(2025, f, 2040, f + 15, Mat.Uranium); Fill(2056, f, 2071, f + 15, Mat.Crystal); Sign(2048, f + 40, "Pila atómica");
+        // two shields before two diamonds: glass lets it by, gold does not
+        Fill(2215, f, 2232, f + 17, Mat.Uranium); Fill(2196, f, 2199, f + 40, Mat.Glass); Fill(2170, f, 2185, f + 24, Mat.Diamond); Fill(2248, f, 2251, f + 40, Mat.Gold); Fill(2262, f, 2277, f + 24, Mat.Diamond);
+        Sign(2224, f + 55, "Radiación: vidrio y oro");
+        // mirrors: two plates of silver, aslant, to fire a laser at
+        for (int k = 0; k < 40; k++) { Fill(2340 + k, f + 10 + k, 2347 + k, f + 10 + k, Mat.Silver); Fill(2430 + k, f + 49 - k, 2437 + k, f + 49 - k, Mat.Silver); } Fill(2340, f, 2343, f + 9, Mat.Glass); Fill(2473, f, 2476, f + 9, Mat.Glass);
+        Sign(2408, f + 66, "Espejos de plata");
+        // marble in a basin, with acid over it, on a pane of glass to break
+        Box(2520, f, 2600, f + 50, Mat.Glass, 4); Fill(2524, f + 4, 2596, f + 14, Mat.Marble); Fill(2524, f + 28, 2596, f + 31, Mat.Glass); Fill(2524, f + 32, 2596, f + 44, Mat.Acid); Sign(2560, f + 62, "Mármol y ácido");
+        // ash and acid
+        Box(2640, f, 2700, f + 50, Mat.Glass, 4); Fill(2644, f + 4, 2696, f + 16, Mat.Ash); Fill(2644, f + 28, 2696, f + 31, Mat.Glass); Fill(2644, f + 32, 2696, f + 40, Mat.Acid); Sign(2670, f + 62, "Ceniza y ácido");
+        // lava over snow, with a stopper of earth to shoot at
+        Fill(2745, f, 2750, f + 44, Mat.Granite); Fill(2820, f, 2825, f + 44, Mat.Granite); Fill(2751, f, 2819, f + 16, Mat.Snow); Fill(2751, f + 28, 2819, f + 31, Mat.Dirt); Fill(2751, f + 32, 2819, f + 40, Mat.Lava); Sign(2785, f + 58, "Lava y nieve");
+        // to burn: sulphur, whose smoke eats; and clay, which fire bakes
+        Fill(2865, f, 2920, f + 12, Mat.Sulphur); Sign(2892, f + 34, "Azufre"); Fill(3000, f, 3060, f + 9, Mat.Coal); Fill(3005, f + 10, 3055, f + 24, Mat.Clay); Sign(3030, f + 42, "Arcilla al fuego");
+        // earth in a basin of water, for the loose to pack; and coal round gunpowder, to press
+        Fill(3110, f, 3115, f + 30, Mat.Rock); Fill(3190, f, 3195, f + 30, Mat.Rock); Fill(3116, f, 3189, f + 8, Mat.Soil); Fill(3116, f + 9, 3189, f + 24, Mat.Water); Sign(3152, f + 48, "Tierra y agua");
+        Fill(3240, f, 3310, f + 40, Mat.Coal); Fill(3255, f + 6, 3295, f + 34, Mat.Gunpowder); Sign(3275, f + 58, "Carbón y presión");
+
+        // the objects: a loose block of each
+        at = 1740; foreach (var m in new[] { Mat.Dirt, Mat.Clay, Mat.Granite, Mat.Marble, Mat.Obsidian, Mat.Gold, Mat.Silver, Mat.Copper, Mat.Diamond, Mat.Uranium }) { bodies.Drop(new Vector2(at, First + 12), 24, 24, m); at += at > 2020 && at < 2100 ? 105 : 45; }
+        Sign(1920, First + 40, "Minerales sueltos");
+        // panes that crack
+        foreach (var (x, thick, m, text) in new[] { (2300, 5, Mat.Obsidian, "Obsidiana fina"), (2380, 4, Mat.Marble, "Mármol fino") }) { Fill(x, First, x + thick - 1, First + 49, m); Sign(x + thick / 2, First + 60, text); }
+        bodies.Drop(new Vector2(3180, Ground + 13.5f), Prop.Dummy); bodies.Drop(new Vector2(3300, Ground + 10), Prop.Crate);
     }
 }

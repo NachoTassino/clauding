@@ -600,10 +600,10 @@ public partial class SelfTest : Script
         float Cy(Bodies.Body b) => b.physics.position.y * App.CellsPerMetre;
 
         // the same fall for all, and then each by its own weight: 32 high, it floats with density / 4 of it under
-        New(800, 400); foreach (var m in Solids) bodies.Drop(new Vector2(50 + 90 * Array.IndexOf(Solids, m), 330), 32, 32, m);
+        int row = 100 + 90 * Solids.Length; New(row, 400); foreach (var m in Solids) bodies.Drop(new Vector2(50 + 90 * Array.IndexOf(Solids, m), 330), 32, 32, m);
         Run(60); float low = 999, high = 0; foreach (var b in bodies.list) { low = Mathf.Min(low, Cy(b)); high = Mathf.Max(high, Cy(b)); }
         Add("objects of every solid fall alike", high - low < .5f && low < 180, "from 330, a second later all between " + low.ToString("0.0") + " and " + high.ToString("0.0"));
-        New(800, 300); Fill(g, Mat.Water, 1, 1, 798, 100); foreach (var m in Solids) bodies.Drop(new Vector2(50 + 90 * Array.IndexOf(Solids, m), 160), 32, 32, m);
+        New(row, 300); Fill(g, Mat.Water, 1, 1, row - 2, 100); foreach (var m in Solids) bodies.Drop(new Vector2(50 + 90 * Array.IndexOf(Solids, m), 160), 32, 32, m);
         Run(700); var rest = new List<string>(); foreach (var b in bodies.list) rest.Add(b.mat + " " + Cy(b).ToString("0"));
         float Of(Mat m) => Cy(bodies.list.Find(b => b.mat == m));
         Add("wood and ice float, ice lower; rock and metal sink", Of(Mat.Rock) < 20 && Of(Mat.Metal) < 20 && Of(Mat.Wood) > Of(Mat.Ice) + 5 && Of(Mat.Ice) > 85 && Of(Mat.Glass) < 20 && Of(Mat.Crystal) < 20 && Of(Mat.Coal) < 20 && bodies.list.Count == Solids.Length, "in water 100 deep: " + string.Join(", ", rest));
@@ -642,11 +642,11 @@ public partial class SelfTest : Script
         float Cy(Bodies.Body b) => b.physics.position.y * App.CellsPerMetre;
 
         // on mercury everything floats, by its weight, and lies flat
-        New(800, 200); Fill(g, Mat.Mercury, 1, 1, 798, 60); int hg = g.Count(Mat.Mercury);
+        int row = 100 + 110 * Solids.Length; New(row, 200); Fill(g, Mat.Mercury, 1, 1, row - 2, 60); int hg = g.Count(Mat.Mercury);
         foreach (var m in Solids) bodies.Drop(new Vector2(60 + 110 * Array.IndexOf(Solids, m), 100), 32, 32, m);
         Run(900); bool order = true; float speed = 0; var rest = new List<string>();
         foreach (var b in bodies.list) { rest.Add(b.mat + " " + Cy(b).ToString("0")); speed = Mathf.Max(speed, b.physics.linearVelocity.magnitude); foreach (var c in bodies.list) if (Core.Material.All[(int)b.mat].density > Core.Material.All[(int)c.mat].density && Cy(b) > Cy(c) + 1) order = false; }
-        Add("every solid floats on mercury, the heavier the lower", order && bodies.list.TrueForAll(b => Cy(b) > 50) && speed < .3f && g.Count(Mat.Mercury) == hg, "60 deep: " + string.Join(", ", rest) + "; fastest " + speed.ToString("0.00") + " m/s; mercury " + g.Count(Mat.Mercury) + "/" + hg);
+        Add("every solid lighter than mercury floats on it, the heavier the lower, and gold sinks", order && bodies.list.TrueForAll(b => Core.Material.All[(int)b.mat].density > 14 ? Cy(b) < 20 : Cy(b) > 48) && speed < .3f && g.Count(Mat.Mercury) == hg, "60 deep: " + string.Join(", ", rest) + "; fastest " + speed.ToString("0.00") + " m/s; mercury " + g.Count(Mat.Mercury) + "/" + hg);
         New(300, 200); Fill(g, Mat.Mercury, 1, 1, 298, 60); hg = g.Count(Mat.Mercury); var he = new Player(g, 140, 80); Run(600, he); float feet = he.Y; Run(60, he);
         Add("the player floats high on mercury, at rest", feet > 45 && feet < 62 && Mathf.Abs(he.Y - feet) < 1 && g.Count(Mat.Mercury) == hg, "feet at " + feet.ToString("0.0") + " and " + he.Y.ToString("0.0") + ", surface at 61; mercury " + g.Count(Mat.Mercury) + "/" + hg);
 
@@ -699,11 +699,11 @@ public partial class SelfTest : Script
     void Everywhere()
     {
         app.bodies.Clear();
-        var bad = new List<string>(); int tried = 0;
+        var bad = new List<string>(); int tried = 0, which = 0;
         foreach (var solid in Solids)
             for (int k = 1; k < Core.Material.All.Length; k++)
             {
-                var m = (Mat)k; if (m == Mat.Actor) continue;
+                var m = (Mat)k; if (m == Mat.Actor || which++ % MaterialTest.share.of != MaterialTest.share.part) continue;
                 var g = Box(160, 140); var bodies = new Bodies(g); Fill(g, Mat.Rock, 1, 1, 3, 60); Fill(g, Mat.Rock, 156, 1, 158, 60); Fill(g, m, 4, 1, 155, 30);
                 var him = new Player(g, 20, 80); bodies.Drop(new Vector2(100, 90), 24, 24, solid); string name = solid + " in " + m; tried++;
                 for (int i = 0; i < 420; i++)
@@ -736,12 +736,12 @@ public partial class SelfTest : Script
     void Alike()
     {
         app.bodies.Clear();
-        var bad = new List<string>(); int tried = 0, worked = 0;
+        var bad = new List<string>(); int tried = 0, worked = 0, which = 0;
         foreach (var solid in Solids)
             for (int k = 1; k < Core.Material.All.Length; k++)
             {
                 var m = (Mat)k; var kind = Core.Material.All[k].kind;
-                if (kind == Kind.Static || kind == Kind.Empty) continue;
+                if (kind == Kind.Static || kind == Kind.Empty || which++ % MaterialTest.share.of != MaterialTest.share.part) continue;
                 int[] eaten = new int[2]; int stray = 0;
                 for (int way = 0; way < 2; way++)
                 {
@@ -1095,12 +1095,14 @@ public partial class SelfTest : Script
         try
         {
             // all of them, or those named after --sections, so that several copies share them out ("Picture": only the picture)
-            var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Pairs", () => MaterialTest.Pairs(Add)), ("Release", Release), ("Speed", () => { Speed(); Sandbox(); }),
+            var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Pairs", () => MaterialTest.Pairs(Add)), ("Minerals", () => MaterialTest.Minerals(Add)), ("Release", Release), ("Speed", () => { Speed(); Sandbox(); }),
                 ("Wood", Wood), ("Objects", Objects), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos), ("Picture", () => { }) };
             var took = new List<string>(); var watch = new System.Diagnostics.Stopwatch();
             foreach (var part in parts)
             {
-                if (Sections != null && Array.IndexOf(Sections, part.name) < 0) continue;
+                // "Everywhere:2/4": the second of four that share it out
+                string asked = Sections == null ? part.name : Array.Find(Sections, n => n == part.name || n.StartsWith(part.name + ":")); if (asked == null) continue;
+                var piece = asked.Contains(':') ? asked.Substring(asked.IndexOf(':') + 1).Split('/') : new[] { "1", "1" }; MaterialTest.share = (int.Parse(piece[0]) - 1, int.Parse(piece[1]));
                 Engine.Random.InitState(1); App.Dice = new System.Random(1);         // the same run every time: what fails, fails again
                 app.Reset(); app.bodies.Clear(); watch.Restart(); part.run(); took.Add(part.name + " " + watch.Elapsed.TotalSeconds.ToString("0"));
             }

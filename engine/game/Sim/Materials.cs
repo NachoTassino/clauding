@@ -6,7 +6,11 @@ namespace Core
         Glass, Crystal, MoltenGlass, Mercury, Spark, Magnet,
         Freezing, Cement, Brine, Salt, Sodium, Frost,
         Coal, Thermite, Oxygen, Heavy, AcidVapour,
-        Molecular }
+        Molecular,
+        // terrain, what it crumbles into and other powders, molten metals, and energies
+        Dirt, Clay, Granite, Marble, Obsidian, Gold, Silver, Copper, Diamond, Uranium,
+        Soil, Gravel, Ash, Snow, Sulphur, Phosphorus, GoldDust, SilverDust, CopperDust, DiamondDust,
+        MoltenGold, MoltenSilver, MoltenCopper, Plasma, Radiation }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
@@ -37,11 +41,19 @@ namespace Core
         public readonly byte life, spread;  // what it begins with, for what fades or sets by itself: so much, and up to so much more
         public readonly float hides;        // how much of what is inside it, or behind a gas, cannot be seen
         public readonly uint shines;        // the light it gives, 0xRRGGBB
+        // heat: 1 is that of lava and molten metal, 2 of thermite, 3 of plasma
+        public readonly Mat melts;          // what enough heat makes of it; Air: nothing does
+        public readonly int melting;        // how much heat that takes...
+        public readonly float ease;         // ...and how readily it goes, beside metal
+        public readonly Mat sets;           // of what is molten: what it sets into as it cools...
+        public readonly Mat quenched;       // ...and in water
+        public readonly Mat fizzes;         // the gas that comes off when acid eats it
 
         Material(string name, Kind kind, float density, int flow, float viscosity, float cohesion, uint color, int grain, int burns = 0, float catching = 0,
-            int harm = 0, int alight = 25, float eaten = 0, float stands = 1, Mat loosens = Mat.Air, float snaps = 0, int resists = 0, byte lasts = 10, byte life = 0, byte spread = 0, float hides = -1, uint shines = 0, int tough = 0)
+            int harm = 0, int alight = 25, float eaten = 0, float stands = 1, Mat loosens = Mat.Air, float snaps = 0, int resists = 0, byte lasts = 10, byte life = 0, byte spread = 0, float hides = -1, uint shines = 0, int tough = 0,
+            Mat melts = Mat.Air, int melting = 1, float ease = 1, Mat sets = Mat.Air, Mat quenched = Mat.Air, Mat fizzes = Mat.Fumes)
         {
-            this.burns = burns; this.catching = catching;
+            this.burns = burns; this.catching = catching; this.melts = melts; this.melting = melting; this.ease = ease; this.sets = sets; this.quenched = quenched; this.fizzes = fizzes;
             this.name = name; this.kind = kind; this.density = density; this.flow = flow;
             this.viscosity = viscosity; this.cohesion = cohesion; this.color = color; this.grain = grain;
             this.harm = harm; this.alight = alight; this.eaten = eaten; this.stands = stands; this.loosens = loosens; this.snaps = snaps; this.resists = resists; this.lasts = lasts;
@@ -53,8 +65,8 @@ namespace Core
         {
             //           name     kind          weight flow  visc  cohesion  colour    grain
             new Material("aire",   Kind.Empty,   0,     0,    0,    0,        0x14131a, 0),
-            new Material("piedra",  Kind.Static,  10,    0,    0,    0,        0x5a5563, 22, eaten: .006f, stands: .62f, loosens: Mat.Sand, tough: 10),
-            new Material("arena",  Kind.Powder,  6,     0,    0,    0,        0xc9a86a, 26, eaten: .02f),
+            new Material("piedra",  Kind.Static,  10,    0,    0,    0,        0x5a5563, 22, eaten: .006f, stands: .62f, loosens: Mat.Sand, tough: 10, melts: Mat.Lava, melting: 3, ease: .3f),
+            new Material("arena",  Kind.Powder,  6,     0,    0,    0,        0xc9a86a, 26, eaten: .02f, melts: Mat.MoltenGlass, melting: 2, ease: .5f),
             new Material("agua", Kind.Liquid,  4,     8,    .06f, .15f,     0x2f4f4a, 2, eaten: .06f, resists: 5, hides: .52f),
             new Material("aceite",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x8c7226, 2, 60, .6f, hides: .8f),
             new Material("jugador",Kind.Static,  3,     0,    0,    0,        0xf2efe6, 0),     // the cells the player stands on: see Player
@@ -67,12 +79,12 @@ namespace Core
             new Material("gas inflamable",   Kind.Gas,     0,     0,    0,    0,        0x93a84a, 30,  0,   1, life: 200, spread: 56),      // flammable
             new Material("pólvora", Kind.Powder, 7,  0,    0,    0,        0x77716a, 70,  0,   1, eaten: .02f),
             new Material("hielo",   Kind.Static,  3.6f,     0,    0,    0,        0xaadcf2, 18, eaten: .006f, loosens: Mat.Water, snaps: 17),
-            new Material("metal", Kind.Static,  8,     0,    0,    0,        0x93a3b5, 10, eaten: .03f, stands: .25f, loosens: Mat.Filings, resists: 1, lasts: 138, tough: 12),
-            new Material("metal derretido", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xff9e47),
-            new Material("arena de metal", Kind.Powder, 8, 0,    0,    0,        0x7d8b9a, 48, eaten: .03f, resists: 1, lasts: 138),
-            new Material("vidrio", Kind.Static,  6,     0,    0,    0,        0x86b8b0, 14, loosens: Mat.Sand, snaps: 7, tough: 10),      // no acid touches it, and it does not conduct
+            new Material("metal", Kind.Static,  8,     0,    0,    0,        0x93a3b5, 10, eaten: .03f, stands: .25f, loosens: Mat.Filings, resists: 1, lasts: 138, tough: 12, melts: Mat.Molten),
+            new Material("metal derretido", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xff9e47, sets: Mat.Metal, quenched: Mat.Filings),
+            new Material("arena de metal", Kind.Powder, 8, 0,    0,    0,        0x7d8b9a, 48, eaten: .03f, resists: 1, lasts: 138, melts: Mat.Molten),
+            new Material("vidrio", Kind.Static,  6,     0,    0,    0,        0x86b8b0, 14, loosens: Mat.Sand, snaps: 7, tough: 10, melts: Mat.MoltenGlass),      // no acid touches it, and it does not conduct
             new Material("cristal de energía", Kind.Static, 5, 0, 0, 0,       0x5b4a9c, 34, tough: 15),      // fills with electricity, then lets it all go
-            new Material("vidrio derretido", Kind.Liquid, 5, 3, .7f, .2f,     0xf59a5a, 5, harm: 100, life: 150, spread: 100, hides: .88f, shines: 0xcc6629),
+            new Material("vidrio derretido", Kind.Liquid, 5, 3, .7f, .2f,     0xf59a5a, 5, harm: 100, life: 150, spread: 100, hides: .88f, shines: 0xcc6629, sets: Mat.Glass, quenched: Mat.Sand),
             new Material("mercurio", Kind.Liquid, 13,   8,    .03f, .3f,      0xc3c8d2, 44, resists: 1, lasts: 138, hides: .88f),      // the heaviest there is: metal and rock float on it
             new Material("electricidad", Kind.Energy, 0, 0,   0,    0,        0x9fd8ff, 110, harm: 40, life: 12, spread: 14, shines: 0x73bfff),
             new Material("magnetismo", Kind.Energy, 0,  0,    0,    0,        0xb44ad8, 90, life: 20, spread: 30, shines: 0x73268c),
@@ -88,6 +100,34 @@ namespace Core
             new Material("gas pesado", Kind.Gas, 0,     0,    0,    0,        0x6d6256, 18, life: 200, spread: 56),                 // sinks, and smothers fire
             new Material("vapor ácido", Kind.Gas, 0,    0,    0,    0,        0xb7dc7a, 30, harm: 15, life: 110, spread: 100),
             new Material("ácido molecular", Kind.Liquid, 4.5f, 4, .4f, .3f,        0xdcd416, 4, harm: 80, resists: 3, lasts: 18, hides: .38f),      // eats faster than acid; hot, it gives off acid vapour
+
+            new Material("tierra", Kind.Static,  4.8f,  0,    0,    0,        0x5d4030, 22, eaten: .03f, loosens: Mat.Soil),      // any shot digs it
+            new Material("arcilla", Kind.Static, 5.2f,  0,    0,    0,        0x9a5f45, 14, eaten: .002f, loosens: Mat.Soil, tough: 6),      // fire bakes it into stone; acid hardly bites it
+            new Material("granito", Kind.Static, 11,    0,    0,    0,        0x7f7478, 26, eaten: .002f, stands: .3f, loosens: Mat.Gravel, tough: 13, melts: Mat.Lava, melting: 3, ease: .15f),
+            new Material("mármol", Kind.Static,  7,     0,    0,    0,        0xd3d0cc, 14, eaten: .05f, stands: .6f, loosens: Mat.Gravel, snaps: 19, tough: 9, melts: Mat.Lava, melting: 3, ease: .3f, fizzes: Mat.Heavy),      // with acid it froths, and what comes off smothers fire
+            new Material("obsidiana", Kind.Static, 6.5f, 0,   0,    0,        0x1c1826, 12, stands: .4f, loosens: Mat.Gravel, snaps: 9, tough: 14, melts: Mat.Lava, melting: 2, ease: .3f),      // hard to dig, easy to crack; no acid touches it
+            new Material("oro",    Kind.Static,  15,    0,    0,    0,        0xe0a92e, 16, stands: .5f, loosens: Mat.GoldDust, resists: 1, lasts: 138, tough: 8, melts: Mat.MoltenGold),      // soft, and no acid touches it
+            new Material("plata",  Kind.Static,  9.5f,  0,    0,    0,        0xc6ccd6, 14, eaten: .015f, stands: .4f, loosens: Mat.SilverDust, resists: 1, lasts: 200, tough: 9, melts: Mat.MoltenSilver),      // a mirror for lasers
+            new Material("cobre",  Kind.Static,  8.6f,  0,    0,    0,        0xb8663a, 14, eaten: .04f, stands: .35f, loosens: Mat.CopperDust, resists: 1, lasts: 90, tough: 10, melts: Mat.MoltenCopper),      // electrified, it makes magnetism
+            new Material("diamante", Kind.Static, 4.6f, 0,    0,    0,        0xa8e4ee, 14, stands: .15f, loosens: Mat.DiamondDust, tough: 16, melts: Mat.Coal, melting: 3, ease: .1f),      // nothing digs it; radiation makes it shine
+            new Material("uranio", Kind.Static,  12,    0,    0,    0,        0x4d6a34, 18, eaten: .01f, tough: 11, harm: 10, shines: 0x14290a),      // gives off radiation, and too much of it sets it off
+
+            new Material("tierra suelta", Kind.Powder, 5, 0,  0,    0,        0x6a4a36, 34, eaten: .03f),      // in water it packs into earth
+            new Material("grava",  Kind.Powder,  7,     0,    0,    0,        0x837c84, 60, eaten: .004f, melts: Mat.Lava, melting: 3, ease: .3f),
+            new Material("ceniza", Kind.Powder,  1.6f,  0,    0,    0,        0x8d8884, 40),      // undoes acid
+            new Material("nieve",  Kind.Powder,  2,     0,    0,    0,        0xe8f0f6, 16, eaten: .05f, hides: .8f),
+            new Material("azufre", Kind.Powder,  4.6f,  0,    0,    0,        0xd8c330, 40, 70, .35f, alight: 30),      // its smoke is acid
+            new Material("fósforo", Kind.Powder, 5.2f,  0,    0,    0,        0xdcd8b4, 24, 60, 1, alight: 40, eaten: .02f),      // catches fire by itself in the air; under water it keeps
+            new Material("polvo de oro", Kind.Powder, 14, 0,  0,    0,        0xd89c28, 50, resists: 1, lasts: 138, melts: Mat.MoltenGold),
+            new Material("polvo de plata", Kind.Powder, 9, 0, 0,    0,        0xb4bbc6, 50, eaten: .015f, resists: 1, lasts: 200, melts: Mat.MoltenSilver),
+            new Material("polvo de cobre", Kind.Powder, 8.2f, 0, 0, 0,        0xa85c34, 50, eaten: .04f, resists: 1, lasts: 90, melts: Mat.MoltenCopper),
+            new Material("polvo de diamante", Kind.Powder, 4.4f, 0, 0, 0,     0xb4e2ec, 60, melts: Mat.Ash, melting: 3, ease: .5f),
+
+            new Material("oro derretido", Kind.Liquid, 14, 6, .3f,  .25f,     0xffcf4a, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xffb033, sets: Mat.Gold, quenched: Mat.GoldDust),
+            new Material("plata derretida", Kind.Liquid, 9, 6, .3f, .25f,     0xffe6d8, 6, harm: 100, resists: 1, lasts: 200, life: 150, spread: 100, hides: .88f, shines: 0xffb896, sets: Mat.Silver, quenched: Mat.SilverDust),
+            new Material("cobre derretido", Kind.Liquid, 8, 5, .4f, .25f,     0xff8a4a, 6, harm: 100, resists: 1, lasts: 90, life: 150, spread: 100, hides: .88f, shines: 0xff7030, sets: Mat.Copper, quenched: Mat.CopperDust),
+            new Material("plasma", Kind.Energy,  0,     0,    0,    0,        0xe07cff, 120, harm: 120, life: 24, spread: 24, shines: 0xc050ff),      // the hottest there is: it melts stone
+            new Material("radiación", Kind.Energy, 0,   0,    0,    0,        0x9dff4a, 70, harm: 30, life: 16, spread: 14, shines: 0x3c8a14),      // goes straight on, and through what is not metal
         };
     }
 }

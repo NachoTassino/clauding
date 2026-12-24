@@ -5,7 +5,7 @@ namespace Core
 {
     // Checks of the newer materials and energies on the grid alone, with nothing of the window, so that they also run in a console
     // project in seconds. SelfTest runs them with the rest.
-    public static class MaterialTest
+    public static partial class MaterialTest
     {
         static Action<string, bool, string> add;
 
@@ -362,26 +362,28 @@ namespace Core
         }
 
         // every two materials side by side, and one poured on the other: none makes matter out of nothing, and none keeps at it for ever
+        // several copies share out what goes through every pair: each does one in so many
+        public static (int part, int of) share = (0, 1);
         public static void Pairs(Action<string, bool, string> report)
         {
             add = report;
-            int tried = 0; var grew = new List<string>(); var restless = new List<string>();
+            int tried = 0, which = 0; var grew = new List<string>(); var restless = new List<string>();
             for (int a = 1; a < Material.All.Length; a++)
                 for (int b = a; b < Material.All.Length; b++)
                 {
-                    if (a == (int)Mat.Actor || b == (int)Mat.Actor) continue;
+                    if (a == (int)Mat.Actor || b == (int)Mat.Actor || which++ % share.of != share.part) continue;
                     var g = Box(48, 48, (uint)(a * 100 + b));
                     Fill(g, (Mat)a, 1, 1, 23, 12); Fill(g, (Mat)b, 24, 1, 46, 12); Fill(g, (Mat)a, 28, 13, 40, 20); Fill(g, (Mat)b, 8, 13, 20, 20);
                     int start = Matter(g); tried++;
                     Run(g, 900);
                     // nothing else may add a single cell
                     if (Heavy(g) > start) grew.Add((Mat)a + "+" + (Mat)b + " " + start + ">" + Heavy(g));
-                    if (a == (int)Mat.Lava || b == (int)Mat.Lava) continue;            // it never cools: what it melts or boils beside it goes on
+                    if (a == (int)Mat.Lava || b == (int)Mat.Lava || a == (int)Mat.Uranium || b == (int)Mat.Uranium || g.Count(Mat.Lava) > 0) continue;            // it never cools: what it melts or boils beside it goes on. Nor does uranium stop giving off
                     for (int i = 0; i < 120 && g.Awake > 0; i++) Run(g, 400);
                     if (g.Awake > 0) restless.Add((Mat)a + "+" + (Mat)b);
                 }
             add("no two materials make matter out of nothing", grew.Count == 0, tried + " pairs; " + string.Join(", ", grew));
-            add("every two materials come to rest, but for lava", restless.Count == 0, tried + " pairs; " + string.Join(", ", restless));
+            add("every two materials come to rest, but for lava and uranium", restless.Count == 0, tried + " pairs; " + string.Join(", ", restless));
         }
         // cells of ice in the air, high over the floor, other than the block drawn at 60
         static int Hanging(Cells g) { int n = 0; for (int y = 8; y < 58; y++) for (int x = 1; x < g.W - 1; x++) if (g.Get(x, y) == Mat.Ice) n++; return n; }

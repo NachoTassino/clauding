@@ -10,12 +10,38 @@ namespace Core
         // what a loose material does to its neighbours before it moves. True when it is no longer there to move
         bool Reacts(int x, int y, int i, Mat m) => m switch
         {
-            Mat.Lava => Lava(x, y), Mat.Acid => Acid(x, y), Mat.Molecular => Acid(x, y), Mat.Molten => Molten(x, y, i), Mat.MoltenGlass => Molten(x, y, i),
+            Mat.Lava => Lava(x, y), Mat.Acid => Acid(x, y), Mat.Molecular => Acid(x, y), Mat.Molten or Mat.MoltenGlass or Mat.MoltenGold or Mat.MoltenSilver or Mat.MoltenCopper => Molten(x, y, i),
             Mat.Freezing => Freezing(x, y), Mat.Cement => Cement(x, y, i), Mat.Salt => Salt(x, y), Mat.Sodium => Sodium(x, y, i),
+            Mat.Soil => Soil(x, y), Mat.Snow => Snow(x, y), Mat.Phosphorus => Phosphorus(x, y, i),
             _ => false
         };
 
         static bool Wet(Mat m) => m == Mat.Water || m == Mat.Brine;
+
+        // loose earth lying in water packs, little by little
+        bool Soil(int x, int y)
+        {
+            if (Open(x, y - 1) || KindAt(x, y - 1) == Kind.Liquid) return false;
+            for (int k = 0; k < 8; k++)
+                if (Wet(Get(x + Ax[k], y + Ay[k]))) { Wake(x, y); if (Chance() >= .003f) return false; Harden(x, y, Mat.Dirt); return true; }
+            return false;
+        }
+
+        // snow goes in water, and on what is hot (see Heat)
+        bool Snow(int x, int y)
+        {
+            for (int k = 0; k < 8; k++)
+                if (Wet(Get(x + Ax[k], y + Ay[k]))) { Wake(x, y); if (Chance() >= .004f) return false; Set(x, y, Mat.Water); return true; }
+            return false;
+        }
+
+        // phosphorus with air beside it catches by itself in a few seconds
+        bool Phosphorus(int x, int y, int i)
+        {
+            for (int k = 0; k < 8 && life[i] == 0; k++)
+                if (Get(x + Ax[k], y + Ay[k]) == Mat.Air) { Wake(x, y); if (Chance() < .0001f) Ignite(x, y); return false; }
+            return false;
+        }
 
         // water boils off; brine leaves the salt that was in it
         void Boil(int x, int y) => Set(x, y, Get(x, y) == Mat.Brine && Chance() < .5f ? Mat.Salt : Mat.Steam);
@@ -29,7 +55,7 @@ namespace Core
                 var there = In(X, Y) ? Get(X, Y) : Mat.Rock;
                 // under brine it goes on dissolving into the water over that, or a heap would lie for ever under its own brine
                 for (int up = 0; there == Mat.Brine && up < Sight; up++) if (Get(X, ++Y) != Mat.Brine) there = Get(X, Y);
-                if (there != Mat.Water && there != Mat.Ice || !In(X, Y)) continue;
+                if (there != Mat.Water && there != Mat.Ice && there != Mat.Snow || !In(X, Y)) continue;
                 Wake(x, y);
                 if (Chance() >= (there == Mat.Water ? .03f : .02f)) continue;
                 Set(X, Y, Mat.Brine);
@@ -60,7 +86,7 @@ namespace Core
             Wake(x, y);
             if (Open(x, y - 1)) return false;
             bool rim = false;
-            for (int k = 0; k < 8 && !rim; k++) { var there = Get(x + Ax[k], y + Ay[k]); rim = there == Mat.Air || there == Mat.Rock; }
+            for (int k = 0; k < 8 && !rim; k++) { var there = Get(x + Ax[k], y + Ay[k]); rim = there == Mat.Air || there == Mat.Rock || there == Mat.Gravel; }
             if (Chance() > (rim ? .27f : .12f) || --life[i] != 0) return false;
             Harden(x, y, Mat.Rock);
             return true;
@@ -79,12 +105,13 @@ namespace Core
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (!In(X, Y)) continue;
                 var there = (Mat)mat[Y * W + X];
+                if (there == Mat.Ash) { Wake(x, y); if (Chance() >= .4f * keen) continue; Set(X, Y, Mat.Salt); Set(x, y, vapour ? Mat.Steam : Mat.Water); return true; }      // it undoes it: water and salt
                 float bite = vapour && Wet(there) ? 0 : Material.All[(int)there].eaten;
                 if (bite == 0) continue;
                 Wake(x, y);                                                // stay at it while there is something to eat
                 if (Chance() >= bite * keen) continue;
-                Set(X, Y, Mat.Fumes);
-                if (Chance() < .5f) { Set(x, y, Mat.Fumes); return true; }
+                Mat gas = Material.All[(int)there].fizzes; Set(X, Y, gas);
+                if (Chance() < .5f) { Set(x, y, gas); return true; }
             }
             // left in the open it slowly gives off gas
             if (me == Mat.Acid && Get(x, y + 1) == Mat.Air && Chance() < .0005f) Set(x, y + 1, Mat.Fumes);
@@ -110,7 +137,7 @@ namespace Core
         // What was drawn is terrain and stays where it is
         // shortcut: a piece of more than 600 cells counts as held, so a large block of ice hangs in mid air; look through all of it when that matters.
         void Harden(int x, int y, Mat m) { Set(x, y, m); life[y * W + x] = 1; }
-        static readonly bool[] Crusts = Array.ConvertAll(Material.All, m => m.loosens != Mat.Air);
+        static readonly bool[] Crusts = Array.ConvertAll(Material.All, m => m.loosens != Mat.Air && m.loosens != Mat.DiamondDust);      // (the life of a diamond is how much it shines)
         static bool Crust(byte m) => Crusts[m];
         int judged;                              // a cell `seen` after this was found to be held, in this same step
 
@@ -134,21 +161,21 @@ namespace Core
         }
         readonly List<int> piece = new List<int>();
 
-        // molten metal or glass: it heats like lava, water quenches it into metal sand or sand, and in the air it sets again in a while.
+        // molten metal or glass: it heats like lava, water quenches it into its powder, and in the air it sets again in a while.
         // True when it is no longer molten
         bool Molten(int x, int y, int i)
         {
-            bool metal = mat[i] == (byte)Mat.Molten;
+            ref readonly var info = ref Material.All[mat[i]];
             for (int k = 0; k < 8; k++)
             {
                 int X = x + Ax[k], Y = y + Ay[k];
                 if (!In(X, Y)) continue;
-                if (Wet((Mat)mat[Y * W + X])) { Boil(X, Y); Set(x, y, metal ? Mat.Filings : Mat.Sand); return true; }
+                if (Wet((Mat)mat[Y * W + X])) { Boil(X, Y); Set(x, y, info.quenched); return true; }
                 Heat(X, Y);
                 if (Material.All[mat[Y * W + X]].burns != 0 && Chance() < .1f) Ignite(X, Y);
             }
             Wake(x, y);
-            if (!Open(x, y - 1) && Chance() < .25f && --life[i] == 0) { Harden(x, y, metal ? Mat.Metal : Mat.Glass); return true; }      // not in mid air
+            if (!Open(x, y - 1) && Chance() < .25f && --life[i] == 0) { Harden(x, y, info.sets); return true; }      // not in mid air
             return false;
         }
 
@@ -158,7 +185,8 @@ namespace Core
             if (!In(x, y)) return;
             var there = (Mat)mat[y * W + x];
             if (there == Mat.Fumes || there == Mat.Gunpowder) Ignite(x, y);
-            else if (there == Mat.Ice && Chance() < .4f) Set(x, y, Mat.Water);
+            else if ((there == Mat.Ice || there == Mat.Snow) && Chance() < .4f) Set(x, y, Mat.Water);
+            else if (there == Mat.Clay && Chance() < .08f) Set(x, y, Mat.Rock);
             else if (there == Mat.Molecular && Chance() < .05f) Set(x, y, Mat.AcidVapour);
             else if (there == Mat.Acid && Chance() < .05f) Set(x, y, Mat.Fumes);
         }

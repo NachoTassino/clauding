@@ -88,7 +88,7 @@ public partial class SelfTest
             app.shots.Launch(g, new Vector2(290, 65.5f), Vector2.right, 0, Projectile.Drill, 1); app.shots.Step(g, app.bodies, app.exhaust);
             int rows = 0, ragged = 0; for (int y = 40; y <= 90; y++) { int gone = 0; for (int x = 300; x <= 330; x++) if (g.Get(x, y) == Mat.Air) gone++; if (gone == 31) rows++; else if (gone > 0) ragged++; }
             for (int i = 0; i < before.Length; i++) if (g.mat[i] != before[i] && g.mat[i] != (byte)Mat.Air) others++;
-            bool holds = Core.Material.All[k].tough > Projectile.Drill.digs;
+            bool holds = Core.Material.All[k].tough > Projectile.Drill.digs || m == Mat.Silver;
             if (holds ? rows + ragged > 0 : rows != 3 || ragged > 0 || others > 0 || was - g.Count(m) != 93) wrong.Add(m + " " + rows + " rows, " + ragged + " ragged, " + others + " turned into something else"); (holds ? cut : null)?.Add(m.ToString());
         }
         // aslant, the two edges are as straight
@@ -101,9 +101,11 @@ public partial class SelfTest
         Bare(); var d = Dummy(305); var e = Dummy(320); Fill(app.grid, Mat.Wood, 328, 12, 333, 60); int wood = app.grid.Count(Mat.Wood), whole = d.cells.Count; Fire(new Vector2(295, 27.5f), Vector2.right); app.Step(); Is("dummies " + Told(d) + " " + Told(e) + " " + d.cells.Count, Told(d) == 10 && Told(e) == 10 && d.cells.Count == whole && e.cells.Count == whole && app.grid.Count(Mat.Wood) == wood - 18);
         Bare(); d = Dummy(310); Fill(app.grid, Mat.Wood, 320, 12, 325, 60); wood = app.grid.Count(Mat.Wood); var o = new List<Thrown>(); Load(Module.Pierce, Projectile.Drill).Fire(o, new System.Random(1)); Fire(new Vector2(295, 27.5f), Vector2.right, o[0].what); app.Step(); Is("through a dummy " + Told(d), Told(d) == 10 && app.grid.Count(Mat.Wood) == wood - 18 && d.cells.Count == d.shape.Count);
         Bare(); app.player.MoveTo(310, 12); app.immortal = false; float health = app.player.Health; Fire(new Vector2(295, 27), Vector2.right); Is("him", app.player.Health == health && His(app.grid, app.player) == Player.Wide * Player.Tall); app.immortal = true;
+        // off a plate of silver aslant, which stays whole: it turns and cuts what is above
+        Bare(); for (int k = 0; k < 30; k++) Fill(app.grid, Mat.Silver, 320 + k, 12 + k, 326 + k, 12 + k); Fill(app.grid, Mat.Wood, 322, 45, 350, 49); wood = app.grid.Count(Mat.Wood); int plate = app.grid.Count(Mat.Silver); Fire(new Vector2(318, 27.5f), Vector2.right); int through = wood - app.grid.Count(Mat.Wood); Is("off silver " + through + ", which loses " + (plate - app.grid.Count(Mat.Silver)), through > 10 && app.grid.Count(Mat.Silver) == plate);
         // off what it cannot cut, with bounces; and longer with speed
         Bare(); Fill(app.grid, Mat.Crystal, 330, 12, 340, 100); Fill(app.grid, Mat.Wood, 280, 70, 329, 72); wood = app.grid.Count(Mat.Wood); o.Clear(); Load(Module.Bounce, Module.Faster, Projectile.Drill).Fire(o, new System.Random(1)); app.shots.Launch(app.grid, new Vector2(300, 30), new Vector2(.7071f, .7071f), 0, o[0].what, o[0].speed); app.Step(); Is("bounced " + (wood - app.grid.Count(Mat.Wood)), wood - app.grid.Count(Mat.Wood) > 8 && app.grid.Count(Mat.Crystal) == 11 * 89);
-        Add("a laser cuts clean through all but " + string.Join(", ", cut) + ", and through what lives", wrong.Count == 0 && cut.Count == 1, wrong.Count == 0 ? "three rows of each material and nothing else; crate, metal and barrel in two; two dummies hurt and whole, and the wall behind them cut" : "WRONG: " + string.Join("; ", wrong));
+        Add("a laser cuts clean through all but " + string.Join(", ", cut) + ", and through what lives", wrong.Count == 0 && cut.Count == 3, wrong.Count == 0 ? "three rows of each material and nothing else; crate, metal and barrel in two; two dummies hurt and whole, and the wall behind them cut" : "WRONG: " + string.Join("; ", wrong));
     }
 
     void EachModule()

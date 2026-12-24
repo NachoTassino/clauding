@@ -77,6 +77,7 @@ namespace Core
             for (int dx = 0; dx < Wide; dx++) { Touch(atX + dx, atY - 1); Touch(atX + dx, atY + Tall); }
             int hurt = Cells.Due(ref owed, Math.Min(worst, (sum + Wide - 1) / Wide));      // as many cells as he is wide are enough for all of it
 
+            if (grid.Dosed > 0) { hurt += 2 * grid.Dosed; worst = 1; grid.Dosed = 0; }      // radiation goes into him, rather than touch him
             int blow = 0, most = 45; float px = 0, py = 0;
             foreach (var blast in grid.blasts)
             {

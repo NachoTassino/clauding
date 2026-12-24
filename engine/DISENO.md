@@ -6,7 +6,7 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 
 ## Medidas (tomadas de tu Noita)
 
-- Sala de **1708 × 484 celdas**, vista por una ventana de 854 × 484 que sigue al jugador: el doble de ancho y de alto que la imagen de Noita (427 × 242). Se amplía en números enteros; con Z se ve entera.
+- Sala de **3416 × 484 celdas**, vista por una ventana de 854 × 484 que sigue al jugador: cuatro veces el ancho y el doble de alto que la imagen de Noita (427 × 242). Se amplía en números enteros; con Z se ve entera.
 - **60 pasos por segundo.**
 - Jugador: caja de 10 × 28 celdas (lo que mide el astronauta), corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala. Pesa 1200 sobre lo que pisa; las cajas son de 32 × 32.
 
@@ -55,6 +55,40 @@ Agregados después, en tres tandas de cinco (más dos que salen de las reaccione
 | Electricidad | energía | suelta: chispas que saltan a lo que conduce. Adentro (`charge`): corre por metal, arena de metal y mercurio, menos por salmuera y ácido, poco por agua; enciende lo que arde; en la arena deja hilos de vidrio |
 | Frío | energía | cae como nieve: congela agua, fragua lo derretido, apaga fuego, condensa vapor; se gasta. Lo que se forma solo (hielo, piedra, metal, vidrio) se suelta si no se sostiene en nada; lo dibujado queda |
 | Magnetismo | energía | atrae arena de metal y objetos de metal mientras dura; el terreno de metal no se mueve |
+
+### Piedras, minerales y sus polvos
+
+Todo sale de la tabla (`Sim/Materials.cs`): en qué se funde cada cosa y con cuánto calor (`melts`, `melting`: 1 lava, 2 termita, 3 plasma), en qué se endurece (`sets`), en qué lo vuelve el agua (`quenched`), qué gas suelta con ácido (`fizzes`) y en qué se desarma (`loosens`).
+
+| Terreno | Qué tiene de propio |
+|---|---|
+| Tierra | la cava cualquier disparo; se deshace en tierra suelta |
+| Arcilla | fuego y lava la cuecen y queda piedra; al ácido casi no le importa |
+| Granito | muy duro: sólo láser, bombas y plasma; deja grava |
+| Mármol | se quiebra; con ácido hace espuma y suelta gas pesado, que apaga el fuego |
+| Obsidiana | dura de cavar y fácil de quebrar; el ácido no la toca. Sale de lava sobre nieve |
+| Oro | blando y el más pesado: se hunde hasta en mercurio. El ácido no lo toca; conduce |
+| Plata | conduce y guarda la carga más tiempo; **refleja los láseres** sin gastarse |
+| Cobre | electrificado, hace **magnetismo** a su alrededor |
+| Diamante | nada lo cava; la radiación lo hace brillar; el plasma lo vuelve carbón. Sale de una explosión grande dentro de carbón |
+| Uranio | larga radiación; una explosión, el plasma o demasiada radiación lo hacen estallar, más cuanto más haya junto |
+
+| Polvo | Qué tiene de propio |
+|---|---|
+| Tierra suelta | apoyada en agua, se compacta en tierra |
+| Grava | con cemento, fragua antes |
+| Ceniza | neutraliza el ácido: queda agua y sal. La dejan madera y carbón al quemarse |
+| Nieve | flota, se derrite en agua y con calor, y la sal la vuelve salmuera |
+| Azufre | arde y su humo es vapor ácido |
+| Fósforo | se prende solo al aire en unos segundos; bajo el agua se conserva |
+| Polvo de oro, plata y cobre | conducen y se funden como su metal |
+| Polvo de diamante | sólo el plasma lo cambia: ceniza |
+
+Oro, plata y cobre tienen además su líquido derretido.
+
+**Plasma:** la energía más caliente. Funde piedra en lava y todo lo demás que se funda; en oxígeno se propaga. Aparece cuando una chispa toca oxígeno. **Radiación:** va derecho y atraviesa todo menos el metal, perdiéndose de a poco (en líquidos, menos). Carga cristales, enciende diamantes, excita uranio, prende fósforo y gas, y lastima al jugador.
+
+La sala mide ahora **3416 × 484**: la mitad derecha es de lo nuevo, con un ejemplo de cada interacción.
 
 **La gravedad es la misma para todo** (350 celdas/s²). El peso decide qué se hunde en qué, cuánto salpica al caer y con qué velocidad se hunde en un líquido.
 

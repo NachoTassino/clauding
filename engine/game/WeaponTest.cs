@@ -57,7 +57,7 @@ public partial class SelfTest
     {
         var told = new List<string>(); bool good = true;
         void Say(string what, bool right) { good &= right; told.Add(what + (right ? "" : " WRONG")); }
-        foreach (var (m, digs) in new[] { (Mat.Rock, false), (Mat.Metal, false), (Mat.Crystal, false), (Mat.Coal, false), (Mat.Wood, true), (Mat.Ice, true) })
+        foreach (var (m, digs) in new[] { (Mat.Rock, false), (Mat.Metal, false), (Mat.Crystal, false), (Mat.Coal, false), (Mat.Wood, true), (Mat.Ice, true), (Mat.Dirt, true), (Mat.Clay, true), (Mat.Gold, true), (Mat.Granite, false), (Mat.Silver, false), (Mat.Copper, false), (Mat.Diamond, false), (Mat.Uranium, false) })
         {
             Bare(); var g = app.grid; Fill(g, m, 300, 12, 330, 80); int was = g.Count(m); Bolts(5); int lost = was - g.Count(m);
             Say(m + " -" + lost, digs ? lost > 25 && lost < 110 : lost == 0);
