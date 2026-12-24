@@ -927,17 +927,18 @@ public partial class SelfTest : Script
         float surface = seen.levels.TryGetValue(Mat.Water, out var lv) ? lv : 0; int cy = Mathf.RoundToInt(seen.physics.position.y * 10), sandy = Blue(320, 15); var boat = app.bodies.list.Find(b => b != seen);
         int inside = Mathf.RoundToInt(surface) - 5, bx = Mathf.RoundToInt(boat.physics.position.x * 10); int wetRows = 0; foreach (var c in app.veil.over) if (c.a > 0) wetRows++;
         float Along(int y) { float sum = 0; for (int x = 340; x <= 360; x++) sum += Blue(x, y); return sum / 21; }      // (its grain is drawn by lot: one cell says little)
-        Add("what is under a liquid is seen through it", Along(cy - 12) > Along(cy + 12) + 18 && sandy > -40 && app.grid.Get(bx, inside) == Mat.Air && Blue(bx, inside) < 15 && wetRows > 25 && wetRows < Figure.H - 8,
+        Add("what is under a liquid is seen through it", Along(cy - 12) > Along(cy + 12) + 10 && sandy > -40 && app.grid.Get(bx, inside) == Mat.Air && Blue(bx, inside) < 15 && wetRows > 25 && wetRows < Figure.H - 8,
             "crate, blue under " + Blue(350, cy - 12) + " and over " + Blue(350, cy + 12) + " the surface at " + surface.ToString("0") + "; sand " + sandy + "; inside the boat " + Blue(bx, inside) + "; " + wetRows + " rows of the model wet");
 
         // the shine is on the surface, and not under what is in the water, him included
         app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Rock, 300, 12, 305, 90); Fill(app.grid, Mat.Rock, 500, 12, 505, 90); Fill(app.grid, Mat.Water, 306, 12, 499, 80);
         app.player.MoveTo(400, 45); app.DropBox(new Vector2(350, 90)); for (int i = 0; i < 40; i++) app.Step(); app.Draw();
         int Light(int x, int y) { var c = app.Seen(x, y); return c.r + c.g + c.b; }
-        int plainWater = Light(450, 40), feet = 0, top = 0; for (int x = app.player.Cx; x < app.player.Cx + Player.Wide; x++) feet = Mathf.Max(feet, Light(x, app.player.Cy - 1));
-        int topRow = 0; for (int y = 12; y < 100; y++) if (app.grid.Get(450, y) == Mat.Water) topRow = y; top = Light(450, topRow);
-        var box = app.bodies.list[0]; int keel = 0; for (int x = box.x0; x <= box.x1; x++) if (app.grid.Get(x, box.y0 - 1) == Mat.Water) keel = Mathf.Max(keel, Light(x, box.y0 - 1));
-        Add("only the surface of the water shines", app.player.Cy > 14 && app.grid.Get(app.player.Cx + 4, app.player.Cy - 1) == Mat.Water && feet < plainWater + 30 && keel < plainWater + 30 && top > plainWater + 60, "water " + plainWater + ", its surface " + top + ", under his feet " + feet + ", under a crate " + keel);
+        int Over(int x, int y) => Light(x, y) - Light(x, y - 3);      // (than the water just under it: it is clearer in some places than in others)
+        int plainWater = Light(450, 40), feet = 0, top = 0; for (int x = app.player.Cx; x < app.player.Cx + Player.Wide; x++) feet = Mathf.Max(feet, Over(x, app.player.Cy - 1));
+        int topRow = 0; for (int y = 12; y < 100; y++) if (app.grid.Get(450, y) == Mat.Water) topRow = y; top = Over(450, topRow);
+        var box = app.bodies.list[0]; int keel = 0; for (int x = box.x0; x <= box.x1; x++) if (app.grid.Get(x, box.y0 - 1) == Mat.Water) keel = Mathf.Max(keel, Over(x, box.y0 - 1));
+        Add("only the surface of the water shines", app.player.Cy > 14 && app.grid.Get(app.player.Cx + 4, app.player.Cy - 1) == Mat.Water && feet < 24 && keel < 24 && top > 45, "water " + plainWater + ", its surface over it " + top + ", under his feet " + feet + ", under a crate " + keel);
 
         // a pool of lava lights the air over it, orange, and hardly what is behind a wall
         app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Lava, 300, 12, 340, 30); Fill(app.grid, Mat.Rock, 350, 12, 370, 120);

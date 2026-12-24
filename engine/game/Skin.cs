@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 using Core;
 using Engine;
 
-// The texture of the solids, and of two liquids. One picture for each, of details of a few cells, so that the smallest piece shows several whole and
+// The texture of the solids and of the liquids. One picture for each, of details of a few cells, so that the smallest piece shows several whole and
 // looks made of it, not cut out of a painting; nothing in it is large but a faint change of light. The picture is larger than the
 // room, so that on the screen it never repeats. It holds tones, not colours: a tone is a place in the material's own ramp of
 // colours. Terrain reads it where each cell is, so that a hole shows the same stone cut; an object takes its piece with it. A new
@@ -32,65 +32,104 @@ public static class Skin
     public static void Make()
     {
         if (Has((int)Mat.Rock)) return;
-        Paint(Mat.Rock, Rock, 0x282530, 0x3f3b48, 0x524d5b, 0x625d6b, 0x7a7584, 0x6e5c58);
-        Paint(Mat.Coal, Coal, 0x100e13, 0x1e1b22, 0x2b2730, 0x3a3541, 0x57515f, 0x8f93a6);
-        Paint(Mat.Ice, Ice, 0x3f6f8f, 0x6fa3bd, 0x93c2d6, 0xb4dbe8, 0xe2f6fb, 0xffffff);
-        Paint(Mat.Crystal, Crystal, 0x1d163d, 0x382b6c, 0x55449a, 0x7a63c4, 0xb29df0, 0xdcc9ff);
-        Paint(Mat.Wood, new Planks().Tone, 0x40260f, 0x6f4520, 0x94602e, 0xaa7339, 0xc99252, 0x5a3417);
-        Paint(Mat.Metal, Metal, 0x3b434f, 0x69778a, 0x8595a7, 0x9dadbe, 0xc9d6e2, 0x8a5a3c);
-        Paint(Mat.Glass, Glass, 0x36514f, 0x54756f, 0x6b908a, 0x86aba3, 0xb9d8cf, 0xf0fffa);
-        Paint(Mat.Dirt, Dirt, 0x2a1b14, 0x432c1f, 0x573a29, 0x6b4a34, 0x866248, 0x8f8578);
-        Paint(Mat.Clay, Clay, 0x4b2f26, 0x935f4a, 0xb57c62, 0xc89378, 0xe0b79c, 0xecd6c2);
-        Paint(Mat.Granite, Granite, 0x2b272c, 0x5b5257, 0x7f7376, 0x9d8e8e, 0xcdc2bf, 0xb87a70);
-        Paint(Mat.Marble, Marble, 0x8b8f9b, 0xb4b5bb, 0xcfcdcb, 0xdedbd6, 0xf4f2ee, 0x8a86a0);
-        Paint(Mat.Obsidian, Obsidian, 0x08070d, 0x13101c, 0x1d182a, 0x2d2640, 0x5d5480, 0xc6c0ea);
-        Paint(Mat.Gold, Gold, 0x6b430f, 0xa66f18, 0xcf9524, 0xe9b637, 0xfbdc72, 0xfff6cf);
-        Paint(Mat.Silver, Silver, 0x5a6070, 0x8a92a2, 0xadb4c1, 0xc9cfd9, 0xe9edf3, 0xffffff);
-        Paint(Mat.Copper, Copper, 0x55281a, 0x874427, 0xae5f36, 0xc87a4a, 0xeba678, 0x58a88c);
-        Paint(Mat.Diamond, Diamond, 0x4f93ab, 0x79bccd, 0x9ed9e4, 0xc0edf2, 0xe6fbfd, 0xffffff);
-        Paint(Mat.Uranium, Uranium, 0x141b12, 0x25321d, 0x374a29, 0x4b6236, 0x6b8449, 0xb6f04a);
-        Paint(Mat.Tin, Tin, 0x7f827c, 0xa9aca5, 0xc3c6bf, 0xd8dad3, 0xf1f2ec, 0xfffff8);
-        Paint(Mat.Zinc, Zinc, 0x4f6472, 0x748b9a, 0x94abb8, 0xb4c8d2, 0xdbe8ee, 0xf4fbff);
-        Paint(Mat.Lead, Lead, 0x25282f, 0x3d424c, 0x505662, 0x636a77, 0x858d9a, 0xaeb0b0);
-        Paint(Mat.Nickel, Nickel, 0x5d5843, 0x8c8569, 0xaea689, 0xcac3a7, 0xebe6d0, 0xfffbe8);
-        Paint(Mat.Bronze, Bronze, 0x3a2610, 0x6b4819, 0x916326, 0xb07d36, 0xd8a656, 0x4f8a78);
-        Paint(Mat.Brass, Brass, 0x7a6218, 0xab8c2c, 0xccae45, 0xe2c964, 0xf8ea9c, 0xfffbd8);
-        Paint(Mat.RoseGold, RoseGold, 0x7d4336, 0xb56c58, 0xd58d76, 0xe9ab94, 0xfbd3c2, 0xfff2ea);
-        Paint(Mat.Sterling, Sterling, 0x59627c, 0x97a2ba, 0xc2cbdc, 0xe0e6f0, 0xfafcff, 0xffffff);
-        Paint(Mat.Electrum, Electrum, 0x8b8246, 0xbbb16c, 0xd9d08e, 0xebe4b0, 0xfbf8da, 0xffffff);
-        Paint(Mat.Cupronickel, Cupronickel, 0x5f534c, 0x8d7f76, 0xaa9c92, 0xc3b7ad, 0xe3dad2, 0xc9835f);
-        Paint(Mat.Solder, Solder, 0x5c646c, 0x868f97, 0xa3acb3, 0xbfc7cc, 0xe6ebee, 0xffffff);
-        Paint(Mat.Steel, Steel, 0x2a333d, 0x4b5866, 0x657484, 0x8292a3, 0xb6c4d1, 0x5f8fd0);
-        Paint(Mat.Slag, Slag, 0x1f1a17, 0x352d28, 0x483e36, 0x5b4f44, 0x776858, 0x8c4a24);
+        // (dark, and few colours: each dull and dirty, told from the others by its hue and by how it is worn. The last of each is the odd one: a stain, a vein, a gleam)
+        Paint(Mat.Rock, Rock, 0x0d0e10, 0x1d1e21, 0x2d2e31, 0x3f3f41, 0x5b5956, 0x38271c);
+        Paint(Mat.Coal, Coal, 0x040405, 0x0c0c0e, 0x161618, 0x232326, 0x37373a, 0x5b5f66);
+        Paint(Mat.Ice, Ice, 0x0b171c, 0x162a32, 0x26434d, 0x3c616a, 0x648a8f, 0x93b3b3);
+        Paint(Mat.Crystal, Crystal, 0x08060f, 0x171125, 0x2a1f42, 0x443268, 0x6d5594, 0xa48fc4);
+        Paint(Mat.Wood, new Planks().Tone, 0x0f0a07, 0x21170f, 0x35261a, 0x4a3625, 0x665039, 0x2a180d);
+        Paint(Mat.Metal, Metal, 0x0e1012, 0x24282b, 0x393f43, 0x50575b, 0x7b8385, 0x6a331a);
+        Paint(Mat.Glass, Glass, 0x13201f, 0x223634, 0x334b48, 0x496561, 0x76958f, 0xaec7c0);
+        Paint(Mat.Dirt, Dirt, 0x0c0907, 0x1d1510, 0x2f221a, 0x423126, 0x5a4636, 0x5a544c);
+        Paint(Mat.Clay, Clay, 0x120c09, 0x31211a, 0x4c342a, 0x65493b, 0x846352, 0x947463);
+        Paint(Mat.Granite, Granite, 0x0c0b0d, 0x1f1d20, 0x353236, 0x4d494b, 0x7d766f, 0x57241f);
+        Paint(Mat.Marble, Marble, 0x1c1d1f, 0x3e3f41, 0x5c5c5c, 0x787672, 0x9d9890, 0x151112);
+        Paint(Mat.Obsidian, Obsidian, 0x040406, 0x0d0c12, 0x191721, 0x2b2836, 0x534f60, 0x8b879a);
+        Paint(Mat.Gold, Gold, 0x1a1006, 0x3f280d, 0x694716, 0x926823, 0xbd9040, 0xdeb96c);
+        Paint(Mat.Silver, Silver, 0x141518, 0x2f3136, 0x53565c, 0x7a7d83, 0xa2a5a8, 0xc6c8c8);
+        Paint(Mat.Copper, Copper, 0x170b07, 0x3a1c11, 0x5f301d, 0x82482d, 0xaa6a47, 0x29483f);
+        Paint(Mat.Diamond, Diamond, 0x0d181d, 0x1c3239, 0x32535b, 0x4a6e73, 0x74979a, 0xaac4c2);
+        Paint(Mat.Uranium, Uranium, 0x070a06, 0x12180f, 0x1f2819, 0x2f3b25, 0x465437, 0x7da33a);
+        Paint(Mat.Tin, Tin, 0x24251f, 0x46483f, 0x66685d, 0x82847a, 0xa2a398, 0xb8b9ad);
+        Paint(Mat.Zinc, Zinc, 0x1b252c, 0x34444d, 0x4e6069, 0x6a7e87, 0x90a2a8, 0xaababd);
+        Paint(Mat.Lead, Lead, 0x0c0d10, 0x1b1d22, 0x2a2d33, 0x3b3f47, 0x565b63, 0x7a7c7a);
+        Paint(Mat.Nickel, Nickel, 0x1a1916, 0x33312b, 0x4d4b43, 0x68655a, 0x8b8779, 0xaea999);
+        Paint(Mat.Bronze, Bronze, 0x120b04, 0x2e1e0d, 0x4b3317, 0x694a24, 0x8f6b3b, 0x37584c);
+        Paint(Mat.Brass, Brass, 0x1b1507, 0x40330f, 0x66531d, 0x89722f, 0xb19950, 0xcbb873);
+        Paint(Mat.RoseGold, RoseGold, 0x22110d, 0x4d2b22, 0x754638, 0x976151, 0xbd8876, 0xd4a797);
+        Paint(Mat.Sterling, Sterling, 0x141720, 0x303644, 0x565e6e, 0x828b9a, 0xb0b7c0, 0xd6dade);
+        Paint(Mat.Electrum, Electrum, 0x1c1a0d, 0x403c20, 0x676137, 0x898251, 0xb0a976, 0xcbc596);
+        Paint(Mat.Cupronickel, Cupronickel, 0x181412, 0x352d29, 0x534842, 0x70635c, 0x94867e, 0x7c4a34);
+        Paint(Mat.Solder, Solder, 0x14171a, 0x2c3236, 0x495055, 0x666e72, 0x8d9497, 0xa8adae);
+        Paint(Mat.Steel, Steel, 0x0b0f13, 0x1b2229, 0x2e3841, 0x44515c, 0x6d7d89, 0x4a2a1a);
+        Paint(Mat.Slag, Slag, 0x080706, 0x171310, 0x282119, 0x3a3026, 0x544738, 0x482211);
         Paint(Mat.Fungus, Fungus, 0x14120f, 0x2a261f, 0x413a2f, 0x5c5342, 0x857a5f, 0x3f7f6d);
         Grain(Mat.FungusDust, .05f, 0x322c22, 0x4d4535, 0x6b614b, 0x8b8066, 0x4a9480);
-        Grain(Mat.SlagDust, .09f, 0x2b2420, 0x41372f, 0x56493e, 0x6e5f50, 0x9a5026);
         // powders: every grain has its own tone of a ramp and takes it along, a few of them the odd one
-        Grain(Mat.Soil, .04f, 0x3a271c, 0x553b2a, 0x6e4e39, 0x89664b, 0x9b9184);
-        Grain(Mat.Gravel, .06f, 0x3e3a42, 0x625c65, 0x868089, 0xaca6ac, 0x7d655c);
-        Grain(Mat.Ash, .03f, 0x55524f, 0x7a7672, 0x97938e, 0xb9b5b0, 0x2a2725);
-        Grain(Mat.Snow, .05f, 0xc3d6e6, 0xdbe7f1, 0xeff5fa, 0xffffff, 0xa9cfee);
-        Grain(Mat.Sulphur, .05f, 0x9c8518, 0xc6ac22, 0xe0c936, 0xf3e36a, 0xfffbc4);
-        Grain(Mat.Phosphorus, .04f, 0xa8a57e, 0xcac69e, 0xe2deba, 0xf5f2da, 0xc6ff9a);
-        Grain(Mat.GoldDust, .08f, 0x8a5a14, 0xbd831f, 0xdca22e, 0xf2c750, 0xfff3bd);
-        Grain(Mat.SilverDust, .08f, 0x6d7484, 0x969eae, 0xb6bdc9, 0xd6dbe3, 0xffffff);
-        Grain(Mat.CopperDust, .08f, 0x6a3420, 0x964e2e, 0xb9693f, 0xd88c5c, 0xffc79c);
-        Grain(Mat.DiamondDust, .14f, 0x74b2c4, 0x9ed2de, 0xc2e8ef, 0xe2f7fa, 0xffffff);
-        Grain(Mat.TinDust, .05f, 0x868982, 0xa8aba4, 0xc4c7c0, 0xe2e4dd, 0xffffff);
-        Grain(Mat.ZincDust, .06f, 0x586c79, 0x7b919f, 0x9db2be, 0xc2d3dc, 0xf4fbff);
-        Grain(Mat.LeadDust, .04f, 0x2f333b, 0x474c57, 0x5d6470, 0x7a818e, 0xaeb0b0);
-        Grain(Mat.NickelDust, .06f, 0x6b654e, 0x928b70, 0xb3ac90, 0xd3cdb4, 0xfffbe8);
-        Grain(Mat.BronzeDust, .06f, 0x4b3214, 0x75501e, 0x9b6c2b, 0xc18e43, 0x5b9683);
-        Grain(Mat.BrassDust, .08f, 0x856c1f, 0xb09132, 0xd0b34b, 0xeed677, 0xfffbd8);
-        Grain(Mat.RoseGoldDust, .08f, 0x8a4c3e, 0xb9705d, 0xd9927c, 0xf0b9a4, 0xfff2ea);
-        Grain(Mat.SterlingDust, .1f, 0x717c96, 0xa3aec4, 0xcad2e1, 0xeaeff6, 0xffffff);
-        Grain(Mat.ElectrumDust, .08f, 0x988e50, 0xc0b672, 0xdcd494, 0xf3edc0, 0xffffff);
-        Grain(Mat.CupronickelDust, .06f, 0x6b5e56, 0x91837a, 0xb0a298, 0xcfc4ba, 0xd98f68);
-        Grain(Mat.SolderDust, .06f, 0x656d75, 0x8a939b, 0xa8b1b8, 0xcad2d7, 0xffffff);
-        Grain(Mat.SteelDust, .05f, 0x343e49, 0x525f6d, 0x6f7e8e, 0x93a3b3, 0x8fb8f0);
-        // the two liquids that have a body: read at a place that wanders, see Flow
-        Paint(Mat.Lava, Lava, 0x5a180a, 0x9c2f0e, 0xd64a13, 0xf2701e, 0xffa53c, 0xffd873);
-        Paint(Mat.Mercury, Mercury, 0x5d6472, 0x868e9d, 0xaab2c0, 0xccd2dc, 0xeef1f6, 0xffffff);
+        Grain(Mat.Sand, .02f, 0x423625, 0x584933, 0x6c5b42, 0x857355, 0x2e2a26);
+        Grain(Mat.Gunpowder, .04f, 0x131314, 0x212122, 0x303031, 0x434241, 0x6a6660);
+        Grain(Mat.Filings, .04f, 0x1c2023, 0x30363a, 0x474e52, 0x646c70, 0x5c2f1b);
+        Grain(Mat.Salt, .02f, 0x77736c, 0x8c8881, 0x9e9a92, 0xb4b0a7, 0x5d564d);
+        Grain(Mat.Thermite, .05f, 0x27120d, 0x401f17, 0x583024, 0x704334, 0x777a78);
+        Grain(Mat.Sodium, .03f, 0x5a5444, 0x726b57, 0x8a826b, 0xa39a80, 0x3f3a30);
+        Grain(Mat.SlagDust, .06f, 0x120f0c, 0x211b16, 0x31291f, 0x44392c, 0x5e2b13);
+        Grain(Mat.Soil, .03f, 0x1a120d, 0x2a1f17, 0x3b2c21, 0x4f3c2e, 0x5a544c);
+        Grain(Mat.Gravel, .04f, 0x1c1c1e, 0x323234, 0x49484a, 0x64615f, 0x49301f);
+        Grain(Mat.Ash, .03f, 0x2c2a29, 0x41403e, 0x545250, 0x6c6966, 0x121111);
+        Grain(Mat.Snow, .04f, 0x7d929c, 0x94a7ae, 0xa9babe, 0xc0cdcd, 0x62808e);
+        Grain(Mat.Sulphur, .04f, 0x4f4610, 0x6d611a, 0x8a7d28, 0xa69a45, 0x37300e);
+        Grain(Mat.Phosphorus, .04f, 0x5f5d45, 0x7a785b, 0x949273, 0xadab8d, 0x8fb672);
+        Grain(Mat.GoldDust, .05f, 0x442c0e, 0x694817, 0x8e6723, 0xb18a3c, 0xdeb96c);
+        Grain(Mat.SilverDust, .05f, 0x34373d, 0x555960, 0x75797f, 0x979a9e, 0xc6c8c8);
+        Grain(Mat.CopperDust, .05f, 0x361a10, 0x57301e, 0x7a462c, 0x9a6040, 0x35645a);
+        Grain(Mat.DiamondDust, .08f, 0x34545c, 0x4d7177, 0x6b9092, 0x8fb0af, 0xc4dad6);
+        Grain(Mat.TinDust, .04f, 0x45473f, 0x5f6157, 0x797b70, 0x95978b, 0x2d2e28);
+        Grain(Mat.ZincDust, .04f, 0x31414a, 0x4a5c65, 0x647880, 0x82959b, 0xaababd);
+        Grain(Mat.LeadDust, .03f, 0x16181c, 0x25282e, 0x363a41, 0x4c5058, 0x7a7c7a);
+        Grain(Mat.NickelDust, .04f, 0x39341f, 0x564f39, 0x736b52, 0x90876d, 0xbfb79f);
+        Grain(Mat.BronzeDust, .05f, 0x251809, 0x412c13, 0x5f4320, 0x7d5c30, 0x37584c);
+        Grain(Mat.BrassDust, .05f, 0x40330f, 0x62501c, 0x826c2e, 0xa38b47, 0xcbb873);
+        Grain(Mat.RoseGoldDust, .05f, 0x482820, 0x6c4034, 0x8d5a4b, 0xad7a69, 0xd4a797);
+        Grain(Mat.SterlingDust, .06f, 0x3a4150, 0x5d6575, 0x808999, 0xa5adb8, 0xd6dade);
+        Grain(Mat.ElectrumDust, .05f, 0x413d21, 0x635d36, 0x857e50, 0xa59e6e, 0xcbc596);
+        Grain(Mat.CupronickelDust, .05f, 0x302925, 0x4c423c, 0x695d56, 0x877a72, 0x7c4a34);
+        Grain(Mat.SolderDust, .04f, 0x2c3236, 0x474e53, 0x62696e, 0x80878a, 0xa8adae);
+        Grain(Mat.SteelDust, .04f, 0x151b21, 0x28313a, 0x3d4853, 0x576570, 0x7d8d98);
+        // the energies: no longer one bright colour, but from their heart to their edge
+        Grain(Mat.Fire, .06f, 0x4a1007, 0x8f2b0b, 0xc65517, 0xe08a36, 0xf4cb84);
+        Grain(Mat.Spark, .1f, 0x1f4a66, 0x3d7a99, 0x72abc0, 0xaed0d6, 0xeaf6f4);
+        Grain(Mat.Magnet, .06f, 0x2a0f35, 0x4b1d5b, 0x713287, 0x9553a8, 0xc896d4);
+        Grain(Mat.Frost, .08f, 0x4a6d78, 0x6d919a, 0x93b3b8, 0xb8cfd0, 0xe2eeec);
+        Grain(Mat.Plasma, .1f, 0x3d1658, 0x6b2f90, 0x9a55bd, 0xc48cd9, 0xf0dcf4);
+        Grain(Mat.Radiation, .06f, 0x24380f, 0x42631c, 0x67912c, 0x91b84c, 0xd0e69a);
+        // the liquids: read at a place that wanders, see Flow. What is molten has one picture for all, each with its colours
+        Paint(Mat.Lava, Lava, 0x0c0605, 0x240c07, 0x5a1a0a, 0xa5390f, 0xe07a26, 0xf2b45e);
+        Paint(Mat.Mercury, Mercury, 0x0e1013, 0x23272c, 0x434950, 0x747b82, 0xb4babd, 0xd8dcdc);
+        Paint(Mat.Water, Murk, 0x0f1d1e, 0x172a2b, 0x1f3738, 0x294546, 0x365656, 0x4d6e6b);
+        Like(Mat.Water, Mat.Brine, 0x151f1c, 0x202d28, 0x2c3b34, 0x3a4b41, 0x4c5f52, 0x6d7d6c);
+        Like(Mat.Water, Mat.Oil, 0x090705, 0x120e08, 0x1d170c, 0x2b2211, 0x3f3319, 0x4a3a4f);
+        Like(Mat.Water, Mat.Acid, 0x26300a, 0x39470d, 0x4f6112, 0x687d1b, 0x879c30, 0xb3c45e);
+        Like(Mat.Water, Mat.Molecular, 0x33290a, 0x4e3f0c, 0x6c5810, 0x8b731a, 0xa99034, 0xcbb765);
+        Like(Mat.Water, Mat.Freezing, 0x0e2f3a, 0x15444f, 0x1f5c67, 0x33777f, 0x55979a, 0x98c3c0);
+        Like(Mat.Water, Mat.Cement, 0x3a3936, 0x474642, 0x54524e, 0x625f5a, 0x74716b, 0x2e2d2b);
+        Paint(Mat.Molten, Melt, 0x2a0e07, 0x5a1d0b, 0x9c3f12, 0xd2762a, 0xeab068, 0xf4d29c);
+        Like(Mat.Molten, Mat.MoltenGlass, 0x24120d, 0x4d2415, 0x844322, 0xb56a3a, 0xd3976a, 0xe8c4a0);
+        Like(Mat.Molten, Mat.MoltenGold, 0x2b1305, 0x5f2f0a, 0xa05f14, 0xd39429, 0xeabf63, 0xf5de9e);
+        Like(Mat.Molten, Mat.MoltenSilver, 0x261816, 0x54363a, 0x8f665f, 0xc09a8c, 0xddc3b5, 0xf0e2d8);
+        Like(Mat.Molten, Mat.MoltenCopper, 0x260a06, 0x59180b, 0x9b3215, 0xca5a30, 0xe08e62, 0xefc09f);
+        Like(Mat.Molten, Mat.MoltenTin, 0x23201d, 0x474139, 0x787063, 0xa69d8d, 0xc8c0b0, 0xe0dace);
+        Like(Mat.Molten, Mat.MoltenZinc, 0x1a2023, 0x3a4346, 0x687377, 0x97a1a3, 0xbdc4c3, 0xdadedb);
+        Like(Mat.Molten, Mat.MoltenLead, 0x151418, 0x2d2b31, 0x4d4a50, 0x757074, 0x9d9795, 0xbfb8b0);
+        Like(Mat.Molten, Mat.MoltenNickel, 0x261608, 0x543413, 0x8f6426, 0xc29448, 0xdcbb7c, 0xeeddb2);
+        Like(Mat.Molten, Mat.MoltenBronze, 0x241006, 0x52260a, 0x8d4a14, 0xbd742a, 0xd7a05c, 0xeaca98);
+        Like(Mat.Molten, Mat.MoltenBrass, 0x26150a, 0x57370c, 0x94681a, 0xc29a38, 0xdabf6c, 0xecdda6);
+        Like(Mat.Molten, Mat.MoltenRoseGold, 0x280f0b, 0x5a241b, 0x984c3a, 0xc67c64, 0xdda78f, 0xeeccb9);
+        Like(Mat.Molten, Mat.MoltenSterling, 0x1e1a1e, 0x453d43, 0x7d7074, 0xaea1a0, 0xd0c5c0, 0xe8e0da);
+        Like(Mat.Molten, Mat.MoltenElectrum, 0x25200d, 0x524819, 0x8c8033, 0xb9ae5c, 0xd4cb8c, 0xe8e3bb);
+        Like(Mat.Molten, Mat.MoltenCupronickel, 0x23130e, 0x502d20, 0x8a563e, 0xb78468, 0xd2ab92, 0xe6cebc);
+        Like(Mat.Molten, Mat.MoltenSolder, 0x1b1c1e, 0x3c3e40, 0x6b6c6c, 0x999997, 0xbcbab6, 0xd8d6d0);
+        Like(Mat.Molten, Mat.MoltenSteel, 0x1f0d09, 0x4c1f10, 0x894623, 0xbf7f4a, 0xe0b684, 0xf3dfc0);
+        Like(Mat.Molten, Mat.Alloy, 0x1c0e09, 0x422012, 0x77401f, 0xa86a39, 0xc99a6a, 0xe2c6a0);
     }
 
     static readonly (Color[] ramp, float odd)[] grains = new (Color[], float)[Core.Material.All.Length];
@@ -99,13 +138,18 @@ public static class Skin
     public static Color32? Grains(int mat, byte shade)
     {
         var (ramp, odd) = grains[mat]; if (ramp == null) return null; float t = shade / 256f; if (t < odd) return ramp[ramp.Length - 1];
-        t = (t - odd) / (1 - odd); return ramp[t < .16f ? 0 : t < .5f ? 1 : t < .84f ? 2 : 3];
+        t = (t - odd) / (1 - odd); var c = ramp[t < .16f ? 0 : t < .5f ? 1 : t < .84f ? 2 : 3];
+        // (a powder is one thing: its grains are not far from one another)
+        return Core.Material.All[mat].kind == Kind.Powder ? Color.Lerp(c, (ramp[1] + ramp[2]) * .5f, .38f) : c;
     }
+
+    // another with the same picture, in its own colours
+    static void Like(Mat one, Mat other, params uint[] ramp) { pictures[(int)other] = pictures[(int)one]; ramps[(int)other] = Array.ConvertAll(ramp, C); }
 
     // where a cell of a liquid with a texture reads it: it sways slowly, more in some rows than in others, so that it seems to move as one
     public static byte Flow(int mat, int x, int y, int frame)
     {
-        float t = frame / (mat == (int)Mat.Lava ? 140f : 60f);
+        float t = frame / (mat == (int)Mat.Lava ? 140f : mat == (int)Mat.Cement ? 400f : mat == (int)Mat.Oil || mat == (int)Mat.Molecular ? 160f : 80f);
         return At(mat, x + Mathf.RoundToInt(5 * Mathf.Sin(t + y * .05f) + t * 2), y + Mathf.RoundToInt(3 * Mathf.Sin(t * .7f + x * .04f)));
     }
 
@@ -157,97 +201,89 @@ public static class Skin
     // the only large thing in them: so faint that it is felt more than seen
     static float Broad(int x, int y, int seed) => (Value(x, y, 150, 110, seed) - .5f) * .13f + (Value(x, y, 46, 38, seed + 1) - .5f) * .09f;
 
-    // stone: small stones, in clumps, each lit from above and to the left; a brown one now and then
+    // ---- what the textures are made of. Nothing in them is outlined or round as a toy: worn surfaces, lit low from above and to the left, with dirt where it gathers
+    static float Rough(float x, float y, float size, int seed) => Value(x, y, size, size, seed) * .52f + Value(x, y, size * .5f, size * .5f, seed + 1) * .3f + Value(x, y, size * .26f, size * .26f, seed + 2) * .18f;
+    static float Grit(int x, int y, int seed) => Hash(x, y, seed) - .5f;
+    // how much a surface faces the light
+    static float Lit(Func<float, float, float> high, int x, int y) => high(x + 1, y - 1) - high(x - 1, y + 1);
+    // lines of fracture, of so many cells apart; they waver, and are lost here and there. How far the nearest is
+    static float Fracture(float x, float y, float wide, float high, int seed, float lost)
+    {
+        float bx = x + (Rough(x, y, wide * .8f, seed) - .5f) * wide * .9f, by = y + (Rough(x, y, wide * .8f, seed + 5) - .5f) * high * .9f; return Stones(bx, by, wide, high, seed + 9).edge + (Value(x, y, wide * 1.3f, wide * 1.3f, seed + 14) < lost ? 9 : 0);
+    }
+    // what has got to it: rust, damp, soot. In patches that end in single cells; 0 to 1
+    static float Stain(int x, int y, float size, int seed, float from) { float much = Value(x, y, size, size * .8f, seed) * .68f + Value(x, y, size * .24f, size * .24f, seed + 1) * .32f; return much > from && Hash(x, y, seed + 2) < (much - from) * 9 ? Mathf.Min(1, (much - from) * 4) : 0; }
+
+    // stone: old, split and split again, and grey but where something has run down it
     static float Rock(int x, int y)
     {
-        const float s = 4.5f;
-        float bx = x + (Value(x, y, s * 1.3f, s * 1.3f, 1) - .5f) * s * .7f, by = y + (Value(x, y, s * 1.3f, s * 1.3f, 2) - .5f) * s * .7f;
-        var a = Stones(bx, by, s * 1.15f, s * .95f, 3); var clump = Stones(bx + 90, by + 40, s * 2.1f, s * 1.7f, 7);
-        if (clump.edge < .9f && Value(x, y, s * 2, s * 2, 14) > .6f) return .05f;
-        if (a.id > .985f) return 1.15f + Hash(x, y, 15) * .3f;
-        float tone = .44f + (a.id - .5f) * .26f + (clump.id - .5f) * .14f + a.dy * .2f - a.dx * .12f + Broad(x, y, 9);
-        if (Hash(x, y, 11) > .95f) tone += .1f; else if (Hash(x, y, 12) > .95f) tone -= .1f;
-        return a.edge < 1.05f && Value(x, y, s * 1.6f, s * 1.6f, 13) > .36f ? tone - .26f : tone;
+        float crack = Fracture(x, y, 21, 15, 1, .3f); if (crack < .7f) return .05f; float stain = Stain(x, y, 34, 21, .74f); if (stain > 0) return 1 + stain * .4f + Grit(x, y, 23) * .3f;
+        return .4f + Lit((u, v) => Rough(u, v, 11, 24), x, y) * 1.15f + (Rough(x, y, 38, 28) - .5f) * .42f + (crack < 1.9f ? .12f : 0) + Grit(x, y, 31) * .12f;
     }
 
-    // coal: small hard lumps in the dark, some with an edge that shines
+    // coal: in thin beds, black, that shine where they are freshly broken
     static float Coal(int x, int y)
     {
-        const float s = 4;
-        float by = y + (Value(x, y, s * 3, s * 2, 21) - .5f) * s * .6f;
-        var a = Stones(x, by, s * 1.2f, s * .9f, 22); var clump = Stones(x + 55, by + 22, s * 2.4f, s * 1.7f, 25);
-        if (a.edge < .95f) return a.id > .78f && a.dy > .05f ? 1.05f + Hash(x, y, 29) * .3f : .03f;
-        return .3f + (a.id - .5f) * .34f + (clump.id - .5f) * .16f + a.dy * .24f - a.dx * .16f + Broad(x, y, 28);
+        float v = y + (Rough(x, y, 30, 41) - .5f) * 16, bed = Value(x, v, 60, 2.6f, 44), split = Fracture(x, y, 11, 8, 46, .35f); if (split < .6f) return .02f;
+        return bed > .74f && Value(x, y, 7, 3, 60) > .55f ? 1.02f + (bed - .74f) * 1.8f : .16f + bed * .34f + Lit((a, b) => Rough(a, b, 7, 62), x, y) * .7f + Grit(x, y, 65) * .1f;
     }
 
-    // ice: small clear faces, white cracks between some, and clouds of bubbles
+    // ice: thick and dirty; one sees some way into it, to cracks that are not at the surface
     static float Ice(int x, int y)
     {
-        const float s = 5;
-        var a = Stones(x, y, s * 1.2f, s * 1.1f, 31); var clump = Stones(x + 70, y + 31, s * 2.3f, s * 2, 34);
-        float tone = .46f + (a.id - .5f) * .3f + (clump.id - .5f) * .14f + a.dy * .12f - a.dx * .1f + Broad(x, y, 37);
-        if (a.edge < .9f && Value(x, y, s * 1.5f, s * 1.5f, 39) > .52f) return a.id > .55f ? 1.1f + Hash(x, y, 40) * .3f : tone + .24f;
-        return Value(x, y, s * 2.2f, s * 2.2f, 41) > .62f && Hash(x, y, 42) > .88f ? tone + .3f : tone;
+        float near = Fracture(x, y, 30, 24, 71, .38f), deep = Fracture(x + 200, y + 90, 17, 14, 88, .3f); if (near < .6f) return 1 + .6f * Value(x, y, 6, 6, 104);
+        float tone = .34f + (Rough(x, y, 34, 105) - .5f) * .7f + Lit((a, b) => Rough(a, b, 15, 109), x, y) * .4f; if (near < 1.7f) tone += .14f; if (deep < .8f) tone += .13f; return Value(x, y, 11, 11, 113) > .68f && Hash(x, y, 114) > .84f ? tone + .24f : tone;
     }
 
-    // crystal: a mass of small leaning points, light down one side and dark down the other
+    // the crystal that takes a charge: splinters pressed together, all leaning one way, dark until they are full
     static float Crystal(int x, int y)
     {
-        const float s = 6;
-        var a = Stones(x + y * .45f + (Value(x, y, s * 5, s * 5, 52) - .5f) * s * 2.2f, y + (Value(x, y, s * 4, s * 4, 53) - .5f) * s * 1.2f, s * .62f, s * 1.7f, 54);
-        if (a.edge < .55f && a.dy > .12f) return 1.05f + Hash(x, y, 58) * .3f;
-        if (Hash(x, y, 59) > .995f) return 1.3f;
-        return .43f + (a.id - .5f) * .42f - a.dx * .42f + a.dy * .1f + Broad(x, y, 57);
+        float u = x + y * .62f + (Value(x, y, 34, 34, 121) - .5f) * 17, v = y + (Value(x, y, 26, 26, 122) - .5f) * 10; var a = Stones(u, v, 4.4f, 19, 124); if (a.edge < .45f) return a.id > .6f ? .82f : .03f;
+        return (a.dx > .16f ? .12f : a.dx > -.06f ? .36f : .56f) + (a.id - .5f) * .36f + a.dy * .16f + (a.id > .965f && Mathf.Abs(a.dx) < .14f ? 1 : 0);
     }
 
-    // metal: brushed and worn, with dents, short scratches and specks of rust
+    // iron: plates bolted side by side, scratched, with rust that runs down from the seams
     static float Metal(int x, int y)
     {
-        const float s = 8;
-        if (Value(x, y, s * 1.1f, s * .9f, 101) > .89f && Hash(x, y, 102) > .3f) return 1.02f + Hash(x, y, 103) * .55f;
-        var a = Stones(x + (Value(x, y, s, s, 91) - .5f) * s, y + (Value(x, y, s, s, 92) - .5f) * s, s * 1.5f, s * 1.1f, 93);
-        float tone = .5f + (a.id - .5f) * .16f + (Value(x, y, s * .9f, 1, 96) - .5f) * .26f + a.dy * .1f - a.dx * .06f + Broad(x, y, 97);
-        var b = Stones(x + y * .35f + 400, y, s * 1.4f, s * 1.1f, 99);
-        if (b.id > .72f && Mathf.Abs(b.dy) < .5f / (s * 1.1f) && Mathf.Abs(b.dx) < .36f) return tone + .26f;       // a scratch
-        return b.id < .2f && b.dx * b.dx + b.dy * b.dy < .02f ? tone - .26f : tone;                                // a dent
+        const int Wide = 32, High = 16; int row = y / High, at = (x + row % 2 * 13) % W, n = at / Wide, u = at % Wide, v = y % High; float own = Hash(n, row, 131);
+        float run = Value(x, 7, 5, 60, 132) * .6f + Value(x, y, 26, 30, 133) * .4f - v * -.018f; if (run > .87f && Hash(x, y, 135) < (run - .84f) * 8) return 1 + Mathf.Min(.9f, (run - .87f) * 5);
+        if (u == 0 || v == 0) return .02f; if (v == High - 1) return .74f; if ((u == 3 || u == Wide - 3) && (v == 3 || v == High - 4)) return .9f; if ((u == 3 || u == Wide - 3) && (v == 2 || v == High - 5)) return .08f;
+        float tone = .42f + (own - .5f) * .2f + (Value(x, y, 13, 1, 137) - .5f) * .2f + (Rough(x, y, 24, 138) - .5f) * .34f; var b = Stones(x + y * .5f + 300, y, 15, 11, 141); return b.id > .8f && Mathf.Abs(b.dy) < .05f && Mathf.Abs(b.dx) < .4f ? tone + .26f : tone;
     }
 
-    // glass: even, with short slanting glints of two widths
+    // glass: thick, scratched and greasy; what light there is lies along it
     static float Glass(int x, int y)
     {
-        const float s = 9;
-        float tone = .42f + Broad(x, y, 61) * .5f + (Hash(x, y, 60) - .5f) * .09f;
-        var a = Stones(x + y, (x - y) * .5f + 512, s * 1.1f, s * 2.2f, 63); bool strong = a.id > .82f;
-        if (a.id > .45f && Mathf.Abs(a.dx) < .55f / (s * 1.1f) * (strong ? 1.7f : 1) && Mathf.Abs(a.dy) < .34f) tone += strong ? .34f : .18f;
-        return Hash(x, y, 66) > .9965f ? tone + .4f : tone;
+        float tone = .34f + (Rough(x, y, 46, 151) - .5f) * .42f + Grit(x, y, 154) * .05f; var a = Stones(x + y, (x - y) * .5f + 512, 13, 34, 155);
+        if (a.id > .7f && Mathf.Abs(a.dx) < .045f && Mathf.Abs(a.dy) < .36f) tone += .2f + (a.id - .7f) * .6f; return Value(x, y, 19, 15, 158) > .74f && Hash(x, y, 159) > .6f ? tone - .16f : tone;
     }
 
-    // lava: plates of crust, darker towards their middle, floating on what glows between them
+    // lava: a black skin that keeps breaking, and the fire in the breaks
     static float Lava(int x, int y)
     {
-        float bx = x + (Value(x, y, 13, 13, 111) - .5f) * 9, by = y + (Value(x, y, 13, 13, 112) - .5f) * 9;
-        var plate = Stones(bx, by, 14, 9, 113); float thick = Value(x, y, 34, 26, 116);
-        float tone = .72f - Mathf.Min(.42f, plate.edge * .085f) * (.35f + thick) - (plate.id - .5f) * .12f;
-        return plate.edge < 1.1f && thick > .3f ? .95f : tone;
+        float open = Fracture(x, y, 19, 11, 161, .12f), thick = Rough(x, y, 30, 180); if (open < 8) { float hot = 1 - open / (1.2f + 3.4f * thick); if (hot > 0) return .42f + hot * .56f; }
+        return .1f + (1 - thick) * .42f + Lit((a, b) => Rough(a, b, 9, 184), x, y) * .5f;
     }
 
-    // mercury: one smooth mirror, wide soft swells of light lying almost level, and no line anywhere
-    static float Mercury(int x, int y)
+    // any metal molten: the same, but heavier and slower: a skin drawn out as it slides, and long tears in it
+    static float Melt(int x, int y)
     {
-        float swell = Value(x, y, 52, 13, 121) * .75f + Value(x, y, 24, 7, 122) * .25f;
-        return .5f + Mathf.Sin(swell * 9) * .13f + (swell - .5f) * .35f;
+        float open = Fracture(x, y, 38, 9, 191, 0), thick = Rough(x, y, 34, 210); if (open < 8) { float hot = 1 - open / (1 + 3.4f * (1 - thick)); if (hot > 0) return .3f + hot * .62f; }
+        return .04f + (1 - thick) * .3f + (Value(x, y, 26, 3, 214) - .5f) * .2f;
     }
 
-    // earth: crumbs of every size, dark hollows between, a pebble or a thread of root now and then
+    // still water, and whatever lies as still: darker and clearer places that drift, and some of what floats in it
+    static float Murk(int x, int y) { float t = .5f + (Value(x, y, 70, 22, 201) - .5f) * .62f + (Value(x, y, 24, 7, 202) - .5f) * .3f; return Hash(x, y, 203) > .9985f ? t + .3f : t; }
+
+    // mercury: a black mirror
+    static float Mercury(int x, int y) { float swell = Value(x, y, 52, 13, 211) * .75f + Value(x, y, 24, 7, 212) * .25f, s = Mathf.Sin(swell * 10); return .3f + s * .16f + (s > .93f ? .4f : 0) + (swell - .5f) * .3f; }
+
+    // earth: packed down, with gravel and what is left of roots
     static float Dirt(int x, int y)
     {
-        float bx = x + (Value(x, y, 7, 7, 201) - .5f) * 5, by = y + (Value(x, y, 7, 7, 202) - .5f) * 5;
-        var a = Stones(bx, by, 4.2f, 3.4f, 203); var clump = Stones(bx + 60, by + 20, 11, 8, 206); var pebble = Stones(x + 200, y + 90, 17, 14, 209);
-        if (pebble.id > .72f && pebble.dx * pebble.dx * 2 + pebble.dy * pebble.dy * 3 < .035f) return 1.15f - pebble.dy + pebble.dx * .5f;
-        if (Value(x + y * .5f, y, 30, 2.2f, 212) > .9f && Value(x, y, 25, 25, 213) > .55f) return .82f;
-        if (clump.edge < 1 && Value(x, y, 9, 9, 214) > .5f) return .05f;
-        float tone = .42f + (a.id - .5f) * .34f + (clump.id - .5f) * .16f + a.dy * .18f - a.dx * .1f + Broad(x, y, 215) * 1.3f;
-        return a.edge < .8f ? tone - .2f : tone;
+        var pebble = Stones(x + 200, y + 90, 12, 10, 221); if (pebble.id > .8f && pebble.dx * pebble.dx * 2 + pebble.dy * pebble.dy * 3 < .05f) return 1.05f + pebble.dy * .9f - pebble.dx * .5f + .25f;
+        float bed = Value(x, y + (Rough(x, y, 50, 224) - .5f) * 26, 120, 9, 227); if (Fracture(x, y, 26, 9, 228, .55f) < .6f) return .05f;
+        return .38f + (bed - .5f) * .5f + Lit((a, b) => Rough(a, b, 6, 244), x, y) * .6f + Grit(x, y, 247) * .26f;
     }
 
     // fungus: flesh in folds that lie over one another, gills under each, and here and there a pore that still has some light
@@ -259,186 +295,116 @@ public static class Skin
         return .44f + fold.dy * .5f + (fold.id - .5f) * .2f + gill + (pore.edge < .7f && fold.dy >= -.12f ? -.1f : 0) + Broad(x, y, 288);
     }
 
-    // clay: a dried bed of mud, broken in plates that curl up pale at the rim, with finer cracks in some
+    // clay: a bed that dried and split, and split again
     static float Clay(int x, int y)
     {
-        float bx = x + (Value(x, y, 6, 6, 221) - .5f) * 3, by = y + (Value(x, y, 6, 6, 222) - .5f) * 3;
-        var a = Stones(bx, by, 14, 12.5f, 223); if (a.edge < .85f) return .05f;
-        var b = Stones(bx + 300, by + 70, 6.5f, 6, 226); if (a.id > .55f && b.edge < .6f && a.edge < 6) return .24f;
-        if (a.edge < 2.2f) return a.dy - a.dx > 0 ? .95f : .72f;
-        return Hash(x, y, 230) > .994f ? 1.4f : .56f + (a.id - .5f) * .2f + (Value(x, y, 9, 8, 229) - .5f) * .12f + Broad(x, y, 225);
+        float wide = Fracture(x, y, 24, 18, 251, 0), fine = Fracture(x + 90, y + 40, 9, 7, 270, .5f); if (wide < 1) return .02f; if (fine < .5f) return .16f;
+        return .46f + (Rough(x, y, 30, 286) - .5f) * .4f + (wide < 2.4f ? .16f : 0) + Lit((a, b) => Rough(a, b, 14, 289), x, y) * .5f + Grit(x, y, 292) * .08f;
     }
 
-    // granite: grains of three stones locked together, black, grey and white, and a rosy one
+    // granite: grains of dark stones locked together, few of them pale, and some as dried blood
     static float Granite(int x, int y)
     {
-        var a = Stones(x + (Value(x, y, 4, 4, 241) - .5f) * 2, y, 2.7f, 2.5f, 242); float light = a.dy * .12f - a.dx * .08f + Broad(x, y, 245);
-        return a.id > .88f ? 1.2f + Hash(x, y, 246) * .3f + light : a.id > .66f ? .84f + light : a.id > .3f ? .54f + light + (Hash(x, y, 247) - .5f) * .1f : a.id > .13f ? .36f + light : .06f;
+        var a = Stones(x + (Value(x, y, 5, 5, 301) - .5f) * 3, y, 3.4f, 2.8f, 302); float light = (Rough(x, y, 26, 305) - .5f) * .3f + a.dy * .08f; if (Fracture(x, y, 38, 28, 308, .55f) < .6f) return .02f;
+        return a.id > .93f ? 1.15f + Hash(x, y, 325) * .5f : a.id > .84f ? .8f + light : a.id > .5f ? .42f + light + Grit(x, y, 326) * .08f : a.id > .22f ? .27f + light : .1f;
     }
 
-    // marble: pale and even, with veins that wander and thin branches off them
+    // marble: grey, with black veins that branch as if they grew there
     static float Marble(int x, int y)
     {
-        float bend = (Value(x, y, 44, 36, 251) - .5f) * 34 + (Value(x, y, 13, 11, 252) - .5f) * 9;
-        float Vein(float at, float every) { float k = at / every; k -= Mathf.Floor(k); return Mathf.Min(k, 1 - k) * every; }
-        float thick = Value(x, y, 26, 26, 253), one = Vein(x + y * 1.4f + bend, 32), two = Vein(x - y * .8f - bend * 1.3f + 300, 128 / 3f);
-        if (one < .3f + thick * 1.1f) return thick > .66f ? 1.1f + thick * .3f : .2f; if (two < .55f && thick > .4f) return .4f;
-        return .72f + (Value(x, y, 17, 13, 254) - .5f) * .26f - Mathf.Max(0, 2.6f - one) * .1f + (Hash(x, y, 255) - .5f) * .07f;
+        float vein = Fracture(x, y + x * .5f, 44, 27, 331, .1f), thin = Fracture(x + 70, y - x * .5f, 19, 15, 350, .45f), wide = .5f + 1.5f * Value(x, y, 24, 24, 369); if (vein < wide) return vein < wide * .55f ? 1.1f + Hash(x, y, 370) * .4f : .14f; if (thin < .5f) return .3f;
+        return .58f + (Rough(x, y, 40, 371) - .5f) * .5f - Mathf.Max(0, 4 - vein) * .05f + Grit(x, y, 374) * .06f;
     }
 
-    // obsidian: black glass, broken in shells: thin curved lines of light, one inside another
+    // obsidian: black glass, broken in long shells with an edge of light
     static float Obsidian(int x, int y)
     {
-        var a = Stones(x, y, 17, 14, 261); float far = Mathf.Sqrt((a.dx + .3f) * (a.dx + .3f) + (a.dy - .35f) * (a.dy - .35f)) * 13, ring = far / 3.1f; ring -= Mathf.Floor(ring);
-        if (a.edge < .7f) return .02f; float tone = .3f + (a.id - .5f) * .26f + a.dy * .24f - a.dx * .16f;
-        if (ring < .26f && a.dy > -.1f && a.id > .35f && Value(x, y, 9, 9, 264) > .4f) return a.id > .84f ? 1.1f + a.dy * .4f : .8f;
-        return tone + (Hash(x, y, 265) - .5f) * .06f;
+        float bx = x + (Value(x, y, 24, 24, 381) - .5f) * 22, by = y + (Value(x, y, 24, 24, 382) - .5f) * 14; var a = Stones(bx + by * .5f, by, 27, 13, 383);
+        if (a.edge < .8f) return a.dy > .1f && a.id > .4f ? .8f + a.id * .3f : .02f; float sheen = a.dx * .5f + a.dy; return .16f + (a.id - .5f) * .16f + Mathf.Max(0, sheen) * .42f + (a.edge < 1.7f && a.dy > .15f ? .2f : 0);
     }
 
-    // metals as they are found, in lumps: gold round and soft, with a gleam on each
-    static float Gold(int x, int y)
+    // cast metal, hammered or poured: how rough, how much of it is dirt, and how much of it gleams
+    static float Cast(int x, int y, float size, int seed, float rough, float dirt, float gleam)
     {
-        var a = Stones(x + (Value(x, y, 6, 6, 271) - .5f) * 4, y + (Value(x, y, 6, 6, 272) - .5f) * 4, 6, 5, 273); var clump = Stones(x + 30, y + 80, 15, 12, 276);
-        if (a.edge < .75f) return .08f + clump.id * .1f; float gx = a.dx + .16f, gy = a.dy - .2f;
-        if (a.id > .3f && gx * gx + gy * gy < .02f) return a.id > .66f ? 1.55f : .92f;
-        return .5f + (a.id - .5f) * .2f + (clump.id - .5f) * .16f + a.dy * .42f - a.dx * .3f + Broad(x, y, 279);
+        float lit = Lit((a, b) => Rough(a, b, size, seed), x, y), low = Rough(x, y, size, seed); if (low < dirt) return .06f + low * .3f; return lit * rough > gleam ? 1 + Mathf.Min(.8f, (lit * rough - gleam) * 2) : .44f + lit * rough + (Rough(x, y, size * 3.4f, seed + 4) - .5f) * .36f;
     }
 
-    // silver: flat leaves lying across one another, with bright edges
+    // gold: heavy, soft, black in its hollows
+    static float Gold(int x, int y) => Fracture(x, y, 25, 17, 401, .45f) < .6f ? .04f : Cast(x, y, 10, 420, 1.7f, .3f, .42f);
+
+    // silver: gone black with age, but where it was rubbed
     static float Silver(int x, int y)
     {
-        var a = Stones(x + y * .7f, y - x * .25f + 256, 9, 4.2f, 281); float tone = .48f + (a.id - .5f) * .42f + a.dy * .16f + (Value(x + y * .7f, y, 12, 1.3f, 284) - .5f) * .14f + Broad(x, y, 285);
-        return a.edge < .6f ? a.dy > 0 ? .95f : .14f : a.id > .9f && Mathf.Abs(a.dy) < .12f ? 1.55f : tone;
+        float worn = Rough(x + y * .8f, y, 26, 431), line = Value(x + y * .8f, y, 24, 1.4f, 434); return worn < .42f ? .1f + worn * .5f + line * .1f : worn > .66f && line > .7f ? 1.1f + line * .5f : .34f + (worn - .42f) * 1.2f + (line - .5f) * .3f;
     }
 
-    // copper: beaten, each blow a shallow bowl, and green where the damp has got to it
+    // copper: beaten, and eaten green from above, as it runs down
     static float Copper(int x, int y)
     {
-        var a = Stones(x, y, 7, 6.2f, 291); float damp = Value(x, y, 34, 26, 294) * .7f + Value(x, y, 7, 6, 295) * .3f;
-        if (damp > .66f && Hash(x, y, 296) < (damp - .66f) * 9) return 1.02f + (damp - .6f) + a.dy * .4f + Hash(x, y, 297) * .15f;
-        return .5f + (a.id - .5f) * .14f - a.dy * .34f + a.dx * .22f - (a.edge < .8f ? .2f : 0) + (Hash(x, y, 298) - .5f) * .08f + Broad(x, y, 299);
+        float run = Value(x, 40, 6, 90, 441) * .5f + Value(x, y, 28, 40, 442) * .5f + (Value(x, y, 5, 9, 443) - .5f) * .2f; if (run > .66f && Hash(x, y, 444) < (run - .64f) * 7) return 1 + Mathf.Min(.7f, (run - .66f) * 3 + Hash(x, y, 445) * .3f); return Cast(x, y, 9, 446, 1.3f, .2f, .9f);
     }
 
-    // tin: soft and pale, small round drops run together
-    static float Tin(int x, int y)
-    {
-        var a = Stones(x, y, 5, 4.6f, 401); float r = (a.dx + .1f) * (a.dx + .1f) + (a.dy - .14f) * (a.dy - .14f);
-        return a.edge < .6f ? .3f : r < .02f ? .97f : .62f + a.dy * .26f - a.dx * .14f + (a.id - .5f) * .1f + Broad(x, y, 404);
-    }
+    // tin: dull, crumbled at the surface: it has the plague
+    static float Tin(int x, int y) { float sick = Stain(x, y, 24, 451, .6f); return sick > 0 ? .12f + Hash(x, y, 455) * .24f : .52f + Lit((a, b) => Rough(a, b, 6, 456), x, y) * .7f + (Rough(x, y, 30, 459) - .5f) * .3f; }
 
-    // zinc: spangles, large leaves of frost each ruled its own way
+    // zinc: leaves of frost, each ruled its own way
     static float Zinc(int x, int y)
     {
-        var a = Stones(x + (Value(x, y, 5, 5, 411) - .5f) * 5, y + (Value(x, y, 5, 5, 412) - .5f) * 5, 14, 12, 413); float way = a.id * Mathf.PI * 7, k = (x * Mathf.Cos(way) + y * Mathf.Sin(way)) / 3.2f; k -= Mathf.Floor(k);
-        return (a.id * 13 % 1) * .62f + .16f + (k < .34f ? .16f : 0) + Broad(x, y, 416);
+        var a = Stones(x + (Value(x, y, 7, 7, 461) - .5f) * 8, y + (Value(x, y, 7, 7, 462) - .5f) * 8, 19, 14, 463); float way = a.id * Mathf.PI * 7, k = Mathf.Repeat((x * Mathf.Cos(way) + y * Mathf.Sin(way)) / 4, 1); return Mathf.Repeat(a.id * 13, 1) * .44f + .16f + (k < .3f ? .1f : 0) + (Rough(x, y, 30, 466) - .5f) * .3f + Grit(x, y, 469) * .06f;
     }
 
-    // lead: dull and dark, all soft dents, and a pale bloom here and there
-    static float Lead(int x, int y)
-    {
-        float Bump(int u, int v) => Value(u, v, 9, 8, 421) + Value(u, v, 4.5f, 4, 422) * .45f; float lit = (Bump(x, y) - Bump(x + 1, y - 1)) * 1.5f;
-        if (Value(x, y, 22, 17, 423) > .8f && Hash(x, y, 424) > .62f) return 1.05f + Hash(x, y, 425) * .2f;
-        return .42f + lit + Broad(x, y, 426);
-    }
+    // lead: dull, dark, dented, with a pale bloom
+    static float Lead(int x, int y) { float bloom = Stain(x, y, 22, 471, .7f); return bloom > 0 ? 1 + bloom * .4f : .38f + Lit((a, b) => Rough(a, b, 12, 475), x, y) * 1.5f + (Rough(x, y, 40, 478) - .5f) * .24f; }
 
-    // nickel: small hard faces, each half in the light and half out of it, meeting in a sharp ridge
-    static float Nickel(int x, int y)
-    {
-        var a = Stones(x, y, 7, 6.4f, 431); float way = a.id * Mathf.PI * 2, side = a.dx * Mathf.Cos(way) + a.dy * Mathf.Sin(way);
-        if (a.edge < .6f) return .16f; if (Mathf.Abs(side) < .07f) return a.id > .7f ? 1.5f : .95f;
-        return (side > 0 == Mathf.Cos(way) < Mathf.Sin(way) ? .7f : .36f) + (a.id - .5f) * .14f + Broad(x, y, 434);
-    }
+    // nickel: ground flat, first one way and then the other
+    static float Nickel(int x, int y) { float part = Rough(x, y, 15, 481); float line = part > .5f ? Value(x + y, x - y, 40, 1.5f, 482) : Value(x - y, x + y, 40, 1.5f, 483); return .4f + (line - .5f) * .44f + (Rough(x, y, 34, 484) - .5f) * .3f + (Mathf.Abs(part - .5f) < .012f ? -.2f : 0) + (line > .93f ? .4f : 0); }
 
-    // bronze: cast, dark, pitted all over, green in the pits
-    static float Bronze(int x, int y)
-    {
-        var a = Stones(x, y, 6, 5.5f, 441); float r = a.dx * a.dx + a.dy * a.dy;
-        if (a.id > .5f && r < .05f) return a.id > .8f ? 1.35f + a.dy : a.dy > .06f ? .02f : .16f;
-        if (a.id > .5f && r < .1f && a.dy < -.1f) return .9f;
-        return .5f + (Value(x, y, 5, 4, 444) - .5f) * .3f + (Hash(x, y, 445) - .5f) * .14f + Broad(x, y, 446) * 1.4f;
-    }
+    // bronze: cast in one piece, pitted all over, green in the pits
+    static float Bronze(int x, int y) { var a = Stones(x, y, 6, 5, 491); float r = a.dx * a.dx + a.dy * a.dy; if (a.id > .66f && r < .05f) return a.id > .86f ? 1.2f + a.dy : .05f; if (a.id > .66f && r < .1f && a.dy < -.1f) return .72f; return Cast(x, y, 13, 494, 1, .16f, .9f); }
 
-    // brass: polished in bands that lean, one bright, one deep
-    static float Brass(int x, int y)
-    {
-        float v = (x + y * .8f + (Value(x, y, 40, 30, 451) - .5f) * 10) / 9; int n = Mathf.FloorToInt(v); float at = v - n;
-        return at < .12f ? .12f : at < .26f ? .94f : at > .5f && at < .6f && Hash(Round(n, 97), y / 9, 453) > .4f ? 1.6f : .68f - at * .3f + (Value(x, y, 3, 3, 454) - .5f) * .1f;
-    }
+    // brass: turned on a lathe, long ago, and black where hands never got
+    static float Brass(int x, int y) { float band = Value(9, y, 60, 5, 501), line = Value(x, y, 150, 1, 502); float worn = Rough(x, y, 34, 503); return .24f + band * .36f + (line - .5f) * .2f + (worn - .5f) * .7f + (band > .8f && worn > .5f ? .24f : 0); }
 
-    // rose gold: petals, one lying over the next, each with a pale crescent along its lip
-    static float RoseGold(int x, int y)
-    {
-        var a = Stones(x + (Value(x, y, 7, 7, 461) - .5f) * 3, y, 8.5f, 6.5f, 462); float lip = a.dx * a.dx * 1.2f + (a.dy + .55f) * (a.dy + .55f);
-        if (a.edge < .7f) return a.dy > 0 ? .9f : .12f; if (lip > .5f && lip < .66f) return a.id > .75f ? 1.5f : .93f;
-        return .5f + (a.id - .5f) * .2f - a.dy * .3f + Broad(x, y, 465);
-    }
+    // rose gold: drawn out in long soft waves
+    static float RoseGold(int x, int y) { float wave = Mathf.Sin((y + (Rough(x, y, 44, 511) - .5f) * 40) * .72f), worn = Rough(x, y, 26, 514); return .38f + wave * .14f + (worn - .5f) * .7f + (wave > .92f && worn > .55f ? .3f : 0); }
 
-    // sterling: the smoothest of them, broad planes of a mirror with a line of light where two meet
-    static float Sterling(int x, int y)
-    {
-        var a = Stones(x + y * .9f, y - x * .3f + 128, 24, 13, 471);
-        if (a.edge < .7f) return .06f; if (a.edge < 1.7f) return 1.6f;
-        float sweep = (a.dx + a.dy) * 1.4f + a.id * 3; sweep -= Mathf.Floor(sweep); return .45f + Mathf.Abs(sweep - .5f) * .8f;
-    }
+    // sterling: slabs, polished, that no longer meet; the only one with the light of a mirror
+    static float Sterling(int x, int y) { var a = Stones(x + y * .9f, y - x * .5f + 128, 34, 17, 521); if (a.edge < .8f) return .02f; float sweep = Mathf.Repeat((a.dx + a.dy) * 1.1f + a.id * 3, 1), t = .22f + Mathf.Abs(sweep - .5f) * .9f; return sweep < .05f ? 1.3f : t + (Value(x + y * .9f, y, 50, 1.2f, 524) - .5f) * .12f; }
 
-    // electrum: pale threads and beads, as a nugget washed by a river
-    static float Electrum(int x, int y)
-    {
-        var a = Stones(x + (Value(x, y, 9, 9, 481) - .5f) * 9, y + (Value(x, y, 9, 9, 482) - .5f) * 9, 9, 3.6f, 483);
-        return a.edge < .55f ? .1f : a.id > .84f && Mathf.Abs(a.dx) < .16f ? 1.55f : .6f + a.dy * .5f + (a.id - .5f) * .28f + Broad(x, y, 486);
-    }
+    // electrum: it cooled in branches, as frost on a window
+    static float Electrum(int x, int y) { float a = Fracture(x + y * .4f, y, 8, 22, 531, .1f), dark = Rough(x, y, 30, 549); return a < .8f ? .78f + (dark - .5f) * .6f + (dark > .66f ? .4f : 0) : .3f + (dark - .5f) * .5f + Mathf.Max(0, 2.4f - a) * .08f; }
 
-    // cupronickel: struck like coins: rings one beside another, copper showing where they are worn
-    static float Cupronickel(int x, int y)
-    {
-        var a = Stones(x, y, 10, 9, 491); float r = Mathf.Sqrt(a.dx * a.dx * 100 + a.dy * a.dy * 81);
-        if (a.edge < .6f) return .1f; if (r > 2.6f && r < 3.7f) return a.dy - a.dx > 0 ? .95f : .26f;
-        if (r < 1.3f && a.id > .45f) return 1.3f + a.dy; return .52f + (a.id - .5f) * .16f + (Hash(x, y, 494) - .5f) * .08f + Broad(x, y, 495);
-    }
+    // cupronickel: milled, in arcs that lie one over another, as the inside of a machine
+    static float Cupronickel(int x, int y) { const int Wide = 16, High = 8; int row = y / High, at = (x + row % 2 * 8) % W; float dx = at % Wide - 7.5f, dy = y % High + 3, r = Mathf.Sqrt(dx * dx + dy * dy), ring = Mathf.Repeat(r / 2.6f, 1); float worn = Rough(x, y, 30, 551); return y % High == 0 ? .1f : worn > .72f ? 1 + (worn - .72f) * 2 + ring * .2f : .26f + ring * .3f + (worn - .5f) * .5f; }
 
-    // solder: run and set, in thick drips that hang side by side
-    static float Solder(int x, int y)
-    {
-        float bend = (Value(x, y, 12, 16, 501) - .5f) * 4, u = (x + bend) / 5; int n = Mathf.FloorToInt(u); float at = u - n, end = y / 19f + Hash(Round(n, 205), 0, 502); int drip = Mathf.FloorToInt(end); float down = end - drip;
-        float round = 1 - Mathf.Abs(at - .5f) * 2; if (down < .06f || round < .14f) return .1f; if (down < .16f && at > .25f && at < .5f) return 1.6f; if (down < .24f) return .74f;
-        return .2f + round * .5f + (at > .3f && at < .5f ? .2f : 0) + (Hash(n, drip, 503) - .5f) * .12f;
-    }
+    // solder: a wrinkled skin, that ran and set
+    static float Solder(int x, int y) { float bend = (Rough(x, y, 22, 561) - .5f) * 24, fold = Value(x + bend, y * .5f, 5, 40, 564) * .7f + Value(x + bend, y, 3, 9, 565) * .3f; return .16f + fold * .62f + (fold > .78f ? .16f : 0) + (Rough(x, y, 34, 566) - .5f) * .26f; }
 
-    // steel: folded and beaten: dark and light waves pressed together, with a blue edge in some
+    // steel: a floor to walk on: raised strokes, one one way and one the other, worn smooth in the middle
     static float Steel(int x, int y)
     {
-        float v = y + Mathf.Sin((x + Value(x, y, 30, 24, 511) * 40) * .16f) * 5 + (Value(x, y, 20, 14, 512) - .5f) * 22, k = v / 4.4f; int n = Mathf.FloorToInt(k); k -= n;
-        float id = Hash(n, 0, 513); return k < .24f ? .1f : k > .76f ? id > .72f ? 1.3f : .88f : .36f + id * .26f + Broad(x, y, 514);
+        int u = x % 8, v = y % 8; bool other = (x / 8 + y / 8) % 2 == 0; int d = other ? u - v : u + v - 7; bool on = Mathf.Abs(d) <= 1 && (other ? u + v > 2 && u + v < 12 : u - v > -5 && u - v < 5); float worn = Rough(x, y, 32, 571), base_ = .28f + (worn - .5f) * .5f + Grit(x, y, 574) * .08f;
+        return on ? (other ? d < 0 : d > 0) ? base_ + .34f : base_ + .14f : worn > .7f && Hash(x, y, 575) > .7f ? 1.1f : base_;
     }
 
-    // diamond: large clean facets, each of one light, meeting in white edges
+    // diamond: rough, dark within, with faces that catch the light one by one
     static float Diamond(int x, int y)
     {
-        var a = Stones(x + y * .5f, y, 11, 10, 301); float turn = Mathf.Atan2(a.dy, a.dx) / Mathf.PI * 3; int facet = Mathf.FloorToInt(turn + a.id * 3); float into = turn + a.id * 3 - facet;
-        if (a.edge < .7f) return a.id > .5f ? 1.55f : .06f; if (a.dx * a.dx + a.dy * a.dy < .012f) return 1.55f;
-        return into < .1f && a.id > .25f ? .97f : .5f + (Hash(facet + 9, Mathf.FloorToInt(a.id * 999), 304) - .5f) * .74f + Broad(x, y, 305);
+        var a = Stones(x + y * .5f, y, 13, 11, 581); float turn = Mathf.Atan2(a.dy, a.dx) / Mathf.PI * 3 + a.id * 3; int facet = Mathf.FloorToInt(turn); if (a.edge < .6f) return .02f; float t = Hash(facet + 9, Mathf.FloorToInt(a.id * 999), 584);
+        return t > .9f ? 1.1f + a.dy * .4f : .16f + t * .5f + (Rough(x, y, 20, 585) - .5f) * .2f;
     }
 
-    // uranium: dark lumps in the hand of thin veins that glow
-    static float Uranium(int x, int y)
-    {
-        var a = Stones(x + (Value(x, y, 8, 8, 311) - .5f) * 6, y + (Value(x, y, 8, 8, 312) - .5f) * 6, 6.5f, 5.4f, 313);
-        if (a.edge < .95f) return Value(x, y, 15, 12, 316) > .52f ? 1.05f + Hash(x, y, 317) * .4f : .04f;
-        return .4f + (a.id - .5f) * .38f + a.dy * .3f - a.dx * .18f + (Hash(x, y, 318) > .985f ? .4f : 0) + Broad(x, y, 319);
-    }
+    // uranium: pitch black lumps, and what is in them seeps out through the cracks
+    static float Uranium(int x, int y) { float a = Fracture(x, y, 13, 10, 591, .42f); if (a < .8f) return 1 + .8f * Value(x, y, 15, 12, 610); return .3f + Lit((u, v) => Rough(u, v, 8, 611), x, y) * 1.1f + (Rough(x, y, 30, 614) - .5f) * .3f + (a < 2 ? .16f : 0); }
 
-    // slag: what is left of a bad melt: a dark crust full of holes, each with a lip of light under it, and rust in the damp ones
+    // slag: what is left of a bad melt: a crust full of holes, with rust in the damp ones
     static float Slag(int x, int y)
     {
-        float bx = x + (Value(x, y, 9, 9, 401) - .5f) * 6, by = y + (Value(x, y, 9, 9, 402) - .5f) * 5; var hole = Stones(bx, by, 7.5f, 6, 403); var small = Stones(x + 80, y + 33, 3.6f, 3.2f, 406);
-        float rust = Value(x, y, 30, 24, 409) * .65f + Value(x, y, 8, 7, 410) * .35f, far = hole.dx * hole.dx + hole.dy * hole.dy * 1.4f, wide = hole.id > .45f ? .05f + hole.id * .07f : 0;
-        if (far < wide) return hole.dy < -.12f ? .34f : .02f; if (small.id > .8f && small.dx * small.dx + small.dy * small.dy < .1f) return .05f;
-        if (far < wide + .05f && hole.dy < 0) return .92f;                                               // the lip
-        if (rust > .6f && Hash(x, y, 411) < (rust - .56f) * 7) return 1.05f + (rust - .5f) * 1.2f + Hash(x, y, 412) * .25f;
-        return .46f + (small.id - .5f) * .26f + (Value(x, y, 13, 9, 413) - .5f) * .34f + small.dy * .14f + Broad(x, y, 414);
+        var hole = Stones(x + (Value(x, y, 9, 9, 621) - .5f) * 8, y + (Value(x, y, 9, 9, 622) - .5f) * 7, 8, 6, 623); var small = Stones(x + 80, y + 33, 3.6f, 3.2f, 626); float far = hole.dx * hole.dx + hole.dy * hole.dy * 1.4f, wide = hole.id > .5f ? .04f + hole.id * .07f : 0;
+        if (far < wide || small.id > .84f && small.dx * small.dx + small.dy * small.dy < .1f) return .02f; float rust = Stain(x, y, 24, 629, .7f); return rust > 0 ? 1.02f + rust * .4f + Hash(x, y, 634) * .3f : .4f + Lit((a, b) => Rough(a, b, 9, 632), x, y) * 1.1f + (Rough(x, y, 28, 635) - .5f) * .36f;
     }
 
-    // wood: rows of thin short boards, each of its own shade, with the grain along them, and a knot in some
+    // wood: old boards, split along the grain, some gone black with rot
     class Planks
     {
         readonly int[] row = new int[H], foot = new int[H], tall = new int[H]; readonly int[][] board, start, end;
@@ -468,7 +434,8 @@ public static class Skin
             if (from == 1 && v == h / 2) return .06f;                                                               // a nail
             if (Hash(id, 2, 77) > .8f && v == h / 2 && Mathf.Abs(from - to) <= 2) return 1.35f;                     // a knot
             float tone = .42f + (Hash(id, 0, 73) - .5f) * .3f + (Value(x + Hash(id, 1, 74) * 400, y, 11, 1, 75) - .5f) * .36f + Broad(x, y, 76) * .8f;
-            return v == h - 1 ? tone + .13f : tone;
+            float rot = Rough(x, y, 30, 78); if (Value(x, y, 26, 1.4f, 79) > .86f) return .1f;                             // a split
+            tone += (rot - .5f) * .7f; return v == h - 1 ? tone + .08f : tone;
         }
     }
 }

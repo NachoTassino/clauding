@@ -427,14 +427,16 @@ Un colector de chatarra naufraga en el espacio por no poder pagar combustible y 
 
 ## Fondos y luces
 
-**Fondos** (`Backdrop.cs`). Sólo se ven: no cambian nada del juego. Se eligen con F o en la barra, y la elección queda guardada en las opciones. Cada uno son dos capas pintadas en código: la pared del fondo, quieta, y por sus huecos lo lejano, que acompaña a la vista. La luz los ilumina. Uno nuevo es una fila en `All`:
+**Fondos** (`Backdrop.cs`). Sólo se ven: no cambian nada del juego. Se eligen con F o en la barra, y la elección queda guardada en las opciones. Cada uno es un lugar en el espacio hecho del material de su suelo: el cielo, la tierra lejana en siluetas planas sobre su bruma, y la cercana. Sin huesos, sin objetos gigantes en el cielo y sin volúmenes que parezcan 3D. Lo lejano acompaña a la vista; la luz los ilumina. Uno nuevo es una fila en `All`, con `Land`:
 
-- Asteroide: roca carcomida; por los huecos, una nave partida y la señal.
-- Luna gris: algo tapa el sol y sólo se ve su borde; en las colinas, agujas que nadie puso ahí.
-- Basalto: columnas con grietas todavía calientes y, donde se abren, una garganta sin fondo.
-- Luna de hielo: algo enorme, entero, dentro del hielo.
-- Geoda: hileras de puntas como dientes, y al fondo un ágata con una ranura.
-- Desierto de óxido: tormenta, un costillar entre las dunas y un casco que no llegó más lejos.
+- Asteroide: piedra pelada, un cinturón de escombros y polvo, y la señal a lo lejos.
+- Luna gris: algo tapa el sol y sólo se ve su borde. Aprobado por el usuario: no tocar.
+- Basalto: columnas rotas, todavía calientes en las grietas, bajo una nube que se apaga.
+- Luna de hielo: placas que se quebraron y quedaron de punta, y polvo helado.
+- Geoda: astillas de cristal hasta el horizonte y gas en hebras.
+- Desierto de óxido: dunas y mesetas bajo una nube del mismo polvo.
+
+**Materiales** (`Skin.cs`). Oscuros, de pocos colores apagados y sucios; se distinguen por el matiz y por cómo están gastados (fracturas, óxido, manchas, vetas), no por el brillo. Nada con borde de caramelo. Los líquidos también tienen textura: los quietos, zonas claras y oscuras que se mueven despacio; los fundidos, una costra que se abre.
 
 **Luces** (`Lamps.cs`). Veinte objetos que alumbran, cada uno con su color, su fuerza y su manera de titilar:
 

@@ -492,11 +492,11 @@ public partial class App : Script
         if (x > 0 && y > 0 && x < W - 1 && y < H - 2 && Same(i + W) && Same(i - W) && Same(i + 2 * W) && Same(i + 1) && Same(i - 1)) return c;
         bool Same(int j) => grid.mat[j] == m && grid.held[j] == held;
         bool Ends(int u, int v) { if (!grid.In(u, v)) return false; int j = v * W + u; return grid.mat[j] != m || grid.held[j] != held; }
-        if (Ends(x, y + 1)) return Color32.Lerp(c, new Color32(255, 250, 235, 255), .3f);
-        if (Ends(x, y - 1)) return Color32.Lerp(c, new Color32(8, 6, 14, 255), .42f);
-        if (Ends(x, y + 2)) return Color32.Lerp(c, new Color32(255, 250, 235, 255), .1f);
-        if (Ends(x + 1, y)) return Color32.Lerp(c, new Color32(8, 6, 14, 255), .25f);
-        if (Ends(x - 1, y)) return Color32.Lerp(c, new Color32(255, 250, 235, 255), .12f);
+        if (Ends(x, y + 1)) return Color32.Lerp(c, new Color32(196, 200, 196, 255), .2f);
+        if (Ends(x, y - 1)) return Color32.Lerp(c, new Color32(2, 2, 4, 255), .55f);
+        if (Ends(x, y + 2)) return Color32.Lerp(c, new Color32(196, 200, 196, 255), .07f);
+        if (Ends(x + 1, y)) return Color32.Lerp(c, new Color32(2, 2, 4, 255), .36f);
+        if (Ends(x - 1, y)) return Color32.Lerp(c, new Color32(196, 200, 196, 255), .08f);
         return c;
     }
 
@@ -514,7 +514,7 @@ public partial class App : Script
         if (above == m || grid.mat[i - W] != m || Core.Material.All[above].kind == Kind.Liquid || Core.Material.All[above].kind == Kind.Static) return c;      // (nor under his feet: he stands in it, it is no surface)
         bool clear = m == (byte)Mat.Water || m == (byte)Mat.Brine;
         uint h = ((uint)(x >> 2) * 2654435761u ^ (uint)(frames >> 5) * 2246822519u) * 3266489917u;
-        return Color32.Lerp(c, new Color32(205, 222, 216, 255), (h >> 28 < 5 ? .62f : .36f) * (clear ? 1 : .45f));
+        return Color32.Lerp(c, new Color32(150, 168, 164, 255), (h >> 28 < 5 ? .5f : .24f) * (clear ? 1 : .45f));
     }
     int frames;                                       // frames drawn, for the threads that paint
 
@@ -540,7 +540,7 @@ public partial class App : Script
             byte m = grid.mat[i];
             if (m == 0 && own[i] == 0 && grid.charge[i] == 0) { pixels[i] = backed ? behind[i] : tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
-            pixels[i] = own[i] == 1 ? Prop.Palette[grid.shade[i]] : own[i] == 2 ? Prop.LampPalette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] ? grid.shade[i] : m == (byte)Mat.Lava || m == (byte)Mat.Mercury ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
+            pixels[i] = own[i] == 1 ? Prop.Palette[grid.shade[i]] : own[i] == 2 ? Prop.LampPalette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] ? grid.shade[i] : Core.Material.All[m].kind == Kind.Liquid ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
             if (m == (byte)Mat.Alloy) pixels[i] = Color32.Lerp(pixels[i], Molten(grid.made[i]), .6f);      // what goes into it is seen in it, until it has stirred
             if (backed && own[i] == 0 && (m == 0 || Core.Material.All[m].kind == Kind.Gas))
             {

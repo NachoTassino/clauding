@@ -19,13 +19,13 @@ public partial class Prop
     // the paints of the drawings
     static readonly (char key, uint colour)[] Paints =
     {
-        ('0', 0x2a180b), ('1', 0x54321a), ('2', 0x7a4d27), ('3', 0x9a6735), ('4', 0xb67f45), ('5', 0xd2a064),      // wood, dark to light
-        ('a', 0x343c47), ('b', 0x5f6d7f), ('c', 0x8b9bad), ('d', 0xc9d6e2),                                         // iron
-        ('r', 0x7d2a20), ('R', 0xb8432f), ('w', 0xcfc7b2),                                                         // paint
-        ('m', 0x4a1612), ('o', 0xdf7350), ('k', 0x1c1e24), ('y', 0xa8761c), ('Y', 0xe0b02f), ('g', 0x46505c), ('h', 0x727f8d),      // more of it, and steel
-        ('6', 0xb5eff2), ('7', 0x5cbcd4), ('8', 0x36809f), ('9', 0x1f4a63), ('v', 0xf2fbff),                       // cold
-        ('p', 0xe3ee6a), ('q', 0xb0a824), ('t', 0x74711a), ('u', 0x3a3d14),                                         // acid behind glass
-        ('A', 0x3a3644), ('B', 0x5d5867), ('C', 0x858091),                                                          // stone. (No more fit: the palette has 256)
+        ('0', 0x0f0a07), ('1', 0x261a11), ('2', 0x3a2a1c), ('3', 0x4b3727), ('4', 0x5e4733), ('5', 0x745b43),      // wood, dark to light
+        ('a', 0x181b1e), ('b', 0x33383c), ('c', 0x52595d), ('d', 0x7f8786),                                         // iron
+        ('r', 0x3b1510), ('R', 0x64271c), ('w', 0x8f8875),                                                         // paint
+        ('m', 0x240b08), ('o', 0x8a4531), ('k', 0x0b0c0d), ('y', 0x5c4513), ('Y', 0x86682a), ('g', 0x24292d), ('h', 0x42494e),      // more of it, and steel
+        ('6', 0x6f9da2), ('7', 0x3f7780), ('8', 0x214d58), ('9', 0x122e38), ('v', 0x9dbdbd),                       // cold
+        ('p', 0x959b45), ('q', 0x6d6a1d), ('t', 0x474613), ('u', 0x1e200b),                                         // acid behind glass
+        ('A', 0x17171a), ('B', 0x303033), ('C', 0x4e4d4c),                                                          // stone. (No more fit: the palette has 256)
     };
     // eight shades of each, a breath apart: what a cell of a drawing holds as its tone
     public static readonly Color32[] Palette = new Color32[256];
@@ -64,9 +64,8 @@ public partial class Prop
             } },
         new Prop { name = "Barril congelante", mat = Mat.Metal, life = 100, holds = Mat.Freezing, full = 800, energy = Mat.Frost, spark = new Color(.35f, .88f, 1), dying = new Color(.1f, .35f, .7f), looks = new[]
             {
-                ".cddcccccbba./abccbbbbbaaaa/vvv6vv77v8899/vv667v7778899/7v66666667788/987788v889999/" +
-                "8766v7v7v8899/87667vvv78899/876vvvdvvv899/87667vvv78899/8766v7v7v8899/876677v778899/" +
-                "7666666667788/9877888889999/8766777778899/8766777778899/bcddcccccbbaa/.bccbbbbbaaa.",
+                // a gauge, and two hoops
+                ".cddcccccbba./abccbbbbbaaaa/8877788889999/8777888889999/bbcccbbbbbaaa/8877788889999/88kkkkkk89999/88k6vv6k89999/88k7667k89999/88k7777k89999/88k8778k89999/88kkkkkk89999/8877788889999/bbcccbbbbbaaa/8777888889999/8877788889999/bcddcccccbbaa/.bccbbbbbaaa.",
             } },
         // of glass, which no acid touches: one of metal would not last
         new Prop { name = "Barril ácido", mat = Mat.Glass, life = 100, holds = Mat.Molecular, full = 800, energy = Mat.Spark, spark = new Color(.55f, 1, .25f), dying = new Color(.12f, .5f, .1f), looks = new[]
