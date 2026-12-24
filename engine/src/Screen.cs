@@ -5,7 +5,7 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 
 // Pictures, and what is laid on the window with them: boxes, icons and words
-namespace UnityEngine
+namespace Engine
 {
     public enum TextureFormat { RGBA32 } public enum RenderTextureFormat { ARGB32 } public enum FilterMode { Point, Bilinear } public enum TextureWrapMode { Clamp, Repeat }
 

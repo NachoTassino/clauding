@@ -1,0 +1,332 @@
+# Núcleo nuevo: diseño
+
+**Objetivo:** que agua, arena, fuego, cajas y el jugador se sientan como en Noita. Se aprueba haciendo lo mismo en los dos, lado a lado. No entra nada más hasta que se sienta bien.
+
+El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
+
+## Medidas (tomadas de tu Noita)
+
+- Sala de **1708 × 484 celdas**, vista por una ventana de 854 × 484 que sigue al jugador: el doble de ancho y de alto que la imagen de Noita (427 × 242). Se amplía en números enteros; con Z se ve entera.
+- **60 pasos por segundo.**
+- Jugador: caja de 10 × 28 celdas (lo que mide el astronauta), corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala. Pesa 1200 sobre lo que pisa; las cajas son de 32 × 32.
+
+## Materiales: los ocho del principio (más el vapor) y cinco que se agregaron
+
+| Material | Clase | Peso por celda | Particular |
+|---|---|---|---|
+| Roca | fija | 10 | no se mueve |
+| Arena | polvo | 6 | forma montículos |
+| Agua | líquido | 4 | corre lejos de costado |
+| Aceite | líquido | 1 | flota, arde |
+| Lava | líquido | 6 | viscosa (avanza muy poco) |
+| Madera | cuerpo rígido | 2,5 | flota en agua, se hunde en aceite, se parte, arde |
+| Fuego | fuego | — | se contagia a lo que arde |
+| Humo | gas | 1 | dura unos segundos |
+
+Agregados el 2026-12-22, con sus reacciones (las de Noita salvo donde se dice):
+
+| Material | Clase | Reacciones |
+|---|---|---|
+| Ácido | líquido, 2,9 | quema **agua** (esto no es de Noita, lo pidió el usuario), metal, roca, arena, madera, hielo y pólvora; lo quemado sale como gas inflamable y el ácido se gasta; con fuego o lava el ácido mismo se vuelve gas inflamable |
+| Gas inflamable | gas | sube, se junta bajo los techos; una chispa lo quema todo en cadena, aunque esté disperso (salta huecos de 7 celdas; paredes no), sin empujar |
+| Pólvora | polvo, 7 | fuego o lava la encienden; explota en cadena: lanza materia y cajas, rompe madera, derrite hielo; mucha junta abre cráteres en la roca, y menos en el metal; un reguero fino no la marca |
+| Hielo | sólido fijo | fuego lo derrite en agua, lava lo evapora; congela la superficie del agua que toca |
+| Metal | sólido fijo | la lava lo derrite (en Noita pide un fuego más fuerte); el metal derretido fragua solo en el aire y en agua se vuelve arena de metal y vapor |
+
+Agregados después, en tres tandas de cinco (más dos que salen de las reacciones: vidrio derretido y salmuera):
+
+| Material | Clase | Reacciones |
+|---|---|---|
+| Vidrio | sólido, 6 | el ácido no lo toca y no conduce; la lava y la termita lo derriten; una explosión lo vuelve arena |
+| Vidrio derretido | líquido, 5 | fragua como vidrio; en agua se quiebra en arena |
+| Cristal de energía | sólido, 5 | guarda la electricidad que recibe (brilla según cuánto tiene) y al llenarse la suelta toda de golpe |
+| Mercurio | líquido, 13 | lo más pesado: flotan hasta piedra y metal; conduce como el metal |
+| Líquido congelante | líquido, 3 | congela agua, fragua lava y metal, apaga fuego; se evapora solo, como frío |
+| Cemento | líquido, 6 | corre espeso y se pone cada vez más duro y se hace piedra de afuera hacia adentro (una capa fina en unos 15 s, un bloque grueso en unos 35), también bajo el agua; lo que quedó con salida por arriba sale, lo que quedó tapado queda adentro |
+| Sal | polvo, 5 | se disuelve en el agua que toca (un grano y una de agua dan dos de salmuera) y derrite hielo |
+| Salmuera | líquido, 4,2 | va debajo del agua, no se congela, conduce mejor; al hervir deja sal |
+| Sodio | polvo, 3,8 | quieto en seco, junto al fuego y en aceite; en agua, salmuera o ácido explota |
+| Carbón | sólido, 6 | le cuesta prender y arde unas cuatro veces lo que la madera |
+| Termita | polvo, 7 | derrite metal y vidrio, vuelve la arena vidrio, arde sin aire y bajo el agua; deja metal derretido |
+| Oxígeno | gas | se reparte; no arde solo, pero lo que arde a su lado va varias veces más rápido |
+| Gas pesado | gas | baja y llena los pozos; lo que cae en él lo abre hacia los costados; apaga lo que arde (la termita no); dura más de un minuto |
+| Ácido molecular | líquido, 4,5 | espeso; quema lo mismo que el ácido, 2,5 veces más rápido (vidrio no); calentado (fuego, lava, termita) larga vapor ácido |
+| Vapor ácido | gas | sale del ácido molecular caliente, **no del ácido común** (pedido del usuario: destrozaba el mapa); come techos (vidrio no) y cae como ácido |
+| Electricidad | energía | suelta: chispas que saltan a lo que conduce. Adentro (`charge`): corre por metal, arena de metal y mercurio, menos por salmuera y ácido, poco por agua; enciende lo que arde; en la arena deja hilos de vidrio |
+| Frío | energía | cae como nieve: congela agua, fragua lo derretido, apaga fuego, condensa vapor; se gasta. Lo que se forma solo (hielo, piedra, metal, vidrio) se suelta si no se sostiene en nada; lo dibujado queda |
+| Magnetismo | energía | atrae arena de metal y objetos de metal mientras dura; el terreno de metal no se mueve |
+
+**La gravedad es la misma para todo** (350 celdas/s²). El peso decide qué se hunde en qué, cuánto salpica al caer y con qué velocidad se hunde en un líquido.
+
+Agregar un material es agregar una fila.
+
+## La grilla
+
+- Cada celda guarda material, velocidad de caída, vida y su propio tono (el grano viaja con la celda).
+- Bloques de 64 × 64 que solo se calculan si algo cambió.
+- Se recorre de abajo hacia arriba, en un solo hilo. En paralelo van solo las cuentas de los objetos, los niveles de los líquidos y el dibujo.
+- **Sin aire ni temperatura.** Noita no los usa, y eran la causa de que todo saliera volando.
+- Polvo: cae o resbala en diagonal. Líquido: cae, resbala y corre de costado. Gas: sube. Lo más denso se hunde.
+
+## Lo que evita que las partículas vuelen
+
+No hay partículas aparte: **cada celda suelta lleva su velocidad en dos direcciones** dentro de la grilla. La gana por gravedad, un golpe fuerte la convierte en empuje lateral y en salpicadura, y se la pasa a lo que toca, amortiguada y con tope. La viscosidad y la cohesión son dos números más en la tabla de materiales.
+
+Cuando un cuerpo o el jugador ocupa celdas con líquido (o un cuerpo ocupa polvo):
+1. La materia pasa a las celdas que el cuerpo acaba de dejar libres, sin velocidad.
+2. Si no alcanza, va a la celda libre más cercana. **Nunca se borra.**
+3. Solo salpica si el golpe supera una velocidad mayor que la de correr, y la gota sale con una fracción de esa velocidad, con tope.
+
+Caminar por el agua no genera ninguna partícula. Los valores de arranque se ajustan jugando.
+
+## Vocabulario (acordado con el usuario)
+
+- **Terreno:** sólidos fijos. **Materia suelta:** líquidos, polvos y gases. **Objetos** (cuerpos rígidos): dibujos de un sólido que se mueven. El jugador va aparte.
+- Categorías: sólidos, líquidos, polvos, gases y **energías** (fuego, electricidad, frío y magnetismo): no pesan, duran poco y cambian la materia que tocan. Pueden ir sueltas (una llama) o dentro de un material (madera encendida).
+
+## Cuerpos rígidos
+
+- Pueden ser de **cualquier sólido**: madera y hielo flotan, piedra y metal se hunden. Se funden, se corroen y arden como su material.
+- Un trazo es un objeto: mientras se dibuja solo se ve; al soltar el botón cobra vida.
+
+- Motor: **Box2D v3**, en su versión en C# (Box2D.NET).
+- Un cuerpo es un dibujo de píxeles. De su contorno salen los polígonos de colisión.
+- Cada paso: se saca de la grilla, se mueve y se vuelve a escribir; lo que tapa se desplaza con las reglas de arriba.
+- Al romperse, cada parte conectada pasa a ser un cuerpo, con la velocidad y el giro que le corresponden. Los pedacitos quedan como partículas.
+- El terreno fijo cercano se convierte en bordes de colisión, y solo se rehace si cambió.
+- Flotan según su densidad contra la del líquido que los rodea. El nivel sale de los **vasos comunicantes** (`Levels.cs`): líquido unido por debajo queda a la misma altura, también en un tubo en U de roca. Los objetos sí separan: lo que hay dentro de un bote no se une con lo de afuera.
+- Lo que llevan encima **les pesa** según el material (arena 6, agua 4, aceite 1 por celda): se hunden más, se inclinan si está de un lado, y pasados de peso se van a pique. Un bote flota también por el aire que tiene adentro.
+- Se parten cortándolos con la goma. Las partes de menos de 6 píxeles se vuelven polvo y desaparecen.
+- **La madera del terreno no cae**, igual que la roca (tecla 5 para dibujarla). Una caja o una tabla es un objeto aparte, hecho del mismo material.
+- El jugador empuja una caja chica y no una grande, y se para encima. Pesa sobre lo que pisa (1200) y no lo arrastra.
+
+## Lo que se rompe con un golpe
+
+Vidrio y hielo (`Breaking.cs`; cuánto aguanta cada uno es `snaps` en la ficha: 7 y 17 m/s para algo de peso medio). Cuenta la velocidad del choque y el peso de lo que golpea. Las grietas salen del punto del golpe y llegan más lejos cuanto más fuerte: uno justo saca una esquina, uno fuerte lo destroza. Pedazos chicos cerca y grandes lejos, siempre con bordes quebrados. Un bloque de vidrio se rompe al caer de unas 10 celdas; uno de hielo, de unas 25 o más.
+
+- Los pedazos son objetos y se vuelven a romper mientras tengan 90 celdas o más. Los de menos de 24, y el ancho de las grietas, se hacen polvo: un tercio queda como arena o agua, el resto se pierde.
+- También se rompe lo fijo (ventanas, paredes de hielo) cuando lo golpea un objeto. Lo que golpea sigue con buena parte de su velocidad, y lo que queda sin apoyo se cae.
+- El **jugador** rompe lo fino al correr, saltar o caer contra eso: vidrio de menos de 10 celdas (su ancho) y hielo de menos de 5. Cuanto más grueso, más rápido tiene que llegar. Estar parado o apoyarse no rompe nada; no se lastima.
+- El tanque de ácido tampoco se rompe a golpes: tiene su vida.
+
+## Jugador
+
+Control propio, **no** un cuerpo rígido (así es en Noita). Misma gravedad que todo, con su propio peso por celda (3).
+
+- **La arena no se corre:** camina sobre ella. Solo el líquido se desplaza, y nunca se borra.
+- **No camina sobre el agua:** flota hundido (unas tres cuartas partes bajo la superficie). En aceite se hunde.
+- Caminar no salpica; solo un golpe más rápido que correr.
+- **No es un dique:** el líquido le pasa por entre las piernas y queda igual a los dos lados, sea una capa fina o una pileta. Los polvos sí se frenan contra él.
+- **Para un gas casi no está:** el gas lo atraviesa, se nivela a sus dos lados y se cierra detrás; al caminar empuja apenas un poco. Los objetos sí lo frenan.
+- La corriente lo arrastra. Empujar cajas llega con la etapa 3.
+- Con la tecla abajo se hunde a voluntad mientras la mantenga.
+- Teclas: A y D para moverse, espacio para saltar y nadar hacia arriba, S para nadar hacia abajo, G lo lleva al mouse (para probar).
+
+## Reacciones
+
+Una tabla de contacto con probabilidad:
+- agua + lava → roca y vapor;
+- fuego + algo que arde, con aire al lado → más fuego y humo;
+- el agua apaga el fuego (el agua debajo no: el aceite flotando arde);
+- la lava enciende lo que arde;
+- el vapor, al rato, vuelve a ser agua.
+
+## Jetpack
+
+Manteniendo la tecla de saltar (un toque corto solo salta). Sube a 150 celdas/s, como el salto. El tanque dura 3 segundos: en el piso se llena en medio segundo; en el aire, soltando la tecla, muy despacio. Hundido en un líquido, la misma tecla nada. Es un propulsor de **plasma** que sale de su propio tanque, así que empuja igual en el vacío; los chorros son solo dibujo y luz: no queman. En la sala empieza **infinito** (botón o tecla N).
+
+## Vida del jugador
+
+100 puntos, que no se recuperan solos. Por segundo, con contacto pleno: lava y lo derretido 100, ácido molecular y termita encendida 80, electricidad 40, ácido 35, fuego 25, vapor ácido 15. Las explosiones lastiman según la distancia y lo empujan. Al morir desaparece y a los dos segundos vuelve entero a donde empezó.
+
+En la sala empieza **inmortal** (botón o tecla I): el daño se ve y las explosiones lo empujan, pero no pierde vida.
+
+## Aire
+
+20 segundos de reserva. Baja cuando lo que le rodea la **cabeza** (tres celdas alrededor) no se puede respirar: cualquier líquido, un gas espeso (más del 40% de ese espacio; unas motas no cuentan) o polvo que le tapa la mitad de la cara. Sin aire pierde vida de a 1 punto, 10 por segundo. Al respirar se llena en 8 segundos; con **oxígeno** alrededor, en 2, incluso bajo el agua. La barra aparece cuando baja del 100%. Inmortal, el aire baja igual pero no muere.
+
+## Polvo encima
+
+El polvo que cae **atraviesa** al jugador: ocupa sus celdas y lo tapa (del todo; la sal deja ver un poco). El que está bajo sus pies lo sostiene como siempre. Lo que tiene adentro y encima le saca fuerza: hasta la rodilla va a la mitad y sale caminando para arriba; a la cintura, a un cuarto; bajo una montaña casi no avanza (unas 3 celdas por segundo). Con la tecla de saltar cava hacia arriba al mismo ritmo, sin gastar jetpack: de 120 celdas de arena sale en unos 20 segundos, casi sin aire. Los polvos más pesados frenan más. Los sólidos no lo atraviesan. El peso no lastima.
+
+## Rayos
+
+Dentro de lo que conduce, la electricidad carga un **círculo** alrededor de donde entró: 80 celdas de radio en agua, 133 en ácido (también el molecular), 200 en salmuera, 400 en mercurio y metal. Todo ese círculo daña y enciende; se ve apenas más claro. Los **rayos** (`Bolts.cs`) son solo dibujo: quebrados, con ramas, crecen en unos pasos y se apagan. En un líquido salen para todos lados, uno busca al jugador y otro algún metal; en el metal corren por la superficie. Donde la carga pasa de un material a otro nacen rayos nuevos.
+
+**Cuánto dura** la carga en una celda: agua 0,17 s, ácido 0,3, salmuera 0,8, metal (y su arena, derretido) y mercurio 2,3. En los que dura se va debilitando, y con ella el daño, el brillo, las chispas y los rayos, que siguen naciendo mientras quede. Mientras tanto va soltando descargas a lo que toca y conduce peor; esas no vuelven a cargar a otro material, o no se apagarían nunca.
+
+El **cristal** se ilumina según su carga: todos sus tonos suben igual, así que la textura se sigue viendo. Con más del 50% (el cristal entero, no cada celda) larga rayos violetas cortos por su superficie y hacia el aire: solo dibujo, no tocan nada.
+
+## Lo que se ve dentro de un líquido
+
+Una sola regla para objetos y jugador, fila por fila: está adentro si a sus costados hay una **masa** de líquido (cuatro celdas, o encerrada por algo sólido). Gotas y películas no cuentan. Un objeto que tiene aire de un lado es un dique y se ve seco. Los polvos se tiñen según cuánto líquido tienen encima.
+
+Los **gases** se dibujan al 70%: el 30% restante es el fondo que tienen detrás (`hides` en la tabla).
+
+## Pruebas que salen de la tabla
+
+Un material nuevo entra solo: todos los pares de materiales; cada objeto y el jugador dentro de cada material; todo contra cada sólido, como terreno y como objeto (tienen que perder lo mismo); y cada líquido contra una bola (dique, hundida, a medias, goteando) y sobre arena.
+
+## La sala de pruebas
+
+`Room.cs`. 1708 × 484 celdas, vista por una ventana de 854 × 484 que sigue al jugador; con **Z** se ve entera, a un píxel por celda. Cuatro pisos, con carteles:
+
+- **Planta baja:** una piscina de 64 × 38 de cada líquido (11) y cada polvo (6), y una zona libre al final.
+- **Primero:** cajas, un barril de cada tipo a más de 75 celdas de los otros, un bloque suelto de cada sólido, paneles finos y gruesos de vidrio y hielo, y barriles en cadena.
+- **Segundo:** cada gas en su cámara de vidrio, y experimentos armados: electricidad, mecha y pólvora, vasos comunicantes, termita, fuego, hielo y sal, limaduras y arena.
+- **Tercero:** los siete sólidos en las mismas siete formas.
+
+Las piscinas y cámaras de lo que no dura (cemento, derretidos, congelante, gases) se mantienen solas mientras les quede la mitad; si las vacían o explotan, se sueltan. Su interior duerme (`Cells.calm`). Las pruebas usan su propia sala (`TestRoom.cs`).
+
+## Objetos prearmados
+
+Una categoría aparte (`Prop.cs`), para darle vida a la sala: cada uno es una fila con nombre, material y varios dibujos celda por celda, y su botón aparece solo. El look es solo dibujo: pesa, flota, arde y se rompe como su material, y cada pedazo conserva su parte. El primero es la **caja** de madera de 20 × 20, con tres dibujos que salen al azar y espejados.
+
+## Barriles
+
+El **barril explosivo**, de metal y 13 × 18, con dos dibujos (rojo con llama, y acero con franja a rayas) que son iguales por dentro: 800 celdas de aceite. Tiene 100 puntos de vida (`Barrels.cs`):
+
+- Lo daña lo mismo que al jugador, con los mismos números, y las explosiones según la distancia. Perder celdas (ácido, corte) también: un punto cada una. Los golpes y las caídas, no.
+- Con el primer daño **pierde 10 puntos por segundo solo**, y por donde lo recibió sale un chorro de aceite a presión, sin prender (hasta tres agujeros): de un costado, un arco de unas 13 celdas de alto y 50 de largo. El líquido son gotas de verdad; el chorro continuo que las une es solo dibujo. Desde el 50% larga un poco de humo; en el último 10%, chispas, que son solo dibujo (naranjas; celestes en el congelante, verdes en el ácido).
+- El **agua** lo salva si le queda 30% o más y le toca al menos un cuarto del contorno: deja de perder vida y aceite, hasta que algo lo vuelva a dañar. Con menos, sigue.
+- Partido en dos, la vida se queda en el pedazo más grande; el otro es chatarra.
+- El jugador no lo sube como un escalón, aunque sea bajo: lo empuja o lo salta.
+- En cero **explota** a las pocas décimas. Si algo que no sea la goma no deja un pedazo que valga, también.
+
+Los otros dos viven y pierden igual; lo que cada uno tiene adentro no lo daña:
+
+| Barril | De | Suelta | Con |
+|---|---|---|---|
+| Explosivo | metal | aceite | fuego |
+| Congelante | metal | líquido congelante | frío: congela el agua que alcanza y apaga el fuego |
+| Ácido | vidrio (al metal se lo comería) | ácido molecular | electricidad |
+
+El botón de la barra (tecla Q) muestra sobre cada objeto con vida cuánta le queda y cuánta pierde por segundo.
+
+Con **Shift** apretado, el pincel y la goma hacen trazos rectos: horizontales, verticales o en diagonal, según para dónde arranca. Para medir: la **regla** (tecla R) dice ancho × alto y distancia en línea recta entre dos celdas, contando las dos, y la medida queda hasta medir otra vez o cambiar de herramienta; la **grilla** (tecla X) marca una línea cada 10 celdas y una más fuerte cada 50.
+
+## Explosiones
+
+`Sim/Blast.cs`. Un **círculo de 75 celdas de radio**, igual para todos los barriles. Todo lo que hace termina en ese borde, y lo que aguanta en pie protege lo que tiene detrás.
+
+- **Terreno:** cada material se rompe hasta una parte del radio según su resistencia: piedra 62% (46 celdas), metal 25% (18), el resto hasta el borde. Un tercio vuela como arena o limaduras; el resto desaparece. 
+- **Onda expansiva:** empuja en círculo todo lo suelto, con una curva más suave que la del daño (pega fuerte más lejos). A cada columna de líquido o polvo le saca la parte de arriba, más cuanto más cerca y más liviano, y la amontona más afuera, todavía en movimiento: cerca baja el nivel y alrededor queda una cresta que sigue sola. Al agua le baja más de la mitad del nivel al lado; al mercurio, un cuarto; la arena se corre poco. Los gases se corren derecho hacia afuera. No se pierde nada.
+- En un líquido más hondo que el círculo no hay cresta: se abre una burbuja de hasta 41 celdas y lo que había sale por arriba en gotas. El congelante, al agua, la congela donde está.
+- **Objetos:** se rompen hasta la mitad de lo que se rompería el terreno de su material. Más lejos, los **empuja**: el mismo impulso para todos, proporcional a la cercanía y dividido por su masa; si no alcanza para moverlos a 2,5 m/s, no se mueven.
+- **Daño** (jugador y barriles por igual), aparte del que haga después lo que suelta: 125 × cercanía², o sea que pegado al barril mata o casi, a mitad de camino saca 31 y en el borde 0.
+- **Jugador:** además lo empuja, según la cercanía.
+- **Lo que suelta** son dos datos del barril: la materia que le quedaba adentro y una energía. Otro tipo de barril es otra fila con otro par.
+- **Pólvora:** usa la misma explosión, con un radio de 4 + 3,4 × √granos: cuentan los que están **amontonados** alrededor del que estalla, no los conectados. Un grano, 7; 64, 30; desde unos 440, los 75 de un barril (lo que sobra estalla después). La fuerza baja con el tamaño, y las chicas no marcan la piedra. Un reguero fino es una mecha: se quema de a poco, a unas 160 celdas por segundo, y enciende el montón del final. El **sodio** en agua sigue grano por grano, con explosiones de 5 a 8.
+- El jugador lanzado por una explosión conserva el envión hasta tocar el piso.
+- Sin temblor ni destello por ahora.
+
+## Armas
+
+Funcionan como las varitas de Noita: el arma pone la energía y el ritmo, y lo que hay en sus **ranuras** decide qué sale (`Sim/Weapons.cs`). Las diferencias acordadas:
+
+- **Siempre disparan en secuencia**, de la primera ranura a la última. No existe la mezcla.
+- Se llaman **proyectiles** (lo que se dispara) y **módulos** (los modificadores). Los dos ocupan ranuras.
+- El jugador lleva **4 armas**.
+
+Cada arma tiene: energía máxima, carga por segundo, tiempo entre disparos, recarga (al pasar la última ranura), ranuras, ranuras por disparo y dispersión (el cono, en grados; negativa, corrige la que suman las ranuras). **No tiene velocidad**: esa la ponen el proyectil y los módulos. Las seis **base** son una fila de `WeaponType.All` con un rango para cada número, bajos porque salen en los primeros niveles: Reglamentaria (la inicial, siempre igual, con los números medios de la varita inicial de Noita), Ráfaga, Dispersora, Tirador, Batería y Cargador. Las **especiales**, con números fijos, vienen después. Lo que no se puede pagar se saltea; las cuatro cargan energía aunque no estén en la mano.
+
+El **perno de energía** es el proyectil básico de Noita con sus números: 750 a 850 celdas/s, 40 pasos de vuelo (unas 350 celdas), 3 de daño, 5 de energía, hueco de radio 2. Rompe lo que no es más duro que `digs` (`tough` en la tabla): madera y hielo sí; piedra, metal, carbón y cristal no. En Noita la madera es tan dura como la piedra; acá no, por pedido. Raja el vidrio fino como cualquier golpe, empuja objetos, daña barriles, y en un líquido se frena. No prende fuego.
+
+### Las ocho categorías
+
+Son las de Noita (`Part.Sorts`), con cinco o más de cada una. Las tres primeras salen del arma (`Projectile`); las otras cambian lo que sale o cómo (`Module`), salvo cuatro de Utilidad, que son proyectiles.
+
+- **Proyectiles** (20): vuelan. **Estáticos** (7): aparecen en la punta del arma y no vuelan (explosión, llamarada, campos, aspiradoras, nube). **Materia** (7): sueltan material; los chorros no gastan energía.
+- **Modificadores** (15): cambian a los proyectiles de su disparo. **Múltiples** (7): varias ranuras juntas, o en formación (la última formación manda). **Utilidad** (6): sangre por energía, reinicio, disparar desde más lejos o desde el objetivo, muro y plataforma. **Otros** (6): actúan sobre la ranura que sigue o repiten lo que salió. **Pasivos** (5): actúan con el arma en la mano, desde cualquier ranura, sin disparar (`Passives.cs`).
+
+**Qué va con qué** no lo dice la categoría sino los **atributos** de cada proyectil (`Trait`), que se deducen de su fila: vuela, se puede guiar, choca, golpea, se gasta al golpear, rompe. Un módulo solo actúa sobre los que tienen lo que él cambia (`Module.Needs`, `Helps`); a los demás no les hace nada, ni a favor ni en contra, aunque su energía y sus esperas se pagan igual. Por ejemplo, Teledirigido necesita que se pueda guiar: ni el láser ni el rayo ni los campos. En Noita el láser sí se guía; acá no, por pedido. El menú apaga lo que no va con lo que está bajo el puntero.
+
+- **Agregar gatillo / temporizador / gatillo final**: buscan el próximo proyectil, que sale gratis llevando lo que viene después; los modificadores salteados son del portador. **Duplicar** repite gratis lo que ya salió. **Dividir** dispara la ranura que sigue 2 o 4 veces, gratis y más débil; uno sobre otro se multiplican (tope: 64 por disparo).
+- Diferencias nuestras: no hay usos limitados, los campos duran 10 s (en Noita, 2 minutos), los chorros recargan antes, y los escudos frenan explosiones, porque todavía nadie le dispara al jugador.
+
+Hay **20 proyectiles que vuelan** (`Projectile.All`), con los números de Noita de cada uno; el nombre original está al lado de cada fila. Un proyectil es solo una fila: cuánto rompe y hasta qué dureza (`hole`, `digs`), daño directo y alrededor, rebotes, gatillo, mecha, y qué suelta al estallar. Los que destrozan roca: Excavador, Excavador ancho, Taladro luminoso (también metal), Misil, Dinamita, Bomba, Agujero negro y, con tiempo, la Bola de ácido.
+
+- **Gatillo y temporizador**: llevan la ranura que sigue y la sueltan donde pegan, o a los 10 pasos. Se encadenan. Lo que llevan tiene su propio estado: los módulos de antes son del portador; los de después, de la carga. La carga no suma espera.
+- **Láseres** (`cuts`; por ahora, el Taladro luminoso): están enteros en un paso y borran una franja recta de tres celdas, sin polvo ni astillas. Cortan todo material y parten los objetos, barriles incluidos, que pierden vida por lo que se les saca. A los **actores** (muñecos, y enemigos cuando haya) los atraviesan: los dañan una vez y no los parten. Al jugador su propio láser no le hace nada. Solo el **cristal de energía** los frena.
+- **Bajo un líquido** todo lo que vuela avanza al 70% (`Shots.Wet`) y recupera su velocidad al salir. A su paso empuja el líquido hacia la superficie, de donde salta: más cuanto más rápido, más ancho y menos hondo va, y menos si es espeso (`Cells.Plough`). No se pierde líquido. Los láseres, que son instantáneos, lo cortan como a todo.
+- **Bomba y dinamita** usan las explosiones del juego (`Blast`), y por eso también lastiman al jugador.
+
+### Cómo se calcula un disparo
+
+Igual que en el `gun.lua` de Noita (`Weapon.Fire`). Todo lo que se saca de las ranuras para un disparo comparte un solo estado:
+
+- Cada ranura cobra su energía al salir: un módulo de 15 con un proyectil de 20 cuestan 35. Lo que no se puede pagar se saltea, y lo que un módulo ya cobró no vuelve.
+- Un **módulo** cambia el estado y saca una ranura más, que no cuenta en las "por disparo". Afecta a **todos** los proyectiles de ese disparo: en un arma de a uno, al siguiente; en la Dispersora, a los tres.
+- La **velocidad se multiplica** (dos de ×2,5 son ×6,25, con tope ×20). La espera, la recarga y la dispersión **se suman**, y pueden ser negativas. Lo que se suma a la recarga se junta en todos los disparos hasta que toca recargar.
+- Un módulo que queda al final **da la vuelta** y toma el primero del arma; después recarga.
+
+Los **modificadores** que le sirven a un proyectil se juntan en un estado (`Boost`) que lo transforma antes de salir (`Projectile.With`). De Noita: Acelerador, Teledirigido (150 celdas) y su versión corta (60), Perforante, Rebotador, Más daño, Disparo pesado, Recarga rápida, Puntería, Más duración, Carga explosiva, Batería extra (devuelve energía), Estela de fuego y de ácido, Doble, Triple y Cuádruple. El **Freno** es nuestro.
+
+Diferencias nuestras: lo que resta daño nunca lo deja en cero, y varios proyectiles juntos siempre abren un poco, para que se vean.
+
+En la sala de pruebas, **Control** cambia entre dibujar y disparar. Disparando, una barra chica abajo pone en la mano un arma nueva de cualquier tipo, con números sorteados. Con Tab, a la derecha, está el **catálogo**: todo lo que hay, por categoría y sin límite. Los iconos están en `Icons.cs`; una versión con gatillo o temporizador usa el dibujo de la original con la marca arriba a la derecha. Un clic lo guarda, arrastrar lo pone en su lugar, y el clic derecho sobre lo propio lo saca. Ahí mismo: energía infinita, vaciar la mochila y vaciar el arma.
+
+### Muñeco y números de daño
+
+El **muñeco de prueba** es un objeto prearmado (`Prop.still`): queda donde se lo pone, también en el aire; nada lo mueve ni lo rompe, y lo que se le come vuelve. Todo proyectil se gasta al tocarlo salvo que sea perforante, que lo atraviesa y lo hiere una vez. Es a lo que apunta el teledirigido. La goma lo borra. Si se pone encima del jugador, el jugador se corre.
+
+El daño y la vida son siempre **números enteros**. Si un modificador, la distancia o la velocidad dejan un decimal, se redondea para arriba. Lo que lastima de a poco (ácido, lava, fuego) se dice en puntos por segundo, y las fracciones de cada paso se guardan hasta juntar un punto (`Cells.Due`): 35 por segundo son 35 justos.
+
+Sobre lo que recibe daño (muñecos, barriles y el jugador, aunque sea inmortal) flota un **número** (`Harms.cs`). Mientras entre un golpe y el siguiente pase menos de 1,5 s, es el mismo y va sumando; después sube, se apaga, y el próximo empieza de cero. Lo que un barril pierde solo no se cuenta.
+
+## Inventario
+
+Con el orden del de Noita (`Sim/Pack.cs` la lógica, `Menu.cs` la pantalla): arriba, **4 armas**, **4 ítems** a mano y la **mochila** de 16 lugares. En la mochila entra todo menos las armas; en las ranuras de un arma, solo proyectiles y módulos. Al soltar algo sobre un lugar ocupado, los dos se intercambian si cada uno puede ir donde estaba el otro.
+
+- **1 a 8** o la rueda eligen qué tiene en la mano: arma o ítem.
+- **Tab** abre el menú: aparece la mochila, que cerrado no se ve, y las armas una debajo de otra con sus ranuras, para arrastrar cosas. Un clic sin arrastrar la pone en la mano. El juego no se detiene, y con el menú abierto no se dispara.
+- Con el mouse sobre un arma, su **detalle**: en verde lo que es mejor que en la que tiene en la mano, en rojo lo que es peor.
+- **E** levanta lo que está cerca: va a los ítems, o a la mochila si no hay lugar. **Clic derecho** tira el ítem de la mano.
+
+La **roca** es el primer ítem: un objeto prearmado de piedra (`Prop.item` dice qué es en el inventario). Al tirarla es un cuerpo como cualquier otro: rompe vidrio, empuja y se puede volver a levantar.
+
+## Agua
+
+Color medido en una captura del usuario de Noita: verde azulado muy apagado (49, 87, 76), que tapa un 62% de lo que hay atrás; acá, sobre fondo oscuro, casi sin grano. La celda de arriba de todo líquido brilla en trazos cortados que cambian despacio, más en agua y salmuera.
+
+Los demás líquidos también son lisos, casi sin grano. El **congelante** y los dos **ácidos** son los más transparentes: tapan poco lo que tienen adentro (`hides`) pero son los más saturados: cian vivo el congelante, verde lima el ácido (la sangre de Predator) y amarillo ácido el molecular (la del xenomorfo). **Lava** y **mercurio** tienen cuerpo: una textura propia que se lee por lugar y no por celda (`Skin.Flow`), y que se mece despacio entera. La lava, placas de costra oscura con vetas que brillan; el mercurio, ondas anchas y suaves de luz, como metal pulido.
+
+## Texturas de los sólidos
+
+Detalles **chicos**, de unas 4 a 12 celdas, para que hasta la forma más pequeña muestre varios enteros: el material tiene que parecer de eso, no recortado de una pintura grande. Elegidas por el usuario en una lámina de tres tamaños: piedra (piedritas), carbón, hielo y cristal en el más chico; madera (tablas de 12 a 35 × 4 a 6), metal (liso y gastado, sin placas) y vidrio en el intermedio. No llevan nada grande, salvo un cambio de luz casi invisible.
+
+Una por material, de 1024 × 512 celdas (más grande que la sala, así que no se repite), hecha por código al arrancar. El terreno la lee según dónde está la celda; un objeto se lleva su pedazo. Los bordes se aclaran arriba y se oscurecen abajo.
+
+## Luz
+
+Brillan fuego, lo encendido, lava, lo derretido, la electricidad, el cristal según su carga y, apenas, el magnetismo. La luz se frena en lo sólido (el vidrio la deja pasar) y solo aclara: no hay zonas oscuras.
+
+## Orden de cada paso
+
+cuerpos fuera de la grilla → Box2D → cuerpos a la grilla (desplazando) → jugador → grilla → partículas → daño y roturas → dibujo
+
+## Anotado para el futuro
+
+- El hielo (o roca) que se forma solo y pasa de 600 celdas queda flotando si se le va el sostén: la búsqueda se rinde ahí (`Reactions.cs`, `Adrift`).
+
+## Código
+
+Motor propio en `engine/`: C# con .NET, SDL3 (ventana, teclado, mouse e imagen) y Box2D. La simulación (`game/Sim`: grilla, reglas, partículas, materiales) no depende de nada de eso. Mapas, enemigos y sonido quedan afuera; las armas y su menú se sumaron después.
+
+## Cómo se aprueba
+
+**Lado a lado con Noita:** saltar a una pileta, caminar por un charco, volcar arena, cortar una tabla, tirar una caja al agua, prender aceite, echar agua en lava.
+
+**Pruebas automáticas:** zambullirse no pierde ni una celda; caminar no crea partículas; ninguna partícula supera el tope; partir un cuerpo conserva sus píxeles.
+
+## Etapas (probás cada una antes de seguir)
+
+0. Una caja con Box2D en la versión web. Es el riesgo principal y se descarta primero.
+1. Grilla con roca, arena, agua y aceite, y un pincel.
+2. Jugador y desplazamiento.
+3. Madera como cuerpo rígido: flota, se parte.
+4. Fuego, humo, lava y vapor.
+
+---
+
+Dos ideas tomadas de proyectos abiertos (sin usar su código): desplazar hacia las celdas recién liberadas, y salpicar solo sobre un umbral.

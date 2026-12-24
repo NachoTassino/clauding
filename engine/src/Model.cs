@@ -4,17 +4,17 @@ using System.Linq;
 using System.Threading.Tasks;
 
 // The little there is in three dimensions, the player's model: bones, a skin over them, and a camera that draws it small, on the processor
-namespace UnityEngine
+namespace Engine
 {
     public class Object { public string name; public static implicit operator bool(Object o) => o is object; public static void Destroy(Object o) { if (o is Texture t) t.Free(); } }
     public class Component : Object { public GameObject gameObject; public Transform transform => gameObject.transform; }
-    public class MonoBehaviour : Component { }
+    public class Script : Component { }
 
     public class GameObject : Object
     {
         public readonly Transform transform; public int layer; readonly List<Component> parts = new List<Component>();
         public GameObject(string name = "") { this.name = name; transform = new Transform { gameObject = this }; }
-        public T AddComponent<T>() where T : Component, new() { var c = new T { gameObject = this }; parts.Add(c); if (c is MonoBehaviour m) Program.Begin(m); if (c is SkinnedMeshRenderer s) SkinnedMeshRenderer.all.Add(s); return c; }
+        public T AddComponent<T>() where T : Component, new() { var c = new T { gameObject = this }; parts.Add(c); if (c is Script m) Program.Begin(m); if (c is SkinnedMeshRenderer s) SkinnedMeshRenderer.all.Add(s); return c; }
         public T[] GetComponentsInChildren<T>(bool _) where T : Component => transform.Below().SelectMany(t => t is T me ? new[] { me } : t.gameObject.parts.OfType<T>()).ToArray();
     }
 

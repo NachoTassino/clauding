@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Box2D.NET;
-using UnityEngine;
+using Engine;
 using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Geometries;
 using static Box2D.NET.B2Shapes;
@@ -8,7 +8,7 @@ using static Box2D.NET.B2Types;
 using static Box2D.NET.B2Worlds;
 
 // Box2D, by the names the game uses. Turning speeds are in degrees a second on this side
-namespace Unity.U2D.Physics
+namespace Engine
 {
     static class Of
     {

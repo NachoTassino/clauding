@@ -6,7 +6,7 @@ using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using System.Threading;
-using UnityEngine;
+using Engine;
 
 // The window, the keys and the round of every frame. With -batchmode there is no window at all: for the tests
 static class Window
@@ -28,10 +28,10 @@ static class Window
 
 public static class Program
 {
-    sealed class Runs { public MonoBehaviour who; public Action update, late, gui; public MethodInfo start; public IEnumerator going; public bool begun; }
+    sealed class Runs { public Script who; public Action update, late, gui; public MethodInfo start; public IEnumerator going; public bool begun; }
     static readonly List<Runs> all = new List<Runs>(); static StreamWriter log; internal static int? over;
     internal static void Log(string s) { log?.WriteLine(s); log?.Flush(); }
-    internal static void Begin(MonoBehaviour m)
+    internal static void Begin(Script m)
     {
         MethodInfo Of(string n) => m.GetType().GetMethod(n, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, Type.EmptyTypes, null); Action Do(string n) => Of(n) is MethodInfo f ? (Action)f.CreateDelegate(typeof(Action), m) : null;
         all.Add(new Runs { who = m, start = Of("Start"), update = Do("Update"), late = Do("LateUpdate"), gui = Do("OnGUI") });
@@ -72,7 +72,7 @@ public static class Program
     }
 }
 
-namespace UnityEngine
+namespace Engine
 {
     public static class Time { public static int frameCount; public static float deltaTime; }
     public class WaitForEndOfFrame { }

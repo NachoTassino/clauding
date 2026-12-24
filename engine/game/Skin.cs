@@ -1,0 +1,216 @@
+using System;
+using System.Threading.Tasks;
+using Core;
+using Engine;
+
+// The texture of the solids, and of two liquids. One picture for each, of details of a few cells, so that the smallest piece shows several whole and
+// looks made of it, not cut out of a painting; nothing in it is large but a faint change of light. The picture is larger than the
+// room, so that on the screen it never repeats. It holds tones, not colours: a tone is a place in the material's own ramp of
+// colours. Terrain reads it where each cell is, so that a hole shows the same stone cut; an object takes its piece with it. A new
+// one is a row in `Make`.
+public static class Skin
+{
+    public const int W = 1024, H = 512;
+    static readonly byte[][] pictures = new byte[Core.Material.All.Length][];
+    static readonly Color[][] ramps = new Color[Core.Material.All.Length][];
+
+    public static bool Has(int mat) => pictures[mat] != null;
+    public static byte At(int mat, int x, int y) => pictures[mat][(y & H - 1) * W + (x & W - 1)];
+
+    // tones 0 to 199 go up the ramp, dark to light; 200 to 255 are for its last colour, the odd one: a vein, rust
+    public static Color32 Colour(int mat, byte tone)
+    {
+        var ramp = ramps[mat]; int top = ramp.Length - 2;
+        if (tone >= 200) return Color.Lerp(ramp[top + 1] * .75f, ramp[top + 1] * 1.2f, (tone - 200) / 55f);
+        float at = tone / 199f * top; int i = Mathf.Min((int)at, top - 1);
+        return Color.Lerp(ramp[i], ramp[i + 1], at - i);
+    }
+
+    static Color C(uint rgb) => new Color((rgb >> 16) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
+
+    // called once at the start. Not a static constructor: the threads that paint would wait for it to end, for ever
+    public static void Make()
+    {
+        if (Has((int)Mat.Rock)) return;
+        Paint(Mat.Rock, Rock, 0x282530, 0x3f3b48, 0x524d5b, 0x625d6b, 0x7a7584, 0x6e5c58);
+        Paint(Mat.Coal, Coal, 0x100e13, 0x1e1b22, 0x2b2730, 0x3a3541, 0x57515f, 0x8f93a6);
+        Paint(Mat.Ice, Ice, 0x3f6f8f, 0x6fa3bd, 0x93c2d6, 0xb4dbe8, 0xe2f6fb, 0xffffff);
+        Paint(Mat.Crystal, Crystal, 0x1d163d, 0x382b6c, 0x55449a, 0x7a63c4, 0xb29df0, 0xdcc9ff);
+        Paint(Mat.Wood, new Planks().Tone, 0x40260f, 0x6f4520, 0x94602e, 0xaa7339, 0xc99252, 0x5a3417);
+        Paint(Mat.Metal, Metal, 0x3b434f, 0x69778a, 0x8595a7, 0x9dadbe, 0xc9d6e2, 0x8a5a3c);
+        Paint(Mat.Glass, Glass, 0x36514f, 0x54756f, 0x6b908a, 0x86aba3, 0xb9d8cf, 0xf0fffa);
+        // the two liquids that have a body: read at a place that wanders, see Flow
+        Paint(Mat.Lava, Lava, 0x5a180a, 0x9c2f0e, 0xd64a13, 0xf2701e, 0xffa53c, 0xffd873);
+        Paint(Mat.Mercury, Mercury, 0x5d6472, 0x868e9d, 0xaab2c0, 0xccd2dc, 0xeef1f6, 0xffffff);
+    }
+
+    // where a cell of a liquid with a texture reads it: it sways slowly, more in some rows than in others, so that it seems to move as one
+    public static byte Flow(int mat, int x, int y, int frame)
+    {
+        float t = frame / (mat == (int)Mat.Lava ? 140f : 60f);
+        return At(mat, x + Mathf.RoundToInt(5 * Mathf.Sin(t + y * .05f) + t * 2), y + Mathf.RoundToInt(3 * Mathf.Sin(t * .7f + x * .04f)));
+    }
+
+    // a tone from 0 to 1; over 1, the odd colour
+    static void Paint(Mat mat, Func<int, int, float> tone, params uint[] ramp)
+    {
+        var p = new byte[W * H];
+        Parallel.For(0, H, y =>
+        {
+            for (int x = 0; x < W; x++)
+            {
+                float t = tone(x, y);
+                // in few steps, as a pixel artist would, with a breath of grain
+                p[y * W + x] = t > 1 ? (byte)(200 + Mathf.Clamp01(t - 1) * 55) : (byte)(Mathf.Clamp01(Mathf.Round(t * 11) / 11 + (Hash(x, y, 99) - .5f) * .04f) * 199);
+            }
+        });
+        pictures[(int)mat] = p; ramps[(int)mat] = Array.ConvertAll(ramp, C);
+    }
+
+    // ---- noise that meets itself at the far side
+    static float Hash(int x, int y, int seed)
+    {
+        unchecked { uint h = (uint)(x * 374761393 + y * 668265263 + seed * 1274126177); h = (h ^ h >> 13) * 1103515245u; return ((h ^ h >> 16) & 0xffff) / 65536f; }
+    }
+    static int Round(int a, int n) => (a % n + n) % n;
+    static float Value(float x, float y, float wide, float high, int seed)
+    {
+        int nx = Mathf.Max(1, Mathf.RoundToInt(W / wide)), ny = Mathf.Max(1, Mathf.RoundToInt(H / high));
+        x *= nx / (float)W; y *= ny / (float)H;
+        int x0 = Mathf.FloorToInt(x), y0 = Mathf.FloorToInt(y); float fx = x - x0, fy = y - y0;
+        fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+        float V(int a, int b) => Hash(Round(a, nx), Round(b, ny), seed);
+        return Mathf.Lerp(Mathf.Lerp(V(x0, y0), V(x0 + 1, y0), fx), Mathf.Lerp(V(x0, y0 + 1), V(x0 + 1, y0 + 1), fx), fy);
+    }
+    // stones of about so many cells: how far the edge between two is, which one this is, and where in it this lies, from its middle
+    static (float edge, float id, float dx, float dy) Stones(float x, float y, float wide, float high, int seed)
+    {
+        int nx = Mathf.RoundToInt(W / wide), ny = Mathf.RoundToInt(H / high); float w = W / (float)nx, h = H / (float)ny;
+        int cx = Mathf.FloorToInt(x / w), cy = Mathf.FloorToInt(y / h); float near = 1e9f, next = 1e9f, id = 0, ox = 0, oy = 0;
+        for (int b = -2; b <= 2; b++)
+            for (int a = -2; a <= 2; a++)
+            {
+                int gx = cx + a, gy = cy + b, mx = Round(gx, nx), my = Round(gy, ny);
+                float dx = x / w - gx - Hash(mx, my, seed), dy = y / h - gy - Hash(mx, my, seed + 1), d = dx * dx + dy * dy;
+                if (d < near) { next = near; near = d; id = Hash(mx, my, seed + 2); ox = dx; oy = dy; } else if (d < next) next = d;
+            }
+        return ((Mathf.Sqrt(next) - Mathf.Sqrt(near)) * Mathf.Min(w, h), id, ox, oy);
+    }
+    // the only large thing in them: so faint that it is felt more than seen
+    static float Broad(int x, int y, int seed) => (Value(x, y, 150, 110, seed) - .5f) * .13f + (Value(x, y, 46, 38, seed + 1) - .5f) * .09f;
+
+    // stone: small stones, in clumps, each lit from above and to the left; a brown one now and then
+    static float Rock(int x, int y)
+    {
+        const float s = 4.5f;
+        float bx = x + (Value(x, y, s * 1.3f, s * 1.3f, 1) - .5f) * s * .7f, by = y + (Value(x, y, s * 1.3f, s * 1.3f, 2) - .5f) * s * .7f;
+        var a = Stones(bx, by, s * 1.15f, s * .95f, 3); var clump = Stones(bx + 90, by + 40, s * 2.1f, s * 1.7f, 7);
+        if (clump.edge < .9f && Value(x, y, s * 2, s * 2, 14) > .6f) return .05f;
+        if (a.id > .985f) return 1.15f + Hash(x, y, 15) * .3f;
+        float tone = .44f + (a.id - .5f) * .26f + (clump.id - .5f) * .14f + a.dy * .2f - a.dx * .12f + Broad(x, y, 9);
+        if (Hash(x, y, 11) > .95f) tone += .1f; else if (Hash(x, y, 12) > .95f) tone -= .1f;
+        return a.edge < 1.05f && Value(x, y, s * 1.6f, s * 1.6f, 13) > .36f ? tone - .26f : tone;
+    }
+
+    // coal: small hard lumps in the dark, some with an edge that shines
+    static float Coal(int x, int y)
+    {
+        const float s = 4;
+        float by = y + (Value(x, y, s * 3, s * 2, 21) - .5f) * s * .6f;
+        var a = Stones(x, by, s * 1.2f, s * .9f, 22); var clump = Stones(x + 55, by + 22, s * 2.4f, s * 1.7f, 25);
+        if (a.edge < .95f) return a.id > .78f && a.dy > .05f ? 1.05f + Hash(x, y, 29) * .3f : .03f;
+        return .3f + (a.id - .5f) * .34f + (clump.id - .5f) * .16f + a.dy * .24f - a.dx * .16f + Broad(x, y, 28);
+    }
+
+    // ice: small clear faces, white cracks between some, and clouds of bubbles
+    static float Ice(int x, int y)
+    {
+        const float s = 5;
+        var a = Stones(x, y, s * 1.2f, s * 1.1f, 31); var clump = Stones(x + 70, y + 31, s * 2.3f, s * 2, 34);
+        float tone = .46f + (a.id - .5f) * .3f + (clump.id - .5f) * .14f + a.dy * .12f - a.dx * .1f + Broad(x, y, 37);
+        if (a.edge < .9f && Value(x, y, s * 1.5f, s * 1.5f, 39) > .52f) return a.id > .55f ? 1.1f + Hash(x, y, 40) * .3f : tone + .24f;
+        return Value(x, y, s * 2.2f, s * 2.2f, 41) > .62f && Hash(x, y, 42) > .88f ? tone + .3f : tone;
+    }
+
+    // crystal: a mass of small leaning points, light down one side and dark down the other
+    static float Crystal(int x, int y)
+    {
+        const float s = 6;
+        var a = Stones(x + y * .45f + (Value(x, y, s * 5, s * 5, 52) - .5f) * s * 2.2f, y + (Value(x, y, s * 4, s * 4, 53) - .5f) * s * 1.2f, s * .62f, s * 1.7f, 54);
+        if (a.edge < .55f && a.dy > .12f) return 1.05f + Hash(x, y, 58) * .3f;
+        if (Hash(x, y, 59) > .995f) return 1.3f;
+        return .43f + (a.id - .5f) * .42f - a.dx * .42f + a.dy * .1f + Broad(x, y, 57);
+    }
+
+    // metal: brushed and worn, with dents, short scratches and specks of rust
+    static float Metal(int x, int y)
+    {
+        const float s = 8;
+        if (Value(x, y, s * 1.1f, s * .9f, 101) > .89f && Hash(x, y, 102) > .3f) return 1.02f + Hash(x, y, 103) * .55f;
+        var a = Stones(x + (Value(x, y, s, s, 91) - .5f) * s, y + (Value(x, y, s, s, 92) - .5f) * s, s * 1.5f, s * 1.1f, 93);
+        float tone = .5f + (a.id - .5f) * .16f + (Value(x, y, s * .9f, 1, 96) - .5f) * .26f + a.dy * .1f - a.dx * .06f + Broad(x, y, 97);
+        var b = Stones(x + y * .35f + 400, y, s * 1.4f, s * 1.1f, 99);
+        if (b.id > .72f && Mathf.Abs(b.dy) < .5f / (s * 1.1f) && Mathf.Abs(b.dx) < .36f) return tone + .26f;       // a scratch
+        return b.id < .2f && b.dx * b.dx + b.dy * b.dy < .02f ? tone - .26f : tone;                                // a dent
+    }
+
+    // glass: even, with short slanting glints of two widths
+    static float Glass(int x, int y)
+    {
+        const float s = 9;
+        float tone = .42f + Broad(x, y, 61) * .5f + (Hash(x, y, 60) - .5f) * .09f;
+        var a = Stones(x + y, (x - y) * .5f + 512, s * 1.1f, s * 2.2f, 63); bool strong = a.id > .82f;
+        if (a.id > .45f && Mathf.Abs(a.dx) < .55f / (s * 1.1f) * (strong ? 1.7f : 1) && Mathf.Abs(a.dy) < .34f) tone += strong ? .34f : .18f;
+        return Hash(x, y, 66) > .9965f ? tone + .4f : tone;
+    }
+
+    // lava: plates of crust, darker towards their middle, floating on what glows between them
+    static float Lava(int x, int y)
+    {
+        float bx = x + (Value(x, y, 13, 13, 111) - .5f) * 9, by = y + (Value(x, y, 13, 13, 112) - .5f) * 9;
+        var plate = Stones(bx, by, 14, 9, 113); float thick = Value(x, y, 34, 26, 116);
+        float tone = .72f - Mathf.Min(.42f, plate.edge * .085f) * (.35f + thick) - (plate.id - .5f) * .12f;
+        return plate.edge < 1.1f && thick > .3f ? .95f : tone;
+    }
+
+    // mercury: one smooth mirror, wide soft swells of light lying almost level, and no line anywhere
+    static float Mercury(int x, int y)
+    {
+        float swell = Value(x, y, 52, 13, 121) * .75f + Value(x, y, 24, 7, 122) * .25f;
+        return .5f + Mathf.Sin(swell * 9) * .13f + (swell - .5f) * .35f;
+    }
+
+    // wood: rows of thin short boards, each of its own shade, with the grain along them, and a knot in some
+    class Planks
+    {
+        readonly int[] row = new int[H], foot = new int[H], tall = new int[H]; readonly int[][] board, start, end;
+        public Planks()
+        {
+            var dice = new System.Random(5); int n = 0; var b = new System.Collections.Generic.List<int[]>(); var s = new System.Collections.Generic.List<int[]>(); var e = new System.Collections.Generic.List<int[]>();
+            for (int y = 0; y < H; n++)
+            {
+                int h = Mathf.Min(dice.Next(4, 7), H - y); if (H - y - h < 4) h = H - y;
+                for (int k = 0; k < h; k++) { row[y + k] = n; foot[y + k] = y; tall[y + k] = h; }
+                y += h;
+                var bb = new int[W]; var ss = new int[W]; var ee = new int[W]; int shift = dice.Next(W);
+                for (int x = 0, id = 0; x < W; id++)
+                {
+                    int l = Mathf.Min(dice.Next(12, 36), W - x); if (W - x - l < 12) l = W - x;
+                    for (int k = 0; k < l; k++) { int at = (x + k + shift) % W; bb[at] = n * 100 + id; ss[at] = k; ee[at] = l - 1 - k; }
+                    x += l;
+                }
+                b.Add(bb); s.Add(ss); e.Add(ee);
+            }
+            board = b.ToArray(); start = s.ToArray(); end = e.ToArray();
+        }
+        public float Tone(int x, int y)
+        {
+            int r = row[y], v = y - foot[y], h = tall[y], id = board[r][x], from = start[r][x], to = end[r][x];
+            if (v == 0 || from == 0) return .09f;
+            if (from == 1 && v == h / 2) return .06f;                                                               // a nail
+            if (Hash(id, 2, 77) > .8f && v == h / 2 && Mathf.Abs(from - to) <= 2) return 1.35f;                     // a knot
+            float tone = .42f + (Hash(id, 0, 73) - .5f) * .3f + (Value(x + Hash(id, 1, 74) * 400, y, 11, 1, 75) - .5f) * .36f + Broad(x, y, 76) * .8f;
+            return v == h - 1 ? tone + .13f : tone;
+        }
+    }
+}

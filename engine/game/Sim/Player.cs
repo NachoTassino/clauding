@@ -1,0 +1,372 @@
+using System;
+using System.Collections.Generic;
+
+namespace Core
+{
+    // The player: a box of 10 x 28 cells with its own control, not a physics body (as in Noita). Rock and sand hold it up, but the
+    // powder that falls on him goes through him: it heaps up in his cells, covers him and weighs on him. Liquid is moved out of its way, none of it erased. While it stands in the grid its cells are Mat.Actor,
+    // which nothing flows into.
+    public sealed class Player
+    {
+        public const int Wide = 10, Tall = 28;
+        public const float Weight = 3;                   // per cell: more than oil, less than water, so it floats low in water and sinks in oil
+        public const float Load = 1200;                  // what it weighs on an object it stands on, against a crate of 32 x 32 at 2560
+        public const float Run = 180f / 60, Jump = 150f / 60;      // cells a step: 6 body widths a second, and a jump of about its own height
+        const int Stair = 12;                            // the highest step walked up
+        const int Lift = 4;                              // cells it rises in one step of time while walking up: a stair takes a moment
+        const float Stroke = 100f / 60;                   // speed of a swimming stroke, up or down
+
+        public float X, Y, Vx, Vy;                       // the bottom left corner, in cells
+        public bool Grounded { get; private set; }
+        public float Submerged { get; private set; }     // the share of its height in liquid
+        public int Cx => atX;                            // the cell of its bottom left corner as written in the grid
+        public int Cy => atY;
+
+        public const int Full = 100;
+        public int Health { get; private set; } = Full;
+        public bool Immortal = true;                      // what hurts him shows, and blasts push him, but his health stays: the sandbox starts like this
+        public int Took;                                  // the harm done to him since whoever shows it last asked, though he be immortal
+        public float Pain { get; private set; }          // 1 when just hurt, fading to 0: for whoever draws him
+        int owed = Cells.Rest;                            // see Cells.Due
+        public bool Dead => waiting > 0;
+        // the jetpack: the jump key held on. It climbs as fast as he jumps, for three seconds, and fills on the ground in half a second
+        public bool Endless = true;                       // it never runs out: the sandbox starts like this
+        public float Fuel { get; private set; } = 1;      // the share of the tank
+        public bool Flying { get; private set; }
+        const int Tank = 180, Tap = 7, Pause = 44;        // steps it lasts, steps of holding until it lights, steps in the air until it fills
+        int holding, aloft;
+        // his air: it goes down while what is round his head cannot be breathed, and with none left he drowns
+        public float Air { get; private set; } = 1;       // the share of it
+        const float Lasts = 20 * 60, Back = 8 * 60, Quick = 2 * 60;      // steps it lasts, that it takes to come back, and in oxygen
+        const int Head = 8;                              // the rows of it, at the top
+        float foul; int drowning;                        // how much of what is round his head cannot be breathed, evened out
+        public float Sunk { get; private set; }          // rows of him that are in powder
+        public float Ease { get; private set; } = 1;     // what that, and what lies over him, leaves of his strength to move
+        bool wading;
+        const int Rest = 120;                            // steps from his death until he is back where he began
+        int waiting;
+        readonly int homeX, homeY;
+
+        readonly Cells grid;
+        float current;                                   // of the liquid that goes through him, in cells a step
+        int atX, atY;                                    // where its cells are written
+        bool written, flung;
+        public int HitX, HitY; public float Hit;         // which way he was stopped in this step, and how fast he was going, in cells a step: for whoever breaks what stopped him
+        public int PushX, PushY, Push;                   // a cell of an object it is walking into, and which way; Push 0 when it is not
+
+        public Player(Cells grid, int x, int y) { this.grid = grid; homeX = x; homeY = y; MoveTo(x, y); }
+
+        public void MoveTo(int x, int y)
+        {
+            wading = false;
+            while (y < grid.H && !Fits(x, y)) y++;       // never into rock or sand: up to the first room for it
+            if (y >= grid.H) return;
+            if (Dead) { waiting = 0; Health = Full; Pain = 0; }
+            Air = 1; foul = 0;
+            X = x; Y = y; Vx = Vy = 0; flung = false;
+            Write(x, y, 0);
+        }
+
+        // what touches him hurts him, and what explodes near him hurts him and throws him
+        void Feel()
+        {
+            Pain = Math.Max(0, Pain - .05f);
+            int sum = 0, worst = 0;
+            void Touch(int x, int y) { int harm = grid.Harm(x, y); sum += harm; worst = Math.Max(worst, harm); }
+            for (int dy = 0; dy < Tall; dy++) { Touch(atX - 1, atY + dy); Touch(atX + Wide, atY + dy); }
+            for (int dx = 0; dx < Wide; dx++) { Touch(atX + dx, atY - 1); Touch(atX + dx, atY + Tall); }
+            int hurt = Cells.Due(ref owed, Math.Min(worst, (sum + Wide - 1) / Wide));      // as many cells as he is wide are enough for all of it
+
+            int blow = 0, most = 45; float px = 0, py = 0;
+            foreach (var blast in grid.blasts)
+            {
+                float power = grid.Power(blast, atX, atY, atX + Wide - 1, atY + Tall - 1);
+                if (power <= 0) continue;
+                float cx = atX + Wide * .5f - blast.x, cy = atY + Tall * .5f - blast.y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
+                int one = Cells.Blow(blast.force, power); if (Guarded(-cx, -cy, one)) continue;
+                float kick = 4.5f * Cells.Punch(blast.force); blow += one; most = Math.Max(most, one); px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
+            }
+            if (blow > 0)
+            {
+                hurt += Math.Min(blow, most);                           // many small ones at once hurt him no more than this
+                flung |= px * px + py * py > .1f;
+                Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py));
+            }
+            if (worst > 0 || blow > 0) Pain = 1;
+            if (hurt > 0) Lose(hurt);
+        }
+
+        // life taken from him for something: it shows, but the last of it is his
+        public void Bleed(int much) { if (Dead) return; Pain = 1; Lose(Math.Min(much, Math.Max(0, Health - 1))); }
+
+        // what stops explosions before they get to him: how much of it there is, and towards where it faces; (0, 0): all round
+        public float Guard, GuardX, GuardY;
+        const float Least = .2f, Cost = .06f;             // with less than this it stops nothing; and what each point of harm takes from it (Noita)
+        bool Guarded(float dx, float dy, float harm)
+        {
+            float far = Math.Max(1, (float)Math.Sqrt(dx * dx + dy * dy));
+            if (Guard < Least || (GuardX != 0 || GuardY != 0) && (dx * GuardX + dy * GuardY) / far < .087f) return false;      // (170 degrees of it)
+            Guard = Math.Max(0, Guard - Cost * harm); return true;
+        }
+
+        void Lose(int hurt)
+        {
+            Took += hurt;
+            if (Immortal) return;
+            Health = Math.Max(0, Health - hurt);
+            if (Health > 0) return;
+            waiting = Rest; Push = 0; written = false; Flying = false; Fuel = 1;
+            for (int dy = 0; dy < Tall; dy++) for (int dx = 0; dx < Wide; dx++) if (grid.Get(atX + dx, atY + dy) == Mat.Actor) grid.Set(atX + dx, atY + dy, Mat.Air);
+        }
+
+        // what he breathes: whatever is round his head, three cells out. Any liquid, any gas but oxygen when it is thick, or powder
+        // over his face stops him. Without air he loses his health a point at a time, ten a second
+        void Breathe()
+        {
+            int n = 0, bad = 0, good = 0, face = 0;
+            for (int y = atY + Tall - Head; y < atY + Tall + 3; y++)
+                for (int x = atX - 3; x < atX + Wide + 3; x++)
+                {
+                    var kind = grid.KindAt(x, y);
+                    if (x >= atX && x < atX + Wide && y < atY + Tall) { if (kind == Kind.Powder) face++; continue; }
+                    if (kind == Kind.Static || kind == Kind.Powder) continue;
+                    n++;
+                    if (grid.Get(x, y) == Mat.Oxygen) good++; else if (kind == Kind.Liquid || kind == Kind.Gas) bad++;
+                }
+            bool buried = face * 2 >= Wide * Head;
+            foul += ((n == 0 ? 0 : bad / (float)n) - foul) * .1f;
+            if (!buried && n > 0 && good > .15f * n) Air = Math.Min(1, Air + 1 / Quick);
+            else if (buried || foul > .4f)
+            {
+                Air = Math.Max(0, Air - 1 / Lasts);
+                if (Air == 0 && ++drowning % 6 == 0) { Pain = Math.Max(Pain, .6f); Lose(1); }
+            }
+            else Air = Math.Min(1, Air + 1 / Back);
+        }
+
+        // how deep he is in powder, and how much of it lies on him: to the knees he goes at half his speed, under a hill he hardly moves
+        void Wade()
+        {
+            float held = 0, over = 0; wading = false;
+            for (int dy = 0; dy < Tall; dy++)
+                for (int dx = 0; dx < Wide; dx++)
+                {
+                    if (grid.KindAt(atX + dx, atY + dy) != Kind.Powder) continue;
+                    held += Material.All[(int)grid.Get(atX + dx, atY + dy)].density / 6;
+                    wading |= Settled(atX + dx, atY + dy);
+                }
+            Sunk = held / Wide;
+            if (!wading) { Ease = 1; return; }
+            for (int dx = 0; dx < Wide; dx++)
+                for (int y = atY + Tall; y < atY + Tall + 200 && grid.KindAt(atX + dx, y) == Kind.Powder; y++) over += Material.All[(int)grid.Get(atX + dx, y)].density / 6;
+            Ease = 1 / (1 + (float)Math.Pow(Sunk / 8, 1.5)) / (1 + over / Wide / 15);
+        }
+
+        // his cells are his again when what was in them has gone on
+        void Hold()
+        {
+            for (int dy = 0; dy < Tall; dy++)
+                for (int dx = 0; dx < Wide; dx++)
+                    if (grid.Get(atX + dx, atY + dy) != Mat.Actor && grid.KindAt(atX + dx, atY + dy) != Kind.Powder) { Write(atX, atY, 0); return; }
+        }
+        const float Thrown = 3.5f;                          // cells a step
+
+        bool Blocks(int x, int y)
+        {
+            if (grid.Get(x, y) == Mat.Actor) return false;
+            var kind = grid.KindAt(x, y);
+            if (kind == Kind.Static) return true;
+            if (kind != Kind.Powder || wading && y >= atY) return false;      // (in it, he goes through it; but what is under his feet holds him)
+            return Settled(x, y);
+        }
+
+        bool Settled(int x, int y)
+        {
+            // sand holds weight once it lies on something: a grain in the air or adrift in a liquid, or one sitting on the head, does not
+            var below = grid.KindAt(x, y - 1);
+            return below != Kind.Empty && below != Kind.Liquid && grid.Get(x, y - 1) != Mat.Actor;
+        }
+
+        bool Fits(int x, int y)
+        {
+            for (int dy = 0; dy < Tall; dy++)
+                for (int dx = 0; dx < Wide; dx++)
+                    if (Blocks(x + dx, y + dy)) return false;
+            return true;
+        }
+
+        // how high it must step to go on from (x, y) towards dir; 0 when that is a wall. It takes as much level ground beyond as the
+        // step is high: so it climbs stairs, and slopes of up to 45 degrees, but anything steeper stops it
+        int Climb(int x, int y, int dir)
+        {
+            // a barrel is no step, however low: he pushes it, or jumps
+            int front = dir > 0 ? x + Wide : x - 1;
+            for (int dy = 0; dy < Stair; dy++) if (grid.In(front, y + dy) && grid.spared.Contains((y + dy) * grid.W + front)) return 0;
+            for (int up = 1; up <= Stair && Fits(x, y + up); up++)
+            {
+                int k = 1;
+                while (k <= up && Fits(x + dir * k, y + up)) k++;
+                if (k > up) return up;
+            }
+            return 0;
+        }
+
+        // one step of 1/60 s. walk: -1, 0 or 1. jump: pressed just now. swim: the same key held. dive: the down key held
+        public void Step(int walk, bool jump, bool swim, bool dive = false)
+        {
+            if (Dead) { if (--waiting == 0) { Health = Full; Pain = 0; MoveTo(homeX, homeY); } return; }
+            if (Immortal) Health = Full;
+            Feel();
+            if (Dead) return;
+            Breathe();
+            if (Dead) return;
+            Hold();
+            Wade();
+            int cx = atX, cy = atY;
+            // the liquid at both sides says how deep the player is, how heavy the liquid is and where it is going
+            int rows = 0, left = 0, right = 0, samples = 0; float weight = 0, flow = 0; int walls = 0;
+            for (int dy = 0; dy < Tall; dy++)
+            {
+                bool wet = false;
+                for (int side = 0; side < 2; side++)
+                {
+                    int x = side == 0 ? cx - 1 : cx + Wide, y = cy + dy;
+                    var kind = grid.KindAt(x, y);
+                    if (kind == Kind.Static) walls++;
+                    if (kind != Kind.Liquid) continue;
+                    wet = true; samples++;
+                    if (side == 0) left++; else right++;
+                    weight += Material.All[(int)grid.Get(x, y)].density;
+                    flow += grid.FlowAt(x, y);
+                }
+                if (wet) rows++;
+            }
+            // in a well as narrow as he is there is nothing at his sides: what he has pushed aside stands on his head
+            if (walls == 2 * Tall)
+                while (rows < Tall && grid.KindAt(cx + Wide / 2, cy + Tall + rows) == Kind.Liquid)
+                    { weight += Material.All[(int)grid.Get(cx + Wide / 2, cy + Tall + rows)].density; samples++; rows++; }
+            float s = rows / (float)Tall;
+            Submerged = s;
+            if (samples > 0) { weight /= samples; flow /= samples; }
+
+            Grounded = !Fits(cx, cy - 1);
+            // held up by no more than the edge of something steeper than 45 degrees it finds no footing: it slides off, and cannot jump
+            int slip = 0;
+            for (int d = -1; d <= 1 && Grounded; d += 2)
+                if (Fits(cx + d, cy) && Fits(cx + 3 * d, cy - 4)) { slip = d; Grounded = false; }
+            // thrown by an explosion he goes on until he comes down, whatever he does with his legs
+            if (Grounded && Vy <= 0 || s > .5f) flung = false;
+            float want = walk * Run * (1 - .5f * s), grip = flung ? .02f : Grounded ? .7f : .35f;
+            Vx += Math.Max(-grip, Math.Min(grip, want - Vx));
+
+            Vy -= Cells.Pull;
+            if (s > 0)
+            {
+                Vy += Cells.Pull * weight / Weight * s;          // lifted by the weight of the liquid it has pushed aside
+                Vy *= 1 - .12f * s;
+                if (dive) Vy = Math.Min(Vy, -Stroke);            // swimming down, for as long as the key is held
+                else if (swim) Vy = Math.Max(Vy, Stroke);
+                else if (Math.Abs(Vy) < .15f && Math.Abs(rows - Tall * Weight / weight) <= 1) Vy = 0;     // afloat: at rest, not bobbing for ever
+            }
+            if (jump && (Grounded || s > 0 && s < 1)) Vy = Jump;
+            // (deep in a liquid the same key swims)
+            holding = swim ? holding + 1 : 0;
+            if (Endless) Fuel = 1;
+            Flying = swim && s < .5f && Fuel > 0 && (holding > Tap || !Grounded && !jump && aloft > Tap);
+            if (Flying)
+            {
+                Vy = Math.Max(Vy, Math.Min(Jump, Vy + Cells.Pull * 75 / 35));
+                if (!Endless) Fuel = Math.Max(0, Fuel - 1f / Tank);
+            }
+            aloft = Grounded || s >= .5f ? 0 : aloft + 1;
+            if (aloft == 0) Fuel = Math.Min(1, Fuel + 6f / Tank);
+            else if (!swim && aloft > Pause) Fuel = Math.Min(1, Fuel + .4f / Tank);
+            Vy = Math.Max(-8, Vy);
+            if (wading)
+            {
+                // up with the jump key held, as slowly as what is on him lets him; no blow throws him out of it either
+                if (swim) Vy = Jump;
+                Vy = Math.Min(Vy, Jump * Ease); Vx = Math.Max(-Run * Ease, Math.Min(Run * Ease, Vx));
+                // to the knees or less, he climbs out of it as he walks
+                int top = 0;
+                for (int dy = 0; dy < Tall; dy++) for (int dx = 0; dx < Wide; dx++) if (Settled(atX + dx, atY + dy) && grid.KindAt(atX + dx, atY + dy) == Kind.Powder) top = dy + 1;
+                if (walk != 0 && top <= Stair) { Vy = Math.Max(Vy, .5f); }
+            }
+
+            // carried along by a current, and by deeper liquid on one side than on the other
+            float push = slip;
+            // what goes through him in a step, over the rows it has to do it, is how fast it runs
+            current += (Math.Max(-2.5f, Math.Min(2.5f, grid.Passed / (float)Math.Max(6, rows))) - current) * .3f;
+            if (s >= .5f)
+            {
+                push += flow * s + current * s;
+                if (walls == 0 && Math.Abs(left - right) >= 2) push += (left - right) / (float)Tall * .8f;
+            }
+
+            // walking against an object too high to step on, or about to in this step: whoever moves the objects reads this and shoves
+            Push = 0;
+            int ahead = 1;
+            while (walk != 0 && ahead <= 3 && Fits(cx + walk * ahead, cy)) ahead++;
+            if (walk != 0 && ahead <= 3 && Climb(cx + walk * (ahead - 1), cy, walk) == 0)
+                for (int dy = 0; dy < Tall && Push == 0; dy++)
+                {
+                    int x = walk > 0 ? cx + Wide + ahead - 1 : cx - ahead;
+                    if (grid.Holds(x, cy + dy)) { Push = walk; PushX = x; PushY = cy + dy; }
+                }
+
+            HitX = HitY = 0; Hit = 0;
+            bool stood = Grounded && Vy <= 0;
+            float nx = X + Vx + push;
+            int to = (int)Math.Floor(nx), dir = Math.Sign(to - cx), lift = Lift;
+            while (cx != to)
+            {
+                if (Fits(cx + dir, cy)) { cx += dir; continue; }
+                int up = Climb(cx, cy, dir), rise = Math.Min(up, lift);
+                cy += rise; Y += rise; lift -= rise;
+                if (rise > 0) Vy = Math.Max(Vy, 0);                   // the foot is on the step: it does not drop back
+                if (up > 0 && rise == up) { cx += dir; continue; }
+                if (up == 0) { HitX = dir; Hit = Math.Abs(Vx + push); }
+                nx = cx; if (up == 0) Vx = 0;                          // a wall; or the rest of the stair, in the next step
+                break;
+            }
+            X = nx;
+            // walking down a slope it keeps its feet on the ground, or it could not jump from one
+            if (stood && s < .5f && cx != atX && Fits(cx, cy - 1))
+                for (int down = 1; down <= Math.Abs(cx - atX); down++)      // as steep as it climbs: off anything steeper it falls
+                    if (!Fits(cx, cy - down - 1)) { cy -= down; Y -= down; break; }
+                    else if (!Fits(cx, cy - down)) break;
+
+            float hit = -Vy, ny = Y + Vy;
+            int toY = (int)Math.Floor(ny), dirY = Math.Sign(toY - cy);
+            while (cy != toY)
+            {
+                if (Fits(cx, cy + dirY)) { cy += dirY; continue; }
+                if (Math.Abs(Vy) > Hit) { HitX = 0; HitY = dirY; Hit = Math.Abs(Vy); }
+                ny = cy; Vy = 0; break;
+            }
+            Y = ny;
+            if (cx != atX || cy != atY) Write(cx, cy, hit);
+        }
+
+        // lifts the box out of the grid and writes it at (x, y)
+        void Write(int x, int y, float hit)
+        {
+            bool Inside(int X, int Y) => X >= x && X < x + Wide && Y >= y && Y < y + Tall;
+            var left = new List<(int x, int y)>();
+            var taken = new List<(int x, int y)>(Wide * Tall);
+            if (written)
+                for (int dy = 0; dy < Tall; dy++)
+                    for (int dx = 0; dx < Wide; dx++)
+                    {
+                        if (grid.Get(atX + dx, atY + dy) != Mat.Actor) continue;          // powder: it stays
+                        grid.Set(atX + dx, atY + dy, Mat.Air);
+                        if (!Inside(atX + dx, atY + dy)) left.Add((atX + dx, atY + dy));
+                    }
+            for (int dy = 0; dy < Tall; dy++)
+                for (int dx = 0; dx < Wide; dx++) if (grid.KindAt(x + dx, y + dy) != Kind.Powder) taken.Add((x + dx, y + dy));
+            if (!grid.MakeRoom(taken, Inside, left, x + Wide / 2, hit, false)) return;      // no room at all: better not to be written
+            foreach (var (X, Y) in taken) grid.Set(X, Y, Mat.Actor);
+            atX = x; atY = y; written = true;
+        }
+    }
+}

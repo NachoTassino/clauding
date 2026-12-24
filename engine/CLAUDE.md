@@ -1,15 +1,21 @@
-# Our own engine
+# Corefall: the game, on our own engine (see DISENO.md)
 
-C# on .NET 10, with SDL3 (window, keys, mouse, picture; later, sound) and Box2D.NET (a port of Box2D v3 to C#). Decided on 2026-12-24, for speed and full control; the game will be published, so nothing experimental.
+C# on .NET 10, with SDL3 (window, keys, mouse, picture; later, sound) and Box2D.NET (a port of Box2D v3 to C#). Since 2026-12-24 this is the game; `../core`, the version it came from, is frozen. It will be published: nothing experimental. Only what the design lists goes in, and each addition is tried by the user before the next.
 
-**The game's code is not here**: `engine.csproj` compiles `../core/Assets/Scripts` as it is, the same files the Unity build uses, so a fix there is for both. `src/` is what stands where Unity stood, with the names of Unity that the game uses and no more:
+`src/`, the engine, only what the game uses, all of it in the namespace `Engine`:
 
-- `Numbers.cs`: vectors, colours, turns, dice, `Mathf`. `Physics.cs`: `Unity.U2D.Physics` over Box2D.NET.
+- `Numbers.cs`: vectors, colours, turns, dice, `Mathf`. `Physics.cs`: bodies and shapes over Box2D.NET.
 - `Screen.cs`: pictures, `GUI`, words (Windows draws the letters, once each, and they are kept). `Model.cs`: bones, skin and the camera that draws the astronaut, on the processor.
 - `Sdl.cs`: what is used of SDL3. `Program.cs`: the window, the round of a frame, the keys. `Trial.cs`: `--try-input`.
 
-Something of Unity used by the game for the first time does not compile here until it is added: that is the sign to add it.
+`game/`, the game:
 
-- Build: `Tools/build.ps1` (some two seconds). The result: `bin/Release/net10.0/Core.exe`.
-- All the tests, on this engine: `../core/Tools/test.ps1 -engine`. Keys and mouse through the real queue, with the window hidden: `Core.exe --try-input -logFile Logs/try.log`. A picture, also hidden: `Core.exe -screen-width 1720 -screen-height 980 --self-test Logs/shot.json --sections Picture`.
+- `game/Sim/`: the simulation, plain C# with nothing of the engine. `Materials.cs` (one row per material, with all that sets it apart: weight, harm, how it conducts, breaks, hides and shines; a new one is a row there), `Cells.cs` (the grid), `Levels.cs` (communicating vessels: which liquid is joined with which, and how it levels), `Heat.cs` (fire, smoke, steam, lava), `Reactions.cs` (acid, ice, molten metal and glass, salt, sodium, cement), `Blast.cs` (the explosions, of barrels and gunpowder: terrain, wave, harm), `Energies.cs` (electricity, crystal, cold, magnetism), `Player.cs` (the player), `Shape.cs` (the pixel drawing of a rigid body). `Cells.MakeRoom` is the displacement rule that the player and the bodies share.
+- `game/App.cs`: window, input, camera, drawing. `Room.cs`: what is in the sandbox, its signs and the pools that keep themselves. `Arms.cs`: the shooting mode, throwing and picking up; `Menu.cs`: the inventory on the screen (logic in `Sim/Pack.cs`); `Shots.cs`: the projectiles in the air and what they strike; `Sim/Weapons.cs`: the tables of weapons, projectiles and modules, energy and how a shot is worked out (`ShotTest.cs` checks each one and every pair, `RangeTest.cs` the eight kinds and what goes with what). `Passives.cs`: the modules that work without firing. `Icons.cs`: the drawing of each part, one line each, and the badges of trigger and timer. `Harms.cs`: the numbers of harm. `Bodies.cs`: the objects (rigid bodies of any solid) and Box2D. `Figure.cs`: the player's model (an astronaut in 3D, drawn one pixel per cell; his collision box is `Player`), built with `Forge.cs`. `Veil.cs`: the liquid laid over what stands in it. `Exhaust.cs`: the jetpack's plasma and a barrel's sparks, only drawn. `Bolts.cs`: the lightning in what is electrified, only drawn. `Prop.cs`: the ready-made objects (a look drawn in characters over a material there already is; a new one is a row). `Barrels.cs`: those with a life (what hurts them, the leak, smoke, sparks, when they go off, and the pace shown over them). `Breaking.cs`: glass and ice struck by objects come apart in shards. `Skin.cs`: the textures of the solids, painted in code at the start (a new one is a row in `Make`). `Glow.cs`: the light, laid over the picture. `Toolbar.cs`: the bar of materials and tools; a new row in `Materials.cs` gets its button by itself. `SelfTest.cs`: the checks (those of the barrels in `BarrelTest.cs`, of what breaks in `BreakTest.cs`; the room they run in is `TestRoom.cs`); `MaterialTest.cs`: those of the newer materials, on the grid alone (every pair of materials, every liquid on every other), so a console project runs them in seconds.
+
+Working on it:
+
+- Build: `Tools/build.ps1`, some two seconds, into `bin/Release/net10.0/Corefall.exe`. It uses `.dotnet/`: Microsoft's SDK (10.0.405, `dotnet-sdk-10.0.405-win-x64.zip`) unpacked there and not in git.
+- Test: `Tools/test.ps1`, all the sections at once in some 50 s, with no window. It stops if the build is older than the code; every section starts from the same dice; the timings are truer with nothing else running. Only some: `Corefall.exe -batchmode --self-test Logs/a.json --sections Tools,Barrels`.
+- Keys and mouse, through the real queue with the window hidden: `Corefall.exe --try-input -logFile Logs/try.log`. A picture, also hidden: `Corefall.exe -screen-width 1720 -screen-height 980 --self-test Logs/shot.json --sections Picture`. The user does not want windows of ours in front.
 - `lib/`: SDL3 3.4.22 (official, zlib licence) and Box2D.NET 3.1.654 (NuGet, MIT), with their licences.

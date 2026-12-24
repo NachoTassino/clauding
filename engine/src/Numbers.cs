@@ -1,7 +1,7 @@
 using System;
 
-// Vectors, colours, turns and dice, with the names and the ways the game already uses: those of Unity, where it began
-namespace UnityEngine
+// Vectors, colours, turns and dice
+namespace Engine
 {
     public static class Mathf
     {

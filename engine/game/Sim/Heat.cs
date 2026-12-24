@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+
+namespace Core
+{
+    // Fire, smoke, steam and lava. Each cell has one count, `life`, which travels with it: for fire and gas how long they have
+    // left; for what can burn, 0 while it is not burning and otherwise what is left of it.
+    public sealed partial class Cells
+    {
+        public readonly byte[] life;
+
+        public int Life(int x, int y) => In(x, y) ? life[y * W + x] : 0;
+        public void SetLife(int x, int y, int left) { if (!In(x, y)) return; life[y * W + x] = (byte)left; Wake(x, y); }
+        public bool OnFire(int i) => life[i] != 0 && Material.All[mat[i]].burns != 0;
+
+        // sets fire to what is at (x, y), if it is something that burns
+        public void Ignite(int x, int y)
+        {
+            if (!In(x, y)) return;
+            int i = y * W + x, burns = Material.All[mat[i]].burns;
+            if (mat[i] == (byte)Mat.Fumes) { Set(x, y, Mat.Fire); stamp[i] = frame; flash.Add((x, y)); return; }      // (stamped, or a thick cloud would all go in one step)
+            if (mat[i] == (byte)Mat.Gunpowder) { if (life[i] == 0) { life[i] = (byte)(2 + Roll() % 6); Wake(x, y); } return; }
+            if (burns == 0 || life[i] != 0) return;
+            life[i] = (byte)burns;
+            Wake(x, y);
+        }
+
+        // Gas goes up in a chain: what has just caught sets off the gas around it over gaps of a few cells, about once a step,
+        // so that a cloud burns to the end from one spark, thick or thin. Not through anything solid or liquid, nor heavy gas
+        List<(int x, int y)> flash = new List<(int x, int y)>(), lit = new List<(int x, int y)>();
+        const int Leap = 7;                      // cells the fire jumps
+        const int Gallop = 6;                    // cells a step it runs, whatever it jumps
+
+        void Flash()
+        {
+            int rush = (frame + 1) * Gallop / Leap - frame * Gallop / Leap;      // a leap in most steps, so that a longer one is not a faster fire
+            for (int pace = 0; pace < rush && flash.Count > 0; pace++)
+            {
+                (flash, lit) = (lit, flash);
+                flash.Clear();
+                foreach (var (x, y) in lit)
+                    for (int dy = -Leap; dy <= Leap; dy++)
+                        for (int dx = -Leap; dx <= Leap; dx++)
+                            if (dx * dx + dy * dy <= Leap * Leap && Get(x + dx, y + dy) == Mat.Fumes && Clear(x, y, dx, dy)) Ignite(x + dx, y + dy);
+            }
+        }
+
+        // nothing in the way of a flame from (x, y) to there
+        bool Clear(int x, int y, int dx, int dy)
+        {
+            int far = Math.Max(Math.Abs(dx), Math.Abs(dy));
+            for (int k = 1; k < far; k++)
+            {
+                int X = x + (int)Math.Round(dx * k / (double)far), Y = y + (int)Math.Round(dy * k / (double)far);
+                if (!Open(X, Y) || Get(X, Y) == Mat.Heavy) return false;
+            }
+            return true;
+        }
+
+        // the eight around a cell
+        static readonly int[] Ax = { -1, 0, 1, -1, 1, -1, 0, 1 }, Ay = { -1, -1, -1, 0, 0, 1, 1, 1 };
+
+        // something alight: water over it puts it out, water beside it in a moment, without air it smothers;
+        // meanwhile it throws flames, passes the fire on and is used up
+        void Burn(int x, int y, int i)
+        {
+            var me = (Mat)mat[i];
+            bool thermite = me == Mat.Thermite, breathes = thermite; int fed = 0;
+            for (int k = 0; k < 8; k++)
+            {
+                int X = x + Ax[k], Y = y + Ay[k];
+                if (!In(X, Y)) continue;
+                var there = (Mat)mat[Y * W + X];
+                if (thermite)
+                {
+                    // hot enough to melt metal and glass, under water too
+                    if (Wet(there)) { if (Chance() < .15f) Boil(X, Y); }
+                    else if (there == Mat.Metal || there == Mat.Filings) { if (Chance() < .02f) Set(X, Y, Mat.Molten); }
+                    else if (there == Mat.Sand) { if (Chance() < .01f) Set(X, Y, Mat.MoltenGlass); }
+                    else if (there == Mat.Glass) { if (Chance() < .02f) Set(X, Y, Mat.MoltenGlass); }
+                    else Heat(X, Y);
+                    continue;
+                }
+                if (there == Mat.Heavy) { if (Chance() < .1f) { life[i] = 0; Wake(x, y); return; } continue; }
+                if (there == Mat.Oxygen) { fed++; if (Chance() < .03f) Set(X, Y, Mat.Fire); }
+                // water under it does not put it out: oil floating on water burns, to the edges of the film
+                if (Wet(there) && (Ay[k] > 0 || Ay[k] == 0 && Chance() < .03f))
+                {
+                    life[i] = 0;
+                    if (Chance() < .3f) Boil(X, Y);
+                    Wake(x, y);
+                    return;
+                }
+                breathes |= Open(X, Y);
+            }
+            if (!breathes) { life[i] = 0; return; }
+
+            Wake(x, y);
+            var info = Material.All[mat[i]];
+            if (Get(x, y + 1) == Mat.Air && Chance() < .1f) Set(x, y + 1, Mat.Fire);
+            // with oxygen beside it, it burns faster and spreads more
+            for (int k = fed > 0 ? 4 : 1; k > 0; k--)
+            {
+                Spread(x, y, 1);
+                if (Chance() >= (me == Mat.Coal ? .15f : .5f) || --life[i] != 0) continue;
+                Set(x, y, thermite && Chance() < .5f ? Mat.Molten : Chance() < .4f ? Mat.Fire : Mat.Air);
+                return;
+            }
+        }
+
+        // one neighbour, picked at random, may catch
+        void Spread(int x, int y, float keenness)
+        {
+            int k = (int)(Roll() & 7), X = x + Ax[k], Y = y + Ay[k];
+            if (In(X, Y) && Chance() < Material.All[mat[Y * W + X]].catching * keenness) Ignite(X, Y);
+        }
+
+        // a flame: it flickers upwards for a moment, sets things alight, and may leave smoke
+        void Flame(int x, int y, int i)
+        {
+            for (int k = 1; k < 8; k++)
+                if (Ay[k] >= 0 && Wet(Get(x + Ax[k], y + Ay[k]))) { if (Chance() < .2f) Boil(x + Ax[k], y + Ay[k]); Set(x, y, Mat.Air); return; }
+            for (int k = 0; k < 8; k++)
+            {
+                int X = x + Ax[k], Y = y + Ay[k];
+                if (Get(X, Y) == Mat.Heavy) { Set(x, y, Chance() < .3f ? Mat.Smoke : Mat.Air); return; }
+                if (Get(X, Y) == Mat.Oxygen && Chance() < .06f) { Set(X, Y, Mat.Air); Spread(x, y, 3); Spread(x, y, 3); }      // it uses it up, but oxygen alone does not burn
+                Heat(X, Y);
+            }
+            Spread(x, y, .7f);
+            shade[i] = (byte)Roll();
+            if (--life[i] == 0) { Set(x, y, Chance() < .25f ? Mat.Smoke : Mat.Air); return; }
+            Wake(x, y);
+            if (Chance() < .5f)
+            {
+                int X = x + (int)(Roll() % 3) - 1;
+                if (Get(X, y + 1) == Mat.Air) Swap(x, y, X, y + 1);
+            }
+        }
+
+        // smoke and steam rise, through air and as bubbles through liquid. Smoke fades; steam turns back into water, acid vapour into
+        // acid. Oxygen just spreads, and the heavy gas sinks
+        void Drift(int x, int y, int i)
+        {
+            var m = (Mat)mat[i];
+            if (m == Mat.AcidVapour && Acid(x, y)) return;
+            if (Chance() < (m == Mat.Oxygen || m == Mat.Heavy ? .05f : .5f) && --life[i] == 0) { Set(x, y, m == Mat.Steam ? Mat.Water : m == Mat.AcidVapour ? Mat.Acid : Mat.Air); return; }
+            Wake(x, y);
+            if (m == Mat.Heavy && KindAt(x, y + 1) != Kind.Liquid) { Sink(x, y, i); return; }
+            if (m == Mat.Oxygen && KindAt(x, y + 1) != Kind.Liquid)
+            {
+                int k = (int)(Roll() & 7);
+                int X = Ax[k] == 0 ? x : Past(x, y + Ay[k], Ax[k]);
+                if (In(X, y + Ay[k]) && Get(X, y + Ay[k]) == Mat.Air) Swap(x, y, X, y + Ay[k]);
+                return;
+            }
+            if (Chance() < .25f) return;
+            bool Rises(int X, int Y) => In(X, Y) && (mat[Y * W + X] == (byte)Mat.Air || mat[Y * W + X] == (byte)Mat.Heavy || KindOf(mat[Y * W + X]) == Kind.Liquid);
+            int way = (Roll() & 1) == 0 ? 1 : -1;
+            if (Chance() < .7f && Rises(x, y + 1)) Swap(x, y, x, y + 1);
+            else if (Rises(x + way, y + 1)) Swap(x, y, x + way, y + 1);
+            else if (Rises(Past(x, y, way), y)) Swap(x, y, Past(x, y, way), y);
+        }
+
+        // the next cell to that side, as a gas or a liquid goes: through the player, who is no wall to them
+        int Past(int x, int y, int way)
+        {
+            do x += way; while (In(x, y) && mat[y * W + x] == (byte)Mat.Actor);
+            return x;
+        }
+
+        // down through the air and any lighter gas, and along the bottom, as a liquid that weighs next to nothing
+        void Sink(int x, int y, int i)
+        {
+            bool Lighter(int X, int Y) => In(X, Y) && (mat[Y * W + X] == (byte)Mat.Air || KindOf(mat[Y * W + X]) == Kind.Gas && mat[Y * W + X] != (byte)Mat.Heavy);
+            int way = side[i] != 0 ? side[i] : (Roll() & 1) == 0 ? 1 : -1;
+            if (Lighter(x, y - 1)) { if (Chance() < .8f) Swap(x, y, x, y - 1); return; }
+            for (int turn = 0; turn < 2; turn++, way = -way)
+                if (Lighter(x + way, y - 1)) { Swap(x, y, x + way, y - 1); return; }
+            for (int turn = 0; turn < 2; turn++, way = -way)
+            {
+                int to = x;
+                for (int far = 0; far < 5 && Lighter(Past(to, y, way), y); far++) to = Past(to, y, way);
+                if (to == x) continue;
+                side[Swap(x, y, to, y)] = (sbyte)way;
+                return;
+            }
+        }
+
+        // lava meeting water freezes to rock and boils it off; meeting what burns, it sets it alight. True when it is no longer lava
+        bool Lava(int x, int y)
+        {
+            bool near = false;
+            for (int k = 0; k < 8; k++)
+            {
+                int X = x + Ax[k], Y = y + Ay[k];
+                if (!In(X, Y)) continue;
+                var there = mat[Y * W + X];
+                if (Wet((Mat)there)) { Boil(X, Y); Harden(x, y, Mat.Rock); return true; }
+                // lava flashes ice to steam: as water it would freeze the lava to rock and shield the rest of the ice
+                if (there == (byte)Mat.Ice) { near = true; if (Chance() < .08f) Set(X, Y, Mat.Steam); continue; }
+                Heat(X, Y);
+                if (there == (byte)Mat.Metal || there == (byte)Mat.Filings) { near = true; if (Chance() < .01f) Set(X, Y, Mat.Molten); }
+                if (there == (byte)Mat.Glass) { near = true; if (Chance() < .01f) Set(X, Y, Mat.MoltenGlass); }
+                if (Material.All[there].burns == 0 || life[Y * W + X] != 0) continue;
+                near = true;
+                if (Chance() < .1f) Ignite(X, Y);
+            }
+            if (near) Wake(x, y);                                    // stay at it until it catches
+            if (Get(x, y + 1) == Mat.Air && Chance() < .003f) Set(x, y + 1, Mat.Fire);
+            return false;
+        }
+    }
+}

@@ -1,0 +1,133 @@
+using System.Collections.Generic;
+using Core;
+using Engine;
+
+// The sandbox as it starts: a place to try everything, on four floors. On the ground, a pool of each liquid and of each powder; over
+// it, the objects and the panes; then the gases and the experiments; and at the top, the solids, each in the same seven shapes.
+public partial class App
+{
+    // the names over what there is, in cells
+    public readonly List<(float x, float y, string text)> signs = new List<(float x, float y, string text)>();
+
+    // Pools and chambers of what does not last by itself: cement sets, molten metal cools, gas fades. As long as most of it is there it
+    // is kept as it was; emptied or blown up, it is let go
+    readonly List<(Mat m, int x0, int y0, int x1, int y1)> kept = new List<(Mat m, int x0, int y0, int x1, int y1)>();
+    int steps;
+    void Keep()
+    {
+        if (++steps % 20 != 0) return;
+        foreach (var (m, x0, y0, x1, y1) in kept)
+        {
+            int there = 0;
+            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (grid.Get(x, y) == m) there++;
+            bool most = there * 2 >= (x1 - x0 + 1) * (y1 - y0 + 1);
+            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) grid.calm[y * W + x] = most;
+            if (!most) continue;
+            var turns = m == Mat.Cement ? Mat.Rock : m == Mat.Molten ? Mat.Metal : m == Mat.MoltenGlass ? Mat.Glass : m == Mat.Freezing ? Mat.Frost : m == Mat.Steam ? Mat.Water : m == Mat.AcidVapour ? Mat.Acid : Mat.Air;
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    var now = grid.Get(x, y);
+                    if (now == m) { if (grid.KindAt(x, y) == Kind.Liquid && Core.Material.All[(int)m].life > 0) grid.SetLife(x, y, Core.Material.All[(int)m].life); }
+                    else if ((now == Mat.Air || now == turns) && !grid.Holds(x, y)) grid.Set(x, y, m);
+                }
+        }
+    }
+
+    const int Ground = 56, First = 140, Second = 236, Third = 334;      // where he stands on each floor
+
+    void Gallery()
+    {
+        void Fill(int x0, int y0, int x1, int y1, Mat m) { for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) grid.Set(x, y, m); }
+        void Box(int x0, int y0, int x1, int y1, Mat m, int thick) { Fill(x0, y0, x1, y0 + thick - 1, m); Fill(x0, y1 - thick + 1, x1, y1, m); Fill(x0, y0, x0 + thick - 1, y1, m); Fill(x1 - thick + 1, y0, x1, y1, m); }
+        void Sign(float x, float y, string text) => signs.Add((x, y, text));
+
+        Fill(0, 0, W - 1, Ground - 1, Mat.Rock); Fill(0, 0, 3, H - 1, Mat.Rock); Fill(W - 4, 0, W - 1, H - 1, Mat.Rock);
+        // the floors, with holes to fly through, and at the left a stair from one to the next
+        foreach (int top in new[] { First, Second, Third })
+            foreach (var (from, to) in new[] { (64, 415), (456, 1255), (1296, W - 5) }) Fill(from, top - 6, to, top - 1, Mat.Rock);
+        for (int y = Ground + 22, n = 0; y < Third; y += 22, n++) Fill(n % 2 == 0 ? 4 : 36, y - 4, n % 2 == 0 ? 27 : 59, y - 1, Mat.Rock);
+
+        // the pools. What eats or sets off its neighbours has a bed of its own, and the hot ones stand together
+        int at = 130;
+        foreach (var m in new[] { Mat.Oil, Mat.Water, Mat.Brine, Mat.Mercury, Mat.Freezing, Mat.Acid, Mat.Molecular, Mat.Cement, Mat.Lava, Mat.Molten, Mat.MoltenGlass, Mat.Sand, Mat.Salt, Mat.Filings, Mat.Thermite, Mat.Gunpowder, Mat.Sodium })
+        {
+            if (m == Mat.Sand) at += 24;                    // the powders, apart
+            if (m == Mat.Acid || m == Mat.Molecular) Fill(at - 4, Ground - 44, at + 67, Ground - 1, Mat.Glass);
+            Fill(at, Ground - 40, at + 63, Ground - 1, Mat.Air);
+            Fill(at, Ground - 40, at + 63, Ground - 3, m);
+            if (Core.Material.All[(int)m].life > 0 || m == Mat.Freezing) kept.Add((m, at, Ground - 40, at + 63, Ground - 3));
+            Sign(at + 32, Ground + 20, NameOf(m));
+            at += 80;
+        }
+        Sign(1600, Ground + 40, "Zona libre");
+
+        // the solids: a large square, a ball, a beam, a post, two smaller squares and a wedge, of each
+        int left = 80;
+        foreach (var m in new[] { Mat.Rock, Mat.Coal, Mat.Ice, Mat.Crystal, Mat.Wood, Mat.Metal, Mat.Glass })
+        {
+            int b = Third + 38;
+            Fill(left, b, left + 55, b + 55, m);
+            for (int y = -16; y <= 16; y++) for (int x = -16; x <= 16; x++) if (x * x + y * y <= 16 * 17) grid.Set(left + 78 + x, b + 39 + y, m);
+            Fill(left + 62, b, left + 125, b + 7, m);
+            Fill(left + 132, b, left + 138, b + 55, m);
+            Fill(left + 105, b + 38, left + 120, b + 53, m);
+            Fill(left + 109, b + 18, left + 116, b + 25, m);
+            for (int y = 0; y < 56; y++) for (int x = 0; x < 28; x++) if (x * 2 >= y) grid.Set(left + 146 + x, b + y, m);
+            Sign(left + 87, b - 10, NameOf(m));
+            left += 230;
+        }
+
+        // the gases, each in a chamber of glass
+        left = 80;
+        foreach (var m in new[] { Mat.Smoke, Mat.Steam, Mat.Fumes, Mat.Heavy, Mat.Oxygen, Mat.AcidVapour })
+        {
+            Box(left, Second, left + 45, Second + 45, Mat.Glass, 3); Fill(left + 3, Second + 3, left + 42, Second + 42, m);
+            kept.Add((m, left + 3, Second + 3, left + 42, Second + 42));
+            Sign(left + 23, Second + 55, m == Mat.Fumes ? "Inflamable" : m == Mat.Heavy ? "Pesado" : NameOf(m));
+            left += 55;
+        }
+        // electricity: a bar from a crystal down into water and over another crystal
+        Fill(470, Second, 473, Second + 34, Mat.Glass); Fill(570, Second, 573, Second + 34, Mat.Glass); Fill(474, Second, 569, Second + 26, Mat.Water);
+        Fill(490, Second + 12, 496, Second + 62, Mat.Metal); Fill(497, Second + 56, 640, Second + 62, Mat.Metal); Fill(620, Second + 20, 640, Second + 55, Mat.Crystal);
+        Sign(560, Second + 74, "Electricidad");
+        // gunpowder: a trail that is a fuse, to a heap by a wall of wood
+        Fill(680, Second, 830, Second + 1, Mat.Gunpowder); Fill(812, Second + 2, 836, Second + 17, Mat.Gunpowder); Fill(850, Second, 855, Second + 40, Mat.Wood);
+        Sign(765, Second + 50, "Mecha y pólvora");
+        // vessels that communicate: full on one side only, with a stopper to break
+        Fill(890, Second, 1000, Second + 3, Mat.Glass); foreach (int x in new[] { 890, 925, 962, 997 }) Fill(x, Second + (x == 925 || x == 962 ? 16 : 4), x + 3, Second + 55, Mat.Glass);
+        Fill(929, Second + 13, 961, Second + 16, Mat.Glass); Fill(894, Second + 4, 924, Second + 52, Mat.Water); Fill(925, Second + 4, 928, Second + 15, Mat.Ice);
+        Sign(945, Second + 65, "Vasos comunicantes");
+        // thermite over a floor of metal, with a pool under it
+        Fill(1050, Second, 1056, Second + 34, Mat.Rock); Fill(1130, Second, 1136, Second + 34, Mat.Rock); Fill(1057, Second, 1129, Second + 10, Mat.Water); Fill(1050, Second + 35, 1136, Second + 39, Mat.Metal); Fill(1075, Second + 40, 1110, Second + 47, Mat.Thermite);
+        Sign(1093, Second + 68, "Termita");
+        // to burn
+        Fill(1190, Second, 1240, Second + 12, Mat.Coal); Fill(1198, Second + 13, 1232, Second + 22, Mat.Wood); Fill(1206, Second + 23, 1224, Second + 30, Mat.Wood);
+        Sign(1215, Second + 45, "Fuego");
+        // ice over a basin, to melt, or to salt with the heap beside it
+        Fill(1330, Second, 1335, Second + 34, Mat.Rock); Fill(1420, Second, 1425, Second + 34, Mat.Rock); Fill(1336, Second, 1419, Second + 14, Mat.Water); Fill(1330, Second + 35, 1425, Second + 42, Mat.Ice); Fill(1428, Second, 1450, Second + 9, Mat.Salt);
+        Sign(1378, Second + 62, "Hielo y sal");
+        // to pull with magnetism, and sand for glass
+        Fill(1485, Second, 1545, Second + 12, Mat.Filings); Sign(1515, Second + 32, "Magnetismo");
+        Fill(1590, Second, 1670, Second + 14, Mat.Sand); Sign(1630, Second + 32, "Arena y rayos");
+
+        // the panes, between the first floor and the next
+        foreach (var (x, thick, m, text) in new[] { (1130, 4, Mat.Glass, "Vidrio fino"), (1190, 14, Mat.Glass, "Vidrio grueso"), (1340, 3, Mat.Ice, "Hielo fino"), (1400, 12, Mat.Ice, "Hielo grueso") })
+        { Fill(x, First, x + thick - 1, First + 49, m); Sign(x + thick / 2, First + 60, text); }
+
+        player = new Player(grid, 90, Ground);
+        bodies = new Bodies(grid);
+        bodies.Drop(new Vector2(110, Ground + 4), Prop.Of(Item.Rock)); bodies.Drop(new Vector2(122, Ground + 4), Prop.Of(Item.Rock));
+        bodies.Drop(new Vector2(1640, Ground + 13.5f), Prop.Dummy);
+        // the objects: crates, a barrel of each kind out of reach of the others, a loose block of each solid, and a chain of barrels
+        foreach (var (x, y) in new[] { (100, 0), (122, 0), (111, 20) }) bodies.Drop(new Vector2(x, First + 10 + y), Prop.Crate);
+        Sign(111, First + 52, "Cajas");
+        foreach (var (x, prop) in new[] { (210, Prop.Barrel), (375, Prop.Cold), (540, Prop.Acid) }) { bodies.Drop(new Vector2(x, First + 9), prop); Sign(x, First + 58, prop.name.Replace("Barril ", "B. ")); }
+        at = 640;
+        foreach (var m in new[] { Mat.Rock, Mat.Coal, Mat.Ice, Mat.Crystal, Mat.Wood, Mat.Metal, Mat.Glass }) { bodies.Drop(new Vector2(at, First + 12), 24, 24, m); at += 45; }
+        Sign(775, First + 40, "Bloques sueltos");
+        for (int k = 0; k < 4; k++) bodies.Drop(new Vector2(1540 + k * 24, First + 9), Prop.Barrel);
+        bodies.Drop(new Vector2(1660, First + 10), Prop.Crate);
+        Sign(1580, First + 58, "Barriles en cadena");
+    }
+}

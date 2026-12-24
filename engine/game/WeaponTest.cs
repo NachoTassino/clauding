@@ -1,0 +1,305 @@
+using System;
+using System.Collections.Generic;
+using Core;
+using Engine;
+
+// The checks of the weapons: their numbers, the order and the pace they fire at, and what a projectile does to what it strikes.
+public partial class SelfTest
+{
+    void Weapons()
+    {
+        Rolled(); Sequence(); Struck(); Flight(); Wade(); Mouse(); Carried(); Rocks(); Clicks(); Killed(); Fuses(); Modules(); Bouncing(); Orbs();
+        if (app.armed) app.Arm();
+        app.firing = false; app.radius = 12;
+    }
+
+    void Rolled()
+    {
+        var dice = new System.Random(5); var wrong = new List<string>();
+        bool In(float v, (float a, float b) r) => v >= r.a - .51f && v <= r.b + .51f;
+        foreach (var t in WeaponType.All)
+        {
+            var kinds = new HashSet<string>();
+            for (int i = 0; i < 200; i++)
+            {
+                var w = new Weapon(t, dice); kinds.Add(w.most + " " + w.charge + " " + w.delay + " " + w.recharge + " " + w.slots.Length);
+                if (!In(w.most, t.energy) || !In(w.charge, t.charge) || !In(w.delay, t.delay) || !In(w.recharge, t.recharge) || !In(w.slots.Length, t.slots) || !In(w.spread, t.spread)) { wrong.Add(t.name); break; }
+            }
+            if (kinds.Count == 1 != (t == WeaponType.Starter)) wrong.Add(t.name + " " + kinds.Count + " kinds");
+        }
+        Add("six weapons, the first always the same and the rest within their numbers", WeaponType.All.Length == 6 && wrong.Count == 0, wrong.Count == 0 ? "200 of each" : string.Join(", ", wrong));
+    }
+
+    void Sequence()
+    {
+        var dice = new System.Random(5);
+        // three different ones, and an empty slot between them, always in their order
+        var kinds = new[] { new Projectile { name = "a", energy = 1 }, new Projectile { name = "b", energy = 1 }, new Projectile { name = "c", energy = 1 } };
+        var w = new Weapon(new WeaponType { energy = (100, 100), charge = (60, 60), delay = (5, 5), recharge = (20, 20), slots = (4, 4) }, dice);
+        w.slots[0] = kinds[0]; w.slots[1] = null; w.slots[2] = kinds[1]; w.slots[3] = kinds[2];
+        string order = ""; var at = new List<int>();
+        for (int i = 0; i < 200 && order.Length < 9; i++) { var o = new List<Thrown>(); if (w.Fire(o, dice)) { order += o[0].what.name; at.Add(i); } w.Step(); }
+        bool pace = at[1] - at[0] == 5 && at[2] - at[1] == 5 && at[3] - at[2] == 20;
+        // with no energy it waits for it, and then goes at the pace it comes back
+        var poor = new Weapon(new WeaponType { energy = (10, 10), charge = (30, 30), delay = (1, 1), recharge = (1, 1), slots = (3, 3) }, dice); int fired = 0;
+        for (int i = 0; i < 600; i++) { var o = new List<Thrown>(); if (poor.Fire(o, dice)) fired += o.Count; poor.Step(); }
+        // three at once, within the cone
+        var fan = new Weapon(new WeaponType { energy = (100, 100), slots = (6, 6), shots = 3, spread = (20, 20) }, dice); var all = new List<Thrown>(); fan.Fire(all, dice);
+        bool cone = all.Count == 3 && all.TrueForAll(s => Mathf.Abs(s.turn) <= 10) && all[0].turn != all[1].turn;
+        Add("a weapon fires in order, at its pace, and as long as it has energy", order == "abcabcabc" && pace && fired >= 58 && fired <= 63 && cone,
+            order + " at steps " + string.Join(", ", at) + "; with energy for 62 in ten seconds, " + fired + "; " + all.Count + " at once");
+    }
+
+    // fires `n` bolts level from the left at what is at x = 300, and waits
+    void Bolts(int n, float y = 40.5f, int every = 4) { for (int i = 0; i < n * every + 60; i++) { if (i % every == 0 && i < n * every) app.shots.Launch(app.grid, new Vector2(200, y), Vector2.right, 0, Projectile.Bolt, 1); app.Step(); } }
+
+    void Struck()
+    {
+        var told = new List<string>(); bool good = true;
+        void Say(string what, bool right) { good &= right; told.Add(what + (right ? "" : " WRONG")); }
+        foreach (var (m, digs) in new[] { (Mat.Rock, false), (Mat.Metal, false), (Mat.Crystal, false), (Mat.Coal, false), (Mat.Wood, true), (Mat.Ice, true) })
+        {
+            Bare(); var g = app.grid; Fill(g, m, 300, 12, 330, 80); int was = g.Count(m); Bolts(5); int lost = was - g.Count(m);
+            Say(m + " -" + lost, digs ? lost > 25 && lost < 110 : lost == 0);
+        }
+        { Bare(); var g = app.grid; Fill(g, Mat.Glass, 300, 12, 303, 80); Bolts(1); int hole = 0; for (int y = 12; y <= 80; y++) for (int x = 300; x <= 303; x++) if (g.Get(x, y) != Mat.Glass || g.Holds(x, y)) hole++; Say("a thin pane, broken by one: " + hole + " cells", hole > 30); }
+        { Bare(); var g = app.grid; Fill(g, Mat.Sand, 300, 12, 330, 60); for (int i = 0; i < 200; i++) app.Step(); int was = g.Count(Mat.Sand); Bolts(5); Say("sand -" + (was - g.Count(Mat.Sand)), was == g.Count(Mat.Sand)); }
+        Add("a bolt digs wood and ice, cracks glass, and leaves rock and metal", good, "five bolts: " + string.Join(", ", told));
+
+        Bare(); var crate = app.bodies.Drop(new Vector2(310, 22), Prop.Crate); for (int i = 0; i < 60; i++) app.Step();
+        int whole = crate.cells.Count; float from = crate.physics.position.x; Bolts(4, 24.5f);
+        int left = 0; float to = 0; foreach (var b in app.bodies.list) if (b.prop == Prop.Crate) { left += b.cells.Count; to = b.physics.position.x; }
+        Bare(); var keg = Stand(310); Bolts(1, 22.5f, 1); float life = keg.barrel.life; bool hurt = keg.barrel.hurt;
+        Bare(); var metal = app.bodies.Drop(new Vector2(310, 22), 20, 20, Mat.Metal); for (int i = 0; i < 60; i++) app.Step(); int solid = metal.shape.Count; Bolts(4, 24.5f);
+        Add("a bolt bites and pushes a crate, and hurts a barrel", left < whole - 20 && left > whole / 2 && to > from + .02f && hurt && life < 97 && life > 80 && metal.shape.Count == solid,
+            "four bolts: crate " + whole + " to " + left + " cells, moved " + ((to - from) * 10).ToString("0.0") + " cells; one bolt, and a second: barrel at " + life.ToString("0") + "; a block of metal " + solid + " to " + metal.shape.Count);
+    }
+
+    void Flight()
+    {
+        float Far(bool wet, out int steps)
+        {
+            Bare(); if (wet) { Fill(app.grid, Mat.Water, 4, 12, 849, 150); }
+            Engine.Random.InitState(5); var shots = new Shots(); shots.Launch(app.grid, new Vector2(20, 100), Vector2.right, 0, Projectile.Bolt, 1); steps = 0; float far = 0;
+            while (shots.Count > 0 && steps < 200) { shots.Step(app.grid, app.bodies, app.exhaust); steps++; far = Mathf.Max(far, shots.Reached); }
+            return far - 20;
+        }
+        float air = Far(false, out int time), water = Far(true, out _);
+        // with a wall before him, nothing comes out on the other side; and it does nothing to him
+        Bare(); app.player.MoveTo(300, 12); app.immortal = false; Fill(app.grid, Mat.Rock, 312, 12, 314, 60); int stopped = 0; float health = app.player.Health;
+        if (!app.armed) app.Arm(); app.target = new Vector2(600, 31); app.held = 0; app.firing = true;
+        for (int i = 0; i < 120; i++) { app.Step(); if (app.shots.Reached > 314) stopped++; }
+        app.firing = false; app.immortal = true;
+        Add("a bolt flies as in Noita, less in water, and not through a wall", air > 230 && air < 380 && time >= 33 && time <= 48 && water > air * .62f && water < air * .78f && stopped == 0 && app.player.Health == health,
+            air.ToString("0") + " cells in " + time + " steps, " + water.ToString("0") + " in water; past the wall, " + stopped);
+    }
+
+    // through a pool: each makes 70% of its way, throws some of the liquid up, and loses none of it. And many at once do not hold up the game
+    void Wade()
+    {
+        var wrong = new List<string>(); var told = new List<string>();
+        foreach (var p in Projectile.All)
+        {
+            if (p.fastest == 0 || p.cuts > 0 || p.Stays || p.look == Projectile.Look.Drop) continue;
+            float Way(bool wet)
+            {
+                Bare(); if (wet) Fill(app.grid, Mat.Water, 4, 12, 849, 150); var shots = new Shots(); Engine.Random.InitState(2);
+                shots.Launch(app.grid, new Vector2(300, 100), Vector2.right, 0, p, 1); for (int i = 0; i < 2; i++) shots.Step(app.grid, app.bodies, app.exhaust); return shots.Count == 0 ? 0 : shots.list[0].at.x - 300;
+            }
+            float share = Way(true) / Mathf.Max(.01f, Way(false)); if (share < .68f || share > .72f) wrong.Add(p.name + " goes at " + share.ToString("0.00"));
+            // down into a pool 40 deep, from the air
+            Bare(); Fill(app.grid, Mat.Rock, 250, 12, 253, 90); Fill(app.grid, Mat.Rock, 350, 12, 353, 90); Fill(app.grid, Mat.Water, 254, 12, 349, 52); for (int i = 0; i < 20; i++) app.Step(); int was = app.grid.Count(Mat.Water), high = 0, top = 0;
+            app.shots.Launch(app.grid, new Vector2(302, 70), Vector2.down, 0, p, 1);
+            for (int i = 0; i < 40; i++)
+            {
+                app.Step(); if (app.shots.Count == 0 && i > 5) break; int up = 0;      // (one that is there at once has gone by then)
+                for (int y = 55; y < 200; y++) for (int x = 254; x < 350; x++) if (app.grid.Get(x, y) == Mat.Water) { up++; top = Mathf.Max(top, y); } high = Mathf.Max(high, up);
+            }
+            if (p.eats == 0 && high < 3) wrong.Add(p.name + " throws up " + high); if (p.eats == 0 && p.blast == 0 && p.frees == Mat.Air && p.amount == 0 && app.grid.Count(Mat.Water) != was) wrong.Add(p.name + " loses " + (was - app.grid.Count(Mat.Water)));
+            told.Add(p.name + " " + high + " to " + (top - 52));
+        }
+        Bare(); Fill(app.grid, Mat.Water, 4, 12, 849, 150); double worst = 0; var clock = new System.Diagnostics.Stopwatch(); for (int k = 0; k < 64; k++) app.shots.Launch(app.grid, new Vector2(300, 80), new Vector2(Mathf.Cos(k * .1f), Mathf.Sin(k * .1f)), 0, k % 2 == 0 ? Projectile.Bolt : Projectile.Orb, 1);
+        for (int i = 0; i < 40; i++) { clock.Restart(); app.Step(); worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds); }
+        if (worst > 60) wrong.Add("slow");
+        Add("what is shot goes slower under a liquid and throws it up", wrong.Count == 0 && told.Count > 12, (wrong.Count > 0 ? "WRONG: " + string.Join(", ", wrong) + ". " : "") + "cells up, and how high: " + string.Join(", ", told) + "; 64 at once, the slowest step " + worst.ToString("0") + " ms");
+    }
+
+    // how the modules add up, as in Noita
+    void Modules()
+    {
+        var dice = new System.Random(5); var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); }
+        var type = new WeaponType { energy = (100, 100), delay = (10, 10), recharge = (30, 30), slots = (4, 4) };
+        Weapon With(int shots, params Part[] parts) { type.shots = shots; type.slots = (parts.Length, parts.Length); var w = new Weapon(type, dice); for (int i = 0; i < parts.Length; i++) w.slots[i] = parts[i]; return w; }
+        List<Thrown> Go(Weapon w) { w.wait = w.reload = 0; var o = new List<Thrown>(); w.Fire(o, dice); return o; }
+        bool Near(float a, float b) => Mathf.Abs(a - b) < .01f;
+        var shot = new Projectile { name = "20", energy = 20, slowest = 1, fastest = 1 }; var dear = new Module { name = "15", energy = 15, speed = 2, delay = 6, recharge = -20 };
+
+        var w = With(1, dear, shot, shot, shot); var o = Go(w);
+        Is("15 and 20 are 35", Near(w.energy, 65) && o.Count == 1 && Near(o[0].speed, 2) && w.wait == 16 && w.next == 2);
+        o = Go(w); Is("only the shot it is in", Near(o[0].speed, 1) && w.wait == 10 && w.reload == 0);
+        o = Go(w); Is("the recharge adds up until it comes", w.reload == 10 && w.next == 0);
+        w = With(1, Module.Faster, Module.Faster, shot); o = Go(w); Is("two multiply", o.Count == 1 && Near(o[0].speed, 6.25f) && Near(w.energy, 74));
+        w = With(1, Module.Faster, Module.Slower, shot); o = Go(w); Is("one undoes the other", Near(o[0].speed, 1) && w.wait == 6);
+        w = With(1, Module.Faster, Module.Faster, Module.Faster, Module.Faster, shot); o = Go(w); Is("no more than 20", Near(o[0].speed, 20));
+        w = With(3, shot, Module.Faster, shot, shot); o = Go(w); Is("all of a shot, and it is not one of the three", o.Count == 3 && o.TrueForAll(t => Near(t.speed, 2.5f)));
+        w = With(1, shot, shot, Module.Faster); Go(w); Go(w); o = Go(w); Is("past the last, round to the first", o.Count == 1 && Near(o[0].speed, 2.5f) && w.reload == 30 && w.next == 0);
+        w = With(1, dear, shot, shot); w.energy = 30; o = Go(w); Is("what it took is lost", o.Count == 0 && Near(w.energy, 15) && w.reload > 0);
+        w = With(1, Module.Slower, null, shot); w.energy = 100; o = Go(w); Is("over an empty slot", o.Count == 1 && Near(o[0].speed, .4f));
+        w = With(1, Module.Faster, Module.Slower); o = Go(w); Is("modules alone", o.Count == 0 && w.reload > 0);
+        w = With(1, new Projectile { name = "far too dear", energy = 500 }, shot); o = Go(w); Is("what it cannot pay is passed over", o.Count == 1 && o[0].what == shot && w.reload > 0);
+        Add("modules change their shot as Noita's do", wrong.Count == 0, wrong.Count == 0 ? "energy, speed, delay, recharge, and round to the first" : "WRONG: " + string.Join(", ", wrong));
+
+        float Far(float faster) { Bare(); app.player.MoveTo(840, 300); var s = new Shots(); s.Launch(app.grid, new Vector2(860, 300), Vector2.right, 0, Projectile.Bolt, faster); float far = 0; while (s.Count > 0) { s.Step(app.grid, app.bodies, app.exhaust); far = Mathf.Max(far, s.Reached); } return far - 860; }
+        float slow = Far(.4f), plain = Far(1), fast = Far(2.5f);
+        Add("a faster one goes further, a slower one less", slow > 80 && slow < plain * .55f && fast > plain * 1.8f, "slower " + slow.ToString("0") + ", plain " + plain.ToString("0") + ", faster " + fast.ToString("0") + " cells");
+    }
+
+    void Bouncing()
+    {
+        // off the floor and between two walls: ten times, and it breaks nothing
+        Bare(); var g = app.grid; Fill(g, Mat.Wood, 300, 12, 310, 200); Fill(g, Mat.Glass, 100, 12, 103, 200); Fill(g, Mat.Wood, 104, 12, 299, 16); int wood = g.Count(Mat.Wood), glass = g.Count(Mat.Glass);
+        var s = new Shots(); s.Launch(g, new Vector2(200, 60), new Vector2(.8f, -.6f), 0, Projectile.Ball, 1); int steps = 0, turns = 0; float was = 0, x = 200; var seen = new HashSet<int>();
+        while (s.Count > 0 && steps < 900) { s.Step(g, app.bodies, app.exhaust); steps++; if (s.Count == 0) break; float now = s.Reached - x; if (now * was < 0) turns++; if (now != 0) was = now; x = s.Reached; seen.Add((int)x / 20); }
+        // straight at a floor it comes back up
+        s = new Shots(); s.Launch(g, new Vector2(200, 60), new Vector2(.7071f, -.7071f), 0, Projectile.Ball, 1); float low = 999, after = 0; for (int i = 0; i < 9; i++) { s.Step(g, app.bodies, app.exhaust); float y = s.Height; if (y < low) low = y; else after = Mathf.Max(after, y - low); }
+        Bare(); var keg = Stand(310); app.shots = new Shots(); app.shots.Launch(app.grid, new Vector2(200, 24), Vector2.right, 0, Projectile.Ball, 1); for (int i = 0; i < 12; i++) app.Step(); bool hurt = keg.barrel.hurt;
+        Add("the ball bounces and breaks nothing", turns >= 3 && steps > 40 && steps < 800 && g.Count(Mat.Wood) == wood && g.Count(Mat.Glass) == glass && after > 8 && hurt, turns + " turns between two walls in " + steps + " steps; off the floor it rises " + after.ToString("0") + "; a barrel is hurt " + hurt);
+    }
+
+    void Orbs()
+    {
+        // a wall of wood, and another behind one of rock
+        Bare(); var g = app.grid; Fill(g, Mat.Wood, 300, 12, 340, 120); int wood = g.Count(Mat.Wood); app.shots = new Shots(); app.shots.Launch(g, new Vector2(240, 60), Vector2.right, 0, Projectile.Orb, 1); for (int i = 0; i < 80; i++) app.Step(); int bite = wood - g.Count(Mat.Wood);
+        Bare(); g = app.grid; Fill(g, Mat.Rock, 300, 12, 304, 120); Fill(g, Mat.Wood, 305, 12, 340, 120); wood = g.Count(Mat.Wood); int rock = g.Count(Mat.Rock); app.shots.Launch(g, new Vector2(240, 60), Vector2.right, 0, Projectile.Orb, 1); for (int i = 0; i < 80; i++) app.Step(); bool behind = g.Count(Mat.Wood) == wood && g.Count(Mat.Rock) == rock;
+        // by itself in the air, near two barrels, one of them behind a wall; and a crate
+        Bare(); var near = Stand(352); var far = Stand(400); Fill(app.grid, Mat.Rock, 380, 12, 384, 60); app.shots.Launch(app.grid, new Vector2(300, 39), new Vector2(1, 0), 0, new Projectile { slowest = 3, fastest = 3, life = 15, hole = 15, digs = 8, splash = 5, harm = 11, shoves = 40 }, 1); for (int i = 0; i < 25; i++) app.Step(); bool splash = near.barrel.hurt && !far.barrel.hurt;
+        Bare(); app.immortal = false; float health = app.player.Health; app.bodies.Drop(new Vector2(300, 22), Prop.Crate); for (int i = 0; i < 30; i++) app.Step(); int whole = app.bodies.list[0].cells.Count; app.shots.Launch(app.grid, new Vector2(240, 26), Vector2.right, 0, Projectile.Orb, 1); for (int i = 0; i < 80; i++) app.Step(); int left = 0; foreach (var b in app.bodies.list) left += b.cells.Count; app.immortal = true;
+        Add("the orb goes off, and does nothing behind a wall", bite > 150 && bite < 500 && behind && splash && left < whole - 60 && app.player.Health == health, "wood loses " + bite + " cells, behind rock none " + behind + "; barrels in its reach only " + splash + "; crate " + whole + " to " + left);
+    }
+
+    // what goes where, and the menu worked as with the mouse
+    void Carried()
+    {
+        var dice = new System.Random(5); var pack = new Pack(); var told = new List<string>();
+        void Is(string what, bool right) { if (!right) told.Add(what); }
+        Spot Arm(int i) => new Spot(Place.Arm, i); Spot Item_(int i) => new Spot(Place.Item, i); Spot Bag(int i) => new Spot(Place.Bag, i); Spot Slot(int of, int i) => new Spot(Place.Slot, i, of);
+        var one = pack.arms[0] = new Weapon(WeaponType.All[0], dice); var two = pack.arms[1] = new Weapon(WeaponType.All[1], dice); pack.items[0] = Item.Rock;
+        Is("weapon in the backpack", !pack.Move(Arm(0), Bag(0))); Is("weapon among the items", !pack.Move(Arm(0), Item_(1))); Is("rock in a weapon", !pack.Move(Item_(0), Slot(0, 0))); Is("rock as a weapon", !pack.Move(Item_(0), Arm(2)));
+        Is("bolt among the items", !pack.Move(Slot(0, 0), Item_(1)));
+        Is("bolt to the backpack", pack.Move(Slot(0, 1), Bag(3)) && one.slots[1] == null && pack.bag[3] == Projectile.Bolt);
+        Is("rock to the backpack", pack.Move(Item_(0), Bag(0)) && pack.bag[0] == Item.Rock && pack.items[0] == null);
+        Is("rock for a bolt of a weapon", !pack.Move(Bag(0), Slot(1, 0)) && !pack.Move(Slot(1, 0), Bag(0)));
+        Is("two weapons change places", pack.Move(Arm(0), Arm(1)) && pack.arms[0] == two && pack.arms[1] == one);
+        Is("to an empty place", pack.Move(Arm(0), Arm(3)) && pack.arms[0] == null && pack.arms[3] == two);
+        Is("nothing from nowhere", !pack.Move(Arm(0), Arm(1)) && !pack.Move(Bag(9), Bag(1)));
+        int took = 0; while (pack.Stow(Item.Rock)) took++; Is("room for 18 more, not " + took, took == 18);
+        // by hand: a bolt out of the second weapon into the backpack, and a click to hold another
+        Bare(); if (!app.armed) app.Arm(); app.menu.open = true; app.arms[1] = new Weapon(WeaponType.All[1], dice); app.pack.bag[10] = null; app.held = 0;
+        app.menu.Press(app.menu.Middle(Slot(1, 0))); app.menu.Release(app.menu.Middle(Bag(10))); Is("dragged", app.arms[1].slots[0] == null && app.pack.bag[10] == Projectile.Bolt);
+        app.menu.Press(app.menu.Middle(Slot(1, 1))); app.menu.Release(new Vector2(5, 700)); Is("let go nowhere", app.arms[1].slots[1] == Projectile.Bolt && app.menu.dragged == null);
+        app.menu.Press(app.menu.Middle(Arm(2))); app.menu.Release(app.menu.Middle(Arm(2))); Is("taken in his hands", app.held == 2);
+        app.menu.open = false; bool shut = true; foreach (var (spot, _) in app.menu.Spots()) shut &= spot.place == Place.Arm || spot.place == Place.Item; Is("the backpack shows only with the menu", shut);
+        // an empty one, and none at all: nothing goes out, and nothing breaks
+        for (int i = 0; i < app.arms[1].slots.Length; i++) app.arms[1].slots[i] = null; var keep = app.arms[0]; app.arms[0] = null; app.menu.open = false; app.firing = true; int out_ = 0;
+        foreach (int h in new[] { 1, 0, 7 }) { app.held = h; for (int i = 0; i < 30; i++) { app.Step(); out_ += app.shots.Count; } }
+        app.firing = false; app.arms[0] = keep; app.arms[1] = new Weapon(WeaponType.All[1], dice); Is("an empty weapon fires nothing", out_ == 0);
+        // the wheel
+        for (int i = 0; i < 4; i++) app.pack.items[i] = null; app.pack.items[2] = Item.Rock; app.held = 3; app.Turn(1); int up = app.held; app.Turn(1); Is("the wheel passes what is empty", up == 6 && app.held == 0);
+        Add("weapons, items and backpack: each thing only where it goes", told.Count == 0, told.Count == 0 ? "moved, changed and refused as it should; the menu too" : "WRONG: " + string.Join(", ", told));
+    }
+
+    void Rocks()
+    {
+        Bare(); if (!app.armed) app.Arm(); app.player.MoveTo(100, 12); for (int i = 0; i < 4; i++) app.pack.items[i] = null;
+        app.held = 4; app.pack.items[0] = Item.Rock; app.target = new Vector2(400, 200); app.Throw(); bool gone = app.pack.items[0] == null && app.bodies.list.Count == 1; app.Throw(); gone &= app.bodies.list.Count == 1;
+        for (int i = 0; i < 300; i++) app.Step(); var rock = app.bodies.list[0]; float far = rock.physics.position.x * 10 - 105; bool lies = rock.physics.linearVelocity.magnitude < .5f; bool none = !app.Pick();
+        app.player.MoveTo((int)(rock.physics.position.x * 10) - 18, 12); bool back = app.Pick() && app.pack.items[0] == Item.Rock && app.bodies.list.Count == 0 && app.grid.Count(Mat.Rock) > 0;
+        for (int k = 0; k < 4; k++) app.pack.items[k] = Item.Rock; for (int k = 0; k < 16; k++) app.pack.bag[k] ??= Item.Rock;
+        app.bodies.Drop(new Vector2(app.player.X + 18, 17), Prop.Of(Item.Rock)); app.Step(); bool full = !app.Pick() && app.bodies.list.Count == 1;
+        // against a wall, at his feet and straight up: it stays in the room, he is not hurt nor stuck in it
+        var bad = new List<string>();
+        foreach (var (name, way) in new[] { ("wall", new Vector2(100, 0)), ("feet", new Vector2(3, -100)), ("up", new Vector2(0, 100)), ("behind", new Vector2(-100, 5)) })
+        {
+            Bare(); app.player.MoveTo(300, 12); app.immortal = false; Fill(app.grid, Mat.Rock, 311, 12, 316, 80); int wall = app.grid.Count(Mat.Rock); float health = app.player.Health; app.held = 4; app.pack.items[0] = Item.Rock;
+            app.target = new Vector2(305, 31) + way; app.Throw(); for (int i = 0; i < 240; i++) app.Step();
+            var b = app.bodies.list.Count == 1 ? app.bodies.list[0] : null; var p = b == null ? default : b.physics.position * 10;
+            if (b == null || p.x > 312 || p.y < 12 || p.y > 60 || b.shape.Count < 50 || app.player.Health < health || His(app.grid, app.player) != Player.Wide * Player.Tall) bad.Add(name + " at " + p);
+        }
+        app.immortal = true;
+        // and it breaks a pane, and hits a crate
+        Bare(); app.player.MoveTo(200, 12); Fill(app.grid, Mat.Glass, 260, 12, 263, 80); app.held = 4; app.pack.items[0] = Item.Rock; app.target = new Vector2(262, 50); app.Throw(); for (int i = 0; i < 60; i++) app.Step();
+        int hole = 0; for (int y = 12; y <= 80; y++) if (app.grid.Get(261, y) != Mat.Glass || app.grid.Holds(261, y)) hole++;
+        for (int k = 0; k < 4; k++) app.pack.items[k] = null; for (int k = 0; k < 16; k++) if (app.pack.bag[k] is Item) app.pack.bag[k] = null; app.held = 0;
+        Add("a rock is thrown, lies there, and is picked up again", gone && far > 90 && far < 330 && lies && none && back && full && bad.Count == 0 && hole > 10,
+            "it stops " + far.ToString("0") + " cells away; back in his pack " + back + ", refused when full " + full + "; thrown close by: " + (bad.Count == 0 ? "well" : "WRONG " + string.Join(", ", bad)) + "; a pane loses " + hole + " rows");
+    }
+
+    // the two ways of the mouse, and the pace of firing from his hands
+    // the buttons of the mouse as the game reads them: on the bar, on the menu, in the room
+    void Clicks()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); }
+        Bare(); app.player.MoveTo(100, 12); if (app.armed) app.Arm(); var menu = app.menu; app.pack.bag[0] = Module.Two; app.pack.bag[1] = Item.Rock;
+        var room = new Vector2(Screen.width * .5f, Screen.height * .75f); Vector2 bag = menu.Middle(new Spot(Place.Bag, 0)), next = menu.Middle(new Spot(Place.Bag, 5));
+        app.Click(room, true, false); Is("shoots when it draws", !app.firing); app.Click(room, false, false);
+        app.Arm(); app.held = 0; app.Click(room, true, false); Is("does not shoot", app.firing); app.Click(app.bar.Middle(app.bar.buttons[0]), true, false); Is("stops on the way over the bar", app.firing && app.armed); app.Click(room, false, false); Is("goes on shooting", !app.firing);
+        // on the menu it never shoots, not even if the menu closes with the button down
+        menu.open = true; app.pack.bag[5] = null; bag = menu.Middle(new Spot(Place.Bag, 0)); next = menu.Middle(new Spot(Place.Bag, 5));
+        app.Click(bag, true, false); Is("does not take it", menu.dragged != null && !app.firing); app.Click(next, true, true); Is("right does not let go of it", menu.dragged == null && app.pack.bag[0] == Module.Two); app.Click(next, false, false); Is("moved all the same", app.pack.bag[0] == Module.Two && app.pack.bag[5] == null);
+        app.Click(bag, true, false); app.Click(next, false, false); Is("not moved", app.pack.bag[5] == Module.Two && app.pack.bag[0] == null); app.Click(next, false, true); Is("not taken out", app.pack.bag[5] == null); app.Click(next, false, false);
+        app.Click(room, true, false); menu.open = false; app.Click(room, true, false); Is("shoots after the menu", !app.firing); app.Click(room, false, false);
+        // the other button throws what he holds, once
+        app.pack.items[0] = Item.Rock; app.held = app.arms.Length; int had = app.bodies.list.Count; app.Click(room, false, true); app.Click(room, false, true); Is("not thrown", app.bodies.list.Count == had + 1 && app.pack.items[0] == null); app.Click(room, false, false);
+        app.held = 0; app.Click(app.bar.Middle(app.bar.buttons[0]), true, false); Is("the bar does not answer, or shoots", !app.armed && !app.firing); app.Click(room, false, false);
+        Add("the buttons of the mouse do one thing at a time", wrong.Count == 0, wrong.Count == 0 ? "bar, menu, weapon and item" : "WRONG: " + string.Join(", ", wrong));
+    }
+
+    // he dies with the trigger down, a ghost beside him and a crate against him: nothing of his goes on, and he comes back and shoots
+    void Killed()
+    {
+        Bare(); app.immortal = false; app.limitless = true; app.player.MoveTo(300, 12); app.Step(); var home = app.arms[0]; Load(Module.Ghost, Projectile.Bolt); app.DropBox(new Vector2(330, 28), Mat.Metal);
+        app.target = new Vector2(600, 40); app.firing = true; Fill(app.grid, Mat.Lava, 290, 12, 299, 40); Fill(app.grid, Mat.Lava, 311, 12, 313, 40);
+        int died = -1, back = -1, fired = 0, body = 0, again = 0; string thrown = "";
+        try
+        {
+            for (int i = 0; i < 900 && again < 30; i++)
+            {
+                if (died >= 0 && back < 0) app.shots.list.Clear();
+                app.Step(); if (i % 10 == 0) { app.Pose(1 / 60f); app.Draw(); }
+                if (died < 0 && app.player.Dead) { died = i; app.pack.items[0] = Item.Rock; app.held = app.arms.Length; int n = app.bodies.list.Count; app.Throw(); if (app.bodies.list.Count != n) thrown = ", HE THROWS"; app.held = 0; }
+                else if (died >= 0 && back < 0) { if (!app.player.Dead) { back = i; app.shots.list.Clear(); } else { fired += app.shots.Count; body = Mathf.Max(body, app.grid.Count(Mat.Actor)); } }
+                else if (back >= 0) again++;
+            }
+        }
+        catch (Exception e) { thrown += ", " + e; }
+        int shoots = app.shots.Count;
+        Add("he dies shooting, and nothing of his goes on until he is back", died > 5 && back == died + 120 && fired == 0 && body == 0 && shoots > 0 && thrown == "" && app.player.Health == Player.Full, "dead after " + died + " steps, back after " + (back - died) + "; dead he fired " + fired + " and left " + body + " cells; back, " + shoots + " in the air" + thrown);
+        app.firing = false; app.limitless = false; app.immortal = true; app.arms[0] = home; app.shots = new Shots();
+    }
+
+    // what waits goes off at its time however it is thrown, and does not hammer what it lies on
+    void Fuses()
+    {
+        var told = new List<string>(); bool good = true;
+        foreach (var p in new[] { Projectile.Bomb, Projectile.Dynamite })
+            foreach (var way in new[] { new Vector2(1, 0), new Vector2(1, 1).normalized, new Vector2(0, -1) })
+            {
+                Bare(); app.shots.Launch(app.grid, new Vector2(300, 40), way, 0, p, 1); int n = 0; while (app.shots.Count > 0 && n < 400) { app.Step(); n++; }
+                told.Add(p.name + " " + n); good &= n >= p.life - p.more - 1 && n <= p.life + p.more + 1;
+            }
+        Bare(); var under = app.DropBox(new Vector2(300, 28), Mat.Wood); for (int i = 0; i < 30; i++) app.Step(); app.shots.Launch(app.grid, new Vector2(300, 60), Vector2.down, 0, Projectile.Bomb, .2f);
+        for (int i = 0; i < 100; i++) app.Step(); float moves = 0; for (int i = 0; i < 50; i++) { app.Step(); moves = Mathf.Max(moves, under.physics.linearVelocity.magnitude); }
+        Add("a bomb waits its three seconds however it is thrown", good && moves < .1f, string.Join(", ", told) + " steps; what it lies on moves at " + moves.ToString("0.00") + " m/s");
+    }
+
+    void Mouse()
+    {
+        Bare(); app.player.MoveTo(100, 12); if (app.armed) app.Arm();
+        var drawing = app.bar; bool pencil = drawing.buttons.Exists(b => b.mat == Mat.Water); app.Arm(); var arms = app.bar; bool weapons = arms != drawing && arms.buttons.Count == 1 + WeaponType.All.Length;
+        app.held = 2; arms.buttons[4].left(); var got = app.arms[2].type; app.held = 0; arms.buttons[1].left();
+        app.target = new Vector2(400, 40); app.firing = true; int most = 0; float spent = 0; for (int i = 0; i < 50; i++) { float had = app.arms[0].energy; app.Step(); spent += Mathf.Max(0, had - app.arms[0].energy); most = Mathf.Max(most, app.shots.Count); }
+        // three in 15 + 15 steps, then the recharge
+        app.firing = false; app.Arm(); for (int i = 0; i < 60; i++) app.Step();
+        Add("the mouse draws or shoots, and four weapons go with him", pencil && weapons && app.arms.Length == 4 && got == WeaponType.All[3] && most >= 2 && spent > 12 && spent < 16 && app.bar == drawing && app.shots.Count == 0, "in 50 steps up to " + most + " in the air and " + spent.ToString("0") + " of energy; put in the third hand: " + got.name);
+    }
+}

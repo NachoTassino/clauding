@@ -1,0 +1,581 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Core
+{
+    // What goes in the slots of a weapon: a projectile, or a module that changes the shot it is in. Both take energy, and add to the
+    // wait between shots, to the recharge and to the cone. The weapon only gives the pace. Speeds in cells a step, times in steps
+    // The kinds are Noita's eight. The first three go out of the weapon; the others change what goes out, or how. Which module has
+    // anything to do with which projectile is not told by the kind but by what each is like: see Trait
+    public enum Sort { Projectile, Static, Matter, Modifier, Multiple, Utility, Other, Passive }
+
+    // What a projectile is like, worked out from its row: a module only does something to one that has what it changes. (In Noita a laser
+    // can be guided; not here)
+    [Flags] public enum Trait { None = 0, Flies = 1, Steers = 2, Stops = 4, Strikes = 8, Spent = 16, Opens = 32 }
+
+    public abstract class Part
+    {
+        public Sort sort;
+        public static readonly (string name, string about, uint colour)[] Sorts =
+        {
+            ("PROYECTILES", "salen volando", 0x2a2a34), ("ESTÁTICOS", "aparecen en la punta del arma", 0x3a2a1c), ("MATERIA", "sueltan material", 0x173a32),
+            ("MODIFICADORES", "cambian a los proyectiles de su disparo", 0x1c2f56), ("MÚLTIPLES", "varias ranuras juntas", 0x3a3418), ("UTILIDAD", "desde dónde o con qué se dispara", 0x3c1f48), ("OTROS", "cambian la ranura que sigue", 0x4a2230), ("PASIVOS", "actúan sin disparar", 0x24401e),
+        };
+        // how each trait is said: of a projectile, and of what a module needs
+        public static readonly (Trait trait, string says, string needs)[] Traits =
+        {
+            (Trait.Flies, "vuela", "los que vuelan"), (Trait.Steers, "se puede guiar", "los que se pueden guiar"), (Trait.Stops, "choca", "los que chocan"),
+            (Trait.Strikes, "golpea", "los que golpean"), (Trait.Spent, "se gasta al golpear", "los que se gastan al golpear"), (Trait.Opens, "rompe", "los que rompen"),
+        };
+
+        public string name, about;
+        public float energy;                // what it takes from the weapon; less than nothing, it gives it
+        public int delay, recharge;         // what it adds to the wait until the next shot, and to the recharge; less than nothing, it shortens them
+        public float spread;                // and to the cone, in degrees
+        public uint colour;
+
+        static Part[] all;                  // (made when asked for: the two kinds are not there yet while this one is being set up)
+        public static Part[] All
+        {
+            get
+            {
+                if (all != null) return all;
+                all = new Part[Projectile.All.Length + Module.All.Length];
+                Projectile.All.CopyTo(all, 0); Module.All.CopyTo(all, Projectile.All.Length);
+                all = all.OrderBy(p => p.sort).ToArray();
+                return all;
+            }
+        }
+    }
+
+    // What the modules of a shot come to, together: what is said here is done to every projectile in it
+    public class Boost : Part
+    {
+        public float speed = 1;             // what it multiplies their speed by
+        public int harm, splash;            // what it adds to their harm, and to that round where they go off
+        public int bounces, life, wide;     // to the times they bounce, to how long they fly, and to the radius they break
+        public bool pierces;                // they go through what lives
+        public float homes, steady = 1, sees;    // they turn towards what lives and is no nearer to them than `sees`: see Shots
+        public Mat trails;                  // they leave this behind
+
+        public void Add(Boost b)
+        {
+            speed = Math.Min(20, speed * b.speed); harm += b.harm; splash += b.splash; bounces += b.bounces; life += b.life; wide += b.wide;
+            pierces |= b.pierces; if (b.homes > homes) (homes, steady) = (b.homes, b.steady); sees = Math.Max(sees, b.sees); if (b.trails != Mat.Air) trails = b.trails;
+        }
+    }
+
+    // The numbers are Noita's, of the one named on each row. In its files a harm of 1 is 25 points: whole ones here, rounded up
+    public enum Adds { Nothing, Trigger, Timer, Last }
+    public sealed class Module : Boost
+    {
+        public Module() { sort = Sort.Modifier; }
+        public int draws = 1;               // how many slots it takes after it: more than one is a multiple shot
+        public float fan;                   // degrees to each side over which the shot opens, evenly; 180: all round
+        public int blood;                   // the life it takes from him
+        public Adds adds;                   // the next projectile gets a trigger, and lets go what comes after it
+        public int copies = 1;              // the next slot is fired so many times
+        public bool twice, again;           // all that has gone out in this shot goes out once more; it goes back to the first slot, with no recharge
+
+        // what a projectile must be like for this to do something to it. A module that does nothing to one does it no harm either
+        public Trait Needs => pierces ? Trait.Spent : (speed != 1 || life != 0 || trails != Mat.Air ? Trait.Flies : 0) | (homes > 0 ? Trait.Steers : 0) | (bounces != 0 ? Trait.Stops : 0) | (harm != 0 ? Trait.Strikes : 0) | (wide != 0 ? Trait.Opens : 0);
+        public bool Helps(Projectile p) => Needs == 0 || (Needs & p.Traits) != 0;
+
+        public static readonly Module
+            Faster = new Module { name = "Acelerador", about = "Más rápido y más lejos", energy = 3, speed = 2.5f, colour = 0x6fe08a },                                             // Speed Up
+            Slower = new Module { name = "Freno", about = "Más lento y más cerca", energy = 3, speed = .4f, delay = -4, colour = 0xe07fd0 },                                         // ours: just the opposite
+            Homing = new Module { name = "Teledirigido", about = "Persigue al objetivo más cercano, hasta 150 celdas", energy = 70, homes = 130, steady = .86f, sees = 150, colour = 0xf4f6ff },      // Homing
+            Magnet = new Module { name = "Teledirigido corto", about = "Se tuerce de golpe hacia el objetivo, a menos de 60 celdas", energy = 40, homes = 480, steady = .83f, sees = 60, colour = 0xb8c4e8 },      // Short-range Homing
+            Pierce = new Module { name = "Perforante", about = "Atraviesa lo que tiene vida en vez de gastarse", energy = 140, harm = -15, pierces = true, colour = 0xff5d5d },      // Piercing Shot
+            Bounce = new Module { name = "Rebotador", about = "Rebota 10 veces más", energy = 0, bounces = 10, colour = 0xffd23c },                                                  // Bounce
+            Harder = new Module { name = "Más daño", about = "Cada proyectil pega más", energy = 5, harm = 10, delay = 5, colour = 0xff9a4a },                                       // Damage Plus
+            Heavy = new Module { name = "Disparo pesado", about = "Mucho más daño, mucho más lento", energy = 7, harm = 44, speed = .3f, delay = 10, colour = 0xc9a27a },        // Heavy Shot
+            Quick = new Module { name = "Recarga rápida", about = "Dispara y recarga antes", energy = 12, delay = -10, recharge = -20, colour = 0x7fd8ff },                          // Reduce recharge time
+            Focus = new Module { name = "Puntería", about = "Cierra la dispersión", energy = 1, spread = -60, colour = 0x9fe8c8 },                                                   // Reduce spread
+            Longer = new Module { name = "Más duración", about = "Vuela 1,25 s más", energy = 40, life = 75, delay = 13, colour = 0xd6c6ff },                                        // Increase lifetime
+            Bursting = new Module { name = "Carga explosiva", about = "Estalla con 15 celdas más de radio", energy = 30, wide = 15, splash = 5, speed = .75f, delay = 40, colour = 0xff7a3c },      // Explosive projectile
+            Giver = new Module { name = "Batería extra", about = "Devuelve energía al arma en vez de gastarla", energy = -30, delay = 10, colour = 0x4ea0ff },                       // Add mana
+            Burning = new Module { name = "Estela de fuego", about = "Deja fuego por donde pasa", energy = 5, trails = Mat.Fire, colour = 0xff8a2a },                                // Fire trail
+            Dripping = new Module { name = "Estela de ácido", about = "Deja ácido por donde pasa", energy = 15, trails = Mat.Acid, colour = 0x9dff2a },                              // Acid trail
+            Two = new Module { sort = Sort.Multiple, name = "Doble", about = "Dispara juntas las 2 ranuras que siguen", energy = 0, draws = 2, colour = 0xffffff },                                        // Double spell
+            Three = new Module { sort = Sort.Multiple, name = "Triple", about = "Dispara juntas las 3 ranuras que siguen", energy = 2, draws = 3, colour = 0xffffff },                                     // Triple spell
+            Four = new Module { sort = Sort.Multiple, name = "Cuádruple", about = "Dispara juntas las 4 ranuras que siguen", energy = 5, draws = 4, colour = 0xffffff },      // Quadruple spell
+            Eight = new Module { sort = Sort.Multiple, name = "Ráfaga de ocho", about = "Dispara juntas las 8 ranuras que siguen", energy = 30, draws = 8, colour = 0xffffff },      // Octuple spell
+            Both = new Module { sort = Sort.Multiple, name = "Adelante y atrás", about = "Las 2 ranuras que siguen: una adelante y otra atrás", energy = 0, draws = 2, fan = 180, spread = -5, colour = 0xffffff },      // Formation: behind your back
+            Trident = new Module { sort = Sort.Multiple, name = "Tridente", about = "Las 3 ranuras que siguen, en tridente", energy = 3, draws = 3, fan = 20, spread = -5, colour = 0xffffff },      // Formation: trifurcated
+            Hexagon = new Module { sort = Sort.Multiple, name = "Hexágono", about = "Las 6 ranuras que siguen, una para cada lado", energy = 6, draws = 6, fan = 180, spread = -15, colour = 0xffffff },      // Formation: hexagon
+
+            BloodMagic = new Module { sort = Sort.Utility, name = "Magia de sangre", about = "Devuelve mucha energía a cambio de 4 de vida. Nunca mata", energy = -100, delay = -20, recharge = -20, blood = 4, colour = 0xe0304a },      // Blood magic
+            Again = new Module { sort = Sort.Utility, name = "Reinicio", about = "Vuelve a la primera ranura sin recargar", energy = 20, recharge = -25, draws = 0, again = true, colour = 0x7fd8ff },      // Wand refresh
+
+            AddTrigger = new Module { sort = Sort.Other, name = "Agregar gatillo", about = "El proyectil que sigue dispara, donde pega, lo que viene después", energy = 10, adds = Adds.Trigger, colour = 0xff4f8a },      // Add trigger
+            AddTimer = new Module { sort = Sort.Other, name = "Agregar temporizador", about = "El proyectil que sigue dispara, al tercio de segundo, lo que viene después", energy = 20, adds = Adds.Timer, colour = 0xffffff },      // Add timer
+            AddLast = new Module { sort = Sort.Other, name = "Agregar gatillo final", about = "El proyectil que sigue dispara, al terminarse, lo que viene después", energy = 20, adds = Adds.Last, colour = 0xb48cff },      // Add expiration trigger
+            Twice = new Module { sort = Sort.Other, name = "Duplicar", about = "Repite gratis todo lo que ya salió en este disparo", energy = 250, delay = 20, recharge = 20, twice = true, colour = 0xffd23c },      // Spell duplication
+            Halves = new Module { sort = Sort.Other, name = "Dividir en dos", about = "Dispara 2 veces la ranura que sigue, más débil", energy = 35, delay = 20, harm = -5, wide = -5, fan = 5, copies = 2, colour = 0x9fe8c8 },      // Divide by 2
+            Quarters = new Module { sort = Sort.Other, name = "Dividir en cuatro", about = "Dispara 4 veces la ranura que sigue, mucho más débil", energy = 70, delay = 50, harm = -15, wide = -20, fan = 5, copies = 4, colour = 0x9fe8c8 },      // Divide by 4
+
+            // They do what they do while the weapon is in his hands, from any slot: see Passives
+            Torch = new Module { sort = Sort.Passive, name = "Antorcha", about = "Ilumina, y prende lo que toca la punta del arma", colour = 0xffa526 },      // Torch
+            SparkTorch = new Module { sort = Sort.Passive, name = "Antorcha eléctrica", about = "Ilumina, y electrifica lo que toca la punta del arma", colour = 0x9fd8ff },      // Electric torch
+            Shield = new Module { sort = Sort.Passive, name = "Escudo de energía", about = "Frena explosiones y se recarga solo", energy = 10, colour = 0x4ec8ff },      // Projectile energy shield
+            FrontShield = new Module { sort = Sort.Passive, name = "Escudo frontal", about = "Sólo del lado al que apuntás, pero se recarga el doble de rápido", energy = 10, colour = 0x6af0d0 },      // Projectile energy sector
+            Ghost = new Module { sort = Sort.Passive, name = "Fantasma ayudante", about = "Flota sobre vos y dispara solo al objetivo más cercano, hasta 200 celdas", colour = 0xd8dcff };      // Summon tiny ghost
+
+        public new static readonly Module[] All = { Faster, Slower, Homing, Magnet, Pierce, Bounce, Harder, Heavy, Quick, Focus, Longer, Bursting, Giver, Burning, Dripping, Two, Three, Four, Eight, Both, Trident, Hexagon,
+            BloodMagic, Again, AddTrigger, AddTimer, AddLast, Twice, Halves, Quarters, Torch, SparkTorch, Shield, FrontShield, Ghost };
+    }
+
+    public sealed class Projectile : Part
+    {
+        public float slowest, fastest;
+        public int life, more;              // how long it flies: so much, give or take
+        public float falls, drag;           // what it gains downwards, and the share of its speed it loses, each step (less than nothing: it gains it)
+        public int harm;                    // to what has a life; `fades`: in proportion to the speed it has left
+        public bool fades;
+        public int hole, digs;              // the radius of what it breaks off, and the toughest it can (see Material.tough)
+        public int splash;                  // the harm to what is within that radius but was not struck
+        public float blow, shoves;          // how hard it strikes what is brittle, in m/s (see Material.snaps), and pushes an object
+        public int bounces; public float keeps;      // times it comes back off what it strikes, and the share of its speed it keeps
+        public int count = 1;               // how many leave at once
+        public int triggers, timer;         // the slots it carries with it, and lets go where it strikes; or, with a timer, after so many steps
+        public float cuts;                  // a laser: it is there at once, and wipes out a clean strip this far to each side of it. What lives it goes through, and hurts; only what is too tough stops it
+        public int eats;                    // it goes through everything, and leaves nothing within this radius
+        public int blast;                   // it goes off as a barrel does, with this radius: see Blast
+        public bool waits;                  // it lies where it stops until its time comes
+        public Mat frees;                   // the energy it lets go where it goes off...
+        public Mat spills; public int amount;    // ...and the matter
+        public bool pierces; public float homes, steady = 1, sees, turns; public Mat trails;      // as in Boost; `turns`: only so many radians a step, at the speed it has
+
+        public bool last;                   // what it carries goes when it ends, however it ends
+        public bool ghost;                  // it is not seen and goes through everything: only to carry
+        public float leaps;                 // it goes straight to some of what lives within so far, or stays where it is
+        public int field, every;            // it stays there and reaches so far, and does its own every so many steps: frees its energy, sucks or rains
+        public Kind sucks;                  // it takes all of that kind of matter in, and lets it go when it ends
+        public Mat rains;
+        public (int wide, int tall) wall;   // it is a wall of rock, there until it ends
+        public bool heaps;                  // what it spills only fills what is empty
+
+        bool Body => !ghost && leaps == 0 && field == 0 && wall.wide == 0 && !heaps;
+        public bool Stays => ghost || leaps > 0 || field > 0 || wall.wide > 0;
+        public Trait Traits => (fastest > 0 ? Trait.Flies | (Body ? (cuts == 0 && look != Look.Bolt ? Trait.Steers : 0) | (eats == 0 ? Trait.Stops : 0) : 0) : 0)
+            | (Body && eats == 0 ? Trait.Opens | (blast == 0 ? Trait.Strikes | (cuts == 0 ? Trait.Spent : 0) : 0) : 0);
+
+        public enum Look { Streak, Ball, Solid, Saw, Hole, Beam, Bolt, None, Field, Cloud, Drop }
+        public Look look;
+        public int size = 1;                // the radius of its head, to draw it
+
+        const int Widest = 45;              // shortcut: each cell of the hole looks back to its middle, and a wider one takes longer than a step; go out by rays as Burst does if wider ones are wanted
+
+        // changed by the modules of its shot. (Its speed is told apart, as what it has when it leaves)
+        public Projectile With(Boost b)
+        {
+            var t = Traits; bool Has(Trait one) => (t & one) != 0;
+            var p = (Projectile)MemberwiseClone();
+            // (one that does not fly strikes nothing: its harm is all round it)
+            if (Has(Trait.Strikes) && b.harm != 0) if (fastest == 0) p.splash = Math.Max(1, splash + b.harm); else p.harm = harm > 0 ? Math.Max(1, harm + b.harm) : Math.Max(0, b.harm);
+            if (Has(Trait.Flies)) { p.life += b.life; if (b.trails != Mat.Air) p.trails = b.trails; }
+            if (Has(Trait.Spent)) p.pierces |= b.pierces;
+            if (Has(Trait.Stops) && b.bounces > 0) { p.bounces += b.bounces; if (p.keeps == 0) p.keeps = .8f; }
+            if (Has(Trait.Opens))
+            {
+                p.splash += b.splash;
+                if (blast > 0) p.blast = Math.Max(5, Math.Min(Cells.Largest, blast + b.wide)); else { p.hole = Math.Max(0, Math.Min(Math.Max(hole, Widest), hole + b.wide)); if (b.wide > 0) p.digs = Math.Max(digs, 8); }
+            }
+            if (Has(Trait.Steers) && b.homes > 0) (p.homes, p.steady, p.sees, p.turns) = (b.homes, b.steady, b.sees, 0);
+            return p;
+        }
+
+        // the same, letting go what it carries at another time. What never strikes anything, or ends before its time comes, does it as it ends
+        public Projectile With(Adds one) { var p = (Projectile)MemberwiseClone(); p.triggers = 1; p.timer = one == Adds.Timer ? 20 : 0; p.last = one != Adds.Trigger || Stays || eats > 0 || cuts > 0; return p; }
+
+        const float S = 1 / 60f, G = 1 / 3600f;      // from Noita's units, which are by the second
+        // Of our own, in all: they dig wood but not rock unless it is said (there both stand the same), and thin glass cracks
+        static Projectile Spark(string name, string about, float energy) => new Projectile
+            { name = name, about = about, energy = energy, delay = 3, slowest = 750 * S, fastest = 850 * S, life = 40, more = 7, falls = 200 * G, drag = 1.7f * S, harm = 3, hole = 2, digs = 8, blow = 7.2f, shoves = 9, colour = 0xff6a3c };
+
+        public static readonly Projectile
+            Bolt = Named(Spark("Perno de energía", "Rápido y barato", 5), p => p.spread = -1),                                                       // Spark bolt
+            Trigger = Named(Spark("Perno con gatillo", "Donde pega, dispara la ranura que sigue", 10), p => { p.triggers = 1; p.colour = 0xff4f8a; }),      // Spark bolt with trigger
+            Timed = Named(Spark("Perno con temporizador", "Dispara la ranura que sigue en pleno vuelo", 10), p => { p.triggers = 1; p.timer = 10; p.colour = 0xff9ad0; }),      // Spark bolt with timer
+            // Bouncing burst
+            Ball = new Projectile { name = "Rebote", about = "Rebota hasta 10 veces. No rompe nada", energy = 5, delay = -2, spread = -1, slowest = 650 * S, fastest = 750 * S, life = 750, more = 7, falls = 250 * G, drag = .6f * S,
+                harm = 3, fades = true, shoves = 4, bounces = 10, keeps = .9f, colour = 0xffd23c },
+            // Energy sphere
+            Sphere = new Projectile { name = "Esfera de energía", about = "En arco; rebota 5 veces y al final muerde", energy = 20, delay = 10, slowest = 400 * S, fastest = 500 * S, life = 750, more = 7, falls = 250 * G, drag = .6f * S,
+                harm = 10, fades = true, shoves = 14, bounces = 5, keeps = .5f, hole = 2, digs = 8, blow = 7.2f, look = Look.Ball, size = 2, colour = 0x3fc8ff },
+            // Energy orb
+            Orb = new Projectile { name = "Orbe de energía", about = "Lento y potente: estalla al chocar o al apagarse", energy = 30, delay = 6, spread = 3.6f, slowest = 180 * S, fastest = 240 * S, life = 50, more = 7, drag = 1 * S,
+                harm = 12, splash = 5, hole = 15, digs = 8, blow = 9, shoves = 40, look = Look.Ball, size = 3, colour = 0x6a86ff },
+            // Magic bolt
+            Heavy = new Projectile { name = "Perno pesado", about = "Pega fuerte y muerde grande", energy = 30, delay = 7, spread = 5, slowest = 600 * S, fastest = 750 * S, life = 30, more = 7, falls = 200 * G, drag = .3f * S,
+                harm = 13, splash = 3, hole = 6, digs = 8, blow = 9, shoves = 30, look = Look.Ball, size = 2, colour = 0xff3f6a },
+            // Disc projectile
+            Saw = new Projectile { name = "Disco sierra", about = "Corta fuerte y rebota 2 veces", energy = 20, delay = 10, spread = 2, slowest = 350 * S, fastest = 450 * S, life = 750, more = 7, falls = 250 * G, drag = .6f * S,
+                harm = 20, fades = true, shoves = 15, bounces = 2, keeps = .5f, look = Look.Saw, size = 4, colour = 0xc9d6e2 },
+            // Buckshot
+            Pellets = new Projectile { name = "Perdigones", about = "Tres a la vez, abiertos", energy = 25, delay = 8, spread = 14, slowest = 500 * S, fastest = 600 * S, life = 120, more = 7, falls = 100 * G, drag = 1 * S, count = 3,
+                harm = 5, hole = 3, digs = 8, blow = 7.2f, shoves = 12, colour = 0xffe08a },
+            // Digging bolt
+            Digger = new Projectile { name = "Excavador", about = "Rompe roca, pegado al arma. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 8, hole = 6, digs = 10, blow = 9, shoves = 6, colour = 0xe8c070 },
+            // Digging blast
+            Blaster = new Projectile { name = "Excavador ancho", about = "Como el excavador, pero abre más. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 3, hole = 9, digs = 10, blow = 9, shoves = 10, colour = 0xffa04a },
+            // Luminous drill
+            Drill = new Projectile { name = "Taladro luminoso", about = "Láser corto: corta en limpio casi todo, y atraviesa lo que tiene vida", energy = 10, delay = -35, recharge = -10, slowest = 1400 * S, fastest = 1400 * S, life = 2, harm = 10, cuts = 1.6f, digs = 14,
+                look = Look.Beam, colour = 0xfff08a },
+            // Firebolt
+            Fire = new Projectile { name = "Bola de fuego", about = "Rebota y estalla en llamas", energy = 50, delay = 30, slowest = 250 * S, fastest = 280 * S, life = 500, more = 7, falls = 300 * G, bounces = 4, keeps = .5f,
+                harm = 32, splash = 20, hole = 7, digs = 8, blow = 9, shoves = 25, frees = Mat.Fire, trails = Mat.Fire, look = Look.Ball, size = 3, colour = 0xff7a1a },
+            // Magic missile
+            Rocket = new Projectile { name = "Misil", about = "Arranca lento, acelera y busca al objetivo", energy = 70, delay = 60, slowest = 80 * S, fastest = 80 * S, life = 100, more = 7, drag = -2 * S, sees = 200, turns = .03f,
+                harm = 137, splash = 60, hole = 12, digs = 10, blow = 12, shoves = 60, frees = Mat.Fire, trails = Mat.Smoke, look = Look.Solid, size = 2, colour = 0xd8dde8 },
+            // Dynamite
+            Dynamite = new Projectile { name = "Dinamita", about = "Explota en menos de un segundo", energy = 50, delay = 50, spread = 6, slowest = 230 * S, fastest = 250 * S, life = 50, falls = 350 * G, bounces = 99, keeps = .4f, blast = 28, waits = true,
+                shoves = 5, look = Look.Solid, size = 2, colour = 0xd8402c },
+            // Bomb
+            Bomb = new Projectile { name = "Bomba", about = "Espera 3 segundos y destroza todo. A vos también", energy = 25, delay = 100, slowest = 150 * S, fastest = 160 * S, life = 180, falls = 350 * G, bounces = 99, keeps = .35f, blast = 60, waits = true,
+                shoves = 10, look = Look.Solid, size = 4, colour = 0x4a4e5c },
+            // Acid ball
+            Acid = new Projectile { name = "Bola de ácido", about = "Revienta en un charco que se come el terreno", energy = 20, delay = 10, slowest = 90 * S, fastest = 108 * S, life = 330, falls = 10 * G,
+                harm = 6, splash = 3, hole = 4, digs = 8, shoves = 10, spills = Mat.Acid, amount = 90, look = Look.Ball, size = 4, colour = 0x8fee0a },
+            // Iceball
+            Ice = new Projectile { name = "Bola de hielo", about = "Congela líquidos donde estalla", energy = 90, delay = 80, spread = 8, slowest = 160 * S, fastest = 170 * S, life = 80, falls = 100 * G,
+                harm = 12, splash = 25, hole = 8, digs = -1, blow = 9, shoves = 15, frees = Mat.Frost, look = Look.Ball, size = 3, colour = 0xa8f0ff },
+            // Lightning bolt
+            Lightning = new Projectile { name = "Rayo", about = "Instantáneo; electrifica donde cae", energy = 70, delay = 50, slowest = 90, fastest = 90, life = 3, harm = 25, splash = 25, hole = 5, digs = 8, blow = 12, shoves = 20, frees = Mat.Spark,
+                look = Look.Bolt, colour = 0x9fd8ff },
+            // Black hole
+            Void = new Projectile { name = "Agujero negro", about = "Se traga todo a su paso y arrastra los objetos", energy = 180, delay = 80, slowest = 40 * S, fastest = 40 * S, life = 120, more = 7, drag = -.2f * S, eats = 12, look = Look.Hole, size = 12, colour = 0x8a4cff },
+
+            // ---- they do not fly
+            // Explosion
+            Explosion = new Projectile { sort = Sort.Static, name = "Explosión", about = "Explota en la punta del arma. A vos también te pega", energy = 80, delay = 3, life = 1, blast = 24, look = Look.None, colour = 0xffb04a },
+            // Explosion of brimstone
+            Blaze = new Projectile { sort = Sort.Static, name = "Llamarada", about = "Una bola de llamas en la punta del arma", energy = 10, delay = 3, life = 1, splash = 8, hole = 16, digs = 8, blow = 9, shoves = 20, frees = Mat.Fire, look = Look.None, colour = 0xff7a1a },
+            // Circle of stillness
+            FreezeField = new Projectile { sort = Sort.Static, name = "Campo congelante", about = "Durante 10 s congela los líquidos y apaga el fuego a su alrededor", energy = 50, delay = 15, life = 600, field = 40, every = 3, frees = Mat.Frost, look = Look.Field, colour = 0x9fe8ff },
+            // Circle of thunder
+            SparkField = new Projectile { sort = Sort.Static, name = "Campo eléctrico", about = "Durante 10 s tira rayos a su alrededor", energy = 60, delay = 15, life = 600, field = 28, every = 10, splash = 6, digs = 8, frees = Mat.Spark, look = Look.Field, colour = 0x7fc4ff },
+            // Powder vacuum field
+            DustVacuum = new Projectile { sort = Sort.Static, name = "Aspiradora de polvos", about = "Junta los polvos de alrededor durante 5 s y después los suelta", energy = 40, delay = 10, life = 300, field = 64, every = 1, sucks = Kind.Powder, look = Look.Field, colour = 0xd8b878 },
+            // Liquid vacuum field
+            LiquidVacuum = new Projectile { sort = Sort.Static, name = "Aspiradora de líquidos", about = "Junta los líquidos de alrededor durante 5 s y después los suelta", energy = 40, delay = 10, life = 300, field = 64, every = 1, sucks = Kind.Liquid, look = Look.Field, colour = 0x4e9ad8 },
+            // Rain cloud
+            Cloud = new Projectile { sort = Sort.Static, name = "Nube de lluvia", about = "Sube y llueve agua durante 10 s", energy = 30, delay = 15, life = 600, field = 33, every = 3, rains = Mat.Water, look = Look.Cloud, colour = 0x8a94a8 },
+
+            // ---- matter: drops one after another, as long as the trigger is down (our recharge: Noita's -10 leaves a trickle). (Water, oil, blood...; the heap, Chunk of soil)
+            WaterJet = Drops("Chorro de agua", "Un chorro de agua que no gasta energía", Mat.Water, 0x5fa8c8), OilJet = Drops("Chorro de aceite", "Un chorro de aceite que no gasta energía", Mat.Oil, 0xb8942e),
+            AcidJet = Drops("Chorro de ácido", "Un chorro de ácido que no gasta energía", Mat.Acid, 0x8fee0a), CementJet = Drops("Chorro de cemento", "Un chorro de cemento, que se endurece solo", Mat.Cement, 0xa8a59c),
+            LavaJet = Drops("Chorro de lava", "Un chorro de lava. Quema", Mat.Lava, 0xf2681c), PowderJet = Drops("Chorro de pólvora", "Un chorro de pólvora", Mat.Gunpowder, 0x8f8880),
+            SandHeap = new Projectile { sort = Sort.Matter, name = "Montón de arena", about = "Llena de arena la punta del arma", energy = 5, life = 1, spills = Mat.Sand, amount = 500, heaps = true, look = Look.None, colour = 0xc9a86a },
+
+            // ---- to fire from somewhere else, and to stand on
+            // Long-distance cast
+            FarCast = new Projectile { sort = Sort.Utility, name = "Disparo lejano", about = "La ranura que sigue sale 120 celdas más adelante, aunque haya pared", energy = 0, delay = -5, slowest = 30, fastest = 30, life = 4, triggers = 1, last = true, ghost = true, look = Look.None, colour = 0xd8a0ff },
+            // Teleporting cast
+            LeapCast = new Projectile { sort = Sort.Utility, name = "Disparo en el objetivo", about = "La ranura que sigue sale desde un objetivo a menos de 96 celdas", energy = 100, delay = 20, spread = 24, life = 2, triggers = 1, last = true, leaps = 96, look = Look.None, colour = 0xd8a0ff },
+            // Summon wall, Summon platform
+            Wall = new Projectile { sort = Sort.Utility, name = "Muro temporal", about = "Un muro de piedra que dura 5 s", energy = 40, delay = 40, life = 300, wall = (8, 32), look = Look.None, colour = 0x9a94a8 },
+            Platform = new Projectile { sort = Sort.Utility, name = "Plataforma temporal", about = "Una plataforma de piedra que dura 5 s", energy = 30, delay = 40, life = 300, wall = (32, 8), look = Look.None, colour = 0x9a94a8 };
+
+        static Projectile Drops(string name, string about, Mat m, uint colour) => new Projectile
+            { sort = Sort.Matter, name = name, about = about, energy = 0, delay = -15, recharge = -30, slowest = 123 * S, fastest = 135 * S, life = 360, more = 7, falls = 400 * G, spills = m, amount = 6, look = Look.Drop, colour = colour };
+        static Projectile Named(Projectile p, Action<Projectile> change) { change(p); return p; }
+        public new static readonly Projectile[] All = { Bolt, Trigger, Timed, Ball, Sphere, Orb, Heavy, Saw, Pellets, Digger, Blaster, Drill, Fire, Rocket, Dynamite, Bomb, Acid, Ice, Lightning, Void,
+            Explosion, Blaze, FreezeField, SparkField, DustVacuum, LiquidVacuum, Cloud, WaterJet, OilJet, AcidJet, CementJet, LavaJet, PowderJet, SandHeap, FarCast, LeapCast, Wall, Platform };
+    }
+
+    // one projectile on its way out: how many degrees off the aim, how many times as fast as it would go, and what it carries to let go later
+    public sealed class Thrown { public Projectile what; public float turn, speed; public List<Thrown> then; }
+
+    // A kind of weapon: between what and what each of its numbers falls. The common ones are for the first levels, so all of them are
+    // low, and each is good at one thing. The first one is always the same
+    public sealed class WeaponType
+    {
+        public string name, about;
+        public (float least, float most) energy, charge;           // what it holds, and what it gains in a second
+        public (int least, int most) delay, recharge;              // steps from a shot to the next, and once it has gone through all its slots
+        public (int least, int most) slots;
+        public int shots = 1;                                      // slots it fires at once
+        public (float least, float most) spread;                   // degrees of its cone; less than nothing, it makes up for what its slots add
+
+        public static readonly WeaponType Starter = new WeaponType { name = "Reglamentaria", about = "la inicial: simple y pareja", energy = (100, 100), charge = (32, 32), delay = (12, 12), recharge = (24, 24), slots = (3, 3) };
+        public static readonly WeaponType[] All =
+        {
+            Starter,
+            new WeaponType { name = "Ráfaga", about = "muy rápida, pero abre el tiro", energy = (90, 130), charge = (35, 50), delay = (2, 4), recharge = (32, 44), slots = (5, 7), spread = (6, 10) },
+            new WeaponType { name = "Dispersora", about = "tres a la vez, en abanico", energy = (110, 150), charge = (28, 40), delay = (18, 26), recharge = (40, 55), slots = (6, 6), shots = 3, spread = (16, 24) },
+            new WeaponType { name = "Tirador", about = "lenta y certera: corrige la dispersión", energy = (130, 180), charge = (28, 40), delay = (16, 24), recharge = (26, 38), slots = (3, 4), spread = (-7, -4) },
+            new WeaponType { name = "Batería", about = "mucha energía, que tarda en volver", energy = (260, 340), charge = (10, 16), delay = (8, 12), recharge = (22, 32), slots = (4, 5), spread = (1, 4) },
+            new WeaponType { name = "Cargador", about = "muchas ranuras, recarga larga", energy = (90, 130), charge = (28, 38), delay = (9, 14), recharge = (62, 85), slots = (8, 10), spread = (2, 5) },
+        };
+    }
+
+    // One weapon. It fires what is in its slots in order, always; past the last it recharges, and begins again
+    public sealed class Weapon
+    {
+        public readonly WeaponType type;
+        public readonly float most, charge, spread; public readonly int delay, recharge, shots;
+        public readonly Part[] slots;                         // null: empty
+        public float energy;
+        public int next, wait, reload;                              // the slot that goes next, and the steps until it may
+        int extra;                                                  // what its slots have added to the recharge since the last one
+
+        public Weapon(WeaponType type, Random dice)
+        {
+            float Any((float least, float most) r) => r.least + (r.most - r.least) * (float)dice.NextDouble();
+            this.type = type; shots = type.shots;
+            energy = most = (float)Math.Round(Any(type.energy)); charge = (float)Math.Round(Any(type.charge)); spread = Any(type.spread);
+            delay = dice.Next(type.delay.least, type.delay.most + 1); recharge = dice.Next(type.recharge.least, type.recharge.most + 1);
+            slots = new Part[dice.Next(type.slots.least, type.slots.most + 1)];
+            for (int i = 0; i < slots.Length; i++) slots[i] = Projectile.Bolt;
+        }
+
+        // something was put in or taken out: it begins again from the first
+        public void Changed() { next = 0; extra = 0; }
+
+        // one step: it gains energy all the time, also when it is not the one in his hands
+        public void Step()
+        {
+            energy = Math.Min(most, energy + charge / 60);
+            if (wait > 0) wait--;
+            if (reload > 0) reload--;
+        }
+
+        // what is drawn for one shot shares this
+        sealed class Shot { public float spread, fan; public int after; public readonly List<Module> modules = new List<Module>(); public readonly List<(Projectile what, List<Thrown> then)> list = new List<(Projectile, List<Thrown>)>(); }
+        public int bled;                                            // the life its slots have taken from him, until whoever fires it takes it off
+        const int Most = 64;                                        // shortcut: no more than so many in one shot, copies of copies would never end; raise it if chains that large are wanted
+
+        // whether it is in it, wherever: for those that work by being there
+        public bool Has(Part part) => Array.IndexOf(slots, part) >= 0;
+
+        // The trigger is down: what goes out is added to `into`. As in Noita, all that is drawn for a shot shares one state. A projectile
+        // joins it; a module changes it and draws what comes next, which does not count among the weapon's shots. So it changes every projectile of its shot.
+        // One with a trigger draws another shot, with a state of its own, and carries it. What there is no energy for is passed over, and what a module has taken by
+        // then is lost. Those of the kind Other look at what comes next, or at what has gone out. A module past which there is nothing goes round to the first of the slots, and then the weapon recharges
+        public bool Fire(List<Thrown> into, Random dice)
+        {
+            if (wait > 0 || reload > 0) return false;
+            var deck = new List<int>(); var gone = new List<int>(); var hand = new List<Part>();
+            for (int i = 0; i < slots.Length; i++) if (slots[i] != null) (i < next ? gone : deck).Add(i);
+            if (deck.Count + gone.Count == 0) return false;
+            bool ended = false, round = false, again = false;
+
+            bool Draw(Shot shot, bool goesRound)
+            {
+                if (deck.Count == 0)
+                {
+                    if (!goesRound) { ended = true; return true; }
+                    gone.Sort(); deck.AddRange(gone); gone.Clear(); round = true;
+                    if (deck.Count == 0) return true;
+                }
+                int i = deck[0]; deck.RemoveAt(0); var part = slots[i];
+                if (part.energy > energy) { gone.Add(i); return false; }
+                energy = Math.Min(Math.Max(most, energy), energy - part.energy); if (part is Module taker) bled += taker.blood; hand.Add(part);
+                shot.after += part.delay; extra += part.recharge; Run(part, shot, true);
+                return true;
+            }
+            void DrawMany(Shot shot, int many, bool goesRound)
+            {
+                for (int k = 0; k < many && !ended; k++)
+                    if (!Draw(shot, goesRound)) while (deck.Count > 0 && !Draw(shot, goesRound)) { }
+            }
+            // what the part does. Run again by another, it is free, and may draw nothing
+            void Run(Part part, Shot shot, bool draws)
+            {
+                shot.spread += part.spread;
+                if (part is Projectile p) { if (shot.list.Count < Most) shot.list.Add((p, draws && p.triggers > 0 ? Carried(p.triggers) : null)); return; }
+                var m = (Module)part; shot.modules.Add(m); if (m.fan > 0) shot.fan = m.fan;
+                if (m.again) { ended = again = true; return; }
+                if (m.adds != Adds.Nothing) { Attach(m.adds, shot); return; }
+                if (m.copies > 1) { Divide(m, shot); return; }
+                if (m.twice) foreach (var past in hand.ToArray()) if (!(past is Module n && (n.twice || n.again))) Run(past, shot, draws);
+                if (draws) DrawMany(shot, m.draws, true);
+            }
+            List<Thrown> Carried(int many) { var shot = new Shot(); DrawMany(shot, many, true); var then = new List<Thrown>(); Leave(shot, then); return then; }
+            // The next projectile there is, whatever modules lie before it, goes out carrying what follows. It and they are free; of them, those
+            // that modify do it to the one that carries. With nothing after it to carry, it goes as it is
+            void Attach(Adds one, Shot shot)
+            {
+                int to = deck.FindIndex(i => slots[i] is Projectile); if (to < 0) return;
+                for (int k = 0; k < to; k++) if (slots[deck[k]].sort == Sort.Modifier) { shot.modules.Add((Module)slots[deck[k]]); shot.spread += slots[deck[k]].spread; }
+                var target = (Projectile)slots[deck[to]]; hand.Add(target); deck.RemoveRange(0, to + 1);
+                if (deck.Exists(i => slots[i] is Projectile)) shot.list.Add((target.With(one), Carried(1))); else Run(target, shot, false);
+            }
+            // the next slot, so many times, and free. One of these after another multiply
+            void Divide(Module by, Shot shot)
+            {
+                int times = by.copies; Part part = null;
+                while (deck.Count > 0) { part = slots[deck[0]]; deck.RemoveAt(0); if (!(part is Module n && n.copies > 1)) break; times *= ((Module)part).copies; shot.modules.Add((Module)part); part = null; }
+                if (part == null) return;
+                hand.Add(part);
+                for (int k = 0; k < times && shot.list.Count < Most; k++) Run(part, shot, k > 0);
+            }
+            void Leave(Shot shot, List<Thrown> to)
+            {
+                int all = 0, at = 0; foreach (var (what, _) in shot.list) all += what.count;
+                float cone = Math.Max(all > 1 && shot.fan == 0 ? 1 + all : 0, shot.spread);      // (several together always open a little, or they would look like one)
+                foreach (var (what, then) in shot.list)
+                {
+                    var b = new Boost(); foreach (var m in shot.modules) if (m.Helps(what)) b.Add(m);
+                    var changed = shot.modules.Count == 0 ? what : what.With(b);
+                    for (int k = 0; k < what.count; k++, at++)
+                    {
+                        float fan = shot.fan == 0 || all == 1 ? 0 : shot.fan == 180 ? at * 360f / all : shot.fan - 2 * shot.fan * at / (all - 1);
+                        to.Add(new Thrown { what = changed, then = then, speed = b.speed, turn = fan + cone * ((float)dice.NextDouble() - .5f) });
+                    }
+                }
+            }
+
+            var main = new Shot { spread = spread, after = delay }; int before = into.Count;
+            DrawMany(main, shots, false); Leave(main, into);
+            if (hand.Count > 0) wait = Math.Max(1, main.after);
+            if (again && !round) next = 0;
+            else if (deck.Count == 0 || round) { next = 0; reload = Math.Max(0, recharge + extra); extra = 0; } else next = deck[0];
+            return into.Count > before;
+        }
+    }
+
+    public sealed partial class Cells
+    {
+        // whether nothing tougher than it can dig stands between the two: what goes off does nothing behind a wall
+        public bool Reaches(int cx, int cy, int X, int Y, int digs)
+        {
+            int far = Math.Max(Math.Abs(X - cx), Math.Abs(Y - cy));
+            for (int k = 1; k < far; k++)
+            {
+                int x = cx + (int)Math.Round((X - cx) * k / (float)far), y = cy + (int)Math.Round((Y - cy) * k / (float)far);
+                if (!In(x, y) || KindAt(x, y) == Kind.Static && mat[y * W + x] != (byte)Mat.Actor && Material.All[mat[y * W + x]].tough > digs) return false;
+            }
+            return true;
+        }
+
+        // a projectile strikes at (cx, cy), going that way: it breaks off what terrain it can, raggedly, and scatters what is loose. What
+        // belongs to objects is up to them
+        public void Chip(int cx, int cy, Projectile p, float dx, float dy)
+        {
+            int r = p.hole; if (r == 0) return;
+            var reached = new List<(int x, int y)>();            // all of it before anything changes
+            for (int y = -r; y <= r; y++)
+                for (int x = -r; x <= r; x++)
+                    if (In(cx + x, cy + y) && x * x + y * y <= r * (r + 1) - (x == 0 && y == 0 ? 0 : r * Chance()) && Reaches(cx, cy, cx + x, cy + y, p.digs)) reached.Add((x, y));
+            foreach (var (x, y) in reached)
+            {
+                int X = cx + x, Y = cy + y, i = Y * W + X; var kind = KindOf(mat[i]);
+                if (held[i] || mat[i] == (byte)Mat.Actor) continue;
+                if (kind == Kind.Static && Material.All[mat[i]].tough <= p.digs) Set(X, Y, Material.All[mat[i]].loosens != Mat.Air && Chance() < .3f ? Material.All[mat[i]].loosens : Mat.Air);
+                else if (kind == Kind.Powder || kind == Kind.Liquid) Throw(X, Y, x - 2 * dx, y - 2 * dy, (.5f + .9f * Chance()) * (r > 3 ? 1.6f - (float)Math.Sqrt(x * x + y * y) / r : 1));
+            }
+        }
+
+        // A projectile goes by at (cx, cy) with this speed: the liquid in its way, as wide as it is, goes out to the surface and flies off
+        // there, more the faster, the wider and the nearer. The hollow it leaves closes by itself. With no way out it stays, and it goes through
+        public void Plough(int cx, int cy, int r, float sx, float sy)
+        {
+            float fast = (float)Math.Sqrt(sx * sx + sy * sy), hard = Math.Min(1, fast * (r + 1) / 25);
+            for (int y = r; y >= -r; y--)
+                for (int x = -r; x <= r; x++)
+                {
+                    int X = cx + x, Y = cy + y;
+                    // (not what is still ahead of it)
+                    if (x * x + y * y > r * (r + 1) || x * sx + y * sy > .5f * fast || KindAt(X, Y) != Kind.Liquid) continue;
+                    float thin = Math.Max(.05f, 1 - 1.5f * Material.All[mat[Y * W + X]].viscosity);
+                    Expel(X, Y, cx, cy, r + 2, hard * thin, .12f * sx * thin, .06f);
+                }
+        }
+
+        // the energy a projectile lets go where it goes off: it takes to what it reaches, and some of it is left in the air
+        public void Release(int cx, int cy, int r, Mat energy, int digs)
+        {
+            for (int y = -r; y <= r; y++)
+                for (int x = -r; x <= r; x++)
+                {
+                    int X = cx + x, Y = cy + y;
+                    if (x * x + y * y > r * (r + 1) || !In(X, Y) || !Reaches(cx, cy, X, Y, digs)) continue;
+                    if (Open(X, Y)) { if (Chance() < .3f) Set(X, Y, energy); }
+                    else if (energy == Mat.Fire) Ignite(X, Y); else if (energy == Mat.Frost) Chill(X, Y); else if (energy == Mat.Spark) Electrify(X, Y);
+                }
+        }
+
+        // so many cells of something come out there, making room for themselves
+        public void Spill(int cx, int cy, Mat m, int amount)
+        {
+            // as many at a time as there are different cells: finding room for one costs as much as for all of them
+            // shortcut: more than 60 cells under a surface up to one in six finds no room and is lost, let MakeRoom look higher if it shows
+            while (amount > 0)
+            {
+                var fresh = new Dictionary<(int x, int y), (double angle, bool alight)>(); var full = new List<(int x, int y)>(); int placed = 0;
+                for (int k = 0; k < amount; k++)
+                {
+                    double angle = 2 * Math.PI * Chance(), far = 5 * Math.Sqrt(Chance()); int x = cx + (int)Math.Round(Math.Cos(angle) * far), y = cy + (int)Math.Round(Math.Sin(angle) * far);
+                    if (In(x, y) && KindAt(x, y) != Kind.Static && fresh.TryAdd((x, y), (angle, Get(x, y) == Mat.Fire)) && Get(x, y) != Mat.Air) full.Add((x, y));
+                }
+                if (full.Count > 0) MakeRoom(full, (X, Y) => fresh.ContainsKey((X, Y)), new List<(int x, int y)>(), cx, 0, true);
+                foreach (var c in fresh) if (Appear(c.Key.x, c.Key.y, m, (float)Math.Cos(c.Value.angle) * .7f * Chance(), (float)Math.Sin(c.Value.angle) * .7f * Chance() + .3f, c.Value.alight)) placed++;
+                if (placed == 0) return;
+                amount -= placed;
+            }
+        }
+
+        // so many cells of what there is of that kind within the circle go into the bag
+        public void Suck(int cx, int cy, int r, Kind kind, int most, List<byte> bag)
+        {
+            for (int k = 0; k < 6 * most && most > 0; k++)
+            {
+                double angle = 2 * Math.PI * Chance(), far = r * Math.Sqrt(Chance()); int x = cx + (int)(Math.Cos(angle) * far), y = cy + (int)(Math.Sin(angle) * far);
+                if (!In(x, y) || KindAt(x, y) != kind) continue;
+                bag.Add(mat[y * W + x]); Set(x, y, Mat.Air); most--;
+            }
+        }
+
+        // what is in the bag comes out, into the nearest empty cells there are; what finds none is lost
+        public void Heap(int cx, int cy, List<byte> bag)
+        {
+            for (int r = 0; r < 120 && bag.Count > 0; r++)
+                for (int y = -r; y <= r && bag.Count > 0; y++)
+                    for (int x = -r; x <= r && bag.Count > 0; x++)
+                    {
+                        int d = x * x + y * y; if (d >= (r + 1) * (r + 1) || d < r * r || Get(cx + x, cy + y) != Mat.Air || !Reaches(cx, cy, cx + x, cy + y, -1)) continue;
+                        Set(cx + x, cy + y, (Mat)bag[bag.Count - 1]); bag.RemoveAt(bag.Count - 1);
+                    }
+        }
+
+        // a laser goes by: nothing is left between the two points and so far to each side, but what is too tough and what lives. No dust, no
+        // splinters, and nothing is thrown. What belongs to objects is up to them
+        public void Slice(float ax, float ay, float bx, float by, float wide, int digs)
+        {
+            float dx = bx - ax, dy = by - ay, far = (float)Math.Sqrt(dx * dx + dy * dy); int r = (int)Math.Ceiling(wide) + 1;
+            for (int k = 0; k <= (int)far + 1; k++)
+            {
+                float t = Math.Min(1, k / Math.Max(1, far)); int cx = (int)Math.Floor(ax + dx * t), cy = (int)Math.Floor(ay + dy * t);
+                for (int y = cy - r; y <= cy + r; y++)
+                    for (int x = cx - r; x <= cx + r; x++)
+                    {
+                        if (!In(x, y)) continue;
+                        int i = y * W + x;
+                        if (mat[i] == (byte)Mat.Air || held[i] || mat[i] == (byte)Mat.Actor || Material.All[mat[i]].tough > digs || Away(x + .5f, y + .5f, ax, ay, bx, by) > wide) continue;
+                        Set(x, y, Mat.Air);
+                    }
+            }
+        }
+        // how far a point is from a line that goes from one place to another. Past its ends, it is out of it: they are cut square
+        public static float Away(float x, float y, float ax, float ay, float bx, float by)
+        {
+            float dx = bx - ax, dy = by - ay, far = Math.Max(.001f, (float)Math.Sqrt(dx * dx + dy * dy)), along = ((x - ax) * dx + (y - ay) * dy) / far;
+            return along < -.5f || along > far + 1 ? float.MaxValue : Math.Abs((x - ax) * dy - (y - ay) * dx) / far;
+        }
+
+        // nothing is left within the radius: neither the hardest. What belongs to objects is up to them
+        public void Devour(int cx, int cy, int r)
+        {
+            for (int y = -r; y <= r; y++)
+                for (int x = -r; x <= r; x++)
+                {
+                    int X = cx + x, Y = cy + y; if (x * x + y * y > r * (r + 1) || !In(X, Y)) continue;
+                    int i = Y * W + X; if (mat[i] != 0 && !held[i] && mat[i] != (byte)Mat.Actor) Set(X, Y, Mat.Air);
+                }
+        }
+    }
+}
