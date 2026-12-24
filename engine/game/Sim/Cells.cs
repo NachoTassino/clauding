@@ -42,8 +42,9 @@ namespace Core
             W = w; H = h; this.seed = seed | 1;
             mat = new byte[w * h]; shade = new byte[w * h]; vx = new float[w * h]; vy = new float[w * h];
             life = new byte[w * h]; charge = new byte[w * h]; stamp = new byte[w * h]; roamed = new byte[w * h]; side = new sbyte[w * h]; alone = new bool[w * h];
-            made = new byte[w * h]; lay = new int[w * h]; held = new bool[w * h]; calm = new bool[w * h]; seen = new int[w * h]; node = new int[w * h]; spot = new int[w * h];
+            warmth = new float[w * h]; warmer = new float[w * h]; made = new byte[w * h]; lay = new int[w * h]; held = new bool[w * h]; calm = new bool[w * h]; seen = new int[w * h]; node = new int[w * h]; spot = new int[w * h];
             bw = (w + Block - 1) / Block; bh = (h + Block - 1) / Block;
+            warmed = new bool[bw * bh]; near = new bool[bw * bh]; ripe = new List<(int i, bool melts)>[bw * bh]; for (int i = 0; i < ripe.Length; i++) ripe[i] = new List<(int i, bool melts)>();
             wets = new bool[bw * bh]; now = new Rect[bw * bh]; next = new Rect[bw * bh];
             for (int i = 0; i < now.Length; i++) now[i] = next[i] = Rect.None;
             for (int i = 0; i < shade.Length; i++) shade[i] = (byte)Roll();
@@ -73,6 +74,7 @@ namespace Core
             if (!In(x, y)) return;
             int i = y * W + x;
             made[i] = Keeps[(int)m] ? Keeps[mat[i]] && made[i] != 0 ? made[i] : Origin(mat[i]) : (byte)0;
+            if (Carries[(int)m] <= 0) warmth[i] = 0;
             mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false; node[i] = 0; charge[i] = 0;
             ref readonly var info = ref Material.All[(int)m];
             life[i] = info.life == 0 ? (byte)0 : (byte)(info.life + Roll() % info.spread);
@@ -377,7 +379,8 @@ namespace Core
             Conduct();
             Flash();
             Attract();
-            if (++steps % Look == 0) Pools();
+            if (++steps % Beat == 0) Warm();
+            if (steps % Look == 0) Pools();
             if ((frame & 1) == 0 && Awake > 0) { Survey(); Even(); }
         }
 
@@ -398,7 +401,7 @@ namespace Core
         int Swap(int x, int y, int X, int Y)
         {
             int a = y * W + x, b = Y * W + X;
-            (mat[a], mat[b]) = (mat[b], mat[a]); (shade[a], shade[b]) = (shade[b], shade[a]); (made[a], made[b]) = (made[b], made[a]);
+            (mat[a], mat[b]) = (mat[b], mat[a]); (shade[a], shade[b]) = (shade[b], shade[a]); (made[a], made[b]) = (made[b], made[a]); (warmth[a], warmth[b]) = (warmth[b], warmth[a]);
             (vx[a], vx[b]) = (vx[b], vx[a]); (vy[a], vy[b]) = (vy[b], vy[a]);
             (side[a], side[b]) = (side[b], side[a]); (roamed[a], roamed[b]) = (roamed[b], roamed[a]); (alone[a], alone[b]) = (alone[b], alone[a]); (life[a], life[b]) = (life[b], life[a]);
             (node[a], node[b]) = (node[b], node[a]); (charge[a], charge[b]) = (charge[b], charge[a]);

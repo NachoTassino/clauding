@@ -181,7 +181,7 @@ namespace Core
             }
             Wake(x, y);
             if (Mingle(x, y, i)) return true;
-            if (!Open(x, y - 1) && Chance() < .25f && --life[i] == 0) { Harden(x, y, info.sets); return true; }      // not in mid air
+            if (!Open(x, y - 1) && warmth[i] < Point((byte)info.sets) && Chance() < .25f && --life[i] == 0) { Harden(x, y, info.sets); return true; }      // not in mid air
             return false;
         }
 

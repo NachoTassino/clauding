@@ -167,7 +167,7 @@ public partial class Bodies
                 var (x, y) = b.cells[k];
                 int pixel = b.pixels[k];
                 int i0 = y * grid.W + x;
-                if (grid.mat[i0] == (byte)b.mat) { b.shape.burn[pixel] = grid.life[i0]; b.shape.charge[pixel] = grid.charge[i0]; if (grid.made[i0] != 0) b.shape.made[pixel] = grid.made[i0]; }
+                if (grid.mat[i0] == (byte)b.mat) { b.shape.burn[pixel] = grid.life[i0]; b.shape.charge[pixel] = grid.charge[i0]; b.shape.warmth[pixel] = grid.warmth[i0]; if (grid.made[i0] != 0) b.shape.made[pixel] = grid.made[i0]; }
                 else { Lose(b, pixel % b.shape.W, pixel / b.shape.W); lost = true; }
             }
             if (lost) Remake(i);
@@ -282,7 +282,7 @@ public partial class Bodies
             var (x, y) = b.cells[k];
             int i = y * grid.W + x;
             bool there = grid.mat[i] == (byte)b.mat;
-            if (there) { b.shape.burn[b.pixels[k]] = grid.life[i]; b.shape.charge[b.pixels[k]] = grid.charge[i]; if (grid.made[i] != 0) b.shape.made[b.pixels[k]] = grid.made[i]; }
+            if (there) { b.shape.burn[b.pixels[k]] = grid.life[i]; b.shape.charge[b.pixels[k]] = grid.charge[i]; b.shape.warmth[b.pixels[k]] = grid.warmth[i]; if (grid.made[i] != 0) b.shape.made[b.pixels[k]] = grid.made[i]; }
             if (stay != 0 && mark[i] == stay) continue;
             grid.held[i] = false;
             if (there) grid.Set(x, y, Mat.Air);
@@ -332,6 +332,7 @@ public partial class Bodies
             else if (grid.mat[at] == (byte)Mat.Air) grid.Set(x, y, b.mat, tone);
             else continue;                                                      // there was nowhere to put it: better a gap
             if (grid.life[at] != burn) grid.SetLife(x, y, burn);
+            grid.warmth[at] = b.shape.warmth[pixels[i]];
             if (b.shape.made[pixels[i]] != 0) grid.made[at] = b.shape.made[pixels[i]];
             byte charge = b.shape.charge[pixels[i]];
             if (grid.charge[at] != charge) { grid.charge[at] = charge; grid.Wake(x, y); }

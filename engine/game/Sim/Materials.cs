@@ -47,6 +47,7 @@ namespace Core
         public readonly float hides;        // how much of what is inside it, or behind a gas, cannot be seen
         public readonly uint shines;        // the light it gives, 0xRRGGBB
         // heat: 0 is that of any flame, 1 of lava and molten metal, 2 of thermite, 3 of plasma
+        public readonly float warms;        // how well it carries heat: 1 is copper. See Warmth
         public readonly Mat melts;          // what enough heat makes of it; Air: nothing does
         public readonly int melting;        // how much heat that takes...
         public readonly float ease;         // ...and how readily it goes, beside metal
@@ -58,9 +59,10 @@ namespace Core
 
         Material(string name, Kind kind, float density, int flow, float viscosity, float cohesion, uint color, int grain, int burns = 0, float catching = 0,
             int harm = 0, int alight = 25, float eaten = 0, float stands = 1, Mat loosens = Mat.Air, float snaps = 0, int resists = 0, byte lasts = 10, byte life = 0, byte spread = 0, float hides = -1, uint shines = 0, int tough = 0,
-            Mat melts = Mat.Air, int melting = 1, float ease = 1, Mat sets = Mat.Air, Mat quenched = Mat.Air, Mat fizzes = Mat.Fumes, bool magnetic = false, bool mirror = false)
+            Mat melts = Mat.Air, int melting = 1, float ease = 1, Mat sets = Mat.Air, Mat quenched = Mat.Air, Mat fizzes = Mat.Fumes, bool magnetic = false, bool mirror = false, float warms = -1)
         {
             this.burns = burns; this.catching = catching; this.melts = melts; this.melting = melting; this.ease = ease; this.sets = sets; this.quenched = quenched; this.fizzes = fizzes; this.magnetic = magnetic; this.mirror = mirror;
+            this.warms = warms >= 0 ? warms : kind == Kind.Static ? .1f : kind == Kind.Powder ? .06f : 0;
             this.name = name; this.kind = kind; this.density = density; this.flow = flow;
             this.viscosity = viscosity; this.cohesion = cohesion; this.color = color; this.grain = grain;
             this.harm = harm; this.alight = alight; this.eaten = eaten; this.stands = stands; this.loosens = loosens; this.snaps = snaps; this.resists = resists; this.lasts = lasts;
@@ -77,7 +79,7 @@ namespace Core
             new Material("agua", Kind.Liquid,  4,     8,    .06f, .15f,     0x2f4f4a, 2, eaten: .06f, resists: 5, hides: .52f),
             new Material("aceite",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x8c7226, 2, 60, .6f, hides: .8f),
             new Material("jugador",Kind.Static,  3,     0,    0,    0,        0xf2efe6, 0),     // the cells the player stands on: see Player
-            new Material("madera",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30, 200, .25f, eaten: .03f),    // lighter than water, like ice: as an object it floats
+            new Material("madera",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30, 200, .25f, eaten: .03f, warms: 0.02f),    // lighter than water, like ice: as an object it floats
             new Material("lava",  Kind.Liquid,  6,     7,    .6f,  .05f,      0xf2681c, 70, harm: 100, hides: .88f, shines: 0xe65914),
             new Material("fuego",  Kind.Energy,    0,     0,    0,    0,        0xffa526, 120, harm: 25, life: 12, spread: 24, shines: 0xff9933),
             new Material("humo", Kind.Gas,     0,     0,    0,    0,        0x4c484e, 16, life: 50, spread: 70),
@@ -85,13 +87,13 @@ namespace Core
             new Material("ácido",  Kind.Liquid,  2.9f,  6,    .1f,  .1f,      0x8fee0a, 4, harm: 35, resists: 3, lasts: 18, hides: .36f),
             new Material("gas inflamable",   Kind.Gas,     0,     0,    0,    0,        0x93a84a, 30,  0,   1, life: 200, spread: 56),      // flammable
             new Material("pólvora", Kind.Powder, 7,  0,    0,    0,        0x77716a, 70,  0,   1, eaten: .02f),
-            new Material("hielo",   Kind.Static,  3.6f,     0,    0,    0,        0xaadcf2, 18, eaten: .006f, loosens: Mat.Water, snaps: 17),
-            new Material("metal", Kind.Static,  8,     0,    0,    0,        0x93a3b5, 10, eaten: .03f, stands: .25f, loosens: Mat.Filings, resists: 1, lasts: 138, tough: 12, melts: Mat.Molten, magnetic: true),
-            new Material("metal derretido", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xff9e47, sets: Mat.Metal, quenched: Mat.Filings),
-            new Material("arena de metal", Kind.Powder, 8, 0,    0,    0,        0x7d8b9a, 48, eaten: .03f, resists: 1, lasts: 138, melts: Mat.Molten, magnetic: true),
-            new Material("vidrio", Kind.Static,  6,     0,    0,    0,        0x86b8b0, 14, loosens: Mat.Sand, snaps: 7, tough: 10, melts: Mat.MoltenGlass),      // no acid touches it, and it does not conduct
-            new Material("cristal de energía", Kind.Static, 5, 0, 0, 0,       0x5b4a9c, 34, tough: 15),      // fills with electricity, then lets it all go
-            new Material("vidrio derretido", Kind.Liquid, 5, 3, .7f, .2f,     0xf59a5a, 5, harm: 100, life: 150, spread: 100, hides: .88f, shines: 0xcc6629, sets: Mat.Glass, quenched: Mat.Sand),
+            new Material("hielo",   Kind.Static,  3.6f,     0,    0,    0,        0xaadcf2, 18, eaten: .006f, loosens: Mat.Water, snaps: 17, warms: 0.1f),
+            new Material("metal", Kind.Static,  8,     0,    0,    0,        0x93a3b5, 10, eaten: .03f, stands: .25f, loosens: Mat.Filings, resists: 1, lasts: 138, tough: 12, melts: Mat.Molten, magnetic: true, warms: 0.5f),
+            new Material("metal derretido", Kind.Liquid, 5, 5,  .5f,  .2f,      0xffc476, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xff9e47, sets: Mat.Metal, quenched: Mat.Filings, warms: .6f),
+            new Material("arena de metal", Kind.Powder, 8, 0,    0,    0,        0x7d8b9a, 48, eaten: .03f, resists: 1, lasts: 138, melts: Mat.Molten, magnetic: true, warms: .25f),
+            new Material("vidrio", Kind.Static,  6,     0,    0,    0,        0x86b8b0, 14, loosens: Mat.Sand, snaps: 7, tough: 10, melts: Mat.MoltenGlass, warms: 0.08f),      // no acid touches it, and it does not conduct
+            new Material("cristal de energía", Kind.Static, 5, 0, 0, 0,       0x5b4a9c, 34, tough: 15, warms: 0.2f),      // fills with electricity, then lets it all go
+            new Material("vidrio derretido", Kind.Liquid, 5, 3, .7f, .2f,     0xf59a5a, 5, harm: 100, life: 150, spread: 100, hides: .88f, shines: 0xcc6629, sets: Mat.Glass, quenched: Mat.Sand, warms: .6f),
             new Material("mercurio", Kind.Liquid, 13,   8,    .03f, .3f,      0xc3c8d2, 44, resists: 1, lasts: 138, hides: .88f),      // the heaviest there is: metal and rock float on it
             new Material("electricidad", Kind.Energy, 0, 0,   0,    0,        0x9fd8ff, 110, harm: 40, life: 12, spread: 14, shines: 0x73bfff),
             new Material("magnetismo", Kind.Energy, 0,  0,    0,    0,        0xb44ad8, 90, life: 20, spread: 30, shines: 0x73268c),
@@ -108,16 +110,16 @@ namespace Core
             new Material("vapor ácido", Kind.Gas, 0,    0,    0,    0,        0xb7dc7a, 30, harm: 15, life: 110, spread: 100),
             new Material("ácido molecular", Kind.Liquid, 4.5f, 4, .4f, .3f,        0xdcd416, 4, harm: 80, resists: 3, lasts: 18, hides: .38f),      // eats faster than acid; hot, it gives off acid vapour
 
-            new Material("tierra", Kind.Static,  4.8f,  0,    0,    0,        0x5d4030, 22, eaten: .03f, loosens: Mat.Soil),      // any shot digs it
-            new Material("arcilla", Kind.Static, 5.2f,  0,    0,    0,        0x9a5f45, 14, eaten: .002f, loosens: Mat.Soil, tough: 6),      // fire bakes it into stone; acid hardly bites it
-            new Material("granito", Kind.Static, 11,    0,    0,    0,        0x7f7478, 26, eaten: .002f, stands: .3f, loosens: Mat.Gravel, tough: 13, melts: Mat.Lava, melting: 3, ease: .15f),
-            new Material("mármol", Kind.Static,  7,     0,    0,    0,        0xd3d0cc, 14, eaten: .05f, stands: .6f, loosens: Mat.Gravel, snaps: 19, tough: 9, melts: Mat.Lava, melting: 3, ease: .3f, fizzes: Mat.Heavy),      // with acid it froths, and what comes off smothers fire
-            new Material("obsidiana", Kind.Static, 6.5f, 0,   0,    0,        0x1c1826, 12, stands: .4f, loosens: Mat.Gravel, snaps: 9, tough: 14, melts: Mat.Lava, melting: 2, ease: .3f),      // hard to dig, easy to crack; no acid touches it
-            new Material("oro",    Kind.Static,  15,    0,    0,    0,        0xe0a92e, 16, stands: .5f, loosens: Mat.GoldDust, resists: 1, lasts: 138, tough: 8, melts: Mat.MoltenGold),      // soft, and no acid touches it
-            new Material("plata",  Kind.Static,  9.5f,  0,    0,    0,        0xc6ccd6, 14, eaten: .015f, stands: .4f, loosens: Mat.SilverDust, resists: 1, lasts: 200, tough: 9, melts: Mat.MoltenSilver, mirror: true),      // a mirror for lasers
-            new Material("cobre",  Kind.Static,  8.6f,  0,    0,    0,        0xb8663a, 14, eaten: .04f, stands: .35f, loosens: Mat.CopperDust, resists: 1, lasts: 90, tough: 10, melts: Mat.MoltenCopper),      // electrified, it makes magnetism
-            new Material("diamante", Kind.Static, 4.6f, 0,    0,    0,        0xa8e4ee, 14, stands: .15f, loosens: Mat.DiamondDust, tough: 16, melts: Mat.Coal, melting: 3, ease: .1f),      // nothing digs it; radiation makes it shine
-            new Material("uranio", Kind.Static,  12,    0,    0,    0,        0x4d6a34, 18, eaten: .01f, tough: 11, harm: 10, shines: 0x14290a),      // gives off radiation, and too much of it sets it off
+            new Material("tierra", Kind.Static,  4.8f,  0,    0,    0,        0x5d4030, 22, eaten: .03f, loosens: Mat.Soil, warms: 0.04f),      // any shot digs it
+            new Material("arcilla", Kind.Static, 5.2f,  0,    0,    0,        0x9a5f45, 14, eaten: .002f, loosens: Mat.Soil, tough: 6, warms: 0.06f),      // fire bakes it into stone; acid hardly bites it
+            new Material("granito", Kind.Static, 11,    0,    0,    0,        0x7f7478, 26, eaten: .002f, stands: .3f, loosens: Mat.Gravel, tough: 13, melts: Mat.Lava, melting: 3, ease: .15f, warms: 0.16f),
+            new Material("mármol", Kind.Static,  7,     0,    0,    0,        0xd3d0cc, 14, eaten: .05f, stands: .6f, loosens: Mat.Gravel, snaps: 19, tough: 9, melts: Mat.Lava, melting: 3, ease: .3f, fizzes: Mat.Heavy, warms: 0.16f),      // with acid it froths, and what comes off smothers fire
+            new Material("obsidiana", Kind.Static, 6.5f, 0,   0,    0,        0x1c1826, 12, stands: .4f, loosens: Mat.Gravel, snaps: 9, tough: 14, melts: Mat.Lava, melting: 2, ease: .3f, warms: 0.12f),      // hard to dig, easy to crack; no acid touches it
+            new Material("oro",    Kind.Static,  15,    0,    0,    0,        0xe0a92e, 16, stands: .5f, loosens: Mat.GoldDust, resists: 1, lasts: 138, tough: 8, melts: Mat.MoltenGold, warms: 0.9f),      // soft, and no acid touches it
+            new Material("plata",  Kind.Static,  9.5f,  0,    0,    0,        0xc6ccd6, 14, eaten: .015f, stands: .4f, loosens: Mat.SilverDust, resists: 1, lasts: 200, tough: 9, melts: Mat.MoltenSilver, mirror: true, warms: 1),      // a mirror for lasers
+            new Material("cobre",  Kind.Static,  8.6f,  0,    0,    0,        0xb8663a, 14, eaten: .04f, stands: .35f, loosens: Mat.CopperDust, resists: 1, lasts: 90, tough: 10, melts: Mat.MoltenCopper, warms: 1),      // electrified, it makes magnetism
+            new Material("diamante", Kind.Static, 4.6f, 0,    0,    0,        0xa8e4ee, 14, stands: .15f, loosens: Mat.DiamondDust, tough: 16, melts: Mat.Coal, melting: 3, ease: .1f, warms: 1),      // nothing digs it; radiation makes it shine
+            new Material("uranio", Kind.Static,  12,    0,    0,    0,        0x4d6a34, 18, eaten: .01f, tough: 11, harm: 10, shines: 0x14290a, warms: 0.3f),      // gives off radiation, and too much of it sets it off
 
             new Material("tierra suelta", Kind.Powder, 5, 0,  0,    0,        0x6a4a36, 34, eaten: .03f),      // in water it packs into earth
             new Material("grava",  Kind.Powder,  7,     0,    0,    0,        0x837c84, 60, eaten: .004f, melts: Mat.Lava, melting: 3, ease: .3f),
@@ -125,57 +127,57 @@ namespace Core
             new Material("nieve",  Kind.Powder,  2,     0,    0,    0,        0xe8f0f6, 16, eaten: .05f, hides: .8f),
             new Material("azufre", Kind.Powder,  4.6f,  0,    0,    0,        0xd8c330, 40, 70, .35f, alight: 30),      // its smoke is acid
             new Material("fósforo", Kind.Powder, 5.2f,  0,    0,    0,        0xdcd8b4, 24, 60, 1, alight: 40, eaten: .02f),      // catches fire by itself in the air; under water it keeps
-            new Material("polvo de oro", Kind.Powder, 14, 0,  0,    0,        0xd89c28, 50, resists: 1, lasts: 138, melts: Mat.MoltenGold),
-            new Material("polvo de plata", Kind.Powder, 9, 0, 0,    0,        0xb4bbc6, 50, eaten: .015f, resists: 1, lasts: 200, melts: Mat.MoltenSilver),
-            new Material("polvo de cobre", Kind.Powder, 8.2f, 0, 0, 0,        0xa85c34, 50, eaten: .04f, resists: 1, lasts: 90, melts: Mat.MoltenCopper),
+            new Material("polvo de oro", Kind.Powder, 14, 0,  0,    0,        0xd89c28, 50, resists: 1, lasts: 138, melts: Mat.MoltenGold, warms: .25f),
+            new Material("polvo de plata", Kind.Powder, 9, 0, 0,    0,        0xb4bbc6, 50, eaten: .015f, resists: 1, lasts: 200, melts: Mat.MoltenSilver, warms: .25f),
+            new Material("polvo de cobre", Kind.Powder, 8.2f, 0, 0, 0,        0xa85c34, 50, eaten: .04f, resists: 1, lasts: 90, melts: Mat.MoltenCopper, warms: .25f),
             new Material("polvo de diamante", Kind.Powder, 4.4f, 0, 0, 0,     0xb4e2ec, 60, melts: Mat.Ash, melting: 3, ease: .5f),
 
-            new Material("oro derretido", Kind.Liquid, 14, 6, .3f,  .25f,     0xffcf4a, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xffb033, sets: Mat.Gold, quenched: Mat.GoldDust),
-            new Material("plata derretida", Kind.Liquid, 9, 6, .3f, .25f,     0xffe6d8, 6, harm: 100, resists: 1, lasts: 200, life: 150, spread: 100, hides: .88f, shines: 0xffb896, sets: Mat.Silver, quenched: Mat.SilverDust),
-            new Material("cobre derretido", Kind.Liquid, 8, 5, .4f, .25f,     0xff8a4a, 6, harm: 100, resists: 1, lasts: 90, life: 150, spread: 100, hides: .88f, shines: 0xff7030, sets: Mat.Copper, quenched: Mat.CopperDust),
+            new Material("oro derretido", Kind.Liquid, 14, 6, .3f,  .25f,     0xffcf4a, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xffb033, sets: Mat.Gold, quenched: Mat.GoldDust, warms: .6f),
+            new Material("plata derretida", Kind.Liquid, 9, 6, .3f, .25f,     0xffe6d8, 6, harm: 100, resists: 1, lasts: 200, life: 150, spread: 100, hides: .88f, shines: 0xffb896, sets: Mat.Silver, quenched: Mat.SilverDust, warms: .6f),
+            new Material("cobre derretido", Kind.Liquid, 8, 5, .4f, .25f,     0xff8a4a, 6, harm: 100, resists: 1, lasts: 90, life: 150, spread: 100, hides: .88f, shines: 0xff7030, sets: Mat.Copper, quenched: Mat.CopperDust, warms: .6f),
             new Material("plasma", Kind.Energy,  0,     0,    0,    0,        0xe07cff, 120, harm: 120, life: 24, spread: 24, shines: 0xc050ff),      // the hottest there is: it melts stone
             new Material("radiación", Kind.Energy, 0,   0,    0,    0,        0x9dff4a, 70, harm: 30, life: 16, spread: 14, shines: 0x3c8a14),      // goes straight on, and through what is not metal
 
-            new Material("estaño", Kind.Static, 7.3f, 0, 0, 0, 0xc9cdc9, 14, eaten: 0.03f, stands: 0.55f, loosens: Mat.TinDust, resists: 2, lasts: 60, tough: 6, melts: Mat.MoltenTin, melting: 0),      // any flame melts it
-            new Material("zinc", Kind.Static, 7.1f, 0, 0, 0, 0x9fb0ba, 14, eaten: 0.08f, stands: 0.5f, loosens: Mat.ZincDust, resists: 2, lasts: 60, tough: 8, melts: Mat.MoltenZinc, melting: 0),      // acid is quick with it
-            new Material("plomo", Kind.Static, 11.5f, 0, 0, 0, 0x5d6370, 14, eaten: 0.004f, stands: 0.6f, loosens: Mat.LeadDust, resists: 3, lasts: 40, tough: 5, melts: Mat.MoltenLead, melting: 0),      // soft and heavy; any flame melts it
-            new Material("níquel", Kind.Static, 8.8f, 0, 0, 0, 0xb9b39c, 14, eaten: 0.01f, stands: 0.3f, loosens: Mat.NickelDust, resists: 1, lasts: 110, tough: 12, melts: Mat.MoltenNickel, melting: 1, magnetic: true),      // a magnet pulls it
-            new Material("bronce", Kind.Static, 8.7f, 0, 0, 0, 0xa9772f, 14, eaten: 0.006f, stands: 0.25f, loosens: Mat.BronzeDust, resists: 1, lasts: 90, tough: 13, melts: Mat.MoltenBronze, melting: 1),      // copper with an eighth of tin: harder than either
-            new Material("latón", Kind.Static, 8.5f, 0, 0, 0, 0xd2b04c, 14, eaten: 0.02f, stands: 0.35f, loosens: Mat.BrassDust, resists: 1, lasts: 100, tough: 11, melts: Mat.MoltenBrass, melting: 1),      // copper with a third of zinc
-            new Material("oro rosa", Kind.Static, 13.6f, 0, 0, 0, 0xdf9a7c, 14, stands: 0.45f, loosens: Mat.RoseGoldDust, resists: 1, lasts: 130, tough: 10, melts: Mat.MoltenRoseGold, melting: 1),      // gold with a quarter of copper
-            new Material("plata esterlina", Kind.Static, 9.6f, 0, 0, 0, 0xd6dae2, 14, eaten: 0.01f, stands: 0.35f, loosens: Mat.SterlingDust, resists: 1, lasts: 200, tough: 11, melts: Mat.MoltenSterling, melting: 1, mirror: true),      // silver with a little copper: a mirror as it is, and harder
-            new Material("electro", Kind.Static, 12.5f, 0, 0, 0, 0xe2d58c, 14, eaten: 0.002f, stands: 0.45f, loosens: Mat.ElectrumDust, resists: 1, lasts: 250, tough: 9, melts: Mat.MoltenElectrum, melting: 1, mirror: true),      // gold and silver: nothing keeps a charge longer, and a mirror too
-            new Material("cuproníquel", Kind.Static, 8.75f, 0, 0, 0, 0xb4aaa0, 14, stands: 0.3f, loosens: Mat.CupronickelDust, resists: 1, lasts: 100, tough: 12, melts: Mat.MoltenCupronickel, melting: 1),      // copper with a quarter of nickel: no acid touches it
-            new Material("soldadura", Kind.Static, 8.9f, 0, 0, 0, 0xa0a6ac, 14, eaten: 0.01f, stands: 0.55f, loosens: Mat.SolderDust, resists: 2, lasts: 60, tough: 6, melts: Mat.MoltenSolder, melting: 0),      // tin and lead: the first to melt
-            new Material("acero", Kind.Static, 8.1f, 0, 0, 0, 0x7d8894, 14, eaten: 0.008f, stands: 0.12f, loosens: Mat.SteelDust, resists: 1, lasts: 138, tough: 14, melts: Mat.MoltenSteel, melting: 2, magnetic: true),      // iron with a breath of coal: as hard as obsidian, and it does not crack
-            new Material("polvo de estaño", Kind.Powder, 7, 0, 0, 0, 0xb6bab6, 50, eaten: 0.03f, resists: 2, lasts: 60, melts: Mat.MoltenTin, melting: 0),
-            new Material("polvo de zinc", Kind.Powder, 6.8f, 0, 0, 0, 0x8fa0aa, 50, eaten: 0.08f, resists: 2, lasts: 60, melts: Mat.MoltenZinc, melting: 0),
-            new Material("polvo de plomo", Kind.Powder, 11, 0, 0, 0, 0x565c68, 50, eaten: 0.004f, resists: 3, lasts: 40, melts: Mat.MoltenLead, melting: 0),
-            new Material("polvo de níquel", Kind.Powder, 8.4f, 0, 0, 0, 0xa8a28c, 50, eaten: 0.01f, resists: 1, lasts: 110, melts: Mat.MoltenNickel, melting: 1, magnetic: true),
-            new Material("polvo de bronce", Kind.Powder, 8.4f, 0, 0, 0, 0x976a2a, 50, eaten: 0.006f, resists: 1, lasts: 90, melts: Mat.MoltenBronze, melting: 1),
-            new Material("polvo de latón", Kind.Powder, 8.2f, 0, 0, 0, 0xbd9d42, 50, eaten: 0.02f, resists: 1, lasts: 100, melts: Mat.MoltenBrass, melting: 1),
-            new Material("polvo de oro rosa", Kind.Powder, 12.5f, 0, 0, 0, 0xcc8a6e, 50, resists: 1, lasts: 130, melts: Mat.MoltenRoseGold, melting: 1),
-            new Material("polvo de plata esterlina", Kind.Powder, 9.2f, 0, 0, 0, 0xc2c7d0, 50, eaten: 0.01f, resists: 1, lasts: 200, melts: Mat.MoltenSterling, melting: 1),
-            new Material("polvo de electro", Kind.Powder, 12, 0, 0, 0, 0xcfc27c, 50, eaten: 0.002f, resists: 1, lasts: 250, melts: Mat.MoltenElectrum, melting: 1),
-            new Material("polvo de cuproníquel", Kind.Powder, 8.4f, 0, 0, 0, 0xa29990, 50, resists: 1, lasts: 100, melts: Mat.MoltenCupronickel, melting: 1),
-            new Material("polvo de soldadura", Kind.Powder, 8.5f, 0, 0, 0, 0x90969c, 50, eaten: 0.01f, resists: 2, lasts: 60, melts: Mat.MoltenSolder, melting: 0),
-            new Material("polvo de acero", Kind.Powder, 7.8f, 0, 0, 0, 0x6c7682, 50, eaten: 0.008f, resists: 1, lasts: 138, melts: Mat.MoltenSteel, melting: 2, magnetic: true),
-            new Material("estaño derretido", Kind.Liquid, 6.86f, 5, .3f, .25f, 0xe9e4da, 6, harm: 100, resists: 2, lasts: 60, life: 150, spread: 100, hides: .88f, shines: 0xffc9a0, sets: Mat.Tin, quenched: Mat.TinDust),
-            new Material("zinc derretido", Kind.Liquid, 6.67f, 5, .3f, .25f, 0xd8dee0, 6, harm: 100, resists: 2, lasts: 60, life: 150, spread: 100, hides: .88f, shines: 0xffb890, sets: Mat.Zinc, quenched: Mat.ZincDust),
-            new Material("plomo derretido", Kind.Liquid, 10.81f, 5, .3f, .25f, 0xa9a6a8, 6, harm: 100, resists: 3, lasts: 40, life: 150, spread: 100, hides: .88f, shines: 0xe08a60, sets: Mat.Lead, quenched: Mat.LeadDust),
-            new Material("níquel derretido", Kind.Liquid, 8.27f, 5, .3f, .25f, 0xffd890, 6, harm: 100, resists: 1, lasts: 110, life: 150, spread: 100, hides: .88f, shines: 0xff9c50, sets: Mat.Nickel, quenched: Mat.NickelDust),
-            new Material("bronce derretido", Kind.Liquid, 8.18f, 5, .3f, .25f, 0xffb050, 6, harm: 100, resists: 1, lasts: 90, life: 150, spread: 100, hides: .88f, shines: 0xff8c38, sets: Mat.Bronze, quenched: Mat.BronzeDust),
-            new Material("latón derretido", Kind.Liquid, 7.99f, 5, .3f, .25f, 0xffd66a, 6, harm: 100, resists: 1, lasts: 100, life: 150, spread: 100, hides: .88f, shines: 0xffa040, sets: Mat.Brass, quenched: Mat.BrassDust),
-            new Material("oro rosa derretido", Kind.Liquid, 12.22f, 5, .3f, .25f, 0xffb48a, 6, harm: 100, resists: 1, lasts: 130, life: 150, spread: 100, hides: .88f, shines: 0xff8a58, sets: Mat.RoseGold, quenched: Mat.RoseGoldDust),
-            new Material("plata esterlina derretida", Kind.Liquid, 9.02f, 5, .3f, .25f, 0xffeadc, 6, harm: 100, resists: 1, lasts: 200, life: 150, spread: 100, hides: .88f, shines: 0xffb896, sets: Mat.Sterling, quenched: Mat.SterlingDust),
-            new Material("electro derretido", Kind.Liquid, 11.75f, 5, .3f, .25f, 0xfff0a8, 6, harm: 100, resists: 1, lasts: 250, life: 150, spread: 100, hides: .88f, shines: 0xffc868, sets: Mat.Electrum, quenched: Mat.ElectrumDust),
-            new Material("cuproníquel derretido", Kind.Liquid, 8.22f, 5, .3f, .25f, 0xffc8a0, 6, harm: 100, resists: 1, lasts: 100, life: 150, spread: 100, hides: .88f, shines: 0xff9058, sets: Mat.Cupronickel, quenched: Mat.CupronickelDust),
-            new Material("soldadura derretida", Kind.Liquid, 8.37f, 5, .3f, .25f, 0xd8d4d2, 6, harm: 100, resists: 2, lasts: 60, life: 150, spread: 100, hides: .88f, shines: 0xe89a70, sets: Mat.Solder, quenched: Mat.SolderDust),
-            new Material("acero derretido", Kind.Liquid, 7.61f, 5, .3f, .25f, 0xffd08a, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xffa050, sets: Mat.Steel, quenched: Mat.SteelDust),
+            new Material("estaño", Kind.Static, 7.3f, 0, 0, 0, 0xc9cdc9, 14, eaten: 0.03f, stands: 0.55f, loosens: Mat.TinDust, resists: 2, lasts: 60, tough: 6, melts: Mat.MoltenTin, melting: 0, warms: 0.5f),      // any flame melts it
+            new Material("zinc", Kind.Static, 7.1f, 0, 0, 0, 0x9fb0ba, 14, eaten: 0.08f, stands: 0.5f, loosens: Mat.ZincDust, resists: 2, lasts: 60, tough: 8, melts: Mat.MoltenZinc, melting: 0, warms: 0.7f),      // acid is quick with it
+            new Material("plomo", Kind.Static, 11.5f, 0, 0, 0, 0x5d6370, 14, eaten: 0.004f, stands: 0.6f, loosens: Mat.LeadDust, resists: 3, lasts: 40, tough: 5, melts: Mat.MoltenLead, melting: 0, warms: 0.35f),      // soft and heavy; any flame melts it
+            new Material("níquel", Kind.Static, 8.8f, 0, 0, 0, 0xb9b39c, 14, eaten: 0.01f, stands: 0.3f, loosens: Mat.NickelDust, resists: 1, lasts: 110, tough: 12, melts: Mat.MoltenNickel, melting: 1, magnetic: true, warms: 0.6f),      // a magnet pulls it
+            new Material("bronce", Kind.Static, 8.7f, 0, 0, 0, 0xa9772f, 14, eaten: 0.006f, stands: 0.25f, loosens: Mat.BronzeDust, resists: 1, lasts: 90, tough: 13, melts: Mat.MoltenBronze, melting: 1, warms: 0.6f),      // copper with an eighth of tin: harder than either
+            new Material("latón", Kind.Static, 8.5f, 0, 0, 0, 0xd2b04c, 14, eaten: 0.02f, stands: 0.35f, loosens: Mat.BrassDust, resists: 1, lasts: 100, tough: 11, melts: Mat.MoltenBrass, melting: 1, warms: 0.7f),      // copper with a third of zinc
+            new Material("oro rosa", Kind.Static, 13.6f, 0, 0, 0, 0xdf9a7c, 14, stands: 0.45f, loosens: Mat.RoseGoldDust, resists: 1, lasts: 130, tough: 10, melts: Mat.MoltenRoseGold, melting: 1, warms: 0.8f),      // gold with a quarter of copper
+            new Material("plata esterlina", Kind.Static, 9.6f, 0, 0, 0, 0xd6dae2, 14, eaten: 0.01f, stands: 0.35f, loosens: Mat.SterlingDust, resists: 1, lasts: 200, tough: 11, melts: Mat.MoltenSterling, melting: 1, mirror: true, warms: 1),      // silver with a little copper: a mirror as it is, and harder
+            new Material("electro", Kind.Static, 12.5f, 0, 0, 0, 0xe2d58c, 14, eaten: 0.002f, stands: 0.45f, loosens: Mat.ElectrumDust, resists: 1, lasts: 250, tough: 9, melts: Mat.MoltenElectrum, melting: 1, mirror: true, warms: 0.9f),      // gold and silver: nothing keeps a charge longer, and a mirror too
+            new Material("cuproníquel", Kind.Static, 8.75f, 0, 0, 0, 0xb4aaa0, 14, stands: 0.3f, loosens: Mat.CupronickelDust, resists: 1, lasts: 100, tough: 12, melts: Mat.MoltenCupronickel, melting: 1, warms: 0.4f),      // copper with a quarter of nickel: no acid touches it
+            new Material("soldadura", Kind.Static, 8.9f, 0, 0, 0, 0xa0a6ac, 14, eaten: 0.01f, stands: 0.55f, loosens: Mat.SolderDust, resists: 2, lasts: 60, tough: 6, melts: Mat.MoltenSolder, melting: 0, warms: 0.45f),      // tin and lead: the first to melt
+            new Material("acero", Kind.Static, 8.1f, 0, 0, 0, 0x7d8894, 14, eaten: 0.008f, stands: 0.12f, loosens: Mat.SteelDust, resists: 1, lasts: 138, tough: 14, melts: Mat.MoltenSteel, melting: 2, magnetic: true, warms: 0.55f),      // iron with a breath of coal: as hard as obsidian, and it does not crack
+            new Material("polvo de estaño", Kind.Powder, 7, 0, 0, 0, 0xb6bab6, 50, eaten: 0.03f, resists: 2, lasts: 60, melts: Mat.MoltenTin, melting: 0, warms: .25f),
+            new Material("polvo de zinc", Kind.Powder, 6.8f, 0, 0, 0, 0x8fa0aa, 50, eaten: 0.08f, resists: 2, lasts: 60, melts: Mat.MoltenZinc, melting: 0, warms: .25f),
+            new Material("polvo de plomo", Kind.Powder, 11, 0, 0, 0, 0x565c68, 50, eaten: 0.004f, resists: 3, lasts: 40, melts: Mat.MoltenLead, melting: 0, warms: .25f),
+            new Material("polvo de níquel", Kind.Powder, 8.4f, 0, 0, 0, 0xa8a28c, 50, eaten: 0.01f, resists: 1, lasts: 110, melts: Mat.MoltenNickel, melting: 1, magnetic: true, warms: .25f),
+            new Material("polvo de bronce", Kind.Powder, 8.4f, 0, 0, 0, 0x976a2a, 50, eaten: 0.006f, resists: 1, lasts: 90, melts: Mat.MoltenBronze, melting: 1, warms: .25f),
+            new Material("polvo de latón", Kind.Powder, 8.2f, 0, 0, 0, 0xbd9d42, 50, eaten: 0.02f, resists: 1, lasts: 100, melts: Mat.MoltenBrass, melting: 1, warms: .25f),
+            new Material("polvo de oro rosa", Kind.Powder, 12.5f, 0, 0, 0, 0xcc8a6e, 50, resists: 1, lasts: 130, melts: Mat.MoltenRoseGold, melting: 1, warms: .25f),
+            new Material("polvo de plata esterlina", Kind.Powder, 9.2f, 0, 0, 0, 0xc2c7d0, 50, eaten: 0.01f, resists: 1, lasts: 200, melts: Mat.MoltenSterling, melting: 1, warms: .25f),
+            new Material("polvo de electro", Kind.Powder, 12, 0, 0, 0, 0xcfc27c, 50, eaten: 0.002f, resists: 1, lasts: 250, melts: Mat.MoltenElectrum, melting: 1, warms: .25f),
+            new Material("polvo de cuproníquel", Kind.Powder, 8.4f, 0, 0, 0, 0xa29990, 50, resists: 1, lasts: 100, melts: Mat.MoltenCupronickel, melting: 1, warms: .25f),
+            new Material("polvo de soldadura", Kind.Powder, 8.5f, 0, 0, 0, 0x90969c, 50, eaten: 0.01f, resists: 2, lasts: 60, melts: Mat.MoltenSolder, melting: 0, warms: .25f),
+            new Material("polvo de acero", Kind.Powder, 7.8f, 0, 0, 0, 0x6c7682, 50, eaten: 0.008f, resists: 1, lasts: 138, melts: Mat.MoltenSteel, melting: 2, magnetic: true, warms: .25f),
+            new Material("estaño derretido", Kind.Liquid, 6.86f, 5, .3f, .25f, 0xe9e4da, 6, harm: 100, resists: 2, lasts: 60, life: 150, spread: 100, hides: .88f, shines: 0xffc9a0, sets: Mat.Tin, quenched: Mat.TinDust, warms: .6f),
+            new Material("zinc derretido", Kind.Liquid, 6.67f, 5, .3f, .25f, 0xd8dee0, 6, harm: 100, resists: 2, lasts: 60, life: 150, spread: 100, hides: .88f, shines: 0xffb890, sets: Mat.Zinc, quenched: Mat.ZincDust, warms: .6f),
+            new Material("plomo derretido", Kind.Liquid, 10.81f, 5, .3f, .25f, 0xa9a6a8, 6, harm: 100, resists: 3, lasts: 40, life: 150, spread: 100, hides: .88f, shines: 0xe08a60, sets: Mat.Lead, quenched: Mat.LeadDust, warms: .6f),
+            new Material("níquel derretido", Kind.Liquid, 8.27f, 5, .3f, .25f, 0xffd890, 6, harm: 100, resists: 1, lasts: 110, life: 150, spread: 100, hides: .88f, shines: 0xff9c50, sets: Mat.Nickel, quenched: Mat.NickelDust, warms: .6f),
+            new Material("bronce derretido", Kind.Liquid, 8.18f, 5, .3f, .25f, 0xffb050, 6, harm: 100, resists: 1, lasts: 90, life: 150, spread: 100, hides: .88f, shines: 0xff8c38, sets: Mat.Bronze, quenched: Mat.BronzeDust, warms: .6f),
+            new Material("latón derretido", Kind.Liquid, 7.99f, 5, .3f, .25f, 0xffd66a, 6, harm: 100, resists: 1, lasts: 100, life: 150, spread: 100, hides: .88f, shines: 0xffa040, sets: Mat.Brass, quenched: Mat.BrassDust, warms: .6f),
+            new Material("oro rosa derretido", Kind.Liquid, 12.22f, 5, .3f, .25f, 0xffb48a, 6, harm: 100, resists: 1, lasts: 130, life: 150, spread: 100, hides: .88f, shines: 0xff8a58, sets: Mat.RoseGold, quenched: Mat.RoseGoldDust, warms: .6f),
+            new Material("plata esterlina derretida", Kind.Liquid, 9.02f, 5, .3f, .25f, 0xffeadc, 6, harm: 100, resists: 1, lasts: 200, life: 150, spread: 100, hides: .88f, shines: 0xffb896, sets: Mat.Sterling, quenched: Mat.SterlingDust, warms: .6f),
+            new Material("electro derretido", Kind.Liquid, 11.75f, 5, .3f, .25f, 0xfff0a8, 6, harm: 100, resists: 1, lasts: 250, life: 150, spread: 100, hides: .88f, shines: 0xffc868, sets: Mat.Electrum, quenched: Mat.ElectrumDust, warms: .6f),
+            new Material("cuproníquel derretido", Kind.Liquid, 8.22f, 5, .3f, .25f, 0xffc8a0, 6, harm: 100, resists: 1, lasts: 100, life: 150, spread: 100, hides: .88f, shines: 0xff9058, sets: Mat.Cupronickel, quenched: Mat.CupronickelDust, warms: .6f),
+            new Material("soldadura derretida", Kind.Liquid, 8.37f, 5, .3f, .25f, 0xd8d4d2, 6, harm: 100, resists: 2, lasts: 60, life: 150, spread: 100, hides: .88f, shines: 0xe89a70, sets: Mat.Solder, quenched: Mat.SolderDust, warms: .6f),
+            new Material("acero derretido", Kind.Liquid, 7.61f, 5, .3f, .25f, 0xffd08a, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0xffa050, sets: Mat.Steel, quenched: Mat.SteelDust, warms: .6f),
             // any metals together: see Alloy
-            new Material("aleación", Kind.Liquid, 9, 5, .3f, .25f,          0xffa860, 6, harm: 100, resists: 2, lasts: 60, hides: .88f, shines: 0xffa050, sets: Mat.Slag, quenched: Mat.SlagDust),
-            new Material("escoria", Kind.Static, 7.5f, 0, 0, 0,             0x4a4038, 18, eaten: .1f, stands: .8f, loosens: Mat.SlagDust, snaps: 10, resists: 4, tough: 8, melts: Mat.Alloy),
-            new Material("polvo de escoria", Kind.Powder, 7.2f, 0, 0, 0,    0x453b34, 44, eaten: .1f, resists: 4, melts: Mat.Alloy),
+            new Material("aleación", Kind.Liquid, 9, 5, .3f, .25f,          0xffa860, 6, harm: 100, resists: 2, lasts: 60, hides: .88f, shines: 0xffa050, sets: Mat.Slag, quenched: Mat.SlagDust, warms: .6f),
+            new Material("escoria", Kind.Static, 7.5f, 0, 0, 0,             0x4a4038, 18, eaten: .1f, stands: .8f, loosens: Mat.SlagDust, snaps: 10, resists: 4, tough: 8, melts: Mat.Alloy, warms: 0.25f),
+            new Material("polvo de escoria", Kind.Powder, 7.2f, 0, 0, 0,    0x453b34, 44, eaten: .1f, resists: 4, melts: Mat.Alloy, warms: .25f),
         };
     }
 }

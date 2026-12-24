@@ -528,6 +528,8 @@ public partial class App : Script
             bool liquid = grid.KindAt(i - y * W, y) == Kind.Liquid;
             if (Skin.Has(m) && !liquid) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
             else if (y > 0 && y < H - 1 && liquid) pixels[i] = Surface(i, i - y * W, pixels[i]);
+            // red hot, and then orange
+            if (grid.warmth[i] > 45 && Cells.Glowing(m)) { float t = grid.warmth[i]; pixels[i] = Color32.Lerp(pixels[i], Color32.Lerp(new Color32(150, 20, 8, 255), new Color32(255, 150, 40, 255), (t - 70) / 120), Mathf.Clamp01((t - 45) / 190)); }
             if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
             if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | Skin.At((int)Mat.Rock, i - y * W, y)], pixels[i], grid.life[i] / 255f);      // greyer as it sets
             if (grid.charge[i] != 0 && m != (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), (.1f + .06f * flicker) * Mathf.Min(1, grid.charge[i] / 10f) * (.3f + .7f * grid.Strength(i)));      // electrified: the bolts are in Bolts

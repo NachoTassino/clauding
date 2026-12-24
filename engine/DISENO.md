@@ -86,13 +86,19 @@ Todo sale de la tabla (`Sim/Materials.cs`): en qué se funde cada cosa y con cu�
 
 Todo metal tiene su sólido, su polvo y su líquido derretido.
 
+### Calor
+
+Cada celda tiene su temperatura (`Sim/Warmth.cs`), en grados nuestros: la lava está a 190. El calor pasa de celda en celda, más rápido cuanto mejor lo conduce el material (`warms` en la tabla): cobre, plata y diamante, 1; acero, 0,8; plomo, 0,35; piedra, 0,1; madera, 0,02. La lava calienta también lo que tiene encima con hasta 24 celdas de aire en el medio, menos si es poca; las brasas y el metal caliente hacen lo mismo. Se pierde de a poco en el aire, y rápido en agua.
+
+Lo que llega a su punto se derrite de a poco, por donde entra el calor: 60 estaño, zinc, plomo y soldadura; 130 los demás metales, el vidrio y la escoria; 205 el acero (la lava no alcanza; la termita y el plasma sí). Un metal muy caliente se ve al rojo, da luz, prende lo que arde, hierve el agua y derrite el hielo que toca. Una bola de bronce sobre una mesa de acero con lava abajo: primera gota a los 8 s, la mitad a los 20, toda a los 24. La temperatura no se guarda con la partida.
+
 ### Más metales y aleaciones
 
 **Estaño, zinc, plomo y níquel.** Los tres primeros se funden con cualquier llama (`melting` 0). El plomo frena la radiación, como todo metal. Al níquel lo atrae el imán.
 
 Los metales derretidos que se tocan, sean cuales sean, se vuelven un solo líquido: **aleación** (`Sim/Alloys.cs`). Cada celda recuerda de qué metal era, así que los porcentajes se cuentan y no se pierde nada. Apuntándole se ve la mezcla, en qué va a terminar y cuánto falta.
 
-- **Caliente** no se solidifica: con lava, plasma o algo que arda al lado, o del otro lado de una pared de hasta 4 celdas.
+- **Caliente** no se solidifica: mientras le siga entrando calor, de la lava, del fuego o de una pared más caliente que ella.
 - **Quieta y sin calor**, a los 5 segundos se solidifica toda junta. Si la proporción es la de una aleación, sale esa; si no, **escoria**.
 - **Margen:** 15% sobre la parte del metal que menos lleva (en el bronce, estaño de 10,6% a 14,4%), y nunca menos de un punto (acero: de 1% a 3% de carbón). De otros metales se admite hasta 1%.
 - **La escoria recuerda** de qué está hecha, también como objeto, rota o en polvo. Recalentada es la misma mezcla, y se corrige agregando lo que falta: el polvo y lo derretido entran siempre; un metal sólido, sólo si la mezcla está al fuego. El agua la vuelve polvo.

@@ -43,7 +43,7 @@ namespace Core
             var c = Box(62, 60); Fill(c, Mat.Lava, 1, 1, 60, 5); Fill(c, Mat.Granite, 1, 6, 60, 9); for (int k = 0; k < 240; k++) { int x = 1 + k % 60, y = 10 + k / 60; c.Set(x, y, Mat.Slag); c.Recall(x, y, k % 5 == 0 ? Mat.Tin : Mat.Copper); }
             Run(c, 1200); Is("slag over lava: molten " + c.Count(Mat.Alloy), c.Count(Mat.Alloy) == 240); Run(c, 3600); int still = c.Count(Mat.Alloy); c.Contents(30, 11, of, out int left); Is("after a minute " + still + ", " + of[(int)Mat.Tin] + " of tin, sets in " + left, still == 240 && of[(int)Mat.Tin] == 48 && left < 0);
             Fill(c, Mat.CopperDust, 1, 20, 60, 21); for (int x = 1; x <= 24; x++) c.Set(x, 22, Mat.CopperDust); Run(c, 1200); int all = c.Contents(30, 11, of, out _); Is("with copper " + all + ", " + of[(int)Mat.Tin] + " of tin", all == 384 && of[(int)Mat.Tin] == 48);
-            Fill(c, Mat.Air, 1, 1, 60, 5); int cools = 0; while (cools < 2000 && c.Count(Mat.Bronze) == 0) { c.Step(); cools++; } Is("put right it is bronze " + c.Count(Mat.Bronze) + " after " + cools, c.Count(Mat.Bronze) == 384 && cools >= 280 && cools <= 420);
+            Fill(c, Mat.Air, 1, 1, 60, 5); int cools = 0; while (cools < 2000 && c.Count(Mat.Bronze) == 0) { c.Step(); cools++; } Is("put right it is bronze " + c.Count(Mat.Bronze) + " after " + cools, c.Count(Mat.Bronze) == 384 && cools >= 280 && cools <= 660);
             g = Box(62, 40); Fill(g, Mat.Copper, 1, 1, 60, 5); Fill(g, Mat.Tin, 1, 6, 60, 10); Run(g, 2000); Is("cold they do nothing", g.Count(Mat.Copper) == 300 && g.Count(Mat.Tin) == 300);
             Judge("a wrong mix is slag, which remembers what it is of and can be put right", wrong, "slag of 20% of tin, molten over lava, with the copper it lacked: 384 cells of bronze, " + (cools / 60f).ToString("0.0") + " s after the fire went");
         }
@@ -80,6 +80,23 @@ namespace Core
 
 public partial class SelfTest
 {
+    // a table of steel with lava under it, not touching it, and a ball of bronze on it, loose or fixed: it melts from below, little by little.
+    // And a furnace half full. How it goes, by the second
+    void Kettle()
+    {
+        var wrong = new List<string>(); var told = new List<string>();
+        foreach (var (table, ball, loose, deep) in new[] { (Mat.Steel, Mat.Bronze, true, 11), (Mat.Steel, Mat.Bronze, false, 11), (Mat.Steel, Mat.Bronze, true, 4), (Mat.Copper, Mat.Bronze, true, 11), (Mat.Granite, Mat.Bronze, true, 11), (Mat.Rock, Mat.Bronze, true, 11) })
+        {
+            Bare(); var g = app.grid; Fill(g, table, 300, 12, 310, 68); Fill(g, table, 370, 12, 380, 68); Fill(g, table, 311, 32, 369, 42); Fill(g, Mat.Lava, 311, 12, 369, 11 + deep);
+            if (loose) { var draw = new Dictionary<(int x, int y), byte>(); for (int y = -13; y <= 13; y++) for (int x = -13; x <= 13; x++) if (x * x + y * y <= 13 * 14) draw[(337 + x, 57 + y)] = 100; app.bodies.Adopt(draw, ball); } else for (int y = -13; y <= 13; y++) for (int x = -13; x <= 13; x++) if (x * x + y * y <= 13 * 14) g.Set(337 + x, 56 + y, ball);
+            int all = 0, first = -1, half = -1, last = -1; for (int i = 0; i < 7200; i++) { app.Step(); if (i == 5) all = g.Count(ball); int left = g.Count(ball), melted = g.Count(Core.Material.All[(int)ball].melts); if (i < 6) continue; if (first < 0 && melted > 3) first = i; if (half < 0 && left < all / 2) half = i; if (last < 0 && left < all / 30) last = i; if (last > 0) break; }
+            string S(int i) => i < 0 ? "never" : (i / 60f).ToString("0"); float most = 0; for (int y = 32; y <= 42; y++) for (int x = 311; x <= 369; x++) most = Mathf.Max(most, g.warmth[y * App.W + x]);
+            told.Add(ball + (loose ? " loose" : "") + " on " + table + ", lava " + deep + " deep: " + S(first) + ", " + S(half) + ", " + S(last) + " s (table up to " + most.ToString("0") + ")"); if (table != Mat.Copper && g.Count(table) < 1000) wrong.Add(table + " goes");
+            if (table == Mat.Steel) { if (first < 300 || first > 1200 || half < first + 120 || loose && (last < 0 || last - first < 240)) wrong.Add(told[told.Count - 1]); }
+        }
+        Add("a ball of bronze on a table over lava melts little by little", wrong.Count == 0, "first drop, half and all: " + string.Join("; ", told) + (wrong.Count > 0 ? "; WRONG: " + string.Join("; ", wrong) : ""));
+    }
+
     // a block of slag that falls, is cut in two and melts is of what it was
     void Remembered()
     {
@@ -92,7 +109,7 @@ public partial class SelfTest
     // radiation does a barrel nothing, though it hurts him
     void Kegless()
     {
-        Remembered();
+        Remembered(); Kettle();
         Bare(); foreach (int k in new[] { 0, 1, 2 }) app.bodies.Drop(new Vector2(300 + k * 60, 22), new[] { Prop.Barrel, Prop.Cold, Prop.Acid }[k]); for (int i = 0; i < 30; i++) app.Step();
         for (int i = 0; i < 600; i++) { for (int k = 0; k < 30; k++) { int x = Engine.Random.Range(280, 440), y = Engine.Random.Range(12, 50); if (app.grid.Get(x, y) == Mat.Air) app.grid.Set(x, y, Mat.Radiation); } app.Step(); }
         var kegs = app.bodies.list.FindAll(b => b.barrel != null); Add("radiation does nothing to a barrel", kegs.Count == 3 && kegs.TrueForAll(b => b.barrel.life == 100 && !b.barrel.hurt), kegs.Count + " barrels in it for ten seconds, life " + string.Join(", ", kegs.ConvertAll(b => b.barrel.life)));

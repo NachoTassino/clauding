@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace Core
 {
@@ -45,17 +44,17 @@ namespace Core
     {
         // of alloy and of slag, what metal each cell was (or coal); it goes with it as its tone does
         public readonly byte[] made;
-        static readonly bool[] Melted = Array.ConvertAll(Material.All, m => m.sets != Mat.Air), Keeps = new bool[Material.All.Length], Pours = new bool[Material.All.Length], Solid_ = new bool[Material.All.Length];
+        static readonly bool[] Melted = Array.ConvertAll(Material.All, m => m.sets != Mat.Air), Keeps = new bool[Material.All.Length], Pours = new bool[Material.All.Length];
         static readonly byte[] Metal = new byte[Material.All.Length];               // the metal of each solid, dust and liquid; 0 when it is none
         static readonly Alloy[] Mix_ = new Alloy[Material.All.Length]; static readonly bool Known = Learn();
         static bool Learn()
         {
-            Keeps[(int)Mat.Alloy] = Keeps[(int)Mat.Slag] = Keeps[(int)Mat.SlagDust] = Pours[(int)Mat.Alloy] = Solid_[(int)Mat.Slag] = Solid_[(int)Mat.SlagDust] = true; Metal[(int)Mat.Coal] = (byte)Mat.Coal;
+            Keeps[(int)Mat.Alloy] = Keeps[(int)Mat.Slag] = Keeps[(int)Mat.SlagDust] = Pours[(int)Mat.Alloy] = true; Metal[(int)Mat.Coal] = (byte)Mat.Coal;
             for (int k = 1; k < Material.All.Length; k++)
             {
                 var info = Material.All[k]; var m = info.sets != Mat.Air ? info.sets : info.melts != Mat.Air ? Material.All[(int)info.melts].sets : Mat.Air;
                 if (m == Mat.Air || m == Mat.Glass || m == Mat.Slag) continue;
-                Metal[k] = (byte)m; Pours[k] = info.sets != Mat.Air; Solid_[k] = info.sets == Mat.Air && info.melting <= 1; Mix_[k] = Array.Find(Alloy.All, r => r.makes == m);
+                Metal[k] = (byte)m; Pours[k] = info.sets != Mat.Air; Mix_[k] = Array.Find(Alloy.All, r => r.makes == m);
             }
             return true;
         }
@@ -65,23 +64,6 @@ namespace Core
         {
             if (Mix_[m] is Alloy r) { int all = r.of + r.with, n = taken[Array.IndexOf(Alloy.All, r)]++ % all; return (byte)((n + 1) * r.with / all > n * r.with / all ? r.b : r.a); }
             return Metal[m] != 0 ? Metal[m] : (byte)Alloy.Pure[Roll() % (uint)Alloy.Pure.Length];      // (painted, it is of anything)
-        }
-
-        // (what burns has to have air: shut in, it is only the molten metal that lights it, again and again, and the two would never cool)
-        bool Hot(int i) => mat[i] == (byte)Mat.Lava || mat[i] == (byte)Mat.Fire || mat[i] == (byte)Mat.Plasma || life[i] != 0 && OnFire(i) && (mat[i] == (byte)Mat.Thermite || Airy(i % W, i / W));
-        bool Airy(int x, int y) { for (int k = 0; k < 8; k++) if (Get(x + Ax[k], y + Ay[k]) == Mat.Air || Get(x + Ax[k], y + Ay[k]) == Mat.Oxygen) return true; return false; }
-        // heat beside it, or under or behind a wall no thicker than a crucible's (through which a stray flame is not enough: lava, plasma or
-        // something that burns there)
-        const int Wall = 5;
-        bool Heated(int i, bool through)
-        {
-            int x = i % W, y = i / W;
-            for (int k = 0; k < 4; k++)
-            {
-                int dx = k == 0 ? 1 : k == 1 ? -1 : 0, dy = k == 2 ? 1 : k == 3 ? -1 : 0;
-                for (int d = 1; d <= Wall; d++) { int X = x + dx * d, Y = y + dy * d; if (!In(X, Y)) break; int j = Y * W + X; if (Hot(j)) { if (d > 1 ? mat[j] != (byte)Mat.Fire : !through) return true; break; } if (Kinds[mat[j]] != Kind.Static || mat[j] == (byte)Mat.Actor || (Metal[mat[j]] != 0 && mat[j] != (byte)Mat.Coal || mat[j] == (byte)Mat.Slag) && d == 1 && through) break; }
-            }
-            return false;
         }
 
         // ---- molten metal beside another: both are alloy from then on. Coal goes only into iron
@@ -110,36 +92,30 @@ namespace Core
         // ---- every so many steps, each pool of it as a whole
         const int Look = 10, Sets = 300 / Look;       // steps; and how many looks it has to be cold and still for
         readonly int[] lay; int looks;                // the look in which each cell last was of a pool
-        readonly List<int> pool = new List<int>(), warm = new List<int>(); readonly int[] mix = new int[Material.All.Length];
+        readonly List<int> pool = new List<int>(); readonly int[] mix = new int[Material.All.Length];
 
         void Pools()
         {
             looks++;
-            // what is on the fire: metal and slag melt through the wall of what holds them, and what is molten stays so
-            warm.Clear();
-            Parallel.For(0, H, () => (List<int>)null, (y, _, mine) =>
-            {
-                for (int i = y * W, end = i + W; i < end; i++) if ((Solid_[mat[i]] || Pours[mat[i]] && mat[i] != (byte)Mat.Alloy) && Heated(i, true)) (mine ??= new List<int>()).Add(i);
-                return mine;
-            }, mine => { if (mine != null) lock (warm) warm.AddRange(mine); });
-            if (warm.Count > 1) warm.Sort();          // (the same whoever came first)
-            foreach (int i in warm)
-                if (lay[i] == looks) continue;
-                else if (Solid_[mat[i]]) { if (Chance() < .15f) Set(i % W, i / W, Material.All[mat[i]].melts); }
-                else { byte m = mat[i]; Gather(i, j => mat[j] == m); foreach (int j in pool) { life[j] = Material.All[m].life; lay[j] = looks; } Into(m); }
-
             for (int i = Array.IndexOf(mat, (byte)Mat.Alloy); i >= 0; i = i + 1 < mat.Length ? Array.IndexOf(mat, (byte)Mat.Alloy, i + 1) : -1)
             {
                 if (lay[i] == looks) continue;
                 Gather(i, j => mat[j] == (byte)Mat.Alloy); int moved = 0; byte top = 0; bool hot = false; foreach (int j in pool) top = Math.Max(top, life[j]);
                 // what has moved, or come into it, since the last look
-                foreach (int j in pool) { if (lay[j] != looks - 1 || life[j] < top) moved++; lay[j] = looks; hot = hot || Heated(j, false); }
+                foreach (int j in pool) { if (lay[j] != looks - 1 || life[j] < top) moved++; lay[j] = looks; hot = hot || warmth[j] >= Points[1] && Fed(j); }
                 // (a drop of water shut in, that boils and comes back, only slows it)
                 bool still = moved <= Math.Max(2, pool.Count / 60), stirs = moved > Math.Max(6, pool.Count / 3); byte now = (byte)(hot || stirs ? 0 : still || Chance() < .25f ? top + 1 : top);
-                if (now < Sets) { foreach (int j in pool) { life[j] = now; Wake(j % W, j / W); } if (hot) Into((byte)Mat.Alloy); continue; }
+                if (now < Sets) { foreach (int j in pool) { life[j] = now; Wake(j % W, j / W); } continue; }
                 Array.Clear(mix, 0, mix.Length); foreach (int j in pool) mix[made[j]]++;
                 var into = Alloy.Judge(mix, pool.Count); foreach (int j in pool) Harden(j % W, j / W, into);
             }
+        }
+
+        // whether heat is still coming in there: from what gives it, or from a wall that is hotter
+        bool Fed(int i)
+        {
+            for (int k = 0; k < 4; k++) { int j = i + (k == 0 ? 1 : k == 1 ? -1 : k == 2 ? W : -W); if (j < 0 || j >= mat.Length || mat[j] == (byte)Mat.Alloy || mat[j] == 0) continue; if (Gives(j) > 0 || Carries[mat[j]] > 0 && warmth[j] > warmth[i] + .5f) return true; }
+            return false;
         }
 
         // all that is joined to that cell and like it, in `pool`
@@ -148,12 +124,6 @@ namespace Core
             tour++; pool.Clear(); pool.Add(from); seen[from] = tour;
             for (int n = 0; n < pool.Count; n++)
                 for (int k = 0; k < 8; k++) { int X = pool[n] % W + Ax[k], Y = pool[n] / W + Ay[k]; if (!In(X, Y)) continue; int j = Y * W + X; if (seen[j] == tour || !like(j)) continue; seen[j] = tour; pool.Add(j); }
-        }
-
-        // a pool on the fire melts the solid metal and the slag that touch it
-        void Into(byte m)
-        {
-            for (int n = 0; n < pool.Count; n++) for (int k = 0; k < 8; k++) { int X = pool[n] % W + Ax[k], Y = pool[n] / W + Ay[k]; if (In(X, Y) && Solid_[mat[Y * W + X]] && Chance() < .2f) Set(X, Y, Material.All[mat[Y * W + X]].melts); }
         }
 
         // for whoever wants to know what a pool or a piece of slag is made of: how many cells it has, and of each metal in `of`; and how long until it

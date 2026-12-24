@@ -63,6 +63,7 @@ public class Glow
                             else if (grid.OnFire(i)) c = Embers;
                             else if (m == (byte)Mat.Diamond) { c = Radiant; part = life[i] / 255f; }
                         }
+                        if (grid.warmth[i] > 90 && Cells.Glowing(m)) { float hot = Mathf.Min(1, (grid.warmth[i] - 90) / 110) * .5f; r += hot; g += hot * .3f; b += hot * .05f; }
                         r += c.x * part; g += c.y * part; b += c.z * part;
                     }
                 int at = y * w + x;
