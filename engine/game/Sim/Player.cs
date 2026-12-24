@@ -26,6 +26,8 @@ namespace Core
         public int Health { get; private set; } = Full;
         public bool Immortal = true;                      // what hurts him shows, and blasts push him, but his health stays: the sandbox starts like this
         public int Took;                                  // the harm done to him since whoever shows it last asked, though he be immortal
+        public int Gold;                                  // the grains of gold dust he has taken
+        public readonly List<(int x, int y)> Taken = new List<(int x, int y)>();      // where those of this step were: for whoever draws it
         public float Pain { get; private set; }          // 1 when just hurt, fading to 0: for whoever draws him
         int owed = Cells.Rest;                            // see Cells.Due
         public bool Dead => waiting > 0;
@@ -95,6 +97,15 @@ namespace Core
             }
             if (worst > 0 || blow > 0) Pain = 1;
             if (hurt > 0) Lose(hurt);
+        }
+
+        // gold dust comes to him by itself, from within him and round him: at his sides from further than he goes in a step, or he would climb the heap
+        void Gather()
+        {
+            for (int y = atY - 2; y < atY + Tall + 2; y++)
+                for (int x = atX - 4; x < atX + Wide + 4; x++)
+                    if (grid.Get(x, y) == Mat.GoldDust) { grid.Set(x, y, Mat.Air); Taken.Add((x, y)); }
+            Gold += Taken.Count;
         }
 
         // life taken from him for something: it shows, but the last of it is his
@@ -215,12 +226,14 @@ namespace Core
         // one step of 1/60 s. walk: -1, 0 or 1. jump: pressed just now. swim: the same key held. dive: the down key held
         public void Step(int walk, bool jump, bool swim, bool dive = false)
         {
+            Taken.Clear();
             if (Dead) { if (--waiting == 0) { Health = Full; Pain = 0; MoveTo(homeX, homeY); } return; }
             if (Immortal) Health = Full;
             Feel();
             if (Dead) return;
             Breathe();
             if (Dead) return;
+            Gather();
             Hold();
             Wade();
             int cx = atX, cy = atY;
