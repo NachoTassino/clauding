@@ -13,3 +13,4 @@ Poné acá archivos `.wav` con estos nombres y suenan solos; sin archivo, silenc
 | `salto`, `caida`, `chapuzon`, `dolor`, `muerte` | el jugador |
 | `jetpack`, `bajo_liquido`, `fuego`, `barril_pierde` | duran mientras pasa (se repiten) |
 | `tirar`, `levantar` | los ítems |
+| `oro` | el polvo de oro que se absorbe |

@@ -255,6 +255,7 @@ public partial class Bodies
         Parallel.For(0, bears.Length, i => bears[i] = Bears(list[i], middles[i]));
         for (int i = 0; i < bears.Length; i++) if (!list[i].Still) Carry(list[i], bears[i]);
         Blasted();
+        foreach (var (x, y, n) in grid.gems) if (n >= 8) Gem(new Vector2(x + .5f, y + .5f), n);
         Barrels();
         Dummies();
         Attracted();
@@ -554,6 +555,23 @@ public partial class Bodies
                 b.physics.angularVelocity += Random.Range(-30f, 30f) * Mathf.Min(gains, Fling);
                 b.physics.awake = true;
             }
+    }
+
+    // a diamond of about so many cells, cut: a flat table, the widest a little under it, and a point below
+    void Gem(Vector2 centre, int n)
+    {
+        Shape best = null; int skinX = Random.Range(0, Skin.W), skinY = Random.Range(0, Skin.H);
+        for (float wide = 3; wide < 2 * Mathf.Sqrt(n) + 4; wide += .5f)
+        {
+            float crown = .22f * wide, tall = .77f * wide; var s = new Shape(Mathf.CeilToInt(wide), Mathf.CeilToInt(tall));
+            for (int y = 0; y < s.H; y++)
+            {
+                float down = s.H - y - .5f, half = wide / 2 * (down < crown ? .6f + .4f * down / crown : Mathf.Max(0, (s.H - down) / (s.H - crown)));
+                for (int x = 0; x < s.W; x++) if (Mathf.Abs(x + .5f - s.W * .5f) <= Mathf.Max(half, .5f)) s.Add(x, y, Skin.At((int)Mat.Diamond, skinX + x, skinY + y));
+            }
+            if (best == null || Mathf.Abs(s.Count - n) < Mathf.Abs(best.Count - n)) best = s;
+        }
+        best.Weigh(); Create(best, Mat.Diamond, centre, PhysicsRotate.FromRadians(Random.Range(-.5f, .5f)), Vector2.zero, 0);
     }
 
     // the box round it where it now is, in cells: also for a piece just made, which holds none yet

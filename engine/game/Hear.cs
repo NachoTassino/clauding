@@ -21,6 +21,7 @@ public partial class App
             if (!stood && player.Grounded && fell < -2.2f) Noise("caida", he, Mathf.Clamp01(-fell / 8 + .2f));
             if (wades && !wet) Noise("chapuzon", he, Mathf.Clamp01(.3f - fell / 6));
             if (player.Pain == 1 && hurt <= 0) { Noise("dolor", he); hurt = 24; }
+            if (player.Taken.Count > 0) Noise("oro", he, .5f);
             if (player.Flying) Sound.Loop("jetpack", .8f); if (player.Submerged > .9f) Sound.Loop("bajo_liquido", .8f);
         }
         hurt--; stood = player.Grounded; fell = player.Vy; wet = wades; dead = player.Dead;

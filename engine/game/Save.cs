@@ -127,11 +127,11 @@ namespace Core
 
     public sealed partial class Player
     {
-        public void Write(BinaryWriter w) { foreach (float f in new[] { X, Y, Vx, Vy, Fuel, Air, Sunk, Ease, foul, current }) w.Write(f); foreach (int i in new[] { atX, atY, Health, owed, holding, aloft, drowning, waiting }) w.Write(i); w.Write(wading); w.Write(flung); }
+        public void Write(BinaryWriter w) { foreach (float f in new[] { X, Y, Vx, Vy, Fuel, Air, Sunk, Ease, foul, current }) w.Write(f); foreach (int i in new[] { atX, atY, Health, owed, holding, aloft, drowning, waiting, Gold }) w.Write(i); w.Write(wading); w.Write(flung); }
         public Player(Cells grid, int homeX, int homeY, BinaryReader r)
         {
             this.grid = grid; this.homeX = homeX; this.homeY = homeY; X = r.ReadSingle(); Y = r.ReadSingle(); Vx = r.ReadSingle(); Vy = r.ReadSingle(); Fuel = r.ReadSingle(); Air = r.ReadSingle(); Sunk = r.ReadSingle(); Ease = r.ReadSingle(); foul = r.ReadSingle(); current = r.ReadSingle();
-            int x = r.ReadInt32(), y = r.ReadInt32(); Health = Math.Max(0, Math.Min(Full, r.ReadInt32())); owed = r.ReadInt32(); holding = r.ReadInt32(); aloft = r.ReadInt32(); drowning = r.ReadInt32(); waiting = r.ReadInt32(); wading = r.ReadBoolean(); flung = r.ReadBoolean();
+            int x = r.ReadInt32(), y = r.ReadInt32(); Health = Math.Max(0, Math.Min(Full, r.ReadInt32())); owed = r.ReadInt32(); holding = r.ReadInt32(); aloft = r.ReadInt32(); drowning = r.ReadInt32(); waiting = r.ReadInt32(); Gold = Math.Max(0, r.ReadInt32()); wading = r.ReadBoolean(); flung = r.ReadBoolean();
             atX = x; atY = y; if (!Dead) Write(x, y, 0);
         }
     }

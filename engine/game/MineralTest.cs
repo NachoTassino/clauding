@@ -106,7 +106,8 @@ namespace Core
 
         static void Pressed()
         {
-            int some = 0, none = 0; for (uint k = 1; k <= 6; k++) { var g = Box(200, 160, k); Fill(g, Mat.Coal, 40, 20, 160, 130); g.Detonate(100, 75, 70, Mat.Air, 0, Mat.Fire); Run(g, 2); some += g.Count(Mat.Diamond); g = Box(200, 160, k); Fill(g, Mat.Coal, 40, 20, 160, 130); g.Detonate(100, 75, 20, Mat.Air, 0, Mat.Fire); Run(g, 2); none += g.Count(Mat.Diamond); }
+            int Gems(Cells c) { int n = 0; foreach (var gem in c.gems) n += gem.n; return n + 9999 * c.Count(Mat.Diamond); }      // (none is left loose)
+            int some = 0, none = 0; for (uint k = 1; k <= 6; k++) { var g = Box(200, 160, k); Fill(g, Mat.Coal, 40, 20, 160, 130); g.Detonate(100, 75, 70, Mat.Air, 0, Mat.Fire); Run(g, 1); some += Gems(g); g = Box(200, 160, k); Fill(g, Mat.Coal, 40, 20, 160, 130); g.Detonate(100, 75, 20, Mat.Air, 0, Mat.Fire); Run(g, 1); none += Gems(g); }
             add("a large explosion in coal leaves a few diamonds, a small one none", some > 6 && some < 1500 && none == 0, some / 6f + " cells of diamond each of six; small ones " + none);
         }
     }

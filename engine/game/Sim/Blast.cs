@@ -11,6 +11,8 @@ namespace Core
     {
         // the explosions of the last step, for whoever moves what is not in the grid. `force` is 1 for one as large as they come
         public readonly List<(int x, int y, int r, float force)> blasts = new List<(int x, int y, int r, float force)>();
+        // where coal has been pressed into diamond in the last step, and how many cells of it: whoever has the objects makes one of each
+        public readonly List<(int x, int y, int n)> gems = new List<(int x, int y, int n)>(); int pressed;
         public const int Largest = 75;           // the radius of a barrel's, and of all the gunpowder that goes off at once
         readonly List<(int x, int y, int r, Mat holds, int amount, Mat energy)> due = new List<(int, int, int, Mat, int, Mat)>();
         // the cells of the barrels, by index: no explosion breaks them, as they have a life of their own, and he does not step over them
@@ -51,6 +53,7 @@ namespace Core
 
         void Detonate()
         {
+            gems.Clear();
             // (one may set off another, which goes in the next step)
             if (due.Count == 0) return; var all = due.ToArray(); due.Clear();
             foreach (var d in all) Burst(d.x, d.y, d.r, d.holds, d.amount, d.energy);
@@ -59,7 +62,7 @@ namespace Core
         void Burst(int cx, int cy, int r, Mat holds, int amount, Mat energy)
         {
             float force = r / (float)Largest;
-            blasts.Add((cx, cy, r, force));
+            blasts.Add((cx, cy, r, force)); pressed = 0;
             // first what it gets to, with everything still in its place: out from the middle until something stands
             int side = 2 * r + 1, rays = 10 * r;
             var hit = new bool[side * side]; var rings = new List<(int x, int y)>[r + 1];      // by their distance
@@ -84,6 +87,7 @@ namespace Core
                     if (d <= Hollow * r && !waved[x - cx + r] && Kinds[mat[y * W + x]] == Kind.Liquid && !(energy == Mat.Frost && mat[y * W + x] == (byte)Mat.Water)) Expel(x, y, cx, cy, r);
                     Shatter(x, y, x - cx, y - cy, d / (float)r, energy, .3f + .7f * force);
                 }
+            if (pressed > 0) gems.Add((cx, cy, pressed));
             // what is just outside, if it burns, may catch
             if (energy == Mat.Fire)
                 for (int dy = -r - 3; dy <= r + 3; dy++)
@@ -116,7 +120,7 @@ namespace Core
             if (energy == Mat.Frost && m == Mat.Water && Chance() < .92f) { Harden(x, y, Mat.Ice); return; }      // a block of it, all at once
             if (energy == Mat.Frost && m != Mat.Fire && Chill(x, y)) return;                 // the cold freezes it where it is
             if (m == Mat.Uranium) { Excite(x, y, fast > .45f && Chance() < .05f ? 250 : 50); return; }
-            if (m == Mat.Coal && energy == Mat.Fire && fast > .7f && far < .5f && Chance() < .03f) { Set(x, y, Mat.Diamond); return; }      // pressed hard enough
+            if (m == Mat.Coal && energy == Mat.Fire && fast > .7f && far < .5f && Chance() < .03f) { Set(x, y, Mat.Air); pressed++; return; }      // pressed hard enough
             if (m == Mat.Fumes) { if (energy == Mat.Frost) Throw(x, y, dx, dy, .5f); else Ignite(x, y); return; }
             if (kind == Kind.Empty || m == Mat.Fire || m == Mat.Oxygen)
             {
