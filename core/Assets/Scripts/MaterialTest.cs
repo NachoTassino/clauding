@@ -42,7 +42,7 @@ namespace Core
             Kegs();
             Buried();
             Breathless();
-            Pairs();
+            Spilt();
         }
 
         // an explosion opens a crater, smaller in metal than in rock, touches nothing solid beyond its radius, and a wall stops it
@@ -286,10 +286,10 @@ namespace Core
 
             // killed by lava he goes, and comes back whole where he began; immortal, nothing happens to him
             var pit = Box(200, 80); Fill(pit, Mat.Rock, 60, 1, 63, 40); var he = new Player(pit, 20, 1) { Immortal = false }; he.MoveTo(100, 1); Fill(pit, Mat.Lava, 64, 1, 99, 10); Fill(pit, Mat.Lava, 116, 1, 198, 10);
-            int died = -1, back = -1; for (int i = 0; i < 600 && back < 0; i++) { he.Step(0, false, false); pit.Step(); if (died < 0 && he.Dead) { died = i; if (pit.Count(Mat.Actor) != 0) wrong.Add("body left"); } if (died >= 0 && !he.Dead) back = i; }
+            int died = -1, back = -1; bool stays = false; for (int i = 0; i < 600 && back < 0; i++) { he.Step(0, false, false); pit.Step(); if (died < 0 && he.Dead) { died = i; stays = pit.Count(Mat.Actor) != 0; } if (died >= 0 && !he.Dead) back = i; }
             var safe = Box(80, 80); var god = new Player(safe, 30, 1); Fill(safe, Mat.Lava, 1, 1, 29, 20); Fill(safe, Mat.Lava, 46, 1, 78, 20); for (int i = 0; i < 300; i++) { god.Step(0, false, false); safe.Step(); }
-            add("he dies, comes back whole, and immortal he does not die", died > 20 && back == died + 120 && he.Health == Player.Full && he.Cx == 20 && pit.Count(Mat.Actor) == Player.Wide * Player.Tall && god.Health == Player.Full && god.Pain > 0 && !god.Dead,
-                "dead after " + died + " steps, back after " + (back - died) + " at " + he.Cx + " with " + he.Health + "; immortal " + god.Health);
+            add("he dies, comes back whole, and immortal he does not die", died > 20 && !stays && back == died + 120 && he.Health == Player.Full && he.Cx == 20 && pit.Count(Mat.Actor) == Player.Wide * Player.Tall && god.Health == Player.Full && god.Pain > 0 && !god.Dead,
+                "dead after " + died + " steps" + (stays ? ", HIS BODY STAYS" : "") + ", back after " + (back - died) + " at " + he.Cx + " with " + he.Health + "; immortal " + god.Health);
 
             // a charge beside him throws him away from it, immortal or not
             var keg = Box(400, 160); var thrown = new Player(keg, 200, 1); Fill(keg, Mat.Gunpowder, 180, 1, 190, 6); keg.Ignite(185, 6); float most = 0, high = 0;
@@ -350,9 +350,21 @@ namespace Core
             add("every liquid poured on every other lies level and still", bad.Count == 0, "16 cases, 20 s; " + string.Join(", ", bad));
         }
 
-        // every two materials side by side, and one poured on the other: none makes matter out of nothing, and none keeps at it for ever
-        static void Pairs()
+        // a ball of acid that bursts: all of it is there, in the air, in a pool and in a narrow shaft, most of it at the bottom of a
+        // very deep one, and no water is lost
+        static void Spilt()
         {
+            var g = Box(852, 160); Fill(g, Mat.Water, 1, 1, 850, 100); int was = g.Count(Mat.Water); var clock = System.Diagnostics.Stopwatch.StartNew();
+            g.Spill(200, 5, Mat.Acid, 90); double ms = clock.Elapsed.TotalMilliseconds; int deep = g.Count(Mat.Acid); g.Spill(600, 60, Mat.Acid, 90); int pool = g.Count(Mat.Acid) - deep;
+            var shaft = Box(60, 60); Fill(shaft, Mat.Rock, 1, 1, 58, 40); Fill(shaft, Mat.Air, 30, 20, 31, 40); shaft.Spill(30, 21, Mat.Acid, 90);
+            var air = Box(100, 100); air.Spill(50, 50, Mat.Acid, 90);
+            add("a ball of acid leaves all it holds", air.Count(Mat.Acid) == 90 && pool == 90 && deep > 70 && shaft.Count(Mat.Acid) > 75 && g.Count(Mat.Water) == was, "of 90, in the air " + air.Count(Mat.Acid) + ", in a pool " + pool + ", 95 cells deep " + deep + " in " + ms.ToString("0.0") + " ms, in a shaft " + shaft.Count(Mat.Acid) + "; water " + g.Count(Mat.Water) + "/" + was);
+        }
+
+        // every two materials side by side, and one poured on the other: none makes matter out of nothing, and none keeps at it for ever
+        public static void Pairs(Action<string, bool, string> report)
+        {
+            add = report;
             int tried = 0; var grew = new List<string>(); var restless = new List<string>();
             for (int a = 1; a < Material.All.Length; a++)
                 for (int b = a; b < Material.All.Length; b++)

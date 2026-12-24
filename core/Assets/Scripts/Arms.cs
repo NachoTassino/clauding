@@ -17,7 +17,7 @@ public partial class App
     public bool firing;                              // the trigger is down
     public bool limitless;                           // the weapons never lack energy: for the sandbox
     Toolbar draws, guns;                             // the bar of each
-    static readonly System.Random Dice = new System.Random();
+    public static System.Random Dice = SelfTest.Wanted ? new System.Random(1) : new System.Random();
     const float Muzzle = 13;                         // cells from his shoulder
 
     Vector2 Shoulder => new Vector2(player.X + Player.Wide * .5f, player.Y + 19);

@@ -75,7 +75,8 @@ public class Shots
                     else
                     {
                         // off what does not live it bounces, if it still can
-                        ends = s.bounced >= p.bounces || on != null && on.Still; hits.Add(Now(x, y, on, ends));
+                        // (what waits for its time bounces until then, and once it lies there it no longer strikes what is under it)
+                        ends = !p.waits && s.bounced >= p.bounces || on != null && on.Still; if (ends || !p.waits || s.speed.magnitude > .5f) hits.Add(Now(x, y, on, ends));
                         if (ends) break;
                         s.bounced++; s.speed = Off(grid, s.at, s.speed) * p.keeps; s.gone = 0; continue;
                     }

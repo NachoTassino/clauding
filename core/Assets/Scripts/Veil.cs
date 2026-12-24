@@ -9,7 +9,7 @@ public class Veil
     readonly Cells grid;
     readonly Color32[] tones;
     const int Deep = 48;                       // rows into a bed of sand until the liquid over it no longer shows
-    public readonly Texture2D rows = new Texture2D(Figure.W, Figure.H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+    public static readonly Texture2D rows = new Texture2D(Figure.W, Figure.H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
     public readonly Color32[] over = new Color32[Figure.H];       // the same, over each row of the player's model
     readonly Color32[] laidOver = new Color32[Figure.W * Figure.H];      // and with the powder on him, cell by cell
 

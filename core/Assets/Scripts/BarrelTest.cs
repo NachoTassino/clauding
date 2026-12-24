@@ -116,8 +116,8 @@ public partial class SelfTest
             var b = Stand(300);
             for (int k = 0; k < 3; k++) for (int up = 3; up < 15; up++) if (k == 0) app.grid.Set(b.x0 - 1, b.y0 + up, m);
             app.Step();
-            bool bad = m <= Mat.Actor ? m == Mat.Fire : false;
-            bad |= m == Mat.Fire || m == Mat.Lava || m == Mat.Molten || m == Mat.MoltenGlass || m == Mat.Acid || m == Mat.Molecular || m == Mat.AcidVapour || m == Mat.Spark;
+            
+            bool bad = m == Mat.Fire || m == Mat.Lava || m == Mat.Molten || m == Mat.MoltenGlass || m == Mat.Acid || m == Mat.Molecular || m == Mat.AcidVapour || m == Mat.Spark;
             var now = Alive();
             if (now == null || now.hurt != bad) { all = false; harms.Add(m + (bad ? " DOES NOTHING" : " HURTS IT")); } else if (bad) harms.Add(m + " " + now.life.ToString("0.0"));
         }

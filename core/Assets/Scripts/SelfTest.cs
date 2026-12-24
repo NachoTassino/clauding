@@ -598,7 +598,6 @@ public partial class SelfTest : MonoBehaviour
         Cells g = null; Bodies bodies = null;
         void New(int w, int h) { bodies?.Clear(); g = Box(w, h); bodies = new Bodies(g); }
         void Run(int steps) { for (int i = 0; i < steps; i++) { bodies.Step(null); g.Step(); } }
-        float Cx(Bodies.Body b) => b.physics.position.x * App.CellsPerMetre;
         float Cy(Bodies.Body b) => b.physics.position.y * App.CellsPerMetre;
 
         // the same fall for all, and then each by its own weight: 32 high, it floats with density / 4 of it under
@@ -906,7 +905,6 @@ public partial class SelfTest : MonoBehaviour
         app.Reset(); app.bodies.Clear(); app.radius = 6;
         void Press(Toolbar.Button b, bool right = false) { var at = b.place.center * app.bar.Scale; var hit = app.bar.Under(at); if (right) hit.right?.Invoke(); else hit.left?.Invoke(); }
         Toolbar.Button Named(string start) => app.bar.buttons.Find(b => b.tip.StartsWith(start));
-        void Stroke(Vector2 a, Vector2 b, App.Tool with) { for (int i = 0; i <= 5; i++) { app.Use(Vector2.Lerp(a, b, i / 5f), with); app.Step(); } }
 
         app.Reset(); app.Step();
         string[] said = { app.Named(400, 5), app.Named(190, 30), app.Named(296, 22), app.Named(app.player.Cx + 2, app.player.Cy + 2), app.Named(400, 450) ?? "-", app.Named(-5, 5) ?? "-" };
@@ -1097,13 +1095,14 @@ public partial class SelfTest : MonoBehaviour
         Add("the astronaut fits his box, stands on his feet and moves", high - low + 1 >= 25 && high - low + 1 <= Player.Tall + 1 && Mathf.Abs(low - Figure.Below) <= 1 && changed > 60, (high - low + 1) + " cells tall over " + Player.Tall + ", his soles " + (low - Figure.Below) + " from the ground, " + changed + " cells change as he runs");
         try
         {
-            // all of them, or those named after --sections, so that several copies share them out
-            var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Speed", () => { Speed(); Sandbox(); }),
-                ("Wood", Wood), ("Objects", Objects), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos) };
+            // all of them, or those named after --sections, so that several copies share them out ("Picture": only the picture)
+            var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Pairs", () => MaterialTest.Pairs(Add)), ("Speed", () => { Speed(); Sandbox(); }),
+                ("Wood", Wood), ("Objects", Objects), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos), ("Picture", () => { }) };
             var took = new List<string>(); var watch = new System.Diagnostics.Stopwatch();
             foreach (var part in parts)
             {
                 if (Sections != null && Array.IndexOf(Sections, part.name) < 0) continue;
+                UnityEngine.Random.InitState(1); App.Dice = new System.Random(1);         // the same run every time: what fails, fails again
                 app.Reset(); app.bodies.Clear(); watch.Restart(); part.run(); took.Add(part.name + " " + watch.Elapsed.TotalSeconds.ToString("0"));
             }
             Add("seconds each section took", took.Count > 0, string.Join(", ", took));
@@ -1112,7 +1111,7 @@ public partial class SelfTest : MonoBehaviour
 
         // the report goes out before the picture, and the game closes even if the picture fails
         File.WriteAllText(Arg, JsonUtility.ToJson(report, true));
-        if (Sections != null) { Application.Quit(report.checks.TrueForAll(c => c.passed) ? 0 : 1); yield break; }
+        if (Sections != null && Array.IndexOf(Sections, "Picture") < 0) { Application.Quit(report.checks.TrueForAll(c => c.passed) ? 0 : 1); yield break; }
         bool pictured = false;
         try
         {

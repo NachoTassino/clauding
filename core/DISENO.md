@@ -6,7 +6,7 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 
 ## Medidas (tomadas de tu Noita)
 
-- Área de **854 × 484 celdas**: el doble de ancho y de alto que la imagen de Noita (427 × 242), vista toda a la vez. Se amplía en números enteros.
+- Sala de **1708 × 484 celdas**, vista por una ventana de 854 × 484 que sigue al jugador: el doble de ancho y de alto que la imagen de Noita (427 × 242). Se amplía en números enteros; con Z se ve entera.
 - **60 pasos por segundo.**
 - Jugador: caja de 10 × 28 celdas (lo que mide el astronauta), corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala. Pesa 1200 sobre lo que pisa; las cajas son de 32 × 32.
 
@@ -29,7 +29,7 @@ Agregados el 2026-12-22, con sus reacciones (las de Noita salvo donde se dice):
 |---|---|---|
 | Ácido | líquido, 2,9 | quema **agua** (esto no es de Noita, lo pidió el usuario), metal, roca, arena, madera, hielo y pólvora; lo quemado sale como gas inflamable y el ácido se gasta; con fuego o lava el ácido mismo se vuelve gas inflamable |
 | Gas inflamable | gas | sube, se junta bajo los techos; una chispa lo quema todo en cadena, aunque esté disperso (salta huecos de 7 celdas; paredes no), sin empujar |
-| Pólvora | polvo, 7 | fuego o lava la encienden; explota en cadena: lanza materia y cajas, rompe madera, derrite hielo; no rompe roca ni metal |
+| Pólvora | polvo, 7 | fuego o lava la encienden; explota en cadena: lanza materia y cajas, rompe madera, derrite hielo; mucha junta abre cráteres en la roca, y menos en el metal; un reguero fino no la marca |
 | Hielo | sólido fijo | fuego lo derrite en agua, lava lo evapora; congela la superficie del agua que toca |
 | Metal | sólido fijo | la lava lo derrite (en Noita pide un fuego más fuerte); el metal derretido fragua solo en el aire y en agua se vuelve arena de metal y vapor |
 
@@ -64,7 +64,7 @@ Agregar un material es agregar una fila.
 
 - Cada celda guarda material, velocidad de caída, vida y su propio tono (el grano viaja con la celda).
 - Bloques de 64 × 64 que solo se calculan si algo cambió.
-- Se recorre de abajo hacia arriba. En escritorio, los bloques en paralelo en damero.
+- Se recorre de abajo hacia arriba, en un solo hilo. En paralelo van solo las cuentas de los objetos, los niveles de los líquidos y el dibujo.
 - **Sin aire ni temperatura.** Noita no los usa, y eran la causa de que todo saliera volando.
 - Polvo: cae o resbala en diagonal. Líquido: cae, resbala y corre de costado. Gas: sube. Lo más denso se hunde.
 
@@ -308,7 +308,7 @@ cuerpos fuera de la grilla → Box2D → cuerpos a la grilla (desplazando) → j
 
 ## Código
 
-Proyecto aparte en `core/`. La simulación es C# sin nada de Unity (grilla, reglas, partículas, materiales). Unity solo pone Box2D, pantalla y teclado. Armas, mapas, enemigos, sonido e interfaz quedan afuera.
+Proyecto aparte en `core/`. La simulación es C# sin nada de Unity (grilla, reglas, partículas, materiales). Unity solo pone Box2D, pantalla y teclado. Mapas, enemigos y sonido quedan afuera; las armas y su menú se sumaron después.
 
 ## Cómo se aprueba
 

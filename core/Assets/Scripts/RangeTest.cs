@@ -58,7 +58,7 @@ public partial class SelfTest
         void Set() { Bare(); app.player.MoveTo(300, 12); app.immortal = true; app.bodies.harms.all.Clear(); }
         var ahead = new Vector2(500, 31);
         Set(); var d = Dummy(330); Load(Projectile.Explosion); Once(ahead); Go(6); Is("explosion " + Told(d).ToString("0") + ", him " + Told(app.player).ToString("0"), Told(d) > 15 && Told(app.player) > 5);
-        Set(); Load(Projectile.Blaze); Fill(app.grid, Mat.Wood, 322, 12, 326, 20); Once(ahead); Go(2); int fire = app.grid.Count(Mat.Fire); Go(20); Is("blaze " + fire, fire > 80 && Burning() > 0);
+        Set(); Load(Projectile.Blaze); Fill(app.grid, Mat.Wood, 322, 12, 326, 20); Once(ahead); Go(2); int fire = app.grid.Count(Mat.Fire); Go(20); Is("blaze " + fire, fire > 80 && MaterialTest.Burning(app.grid) > 0);
         // a pool beside him, and fire
         Set(); Fill(app.grid, Mat.Rock, 312, 12, 313, 22); Fill(app.grid, Mat.Rock, 345, 12, 346, 22); Fill(app.grid, Mat.Water, 314, 12, 344, 20); Go(40); Load(Projectile.FreezeField); Once(ahead); Go(120); int ice = app.grid.Count(Mat.Ice), left = app.grid.Count(Mat.Water); Fill(app.grid, Mat.Fire, 320, 40, 330, 50); Go(20); int flames = app.grid.Count(Mat.Fire); Is("ice " + ice + " of " + (ice + left) + ", flames " + flames, ice > 200 && flames < 20); Go(520); Is("the field ends", app.shots.Count == 0);
         Set(); d = Dummy(335); Fill(app.grid, Mat.Metal, 312, 12, 325, 16); Load(Projectile.SparkField); Once(ahead); bool charged = false; float shocked = 0; for (int i = 0; i < 400; i++) { app.Step(); shocked = Mathf.Max(shocked, Told(d)); charged |= app.grid.charge[13 * app.grid.W + 315] != 0; } Is("sparks " + shocked.ToString("0") + " " + charged, shocked > 5 && charged);
@@ -71,7 +71,6 @@ public partial class SelfTest
         Set(); Load(Module.Quarters, Module.Quarters, Module.Quarters, Projectile.LiquidVacuum); Once(ahead); Go(3); Is(app.shots.Count + " fields of 64", app.shots.Count <= 12); app.shots = new Shots();
         Add("each of those that stay does its own", wrong.Count == 0, (wrong.Count == 0 ? "" : "WRONG: " + string.Join("; ", wrong) + ". ") + string.Join("; ", told));
     }
-    int Burning() { int n = 0; for (int i = 0; i < app.grid.mat.Length; i++) if (app.grid.OnFire(i)) n++; return n; }
 
     void Jets()
     {
@@ -145,7 +144,7 @@ public partial class SelfTest
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var told = new List<string>();
         void With(Module m) { Bare(); app.player.MoveTo(300, 12); app.immortal = true; Load(Projectile.Bolt, m); app.target = new Vector2(400, 31); app.firing = false; app.bodies.harms.all.Clear(); }
-        With(Module.Torch); Fill(app.grid, Mat.Wood, 316, 24, 330, 40); Go(120); int burnt = Burning(); With(Module.Focus); Fill(app.grid, Mat.Wood, 316, 24, 330, 40); Go(120); Is("torch " + burnt, burnt > 5 && Burning() == 0);
+        With(Module.Torch); Fill(app.grid, Mat.Wood, 316, 24, 330, 40); Go(120); int burnt = MaterialTest.Burning(app.grid); With(Module.Focus); Fill(app.grid, Mat.Wood, 316, 24, 330, 40); Go(120); Is("torch " + burnt, burnt > 5 && MaterialTest.Burning(app.grid) == 0);
         With(Module.Torch); Go(200); Is("burnt by his torch", Told(app.player) == 0); With(Module.SparkTorch); Fill(app.grid, Mat.Metal, 316, 24, 330, 40); bool charged = false; for (int i = 0; i < 30; i++) { app.Step(); charged |= app.grid.charge[30 * app.grid.W + 320] != 0; } Is("electric torch", charged);
         float Blown(Module m, int x) { With(m); Go(260); app.grid.Detonate(x, 26, 40, Mat.Air, 0, Mat.Air); Go(4); return Told(app.player); }
         float bare = Blown(Module.Focus, 325), round = Blown(Module.Shield, 285), ahead = Blown(Module.FrontShield, 325), behind = Blown(Module.FrontShield, 285); Is("shield: " + bare + ", " + round + ", " + ahead + ", behind " + behind, bare > 10 && round == 0 && ahead == 0 && behind > 10);

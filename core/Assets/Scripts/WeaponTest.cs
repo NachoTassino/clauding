@@ -8,7 +8,7 @@ public partial class SelfTest
 {
     void Weapons()
     {
-        Rolled(); Sequence(); Struck(); Flight(); Mouse(); Carried(); Rocks(); Modules(); Bouncing(); Orbs();
+        Rolled(); Sequence(); Struck(); Flight(); Mouse(); Carried(); Rocks(); Clicks(); Killed(); Fuses(); Modules(); Bouncing(); Orbs();
         if (app.armed) app.Arm();
         app.firing = false; app.radius = 12;
     }
@@ -205,6 +205,63 @@ public partial class SelfTest
     }
 
     // the two ways of the mouse, and the pace of firing from his hands
+    // the buttons of the mouse as the game reads them: on the bar, on the menu, in the room
+    void Clicks()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); }
+        Bare(); app.player.MoveTo(100, 12); if (app.armed) app.Arm(); var menu = app.menu; app.pack.bag[0] = Module.Two; app.pack.bag[1] = Item.Rock;
+        var room = new Vector2(Screen.width * .5f, Screen.height * .75f); Vector2 bag = menu.Middle(new Spot(Place.Bag, 0)), next = menu.Middle(new Spot(Place.Bag, 5));
+        app.Click(room, true, false); Is("shoots when it draws", !app.firing); app.Click(room, false, false);
+        app.Arm(); app.held = 0; app.Click(room, true, false); Is("does not shoot", app.firing); app.Click(app.bar.Middle(app.bar.buttons[0]), true, false); Is("stops on the way over the bar", app.firing && app.armed); app.Click(room, false, false); Is("goes on shooting", !app.firing);
+        // on the menu it never shoots, not even if the menu closes with the button down
+        menu.open = true; app.pack.bag[5] = null; bag = menu.Middle(new Spot(Place.Bag, 0)); next = menu.Middle(new Spot(Place.Bag, 5));
+        app.Click(bag, true, false); Is("does not take it", menu.dragged != null && !app.firing); app.Click(next, true, true); Is("right does not let go of it", menu.dragged == null && app.pack.bag[0] == Module.Two); app.Click(next, false, false); Is("moved all the same", app.pack.bag[0] == Module.Two && app.pack.bag[5] == null);
+        app.Click(bag, true, false); app.Click(next, false, false); Is("not moved", app.pack.bag[5] == Module.Two && app.pack.bag[0] == null); app.Click(next, false, true); Is("not taken out", app.pack.bag[5] == null); app.Click(next, false, false);
+        app.Click(room, true, false); menu.open = false; app.Click(room, true, false); Is("shoots after the menu", !app.firing); app.Click(room, false, false);
+        // the other button throws what he holds, once
+        app.pack.items[0] = Item.Rock; app.held = app.arms.Length; int had = app.bodies.list.Count; app.Click(room, false, true); app.Click(room, false, true); Is("not thrown", app.bodies.list.Count == had + 1 && app.pack.items[0] == null); app.Click(room, false, false);
+        app.held = 0; app.Click(app.bar.Middle(app.bar.buttons[0]), true, false); Is("the bar does not answer, or shoots", !app.armed && !app.firing); app.Click(room, false, false);
+        Add("the buttons of the mouse do one thing at a time", wrong.Count == 0, wrong.Count == 0 ? "bar, menu, weapon and item" : "WRONG: " + string.Join(", ", wrong));
+    }
+
+    // he dies with the trigger down, a ghost beside him and a crate against him: nothing of his goes on, and he comes back and shoots
+    void Killed()
+    {
+        Bare(); app.immortal = false; app.limitless = true; app.player.MoveTo(300, 12); app.Step(); var home = app.arms[0]; Load(Module.Ghost, Projectile.Bolt); app.DropBox(new Vector2(330, 28), Mat.Metal);
+        app.target = new Vector2(600, 40); app.firing = true; Fill(app.grid, Mat.Lava, 290, 12, 299, 40); Fill(app.grid, Mat.Lava, 311, 12, 313, 40);
+        int died = -1, back = -1, fired = 0, body = 0, again = 0; string thrown = "";
+        try
+        {
+            for (int i = 0; i < 900 && again < 30; i++)
+            {
+                if (died >= 0 && back < 0) app.shots.list.Clear();
+                app.Step(); if (i % 10 == 0) { app.Pose(1 / 60f); app.Draw(); }
+                if (died < 0 && app.player.Dead) { died = i; app.pack.items[0] = Item.Rock; app.held = app.arms.Length; int n = app.bodies.list.Count; app.Throw(); if (app.bodies.list.Count != n) thrown = ", HE THROWS"; app.held = 0; }
+                else if (died >= 0 && back < 0) { if (!app.player.Dead) { back = i; app.shots.list.Clear(); } else { fired += app.shots.Count; body = Mathf.Max(body, app.grid.Count(Mat.Actor)); } }
+                else if (back >= 0) again++;
+            }
+        }
+        catch (Exception e) { thrown += ", " + e; }
+        int shoots = app.shots.Count;
+        Add("he dies shooting, and nothing of his goes on until he is back", died > 5 && back == died + 120 && fired == 0 && body == 0 && shoots > 0 && thrown == "" && app.player.Health == Player.Full, "dead after " + died + " steps, back after " + (back - died) + "; dead he fired " + fired + " and left " + body + " cells; back, " + shoots + " in the air" + thrown);
+        app.firing = false; app.limitless = false; app.immortal = true; app.arms[0] = home; app.shots = new Shots();
+    }
+
+    // what waits goes off at its time however it is thrown, and does not hammer what it lies on
+    void Fuses()
+    {
+        var told = new List<string>(); bool good = true;
+        foreach (var p in new[] { Projectile.Bomb, Projectile.Dynamite })
+            foreach (var way in new[] { new Vector2(1, 0), new Vector2(1, 1).normalized, new Vector2(0, -1) })
+            {
+                Bare(); app.shots.Launch(app.grid, new Vector2(300, 40), way, 0, p, 1); int n = 0; while (app.shots.Count > 0 && n < 400) { app.Step(); n++; }
+                told.Add(p.name + " " + n); good &= n >= p.life - p.more - 1 && n <= p.life + p.more + 1;
+            }
+        Bare(); var under = app.DropBox(new Vector2(300, 28), Mat.Wood); for (int i = 0; i < 30; i++) app.Step(); app.shots.Launch(app.grid, new Vector2(300, 60), Vector2.down, 0, Projectile.Bomb, .2f);
+        for (int i = 0; i < 100; i++) app.Step(); float moves = 0; for (int i = 0; i < 50; i++) { app.Step(); moves = Mathf.Max(moves, under.physics.linearVelocity.magnitude); }
+        Add("a bomb waits its three seconds however it is thrown", good && moves < .1f, string.Join(", ", told) + " steps; what it lies on moves at " + moves.ToString("0.00") + " m/s");
+    }
+
     void Mouse()
     {
         Bare(); app.player.MoveTo(100, 12); if (app.armed) app.Arm();

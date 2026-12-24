@@ -60,6 +60,7 @@ public class Toolbar
     public bool low;
     Vector2 Origin => low ? new Vector2((Screen.width - end * Scale) / 2, Screen.height - (Tall + 22) * Scale) : Vector2.zero;
     public bool Covers(Vector2 at) => low ? new Rect(Origin, new Vector2(end, Tall) * Scale).Contains(at) : at.y < Tall * Scale;          // `at` as the GUI has it: from the top left
+    public Vector2 Middle(Button b) => Origin + b.place.center * Scale;      // for the self-test
     public Button Under(Vector2 at) => buttons.Find(b => b.place.Contains((at - Origin) / Scale));
 
     // a piece of the material as it looks in the room: gases and flames with air between

@@ -40,7 +40,9 @@ public static class Build
 
     static void Player(string path, BuildTarget target)
     {
+        var began = System.DateTime.Now;
         var report = BuildPipeline.BuildPlayer(new[] { "Assets/Scenes/Main.unity" }, path, target, BuildOptions.None);
-        if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+        if (report.summary.result != BuildResult.Succeeded) { EditorApplication.Exit(1); return; }
+        if (System.IO.File.Exists(path)) System.IO.File.SetLastWriteTime(path, began);       // Unity leaves its date alone: Tools/test.ps1 tells by it a build older than the code
     }
 }

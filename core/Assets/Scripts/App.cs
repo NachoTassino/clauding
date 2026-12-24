@@ -216,10 +216,6 @@ public partial class App : MonoBehaviour
     {
         if (SelfTest.Wanted) return;
         var at = Pointer;
-        bool onBar = bar.Covers(at);
-        if (Input.GetMouseButtonDown(0)) { pressed = !onBar; if (onBar) bar.Under(at)?.left?.Invoke(); }
-        if (Input.GetMouseButtonDown(1)) { erasing = !onBar; if (onBar) bar.Under(at)?.right?.Invoke(); }
-        pressed &= Input.GetMouseButton(0); erasing &= Input.GetMouseButton(1);
         var cell = MouseCell();
         if (Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl)) Arm();
         if (Input.GetKeyDown(KeyCode.Tab)) { if (!armed) Arm(); menu.open = !menu.open; menu.dragged = null; }
@@ -230,9 +226,6 @@ public partial class App : MonoBehaviour
             for (int k = 0; k < arms.Length + pack.items.Length; k++) if (Input.GetKeyDown(KeyCode.Alpha1 + k)) held = k;
             Turn(-wheel);
             if (Input.GetKeyDown(KeyCode.E)) Pick();
-            if (menu.open && !onBar && Input.GetMouseButtonDown(0)) menu.Press(at);
-            if (Input.GetMouseButtonUp(0)) menu.Release(at);
-            if (menu.open && !onBar && Input.GetMouseButtonDown(1)) menu.Empty(at);
         }
         else
         {
@@ -243,8 +236,7 @@ public partial class App : MonoBehaviour
             if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
             radius = Mathf.Clamp(radius + wheel * 4, 1, 61);
         }
-        target = cell; firing = armed && pressed && !menu.open;
-        if (armed && !menu.open && !onBar && Input.GetMouseButtonDown(1)) Throw();
+        target = cell; Click(at, Input.GetMouseButton(0), Input.GetMouseButton(1));
         if (Input.GetKeyDown(KeyCode.I)) immortal = !immortal;
         if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
         if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
@@ -269,7 +261,21 @@ public partial class App : MonoBehaviour
         }
         if (!pressed && !erasing) Finish();
     }
-    bool pressed, erasing;                           // a button went down in the room, not on the bar, and is still down
+    bool pressed, erasing;                           // a button went down in the room, not on the bar nor the menu, and is still down
+    bool left, right;                                // the buttons, as they were the last time
+
+    // what the buttons of the mouse do where the pointer is: the bar first, then the menu, then the weapon in his hands
+    public void Click(Vector2 at, bool leftDown, bool rightDown)
+    {
+        bool onBar = bar.Covers(at), goes = leftDown && !left, clears = rightDown && !right, up = left && !leftDown; (left, right) = (leftDown, rightDown);
+        if (goes) pressed = !onBar && !menu.open; if (clears) erasing = !onBar;
+        pressed &= leftDown; erasing &= rightDown;
+        if (onBar) { var b = bar.Under(at); if (goes) b?.left?.Invoke(); if (clears) b?.right?.Invoke(); }
+        else if (armed && menu.open) { if (goes) menu.Press(at); if (clears) menu.Empty(at); }
+        else if (armed && clears) Throw();
+        if (armed && up) menu.Release(at);
+        firing = armed && pressed && !menu.open;
+    }
 
     // With Shift held a stroke is straight: along the way it sets out, level, upright or aslant, until Shift or the button is let go
     public bool straight;                            // Shift is down
@@ -534,7 +540,7 @@ public partial class App : MonoBehaviour
             GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
             if (!player.Dead && veil != null)
             {
-                figure.outline.SetTexture("_Veil", veil.rows);
+                figure.outline.SetTexture("_Veil", Veil.rows);
                 Graphics.DrawTexture(new Rect(x + (player.Cx + Player.Wide / 2 - Figure.W / 2) * scale, y + (H - player.Cy + Figure.Below - Figure.H) * scale, Figure.W * scale, Figure.H * scale), figure.picture, figure.outline);
             }
             // the light, over it; what of it falls outside the picture is cut off

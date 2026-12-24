@@ -178,6 +178,10 @@ namespace Core
             if (!In(x, y) || KindAt(x, y) == Kind.Static) return false;
             bool alight = Get(x, y) == Mat.Fire;
             if (Get(x, y) != Mat.Air) MakeRoom(new List<(int x, int y)> { (x, y) }, (X, Y) => X == x && Y == y, new List<(int x, int y)>(), x, 0, true);
+            return Appear(x, y, m, sideways, up, alight);
+        }
+        bool Appear(int x, int y, Mat m, float sideways, float up, bool alight)
+        {
             if (!Open(x, y)) return false;
             Set(x, y, m);
             int i = y * W + x;

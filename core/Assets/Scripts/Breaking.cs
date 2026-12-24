@@ -19,7 +19,7 @@ public partial class Bodies
     // the blows of the step just simulated, gathered before anything in the world changes
     void Struck()
     {
-        var blows = new List<(Body a, Body b, Vector2 at, float speed)>();
+        var blows = new List<(Body a, Body b, Vector2 at, float speed, float mass)>();
         foreach (var e in App.Physics.contactHitEvents)
         {
             if (!e.shapeA.isValid || !e.shapeB.isValid) continue;
@@ -27,22 +27,24 @@ public partial class Bodies
             Body a = list.Find(b => b.physics == pa), c = list.Find(b => b.physics == pb);
             if (a == null) (a, c) = (c, a);
             if (a == null) continue;
+            // (the weight is asked now: by its second blow of the step a body may be in pieces. What never moves is as good as the ground)
+            float mass = c == null || c.Still ? a.physics.mass : a.Still ? c.physics.mass : a.physics.mass * c.physics.mass / (a.physics.mass + c.physics.mass);
             // of all the points in which two things meet, the hardest
             int known = blows.FindIndex(k => k.a == a && k.b == c || k.a == c && k.b == a);
-            if (known < 0) blows.Add((a, c, e.point * Unit, e.approachSpeed)); else if (blows[known].speed < e.approachSpeed) blows[known] = (a, c, e.point * Unit, e.approachSpeed);
+            var blow = (a, c, e.point * Unit, e.approachSpeed, mass);
+            if (known < 0) blows.Add(blow); else if (blows[known].speed < e.approachSpeed) blows[known] = blow;
         }
         blows.Sort((p, q) => q.speed.CompareTo(p.speed));
         int broken = 0;
-        foreach (var (a, b, at, speed) in blows)
+        foreach (var (a, b, at, speed, mass) in blows)
         {
             if (broken >= Breaks || list.Count > Crowd) break;
-            float mass = b == null ? a.physics.mass : a.physics.mass * b.physics.mass / (a.physics.mass + b.physics.mass);
             float blow = speed * Mathf.Clamp(Mathf.Sqrt(mass / Heft), .35f, 1.25f);
             bool one = Snap(a, at, blow), other = b != null ? Snap(b, at, blow) : SnapRoom(a.before, at, blow);
             if (one) broken++; if (other) broken++;
             // what breaks gives way: the other goes on with most of the speed it had
-            if (other && !one) a.physics.linearVelocity = Vector2.Lerp(a.physics.linearVelocity, a.before, .65f);
-            if (one && !other && b != null) b.physics.linearVelocity = Vector2.Lerp(b.physics.linearVelocity, b.before, .65f);
+            if (other && !one && list.Contains(a)) a.physics.linearVelocity = Vector2.Lerp(a.physics.linearVelocity, a.before, .65f);
+            if (one && !other && b != null && list.Contains(b)) b.physics.linearVelocity = Vector2.Lerp(b.physics.linearVelocity, b.before, .65f);
         }
     }
 

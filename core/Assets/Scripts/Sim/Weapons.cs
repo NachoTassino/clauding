@@ -53,7 +53,7 @@ namespace Core
     public class Boost : Part
     {
         public float speed = 1;             // what it multiplies their speed by
-        public float harm, splash, falls;   // what it adds to their harm, to that round where they go off, and to how much they fall
+        public float harm, splash;          // what it adds to their harm, and to that round where they go off
         public int bounces, life, wide;     // to the times they bounce, to how long they fly, and to the radius they break
         public bool pierces;                // they go through what lives
         public float homes, steady = 1, sees;    // they turn towards what lives and is no nearer to them than `sees`: see Shots
@@ -61,7 +61,7 @@ namespace Core
 
         public void Add(Boost b)
         {
-            speed = Math.Min(20, speed * b.speed); harm += b.harm; splash += b.splash; falls += b.falls; bounces += b.bounces; life += b.life; wide += b.wide;
+            speed = Math.Min(20, speed * b.speed); harm += b.harm; splash += b.splash; bounces += b.bounces; life += b.life; wide += b.wide;
             pierces |= b.pierces; if (b.homes > homes) (homes, steady) = (b.homes, b.steady); sees = Math.Max(sees, b.sees); if (b.trails != Mat.Air) trails = b.trails;
         }
     }
@@ -79,7 +79,7 @@ namespace Core
         public bool twice, again;           // all that has gone out in this shot goes out once more; it goes back to the first slot, with no recharge
 
         // what a projectile must be like for this to do something to it. A module that does nothing to one does it no harm either
-        public Trait Needs => pierces ? Trait.Spent : (speed != 1 || falls != 0 || life != 0 || trails != Mat.Air ? Trait.Flies : 0) | (homes > 0 ? Trait.Steers : 0) | (bounces != 0 ? Trait.Stops : 0) | (harm != 0 ? Trait.Strikes : 0) | (wide != 0 ? Trait.Opens : 0);
+        public Trait Needs => pierces ? Trait.Spent : (speed != 1 || life != 0 || trails != Mat.Air ? Trait.Flies : 0) | (homes > 0 ? Trait.Steers : 0) | (bounces != 0 ? Trait.Stops : 0) | (harm != 0 ? Trait.Strikes : 0) | (wide != 0 ? Trait.Opens : 0);
         public bool Helps(Projectile p) => Needs == 0 || (Needs & p.Traits) != 0;
 
         public static readonly Module
@@ -175,7 +175,7 @@ namespace Core
             var p = (Projectile)MemberwiseClone();
             // (one that does not fly strikes nothing: its harm is all round it)
             if (Has(Trait.Strikes) && b.harm != 0) if (fastest == 0) p.splash = Math.Max(1, splash + b.harm); else p.harm = harm > 0 ? Math.Max(1, harm + b.harm) : Math.Max(0, b.harm);
-            if (Has(Trait.Flies)) { p.falls += b.falls; p.life += b.life; if (b.trails != Mat.Air) p.trails = b.trails; }
+            if (Has(Trait.Flies)) { p.life += b.life; if (b.trails != Mat.Air) p.trails = b.trails; }
             if (Has(Trait.Spent)) p.pierces |= b.pierces;
             if (Has(Trait.Stops) && b.bounces > 0) { p.bounces += b.bounces; if (p.keeps == 0) p.keeps = .8f; }
             if (Has(Trait.Opens))
@@ -486,10 +486,20 @@ namespace Core
         // so many cells of something come out there, making room for themselves
         public void Spill(int cx, int cy, Mat m, int amount)
         {
-            for (int k = 0; k < amount; k++)
+            // as many at a time as there are different cells: finding room for one costs as much as for all of them
+            // shortcut: more than 60 cells under a surface up to one in six finds no room and is lost, let MakeRoom look higher if it shows
+            while (amount > 0)
             {
-                double angle = 2 * Math.PI * Chance(), far = 5 * Math.Sqrt(Chance()); int x = cx + (int)Math.Round(Math.Cos(angle) * far), y = cy + (int)Math.Round(Math.Sin(angle) * far);
-                Spout(x, y, m, (float)Math.Cos(angle) * .7f * Chance(), (float)Math.Sin(angle) * .7f * Chance() + .3f);
+                var fresh = new Dictionary<(int x, int y), (double angle, bool alight)>(); var full = new List<(int x, int y)>(); int placed = 0;
+                for (int k = 0; k < amount; k++)
+                {
+                    double angle = 2 * Math.PI * Chance(), far = 5 * Math.Sqrt(Chance()); int x = cx + (int)Math.Round(Math.Cos(angle) * far), y = cy + (int)Math.Round(Math.Sin(angle) * far);
+                    if (In(x, y) && KindAt(x, y) != Kind.Static && fresh.TryAdd((x, y), (angle, Get(x, y) == Mat.Fire)) && Get(x, y) != Mat.Air) full.Add((x, y));
+                }
+                if (full.Count > 0) MakeRoom(full, (X, Y) => fresh.ContainsKey((X, Y)), new List<(int x, int y)>(), cx, 0, true);
+                foreach (var c in fresh) if (Appear(c.Key.x, c.Key.y, m, (float)Math.Cos(c.Value.angle) * .7f * Chance(), (float)Math.Sin(c.Value.angle) * .7f * Chance() + .3f, c.Value.alight)) placed++;
+                if (placed == 0) return;
+                amount -= placed;
             }
         }
 

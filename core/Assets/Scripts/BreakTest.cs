@@ -12,6 +12,24 @@ public partial class SelfTest
         Window();
         Tank();
         Barged();
+        Twice();
+    }
+
+    // a bar of glass that lands on two blocks at once is struck twice in the same step, and the second blow finds it in pieces
+    void Twice()
+    {
+        int complaints = 0; void Heard(string what, string where, LogType kind) { if (kind != LogType.Log) complaints++; }
+        Application.logMessageReceived += Heard; int broken = 0;
+        for (int go = 0; go < 6; go++)
+        {
+            Bare(); foreach (int x in new[] { 350, 450 }) app.bodies.Drop(new Vector2(x, 28), 32, 32, Mat.Metal); for (int i = 0; i < 60; i++) app.Step();
+            app.bodies.Drop(new Vector2(400, 150), 130, 14, Mat.Glass); for (int i = 0; i < 60; i++) app.Step(); if (app.bodies.list.Count > 3) broken++;
+        }
+        Application.logMessageReceived -= Heard;
+        // on a dummy, which has no weight, it breaks as on the ground
+        int On(bool dummy) { Bare(); if (dummy) Dummy(400); app.bodies.Drop(new Vector2(400, dummy ? 80 : 53), 32, 32, Mat.Glass); for (int i = 0; i < 40; i++) app.Step(); return app.bodies.list.Count - (dummy ? 1 : 0); }
+        int ground = On(false), post = On(true);
+        Add("struck twice at once, glass breaks and nothing complains", complaints == 0 && broken == 6 && ground > 1 && post > 1, broken + " of 6 broken, " + complaints + " complaints; from 25 cells up, " + ground + " pieces on the ground and " + post + " on a dummy");
     }
 
     // glass breaks from lower than ice, and neither from a step's height; what breaks is still most of it there

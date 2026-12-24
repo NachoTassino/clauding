@@ -6,7 +6,7 @@ public static class Back { [DllImport("user32.dll")] public static extern IntPtr
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint flags); }
 '@
 $before = [Back]::GetForegroundWindow()
-$i = New-Object System.Diagnostics.ProcessStartInfo $exe, "-screen-width 1720 -screen-height 980 -screen-fullscreen 0 -logFile `"$report.log`" --self-test `"$report`""
+$i = New-Object System.Diagnostics.ProcessStartInfo $exe, "-screen-width 1720 -screen-height 980 -screen-fullscreen 0 -logFile `"$report.log`" --self-test `"$report`" --sections Picture"
 $i.UseShellExecute = $true; $i.WindowStyle = 'Minimized'
 $p = [System.Diagnostics.Process]::Start($i); $end = (Get-Date).AddSeconds($most); $sent = $false; $front = 0; $n = 0
 while (-not $p.HasExited -and (Get-Date) -lt $end) {

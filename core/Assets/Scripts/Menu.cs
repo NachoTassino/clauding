@@ -105,8 +105,9 @@ public class Menu
         else if (from.place == Place.Arm) app.held = from.index;
         else if (from.place == Place.Item) app.held = app.pack.arms.Length + from.index;
     }
-    // the other button takes out what is there, for good: it is a sandbox, and there is more on the shelf
-    public void Empty(Vector2 mouse) { var s = Under(mouse); if (open && s != null && s.Value.place != Place.Shelf) app.pack.Put(null, s.Value); }
+    // the other button takes out what is there, for good: it is a sandbox, and there is more on the shelf. While he drags
+    // something it only lets go of it
+    public void Empty(Vector2 mouse) { if (dragged != null) { dragged = null; return; } var s = Under(mouse); if (open && s != null && s.Value.place != Place.Shelf) app.pack.Put(null, s.Value); }
 
     // ---- how it looks
     static readonly Color Line = new Color(.36f, .36f, .45f), Ground = new Color(.07f, .07f, .1f, .9f), Gold = new Color(1, .78f, .25f), Faint = new Color(.66f, .67f, .74f), Good = new Color(.5f, .95f, .55f), Bad = new Color(1, .5f, .48f);
