@@ -36,7 +36,7 @@ public partial class App
         }
     }
 
-    static int Ground => H == Level.H ? 1 << 20 : H > 484 ? 1508 : 56; const int First = 140, Second = 236, Third = 334;      // where he stands on each floor
+    static int line; static int Ground => H == Level.H ? line : H > 484 ? 1508 : 56; const int First = 140, Second = 236, Third = 334;      // where he stands on each floor
     (int x, int y) Home => level != null ? (Here(Level.Cell(level.map.start)).x - Player.Wide / 2, Here(Level.Cell(level.map.start)).y) : H > 484 ? (Wide / 2 - 5, Ground) : (90, Ground);
 
     void Gallery()

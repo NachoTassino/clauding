@@ -17,7 +17,7 @@ public static class Backdrop
     public class Layer { public string file; public float goes, lit; public int x, y, w, h, sky; public bool round; public byte[] i; public Color32[] few, whole; }
     // where the window on the level is, and how much slower than in the room these layers were made for they go: they are to reach from one end to the other of any
     public static Vector2 At, Slow = Vector2.one; static float Gone(float left) => (left + At.x) * Slow.x; static float Risen(float low) => (low + At.y) * Slow.y;
-    public const int Begins = 1280;             // the row at the foot of the window when he begins
+    public const int Begins = 1280; public static float Begun = Begins;             // the row at the foot of the window when he begins; and, where it is a level, of the world. The land and the sky are only seen near it, and go as they do in the room
 
     // from the nearest to the furthest: the walls of the caves, three; the land, three; what is in the sky, and the stars
     const int Walls = 3, Lands = 3;
@@ -64,7 +64,7 @@ public static class Backdrop
     // one row of the room as it is seen in layers. `left`, `low`: the cell at the bottom left corner of the window; `step`: how much of a cell of the picture goes to one of the room, less than 1 when more of the room is seen than the layers are made for
     static void Deep(Color32[] into, int start, int y, int from, int count, Glow glow, int ground, int left, int low, float step)
     {
-        var l = All[shown]; var dust = new Color32((byte)(l.mist >> 16), (byte)(l.mist >> 8), (byte)l.mist, 255); var light = new Glow.Ray(glow, from, y); bool any = glow.Any(from, from + count, y); Span<int> row = stackalloc int[8], shift = stackalloc int[8]; for (int n = 0; n < 8; n++) { var a = l.layers[n]; int r = Mathf.FloorToInt((y - low) * step + a.goes * (n < Walls ? Risen(low) : Risen(low) - Begins)) + a.y; row[n] = Mathf.Clamp(r, 0, a.h - 1) * a.w; if (n >= Walls && n < 7 && r >= a.h || n == 6 && r < 0) row[n] = -1; shift[n] = Mathf.FloorToInt(a.goes * Gone(left)) + a.x; }
+        var l = All[shown]; var dust = new Color32((byte)(l.mist >> 16), (byte)(l.mist >> 8), (byte)l.mist, 255); var light = new Glow.Ray(glow, from, y); bool any = glow.Any(from, from + count, y); Span<int> row = stackalloc int[8], shift = stackalloc int[8]; for (int n = 0; n < 8; n++) { var a = l.layers[n]; int r = Mathf.FloorToInt((y - low) * step + a.goes * (n < Walls ? Risen(low) : low + At.y - Begun)) + a.y; row[n] = Mathf.Clamp(r, 0, a.h - 1) * a.w; if (n >= Walls && n < 7 && r >= a.h || n == 6 && r < 0) row[n] = -1; shift[n] = Mathf.FloorToInt(a.goes * Gone(left)) + a.x; }
         float mist = .5f * Mathf.Exp(-Mathf.Max(0, row[5] < 0 ? 300 : row[5] / l.layers[5].w - l.layers[5].sky + 30) / 46f); int haze = (int)(mist * 256); bool edge = y > ground - 34 && y <= ground, under = y <= ground - 34;
         for (int k = 0; k < count; k++)
         {
@@ -88,7 +88,7 @@ public static class Backdrop
             for (int n = 0; n < 8; n++) { var a = l.layers[n]; Card.Layer(n, a.w, a.h, a.i, a.whole); if (a.few != null) Array.Copy(a.few, 0, all, n * wide, 256); } for (int x = 0; x < wide; x++) all[8 * wide + x].r = (byte)(Mathf.Clamp01(Skin.Value(x, 0, 34, 40, 77)) * 255 + .5f); Card.Colours(all, wide);
         }
         says[11] = l.layers[5].sky; says[12] = (byte)(l.mist >> 16); says[13] = (byte)(l.mist >> 8); says[14] = (byte)l.mist;
-        for (int n = 0; n < 8; n++) { var a = l.layers[n]; int k = 20 + n * 4; says[k] = a.goes * Gone(left); says[k + 1] = a.goes * (n < Walls ? Risen(low) : Risen(low) - Begins); says[k + 2] = a.lit; says[k + 3] = a.y; k += 32; says[k] = a.w; says[k + 1] = a.h; says[k + 2] = a.round ? 1 : 0; says[k + 3] = a.x; }
+        for (int n = 0; n < 8; n++) { var a = l.layers[n]; int k = 20 + n * 4; says[k] = a.goes * Gone(left); says[k + 1] = a.goes * (n < Walls ? Risen(low) : low + At.y - Begun); says[k + 2] = a.lit; says[k + 3] = a.y; k += 32; says[k] = a.w; says[k + 1] = a.h; says[k + 2] = a.round ? 1 : 0; says[k + 3] = a.x; }
     }
     public static bool Layered => All[shown].ready;
     public static void Wait() { painting?.Wait(); if (All[chosen].near != null || All[chosen].file == null) shown = chosen; }

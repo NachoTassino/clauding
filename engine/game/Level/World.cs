@@ -23,7 +23,7 @@ public partial class App
     // what goes by where the window is: the physics keep the places of the world, and what is behind goes with it, slower the larger the level
     void Fit()
     {
-        var (x, y) = Corner; PhysicsWorld.Origin = new Vector2(x, y) / CellsPerMetre; Backdrop.At = new Vector2(x, y); Backdrop.Slow = level == null ? Vector2.one : new Vector2((Wide - WideView) / (float)(Map.Wide - WideView), 1400f / (Map.High - HighView));
+        var (x, y) = Corner; PhysicsWorld.Origin = new Vector2(x, y) / CellsPerMetre; Backdrop.At = new Vector2(x, y); Backdrop.Slow = level == null ? Vector2.one : new Vector2((Wide - WideView) / (float)(Map.Wide - WideView), Backdrop.Begins / (level.map.start.y * Map.Point - 228f)); Backdrop.Begun = level == null ? Backdrop.Begins : level.map.start.y * Map.Point - 228; if (level != null) line = level.map.Line * Map.Point - y;
     }
 
     // ---- the window goes along

@@ -12,9 +12,12 @@ using Vector2 = Engine.Vector2;
 // blue, where he begins; magenta, the portal. Those called `sala-` are strewn about; a new one is only another file
 public sealed class Map
 {
-    public const int Point = 8, ScreensWide = 16, ScreensHigh = 32, Wide = 27 * Core.Cells.Zone, High = 31 * Core.Cells.Zone;      // (whole zones: a little over 16 x 32 windows of 854 x 484)
+    public const int Point = 8, ScreensWide = 16, ScreensHigh = 24, Wide = 27 * Core.Cells.Zone, High = 23 * Core.Cells.Zone;      // (whole zones: a little over 16 x 24 windows of 854 x 484)
     public const int W = Wide / Point, H = High / Point; const int Screen_ = 854 / Point, Row = 484 / Point;
-    const int Edge = 14;                                             // points of rock all round it
+    const int Edge = 14;                                             // points of rock all round it, but over it
+    // he begins on the surface: over it there is only sky, two windows and a half of it. Up to which point there is ground in each column; and the foot of the lowest of it, from where down what is behind is a cave
+    public const int Surface = H - 5 * Row / 2; public readonly int[] top = new int[W]; public int Line { get { int least = H; foreach (int t in top) least = Math.Min(least, t); return least - 4; } }
+    int Under(float x, float r) { int least = H; for (int k = Math.Max(0, (int)(x - r)); k <= Math.Min(W - 1, (int)(x + r)); k++) least = Math.Min(least, top[k]); return least; }
     public enum Is : byte { Open, Rock, Hard, Wall }                 // Wall: rock with a straight edge, of something built; Hard: that nothing breaks
     public readonly byte[] at = new byte[W * H]; public readonly int seed; public int tries;
     public (int x, int y) start, portal; public readonly List<(int x0, int y0, int x1, int y1, string name)> rooms = new List<(int, int, int, int, string)>(); public readonly List<List<(int x, int y)>> ways = new List<List<(int x, int y)>>();
@@ -31,11 +34,11 @@ public sealed class Map
         new Band("grietas", 14, 28, 24, 46, 4.2f, 7, 0, .5f), new Band("galerías", 34, 66, 10, 18, 4.5f, 8, .25f, .35f),
         new Band("cavernas", 44, 84, 26, 44, 5, 10, .8f, .4f), new Band("vetas", 22, 44, 12, 26, 4, 6.5f, .3f, .6f),
     };
-    static Band BandAt(int y) => Bands[Math.Clamp((H - 1 - y) * Bands.Length / H, 0, Bands.Length - 1)];
+    static Band BandAt(int y) => Bands[Math.Clamp((Surface - y) * Bands.Length / Surface, 0, Bands.Length - 1)];
     // which it is at a point: one runs into the next along a ragged line, not at a height
-    int KindAt(int x, int y) => Math.Clamp((int)((H - 1 - y + (Noise(x, y, 90, 70) - .5f) * 130 + (Noise(x, y, 30, 71) - .5f) * 40) * Bands.Length / H), 0, Bands.Length - 1);
+    int KindAt(int x, int y) => Math.Clamp((int)((Surface - y + (Noise(x, y, 90, 70) - .5f) * 130 + (Noise(x, y, 30, 71) - .5f) * 40) * Bands.Length / Surface), 0, Bands.Length - 1);
 
-    sealed class Node { public float x, y, w, h; public bool must; public string room; public List<(int x, int y)> doors; public readonly List<int> to = new List<int>(); }
+    sealed class Node { public float x, y, w, h; public bool must, mouth; public string room; public List<(int x, int y)> doors; public readonly List<int> to = new List<int>(); }
     readonly List<Node> nodes = new List<Node>();
 
     public Map(int seed)
@@ -46,24 +49,39 @@ public sealed class Map
 
     bool Make()
     {
-        Array.Fill(at, (byte)Is.Rock); Array.Clear(kept); nodes.Clear(); rooms.Clear(); ways.Clear(); start = portal = default;
-        // what must be there: he begins in the window 8 : 8, counted from the top left
-        Place("inicio", (int)(8.5f * Screen_), H - (int)(8.5f * Row), true); Place("portal", dice.Of((int)(W * .14f), (int)(W * .86f)), 62, true);
+        Land(); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) at[y * W + x] = (byte)(y > top[x] ? Is.Open : Is.Rock); Array.Clear(kept); nodes.Clear(); rooms.Clear(); ways.Clear(); start = portal = default;
+        // what must be there: he begins in the middle of the surface
+        Place("inicio", Begins, Surface + 4, true); Place("portal", dice.Of((int)(W * .14f), (int)(W * .86f)), 62, true);
+        // the ways into the ground, on both sides of him
+        foreach (float part in new[] { .13f, .33f, .45f, .64f, .86f }) { float x = W * (part + dice.Of(-.028f, .028f)); nodes.Add(new Node { x = x, y = top[(int)x] - 32, w = 14, h = 18, mouth = true }); }
         // places kept for what is to come, far from each other, one or two to a band
-        var kept_ = 0; for (int n = 0; n < 400 && kept_ < 7; n++) { int y = H - 100 - (int)((kept_ + dice.Of(.15f, .85f)) * (H - 260) / 7); int x = dice.Of(90, W - 90); if (!Free(x, y, 170)) continue; Place("lugar", x, y, true); kept_++; }
+        var kept_ = 0; for (int n = 0; n < 400 && kept_ < 7; n++) { int y = Surface - 80 - (int)((kept_ + dice.Of(.15f, .85f)) * (Surface - 240) / 7); int x = dice.Of(90, W - 90); if (!Free(x, y, 170)) continue; Place("lugar", x, y, true); kept_++; }
         // and all the rest: chambers on a loose net, some of them drawn by hand
         const int Across = 112, Down = 74; var hand = Names(); int last = -1;
-        for (int gy = 0; gy * Down < H - 2 * Edge - 40; gy++) for (int gx = 0; gx * Across < W - 2 * Edge - 40; gx++)
+        for (int gy = 0; gy * Down < Surface - 2 * Edge - 40; gy++) for (int gx = 0; gx * Across < W - 2 * Edge - 40; gx++)
         {
-            int x = Edge + 30 + (int)((gx + (gy % 2) * .5f + dice.Of(.12f, .88f)) * Across), y = Edge + 24 + (int)((gy + dice.Of(.15f, .85f)) * Down); if (x > W - Edge - 34 || y > H - Edge - 30 || dice.Chance(.12f) || !Free(x, y, 74)) continue;
+            int x = Edge + 30 + (int)((gx + (gy % 2) * .5f + dice.Of(.12f, .88f)) * Across), y = Edge + 24 + (int)((gy + dice.Of(.15f, .85f)) * Down); if (x > W - Edge - 34 || y > top[Math.Min(W - 1, x)] - 52 || dice.Chance(.12f) || !Free(x, y, 74)) continue;
             var b = BandAt(y); if (hand.Count > 0 && dice.Chance(.16f) && Free(x, y, 120)) { int k; do k = dice.Of(0, hand.Count); while (k == last && hand.Count > 1); last = k; if (Place(hand[k], x, y, false)) continue; }
             // (now and then one several windows wide, that is remembered)
-            float large = Free(x, y, 190) && dice.Chance(.10f) ? dice.Of(1.9f, 2.6f) : 1, nw = dice.Of(b.w0, b.w1) * large, nh = dice.Of(b.h0, b.h1) * large; nodes.Add(new Node { x = Math.Clamp(x, Edge + nw * .75f + 12, W - Edge - nw * .75f - 12), y = Math.Clamp(y, Edge + nh * .8f + 10, H - Edge - nh * .8f - 10), w = nw, h = nh });
+            float large = Free(x, y, 190) && dice.Chance(.10f) ? dice.Of(1.9f, 2.6f) : 1, nw = dice.Of(b.w0, b.w1) * large, nh = dice.Of(b.h0, b.h1) * large; nodes.Add(new Node { x = Math.Clamp(x, Edge + nw * .75f + 12, W - Edge - nw * .75f - 12), y = Math.Clamp(y, Edge + nh * .8f + 10, Math.Max(Edge + nh * .8f + 11, Under(x, nw * .8f + 12) - nh * .8f - 16)), w = nw, h = nh });
         }
-        Join(); foreach (var n in nodes) if (n.room == null) Chamber(n);
-        for (int a = 0; a < nodes.Count; a++) foreach (int b in nodes[a].to) if (b > a) Way(nodes[a], nodes[b]);
+        Join(); foreach (var n in nodes) if (n.mouth) Mouth(n); else if (n.room == null) Chamber(n);
+        for (int a = 1; a < nodes.Count; a++) foreach (int b in nodes[a].to) if (b > a) Way(nodes[a], nodes[b]);
         Grow(); Weather(); Fill(); Rest(); return Open_();
     }
+
+    const int Begins = (int)(8.5f * Screen_);
+    // the surface: low hills, even where he lands, that go up at both ends of the level
+    void Land()
+    {
+        for (int x = 0; x < W; x++)
+        {
+            float side = Math.Clamp(1 - Math.Min(x, W - 1 - x) / 95f, 0, 1), away = Math.Clamp((Math.Abs(x - Begins) - 34) / 44f, 0, 1); away = away * away * (3 - 2 * away);
+            top[x] = Surface + (int)(away * ((Noise(x, 0, 110, 20) - .5f) * 26 + (Noise(x, 0, 31, 21) - .5f) * 12 + (Noise(x, 0, 12, 22) - .5f) * 4) + side * side * 105);
+        }
+    }
+    // a pit that goes down aslant, wide at the surface
+    void Mouth(Node n) { float lean = dice.Of(10f, 20f) * (dice.Chance(.5f) ? 1 : -1), high = top[(int)n.x] + 8 - n.y; for (int k = 0; k <= 40; k++) { float t = k / 40f; Dig(n.x + lean * t * t + (Noise(k, 3, 9, 23) - .5f) * 5, n.y + high * t, 6.5f + 8 * t * t, 6); } }
 
     bool Free(float x, float y, float r) { foreach (var n in nodes) if ((n.x - x) * (n.x - x) + (n.y - y) * (n.y - y) * 1.6f < (n.must ? Math.Max(r, 110) * Math.Max(r, 110) : r * r)) return false; return true; }
 
@@ -92,11 +110,12 @@ public sealed class Map
     void Join()
     {
         int n = nodes.Count; var all = new List<(float cost, int a, int b)>();
-        for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) { float dx = nodes[a].x - nodes[b].x, dy = nodes[a].y - nodes[b].y, d = MathF.Sqrt(dx * dx + dy * dy); if (d < 260) all.Add((d * dice.Of(.7f, 1.5f) * (Math.Abs(dy) > 2.2f * Math.Abs(dx) ? 1.35f : 1), a, b)); }
+        for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) { if (a == 0) { if (nodes[b].mouth) all.Add((Math.Abs(nodes[b].x - nodes[a].x) * .1f, a, b)); continue; } if (nodes[a].mouth && nodes[b].mouth) continue; float dx = nodes[a].x - nodes[b].x, dy = nodes[a].y - nodes[b].y, d = MathF.Sqrt(dx * dx + dy * dy); if (d < 260) all.Add((d * dice.Of(.7f, 1.5f) * (Math.Abs(dy) > 2.2f * Math.Abs(dx) ? 1.35f : 1), a, b)); }
         all.Sort(); var root = new int[n]; for (int i = 0; i < n; i++) root[i] = i; int Root(int i) { while (root[i] != i) i = root[i] = root[root[i]]; return i; }
         bool Doors(int i) => nodes[i].must && nodes[i].room == "portal" && nodes[i].to.Count >= 2;
         void Tie(int a, int b) { if (!nodes[a].to.Contains(b)) { nodes[a].to.Add(b); nodes[b].to.Add(a); } }
         foreach (var (_, a, b) in all) { if (Doors(a) || Doors(b)) continue; int x = Root(a), y = Root(b); if (x == y) continue; root[x] = y; Tie(a, b); }
+        foreach (var (_, a, b) in all) if (a > 0 && !Doors(a) && !Doors(b) && (nodes[a].mouth && nodes[a].to.TrueForAll(k => k == 0) || nodes[b].mouth && nodes[b].to.TrueForAll(k => k == 0))) Tie(a, b);      // (every way in leads somewhere)
         // (dead ends are worth going into only now and then: most get a second way)
         foreach (var (cost, a, b) in all) if (!nodes[a].to.Contains(b) && !Doors(a) && !Doors(b) && cost < 190 && nodes[a].to.Count < 4 && nodes[b].to.Count < 4 && dice.Chance(nodes[a].to.Count < 2 || nodes[b].to.Count < 2 ? .6f : .2f)) Tie(a, b);
         var near = new List<(int b, float d)>[n]; for (int i = 0; i < n; i++) near[i] = new List<(int, float)>(); foreach (var (cost, a, b) in all) { near[a].Add((b, cost)); near[b].Add((a, cost)); } var used = new HashSet<int>(); int from = 0, to = 1;
@@ -140,7 +159,7 @@ public sealed class Map
         {
             float dx = tx - x, dy = ty - y, d = MathF.Sqrt(dx * dx + dy * dy); if (d < 2) break; float turn = (Noise(k, 0, 17, which) - .5f) * 3.4f * bend * Math.Min(1, d / 26);
             if (Math.Abs(dy) > Math.Abs(dx) * 1.4f && d > 18) turn += MathF.Sin(k * .085f + which) * .8f;
-            float angle = MathF.Atan2(dy, dx) + turn; x = Math.Clamp(x + MathF.Cos(angle), Edge + r, W - Edge - r); y = Math.Clamp(y + MathF.Sin(angle), Edge + r, H - Edge - r); float now = r * (.62f + .5f * Noise(k, 9, 13, which + 1) + .75f * MathF.Pow(Noise(k, 4, 41, which + 2), 2)); Dig(x, y, Math.Max(3.6f, now), Math.Max(3.6f, now * .92f));
+            float angle = MathF.Atan2(dy, dx) + turn; x = Math.Clamp(x + MathF.Cos(angle), Edge + r, W - Edge - r); y = Math.Clamp(y + MathF.Sin(angle), Edge + r, Math.Min(H - Edge, top[(int)x] - 8) - r); float now = r * (.62f + .5f * Noise(k, 9, 13, which + 1) + .75f * MathF.Pow(Noise(k, 4, 41, which + 2), 2)); Dig(x, y, Math.Max(3.6f, now), Math.Max(3.6f, now * .92f));
         }
     }
 
@@ -148,7 +167,7 @@ public sealed class Map
     // veins branch off thin. Where it is wide, something stands or hangs in it
     void Grow()
     {
-        var far = new float[at.Length]; for (int i = 0; i < at.Length; i++) far[i] = at[i] == 0 ? 0 : 99;
+        var far = new float[at.Length]; for (int i = 0; i < at.Length; i++) far[i] = at[i] == 0 && i / W <= top[i % W] ? 0 : 99;
         for (int y = 1; y < H; y++) for (int x = 1; x < W - 1; x++) { int i = y * W + x; far[i] = Math.Min(far[i], Math.Min(Math.Min(far[i - 1], far[i - W]) + 1, Math.Min(far[i - W - 1], far[i - W + 1]) + 1.4f)); }
         for (int y = H - 2; y > 0; y--) for (int x = W - 2; x > 0; x--) { int i = y * W + x; far[i] = Math.Min(far[i], Math.Min(Math.Min(far[i + 1], far[i + W]) + 1, Math.Min(far[i + W - 1], far[i + W + 1]) + 1.4f)); }
         var into = new float[at.Length]; for (int i = 0; i < at.Length; i++) into[i] = at[i] != 0 ? 0 : 99;
@@ -157,7 +176,7 @@ public sealed class Map
         {
             for (int x = Edge; x < W - Edge; x++)
             {
-                int i = y * W + x; if (kept[i]) continue; int kind = KindAt(x, y); float side = Math.Min(Math.Min(x - Edge, W - Edge - x), Math.Min(y - Edge, H - Edge - y)); float wx = x + (Noise(x, y, 26, 60) - .5f) * 22, wy = y + (Noise(x, y, 26, 61) - .5f) * 22;
+                int i = y * W + x; if (kept[i] || y > top[x]) continue; int kind = KindAt(x, y); float side = Math.Min(Math.Min(x - Edge, W - Edge - x), Math.Min(y - Edge, top[x] - 6 - y)); float wx = x + (Noise(x, y, 26, 60) - .5f) * 22, wy = y + (Noise(x, y, 26, 61) - .5f) * 22;
                 if (at[i] != 0)
                 {
                     float d = far[i], n = kind switch
@@ -220,7 +239,7 @@ public sealed class Map
     void Fill()
     {
         var mark = new int[at.Length]; int n = 0; var stack = new Stack<int>(); var parts = new List<(int size, int at)>();
-        for (int i = 0; i < at.Length; i++) { if (at[i] != 0 || mark[i] != 0) continue; n++; int size = 0; stack.Push(i); mark[i] = n; while (stack.Count > 0) { int k = stack.Pop(); size++; foreach (int j in new[] { k + 1, k - 1, k + W, k - W }) if (at[j] == 0 && mark[j] == 0) { mark[j] = n; stack.Push(j); } } parts.Add((size, i)); }
+        for (int i = 0; i < at.Length; i++) { if (at[i] != 0 || mark[i] != 0) continue; n++; int size = 0; stack.Push(i); mark[i] = n; while (stack.Count > 0) { int k = stack.Pop(); size++; foreach (int j in new[] { k + 1, k - 1, k + W, k - W }) if (j < at.Length && at[j] == 0 && mark[j] == 0) { mark[j] = n; stack.Push(j); } } parts.Add((size, i)); }
         int main = 0; for (int k = 1; k < parts.Count; k++) if (parts[k].size > parts[main].size) main = k; for (int i = 0; i < at.Length; i++) if (mark[i] > 0 && mark[i] - 1 != main && !kept[i]) at[i] = (byte)Is.Rock;
     }
 
@@ -233,7 +252,7 @@ public sealed class Map
             // where he comes to the end of his tank with more shaft over him
             for (int y = H - Edge - 8; y > Edge && put < 60; y--) for (int x = Edge + 4; x < W - Edge - 4; x++)
             {
-                int i = y * W + x; if (float.IsInfinity(spent[i]) || spent[i] < Tank - Up * 6 || !fits[i + W] || !float.IsInfinity(spent[i + W * 4])) continue; int l = x, r = x; while (at[y * W + l] == 0) l--; while (at[y * W + r] == 0) r++; int wide = r - l - 1; if (wide > 70) { int a = x - 7; Ledge(a, a + 13, y - 3); put++; x = r + 40; continue; }
+                int i = y * W + x; if (y > top[x] - 2 || float.IsInfinity(spent[i]) || spent[i] < Tank - Up * 6 || !fits[i + W] || !float.IsInfinity(spent[i + W * 4])) continue; int l = x, r = x; while (at[y * W + l] == 0) l--; while (at[y * W + r] == 0) r++; int wide = r - l - 1; if (wide > 70) { int a = x - 7; Ledge(a, a + 13, y - 3); put++; x = r + 40; continue; }
                 int long_ = Math.Clamp(wide / 2, 3, 12); side = -side; if (side > 0) Ledge(l + 1, l + long_, y - 3); else Ledge(r - long_, r - 1, y - 3); put++; x = r + 30;
             }
             if (put == 0) return;
@@ -248,11 +267,11 @@ public sealed class Map
         for (int turn = 0; turn < 30; turn++)
         {
             var fits = Fits(); var down = Reach(start, out _, fits); var up = Reach(portal, out _, fits); int all = 0, both = 0; int far = -1; float least = float.MaxValue;
-            for (int i = 0; i < fits.Length; i++) { if (!fits[i]) continue; all++; if (!float.IsInfinity(down[i]) && !float.IsInfinity(up[i])) both++; }
+            for (int i = 0; i < fits.Length; i++) { if (!fits[i] || i / W > top[i % W]) continue; all++; if (!float.IsInfinity(down[i]) && !float.IsInfinity(up[i])) both++; }
             points = all; share = both / (float)Math.Max(1, all); int s = start.y * W + start.x, p = portal.y * W + portal.x; while (at[s] != 0 || !fits[s] && s < fits.Length - W * 9) s += W; while (!fits[p] && p < fits.Length - W * 9) p += W; bool goes = !float.IsInfinity(down[p]), comes = !float.IsInfinity(up[s]);
             if (goes && comes && share > .93f) return true;
             // the nearest two points, one of each: from a chamber he does not reach to one he does
-            Node lost = null, had = null; foreach (var a in nodes) { bool In(Node n) { for (int v = -(int)n.h / 2; v < n.h / 2; v++) for (int u = -4; u <= 4; u += 2) { int i = Math.Clamp((int)n.y + v, 1, H - 9) * W + Math.Clamp((int)n.x + u, 1, W - 2); if (!float.IsInfinity(down[i]) && !float.IsInfinity(up[i])) return true; } return false; } if (In(a)) continue; foreach (var b in nodes) { if (b == a || b.room == "portal") continue; float d = (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) * 2; if (d < least && In(b)) (least, lost, had) = (d, a, b); } }
+            Node lost = null, had = null; foreach (var a in nodes) { bool In(Node n) { for (int v = -(int)n.h / 2; v < n.h / 2; v++) for (int u = -4; u <= 4; u += 2) { int i = Math.Clamp((int)n.y + v, 1, H - 9) * W + Math.Clamp((int)n.x + u, 1, W - 2); if (!float.IsInfinity(down[i]) && !float.IsInfinity(up[i])) return true; } return false; } if (In(a)) continue; foreach (var b in nodes) { if (b == a || b.room == "portal" || b == nodes[0]) continue; float d = (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) * 2; if (d < least && In(b)) (least, lost, had) = (d, a, b); } }
             if (lost == null) return goes && comes && share > .85f; Way(lost, had); Rest();
         }
         return false;
@@ -262,7 +281,7 @@ public sealed class Map
     bool[] goes;                                                     // the points where he fits: the grain of the rock never shuts them
     bool Clear_(int x, int y) { int gx = x / Point, gy = y / Point; for (int v = 0; v <= 4; v++) for (int u = -1; u <= 1; u++) { int X = gx + u, Y = gy - v; if (X < 0 || Y < 0 || X >= W || !goes[Y * W + X]) continue; if (Math.Abs(x - (X * Point + Point / 2)) <= 7 && y - Y * Point >= 2 && y - Y * Point <= 34) return true; } return false; }
     byte[] soft; static readonly Core.Mat[] Stones = { Core.Mat.Rock, Core.Mat.Dirt, Core.Mat.Granite, Core.Mat.Obsidian };
-    byte[] Soft { get { lock (rooms) { if (soft != null) return soft; goes = Fits(); var s = new byte[at.Length]; Parallel.For(0, H, y => { for (int x = 0; x < W; x++) { int n = 0, all = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) { int X = x + u, Y = y + v, k = (u == 0 ? 2 : 1) * (v == 0 ? 2 : 1); all += k; if (X < 0 || Y < 0 || X >= W || Y >= H || at[Y * W + X] != 0) n += k; } s[y * W + x] = (byte)(255 * n / all); } }); return soft = s; } } }
+    byte[] Soft { get { lock (rooms) { if (soft != null) return soft; goes = Fits(); var s = new byte[at.Length]; Parallel.For(0, H, y => { for (int x = 0; x < W; x++) { int n = 0, all = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) { int X = x + u, Y = y + v, k = (u == 0 ? 2 : 1) * (v == 0 ? 2 : 1); all += k; if (at[Math.Clamp(Y, 0, H - 1) * W + Math.Clamp(X, 0, W - 1)] != 0) n += k; } s[y * W + x] = (byte)(255 * n / all); } }); return soft = s; } } }
     // a zone of the world as the grid takes it (see Cells.Put): the matter of its cells and then their shades. The edges of the caves are drawn here, with the grain of the rock; what is
     // built is straight
     public byte[] Detail(int zx, int zy)
@@ -271,7 +290,7 @@ public sealed class Map
         for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) all[N * N + y * N + x] = (byte)((X0 + x) * 374761393 + (Y0 + y) * 668265263 >> 13);
         for (int py = 0; py < P; py++) for (int px = 0; px < P; px++)
         {
-            int gx = X0 / Point + px, gy = Y0 / Point + py, i = gy * W + gx; var is_ = (Is)at[i]; bool same = true; for (int v = -3; v <= 3 && same; v++) for (int u = -3; u <= 3; u++) { int X = gx + u, Y = gy + v; bool rock = X < 0 || Y < 0 || X >= W || Y >= H || at[Y * W + X] != 0; if (rock != (is_ != Is.Open)) { same = false; break; } }
+            int gx = X0 / Point + px, gy = Y0 / Point + py, i = gy * W + gx; var is_ = (Is)at[i]; bool same = true; for (int v = -3; v <= 3 && same; v++) for (int u = -3; u <= 3; u++) { int X = gx + u, Y = gy + v; bool rock = at[Math.Clamp(Y, 0, H - 1) * W + Math.Clamp(X, 0, W - 1)] != 0; if (rock != (is_ != Is.Open)) { same = false; break; } }
             if (kept[i] || same) { if (is_ == Is.Open) continue; if (is_ != Is.Rock) { byte m = (byte)(is_ == Is.Hard ? Core.Mat.Steel : Core.Mat.Metal); for (int v = 0; v < Point; v++) for (int u = 0; u < Point; u++) all[(py * Point + v) * N + px * Point + u] = m; continue; } }
             for (int v = 0; v < Point; v++) for (int u = 0; u < Point; u++)
             {
@@ -292,7 +311,7 @@ public sealed class Map
     public Texture2D Picture()
     {
         var t = new Texture2D(W, H); var fits = Fits(); var down = Reach(start, out _, fits); var up = Reach(portal, out _, fits); var near = new bool[at.Length]; for (int i = 0; i < fits.Length; i++) if (!float.IsInfinity(down[i]) && !float.IsInfinity(up[i])) for (int v = 0; v < HisH; v++) for (int u = -1; u <= 1; u++) near[i + v * W + u] = true;
-        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { int i = y * W + x; float deep = 1 - y / (float)H; var c = at[i] == (byte)Is.Open ? near[i] ? new Color(.86f - .25f * deep, .80f - .22f * deep, .70f - .05f * deep) : new Color(.75f, .35f, .3f) : at[i] == (byte)Is.Hard ? new Color(.75f, .2f, .25f) : at[i] == (byte)Is.Wall ? new Color(.35f, .38f, .46f) : new Color(.13f, .125f, .15f); if ((x % Screen_ == 0 || (H - 1 - y) % Row == 0) && c.r < .2f) c = new Color(.18f, .18f, .22f); t.SetPixel(x, y, c); }
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { int i = y * W + x; float deep = 1 - y / (float)H; var c = at[i] == (byte)Is.Open && y > top[x] ? new Color(.12f, .16f, .27f) : at[i] == (byte)Is.Open ? near[i] ? new Color(.86f - .25f * deep, .80f - .22f * deep, .70f - .05f * deep) : new Color(.75f, .35f, .3f) : at[i] == (byte)Is.Hard ? new Color(.75f, .2f, .25f) : at[i] == (byte)Is.Wall ? new Color(.35f, .38f, .46f) : new Color(.13f, .125f, .15f); if ((x % Screen_ == 0 || (H - 1 - y) % Row == 0) && c.r < .2f) c = new Color(.18f, .18f, .22f); t.SetPixel(x, y, c); }
         var hues = new[] { new Color(1, .55f, .2f), new Color(.35f, .75f, 1), new Color(.55f, .95f, .45f) }; for (int k = 0; k < ways.Count; k++) for (int n = 1; n < ways[k].Count; n++) { var (ax, ay) = ways[k][n - 1]; var (bx, by) = ways[k][n]; int far = Math.Max(1, Math.Max(Math.Abs(ax - bx), Math.Abs(ay - by))); for (int s = 0; s <= far; s++) if (s % 9 < 5) t.SetPixel(ax + (bx - ax) * s / far + k - 1, ay + (by - ay) * s / far, hues[k]); }
         void Spot((int x, int y) p, Color c) { for (int v = -7; v <= 7; v++) for (int u = -7; u <= 7; u++) if (u * u + v * v < 50) t.SetPixel(Math.Clamp(p.x + u, 0, W - 1), Math.Clamp(p.y + v, 0, H - 1), c); } Spot(start, new Color(.2f, .5f, 1)); Spot(portal, new Color(1, .2f, 1)); return t;
     }

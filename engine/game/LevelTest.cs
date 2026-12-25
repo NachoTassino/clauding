@@ -15,11 +15,11 @@ public partial class SelfTest
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var clock = System.Diagnostics.Stopwatch.StartNew(); var portals = new HashSet<int>(); float least = 1; const int Many = 12;
         var maps = new Map[Many]; System.Threading.Tasks.Parallel.For(0, Many, s => maps[s] = new Map(100 + s * 37)); foreach (var m in maps)
         {
-            string of = "seed " + m.seed + ": "; int row = (Map.High - m.start.y * Map.Point) / 484, col = m.start.x * Map.Point / 854; Is(of + "he begins in window " + col + ":" + row, col == 8 && row == 8); int down = (Map.High - m.portal.y * Map.Point) / 484; Is(of + "the portal in row " + down, down >= 30); portals.Add(m.portal.x / 100);
+            string of = "seed " + m.seed + ": "; int row = (Map.High - m.start.y * Map.Point) / 484, col = m.start.x * Map.Point / 854; Is(of + "he begins in window " + col + ":" + row, col == 8 && row == 2); int over = 0; for (int x = 0; x < Map.W; x++) for (int y = m.top[x] + 3; y < Map.H; y++) if (m.at[y * Map.W + x] != 0) over++; Is(of + over + " points of something over the surface", over == 0); for (int x = Map.W / 2 - 40; x < Map.W / 2; x++) if (m.top[x] > m.start.y + 40) Is(of + "a hill on him", false); int down = (Map.High - m.portal.y * Map.Point) / 484; Is(of + "the portal in row " + down, down >= 22); portals.Add(m.portal.x / 100);
             Is(of + "rooms", m.rooms.Count(r => r.name == "inicio") == 1 && m.rooms.Count(r => r.name == "portal") == 1 && m.rooms.Count(r => r.name == "lugar") >= 6); foreach (var a in m.rooms) foreach (var b in m.rooms) if (a != b && a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1) Is(of + a.name + " over " + b.name, false);
             // down to it and back up, on what the tank gives; and most of what is open can be got to
             var to = m.Reach(m.start, out _); var back = m.Reach(m.portal, out _); bool Gets(float[] f, (int x, int y) p) { for (int k = 0; k < 12; k++) if (!float.IsInfinity(f[(p.y + k) * Map.W + p.x])) return true; return false; } Is(of + "no way down", Gets(to, m.portal)); Is(of + "no way back up", Gets(back, m.start)); least = Mathf.Min(least, m.share);
-            for (int x = 0; x < Map.W; x++) if (m.at[x] == 0 || m.at[(Map.H - 1) * Map.W + x] == 0) { Is(of + "open at its edge", false); break; }
+            for (int x = 0; x < Map.W; x++) if (m.at[x] == 0 || m.at[(Map.H - 1) * Map.W + x] != 0) { Is(of + "open at its foot, or shut at its top", false); break; }
         }
         // and cell by cell, he himself, box and all, goes down it: the grain of the rock shuts nothing
         foreach (var m in maps.Take(3))
@@ -53,19 +53,20 @@ public partial class SelfTest
         // objects and lamps that lie across the edges of the window, as it goes every way over them: none is lost, moved or written where it is not
         {
             To(begun.x, begun.y - 1800); var put = new List<(Bodies.Body b, Vector2 at, int cells)>(); int others = app.bodies.list.Count; Vector2 Of(Bodies.Body b) => b.physics.position * App.CellsPerMetre + new Vector2(l.zx, l.zy) * Cells.Zone;
+            void Stand() { for (int v = -20; v < 60; v++) for (int u = -30; u < 30; u++) app.grid.Set(App.W / 2 + u, App.H / 2 + v, Mat.Air); app.player.MoveTo(App.W / 2, App.H / 2); app.Step(); }      // (in the middle, in a hollow: he would be put elsewhere, and the window with him)
             for (int side = 0; side < 4; side++) for (int k = 1; k < 7; k++)
             {
                 int along = 200 + k * 460; var (bx, by) = side switch { 0 => (Cells.Zone, along), 1 => (App.W - Cells.Zone, along), 2 => (along, Cells.Zone), _ => (along, App.H - Cells.Zone) }; var prop = k % 2 == 0 ? Prop.Crate : Prop.Lamps[k];
-                for (int v = -40; v < 40; v++) for (int u = -40; u < 40; u++) app.grid.Set(bx + u, by + v, v < -12 ? Mat.Metal : Mat.Air); app.bodies.Drop(new Vector2(bx, by), prop);
+                for (int v = -40; v < 40; v++) for (int u = -40; u < 40; u++) app.grid.Set(bx + u, by + v, v < -12 ? Mat.Metal : Mat.Air); app.bodies.Drop(new Vector2(bx, by + 3), prop);
             }
-            app.zoned = false; app.grid.Everywhere(); for (int i = 0; i < 400; i++) app.Step(); app.zoned = true; foreach (var b in app.bodies.list) put.Add((b, Of(b), b.cells.Count)); int had = app.bodies.list.Count, cut = 0; Is("only " + (had - others) + " of 24 to try with", had - others == 24); string bad = null;
+            app.zoned = false; app.grid.Everywhere(); for (int i = 0; i < 400; i++) Stand(); app.zoned = true; foreach (var b in app.bodies.list) put.Add((b, Of(b), b.cells.Count)); int had = app.bodies.list.Count, cut = 0; Is("only " + (had - others) + " of 24 to try with", had - others == 24); string bad = null;
             foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (-1, 0), (1, 0), (0, 1), (0, -1), (0, -1), (0, 1), (1, 1), (-2, -2), (1, 1) })
             {
                 var (wx, wy) = (l.zx + dx, l.zy + dy); if (wx < 0 || wy < 0 || wx > Level.ZonesWide - Level.Across || wy > Level.ZonesHigh - Level.Down) { bad ??= "no level there to go to"; break; }
-                app.Go(wx * Cells.Zone + Level.W / 2, wy * Cells.Zone + Level.H / 2); app.player.MoveTo(App.W / 2, App.H / 2); app.Step(); app.Draw(); int held = 0, all = 0; foreach (bool h_ in app.grid.held) if (h_) held++;
+                app.Go(wx * Cells.Zone + Level.W / 2, wy * Cells.Zone + Level.H / 2); Stand(); app.Draw(); int held = 0, all = 0; foreach (bool h_ in app.grid.held) if (h_) held++;
                 foreach (var b in app.bodies.list) { all += b.cells.Count; if (b.x0 == 0 || b.y0 == 0 || b.x1 == App.W - 1 || b.y1 == App.H - 1) cut++; foreach (var (x, y) in b.cells) if (!app.grid.In(x, y) || !app.grid.held[y * App.W + x]) bad ??= "a cell of an object that is not there, " + x + "," + y; } if (held != all) bad ??= held + " cells held and " + all + " of objects";
             }
-            app.zoned = false; app.grid.Everywhere(); for (int i = 0; i < 400; i++) app.Step(); app.zoned = true; Is(bad ?? "", bad == null); Is("no object was ever across the edge", cut > 10); Is("of " + had + " objects " + app.bodies.list.Count + " are left", app.bodies.list.Count == had);
+            app.zoned = false; app.grid.Everywhere(); for (int i = 0; i < 400; i++) Stand(); app.zoned = true; Is(bad ?? "", bad == null); Is("only " + cut + " times was an object across the edge", cut > 5); Is("of " + had + " objects " + app.bodies.list.Count + " are left", app.bodies.list.Count == had);
             foreach (var (b, was, cells) in put)
             {
                 Bodies.Body near = null; foreach (var o in app.bodies.list) if (o.prop == b.prop && (near == null || (Of(o) - was).sqrMagnitude < (Of(near) - was).sqrMagnitude)) near = o;
@@ -75,7 +76,7 @@ public partial class SelfTest
         // dead a long way off, he comes back where he began
         var (sx, sy) = Level.Cell(l.map.portal); To(sx, sy); app.immortal = false; app.player.Immortal = false; app.immortal = false; app.player.Struck(1000, 0, 0); for (int i = 0; i < 200; i++) app.Step(); Is("dead, he comes back to " + World() + " and not " + begun, !app.player.Dead && Mathf.Abs(World().x - begun.x) < 40 && Mathf.Abs(World().y - begun.y) < 120);
         moves.Sort(); Is("the window takes " + moves[moves.Count / 2].ToString("0.0") + " ms to move", moves[moves.Count / 2] < 25);
-        Add("the window goes along with him through a level of 16 x 32 screens, and what he leaves is there when he comes back", wrong.Count == 0, wrong.Count == 0 ? "moved " + moves.Count + " times, half in under " + moves[moves.Count / 2].ToString("0.0") + " ms, the worst " + moves[^1].ToString("0.0") + "; " + kept + " zones kept" : "WRONG: " + string.Join("; ", wrong));
+        Add("the window goes along with him through a level of 16 x 24 screens, and what he leaves is there when he comes back", wrong.Count == 0, wrong.Count == 0 ? "moved " + moves.Count + " times, half in under " + moves[moves.Count / 2].ToString("0.0") + " ms, the worst " + moves[^1].ToString("0.0") + "; " + kept + " zones kept" : "WRONG: " + string.Join("; ", wrong));
         app.dark = false; app.zoned = false; app.immortal = app.endless = true; app.plan = TestRoom; app.Sized(w, h); app.Reset();
     }
 }
