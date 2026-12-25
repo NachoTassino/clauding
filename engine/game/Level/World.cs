@@ -93,7 +93,7 @@ public partial class App
     void Chart()
     {
         if (!mapped || level == null) return; if (charted != level.map) { chart?.Free(); chart = level.map.Picture(); chart.Apply(); charted = level.map; }
-        float high = Screen.height * .88f, wide = high * Map.W / Map.H, x = (Screen.width - wide) / 2, y = (Screen.height - high) / 2; GUI.Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, .75f)); GUI.DrawTexture(new Rect(x, y, wide, high), chart);
-        Vector2 On(float cx, float cy) => new Vector2(x + cx / Map.Wide * wide, y + (1 - cy / Map.High) * high); var (ox, oy) = Corner; var at = On(player.X + ox, player.Y + oy); GUI.Fill(new Rect(at.x - 5, at.y - 5, 10, 10), new Color(.2f, 1, .3f)); var a = On(ox, oy + H); var b = On(ox + W, oy); foreach (var (p, q) in new[] { (a, new Vector2(b.x, a.y)), (new Vector2(b.x, a.y), b), (b, new Vector2(a.x, b.y)), (new Vector2(a.x, b.y), a) }) GUI.Line(p, q, new Color(.2f, 1, .3f, .8f)); bar.Sign(new Vector2(Screen.width / 2f, y - 14), "Mapa " + level.map.seed + "   " + level.Kept + " zonas cambiadas", true);
+        float high = Screen.height * .78f, wide = high * Map.W / Map.H, x = (Screen.width - wide) / 2, y = 60 * bar.Scale; GUI.Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, .75f)); GUI.DrawTexture(new Rect(x, y, wide, high), chart);
+        Vector2 On(float cx, float cy) => new Vector2(x + cx / Map.Wide * wide, y + (1 - cy / Map.High) * high); var (ox, oy) = Corner; var at = On(player.X + ox, player.Y + oy); GUI.Fill(new Rect(at.x - 5, at.y - 5, 10, 10), new Color(.2f, 1, .3f)); var a = On(ox, oy + H); var b = On(ox + W, oy); foreach (var (p, q) in new[] { (a, new Vector2(b.x, a.y)), (new Vector2(b.x, a.y), b), (b, new Vector2(a.x, b.y)), (new Vector2(a.x, b.y), a) }) GUI.Line(p, q, new Color(.2f, 1, .3f, .8f)); bar.Sign(new Vector2(Screen.width / 2f, y + high + 14), "Mapa " + level.map.seed + "   " + level.Kept + " zonas cambiadas", true);
     }
 }

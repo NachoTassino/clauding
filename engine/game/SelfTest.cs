@@ -1069,7 +1069,7 @@ public partial class SelfTest : Script
                 }
                 for (int y = 0; y < App.H; y++) for (int x = 0; x < App.W; x++) if (app.grid.held[y * App.W + x] != mine.Contains((x, y))) strays++;
                 int he = His(app.grid, app.player);
-                if (he != Player.Wide * Player.Tall) { broken++; if (first.Length < 300) first += " player of " + he + " cells after " + m + " " + tool; }
+                if (!app.player.Down && !app.player.Dead && he != Player.Wide * Player.Tall) { broken++; if (first.Length < 300) first += " player of "      /* (knocked down, he is out of the grid) */ + he + " cells after " + m + " " + tool; }
             }
         }
         Add("anything over anything keeps its order", broken == 0 && strays == 0, steps + " steps: " + broken + " broken, " + strays + " stray cells of objects; " + (sum / steps).ToString("0.0") + " ms a step, the slowest " + worst.ToString("0") + first);

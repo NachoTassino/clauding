@@ -408,6 +408,21 @@ Luz y vista son dos cosas (`game/Sight.cs`): la luz dice qué está iluminado; l
 - **Los actores y lo disparado** se ven solo en línea recta y mientras los mira, aunque estén iluminados y se vea el lugar; de lejos, además, solo si están iluminados. También los tiros propios; la luz de un tiro sí se ve. Lo que provocan al pegar sí se ve. Hoy el único actor es el muñeco de prueba; los que haya después se marcan con `Body.Actor`.
 - **Y**, o el botón de la luna, la saca y la pone, para probar.
 
+## El nivel 1
+
+**Forma** (`game/Level/Map.cs`). Todo sale de una semilla, en una hoja de 1 punto por cada 8 x 8 celdas: 13.824 x 15.872 celdas, algo más de 16 x 32 pantallas. Como en Noita y Terraria, lo obligatorio va primero:
+
+1. Se reservan el inicio (pantalla 8:8 contando desde arriba a la izquierda), la sala del portal (abajo, en cualquier lugar a lo ancho) y siete `lugar`, vacíos, para lo que venga.
+2. El resto de las salas, algunas dibujadas a mano, se une con todas las demás; hay tres caminos del inicio al portal que no comparten sala, y vueltas.
+3. Las cuevas crecen alrededor según la profundidad: grietas, galerías, cavernas y vetas.
+4. Se recorre como lo haría él, con su tamaño y un tanque de jetpack: bajar y volver a subir. Donde no llega se abre paso o se ponen descansos.
+
+**Salas a mano:** `art/level/*.png`, un píxel por punto. Negro, pared; blanco, vacío; gris, lo que haya; rojo, irrompible; verde, entrada; azul, dónde empieza; magenta, el portal. Las `sala-*.png` se reparten solas: para agregar una alcanza con poner el archivo. Para ver mapas: `Corefall.exe -batchmode --maps <carpeta> --seed 1 --many 10`. Para jugar uno: `Corefall.exe --seed 7`.
+
+**Solo lo cercano en memoria** (`game/Level/Level.cs`, `game/Sim/Window.cs`, `game/Level/World.cs`). La grilla es una ventana de 4096 x 3584 celdas (8 x 7 zonas de 512) que se corre de a una zona. Las zonas que van a entrar se preparan antes, en otros núcleos. De lo que sale solo se guarda, comprimido, lo que no es como lo da el mapa, con sus objetos, sus criaturas y lo que él había visto. Las posiciones en el código siguen siendo las de la ventana: **todo lo que guarde una posición de un paso a otro tiene que correrse en `App.Move`**; las de la física son del mundo y no se tocan.
+
+**Por ahora:** solo el layout. M muestra el mapa entero (para probar). El portal lleva a otro mapa.
+
 ## Qué se actualiza y cuándo
 
 `game/Sim/Zones.cs`. La sala va en **bloques** de 64 x 64, cada uno con el rectángulo de lo que se movió (nada más se revisa), y en **zonas** de 512 x 512:
