@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Core;
 using Engine;
 
@@ -39,12 +40,12 @@ static class Trial
         (.3, a => { Say("escape stops it", a.front.page == Front.Page.Pause, a.front.page.ToString()); Shot("pausa"); Click(a.front.Middle("Reportar un problema")); }),
         (.6, a => { Say("a report", Reported(a, out string how), how); Shot("reporte"); Click(a.front.Middle("Opciones")); }),
         (.3, a => { Say("the options", a.front.page == Front.Page.Options, a.front.page.ToString()); Shot("opciones"); Click(a.front.Middle("Idioma")); }),
-        (.3, a => { Say("another language", Lang.now != "es" && Lang.Of("Opciones") != "Opciones", Lang.now + ": " + Lang.Of("Opciones")); Lang.unsaid.Clear(); Click(a.front.Middle("Teclas")); }),
-        (.3, a => { Say("the keys", a.front.page == Front.Page.Keys, a.front.page.ToString()); Click(a.front.Middle("Ir a la derecha")); }),
+        (.3, a => { Say("another language", Lang.now != "es" && Lang.Of("Opciones") != "Opciones", Lang.now + ": " + Lang.Of("Opciones")); Lang.unsaid.Clear(); Click(a.front.Middle("Controles")); }),
+        (.3, a => { Say("the keys", a.front.page == Front.Page.Options, a.front.page.ToString()); Click(a.front.Middle("Ir a la derecha")); }),
         (.3, a => { Tap(15); }),                                                                                       // L, which was a material's
-        (.3, a => { Say("a key changed", Input.Place(KeyCode.D) == 15 && Input.Place(KeyCode.L) == 0, "to the right with " + Input.Name(KeyCode.D)); Shot("teclas"); Tap(41); }), (.1, a => Tap(41)), (.1, a => Tap(41)),
+        (.3, a => { Say("a key changed", Input.Place(KeyCode.D) == 15 && Input.Place(KeyCode.L) == 0, "to the right with " + Input.Name(KeyCode.D)); Shot("teclas"); Click(a.front.Middle("Debug")); }), (.2, a => { Shot("debug"); Click(a.front.Middle("Modo debug (F10)")); foreach (var s in App.Signs_) if (!Options.now.seen.Contains(s.id)) Options.now.seen.Add(s.id); }), (.2, a => Tap(41)), (.1, a => Tap(41)),
         (.3, a => { Say("back to the game", !a.front.Shows, a.front.page.ToString()); a.player.MoveTo(App.W / 2, 1509); x0 = a.player.X; Key(15, true); }),
-        (.5, a => { Key(15, false); Say("the new key walks", a.player.X > x0 + 10, (a.player.X - x0) + " cells" + ", at " + (int)a.player.X + "," + (int)a.player.Y + ", before him " + (a.Named(a.player.Cx + 12, a.player.Cy + 4) ?? "nothing") + ", down " + a.player.Down + ", front " + a.front.page); a.menu.open = true; open = true; }),
+        (.5, a => { Key(15, false); Shot("entranas"); Say("the debug mode shows all it can", Options.now.debug && App.Signs_.All(s => App.Showing(s.id)), App.Signs_.Length + " kinds"); Options.now.debug = false; Say("the new key walks", a.player.X > x0 + 10, (a.player.X - x0) + " cells" + ", at " + (int)a.player.X + "," + (int)a.player.Y + ", before him " + (a.Named(a.player.Cx + 12, a.player.Cy + 4) ?? "nothing") + ", down " + a.player.Down + ", front " + a.front.page); a.menu.open = true; open = true; }),
         // over all there is in the catalogue, a frame each, in the other language
         (.1 * 8 + 1.2, a => { Say("the catalogue in " + Lang.now, Lang.unsaid.Count == 0, Lang.unsaid.Count == 0 ? "all of it" : "not said: " + string.Join(", ", Lang.unsaid)); Shot("catalogo"); open = false; a.pointer = null; a.menu.open = false; var e = new Sdl.Event { type = Sdl.DeviceReset }; Sdl.SDL_PushEvent(ref e); e.type = Sdl.DeviceLost; Sdl.SDL_PushEvent(ref e); }),
         (.3, a => { Say("the card lost, and back", Window.era == 2, Window.card); Shot("despues"); a.grid.Set(850, 450, Mat.Crystal); Tap(41); }),

@@ -64,7 +64,7 @@ public partial class Actors
         foreach (var b in grid.blasts) Noise(new Vector2(b.x, b.y), 2.2f, null);
         for (int i = list.Count - 1; i >= 0; i--)
         {
-            var a = list[i]; a.age++; if (a.flash > 0) a.flash--; a.awake = Mathf.Abs(a.x - here.x) < Awake && Mathf.Abs(a.y - here.y) < Awake; if (!a.awake) continue;
+            var a = list[i]; a.age++; if (a.flash > 0) a.flash--; a.awake = Mathf.Abs(a.x - here.x) < Awake && Mathf.Abs(a.y - here.y) < Awake && grid.Live((int)a.x, (int)a.y); if (!a.awake) continue;
             if (a.Dead) { Falls(a); if (++a.still > Lies) list.RemoveAt(i); continue; }
             Feels(a); if (a.Dead) continue; if (a.foe != null && (a.foe.Dead || !list.Contains(a.foe))) a.foe = null; if (a.him && !There) a.him = false;
             if (++a.thinks % 11 == 0) Looks(a); a.since++; Acts(a);

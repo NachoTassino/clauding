@@ -106,6 +106,11 @@ namespace Engine
         static Vector2 shift;                       // of what is clipped
         internal static Sdl.FRect On(Rect r) { var a = matrix.MultiplyPoint3x4(new Vector3(r.x + shift.x, r.y + shift.y)); return new Sdl.FRect { x = a.x, y = a.y, w = r.width * matrix.a.x, h = r.height * matrix.b.y }; }
 
+        // straight on the window, in its pixels
+        static void Ink(Color c) { Sdl.SDL_SetRenderDrawBlendMode(Window.renderer, 1); Sdl.SDL_SetRenderDrawColor(Window.renderer, (byte)(c.r * 255), (byte)(c.g * 255), (byte)(c.b * 255), (byte)(Mathf.Clamp01(c.a) * 255)); }
+        public static void Line(Vector2 a, Vector2 b, Color c) { if (Window.renderer == IntPtr.Zero) return; Ink(c); Sdl.SDL_RenderLine(Window.renderer, a.x, a.y, b.x, b.y); }
+        public static void Fill(Rect r, Color c) { if (Window.renderer == IntPtr.Zero) return; Ink(c); var to = new Sdl.FRect { x = r.x, y = r.y, w = r.width, h = r.height }; Sdl.SDL_RenderFillRect(Window.renderer, ref to); }
+
         public static void DrawTexture(Rect at, Texture t) => Lay(On(at), t, color);
         static void Lay(Sdl.FRect to, Texture t, Color c)
         {

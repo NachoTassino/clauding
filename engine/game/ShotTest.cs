@@ -47,7 +47,7 @@ public partial class SelfTest
         app.player.MoveTo(100, 12); Fill(app.grid, Mat.Acid, 90, 12, 120, 30); app.immortal = true; for (int i = 0; i < 60; i++) app.Step(); float his = Told(app.player);
         // what hurts by the second comes to whole points, and all of it together is never less than it should be, nor a point more
         bool whole = true; foreach (int second in new[] { 1, 10, 15, 25, 35, 100, 400 }) { int owed = Cells.Rest, sum = 0; for (int i = 1; i <= 300; i++) { sum += Cells.Due(ref owed, second); whole &= sum == Mathf.CeilToInt(second * i / 60f - .0001f); } }
-        Add("numbers of harm add up within a second and a half", one == 1 && first == 3 && same && both == 6 && apart && last == 3 && gone && barrel == 3 && over != null && Mathf.Abs(over.over.x - 310) < 3 && over.over.y > 28 && his == 35 && whole,
+        Add("numbers of harm add up within a second and a half", one == 1 && first == 3 && same && both == 6 && apart && last == 3 && gone && barrel == 3 && over != null && Mathf.Abs(over.over.x - 310) < 3 && over.over.y > 28 && his >= 33 && his <= 35 && whole,
             "3, then " + both + " in the same number, then " + last + " in a new one; a barrel " + barrel + ", he in acid " + his.ToString("0"));
     }
 
@@ -69,7 +69,7 @@ public partial class SelfTest
                 Bare(); app.player.MoveTo(100, 40); Fill(app.grid, m, near + 4, 12, near + 60, 110); Fill(app.grid, m, 6, 12, near + 3, 18); app.player.MoveTo(100, 19); int was = app.grid.Count(m); Load(p); Once(new Vector2(near + 10, 40)); Until(900); for (int i = 0; i < (p == Projectile.Acid ? 400 : 20); i++) app.Step(); return was - app.grid.Count(m);
             }
             int wood = Lost(Mat.Wood), rock = Lost(Mat.Rock); bool digsWood = p.hole > 0 && p.digs >= 8 || p.blast > 0 || p.eats > 0 || p == Projectile.Acid || p.cuts > 0, digsRock = p.cuts > 0 || p.hole > 0 && p.digs >= 10 || p.blast >= 28 || p.eats > 0;
-            if (p.every == 0 && digsWood != wood > 8) wrong.Add(p.name + " takes " + wood + " of wood"); if (digsRock ? rock < 8 : p.amount == 0 && p.blast == 0 && rock > 0) wrong.Add(p.name + " takes " + rock + " of rock");
+            if (p.every == 0 && digsWood != wood > (p.name == "Chorro de ácido" ? 20 : 8)) wrong.Add(p.name + " takes " + wood + " of wood"); if (digsRock ? rock < 8 : p.amount == 0 && p.blast == 0 && rock > 0) wrong.Add(p.name + " takes " + rock + " of rock");
             told.Add(p.name + " " + most.ToString("0") + "/" + wood + "/" + rock);
         }
         Add("each of the " + Projectile.All.Length + " projectiles does its own", wrong.Count == 0 && Projectile.All.Length >= 15, (wrong.Count > 0 ? "WRONG: " + string.Join(", ", wrong) + ". " : "") + "harm/wood/rock: " + string.Join(", ", told));

@@ -29,10 +29,12 @@ namespace Core
         }
         bool Airy(int x, int y) { for (int k = 0; k < 8; k++) { var there = Get(x + Ax[k], y + Ay[k]); if (there == Mat.Air || there == Mat.Oxygen) return true; } return false; }
 
+        readonly List<int> going = new List<int>();
         void Warm()
         {
             if (steps % 16 == 0) Seek();
             // (it runs faster than anything moves: several times over in each step. Block by block, on all the cores)
+            var sites = this.sites; if (focused) { going.Clear(); foreach (int b in sites) if (live[b]) going.Add(b); sites = going; }
             for (int pass = 0; pass < Passes; pass++)
             {
                 Parallel.For(0, sites.Count, n =>

@@ -242,6 +242,7 @@ public partial class App : Script
     public void Step(int walk = 0, bool swim = false, bool dive = false)
     {
         drawn = false;
+        if (!SelfTest.Wanted) { if (Options.now.everywhere && Options.now.debug || eye == null) grid.Everywhere(); else { float w = Mathf.Max(WideView * 1.5f, Screen.width * .5f / View().scale + 128), h = Mathf.Max(HighView * 1.5f, Screen.height * .5f / View().scale + 128); grid.Focus((int)(player.X - w), (int)(player.Y - h), (int)(player.X + w), (int)(player.Y + h)); } }
         player.Immortal = immortal; player.Endless = endless; var from = new Vector2(player.X, player.Y);
         player.Step(walk, jumped, swim, dive); Went(from);
         jumped = false;
@@ -253,7 +254,7 @@ public partial class App : Script
         if (player.Took > 0) { var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * (1 - .6f * figure.Lying))); he.Took = 0; }
         bodies.harms.Step();
         grid.Step();
-        bolts.Step(grid, player, glow.loaded);
+        Booms(); bolts.Step(grid, player, glow.loaded);
         Keep();
         if (!SelfTest.Wanted) Hear();
     }
@@ -298,6 +299,7 @@ public partial class App : Script
         if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
         if (Input.GetKeyDown(KeyCode.F)) Behind(1);
         if (Input.GetKeyDown(KeyCode.F9)) { Options.now.panel = !Options.now.panel; Options.Keep(); }
+        if (Input.GetKeyDown(KeyCode.F10)) { Options.now.debug = !Options.now.debug; Options.Keep(); }
         if (Input.GetKeyDown(KeyCode.Z)) far = !far;
         if (Input.GetKeyDown(KeyCode.B) && Free(cell)) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
         if (Input.GetKeyDown(KeyCode.C)) Reset();
@@ -657,7 +659,7 @@ public partial class App : Script
         seen = (from, to, low, top); var (pw, ph) = glow.Size; int px = Mathf.Max(0, from / 4 - 1), py = Mathf.Max(0, low / 4 - 1), wide = Card.Across(to - from) / 4 + 4, high = Card.Across(top - low) / 4 + 4; if (points == null || points.Length != wide * high) points = new Color32[wide * high]; glow.Points(points, px, py, wide);
         says[2] = from; says[3] = low; says[4] = step; says[5] = left; says[6] = foot; says[7] = Ground; says[8] = dark && sight != null ? 1 : 0; says[9] = layered ? 1 : 0; says[10] = Time.frameCount >> 4; says[16] = px; says[17] = py; says[18] = pw - 1; says[19] = ph - 1;
         try { says[15] = 0; if (layered) Backdrop.Give(says, left, foot); Card.Put(pixels, over, low * W + from, W, to - from, top - low, says[8] > 0 ? mask : null, points, wide, says); }
-        catch (System.InvalidOperationException e) { Card.on = false; redo = true; Program.Log("the card no longer puts the room together: " + e.Message); }      // (it is drawn again as it was before there was one)
+        catch (System.InvalidOperationException e) { Card.on = Card.able = false; redo = true; Program.Log("the card no longer puts the room together: " + e.Message); }      // (it is drawn again as it was before there was one)
     }
 
     bool apart;
@@ -711,6 +713,7 @@ public partial class App : Script
         var (x, y, scale) = View();
         if (Event.current.type == EventType.Repaint)
         {
+            if (Card.turned) { Card.turned = false; drawn = false; }
             if (!drawn) { double from = Meter.Now; Draw(); if (redo) { redo = false; Draw(); } Meter.Drew(from); }
             drawn = !SelfTest.Wanted;
             Picture(x, y, scale);
@@ -727,6 +730,7 @@ public partial class App : Script
             GUI.EndClip();
             if (front != null && front.Shows) { front.Draw(); return; }      // alone over the room
             foreach (var (sx, sy, text) in signs) if (Tells((int)sx, (int)sy)) bar.Sign(new Vector2(x + sx * scale, y + (H - sy) * scale), text, scale > 1);
+            Debugs(x, y, scale);
             if (lines) bar.Grid(x, y + H * scale, scale, W, H);
             if (vitals)
                 foreach (var b in bodies.list)

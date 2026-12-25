@@ -40,6 +40,8 @@ namespace Engine
         public float linearDamping { set => b2Body_SetLinearDamping(id, value); }
         public float angularDamping { set => b2Body_SetAngularDamping(id, value); }
         public bool still { set => b2Body_SetType(id, value ? B2BodyType.b2_staticBody : B2BodyType.b2_dynamicBody); }
+        // out of the world, and back into it as it was
+        public bool held { set { if (value) b2Body_Disable(id); else b2Body_Enable(id); } }
         public float mass => b2Body_GetMass(id);
         public float inertia => b2Body_GetRotationalInertia(id);
         public bool awake { get => b2Body_IsAwake(id); set => b2Body_SetAwake(id, value); }
@@ -53,6 +55,12 @@ namespace Engine
         // a disc. `drag` is how much it resists rolling: the slope, as a tangent, on which it just does not roll
         public PhysicsShape CreateBall(Vector2 centre, float radius, PhysicsShapeDefinition d) { var def = b2DefaultShapeDef(); def.density = d.density; def.enableHitEvents = d.hitEvents; def.material.rollingResistance = d.drag; var disc = new B2Circle(centre.B(), radius); return new PhysicsShape { id = b2CreateCircleShape(id, ref def, ref disc) }; }
         public PhysicsShape CreateShape(PolygonGeometry g, PhysicsShapeDefinition d) { var def = b2DefaultShapeDef(); def.density = d.density; def.enableHitEvents = def.enablePreSolveEvents = d.hitEvents; return new PhysicsShape { id = b2CreatePolygonShape(id, ref def, ref g.p) }; }
+        // the corners of each of its shapes, where they now are; of a disc, its middle and its radius
+        public IEnumerable<(Vector2[] points, float radius)> Outlines()
+        {
+            int n = b2Body_GetShapeCount(id); var all = new B2ShapeId[n]; b2Body_GetShapes(id, all, n); var at = position; var r = b2Body_GetRotation(id); Vector2 Of(B2Vec2 v) => new Vector2(at.x + r.c * v.X - r.s * v.Y, at.y + r.s * v.X + r.c * v.Y);
+            foreach (var s in all) { if (b2Shape_GetType(s) == B2ShapeType.b2_circleShape) { var c = b2Shape_GetCircle(s); yield return (new[] { Of(c.center) }, c.radius); } else if (b2Shape_GetType(s) == B2ShapeType.b2_polygonShape) { var p = b2Shape_GetPolygon(s); var l = new Vector2[p.count]; for (int i = 0; i < l.Length; i++) l[i] = Of(p.vertices[i]); yield return (l, 0); } }
+        }
         public void Destroy() { if (isValid) b2DestroyBody(id); }
         static long Key(B2BodyId i) => (long)i.index1 << 32 | (long)i.world0 << 16 | i.generation;
         public static bool operator ==(PhysicsBody a, PhysicsBody b) => Key(a.id) == Key(b.id); public static bool operator !=(PhysicsBody a, PhysicsBody b) => !(a == b);

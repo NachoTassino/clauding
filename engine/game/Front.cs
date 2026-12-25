@@ -6,10 +6,11 @@ using Engine;
 // What there is before the game and over it: the title, the pause, the options and the keys. While any of it shows the room stands still
 public class Front
 {
-    public enum Page { None, Title, Pause, Options, Keys, Sure }
+    public enum Page { None, Title, Pause, Options, Sure }
     public Page page = Page.Title; Page back; readonly App app; int chosen; KeyCode? asked; string says = ""; bool well, reports; public string reported; Vector2 was; int dragged = -1; bool changed;
     static readonly (KeyCode key, string name)[] Doing = { (KeyCode.A, "Ir a la izquierda"), (KeyCode.D, "Ir a la derecha"), (KeyCode.Space, "Saltar y volar"), (KeyCode.S, "Hundirse"), (KeyCode.LeftControl, "Dibujar o disparar"), (KeyCode.Tab, "Inventario"), (KeyCode.E, "Levantar") };
-    sealed class Row { public string name; public Func<string> value; public Action does; public Action<int> turns; public Func<float> share; public Action<float> set; }
+    static readonly string[] Tabs = { "Juego", "Imagen", "Sonido", "Controles", "Debug" }; int tab;
+    sealed class Row { public string name, about; public bool faint; public Func<string> value; public Action does; public Action<int> turns; public Func<float> share; public Action<float> set; }
     readonly Texture2D white = new Texture2D(1, 1); readonly GUIStyle style = new GUIStyle();
     const float Wide = 620, Tall = 58;
     static float Scale => Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
@@ -22,7 +23,7 @@ public class Front
     {
         var o = Options.now; var l = new List<Row>(); void Do(string name, Action does) => l.Add(new Row { name = name, does = does });
         void Bar(string name, Func<float> of, Action<float> set) => l.Add(new Row { name = name, value = () => Mathf.RoundToInt(of() * 100) + "%", share = of, set = v => { set(Mathf.Round(Mathf.Clamp01(v) * 20) / 20); changed = true; }, turns = by => { set(Mathf.Clamp01(Mathf.Round(of() * 20 + by) / 20)); changed = true; } });
-        void Flip(string name, Func<bool> of, Action<bool> set) => l.Add(new Row { name = name, value = () => of() ? "Sí" : "No", turns = _ => { set(!of()); Options.Apply(); changed = true; } });
+        void Flip(string name, Func<bool> of, Action<bool> set, string about = null, bool faint = false) => l.Add(new Row { name = name, about = about, faint = faint, value = () => of() ? "Sí" : "No", turns = _ => { set(!of()); Options.Apply(); changed = true; } });
         switch (page)
         {
             case Page.Title:
@@ -31,13 +32,24 @@ public class Front
             case Page.Sure: Do("No, volver", () => Go(back)); Do("Sí, empezar de nuevo", Begin); break;
             case Page.Pause: Do("Seguir", () => Go(Page.None)); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Guardar y volver al título", () => { app.Save(true); app.Reset(); Go(Page.Title); }); Do("Guardar y salir", () => { app.Leave(); Application.Quit(); }); break;
             case Page.Options:
-                Bar("Volumen", () => o.all, v => o.all = v); Bar("Efectos", () => o.effects, v => o.effects = v); Bar("Música", () => o.music, v => o.music = v);
-                Flip("Pantalla completa", () => o.full, v => o.full = v); Flip("Sincronizar con la pantalla", () => o.sync, v => o.sync = v); Flip("Panel de rendimiento (F9)", () => o.panel, v => o.panel = v);
-                l.Add(new Row { name = "Idioma", value = () => Lang.now == "es" ? "Español" : Lang.Of("(nombre del idioma)"), turns = by => { var all = Lang.All; o.language = all[((all.IndexOf(Lang.now) + by) % all.Count + all.Count) % all.Count]; Options.Apply(); changed = true; } });
-                Do("Teclas", () => { page = Page.Keys; chosen = 0; }); Do("Volver", () => Go(back)); break;
-            case Page.Keys:
-                foreach (var (key, name) in Doing) l.Add(new Row { name = name, value = () => asked == key ? "apretá una tecla" : Input.Name(key), does = () => asked = key });
-                Do("Como al principio", () => { o.keys.Clear(); Options.Apply(); changed = true; }); Do("Volver", () => { page = Page.Options; chosen = 7; }); break;
+                switch (tab)
+                {
+                    case 0:
+                        l.Add(new Row { name = "Idioma", value = () => Lang.now == "es" ? "Español" : Lang.Of("(nombre del idioma)"), turns = by => { var all = Lang.All; o.language = all[((all.IndexOf(Lang.now) + by) % all.Count + all.Count) % all.Count]; Options.Apply(); changed = true; } });
+                        Flip("Modo debug (F10)", () => o.debug, v => o.debug = v, "Muestra lo que el juego hace por detrás. Se elige qué en la solapa Debug"); break;
+                    case 1:
+                        Flip("Pantalla completa", () => o.full, v => o.full = v, "También con F11"); Flip("Sincronizar con la pantalla", () => o.sync, v => o.sync = v, "Evita que la imagen se corte al moverse");
+                        if (Card.able) Flip("Dibujar con la placa", () => o.card, v => o.card = v, "Más liviano para el procesador. Se ve igual"); Flip("Panel de rendimiento (F9)", () => o.panel, v => o.panel = v, "Cuadros por segundo, y lo que se usa de la computadora"); break;
+                    case 2: Bar("Volumen", () => o.all, v => o.all = v); Bar("Efectos", () => o.effects, v => o.effects = v); Bar("Música", () => o.music, v => o.music = v); break;
+                    case 3:
+                        foreach (var (key, name) in Doing) l.Add(new Row { name = name, value = () => asked == key ? "apretá una tecla" : Input.Name(key), does = () => asked = key });
+                        Do("Como al principio", () => { o.keys.Clear(); Options.Apply(); changed = true; }); break;
+                    case 4:
+                        Flip("Modo debug (F10)", () => o.debug, v => o.debug = v, "Todo lo de abajo se ve solo con esto prendido");
+                        foreach (var s in App.Signs_) { var one = s; Flip(one.name, () => o.seen.Contains(one.id), v => { if (v) o.seen.Add(one.id); else o.seen.Remove(one.id); }, one.about, !o.debug); }
+                        Flip("Todo el mundo activo", () => o.everywhere, v => o.everywhere = v, "Lo lejano también avanza siempre. Gasta más: sirve para comparar", !o.debug); break;
+                }
+                Do("Volver", () => Go(back)); break;
         }
         return l;
     }
@@ -52,24 +64,28 @@ public class Front
         keys[asked.Value.ToString()] = at; asked = null; changed = true; Options.Apply();
     }
 
-    Rect At(int i, int all) { float x = 1920 / 2f - Wide / 2, y = 1080 / 2f - all * Tall / 2 + 60; return new Rect(x, y + i * Tall, Wide, Tall - 10); }
+    // (a long list goes closer together)
+    Rect At(int i, int all) { float pitch = Mathf.Min(Tall, 720f / all), x = 1920 / 2f - Wide / 2, y = page == Page.Options ? 250 : 1080 / 2f - all * pitch / 2 + 60; return new Rect(x, y + i * pitch, Wide, pitch - Mathf.Min(10, pitch * .16f)); }
+    static Rect Leaf(int i) => new Rect(1920 / 2f - Tabs.Length * 96 + i * 192, 176, 184, 46);
+    void Turn(int to) { tab = (to + Tabs.Length) % Tabs.Length; chosen = 0; asked = null; Sound.Play("menu_pasar", .5f); }
     Vector2 Inside(Vector2 mouse) => new Vector2((mouse.x - (Screen.width - 1920 * Scale) / 2) / Scale, (mouse.y - (Screen.height - 1080 * Scale) / 2) / Scale);
-    public Vector2 Middle(string name) { var l = Rows(); int i = l.FindIndex(r => r.name == name); var c = At(i, l.Count).center; return i < 0 ? default : new Vector2(c.x * Scale + (Screen.width - 1920 * Scale) / 2, c.y * Scale + (Screen.height - 1080 * Scale) / 2); }
+    public Vector2 Middle(string name) { var l = Rows(); int i = l.FindIndex(r => r.name == name), leaf = page == Page.Options ? Array.IndexOf(Tabs, name) : -1; var c = leaf >= 0 ? Leaf(leaf).center : At(i, l.Count).center; if (leaf >= 0) i = 0; return i < 0 ? default : new Vector2(c.x * Scale + (Screen.width - 1920 * Scale) / 2, c.y * Scale + (Screen.height - 1080 * Scale) / 2); }
 
     // true while it is this, and not the game, that the keys and the mouse are for
     public bool Update(Vector2 mouse)
     {
         if (page == Page.None) { if (!Input.GetKeyDown(KeyCode.Escape)) return false; if (app.menu.open) { app.menu.open = false; app.menu.dragged = null; return true; } Go(Page.Pause); return true; }
         app.Settle(); if (asked != null) { if (Input.GetKeyDown(KeyCode.Escape)) asked = null; else if (Input.last > 3) Take(Input.last); return true; }
+        if (page == Page.Options && Input.GetKeyDown(KeyCode.Tab)) { Turn(tab + 1); return true; }
         var rows = Rows(); chosen = Mathf.Clamp(chosen, 0, rows.Count - 1); int over = -1; var at = Inside(mouse); for (int i = 0; i < rows.Count; i++) if (At(i, rows.Count).Contains(at)) over = i;
         if (mouse != was && over >= 0 && over != chosen) { chosen = over; Sound.Play("menu_pasar", .5f); } was = mouse;
         if (Input.GetKeyDown(KeyCode.DownArrow)) { chosen = (chosen + 1) % rows.Count; Sound.Play("menu_pasar", .5f); } if (Input.GetKeyDown(KeyCode.UpArrow)) { chosen = (chosen + rows.Count - 1) % rows.Count; Sound.Play("menu_pasar", .5f); }
-        bool click = Input.GetMouseButton(0), goes = click && !held; held = click; if (!click) dragged = -1; if (goes && over >= 0) dragged = over;
+        bool click = Input.GetMouseButton(0), goes = click && !held; held = click; if (!click) dragged = -1; if (goes && over >= 0) dragged = over; if (goes && page == Page.Options) for (int i = 0; i < Tabs.Length; i++) if (Leaf(i).Contains(at)) { Turn(i); return true; }
         if (dragged >= 0 && dragged < rows.Count && rows[dragged].set != null) { var bar = Slide(At(dragged, rows.Count)); if (goes ? bar.Contains(at) : true) rows[dragged].set((at.x - bar.x) / bar.width); return true; }
         var row = rows[chosen]; int by = Input.GetKeyDown(KeyCode.RightArrow) ? 1 : Input.GetKeyDown(KeyCode.LeftArrow) ? -1 : 0;
         if (by != 0 && row.turns != null) { row.turns(by); Sound.Play("menu_elegir", .7f); return true; }
         if (goes && over >= 0 || Input.GetKeyDown(KeyCode.Return)) { Sound.Play("menu_elegir", .7f); if (row.does != null) row.does(); else row.turns(1); return true; }
-        if (Input.GetKeyDown(KeyCode.Escape)) switch (page) { case Page.Pause: Go(Page.None); break; case Page.Options: case Page.Sure: Go(back); break; case Page.Keys: page = Page.Options; chosen = 7; break; }
+        if (Input.GetKeyDown(KeyCode.Escape)) switch (page) { case Page.Pause: Go(Page.None); break; case Page.Options: case Page.Sure: Go(back); break; }
         return true;
     }
     bool held;
@@ -85,10 +101,15 @@ public class Front
         Box(new Rect(0, 0, Screen.width, Screen.height), new Color(.03f, .03f, .06f, page == Page.Title ? .8f : .7f));
         var keep = GUI.matrix; GUI.matrix = Matrix4x4.TRS(new Vector2((Screen.width - 1920 * Scale) / 2, (Screen.height - 1080 * Scale) / 2), Quaternion.identity, new Vector3(Scale, Scale, 1));
         var rows = Rows(); chosen = Mathf.Clamp(chosen, 0, rows.Count - 1); float top = At(0, rows.Count).y;
-        Say(new Rect(0, top - 170, 1920, 90), page switch { Page.Title => Game.Name.ToUpperInvariant(), Page.Pause => "Pausa", Page.Options => "Opciones", Page.Keys => "Teclas", _ => "La partida guardada se va a perder" }, page == Page.Title ? 96 : page == Page.Sure ? 40 : 56, Color.white);
+        Say(new Rect(0, page == Page.Options ? 70 : top - 170, 1920, 90), page switch { Page.Title => Game.Name.ToUpperInvariant(), Page.Pause => "Pausa", Page.Options => "Opciones", _ => "La partida guardada se va a perder" }, page == Page.Title ? 96 : page == Page.Sure ? 40 : 56, Color.white);
+        if (page == Page.Options)
+        {
+            for (int i = 0; i < Tabs.Length; i++) { var t = Leaf(i); bool on = i == tab; Box(t, on ? new Color(.2f, .19f, .16f) : new Color(.09f, .09f, .13f)); Box(new Rect(t.x, t.yMax - 3, t.width, 3), on ? new Color(1, .78f, .25f) : new Color(.3f, .3f, .38f)); Say(t, Tabs[i], 22, on ? new Color(1, .78f, .25f) : new Color(.75f, .76f, .83f)); }
+            Say(new Rect(0, 990, 1920, 34), rows[chosen].about ?? "", 22, new Color(.75f, .77f, .85f)); Say(new Rect(0, 1034, 1920, 26), "TAB pasa de solapa", 17, new Color(.5f, .51f, .58f));
+        }
         for (int i = 0; i < rows.Count; i++)
         {
-            var row = rows[i]; var r = At(i, rows.Count); bool on = i == chosen; var ink = on ? new Color(1, .78f, .25f) : new Color(.85f, .86f, .92f);
+            var row = rows[i]; var r = At(i, rows.Count); bool on = i == chosen; var ink = on ? new Color(1, .78f, .25f) : row.faint ? new Color(.45f, .46f, .52f) : new Color(.85f, .86f, .92f);
             Box(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), on ? new Color(1, .78f, .25f) : new Color(.3f, .3f, .38f)); Box(r, new Color(.09f, .09f, .13f));
             if (row.value == null) { Say(r, row.name, 24, ink); continue; }
             Say(new Rect(r.x + 24, r.y, 400, r.height), row.name, 22, ink, TextAnchor.MiddleLeft);

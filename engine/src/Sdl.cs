@@ -65,5 +65,8 @@ static unsafe class Sdl
     [DllImport(L, CallingConvention = C)] public static extern Surface* SDL_RenderReadPixels(IntPtr r, IntPtr part);
     [DllImport(L, CallingConvention = C)] public static extern Surface* SDL_ConvertSurface(Surface* s, uint format);
     [DllImport(L, CallingConvention = C)] public static extern void SDL_DestroySurface(Surface* s);
+    [DllImport(L, CallingConvention = C)] [return: MarshalAs(UnmanagedType.I1)] public static extern bool SDL_SetRenderDrawBlendMode(IntPtr r, uint mode);
+    [DllImport(L, CallingConvention = C)] [return: MarshalAs(UnmanagedType.I1)] public static extern bool SDL_RenderLine(IntPtr r, float x1, float y1, float x2, float y2);
+    [DllImport(L, CallingConvention = C)] [return: MarshalAs(UnmanagedType.I1)] public static extern bool SDL_RenderFillRect(IntPtr r, ref FRect to);
     public static string Error => Marshal.PtrToStringUTF8(SDL_GetError());
 }

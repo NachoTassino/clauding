@@ -25,7 +25,7 @@ public static class Game
 // What the player chooses. A file that cannot be read is as if there were none
 public sealed class Options
 {
-    public float all = .8f, effects = 1, music = .7f; public bool full, sync = true, panel = true; public string language = ""; public int backdrop = 1; public Dictionary<string, int> keys = new Dictionary<string, int>();
+    public float all = .8f, effects = 1, music = .7f; public bool full, sync = true, panel = true, debug, everywhere, card = true; public string language = ""; public int backdrop = 1; public List<string> seen = new List<string> { "he", "actors", "bodies" }; public Dictionary<string, int> keys = new Dictionary<string, int>();
 
     public static Options now = new Options(); static readonly JsonSerializerOptions how = new JsonSerializerOptions { IncludeFields = true, WriteIndented = true };
     static string File_ => Path.Combine(Game.Folder, "options.json");
@@ -33,13 +33,13 @@ public sealed class Options
     {
         now = new Options();
         try { if (File.Exists(File_)) now = JsonSerializer.Deserialize<Options>(File.ReadAllText(File_), how) ?? now; } catch (Exception e) when (e is JsonException || e is IOException || e is UnauthorizedAccessException) { Program.Log("options not read: " + e.Message); }
-        now.keys ??= new Dictionary<string, int>(); now.language ??= "";
+        now.keys ??= new Dictionary<string, int>(); now.seen ??= new List<string>(); now.language ??= "";
         Apply();
     }
     public static void Apply()
     {
         now.all = Mathf.Clamp01(now.all); now.effects = Mathf.Clamp01(now.effects); now.music = Mathf.Clamp01(now.music); if (now.language == "") now.language = Lang.OfTheComputer;
-        Lang.Choose(now.language); Window.Wait(now.sync); if (Screen.fullScreen != now.full) Screen.fullScreen = now.full;
+        Lang.Choose(now.language); Window.Wait(now.sync); if (Card.on != (Card.able && now.card)) { Card.on = Card.able && now.card; Card.turned = true; } if (Screen.fullScreen != now.full) Screen.fullScreen = now.full;
         Input.changed.Clear(); foreach (var (name, at) in now.keys) if (Enum.TryParse<KeyCode>(name, out var k) && at > 3 && at < 512) Input.changed[k] = at;
     }
     public static void Keep() { try { Game.Write("options.json", s => JsonSerializer.Serialize(s, now, how)); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Program.Log("options not kept: " + e.Message); } }

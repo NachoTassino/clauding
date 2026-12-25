@@ -18,7 +18,7 @@ namespace Core
         {
             if (!In(x, y)) return;
             int i = y * W + x, burns = Material.All[mat[i]].burns;
-            if (mat[i] == (byte)Mat.Fumes) { Set(x, y, Mat.Fire); stamp[i] = frame; flash.Add((x, y)); return; }      // (stamped, or a thick cloud would all go in one step)
+            if (mat[i] == (byte)Mat.Fumes) { Set(x, y, Mat.Fire); stamp[i] = frame; lock (flash) flash.Add((x, y)); return; }      // (stamped, or a thick cloud would all go in one step)
             if (mat[i] == (byte)Mat.Gunpowder) { if (life[i] == 0) { life[i] = (byte)(2 + Roll() % 6); Wake(x, y); } return; }
             if (burns == 0 || life[i] != 0) return;
             life[i] = (byte)burns;

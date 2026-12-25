@@ -20,6 +20,7 @@ public partial class Bodies
         public List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
         public bool Actor => prop != null && prop.still && !dead;             // one that acts, or stands for one: seen only while he looks at it (see Sight)
+        internal bool waits;                              // it is in a zone that does not go: see Step
         internal bool sound;                              // it had lost nothing when it was last looked at (see Scorch)
         public bool Still => hung || prop != null && prop.still;
         internal bool hung;                                                 // a lamp, fixed to the terrain: see Hangs
@@ -59,6 +60,7 @@ public partial class Bodies
     readonly int[] mark;                       // the write in which each cell was last an object's: before it, and after it
     int turn;
     readonly HashSet<int> changed = new HashSet<int>();      // the blocks where the terrain is not as it was
+    public IEnumerable<PhysicsBody> Grounds => ground.Values;
     const int Edge = -1;                       // the key in `ground` of the walls around the world
     readonly bool[] solid;                     // the terrain: what stands still
     static readonly Kind[] Kinds = System.Array.ConvertAll(Core.Material.All, m => m.kind);
@@ -305,7 +307,18 @@ public partial class Bodies
         return found;
     }
 
+    // the objects of the zones that wait (see Zones), out of all this until their turn
+    readonly List<Body> away = new List<Body>();
     public void Step(Player player)
+    {
+        foreach (var b in list) if (!Live(b)) away.Add(b);
+        if (away.Count > 0) { list.RemoveAll(b => !Live(b)); foreach (var b in away) if (!b.waits) { b.waits = true; b.physics.held = true; } }
+        foreach (var b in list) if (b.waits) { b.waits = false; b.physics.held = false; }
+        try { Go(player); } finally { list.AddRange(away); away.Clear(); }
+    }
+    bool Live(Body b) => b.x1 < b.x0 || grid.Live(b.x0, b.y0, b.x1, b.y1);
+
+    void Go(Player player)
     {
         shattered.Clear(); Hangs();
         Scorch();

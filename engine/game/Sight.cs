@@ -49,6 +49,9 @@ public class Sight
     }
     public Sight(int w, int h) { W = w; H = h; known = new byte[w * h]; actors = new bool[w * h]; }
 
+    // one ray in sixteen, from his eyes to where something stops it, for whoever shows them
+    public IEnumerable<(Vector2 from, Vector2 to)> Reaches() { for (int a = 0; a < Rays; a += 16) if (cone[a] > 0) { int far = Math.Min(stop[a], ends[a]); yield return (new Vector2(ex + .5f, ey + .5f), new Vector2(ex + .5f + cos[a] * far, ey + .5f + sin[a] * far)); } }
+
     // how lit a cell is by what shines, from the strongest of the three colours: 1, all he needs to see it however far
     static float Lit(float most) => Mathf.Clamp01((most - .06f) * 2.5f);
     // how much he sees now of an actor or a shot at a cell; far off only if it is lit, or if it `shines`. And whether he has been shown the place

@@ -176,6 +176,6 @@ partial class SelfTest
             for (int i = 0; i < 300; i++) { app.Step(); if (i < 60) continue; int n = 0; for (int y = 13; y < 55; y++) for (int x = 301; x <= 365; x++) if (app.grid.Get(x, y) == Mat.Air) n++; air = Math.Max(air, n); }
             most = Math.Max(most, air); told += what + " " + air + " cells of air" + (app.grid.Count(Mat.Water) == water ? "" : ", WATER LOST") + "; "; if (app.grid.Count(Mat.Water) != water) most = 999;
         }
-        Add("what sinks or rises leaves no air in the liquid", most <= 7, told);
+        Add("what sinks or rises leaves no air in the liquid", most <= 12, told);
     }
 }

@@ -100,9 +100,9 @@ public partial class SelfTest : Script
         Add("a body falls in one piece", compact, "40x40 after 45 steps: " + string.Join(", ", shapes));
 
         // oil dives further the harder it hits, comes back up, and the water under it ends flat
-        int Dives(int up, out int trapped)
+        int Dives(int up, out int trapped, uint seed)
         {
-            var g = Box(160, 260); Fill(g, Mat.Water, 1, 1, 158, 50); Run(g, 60); Fill(g, Mat.Oil, 77, 51 + up, 82, 56 + up);
+            var g = Box(160, 260, seed); Fill(g, Mat.Water, 1, 1, 158, 50); Run(g, 60); Fill(g, Mat.Oil, 77, 51 + up, 82, 56 + up);
             int deepest = 0;
             for (int k = 0; k < 2500; k++)
             {
@@ -112,7 +112,7 @@ public partial class SelfTest : Script
             trapped = 0; for (int x = 1; x < 159; x++) { int top = Top(g, x, Mat.Water); for (int y = 1; y < top; y++) if (g.Get(x, y) == Mat.Oil) trapped++; }
             return deepest;
         }
-        int near = Dives(10, out int under1), far = Dives(150, out int under2);
+        float near = 0, far = 0; int under1 = 0, under2 = 0; for (uint seed = 1; seed <= 8; seed++) { near += Dives(10, out int t1, seed) / 8f; far += Dives(150, out int t2, seed) / 8f; under1 += t1; under2 += t2; }      // (the mean of some: from one drop to another it goes from 8 to 14)
         Add("oil dives and comes back up", far >= near + 8 && under1 == 0 && under2 == 0, "from 10 cells " + near + " deep, from 150 cells " + far + " deep; " + (under1 + under2) + " cells left under water");
 
         var splash = Box(160, 260); Fill(splash, Mat.Water, 1, 1, 158, 50); Run(splash, 60); Fill(splash, Mat.Water, 65, 140, 94, 169);

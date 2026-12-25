@@ -43,6 +43,7 @@ static unsafe class Card
     [DllImport(L, CallingConvention = C)] [return: MarshalAs(UnmanagedType.I1)] static extern bool SDL_SubmitGPUCommandBuffer(IntPtr commands);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)] delegate int Makes(ref Guid what, ref Guid of, out IntPtr made); [StructLayout(LayoutKind.Sequential)] struct Text { public byte* at; public nuint size; public uint code; }
 
+    public static bool able, turned;                    // there is one that can; and that it is another who draws from now on
     public static bool on;                              // it is the card that puts the room together
     static IntPtr device, shader, sampler, state; static int wide, high;       // of the textures of the room: a little larger than what is seen
     enum T { Room, Mask, Over, Lamps, Layer, Colours = 12, All } static readonly IntPtr[] made = new IntPtr[(int)T.All]; static readonly (int w, int h, bool bytes)[] sizes = new (int, int, bool)[(int)T.All]; static bool stale; static IntPtr carrier; static uint carries;
@@ -57,11 +58,11 @@ static unsafe class Card
         device = SDL_CreateGPUDeviceWithProperties(p); SDL_DestroyProperties(p); if (device == IntPtr.Zero) return No("device"); var renderer = SDL_CreateGPURenderer(device, window); if (renderer == IntPtr.Zero) return No("drawing");
         var code = File.ReadAllBytes(file); var name = "main\0"u8; fixed (byte* c = code) fixed (byte* e = name) { var i = new ShaderInfo { size = (nuint)code.Length, code = c, entry = e, format = 8, stage = 1, samplers = (uint)T.All, uniforms = 1 }; shader = SDL_CreateGPUShader(device, ref i); }
         var how = new SamplerInfo { u = 2, v = 2, w = 2 }; sampler = SDL_CreateGPUSampler(device, ref how); if (shader == IntPtr.Zero || sampler == IntPtr.Zero) { var none = No("shader"); Sdl.SDL_DestroyRenderer(renderer); return none; }
-        on = true; return renderer;
+        on = able = true; return renderer;
     }
     static IntPtr No(string what) { Program.Log("the card does not put the room together, no " + what + ": " + Sdl.Error); return IntPtr.Zero; }
     // (with the drawing go its textures)
-    public static void Gone() { on = false; state = shader = sampler = IntPtr.Zero; wide = high = 0; carrier = IntPtr.Zero; carries = 0; Array.Clear(made); Array.Clear(sizes); }
+    public static void Gone() { on = able = false; state = shader = sampler = IntPtr.Zero; wide = high = 0; carrier = IntPtr.Zero; carries = 0; Array.Clear(made); Array.Clear(sizes); }
 
     static void Make(T t, int w, int h, bool bytes = false)
     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace Core
 {
@@ -21,7 +22,7 @@ namespace Core
         const int Sight = 48;                    // how far a liquid looks sideways for somewhere lower
         const byte Restless = 250;               // steps a liquid with nowhere to fall keeps wandering on a level before it settles
 
-        public int Passed { get; private set; }     // cells of liquid that went through the player in the last step, to the right less to the left
+        public int Passed => passed;                // cells of liquid that went through the player in the last step, to the right less to the left
 
         public readonly int W, H;
         public readonly byte[] mat, shade;       // shade: this grain's own tone, which travels with it
@@ -37,7 +38,7 @@ namespace Core
         struct Rect { public int x0, y0, x1, y1; public bool Empty => x1 < x0; public static Rect None => new Rect { x0 = int.MaxValue, y0 = int.MaxValue, x1 = -1, y1 = -1 }; }
         readonly int bw, bh;
         readonly int[] touched; int surveyed = -1, sought = -1;      // the step in which each block last changed; and those of the last looks for liquids and for heat: what has not changed since is as it was
-        Rect[] now, next;
+        readonly Rect[] now;
 
         public Cells(int w, int h, uint seed = 1)
         {
@@ -47,12 +48,12 @@ namespace Core
             warmth = new float[w * h]; warmer = new float[w * h]; made = new byte[w * h]; lay = new int[w * h]; held = new bool[w * h]; calm = new bool[w * h]; seen = new int[w * h]; node = new int[w * h]; spot = new int[w * h];
             bw = (w + Block - 1) / Block; bh = (h + Block - 1) / Block;
             warmed = new bool[bw * bh]; near = new bool[bw * bh]; ripe = new List<(int i, bool melts)>[bw * bh]; for (int i = 0; i < ripe.Length; i++) ripe[i] = new List<(int i, bool melts)>();
-            spared = new Marks(W * H); behind = new Marks(W * H); touched = new int[bw * bh]; wets = new bool[bw * bh]; now = new Rect[bw * bh]; next = new Rect[bw * bh];
-            for (int i = 0; i < now.Length; i++) now[i] = next[i] = Rect.None;
+            spared = new Marks(W * H); behind = new Marks(W * H); touched = new int[bw * bh]; wets = new bool[bw * bh]; now = new Rect[bw * bh]; nowX = new ulong[bw * bh]; nowY = new ulong[bw * bh]; nextX = new ulong[bw * bh]; nextY = new ulong[bw * bh]; live = new bool[bw * bh]; fresh = new bool[bw * bh]; Array.Fill(live, true);
+            zw = (bw + Side - 1) / Side; zh = (bh + Side - 1) / Side; until = new int[zw * zh]; near_ = new bool[zw * zh];
             for (int i = 0; i < shade.Length; i++) shade[i] = (byte)Roll();
         }
 
-        uint Roll() { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return seed; }
+        uint Roll() { if (own != 0) { own ^= own << 13; own ^= own >> 17; own ^= own << 5; return own; } seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return seed; }
         float Chance() => (Roll() & 0xffff) / 65536f;
         int Whole(float v) => (int)(v + phase);
 
@@ -98,8 +99,8 @@ namespace Core
             for (int y = y0 / Block; y <= y1 / Block; y++) for (int x = x0 / Block; x <= x1 / Block; x++) { int b = y * bw + x; if (Stirred(b) || touched[b] >= steps - 1 || near[b]) return false; }
             return true;
         }
-        public bool Stirred(int block) => !now[block].Empty || !next[block].Empty;
-        public int Awake { get { int n = 0; foreach (var r in next) if (!r.Empty) n++; return n; } }
+        public bool Stirred(int block) => nowX[block] != 0 || nextX[block] != 0;
+        public int Awake { get { int n = 0; foreach (ulong c in nextX) if (c != 0) n++; return n; } }
 
         // what the player needs to know of the grid, and how it moves matter out of its way
         public Kind KindAt(int x, int y) => In(x, y) ? KindOf(mat[y * W + x]) : Kind.Static;
@@ -358,68 +359,31 @@ namespace Core
         {
             // written out, with no calls: it runs several times for every cell that moves
             if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 >= W) x1 = W - 1; if (y1 >= H) y1 = H - 1;
-            if (x1 < 0 || y1 < 0) return;
+            if (x1 < x0 || y1 < y0) return;
             int bx1 = x1 / Block, by1 = y1 / Block;
             for (int by = y0 / Block; by <= by1; by++)
                 for (int bx = x0 / Block; bx <= bx1; bx++)
                 {
-                    ref var r = ref next[by * bw + bx];
-                    if (r.x0 <= x0 && r.x1 >= x1 && r.y0 <= y0 && r.y1 >= y1) continue;
-                    touched[by * bw + bx] = steps; int left = bx * Block, right = left + Block - 1, low = by * Block, high = low + Block - 1;
-                    if (left < x0) left = x0; if (right > x1) right = x1; if (low < y0) low = y0; if (high > y1) high = y1;
-                    if (left < r.x0) r.x0 = left; if (right > r.x1) r.x1 = right;
-                    if (low < r.y0) r.y0 = low; if (high > r.y1) r.y1 = high;
+                    int k = by * bw + bx, left = Math.Max(0, x0 - bx * Block), right = Math.Min(Block - 1, x1 - bx * Block), low = Math.Max(0, y0 - by * Block), high = Math.Min(Block - 1, y1 - by * Block);
+                    ulong c = ulong.MaxValue >> 63 - right + left << left, r = ulong.MaxValue >> 63 - high + low << low; if ((nextX[k] & c) == c && (nextY[k] & r) == r) continue;
+                    touched[k] = steps; Interlocked.Or(ref nextX[k], c); Interlocked.Or(ref nextY[k], r);
                 }
         }
 
         public void Step()
         {
             // before the step has its number: what they move would pass for already moved in it, and hang there asleep
-            unread |= Awake > 0;
+            unread |= Choose(); for (int b = 0; b < live.Length && !unread; b++) unread = live[b] && nextX[b] != 0;
             blasts.Clear();
             Detonate();
             // the stamps start over with the count, or one from 256 steps ago would pass for this step's and put its cell to sleep
             if (++frame == 0) { Array.Clear(stamp, 0, stamp.Length); frame = 1; }
             phase = frame * .618034f % 1;
-            Passed = 0;
+            passed = 0;
             judged = tour;
-            var t = now; now = next; next = t;
-            for (int i = 0; i < next.Length; i++) next[i] = Rect.None;
+            (nowX, nextX) = (nextX, nowX); (nowY, nextY) = (nextY, nowY); Array.Clear(nextX); Array.Clear(nextY); for (int b = 0; b < live.Length; b++) if (!live[b]) (nextX[b], nextY[b]) = (nowX[b], nowY[b]);      // (what waits, waits as it is)
             bool leftward = (frame & 1) == 0;
-            for (int y = 0; y < H; y++)                      // bottom up, so a falling body moves together
-            {
-                int row = y / Block * bw;
-                for (int b = 0; b < bw; b++)
-                {
-                    var r = now[row + (leftward ? bw - 1 - b : b)];
-                    if (r.Empty || y < r.y0 || y > r.y1) continue;
-                    for (int k = 0; k <= r.x1 - r.x0; k++)
-                    {
-                        int x = leftward ? r.x1 - k : r.x0 + k, i = y * W + x;
-                        if (stamp[i] == frame) continue;
-                        if (calm[i] && Quiet(x, y, i)) continue;
-                        if (charge[i] != 0) Charged(x, y, i);
-                        if (life[i] != 0 && Material.All[mat[i]].burns != 0) Burn(x, y, i);
-                        else if (life[i] != 0 && (mat[i] == (byte)Mat.Gunpowder || mat[i] == (byte)Mat.Sodium))
-                        {
-                            // its fuse is burning down
-                            if (--life[i] == 0) { SetOff(x, y); continue; }
-                            Wake(x, y);
-                        }
-                        else if (Crust(mat[i]))
-                        {
-                            if (life[i] != 0 && !held[i] && Adrift(x, y)) continue;
-                            if (mat[i] == (byte)Mat.Ice) Ice(x, y);
-                        }
-                        if (mat[i] == (byte)Mat.Uranium || mat[i] == (byte)Mat.Diamond) Glows(x, y, i);
-                        var kind = KindOf(mat[i]);
-                        if (kind == Kind.Liquid && vx[i] == 0 && vy[i] == 0 && x > 0 && y > 0 && x < W - 1 && Still(i)) { side[i] = 0; alone[i] = false; continue; }
-                        if (kind == Kind.Powder || kind == Kind.Liquid) Move(x, y, i, kind);
-                        else if (kind == Kind.Energy) Energy(x, y, i);
-                        else if (kind == Kind.Gas) Drift(x, y, i);
-                    }
-                }
-            }
+            Move(leftward);                                  // bottom up, so a falling body moves together (see Zones)
             Conduct();
             Flash();
             Attract();
@@ -526,7 +490,7 @@ namespace Core
             // what falls as a mass rounds alike and keeps its shape; loose grains each their own way, or they fall in stripes
             // (at least one cell: a hole is filled at once, or liquids keep seams in them)
             int want = Math.Max(1, alone[i] ? (int)(v + (phase + shade[i] * .381966f) % 1) : Whole(v)), to = y;
-            while (y - to < want && Free(kind, x, to - 1)) to--;
+            while (y - to < want && Free(kind, x, to - 1) && (own == 0 || mat[(to - 1) * W + x] != (byte)Mat.Heavy)) to--;      // (gas that parts is for its turn alone, see Zones)
             if (to != y) { if (mat[to * W + x] == (byte)Mat.Heavy) Part(x, to); i = Swap(x, y, x, to); }
             vy[i] = -v;
             roamed[i] = 0;
@@ -586,7 +550,7 @@ namespace Core
             }
             vx[i] = s;
             if (k == 0) { Wake(x, y); return false; }
-            if (to != x + dir * k) Passed += dir;
+            if (to != x + dir * k) Interlocked.Add(ref passed, dir);
             Swap(x, y, to, y);
             return true;
         }
@@ -715,7 +679,7 @@ namespace Core
                 int to = x;
                 for (int k = 0; k < go; k++) to = Past(to, y, dir);
                 if (Chance() < info.cohesion && Leaves(to, y, m, x, y)) continue;      // it holds on to the rest
-                if (to != x + dir * go) Passed += dir;
+                if (to != x + dir * go) Interlocked.Add(ref passed, dir);
                 int j = Swap(x, y, to, y);
                 side[j] = (sbyte)dir;
                 if (Open(to, y - 1)) { vy[j] = -Chance() * 1.5f; alone[j] = true; }
