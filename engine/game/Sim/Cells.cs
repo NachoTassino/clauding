@@ -8,7 +8,7 @@ namespace Core
     // a hard landing turns it sideways and into a liquid, and it is passed on to what it bumps. Matter only changes places, so none
     // of it is made or lost.
     // Only blocks of 64 x 64 where something changed are computed, and within them only the rectangle that changed.
-    // shortcut: one thread; run the blocks in a checkerboard on several when a room bigger than a screen needs it.
+    // shortcut: fire, gases, what is charged and what comes loose go on one thread (liquids and powders on many, see Zones); share those out too when a step with much fire takes too long.
     public sealed partial class Cells
     {
         public const int Block = 64;
