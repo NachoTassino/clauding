@@ -33,7 +33,7 @@ public partial class App : Script
     public bool hunted = true;                       // they go after him; in the sandbox he can ask them not to
     public ActorType summon;                         // what a click leaves with Tool.Place, in place of an object
     // whether he looks at one of them now
-    public bool Watched(Actor a) { if (player.Dead) return false; if (dark && sight != null) { for (int k = 1; k < 4; k++) if (sight.Seen(Mathf.FloorToInt(a.x), Mathf.FloorToInt(a.y + a.H * k / 4f), true) > .12f) return true; return false; } var d = a.Middle - Shoulder; return d.magnitude < 430 && Vector2.Dot(d.normalized, armed ? Aim : new Vector2(figure.Facing, 0)) > .17f && actors.Clear(Shoulder, a.Middle); }
+    public bool Watched(Actor a) { if (player.Dead) return false; if (dark && sight != null) { for (int k = 1; k < 4; k++) if (sight.Looks(Mathf.FloorToInt(a.x), Mathf.FloorToInt(a.y + a.H * k / 4f), true) > .12f) return true; return false; } var d = a.Middle - Shoulder; return d.magnitude < 430 && Vector2.Dot(d.normalized, armed ? Aim : new Vector2(figure.Facing, 0)) > .17f && actors.Clear(Shoulder, a.Middle); }
     internal Canvas pixels;
     float clock;
     bool drawn;                                      // the picture shows the last step: a faster screen need not draw it again

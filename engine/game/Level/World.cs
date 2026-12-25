@@ -25,6 +25,7 @@ public partial class App
     void Fit()
     {
         var (x, y) = Corner; PhysicsWorld.Origin = new Vector2(x, y) / CellsPerMetre; Backdrop.At = new Vector2(x, y); Backdrop.Slow = level == null ? Vector2.one : new Vector2((Wide - WideView) / (float)(Map.Wide - WideView), Backdrop.Begins / (level.map.start.y * Map.Point - 228f)); Backdrop.Begun = level == null ? Backdrop.Begins : level.map.start.y * Map.Point - 228; if (level != null) line = level.map.Line * Map.Point - y;
+        Sight.Sun(level == null ? null : Enumerable.Range(x, W).Select(c => (level.map.top[Math.Min(Map.W - 1, c / Map.Point)] + 1) * Map.Point - y).ToArray());
     }
 
     // on which sides of the window the level goes on

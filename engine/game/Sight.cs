@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -11,7 +12,7 @@ using Vector3 = Engine.Vector3;
 // The dark, his torch, and what he sees. Three things for each cell shown: how much of it he sees now (160 degrees about where he looks, stopped by what stands
 // between, but for what comes round its edges), what light falls there (his torch, and what shines by itself: see Glow), and whether it is known. What he has seen
 // is known, and so is what anything that shines has lit, whether he looked or not: it stays in view, dimmer and colder, and goes on moving there. Actors and what
-// is shot are only seen in a straight line from his eyes. What is not known is black
+// is shot are only seen in a straight line from his eyes. What is not known is black. Out on the ground of a level it is day: there he sees all, wherever he looks
 public class Sight
 {
     const int Rays = 2048, Far = 984, Near = 440, Halo = 45, Blur = 10, Row = Far + 1;              // rays to a full turn; how far they go, in cells: from corner to corner of the window; how far his torch does; how far he knows his way about him without looking; how soft the edge of a shadow is, in rays
@@ -54,8 +55,14 @@ public class Sight
 
     // how lit a cell is by what shines, from the strongest of the three colours: 1, all he needs to see it however far
     static float Lit(float most) => Mathf.Clamp01((most - .06f) * 2.5f);
+    // the day: all of it above the ground, and less and less from `Crust` cells under it to `Deep`, down the mouths of the caves too. `ground`: the height of each column of the window, none where there is no sky (see App.Fit)
+    const int Crust = 30, Deep = 150; public static int[] ground; static int least;
+    public static void Sun(int[] heights) { ground = heights; least = heights == null ? 0 : heights.Min(); }
+    public static float Day(int x, int y) => ground == null || y <= least - Deep || (uint)x >= (uint)ground.Length ? 0 : 1 - Ease(Crust, Deep, ground[x] - y);
     // how much he sees now of an actor or a shot at a cell; far off only if it is lit, or if it `shines`. And whether he has been shown the place
-    public float Seen(int x, int y, bool shines = false)
+    public float Seen(int x, int y, bool shines = false) => Mathf.Max(Day(x, y), Looks(x, y, shines));
+    // the same, but only where he looks
+    public float Looks(int x, int y, bool shines = false)
     {
         int dx = x - ex, dy = y - ey; if (dx < -Wide || dx > Wide || dy < -Tall || dy > Tall) return 0; int i = (dy + Tall) * (2 * Wide + 1) + dx + Wide, a = angle[i], r = reach[i];
         if (r > ends[a] || cone[a] <= 0) return 0;
@@ -65,7 +72,7 @@ public class Sight
     public void Slide(int dx, int dy) { Cells.Slide(known, dy * W + dx); ex -= dx; ey -= dy; }
     public byte[] Take(int x0, int y0) { const int Z = Cells.Zone; byte[] all = null; for (int v = 0; v < Z; v++) { var row = known.AsSpan((y0 + v) * W + x0, Z); if (all == null) { if (row.IndexOfAnyExcept((byte)0) < 0) continue; all = new byte[Z * Z]; } row.CopyTo(all.AsSpan(v * Z)); } return all; }
     public void Put(int x0, int y0, byte[] all) { const int Z = Cells.Zone; for (int v = 0; v < Z; v++) { var row = known.AsSpan((y0 + v) * W + x0, Z); if (all == null) row.Clear(); else all.AsSpan(v * Z, Z).CopyTo(row); } }
-    public float Known(int x, int y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : learnt[known[y * W + x]];
+    public float Known(int x, int y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : Mathf.Max(Day(x, y), learnt[known[y * W + x]]);
     // what of it is drawn, with the same grain as the light
     public bool Shown(int x, int y, float much) => much * 16 > bayer[(y & 3) * 4 + (x & 3)] * .55f && much > 0;
 
@@ -204,7 +211,7 @@ public class Sight
         byte[] mat = grid.mat; float scale = (Fine - 1) / Most; int feet = ey - 9, drift = Time.frameCount >> 4;
         Parallel.For(low, top, [MethodImpl(Now)] (y) =>
         {
-            Span<Vector3> lamps = stackalloc Vector3[to - from]; bool lit = glow.Row(lamps, y, from); int dy = y - ey, i = y * W + from, table = (dy + Tall) * (2 * Wide + 1) + Wide - ex; bool level = dy >= -Tall && dy <= Tall, about = y - feet >= -40 && y - feet <= 40;
+            Span<Vector3> lamps = stackalloc Vector3[to - from]; bool lit = glow.Row(lamps, y, from); int dy = y - ey, i = y * W + from, table = (dy + Tall) * (2 * Wide + 1) + Wide - ex; bool level = dy >= -Tall && dy <= Tall, about = y - feet >= -40 && y - feet <= 40, sun = ground != null && y > least - Deep;
             for (int x = from; x < to; x++, i++)
             {
                 int dx = x - ex; float see = 0, torch = 0, near = 0, k = 0; Vector3 lamp = lit ? lamps[x - from] : default; float most = lit ? Mathf.Max(lamp.x, Mathf.Max(lamp.y, lamp.z)) : 0;
@@ -215,7 +222,8 @@ public class Sight
                 }
                 else k = Lit(most);
                 int was = known[i], now = (int)(k * 255); if (now > was) known[i] = (byte)(was = Math.Min(now, was + 28));
-                float seen = learnt[was]; if (mask != null) { mask[(y - low) * across + x - from] = new Color32((byte)(see * 255 + .5f), (byte)(Mathf.Min(1, torch / 1.2f) * 255 + .5f), (byte)((int)(near * 127 + .5f) + (mat[i] == 0 || actors[i] ? 128 : 0)), (byte)(seen * 255 + .5f)); continue; }
+                float seen = learnt[was]; if (sun) { float day = Day(x, y); seen = Mathf.Max(seen, day); see = Mathf.Max(see, day); near = Mathf.Max(near, .6f * day); torch *= 1 - day; }
+                if (mask != null) { mask[(y - low) * across + x - from] = new Color32((byte)(see * 255 + .5f), (byte)(Mathf.Min(1, torch / 1.2f) * 255 + .5f), (byte)((int)(near * 127 + .5f) + (mat[i] == 0 || actors[i] ? 128 : 0)), (byte)(seen * 255 + .5f)); continue; }
                 if (seen == 0 && see < .004f && near == 0) { pixels[i] = new Color32(0, 0, 0, 255); continue; }
                 int grain = bayer[(y & 3) * 4 + (x & 3)] * Fine; float Of(float v) => steps[grain + Math.Min(Fine - 1, (int)(v * scale))];
                 bool air = mat[i] == 0 || actors[i]; float plain = Of(Mathf.Max(.6f * seen, .82f * see) + .3f * near); torch = torch > 0 ? Of(torch * (air ? 1.35f : 2.3f)) : 0;

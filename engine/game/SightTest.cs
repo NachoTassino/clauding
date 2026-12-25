@@ -18,6 +18,7 @@ partial class SelfTest
         const int X = 405, Y = 35;                                       // his eyes
         float Seen(float degrees, float far) => app.sight.Seen(X + Mathf.RoundToInt(MathF.Cos(degrees * MathF.PI / 180) * far), Y + Mathf.RoundToInt(MathF.Sin(degrees * MathF.PI / 180) * far));
 
+        Is("no day in the room to try things in", Sight.ground == null);
         // 160 degrees, 80 to each side, less and less towards the edge; and the same wherever he looks
         Set(); foreach (float to in new[] { 0f, 180f, 60f, 120f }) { Look(to); foreach (int side in new[] { 1, -1 }) { if (to is 0 or 180 && (to == 0 ? side : -side) < 0) continue; Is("looking at " + to + ", " + side + " side", Seen(to, 150) > .99f && Seen(to + 40 * side, 60) > .99f && Seen(to + 76 * side, 60) is > .05f and < .99f && Seen(to + 84 * side, 60) == 0 && Seen(to + 90 * side, 60) == 0 && Seen(to + 180, 20) == 0); } }
         Look(0); float last = 9; for (int a = 0; a <= 90; a += 2) { float now = app.sight.Known(0, 0) + Seen(a, 100); Is("less at " + a, now <= last + .01f); last = now; }
