@@ -78,7 +78,7 @@ partial class SelfTest
         var l = Hung(); int mid = (l.y0 + l.y1) / 2; for (int k = 0; k < 2; k++) { app.shots.Launch(app.grid, new Vector2(300, mid), Vector2.right, 0, Projectile.Bolt, 1); Go(20); } bool shot = !l.Lit;
         l = Hung(); app.grid.Detonate(345, 60, 45, Mat.Air, 0, Mat.Fire); Go(5); bool blown = !l.Lit;
         l = Hung(); var stone = Obj(Mat.Rock, (300, mid - 8, 312, mid + 4)); stone.physics.linearVelocity = new Vector2(14, 3); Go(20); bool struck = !l.Lit;
-        l = Hung(); app.Take(App.Tool.Hand); app.Use(new Vector2(345, mid), App.Tool.Hand); bool taken = !l.hung; app.Finish(); app.Take(App.Tool.Draw);
+        l = Hung(); app.Take(App.Tool.Hand); app.Use(new Vector2(l.cells[0].x + .5f, l.cells[0].y + .5f), App.Tool.Hand); bool taken = !l.hung; app.Finish(); app.Take(App.Tool.Draw);
         l = Hung("Cristales azules"); Fill(app.grid, Mat.Fire, l.x0 - 2, l.y0 - 2, l.x1 + 2, l.y0 - 1); Go(40); bool burnt = !l.Lit;
         Add("a shot, a blast, a stone and fire break a lamp, and the hand takes one down whole", shot && blown && struck && taken && burnt, "shot " + shot + ", blast " + blown + ", stone " + struck + ", hand " + taken + ", fire " + burnt);
 

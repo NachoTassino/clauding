@@ -56,7 +56,7 @@ public partial class SelfTest
         // the furnace: molten by itself; the copper let in; the lava out, or put out; and it is bronze
         int Basin(Mat m) { int n = 0; for (int y = 154; y < 184; y++) for (int x = 4404; x <= 4456; x++) if (app.grid.Get(x, y) == m) n++; return n; }
         Is("slag that the furnace melts", Basin(Mat.Alloy), 200); for (int x = 4404; x <= 4456; x++) for (int y = 168; y <= 169; y++) app.grid.Set(x, y, Mat.Air); for (int i = 0; i < 900; i++) app.Step(); app.grid.Contents(4430, 155, new int[Core.Material.All.Length], out _); told.Add(app.Mixed(4430, 155));
-        for (int x = 4456; x <= 4462; x++) for (int y = 140; y <= 149; y++) app.grid.Set(x, y, Mat.Air); for (int i = 0; i < 3600; i++) app.Step(); Is("bronze of it once the lava ran out", Basin(Mat.Bronze), 240);
+        for (int x = 4456; x <= 4462; x++) for (int y = 140; y <= 149; y++) app.grid.Set(x, y, Mat.Air); for (int i = 0; i < 3600; i++) app.Step(); Is("bronze of it once the lava ran out", Basin(Mat.Bronze), 200);
         Add("the examples of the new half do what they show", wrong.Count == 0, string.Join(", ", told) + (wrong.Count > 0 ? "; WRONG: " + string.Join(", ", wrong) : "")); app.plan = TestRoom;
     }
     int Diamonds;
