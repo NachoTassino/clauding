@@ -30,7 +30,7 @@ public static class Report
         {
             string desk = where ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory); if (string.IsNullOrEmpty(desk) || !Directory.Exists(desk)) desk = Game.Folder;
             string to = Path.Combine(desk, Game.Name + " reporte " + DateTime.Now.ToString("yyyy-MM-dd HH.mm.ss") + ".zip");
-            using (var zip = new ZipArchive(File.Create(to), ZipArchiveMode.Create))
+            Directory.CreateDirectory(desk); using (var zip = new ZipArchive(File.Create(to), ZipArchiveMode.Create))
             {
                 void Put(string name, Func<byte[]> of) { try { var b = of(); if (b == null) return; using var s = zip.CreateEntry(name, CompressionLevel.Fastest).Open(); s.Write(b); } catch (Exception e) { Program.Log("report without " + name + ": " + e.Message); } }
                 byte[] Text(string s) => new System.Text.UTF8Encoding(true).GetBytes(s);

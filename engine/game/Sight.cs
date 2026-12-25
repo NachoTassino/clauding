@@ -171,7 +171,7 @@ public class Sight
                     if (about && dx >= -40 && dx <= 40) near = strength * (1 - Ease(6, 40, MathF.Sqrt(dx * dx + (y - feet) * (y - feet))));
                 }
                 k = Mathf.Min(1, Mathf.Max(k, (most - .06f) * 2.5f));      // (what shines shows the place by itself)
-                int was = known[i], now = (int)(k * 255); if (now > was) known[i] = (byte)(was = Math.Min(now, was + 14));
+                int was = known[i], now = (int)(k * 255); if (now > was) known[i] = (byte)(was = Math.Min(now, was + 28));
                 float seen = learnt[was]; if (seen == 0 && see < .004f && near == 0) { pixels[i] = new Color32(0, 0, 0, 255); continue; }
                 int grain = bayer[(y & 3) * 4 + (x & 3)] * Fine; float Of(float v) => steps[grain + Math.Min(Fine - 1, (int)(v * scale))];
                 bool air = mat[i] == 0 || actors[i]; float plain = Of(Mathf.Max(.6f * seen, .82f * see) + .3f * near); torch = torch > 0 ? Of(torch * (air ? 1.35f : 2.3f)) : 0;
