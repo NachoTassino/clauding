@@ -174,7 +174,6 @@ public sealed class Sheet
     public Sheet Stain(float[] much, uint colour, float by = 1) { var c = C(colour); for (int i = 0; i < All; i++) { float k = Math.Clamp(much[i] * by, 0, 1); r[i] *= 1 + (c.r * 2 - 1) * k; g[i] *= 1 + (c.g * 2 - 1) * k; b[i] *= 1 + (c.b * 2 - 1) * k; } return this; }
     public Sheet Lit(float[] light, float by) { for (int i = 0; i < All; i++) { float k = Math.Max(0, 1 + (light[i] - .5f) * 2 * by); r[i] *= k; g[i] *= k; b[i] *= k; } return this; }
     public Sheet Add(float[] much, uint colour, float by = 1) { var c = C(colour); for (int i = 0; i < All; i++) { float k = Math.Max(0, much[i] * by); r[i] += c.r * k; g[i] += c.g * k; b[i] += c.b * k; } return this; }
-    public float[] Bright() { var a = new float[All]; for (int i = 0; i < All; i++) a[i] = r[i] * .3f + g[i] * .59f + b[i] * .11f; return a; }
 
     // drawn a little sharper, and in no more than so many colours, chosen from its own: the hand of a pixel artist, not the blur of a photograph
     public Color32[] Done(int colours = 96, float crisp = .35f)

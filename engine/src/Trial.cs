@@ -51,7 +51,10 @@ static class Trial
         (.3, a => { Say("the card lost, and back", Window.era == 2, Window.card); Shot("despues"); a.grid.Set(850, 450, Mat.Crystal); Tap(41); }),
         (.3, a => { Click(a.front.Middle("Guardar y volver al título")); }),
         (.5, a => { Say("saved, at the title", a.front.page == Front.Page.Title && App.Saved, a.front.page.ToString()); a.Reset(); Click(a.front.Middle("Continuar")); }),
-        (.5, a => { Say("it goes on", !a.front.Shows && a.grid.Count(Mat.Crystal) > 0 && a.bodies.list.Count > bodies - 20, a.bodies.list.Count + " objects"); Program.Log("sounds with no file: all but " + string.Join(", ", Sound.Known)); Application.Quit(good ? 0 : 1); }),
+        (.5, a => { Say("it goes on", !a.front.Shows && a.grid.Count(Mat.Crystal) > 0 && a.bodies.list.Count > bodies - 20, a.bodies.list.Count + " objects"); Program.Log("sounds with no file: all but " + string.Join(", ", Sound.Known)); Directory.CreateDirectory(Path.Combine(Game.Folder, App.Slot + ".new")); Tap(41); }),
+        (.3, a => { Click(a.front.Middle("Guardar y salir")); }),
+        (.5, a => { Say("the disk refuses, and he is told", a.front.page == Front.Page.Pause && a.unsaved_, a.front.page.ToString()); Shot("sinlugar"); Directory.Delete(Path.Combine(Game.Folder, App.Slot + ".new")); Window.broken = true; Tap(41); }),
+        (.6, a => { Say("the card gone for good, and the game goes on", !Card.on && !a.front.Shows && Window.card != "gpu", Window.card); Shot("sinplaca"); Application.Quit(good ? 0 : 1); }),
     };
     // the file that a tester sends: whole, with nothing of his in it, and the room in it can be read again
     static bool Reported(App a, out string how)

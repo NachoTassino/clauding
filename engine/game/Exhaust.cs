@@ -61,7 +61,7 @@ public class Exhaust
         ions.Add(new Ion { at = at, speed = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * fast, life = Random.Range(10, 26), hot = true, hue = hue, dying = dying });
     }
 
-    public void Draw(Color32[] pixels, Cells grid, Glow glow)
+    public void Draw(Canvas pixels, Cells grid, Glow glow)
     {
         foreach (var s in ions)
         {

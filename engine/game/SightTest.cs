@@ -24,7 +24,7 @@ partial class SelfTest
         End("he sees 160 degrees about where he looks, and less towards the edge", "80 to each side, nothing over his head or behind");
 
         // an actor ahead is there; behind him, or behind a wall, the picture is the same as if there were none
-        Color32[] Picture() { Look(0); for (int i = 0; i < 25; i++) app.Draw(); return (Color32[])app.pixels.Clone(); }
+        Color32[] Picture() { Look(0); for (int i = 0; i < 25; i++) app.Draw(); return (Color32[])app.pixels.all.Clone(); }
         int Differ(Color32[] a, Color32[] b, int x0, int x1) { int n = 0; for (int y = 14; y < 70; y++) for (int x = x0; x < x1; x++) { int i = y * App.W + x; if (Mathf.Abs(a[i].r - b[i].r) + Mathf.Abs(a[i].g - b[i].g) + Mathf.Abs(a[i].b - b[i].b) > 24) n++; } return n; }
         void Seat(int x) { app.Put(new Vector2(x, 27), Prop.Dummy); Go(30); }
         void Learn() { app.sight.LookAtOnce(Vector2.left); for (int i = 0; i < 25; i++) app.Draw(); }
@@ -73,6 +73,8 @@ partial class SelfTest
 
         // saved with the rest
         InFolder(() => { var known = (byte[])app.sight.known.Clone(); app.Save(true); app.Reset(); app.dark = false; Is("read", app.Load()); int off = 0; for (int i = 0; i < known.Length; i++) if (known[i] != app.sight.known[i]) off++; Is(off + " cells differ", off == 0 && app.dark); });
+        // and when the disk does not take it, that is said, and what was saved is as it was
+        InFolder(() => { app.Save(true); string at = System.IO.Path.Combine(Game.Folder, App.Slot), aside = at + ".new"; long was = new System.IO.FileInfo(at).Length; System.IO.Directory.CreateDirectory(aside); bool refused = !app.Save(true) && app.unsaved_; System.IO.Directory.Delete(aside); Is("refused", refused && new System.IO.FileInfo(at).Length == was); Is("and then taken", app.Save(true) && !app.unsaved_); });
         app.Reset(); int left = 0; foreach (byte k in app.sight.known) left += k; Is("a new room is not known", left == 0); End("what he has explored is saved, and a new room begins unknown", "the same");
 
         // dead he sees nothing, and what it takes, for a window

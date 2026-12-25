@@ -24,7 +24,6 @@ namespace Engine
         public static float Pow(float v, float p) => MathF.Pow(v, p);
         public static float Sign(float v) => v >= 0 ? 1 : -1;
         public static float Floor(float v) => MathF.Floor(v);
-        public static float Ceil(float v) => MathF.Ceiling(v);
         public static float Round(float v) => MathF.Round(v);
         public static int FloorToInt(float v) => (int)MathF.Floor(v);
         public static int CeilToInt(float v) => (int)MathF.Ceiling(v);
@@ -73,7 +72,6 @@ namespace Engine
         public float sqrMagnitude => x * x + y * y; public float magnitude => MathF.Sqrt(x * x + y * y);
         public Vector2 normalized { get { float m = magnitude; return m > 1e-5f ? new Vector2(x / m, y / m) : default; } }
         public static float Dot(Vector2 a, Vector2 b) => a.x * b.x + a.y * b.y;
-        public static float Distance(Vector2 a, Vector2 b) => (a - b).magnitude;
         public static Vector2 Lerp(Vector2 a, Vector2 b, float t) { t = Mathf.Clamp01(t); return new Vector2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); }
         public static Vector2 ClampMagnitude(Vector2 v, float most) => v.sqrMagnitude > most * most ? v.normalized * most : v;
         public static Vector2 operator +(Vector2 a, Vector2 b) => new Vector2(a.x + b.x, a.y + b.y);

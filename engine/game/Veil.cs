@@ -22,7 +22,7 @@ public class Veil
     int frame;                                 // taken before the threads begin: it is to be the same for them all
 
     // the grain of the liquid stands still over what moves in it
-    public Color32[] behind;                   // the backdrop, if there is one: what is seen where he is and no liquid
+    public Canvas behind;                       // the backdrop, if there is one: what is seen where he is and no liquid
     Color32 Tone(int liquid, int i)
     {
         if (liquid == 0 && behind != null) return behind[i];
@@ -46,7 +46,9 @@ public class Veil
             if (grid.held[i])
             {
                 // past other objects, each whole, with what it holds. But one that stands on both sides is a tank, and this its wall
-                var (low, first, last) = ends[owner[i]];
+                int whose = owner[i]; if (whose >= ends.Length || ends[whose].first == null) return -1; var (low, first, last) = ends[whose];
+                // (one so far off that it was not gone through has the number of another here, as they do not keep their order: it says nothing)
+                if (y < low || y - low >= first.Length || x < first[y - low] || x > last[y - low]) return -1;
                 if (first[y - low] < from && last[y - low] > from) return -1;
                 x = way < 0 ? first[y - low] : last[y - low]; past = true; continue;
             }
@@ -77,7 +79,7 @@ public class Veil
     // which liquid was laid over each cell in the last picture: for the self-test
     public readonly byte[] laid;
 
-    void Tint(Color32[] pixels, int i, int liquid, float much)
+    void Tint(Canvas pixels, int i, int liquid, float much)
     {
         laid[i] = (byte)liquid;
         pixels[i] = Color32.Lerp(pixels[i], Tone(liquid, i), hides[liquid] * much);
@@ -86,7 +88,7 @@ public class Veil
     // whether there is air under the middle of it
     bool Hangs(Bodies.Body b, int n) { int x = (ends[n].first[0] + ends[n].last[0]) / 2, y = b.y0 - 1; return grid.In(x, y) && grid.KindAt(x, y) is Kind.Empty or Kind.Gas; }
 
-    public void Lay(Color32[] pixels, Bodies bodies, int from, int to, int low, int top)
+    public void Lay(Canvas pixels, Bodies bodies, int from, int to, int low, int top)
     {
         for (int y = low; y < top; y++) System.Array.Clear(laid, y * grid.W, grid.W); frame = Time.frameCount;
         // objects, row by row: in the liquid when it stands at both ends of the row, or at one and a wall at the other. With air at one
@@ -183,7 +185,7 @@ public class Veil
     }
 
     // lying on the ground he is not in the grid, and the liquid is there, where he is: over him goes what each cell has, and before an object the liquid laid over that
-    void Under(Color32[] pixels, Player he)
+    void Under(Canvas pixels, Player he)
     {
         for (int row = 0; row < Figure.H; row++)
         {
@@ -209,7 +211,7 @@ public class Veil
     }
 
     // his box is not drawn: round the model shows the liquid he is in, or the air; and over the model, the same liquid
-    public void Wet(Color32[] pixels, Player he)
+    public void Wet(Canvas pixels, Player he)
     {
         if (he.Down) { Under(pixels, he); return; }
         int above = 0;

@@ -32,7 +32,7 @@ public partial class Actors
     }
 
     // `shines`: only what does, over the dark
-    public void Draw(Color32[] pixels, Sight sight, Glow glow, int from, int to, int low, int top, bool shines)
+    public void Draw(Canvas pixels, Sight sight, Glow glow, int from, int to, int low, int top, bool shines)
     {
         foreach (var a in list)
         {

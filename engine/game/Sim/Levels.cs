@@ -62,11 +62,12 @@ namespace Core
             {
             for (int bx = 0; bx < bw; bx++)
             {
-                int at = by * bw + bx; if (live[at] ? touched[at] < since && !fresh[at] : !wets[at]) continue;
+                int at = by * bw + bx; if (touched[at] < since && (live[at] ? !fresh[at] : !wets[at])) continue;
                 int x0 = bx * Block, x1 = Math.Min(x0 + Block, W), y0 = by * Block, y1 = Math.Min(y0 + Block, H), k = by * bw + bx;
                 bool wet = false; fresh[k] = false;
                 for (int y = y0; y < y1 && !wet && live[k]; y++) for (int i = y * W + x0, end = y * W + x1; i < end; i++) if (Kinds[mat[i]] == Kind.Liquid || mat[i] == (byte)Mat.Actor) { wet = true; break; }
-                if (!wet && wets[k]) for (int y = y0; y < y1; y++) Array.Clear(node, y * W + x0, x1 - x0);
+                // (into one that waits something may have run from beside it, with a number of the last time: whoever looks from there must not find it)
+                if (!wet && (wets[k] || !live[k])) for (int y = y0; y < y1; y++) Array.Clear(node, y * W + x0, x1 - x0);
                 wets[k] = wet;
             }
             });

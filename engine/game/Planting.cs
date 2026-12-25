@@ -184,7 +184,7 @@ public partial class Bodies
 
     // their light, for the next picture, between those columns; and the cells of them that shine, as bright as they are now
     readonly List<int> lit = new List<int>();
-    public void Shine(Color32[] pixels, Glow glow, int from, int to)
+    public void Shine(Canvas pixels, Glow glow, int from, int to)
     {
         foreach (var b in list)
         {

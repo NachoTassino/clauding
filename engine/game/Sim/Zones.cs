@@ -16,7 +16,6 @@ namespace Core
         ulong[] nowX, nowY, nextX, nextY;        // of each block, the columns and the rows stirred, a bit to each: many can add to them at once
         readonly bool[] live; readonly int zw, zh; readonly int[] until; bool focused; int turn; long given;
         public int Zones => zw * zh; public int ZonesWide => zw; public const int Zone = Side * Block;
-        public int Lively { get { int n = 0; for (int z = 0; z < until.Length; z++) if (Goes(z)) n++; return n; } }
         // 0, it waits; 1, it has its turn; 2, it is about him
         public int State(int zone) => !focused || near_[zone] ? 2 : until[zone] > steps ? 1 : 0; readonly bool[] near_;
         bool Goes(int zone) => !focused || until[zone] > steps;

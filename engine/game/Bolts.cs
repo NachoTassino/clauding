@@ -172,7 +172,7 @@ public class Bolts
 
     static readonly Color32 White = new Color32(240, 250, 255, 255), Halo = new Color32(110, 190, 255, 255), Violet = new Color32(175, 125, 255, 255);
 
-    public void Draw(Color32[] pixels, Cells grid, Glow glow)
+    public void Draw(Canvas pixels, Cells grid, Glow glow)
     {
         void Lay(int x, int y, Color32 c, float much) { if (grid.In(x, y)) { int i = y * grid.W + x; pixels[i] = Color32.Lerp(pixels[i], c, much); } }
         // the light round them first, so that no bolt is dimmed by the next

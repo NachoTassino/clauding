@@ -25,12 +25,15 @@ static class Window
     // whatever this computer has: Direct3D, Vulkan, OpenGL, or its processor alone
     static void Draw()
     {
-        Card.Gone(); renderer = wanted == null ? Card.Renderer(window) : IntPtr.Zero; var name = wanted == null ? IntPtr.Zero : System.Runtime.InteropServices.Marshal.StringToCoTaskMemUTF8(wanted); if (renderer == IntPtr.Zero) renderer = Sdl.SDL_CreateRenderer(window, name);
+        Card.Gone(); renderer = wanted == null && !plain ? Card.Renderer(window) : IntPtr.Zero; var name = wanted == null ? IntPtr.Zero : System.Runtime.InteropServices.Marshal.StringToCoTaskMemUTF8(wanted); if (renderer == IntPtr.Zero) renderer = Sdl.SDL_CreateRenderer(window, name);
         if (renderer == IntPtr.Zero) throw new Exception("no picture: " + Sdl.Error);
-        card = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(Sdl.SDL_GetRendererName(renderer)); Sdl.SDL_SetRenderVSync(renderer, waits ? 1 : 0); Program.Log("drawn with " + card + (Card.on ? ", that puts the room together" : ""));
+        card = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(Sdl.SDL_GetRendererName(renderer)); Sdl.SDL_SetRenderVSync(renderer, waits ? 1 : 0); Card.on &= Options.now.card; Program.Log("drawn with " + card + (Card.on ? ", that puts the room together" : ""));
     }
     // the card went away, or lost what it had: all is made again
-    public static void Again(bool all) { era++; if (all) { Sdl.SDL_DestroyRenderer(renderer); Draw(); } }
+    public static void Again(bool all) { era++; if (!all) return; Card.Let(); Sdl.SDL_DestroyRenderer(renderer); if (broken) { broken = false; plain = true; } Draw(); }
+    // the way that puts the room together does not say when the card is gone: it shows nothing more. Then all is made again without it
+    public static bool broken; static bool plain; static int failed;
+    public static void Shown(bool well) { failed = well ? 0 : failed + 1; if (failed > 20 && Card.able) broken = true; }
     public static void Fill(bool on) { full = on; if (!none) Sdl.SDL_SetWindowFullscreen(window, on); }
     public static void Wait(bool on) { waits = on; if (!none) Sdl.SDL_SetRenderVSync(renderer, on ? 1 : 0); }
     public static void Resize(int w, int h) { if (none) { (Screen.width, Screen.height) = (w, h); return; } float d = Sdl.SDL_GetWindowPixelDensity(window); Sdl.SDL_SetWindowSize(window, (int)(w / d), (int)(h / d)); Sdl.SDL_SetWindowPosition(window, 0x2FFF0000, 0x2FFF0000); Measure(); }
@@ -90,7 +93,7 @@ public static class Program
         var clock = Stopwatch.StartNew(); double last = 0; bool shown = false;
         while (over == null)
         {
-            if (!Window.none) { Input.Gather(); Window.Measure(); if (Input.closed) { app.Leave(); break; } }
+            if (!Window.none) { Input.Gather(); Window.Measure(); if (Input.closed) { if (app.Leave()) break; Input.closed = false; } if (Window.broken) Window.Again(true); }
             if (trial) Trial.Step(app);
             double now = clock.Elapsed.TotalSeconds, took = Math.Min(now - last, .333); last = now; Time.deltaTime = (float)Even(took); Time.frameCount++;
             for (int i = 0; i < all.Count; i++) if (!all[i].begun) { all[i].begun = true; all[i].going = all[i].start?.Invoke(all[i].who, null) as IEnumerator; }
@@ -101,7 +104,7 @@ public static class Program
             foreach (var r in all.ToArray()) if (r.going != null && r.going.Current is WaitForEndOfFrame && !r.going.MoveNext()) r.going = null;
             if (Window.none) continue;
             Sound.Turn(); Meter.Frame((clock.Elapsed.TotalSeconds - now) * 1000);
-            Sdl.SDL_RenderPresent(Window.renderer); if (!shown && !tested) Sdl.SDL_ShowWindow(Window.window); shown = true;
+            Window.Shown(Sdl.SDL_RenderPresent(Window.renderer)); if (!shown && !tested) Sdl.SDL_ShowWindow(Window.window); shown = true;
             // a window that is covered does not wait for the screen: no more than some 250 a second
             if (trial) Trial.took.Add((clock.Elapsed.TotalSeconds - now) * 1000);
             double left = .004 - (clock.Elapsed.TotalSeconds - now); if (left > 0) Thread.Sleep((int)(left * 1000));

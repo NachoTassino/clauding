@@ -22,6 +22,8 @@ static unsafe class Card
     [DllImport(L, CallingConvention = C)] static extern uint SDL_GetTextureProperties(IntPtr t);
     [DllImport(L, CallingConvention = C)] static extern IntPtr SDL_CreateGPUDeviceWithProperties(uint p);
     [DllImport(L, CallingConvention = C)] static extern void SDL_DestroyGPUDevice(IntPtr d);
+    [DllImport(L, CallingConvention = C)] static extern void SDL_ReleaseGPUShader(IntPtr d, IntPtr s);
+    [DllImport(L, CallingConvention = C)] static extern void SDL_ReleaseGPUSampler(IntPtr d, IntPtr s);
     [DllImport(L, CallingConvention = C)] static extern IntPtr SDL_CreateGPURenderer(IntPtr device, IntPtr window);
     [DllImport(L, CallingConvention = C)] static extern IntPtr SDL_CreateGPUShader(IntPtr device, ref ShaderInfo i);
     [DllImport(L, CallingConvention = C)] static extern IntPtr SDL_CreateGPUSampler(IntPtr device, ref SamplerInfo i);
@@ -55,14 +57,16 @@ static unsafe class Card
         Gone(); string file = Path.Combine(AppContext.BaseDirectory, "art", "shaders", "room.dxil"); if (!OperatingSystem.IsWindows() || !File.Exists(file)) return IntPtr.Zero;
         uint p = SDL_CreateProperties(); foreach (var s in new[] { "shaders.dxil", "d3d12.allowtier1resourcebinding" }) SDL_SetBooleanProperty(p, "SDL.gpu.device.create." + s, true); SDL_SetStringProperty(p, "SDL.gpu.device.create.name", "direct3d12"); SDL_SetBooleanProperty(p, "SDL.gpu.device.create.debugmode", false);      // (it is on if nothing is said, and stops the game for a window that has just changed size)
        
-        device = SDL_CreateGPUDeviceWithProperties(p); SDL_DestroyProperties(p); if (device == IntPtr.Zero) return No("device"); var renderer = SDL_CreateGPURenderer(device, window); if (renderer == IntPtr.Zero) return No("drawing");
+        device = SDL_CreateGPUDeviceWithProperties(p); SDL_DestroyProperties(p); if (device == IntPtr.Zero) return No("device"); var renderer = SDL_CreateGPURenderer(device, window); if (renderer == IntPtr.Zero) { No("drawing"); Gone(); return IntPtr.Zero; }
         var code = File.ReadAllBytes(file); var name = "main\0"u8; fixed (byte* c = code) fixed (byte* e = name) { var i = new ShaderInfo { size = (nuint)code.Length, code = c, entry = e, format = 8, stage = 1, samplers = (uint)T.All, uniforms = 1 }; shader = SDL_CreateGPUShader(device, ref i); }
-        var how = new SamplerInfo { u = 2, v = 2, w = 2 }; sampler = SDL_CreateGPUSampler(device, ref how); if (shader == IntPtr.Zero || sampler == IntPtr.Zero) { var none = No("shader"); Sdl.SDL_DestroyRenderer(renderer); return none; }
+        var how = new SamplerInfo { u = 2, v = 2, w = 2 }; sampler = SDL_CreateGPUSampler(device, ref how); if (shader == IntPtr.Zero || sampler == IntPtr.Zero) { No("shader"); Let(); Sdl.SDL_DestroyRenderer(renderer); Gone(); return IntPtr.Zero; }
         on = able = true; return renderer;
     }
     static IntPtr No(string what) { Program.Log("the card does not put the room together, no " + what + ": " + Sdl.Error); return IntPtr.Zero; }
-    // (with the drawing go its textures)
-    public static void Gone() { on = able = false; state = shader = sampler = IntPtr.Zero; wide = high = 0; carrier = IntPtr.Zero; carries = 0; Array.Clear(made); Array.Clear(sizes); }
+    // before the drawing goes, with its textures: what is ours on the card
+    public static void Let() { Drop(); if (device == IntPtr.Zero) return; if (carrier != IntPtr.Zero) SDL_ReleaseGPUTransferBuffer(device, carrier); if (sampler != IntPtr.Zero) SDL_ReleaseGPUSampler(device, sampler); if (shader != IntPtr.Zero) SDL_ReleaseGPUShader(device, shader); carrier = sampler = shader = IntPtr.Zero; }
+    // and after it, the card itself
+    public static void Gone() { if (device != IntPtr.Zero) SDL_DestroyGPUDevice(device); device = IntPtr.Zero; on = able = false; state = shader = sampler = IntPtr.Zero; wide = high = 0; carrier = IntPtr.Zero; carries = 0; Array.Clear(made); Array.Clear(sizes); }
 
     static void Make(T t, int w, int h, bool bytes = false)
     {

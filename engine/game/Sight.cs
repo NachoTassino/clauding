@@ -195,7 +195,7 @@ public class Sight
 
     // laid over the picture, between two columns and two rows. What he sees is learnt on the way, little by little, so that it comes out of the black
     // With `mask`, `across` to a row, it only says there what it is laid with, and the card does it (see Card)
-    public void Lay(Color32[] pixels, Cells grid, Glow glow, int from, int to, int low, int top, Color32[] mask = null, int across = 0)
+    public void Lay(Canvas pixels, Cells grid, Glow glow, int from, int to, int low, int top, Color32[] mask = null, int across = 0)
     {
         byte[] mat = grid.mat; float scale = (Fine - 1) / Most; int feet = ey - 9, drift = Time.frameCount >> 4;
         Parallel.For(low, top, [MethodImpl(Now)] (y) =>

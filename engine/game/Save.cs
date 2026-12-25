@@ -59,11 +59,13 @@ public partial class App
     }
 
     // the copy is made at once (but for what he has seen, that only grows and is read as it is written), and packed and written while the game goes on; with `wait`, before anything else
-    public void Save(bool wait)
+    // False when it could not be: what there was before is as it was
+    public bool unsaved_;
+    public bool Save(bool wait)
     {
         writing?.Wait(); Finish(); var copy = new Sheaf(); var w = new BinaryWriter(copy); Write(w); w.Flush();
-        writing = Task.Run(() => { try { Game.Write(Slot, s => { using var z = new GZipStream(s, CompressionLevel.Fastest, true); copy.Into(z); }); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Program.Log("game not saved: " + e.Message); } });
-        if (wait) writing.Wait();
+        writing = Task.Run(() => { try { Game.Write(Slot, s => { using var z = new GZipStream(s, CompressionLevel.Fastest, true); copy.Into(z); }); unsaved_ = false; } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { unsaved_ = true; Program.Log("game not saved: " + e.Message); } });
+        if (wait) writing.Wait(); return !unsaved_;
     }
 
     // what was saved last, or, if that does not read, what was before it. False when neither does: then the room is as new

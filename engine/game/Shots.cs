@@ -237,7 +237,7 @@ public class Shots
     // ---- how they look
     static readonly Color White = new Color(1, .97f, .9f);
     // with the dark, only what he sees of them, and of where they went off what he knows
-    public void Draw(Color32[] pixels, Cells grid, Glow glow, Sight sight = null)
+    public void Draw(Canvas pixels, Cells grid, Glow glow, Sight sight = null)
     {
         bool struck = false, shines = true; float Seen(int x, int y) => sight == null ? 1 : struck ? sight.Known(x, y) : sight.Seen(x, y, shines);
         // laid over what is there; what stands is before it

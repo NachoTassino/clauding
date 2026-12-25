@@ -365,8 +365,9 @@ namespace Core
                 for (int bx = x0 / Block; bx <= bx1; bx++)
                 {
                     int k = by * bw + bx, left = Math.Max(0, x0 - bx * Block), right = Math.Min(Block - 1, x1 - bx * Block), low = Math.Max(0, y0 - by * Block), high = Math.Min(Block - 1, y1 - by * Block);
-                    ulong c = ulong.MaxValue >> 63 - right + left << left, r = ulong.MaxValue >> 63 - high + low << low; if ((nextX[k] & c) == c && (nextY[k] & r) == r) continue;
-                    touched[k] = steps; Interlocked.Or(ref nextX[k], c); Interlocked.Or(ref nextY[k], r);
+                    ulong c = ulong.MaxValue >> 63 - right + left << left, r = ulong.MaxValue >> 63 - high + low << low; touched[k] = steps;      // (even where that much was stirred already: what waits stays stirred, and something new may have come)
+                    if ((nextX[k] & c) == c && (nextY[k] & r) == r) continue;
+                    Interlocked.Or(ref nextX[k], c); Interlocked.Or(ref nextY[k], r);
                 }
         }
 
