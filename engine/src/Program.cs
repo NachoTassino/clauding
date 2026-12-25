@@ -84,6 +84,7 @@ public static class Program
         if (Said(args, "--paint") is string into) { Textures.Paint(into, Said(args, "--only")); return 0; }
         if (Said(args, "--shifted") is string moved) { Textures.Shifted(moved, Said(args, "--only") ?? "Rock"); return 0; }
         if (Said(args, "--creatures") is string folk) { if (Said(args, "--show") is string to) Creatures.Show(folk, to, Said(args, "--only"), int.Parse(Said(args, "--zoom") ?? "4")); else Creatures.Make(folk, Said(args, "--only")); return 0; }
+        if (Said(args, "--maps") is string maps) return Map.Show(maps, int.Parse(Said(args, "--seed") ?? "1"), int.Parse(Said(args, "--many") ?? "3"));
         if (Said(args, "--shader") is string shaders) return Card.Compile(shaders, Said(args, "--by"));
         if (Said(args, "--layers") is string layers) { Textures.PaintLayers(layers, Said(args, "--only")); return 0; }
         if (Said(args, "--skies") is string sky) { Textures.PaintSkies(sky, Said(args, "--only")); return 0; }
