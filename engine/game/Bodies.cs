@@ -20,6 +20,7 @@ public partial class Bodies
         public List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
         public bool Actor => prop != null && prop.still && !dead;             // one that acts, or stands for one: seen only while he looks at it (see Sight)
+        internal bool sound;                              // it had lost nothing when it was last looked at (see Scorch)
         public bool Still => hung || prop != null && prop.still;
         internal bool hung;                                                 // a lamp, fixed to the terrain: see Hangs
         internal bool dead; public bool Lit => prop != null && prop.Lamp && !dead; internal int hp, grip; internal float lean;      // a lamp: broken, the harm it stands still, how much ground held it, and at what angle it was drawn
@@ -192,9 +193,22 @@ public partial class Bodies
     // what the grid did to a body's cells since the last step: fire spreading over them, and eating some
     void Scorch()
     {
+        // (what has lost nothing, nearly all of them, is read at once)
+        var sound = new bool[list.Count];
+        Parallel.For(0, list.Count, i =>
+        {
+            var b = list[i]; if (b.whole && (b.sound || b.Still) && b.cells.Count > 0 && grid.Calm(b.x0, b.y0, b.x1, b.y1)) { sound[i] = true; return; }
+            b.sound = false; if (b.Still) return; var s = b.shape; foreach (var (x, y) in b.cells) { int at = y * grid.W + x; if (!grid.held[at] || Kinds[grid.mat[at]] != Kind.Static || grid.mat[at] == (byte)Mat.Actor) return; }
+            for (int k = 0; k < b.cells.Count; k++)
+            {
+                var (x, y) = b.cells[k]; int pixel = b.pixels[k], at = y * grid.W + x; if (grid.mat[at] != (byte)b.mat) s.made[pixel] = grid.mat[at];
+                s.burn[pixel] = grid.life[at]; s.charge[pixel] = grid.charge[at]; s.warmth[pixel] = grid.warmth[at]; if (grid.made[at] != 0) s.made[pixel] = grid.made[at];
+            }
+            sound[i] = b.sound = true;
+        });
         for (int i = list.Count - 1; i >= 0; i--)
         {
-            var b = list[i];
+            if (sound[i]) continue; var b = list[i];
             if (b.Still) { foreach (var (x, y) in b.cells) if (grid.mat[y * grid.W + x] != (byte)b.mat) { b.whole = false; break; } continue; }      // what was eaten of it comes back
             bool lost = false;
             for (int k = 0; k < b.cells.Count; k++)
@@ -610,7 +624,8 @@ public partial class Bodies
     // the liquid it is in: the one that touches most of its underside and flanks, not what it carries
     int Afloat(Body b)
     {
-        var votes = new Dictionary<int, (int count, int node)>(); b.layers.Clear();
+        b.layers.Clear(); if (!grid.Wet(b.x0, b.y0, b.x1, b.y1)) return 0;      // (most of them)
+        var votes = new Dictionary<int, (int count, int node)>();
         void Touch(int x, int y, int weight)
         {
             int n = grid.NodeAt(x, y);

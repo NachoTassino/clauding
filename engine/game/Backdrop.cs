@@ -62,17 +62,17 @@ public static class Backdrop
     // one row of the room as it is seen in layers. `left`, `low`: the cell at the bottom left corner of the window; `step`: how much of a cell of the picture goes to one of the room, less than 1 when more of the room is seen than the layers are made for
     static void Deep(Color32[] into, int start, int y, int from, int count, Glow glow, int ground, int left, int low, float step)
     {
-        var l = All[shown]; var dust = new Color32((byte)(l.mist >> 16), (byte)(l.mist >> 8), (byte)l.mist, 255); var light = new Glow.Ray(glow, from, y); Span<int> row = stackalloc int[8], shift = stackalloc int[8]; for (int n = 0; n < 8; n++) { var a = l.layers[n]; int r = Mathf.FloorToInt((y - low) * step + a.goes * (n < Walls ? low : low - Begins)) + a.y; row[n] = Mathf.Clamp(r, 0, a.h - 1) * a.w; if (n >= Walls && n < 7 && r >= a.h || n == 6 && r < 0) row[n] = -1; shift[n] = Mathf.FloorToInt(a.goes * left) + a.x; }
-        float mist = .5f * Mathf.Exp(-Mathf.Max(0, row[5] < 0 ? 300 : row[5] / l.layers[5].w - l.layers[5].sky + 30) / 46f); bool edge = y > ground - 34 && y <= ground, under = y <= ground - 34;
+        var l = All[shown]; var dust = new Color32((byte)(l.mist >> 16), (byte)(l.mist >> 8), (byte)l.mist, 255); var light = new Glow.Ray(glow, from, y); bool any = glow.Any(from, from + count, y); Span<int> row = stackalloc int[8], shift = stackalloc int[8]; for (int n = 0; n < 8; n++) { var a = l.layers[n]; int r = Mathf.FloorToInt((y - low) * step + a.goes * (n < Walls ? low : low - Begins)) + a.y; row[n] = Mathf.Clamp(r, 0, a.h - 1) * a.w; if (n >= Walls && n < 7 && r >= a.h || n == 6 && r < 0) row[n] = -1; shift[n] = Mathf.FloorToInt(a.goes * left) + a.x; }
+        float mist = .5f * Mathf.Exp(-Mathf.Max(0, row[5] < 0 ? 300 : row[5] / l.layers[5].w - l.layers[5].sky + 30) / 46f); int haze = (int)(mist * 256); bool edge = y > ground - 34 && y <= ground, under = y <= ground - 34;
         for (int k = 0; k < count; k++)
         {
             int x = from + k, at = step == 1 ? x - left : Mathf.FloorToInt((x - left) * step); Color32 c = default; float lit = 1; bool seen = false, cave = under || edge && y < ground - 4 - 28 * Skin.Value(x, 0, 34, 40, 77);
             for (int n = cave ? 0 : Walls, end = cave ? Walls : Walls + Lands; n < end; n++) { if (row[n] < 0) continue; var a = l.layers[n]; int u = at + shift[n]; u = u < 0 ? 0 : u >= a.w ? a.w - 1 : u; byte i = a.i[row[n] + u]; if (i == 0) continue; c = a.few[i]; lit = a.lit; seen = true; break; }
             if (!seen)
             {
-                var s = l.layers[7]; int u = Mathf.Clamp(at + shift[7], 0, s.w - 1); c = s.few[Math.Max((byte)1, s.i[row[7] + u])]; lit = s.lit; var m = l.layers[6]; u = at + shift[6]; if (m.round) u &= W - 1; if (row[6] >= 0 && u >= 0 && u < m.w) { var q = m.whole[row[6] + u]; if (q.a > 0) c = Color32.Lerp(c, new Color32(q.r, q.g, q.b, 255), q.a / 255f); } if (mist > .01f) c = Color32.Lerp(c, dust, mist);
+                var s = l.layers[7]; int u = Mathf.Clamp(at + shift[7], 0, s.w - 1); c = s.few[Math.Max((byte)1, s.i[row[7] + u])]; lit = s.lit; var m = l.layers[6]; u = at + shift[6]; if (m.round) u &= W - 1; if (row[6] >= 0 && u >= 0 && u < m.w) { var q = m.whole[row[6] + u]; if (q.a > 0) c = Mix(c, q, q.a + (q.a >> 7)); } if (haze > 2) c = Mix(c, dust, haze);
             }
-            var g = light.Next(); if (g.x + g.y + g.z > .02f) c = new Color32(Lit(c.r, g.x * lit), Lit(c.g, g.y * lit), Lit(c.b, g.z * lit), 255); into[start + k] = c;
+            if (any) { var g = light.Next(); if (g.x + g.y + g.z > .02f) c = new Color32(Lit(c.r, g.x * lit), Lit(c.g, g.y * lit), Lit(c.b, g.z * lit), 255); } into[start + k] = c;
         }
     }
     public static bool Layered => All[shown].ready;
@@ -105,5 +105,7 @@ public static class Backdrop
             into[start + k] = c;
         }
     }
+    // `much` of 256 of the other
+    static Color32 Mix(Color32 c, Color32 d, int much) => new Color32((byte)(c.r + ((d.r - c.r) * much >> 8)), (byte)(c.g + ((d.g - c.g) * much >> 8)), (byte)(c.b + ((d.b - c.b) * much >> 8)), 255);
     static byte Lit(byte c, float by) { int v = (int)(c * (1 + by) + by * 7); return (byte)(v > 255 ? 255 : v); }
 }

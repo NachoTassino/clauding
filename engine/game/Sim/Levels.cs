@@ -49,6 +49,12 @@ namespace Core
         // the blocks with any liquid in them, or him, who joins what is on both sides of him: the survey goes through no others. Looked
         // for all at once, as most of a large room has none
         readonly bool[] wets;
+        // whether there is any liquid that has been surveyed in the blocks that these cells take, or in those within a step of them
+        public bool Wet(int x0, int y0, int x1, int y1)
+        {
+            int a = Math.Max(0, x0 - 8) / Block, z = Math.Min(W - 1, x1 + 8) / Block, low = Math.Max(0, y0 - 8) / Block, top = Math.Min(H - 1, y1 + 8) / Block;
+            for (int y = low; y <= top; y++) for (int x = a; x <= z; x++) if (wets[y * bw + x]) return true; return false;
+        }
         void Wets()
         {
             int since = surveyed; surveyed = steps;

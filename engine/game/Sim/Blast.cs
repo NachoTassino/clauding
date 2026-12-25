@@ -7,6 +7,15 @@ namespace Core
     // its radius, the harder the less; it hurts what has a life, and throws what it does not break. What stands stops it: behind a
     // wall that holds there is nothing. What it frees, a matter and an energy, is given: another kind of explosion is only another
     // pair. The force is the radius: a small one is also a weak one.
+    // a set of cells that is made again every step: a mark on each, and which they are, to take them off
+    public sealed class Marks
+    {
+        readonly ulong[] on; readonly List<int> all = new List<int>(); public Marks(int cells) { on = new ulong[(cells >> 6) + 1]; }
+        public void Add(int i) { on[i >> 6] |= 1ul << i; if (all.Count == 0 || all[^1] != i >> 6) all.Add(i >> 6); }
+        public bool Contains(int i) => (on[i >> 6] >> i & 1) != 0;
+        public void Clear() { foreach (int i in all) on[i] = 0; all.Clear(); }
+    }
+
     public sealed partial class Cells
     {
         // the explosions of the last step, for whoever moves what is not in the grid. `force` is 1 for one as large as they come
@@ -16,9 +25,9 @@ namespace Core
         public const int Largest = 75;           // the radius of a barrel's, and of all the gunpowder that goes off at once
         readonly List<(int x, int y, int r, Mat holds, int amount, Mat energy)> due = new List<(int, int, int, Mat, int, Mat)>();
         // the cells of the barrels, by index: no explosion breaks them, as they have a life of their own, and he does not step over them
-        public readonly HashSet<int> spared = new HashSet<int>();
-        public readonly HashSet<int> behind = new HashSet<int>();      // the cells of what is fixed to the terrain and he passes before, without touching it: the lamps. See Bodies.Behind
-        public bool Behind(int x, int y) => In(x, y) && behind.Count > 0 && behind.Contains(y * W + x) && held[y * W + x];
+        public readonly Marks spared;
+        public readonly Marks behind;      // the cells of what is fixed to the terrain and he passes before, without touching it: the lamps. See Bodies.Behind
+        public bool Behind(int x, int y) => In(x, y) && behind.Contains(y * W + x) && held[y * W + x];
 
         // the share of the radius up to which it breaks a solid; of the hard ones, the less the weaker it is
         static float Breaks(byte m, float force) => Material.All[m].stands < 1 ? Material.All[m].stands * Dent(force) : 1;

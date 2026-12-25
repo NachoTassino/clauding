@@ -7,6 +7,14 @@ using System.Threading.Tasks;
 using Core;
 using Engine;
 
+// What is written in it is kept in pieces, and what is large is taken as it is, not copied: the game waits for this
+public class Sheaf : MemoryStream
+{
+    readonly List<(int upto, byte[] piece, int n)> taken = new List<(int upto, byte[] piece, int n)>();
+    public static void Put(BinaryWriter w, byte[] piece, int n) { if (w.BaseStream is Sheaf s) { w.Flush(); s.taken.Add(((int)s.Length, piece, n)); } else w.Write(piece, 0, n); }
+    public void Into(Stream to) { int at = 0; foreach (var (upto, piece, n) in taken) { to.Write(GetBuffer(), at, upto - at); to.Write(piece, 0, n); at = upto; } to.Write(GetBuffer(), at, (int)Length - at); }
+}
+
 // The game as it stands, in a file, and back: the grid, him and what he carries, and the objects. What is in the air at that moment, shots
 // and sparks, is not kept. Materials, parts and ready-made objects go by name, so that a later version, with others or in another order, still reads it
 public partial class App
@@ -24,7 +32,7 @@ public partial class App
         w.Write(held); w.Write(armed); w.Write(immortal); w.Write(endless); w.Write(limitless); w.Write(vitals); w.Write(brush.ToString()); w.Write(radius); w.Write(steps);
         w.Write(kept.Count); foreach (var (m, x0, y0, x1, y1) in kept) { w.Write(m.ToString()); w.Write(x0); w.Write(y0); w.Write(x1); w.Write(y1); }
         w.Write(signs.Count); foreach (var (x, y, text) in signs) { w.Write(x); w.Write(y); w.Write(text); }
-        w.Write(dark); w.Write(sight.known); w.Write(hunted); actors.Write(w);
+        w.Write(dark); Sheaf.Put(w, sight.known, sight.known.Length); w.Write(hunted); actors.Write(w);
         w.Write(Mark);
     }
 
@@ -50,11 +58,11 @@ public partial class App
         if (armed != shoots) Arm(); menu.open = false; firing = false; eye = null; drawn = false;
     }
 
-    // the copy is made at once, and packed and written while the game goes on; with `wait`, before anything else
+    // the copy is made at once (but for what he has seen, that only grows and is read as it is written), and packed and written while the game goes on; with `wait`, before anything else
     public void Save(bool wait)
     {
-        writing?.Wait(); Finish(); var copy = new MemoryStream(); Write(new BinaryWriter(copy)); copy.Position = 0;
-        writing = Task.Run(() => { try { Game.Write(Slot, s => { using var z = new GZipStream(s, CompressionLevel.Fastest, true); copy.CopyTo(z); }); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Program.Log("game not saved: " + e.Message); } });
+        writing?.Wait(); Finish(); var copy = new Sheaf(); var w = new BinaryWriter(copy); Write(w); w.Flush();
+        writing = Task.Run(() => { try { Game.Write(Slot, s => { using var z = new GZipStream(s, CompressionLevel.Fastest, true); copy.Into(z); }); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Program.Log("game not saved: " + e.Message); } });
         if (wait) writing.Wait();
     }
 
@@ -117,11 +125,16 @@ namespace Core
         // the cells of him and of the objects go as empty: they take them again
         public void Write(BinaryWriter w)
         {
-            w.Write(W); w.Write(H); w.Write(seed); w.Write(frame); int n = W * H; var m = new byte[n]; System.Threading.Tasks.Parallel.For(0, H, y => { for (int i = y * W; i < (y + 1) * W; i++) m[i] = held[i] || mat[i] == (byte)Mat.Actor ? (byte)0 : mat[i]; });
-            // block by block, and of those with nothing but air only that: a large room is for the most part empty
-            var some = new byte[bw * bh]; System.Threading.Tasks.Parallel.For(0, some.Length, b => { foreach (var (i, n) in Strips(b)) if (m.AsSpan(i, n).IndexOfAnyExcept((byte)0) >= 0) { some[b] = 1; break; } });
-            var tone = (byte[])shade.Clone(); System.Threading.Tasks.Parallel.For(0, H, y => { for (int i = y * W; i < (y + 1) * W; i++) if (m[i] != mat[i]) tone[i] = 0; });
-            w.Write(some); Each(m, tone, all => { for (int b = 0; b < some.Length; b++) if (some[b] != 0) { bool any = false; foreach (var (i, n) in Strips(b)) if (any = all(i, n).IndexOfAnyExcept((byte)0) >= 0) break; w.Write(any); if (any) foreach (var (i, n) in Strips(b)) w.Write(all(i, n)); } });
+            w.Write(W); w.Write(H); w.Write(seed); w.Write(frame);
+            // block by block, and of those with nothing but air only that: a large room is for the most part empty. Each list by itself, all at once: the game waits for this
+            var some = new byte[bw * bh]; System.Threading.Tasks.Parallel.For(0, some.Length, b => { foreach (var (i, n) in Strips(b)) { if (mat.AsSpan(i, n).IndexOfAnyExcept((byte)0) < 0) continue; for (int k = i; k < i + n; k++) if (Own(k)) { some[b] = 1; return; } } });
+            w.Write(some); int full = 0; foreach (byte b in some) full += b; var lists = Lists(); var parts = new MemoryStream[lists.Length];
+            System.Threading.Tasks.Parallel.For(0, lists.Length, l =>
+            {
+                var all = lists[l]; var to = parts[l] = new MemoryStream(full * (Block * Block * (l is 6 or 7 ? 4 : 1) + 1));
+                for (int b = 0; b < some.Length; b++) if (some[b] != 0) { bool any = false; foreach (var (i, n) in Strips(b)) if (any = all(i, n).IndexOfAnyExcept((byte)0) >= 0) break; to.WriteByte(any ? (byte)1 : (byte)0); if (any) foreach (var (i, n) in Strips(b)) to.Write(all(i, n)); }
+            });
+            foreach (var p in parts) Sheaf.Put(w, p.GetBuffer(), (int)p.Length);
             w.Write(due.Count); foreach (var d in due) { w.Write(d.x); w.Write(d.y); w.Write(d.r); w.Write((byte)d.holds); w.Write(d.amount); w.Write((byte)d.energy); }
         }
 
@@ -136,11 +149,13 @@ namespace Core
 
         // the rows of a block, each by its first cell and its length; and every one of the lists that are saved, a piece at a time
         IEnumerable<(int i, int n)> Strips(int b) { int x = b % bw * Block, y0 = b / bw * Block; for (int y = y0; y < Math.Min(H, y0 + Block); y++) yield return (y * W + x, Math.Min(Block, W - x)); }
+        bool Own(int i) => mat[i] != 0 && !held[i] && mat[i] != (byte)Mat.Actor;
         delegate ReadOnlySpan<byte> Piece(int i, int n);
-        void Each(byte[] m, byte[] tone, Action<Piece> with)
+        Piece[] Lists()
         {
-            foreach (var a in new[] { m, tone, life, charge, made, roamed }) with((i, n) => a.AsSpan(i, n)); foreach (var a in new[] { vx, vy }) with((i, n) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan(i, n)));
-            with((i, n) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan(i, n))); foreach (var a in new[] { alone, calm }) with((i, n) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan(i, n)));
+            byte[] m = new byte[Block], tone = new byte[Block]; var all = new List<Piece> { (i, n) => { for (int k = 0; k < n; k++) m[k] = Own(i + k) ? mat[i + k] : (byte)0; return m.AsSpan(0, n); }, (i, n) => { for (int k = 0; k < n; k++) tone[k] = mat[i + k] == 0 || Own(i + k) ? shade[i + k] : (byte)0; return tone.AsSpan(0, n); } };
+            foreach (var a in new[] { life, charge, made, roamed }) all.Add((i, n) => a.AsSpan(i, n)); foreach (var a in new[] { vx, vy }) all.Add((i, n) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan(i, n)));
+            all.Add((i, n) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan(i, n))); foreach (var a in new[] { alone, calm }) all.Add((i, n) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan(i, n))); return all.ToArray();
         }
 
         public void Read(BinaryReader r, byte[] mats, int format = 6)

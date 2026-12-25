@@ -88,7 +88,7 @@ public partial class App : Script
 
     public System.Action plan;                       // what builds the room, for the self-test, which has its own; otherwise Gallery
     // what is as large as the room, made again when it is another size
-    void Sized(int w, int h)
+    internal void Sized(int w, int h)
     {
         if (picture != null && w == W && h == H) return; (picture as Texture)?.Free(); glow?.picture.Free(); (W, H) = (w, h);
         pixels = new Color32[W * H]; own = new byte[W * H]; behind = null; glow = new Glow(W, H); picture = new Texture2D(1, 1) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; picture.Show(pixels, W, H, 0, W, 0, H);
@@ -550,7 +550,8 @@ public partial class App : Script
         uint h = ((uint)(x >> 2) * 2654435761u ^ (uint)(frames >> 5) * 2246822519u) * 3266489917u;
         return Color32.Lerp(c, new Color32(150, 168, 164, 255), (h >> 28 < 5 ? .5f : .24f) * (clear ? 1 : .45f));
     }
-    int rounds; const int Turns = 4;
+    static readonly bool[] Hides = System.Array.ConvertAll(Core.Material.All, m => m.kind == Kind.Static || m.kind == Kind.Powder); static App() { Hides[(int)Mat.Actor] = false; }
+    int rounds; const int Turns = 8;
     int frames;                                       // frames drawn, for the threads that paint
 
     public void Draw()
@@ -561,8 +562,8 @@ public partial class App : Script
             for (int i = 0; i < tones.Length; i++) tones[i] = Colour((byte)(i >> 8), (byte)i);
         }
         var (from, to) = Shown(); var (low, top) = Rows(); var (x0, y0, x1, y1) = About();
-        // (out of the picture the light is worked out one time in four, and what it shows is learnt four times as fast)
-        bool wide = H <= 484 || ++rounds % Turns == 0; if (!wide) (x0, y0, x1, y1) = (Mathf.Max(0, from - 180), Mathf.Max(0, low - 180), Mathf.Min(W, to + 180), Mathf.Min(H, top + 180));
+        // (out of the picture the light is worked out by turns, a side of it every other time, so that no picture takes much longer than another; and learnt a row in eight)
+        bool whole = H <= 484; int round = ++rounds % Turns;
         for (int y = low; y < top; y++) System.Array.Clear(own, y * W + from, to - from);
         foreach (var b in bodies.list) if (b.prop != null && b.x1 >= from && b.x0 < to) { byte sheet = (byte)(b.prop.Lamp ? 2 : 1); foreach (var (cx, cy) in b.cells) if (cx >= from && cx < to) own[cy * W + cx] = sheet; }
         // by rows, on every core; so its flicker comes from a sum, not from the dice, which only one thread may throw
@@ -570,9 +571,16 @@ public partial class App : Script
         uint now = (uint)frames * 2654435761u;
         bool backed = Backdrop.Shows; if (backed) behind ??= new Color32[W * H]; var air = tones[128];
         var (viewX, viewY, zoom) = View(); int sky = Mathf.FloorToInt(H - (Screen.height - viewY) / zoom), edge = Mathf.FloorToInt(-viewX / zoom); float shows = Screen.width / (float)zoom, step = shows > 900 ? 880 / shows : 1;
+        bool layered = H > 484 && Backdrop.Layered; bool Buried(int i, int n) { for (int end = i + n; i < end; i++) if (grid.held[i] || !Hides[grid.mat[i]]) return false; return true; }
         Parallel.For(low, top, y =>
         {
-          if (backed) Backdrop.Row(behind, y * W + from, y, from, to - from, glow, H > 484 ? Ground - (Backdrop.Layered ? 0 : 56) : 0, sky, edge, step);
+          // (in layers, only where the ground does not hide it, by stretches of a row)
+          if (backed && !layered) Backdrop.Row(behind, y * W + from, y, from, to - from, glow, H > 484 ? Ground - 56 : 0, sky, edge, step);
+          else if (backed) for (int x = from; x < to;)
+          {
+              int begins = x; while (x < to && !Buried(y * W + x, Mathf.Min(32, to - x))) x += 32; int ends = Mathf.Min(x, to); x += 32;
+              if (ends > begins) Backdrop.Row(behind, y * W + begins, y, begins, ends - begins, glow, Ground, sky, edge, step);
+          }
           for (int i = y * W + from, end = y * W + to; i < end; i++)
           {
             byte m = grid.mat[i];
@@ -609,7 +617,7 @@ public partial class App : Script
             sight.Work(grid, EyeCell.x, EyeCell.y, bodies.list, glow, from, to, low, top);
             foreach (var b in bodies.list) if (b.Actor && b.x1 >= from && b.x0 < to) Hide(b, backed);
             actors.Draw(pixels, sight, glow, from, to, low, top, false);
-            sight.Lay(pixels, grid, glow, from, to, low, top); if (wide) sight.Learn(glow, x0, y0, x1, y1, from, to, low, top, H <= 484 ? 28 : 28 * Turns);
+            sight.Lay(pixels, grid, glow, from, to, low, top); sight.Learn(glow, x0, y0, x1, y1, from, to, low, top, whole ? 0 : round, whole ? 1 : Turns);
         }
         else actors.Draw(pixels, null, glow, from, to, low, top, false);
         actors.Draw(pixels, dark ? sight : null, glow, from, to, low, top, true);
@@ -622,7 +630,11 @@ public partial class App : Script
             for (int k = 0; k <= far; k++) pixels[Mathf.RoundToInt(Mathf.Lerp(a.y, b.y, k / (float)far)) * W + Mathf.RoundToInt(Mathf.Lerp(a.x, b.x, k / (float)far))] = new Color32(255, 217, 76, 255);
         }
         picture.Show(pixels, W, H, from, to, low, top);
-        glow.Work(grid, x0, y0, x1, y1, dark ? sight : null);
+        if (whole) { glow.Work(grid, x0, y0, x1, y1, dark ? sight : null); return; }
+        const int Beyond = 120, Over = 60; int l = from - Over, r = to + Over, d = low - Over, u = top + Over;      // (over what is shown it is always up to date; and what is worked out reads that much more about it)
+        var (sx0, sy0, sx1, sy1) = (round & 1) != 0 ? default : (round >> 1) switch { 0 => (x0, u, x1, y1), 1 => (x0, y0, x1, d), 2 => (x0, d, l, u), _ => (r, d, x1, u) };
+        if (sx1 > sx0 && sy1 > sy0) glow.Work(grid, Mathf.Max(0, sx0 - Beyond), Mathf.Max(0, sy0 - Beyond), Mathf.Min(W, sx1 + Beyond), Mathf.Min(H, sy1 + Beyond), dark ? sight : null, Beyond, true);
+        glow.Work(grid, Mathf.Max(0, l - Beyond), Mathf.Max(0, d - Beyond), Mathf.Min(W, r + Beyond), Mathf.Min(H, u + Beyond), dark ? sight : null, Beyond);
     }
 
     // his eyes; lying down, by the ground

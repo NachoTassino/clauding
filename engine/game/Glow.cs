@@ -59,9 +59,11 @@ public class Glow
     public float Most(int x, int y) { var c = last[Mathf.Clamp(y / Side, 0, h - 1) * w + Mathf.Clamp(x / Side, 0, w - 1)]; return Mathf.Max(c.x, Mathf.Max(c.y, c.z)); }
     // from (x0, y0) to (x1, y1): what is shown and as much again on every side, that he be shown what was lit there when he comes to it.
     // `sight`: only over what he knows, when there is the dark
-    public void Work(Cells grid, int x0, int y0, int x1, int y1, Sight sight = null)
+    // `edge`: how much of that, on every side but the ends of the room, is only gone through for the light that comes from it. `aside`: not shown yet
+    public void Work(Cells grid, int x0, int y0, int x1, int y1, Sight sight = null, int edge = 0, bool aside = false)
     {
         int a = Mathf.Max(0, x0 / Side), z = Mathf.Min(w, (x1 + Side - 1) / Side), wide = z - a, low = Mathf.Max(0, y0 / Side), top = Mathf.Min(h, (y1 + Side - 1) / Side), high = top - low;
+        int rim = edge / Side, a1 = a == 0 ? 0 : a + rim, z1 = z == w ? w : z - rim, low1 = low == 0 ? 0 : low + rim, top1 = top == h ? h : top - rim; if (a1 >= z1 || low1 >= top1) return;
         byte[] mat = grid.mat, charge = grid.charge, life = grid.life;
         Parallel.For(low, top, y =>
         {
@@ -94,8 +96,8 @@ public class Glow
                 clear[at] = Air + (Wall - Air) * solid / (Side * Side);
             }
         });
-        Load(a, z, low, top);
-        int kept = 0; for (int n = 0; n < lamps.Count; n++) { var (at, c) = lamps[n]; if (at % w < a || at % w >= z || at / w < low || at / w >= top) { if (kept < 6000) lamps[kept++] = (at, c); continue; } var sum = light[at] + c * .4f; float most = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)); light[at] = most > 1 ? sum / most : sum; }
+        if (!aside) Load(a, z, low, top);
+        int kept = 0; for (int n = 0; n < lamps.Count; n++) { var (at, c) = lamps[n]; int ax = at % w, ay = at / w; if ((ax < a1 || ax >= z1 || ay < low1 || ay >= top1) && kept < 6000) lamps[kept++] = (at, c); if (ax < a || ax >= z || ay < low || ay >= top) continue; var sum = light[at] + c * .4f; float most = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)); light[at] = most > 1 ? sum / most : sum; }
         lamps.RemoveRange(kept, lamps.Count - kept);      // (those out of it wait for when that part is worked out)
         // it runs along the rows and the columns, both ways, twice: enough to turn round a corner
         for (int round = 0; round < 2; round++)
@@ -106,9 +108,9 @@ public class Glow
         // rounded off, and eased from the step before so that flames do not make it jump
         Parallel.For(low, top, y => Soften(light, soft, y * w + a, 1, wide));
         Parallel.For(a, z, x => Soften(soft, light, x + low * w, w, high));
-        Parallel.For(low, top, y =>
+        Parallel.For(low1, top1, y =>
         {
-            for (int i = y * w + a; i < y * w + z; i++)
+            for (int i = y * w + a1; i < y * w + z1; i++)
             {
                 var c = last[i] = Vector3.Lerp(last[i], light[i], .35f);
                 float most = Mathf.Max(c.x, Mathf.Max(c.y, c.z));
@@ -116,7 +118,7 @@ public class Glow
                 pixels[i] = new Color(c.x / most, c.y / most, c.z / most, shown * most * Strongest * (1 - .8f * crystal[i]));      // (over a crystal hardly any: it would hide its texture)
             }
         });
-        picture.Show(pixels, a, z);
+        if (!aside) picture.Show(pixels, a, z);
     }
 
     // which crystals are more than half full: each taken whole, as its charge is not even through it

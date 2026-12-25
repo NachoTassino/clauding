@@ -170,11 +170,12 @@ public class Sight
         return Mathf.Min(1, Mathf.Max(k, lit));      // (what shines shows the place by itself)
     }
 
-    // the same out of the picture, from (x0, y0) to (x1, y1): there it is only learnt, in stretches of a row, those with no light and out of his torch's reach passed over
-    public void Learn(Glow glow, int x0, int y0, int x1, int y1, int from, int to, int low, int top, int fast = 28)
+    // `turn` of `turns`: only one row in so many, each time others, that learn as much faster. The same out of the picture, from (x0, y0) to (x1, y1): there it is only learnt, in stretches of a row, those with no light and out of his torch's reach passed over
+    public void Learn(Glow glow, int x0, int y0, int x1, int y1, int from, int to, int low, int top, int turn = 0, int turns = 1)
     {
-        Parallel.For(y0, y1, [MethodImpl(Now)] (y) =>
+        int fast = 28 * turns; Parallel.For(0, (y1 - y0 + turns - 1) / turns, [MethodImpl(Now)] (line) =>
         {
+            int y = y0 + line * turns + (turn + y0 * (turns - 1)) % turns; if (y >= y1) return;
             Span<Vector3> lamps = stackalloc Vector3[64]; int dy = y - ey, table = (dy + Tall) * (2 * Wide + 1) + Wide - ex; bool level = dy >= -Near && dy <= Near;
             for (int x = x0; x < x1; x += 64)
             {

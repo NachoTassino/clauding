@@ -47,7 +47,7 @@ namespace Core
             warmth = new float[w * h]; warmer = new float[w * h]; made = new byte[w * h]; lay = new int[w * h]; held = new bool[w * h]; calm = new bool[w * h]; seen = new int[w * h]; node = new int[w * h]; spot = new int[w * h];
             bw = (w + Block - 1) / Block; bh = (h + Block - 1) / Block;
             warmed = new bool[bw * bh]; near = new bool[bw * bh]; ripe = new List<(int i, bool melts)>[bw * bh]; for (int i = 0; i < ripe.Length; i++) ripe[i] = new List<(int i, bool melts)>();
-            touched = new int[bw * bh]; wets = new bool[bw * bh]; now = new Rect[bw * bh]; next = new Rect[bw * bh];
+            spared = new Marks(W * H); behind = new Marks(W * H); touched = new int[bw * bh]; wets = new bool[bw * bh]; now = new Rect[bw * bh]; next = new Rect[bw * bh];
             for (int i = 0; i < now.Length; i++) now[i] = next[i] = Rect.None;
             for (int i = 0; i < shade.Length; i++) shade[i] = (byte)Roll();
         }
@@ -92,6 +92,12 @@ namespace Core
 
         public int Count(Mat m) { int n = 0; foreach (var c in mat) if (c == (byte)m) n++; return n; }
         // whether anything has changed in a block since the step before the last
+        // whether nothing has changed since the last step in the blocks that these cells take, nor is about to, nor is there any heat
+        public bool Calm(int x0, int y0, int x1, int y1)
+        {
+            for (int y = y0 / Block; y <= y1 / Block; y++) for (int x = x0 / Block; x <= x1 / Block; x++) { int b = y * bw + x; if (Stirred(b) || touched[b] >= steps - 1 || near[b]) return false; }
+            return true;
+        }
         public bool Stirred(int block) => !now[block].Empty || !next[block].Empty;
         public int Awake { get { int n = 0; foreach (var r in next) if (!r.Empty) n++; return n; } }
 
