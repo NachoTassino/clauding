@@ -11,7 +11,7 @@ namespace Core
     {
         const int Never = -2;                    // in `touched`: as it was brought, with nothing in it but matter and shades
         bool Worked(int block) => touched[block] >= 0 || near[block];
-        public bool Worked(int zx, int zy, bool _) { for (int by = zy * Side; by < Math.Min(bh, (zy + 1) * Side); by++) for (int bx = zx * Side; bx < Math.Min(bw, (zx + 1) * Side); bx++) if (Worked(by * bw + bx)) return true; return false; }
+        public bool WorkedZone(int zx, int zy) { for (int by = zy * Side; by < Math.Min(bh, (zy + 1) * Side); by++) for (int bx = zx * Side; bx < Math.Min(bw, (zx + 1) * Side); bx++) if (Worked(by * bw + bx)) return true; return false; }
 
         // the whole of a list moved by so many cells at once; what comes in from beyond is what it is, to be written over
         public static void Slide<T>(T[] a, int by) { if (by > 0) { if (by < a.Length) Array.Copy(a, by, a, 0, a.Length - by); } else if (-by < a.Length) Array.Copy(a, 0, a, -by, a.Length + by); }
@@ -20,7 +20,7 @@ namespace Core
         // by so many zones: what was at (x + dx, y + dy) is at (x, y). Along one side at a time
         public void Slide(int zx, int zy)
         {
-            if (zx != 0 && zy != 0) { Slide(zx, 0); Slide(0, zy); return; } int dx = zx * Zone, dy = zy * Zone, by = dy * W + dx, bx_ = zx * Side, by_ = zy * Side; var had = new bool[touched.Length]; for (int b = 0; b < had.Length; b++) had[b] = Worked(b);
+            int dx = zx * Zone, dy = zy * Zone, by = dy * W + dx, bx_ = zx * Side, by_ = zy * Side; var had = new bool[touched.Length]; for (int b = 0; b < had.Length; b++) had[b] = Worked(b);
             foreach (var (x, y) in spots) spot[y * W + x] = 0; spots.Clear(); stretch.Clear();
             // what only worked blocks have, block by block, in the order in which none is written over before it is read
             void One(int x, int y)

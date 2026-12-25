@@ -27,7 +27,7 @@ public partial class App
     {
         w.Write(Mark); w.Write(Format); w.Write(Core.Material.All.Length); for (int i = 0; i < Core.Material.All.Length; i++) w.Write(((Mat)i).ToString());
         // of a level, only what is not as its map has it
-        w.Write(level != null); if (level != null) { level.Write(w); w.Write(steps); for (int y = 0; y < Level.Down; y++) for (int x = 0; x < Level.Across; x++) { bool worked = grid.Worked(x, y, true); w.Write(worked); if (worked) { var all = grid.Take(x, y); Sheaf.Put(w, all, all.Length); } } } else grid.Write(w);
+        w.Write(level != null); if (level != null) { level.Write(w); w.Write(steps); for (int y = 0; y < Level.Down; y++) for (int x = 0; x < Level.Across; x++) { bool worked = grid.WorkedZone(x, y); w.Write(worked); if (worked) { var all = grid.Take(x, y); Sheaf.Put(w, all, all.Length); } } } else grid.Write(w);
         player.Write(w); bodies.Write(w);
         foreach (var a in arms) { w.Write(a != null); a?.Write(w); }
         foreach (var i in pack.items) w.Write(i?.name ?? ""); foreach (var b in pack.bag) w.Write(b is Part p ? p.name : b is Item i ? i.name : "");
@@ -49,7 +49,7 @@ public partial class App
         level = null; if (format > 6 && r.ReadBoolean()) { if (format < 8) throw new InvalidDataException("a level of another shape"); level = Level.Read(r, mats); } if (level != null) { Sized(Level.W, Level.H); grid = new Cells(W, H, 7); level.All(); r.ReadInt32(); for (int y = 0; y < Level.Down; y++) for (int x = 0; x < Level.Across; x++) { bool worked = r.ReadBoolean(); var made = worked ? r.ReadBytes(Cells.Complete) : level.Bring(level.zx + x, level.zy + y); if (made.Length < Cells.Plain || worked && made.Length < Cells.Complete) throw new EndOfStreamException(); grid.Put(x, y, made, worked ? mats : null); } } Fit(); if (level != null) goto made_;
         long at = r.BaseStream.Position; int wide = r.ReadInt32(), high = r.ReadInt32(); r.BaseStream.Position = at; if (high == 484 && wide <= 5400) Sized(5400, 484); else if (wide == Wide && high == High) Sized(wide, high); else throw new InvalidDataException("a room of another size");
         grid = new Cells(W, H, 7); grid.Read(r, mats, format);
-        made_: player = new Player(grid, Home.x, Home.y, r); bodies = new Bodies(grid) { window = level != null }; bodies.Read(r, mats);
+        made_: player = new Player(grid, Home.x, Home.y, r); bodies = new Bodies(grid) { opens = Opens }; bodies.Read(r, mats);
         for (int i = 0; i < arms.Length; i++) arms[i] = r.ReadBoolean() ? Weapon.Read(r) : null;
         for (int i = 0; i < pack.items.Length; i++) pack.items[i] = Thing(r.ReadString()) as Item; for (int i = 0; i < pack.bag.Length; i++) pack.bag[i] = Thing(r.ReadString());
         held = Mathf.Clamp(r.ReadInt32(), 0, arms.Length + pack.items.Length - 1); bool shoots = r.ReadBoolean(); immortal = r.ReadBoolean(); endless = r.ReadBoolean(); limitless = r.ReadBoolean(); vitals = r.ReadBoolean(); brush = Of(r.ReadString()); radius = Mathf.Clamp(r.ReadInt32(), 1, 61); steps = r.ReadInt32();

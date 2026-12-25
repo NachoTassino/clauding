@@ -340,16 +340,16 @@ public partial class Bodies
         foreach (var b in list) if (b.waits) { b.waits = false; b.physics.held = false; }
         try { Go(player); } finally { list.AddRange(away); away.Clear(); }
     }
-    bool Live(Body b) => b.x1 < b.x0 || !(window && (Cut(b) || Awaits(b))) && grid.Live(b.x0, b.y0, b.x1, b.y1);
+    bool Live(Body b) => b.x1 < b.x0 || !(Cut(b) || Awaits(b)) && grid.Live(b.x0, b.y0, b.x1, b.y1);
     // the physics have not been told yet of the ground about it: it would sink into that
     bool Awaits(Body b)
     {
         if (fresh.Count + came.Count == 0) return false; const int B = Cells.Block;
         for (int y = Mathf.Max(0, b.y0 / B - 1); y <= b.y1 / B + 1; y++) for (int x = Mathf.Max(0, b.x0 / B - 1); x <= b.x1 / B + 1; x++) if (fresh.Contains(y * 1000 + x) || came.Contains(y * 1000 + x)) return true; return false;
     }
-    // the grid is a window on a level: what touches its edge may go on beyond it, and waits as what is far does
-    public bool window;
-    bool Cut(Body b) => b.x0 <= 0 || b.y0 <= 0 || b.x1 >= grid.W - 1 || b.y1 >= grid.H - 1;
+    // on which sides the grid is a window on something larger: what touches such an edge may go on beyond it, and waits as what is far does
+    public (bool left, bool right, bool down, bool up) opens;
+    bool Cut(Body b) => opens.left && b.x0 <= 0 || opens.down && b.y0 <= 0 || opens.right && b.x1 >= grid.W - 1 || opens.up && b.y1 >= grid.H - 1;
     // where the middle of it is, also of one that has no cell in the grid
     public Vector2 Middle(Body b) => b.cells.Count > 0 ? new Vector2((b.x0 + b.x1) * .5f, (b.y0 + b.y1) * .5f) : Pose(b).p;
 

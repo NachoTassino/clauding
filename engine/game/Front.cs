@@ -28,8 +28,8 @@ public class Front
         {
             case Page.Title:
                 if (App.Saved) Do("Continuar", () => { bool read = app.Load(); if (read) { app.settled = -1; Program.Slim(); } Go(Page.None); if (!read) { Go(Page.Title); says = "No se pudo leer la partida guardada"; } });
-                Do("Partida nueva", () => { if (App.Saved) Ask(Page.Title); else Begin(); }); Do("Sala de pruebas", () => { app.plan = app.Station; app.endless = true; app.Reset(); for (int k = 0; k < 100; k++) app.Settle(); Begin(); app.plan = app.LevelOne; }); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Salir", () => Application.Quit()); break;
-            case Page.Sure: Do("No, volver", () => Go(back)); Do("Sí, empezar de nuevo", Begin); break;
+                Do("Partida nueva", () => { if (App.Saved) Ask(Page.Title, Begin); else Begin(); }); Do("Sala de pruebas", () => { if (App.Saved) Ask(Page.Title, Hall); else Hall(); }); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Salir", () => Application.Quit()); break;
+            case Page.Sure: Do("No, volver", () => Go(back)); Do("Sí, empezar de nuevo", sure); break;
             case Page.Pause: Do("Seguir", () => Go(Page.None)); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Guardar y volver al título", () => { if (!app.Save(true)) { Refused(); return; } app.Reset(); Go(Page.Title); }); Do("Guardar y salir", () => { if (app.Leave()) Application.Quit(); }); break;
             case Page.Options:
                 switch (tab)
@@ -56,7 +56,9 @@ public class Front
     // it could not be saved: he stays where he was, and is told
     public void Refused() { Go(Page.Pause); says = "No se pudo guardar: puede que el disco esté lleno. Para salir sin guardar, elegí de nuevo Guardar y salir"; }
     void Open(Page to) { var from = page; Go(to); back = from; }
-    void Ask(Page from) { Go(Page.Sure); back = from; }
+    // what is played is saved over what there was: he is asked first
+    void Ask(Page from, Action then) { Go(Page.Sure); back = from; sure = then; } Action sure;
+    void Hall() { app.plan = app.Station; app.endless = true; app.Reset(); for (int k = 0; k < 100; k++) app.Settle(); Begin(); app.plan = app.LevelOne; }
     void Begin() { app.Kit(); if (app.settled < 0) app.Reset(); app.settled = -1; Go(Page.None); Program.Slim(); }
 
     // the key for what was asked. One that did something else of these changes places with it

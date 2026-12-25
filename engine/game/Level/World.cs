@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Core;
 using Engine;
@@ -10,7 +11,7 @@ using Vector2 = Engine.Vector2;
 public partial class App
 {
     internal Level level; internal int seed = 1, floor = 1; bool chosen;      // of the next one that is made: by chance, unless it was asked for (--seed)
-    const int Z = Cells.Zone; public bool mapped; Texture2D chart; Map charted;
+    const int Z = Cells.Zone; public bool mapped; Texture2D chart; Map charted; Task<Texture2D> charting;
     // where that cell is in the world, and back
     (int x, int y) Corner => level == null ? (0, 0) : (level.zx * Z, level.zy * Z);
     (int x, int y) Here((int x, int y) world) => (world.x - Corner.x, world.y - Corner.y);
@@ -18,13 +19,16 @@ public partial class App
 
     public void LevelOne()
     {
-        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); level = new Level(new Map(seed), floor); level.All(); Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); player = new Player(grid, Home.x, Home.y); bodies = new Bodies(grid) { window = true }; var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
+        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); chosen = false; level = new Level(new Map(seed), floor); level.All(); Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); player = new Player(grid, Home.x, Home.y); bodies = new Bodies(grid) { opens = Opens }; var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
     }
     // what goes by where the window is: the physics keep the places of the world, and what is behind goes with it, slower the larger the level
     void Fit()
     {
         var (x, y) = Corner; PhysicsWorld.Origin = new Vector2(x, y) / CellsPerMetre; Backdrop.At = new Vector2(x, y); Backdrop.Slow = level == null ? Vector2.one : new Vector2((Wide - WideView) / (float)(Map.Wide - WideView), Backdrop.Begins / (level.map.start.y * Map.Point - 228f)); Backdrop.Begun = level == null ? Backdrop.Begins : level.map.start.y * Map.Point - 228; if (level != null) line = level.map.Line * Map.Point - y;
     }
+
+    // on which sides of the window the level goes on
+    (bool, bool, bool, bool) Opens => level == null ? default : (level.zx > 0, level.zx < Level.ZonesWide - Level.Across, level.zy > 0, level.zy < Level.ZonesHigh - Level.Down);
 
     // ---- the window goes along
     const int Keeps = 1536, Holds = 1280;                              // cells there always are on each side of him, along and up, where there is level
@@ -44,7 +48,7 @@ public partial class App
         // the columns, or the rows, of zones that leave
         for (int y = 0; y < Level.Down; y++) for (int x = 0; x < Level.Across; x++) if (dx > 0 && x < ax || dx < 0 && x >= Level.Across - ax || dy > 0 && y < ay || dy < 0 && y >= Level.Down - ay) Leave(x, y, true);
         level.zx += dx; level.zy += dy; int cx = dx * Z, cy = dy * Z; var by = new Vector2(cx, cy); Fit();
-        Parallel.Invoke(() => grid.Slide(dx, dy), () => sight.Slide(cx, cy), () => glow.Slide(cx, cy)); bodies.Slide(cx, cy); actors.Slide(cx, cy); player.Slide(cx, cy); shots.Slide(by); exhaust.Slide(by); bolts.Slide(cx, cy);
+        Parallel.Invoke(() => grid.Slide(dx, dy), () => sight.Slide(cx, cy), () => glow.Slide(cx, cy)); bodies.Slide(cx, cy); bodies.opens = Opens; actors.Slide(cx, cy); player.Slide(cx, cy); shots.Slide(by); exhaust.Slide(by); bolts.Slide(cx, cy);
         if (eye != null) eye -= by; before -= by; after -= by; target -= by; ghost -= by; last = null; anchor = null; measured = null; for (int k = 0; k < signs.Count; k++) signs[k] = (signs[k].x - cx, signs[k].y - cy, signs[k].text); for (int k = 0; k < booms.Count; k++) booms[k] = (booms[k].x - cx, booms[k].y - cy, booms[k].r, booms[k].age);
         if (sketch.Count > 0) { var all = new List<KeyValuePair<(int x, int y), byte>>(sketch); sketch.Clear(); foreach (var s in all) sketch[(s.Key.x - cx, s.Key.y - cy)] = s.Value; }
         if (dx != 0) Bring(dx > 0 ? level.zx + Level.Across - ax : level.zx, level.zy, ax, Level.Down); else Bring(level.zx, dy > 0 ? level.zy + Level.Down - ay : level.zy, Level.Across, ay); drawn = false; moved_ = clock.Elapsed.TotalMilliseconds;
@@ -56,7 +60,7 @@ public partial class App
         int x0 = x * Z, y0 = y * Z; bool In(float a, float b) => a >= x0 && b >= y0 && a < x0 + Z && b < y0 + Z; var gone = bodies.list.FindAll(b => { var m = bodies.Middle(b); return In(m.x, m.y); }); var who = actors.list.FindAll(a => In(a.x, a.y)); byte[] left = null;
         if (gone.Count + who.Count > 0) { var m = new MemoryStream(); var w = new BinaryWriter(m); var corner = new Vector2(x0, y0); bodies.Write(w, gone, corner); actors.Write(w, who, corner); w.Flush(); left = m.ToArray(); }
         // (what is held of them is air in it: before they go, as it is while they are there)
-        var cells = grid.Worked(x, y, true) ? grid.Take(x, y, Level.Room(Cells.Complete)) : null; if (goes) { foreach (var b in gone) bodies.Remove(b); foreach (var a in who) actors.list.Remove(a); } level.Leave(level.zx + x, level.zy + y, cells, sight.Take(x0, y0), left);
+        var cells = grid.WorkedZone(x, y) ? grid.Take(x, y, Level.Room(Cells.Complete)) : null; if (goes) { foreach (var b in gone) bodies.Remove(b); foreach (var a in who) actors.list.Remove(a); } level.Leave(level.zx + x, level.zy + y, cells, sight.Take(x0, y0), left);
     }
     // zones of the world into the window, that has its place for them already
     void Bring(int zx, int zy, int wide, int high)
@@ -64,7 +68,7 @@ public partial class App
         for (int y = zy; y < zy + high; y++) for (int x = zx; x < zx + wide; x++) { var cells = level.Bring(x, y); grid.Put(x - level.zx, y - level.zy, cells); Level.Done(cells); sight?.Put((x - level.zx) * Z, (y - level.zy) * Z, level.Seen(x, y)); bodies?.Came((x - level.zx) * Z, (y - level.zy) * Z, Z); }
         if (bodies == null) return; for (int y = zy; y < zy + high; y++) for (int x = zx; x < zx + wide; x++) if (level.Left(x, y, out var mats) is byte[] left) { var r = new BinaryReader(new MemoryStream(left)); var corner = new Vector2((x - level.zx) * Z, (y - level.zy) * Z); bodies.Read(r, mats ?? Same, corner); actors.Read(r, corner); }
     }
-    static readonly byte[] Same = Array.ConvertAll(new int[256], _ => (byte)0); static int same = FillSame(); static int FillSame() { for (int i = 0; i < 256; i++) Same[i] = (byte)i; return 0; }
+    static readonly byte[] Same = Enumerable.Range(0, 256).Select(i => (byte)i).ToArray();
 
     // ---- the way out
     // the room of the portal is of what nothing breaks: what was broken of it stands again
@@ -75,7 +79,10 @@ public partial class App
     }
     public bool AtPortal { get { var (x, y) = Portal; return level != null && !player.Dead && Mathf.Abs(player.X + Player.Wide * .5f - x) < 26 && player.Y > y - 12 && player.Y < y + 50; } }
     // through it: another level, further on, with what he carries
-    void Cross() { floor = level.number + 1; seed = level.map.seed + 1; Reset(); floor = 1; settled = -1; Program.Slim(); }
+    internal void Cross() => Enter(level.map.seed + 1, level.number + 1);
+    void Enter(int which, int number) { bool was = endless; (plan, seed, chosen, floor) = (LevelOne, which, true, number); Reset(); (endless, floor, settled) = (was, 1, -1); Program.Slim(); }
+    // from the start of where he is: the same map as it was, or the room to try things in
+    internal void Again() { if (level != null) { Enter(level.map.seed, level.number); return; } var was = plan; if (was == LevelOne) plan = Station; Reset(); plan = was; }
 
     // it is no matter, only light: a ring that turns, and what is in it falls inwards
     void Gate(Color32[] _ = null)
@@ -92,7 +99,8 @@ public partial class App
     // the whole of it on the screen, with where he is: to try its shape, not for the game
     void Chart()
     {
-        if (!mapped || level == null) return; if (charted != level.map) { chart?.Free(); chart = level.map.Picture(); chart.Apply(); charted = level.map; }
+        if (!mapped || level == null) return; if (charted != level.map) { chart?.Free(); chart = null; charted = level.map; charting = Task.Run(charted.Picture); }
+        if (chart == null) { if (!charting.IsCompleted) return; chart = charting.Result; chart.Apply(); }      // (it takes a fifth of a second)
         float high = Screen.height * .78f, wide = high * Map.W / Map.H, x = (Screen.width - wide) / 2, y = 60 * bar.Scale; GUI.Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, .75f)); GUI.DrawTexture(new Rect(x, y, wide, high), chart);
         Vector2 On(float cx, float cy) => new Vector2(x + cx / Map.Wide * wide, y + (1 - cy / Map.High) * high); var (ox, oy) = Corner; var at = On(player.X + ox, player.Y + oy); GUI.Fill(new Rect(at.x - 5, at.y - 5, 10, 10), new Color(.2f, 1, .3f)); var a = On(ox, oy + H); var b = On(ox + W, oy); foreach (var (p, q) in new[] { (a, new Vector2(b.x, a.y)), (new Vector2(b.x, a.y), b), (b, new Vector2(a.x, b.y)), (new Vector2(a.x, b.y), a) }) GUI.Line(p, q, new Color(.2f, 1, .3f, .8f)); bar.Sign(new Vector2(Screen.width / 2f, y + high + 14), "Mapa " + level.map.seed + "   " + level.Kept + " zonas cambiadas", true);
     }

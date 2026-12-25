@@ -306,7 +306,7 @@ public partial class App : Script
         if (Input.GetKeyDown(KeyCode.F10)) { Options.now.debug = !Options.now.debug; Options.Keep(); }
         if (Input.GetKeyDown(KeyCode.Z)) far = !far;
         if (Input.GetKeyDown(KeyCode.B) && Free(cell)) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
-        if (Input.GetKeyDown(KeyCode.C)) Reset();
+        if (Input.GetKeyDown(KeyCode.C)) Again();
         if (Input.GetKeyDown(KeyCode.G)) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
         int walk = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
         jumped |= Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);

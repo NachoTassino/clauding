@@ -32,6 +32,7 @@ static class Trial
         (1.2, a => { Say("the level goes on", a.level != null && a.level.number == 2 && !a.front.Shows, a.level?.map.seed + ""); Tap(41); }),
         (.3, a => { Click(a.front.Middle("Guardar y volver al título")); }),
         (1.6, a => { Click(a.front.Middle("Sala de pruebas")); }),
+        (.4, a => { Say("asked before the saved one is lost", a.front.page == Front.Page.Sure, a.front.page + ""); Click(a.front.Middle("Sí, empezar de nuevo")); }),
         (.3, a => { Say("a new game", !a.front.Shows, a.front.page.ToString()); took.Clear(); x0 = a.player.X; Key(7, true); }),
         (1, a => { Key(7, false); Say("D walks", a.player.X > x0 + 20, (a.player.X - x0) + " cells"); x0 = a.player.Y; Key(44, true); }),
         (.5, a => { Key(44, false); Say("space flies", a.player.Y > x0 + 10, (a.player.Y - x0) + " cells up"); water = a.grid.Count(Mat.Water); Mouse(Sdl.Motion, Middle); Mouse(Sdl.ButtonDown, Middle, 1); }),

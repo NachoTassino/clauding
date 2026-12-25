@@ -12,7 +12,7 @@ using Vector2 = Engine.Vector2;
 // blue, where he begins; magenta, the portal. Those called `sala-` are strewn about; a new one is only another file
 public sealed class Map
 {
-    public const int Point = 8, ScreensWide = 16, ScreensHigh = 24, Wide = 27 * Core.Cells.Zone, High = 23 * Core.Cells.Zone;      // (whole zones: a little over 16 x 24 windows of 854 x 484)
+    public const int Point = 8, Wide = 27 * Core.Cells.Zone, High = 23 * Core.Cells.Zone;      // (whole zones: a little over 16 x 24 windows of 854 x 484)
     public const int W = Wide / Point, H = High / Point; const int Screen_ = 854 / Point, Row = 484 / Point;
     const int Edge = 14;                                             // points of rock all round it, but over it
     // he begins on the surface: over it there is only sky, two windows and a half of it. Up to which point there is ground in each column; and the foot of the lowest of it, from where down what is behind is a cave
@@ -209,8 +209,8 @@ public sealed class Map
     }
 
     // ---- as he goes
-    // his size, in points and with room to spare; how far he flies on a full tank, in points up (its 180 steps take him 56), as much along costs less. On the ground it fills
-    const int HisW = 3, HisH = 5; const float Tank = 150, Up = 3.2f, Along = 1.1f;
+    // how tall he is, in points and with room to spare (he is three wide); how far he flies on a full tank, in points up (its 180 steps take him 56), as much along costs less. On the ground it fills
+    const int HisH = 5; const float Tank = 150, Up = 3.2f, Along = 1.1f;
     bool[] Fits()
     {
         var fits = new bool[at.Length]; Parallel.For(0, H - HisH, y => { for (int x = 1; x < W - 1; x++) { bool free = true; for (int v = 0; v < HisH && free; v++) for (int u = -1; u <= 1; u++) if (at[(y + v) * W + x + u] != 0) { free = false; break; } fits[y * W + x] = free; } }); return fits;

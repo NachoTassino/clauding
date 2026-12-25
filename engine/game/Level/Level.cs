@@ -14,7 +14,7 @@ public sealed class Level
     public readonly Map map; public readonly int number; public int zx, zy;      // the zone at the bottom left of the window
     readonly Dictionary<int, byte[]> kept = new Dictionary<int, byte[]>(), known = new Dictionary<int, byte[]>(), things = new Dictionary<int, byte[]>();      // by zone, packed: its cells, what he has seen of it, and the objects and creatures in it
     readonly Dictionary<int, Task<byte[]>> ready = new Dictionary<int, Task<byte[]>>(), packing = new Dictionary<int, Task<byte[]>>(), seeing = new Dictionary<int, Task<byte[]>>();
-    public int Kept => kept.Count + packing.Count; public long Weight { get { long n = 0; foreach (var b in kept.Values) n += b.Length; foreach (var b in known.Values) n += b.Length; return n; } }
+    public int Kept => kept.Count + packing.Count;
 
     public Level(Map map, int number = 1) { this.map = map; this.number = number; var (x, y) = Cell(map.start); (zx, zy) = About(x, y); }
     public static (int x, int y) Cell((int x, int y) point) => (point.x * Map.Point + Map.Point / 2, point.y * Map.Point);

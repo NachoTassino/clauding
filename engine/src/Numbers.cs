@@ -134,7 +134,7 @@ namespace Engine
     {
         public float r, g, b, a;
         public Color(float r, float g, float b, float a = 1) { this.r = r; this.g = g; this.b = b; this.a = a; }
-        public static Color white => new Color(1, 1, 1); public static Color black => new Color(0, 0, 0); public static Color clear => default; public static Color gray => new Color(.5f, .5f, .5f); public static Color red => new Color(1, 0, 0);
+        public static Color white => new Color(1, 1, 1); public static Color black => new Color(0, 0, 0); public static Color clear => default; public static Color red => new Color(1, 0, 0);
         public static Color Lerp(Color p, Color q, float t) { t = Mathf.Clamp01(t); return new Color(p.r + (q.r - p.r) * t, p.g + (q.g - p.g) * t, p.b + (q.b - p.b) * t, p.a + (q.a - p.a) * t); }
         public static Color operator *(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, c.a * k);
         public static Color operator *(Color c, Color d) => new Color(c.r * d.r, c.g * d.g, c.b * d.b, c.a * d.a);

@@ -73,10 +73,20 @@ public partial class SelfTest
                 if (near == null || (Of(near) - was).magnitude > 3 || near.cells.Count < cells * .95f) Is(b.prop.name + " at " + was + " of " + cells + " cells is at " + (near == null ? "" : Of(near) + " of " + near.cells.Count), false);
             }
         }
+        // at the ends of the world, where the sky is open: what is thrown, poured or shot against them neither breaks the game nor stays in the air
+        foreach (int end in new[] { 0, 1 })
+        {
+            int ex = end == 0 ? 40 : Map.Wide - 50, ey = (l.map.top[end == 0 ? 6 : Map.W - 7] + 6) * Map.Point; To(ex, ey); int X = ex - l.zx * Cells.Zone, Y = ey - l.zy * Cells.Zone, wall = end == 0 ? 0 : App.W - 1, before = app.bodies.list.Count; app.zoned = false; app.grid.Everywhere();
+            app.bodies.Drop(new Vector2(end == 0 ? 11 : App.W - 11, Y + 120), Prop.Crate); var thrown = app.bodies.list[^1]; thrown.physics.linearVelocity = new Vector2(end == 0 ? -20 : 20, 5);
+            app.grid.Detonate(wall, Y + 60, 60, Mat.Air, 0, Mat.Fire); app.grid.Detonate(end == 0 ? -30 : App.W + 30, Y + 60, 60, Mat.Water, 40, Mat.Air); app.grid.Detonate(X, App.H + 5, 60, Mat.Air, 0, Mat.Fire); foreach (var p in Projectile.All) app.shots.Launch(app.grid, new Vector2(X, Y + 40), new Vector2(end == 0 ? -1 : 1, .3f), 6, p, 1);
+            for (int i = 0; i < 260; i++) { if (i % 20 == 0) { app.player.MoveTo(X, i % 40 == 0 ? Y + 20 : App.H - Player.Tall - 2); app.Draw(); } app.Step(); } if (app.bodies.list.Contains(thrown)) Is("a crate hangs at the end of the world, at " + thrown.x0 + "," + thrown.y0 + " and " + thrown.physics.linearVelocity, thrown.physics.linearVelocity.magnitude < 1 && thrown.y0 < Y + 60); app.zoned = true;
+        }
         // dead a long way off, he comes back where he began
         var (sx, sy) = Level.Cell(l.map.portal); To(sx, sy); app.immortal = false; app.player.Immortal = false; app.immortal = false; app.player.Struck(1000, 0, 0); for (int i = 0; i < 200; i++) app.Step(); Is("dead, he comes back to " + World() + " and not " + begun, !app.player.Dead && Mathf.Abs(World().x - begun.x) < 40 && Mathf.Abs(World().y - begun.y) < 120);
+        // begun again: the same map, whole; and out of the room to try things in, that same room
+        app.endless = true; int number = app.level.number; var again = System.Diagnostics.Stopwatch.StartNew(); app.Again(); double took = again.Elapsed.TotalMilliseconds; Is("begun again it is another: " + app.level?.map.seed, app.level != null && app.level.map.seed == l.map.seed && app.level.number == number && app.level.Kept == 0 && app.endless); var (ox, oy) = Level.Cell(app.level.map.portal); app.Go(ox, oy); app.player.MoveTo(app.Portal.x, app.Portal.y); app.Step(); again.Restart(); app.Cross(); double cross = again.Elapsed.TotalMilliseconds; Is("through the portal, not the next", app.level.map.seed == l.map.seed + 1 && app.level.map.at.AsSpan().SequenceEqual(new Map(l.map.seed + 1).at)); app.plan = app.Station; app.Reset(); app.plan = app.LevelOne; app.Again(); Is("the room begun again is a level", app.level == null && app.plan == app.LevelOne);
         moves.Sort(); Is("the window takes " + moves[moves.Count / 2].ToString("0.0") + " ms to move", moves[moves.Count / 2] < 25);
-        Add("the window goes along with him through a level of 16 x 24 screens, and what he leaves is there when he comes back", wrong.Count == 0, wrong.Count == 0 ? "moved " + moves.Count + " times, half in under " + moves[moves.Count / 2].ToString("0.0") + " ms, the worst " + moves[^1].ToString("0.0") + "; " + kept + " zones kept" : "WRONG: " + string.Join("; ", wrong));
+        Add("the window goes along with him through a level of 16 x 24 screens, and what he leaves is there when he comes back", wrong.Count == 0, wrong.Count == 0 ? "moved " + moves.Count + " times, half in under " + moves[moves.Count / 2].ToString("0.0") + " ms, the worst " + moves[^1].ToString("0.0") + "; " + kept + " zones kept; a level is made in " + took.ToString("0") + " ms, the next through the portal in " + cross.ToString("0") : "WRONG: " + string.Join("; ", wrong));
         app.dark = false; app.zoned = false; app.immortal = app.endless = true; app.plan = TestRoom; app.Sized(w, h); app.Reset();
     }
 }
