@@ -496,11 +496,11 @@ public partial class App : Script
         return (Mathf.Clamp(left - wide, 0, W), Mathf.Clamp(low - high, 0, H), Mathf.Clamp(left + 2 * wide, 0, W), Mathf.Clamp(low + 2 * high, 0, H));
     }
 
-    Vector2 MouseCell()
+    internal Vector2 MouseCell()
     {
         var (x, y, scale) = View();
         var at = Pointer;
-        return new Vector2((at.x - x) / scale, (Screen.height - at.y - y) / scale);
+        return new Vector2((at.x - x) / scale, H - (at.y - y) / scale);
     }
     // the mouse from the top left of the window, as the GUI counts
     Vector2 Pointer => pointer ?? new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);

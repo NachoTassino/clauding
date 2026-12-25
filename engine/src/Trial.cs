@@ -13,6 +13,8 @@ static class Trial
     static void Tap(uint code) { Key(code, true); Key(code, false); }
     static void Mouse(uint type, Vector2 at, byte button = 0) { var e = new Sdl.Event { type = type, x = at.x, y = at.y }; if (type != Sdl.Motion) e.button = button; Sdl.SDL_PushEvent(ref e); }
     static void Click(Vector2 at) { Mouse(Sdl.Motion, at); Mouse(Sdl.ButtonDown, at, 1); Mouse(Sdl.ButtonUp, at, 1); }
+    // a ledge of its own to stand on, with room over it, wherever that is
+    static void Stand(App a, int x, int y) { for (int v = -4; v < 60; v++) for (int u = -30; u < 30; u++) a.grid.Set(x + u, y + v, v < 0 ? Mat.Rock : Mat.Air); a.player.MoveTo(x - 5, y); }
     static void Say(string what, bool right, string how) { good &= right; Program.Log((right ? "good  " : "WRONG ") + what + ": " + how); }
     static void Shot(string name) { if (Program.Said(Environment.GetCommandLineArgs(), "-pictures") is string to) File.WriteAllBytes(Path.Combine(to, name + ".png"), ScreenCapture.CaptureScreenshotAsTexture().EncodeToPNG()); }
 
@@ -25,10 +27,14 @@ static class Trial
         (.5, a => { Key(44, false); Say("space flies", a.player.Y > x0 + 10, (a.player.Y - x0) + " cells up"); water = a.grid.Count(Mat.Water); Mouse(Sdl.Motion, Middle); Mouse(Sdl.ButtonDown, Middle, 1); }),
         (.5, a => { Mouse(Sdl.ButtonUp, Middle, 1); Say("the left button pours water", a.grid.Count(Mat.Water) > water + 100, (a.grid.Count(Mat.Water) - water) + " cells"); bodies = a.bodies.list.Count; Tap(5); }),
         (.2, a => { Say("B leaves a crate", a.bodies.list.Count == bodies + 1, bodies + " to " + a.bodies.list.Count); Shot("oscuridad"); int known = 0; foreach (byte k in a.sight.known) if (k > 100) known++; Say("the dark, and what he has explored", a.dark && known > 5000, known + " cells"); Tap(28); }),
-        (.2, a => { Say("Y takes the dark away", !a.dark, "dark " + a.dark); Tap(28); }), (.2, a => { Say("and brings it back", a.dark, "dark " + a.dark); Tap(43); }),
-        (.3, a => { Say("tab opens the menu", a.menu.open && a.armed, "open " + a.menu.open); a.player.MoveTo(20, 60); Tap(43); Mouse(Sdl.Motion, Middle + new Vector2(200, 0)); Mouse(Sdl.ButtonDown, Middle + new Vector2(200, 0), 1); }),
+        (.2, a => { Say("Y takes the dark away", !a.dark, "dark " + a.dark); Tap(28); }), (.2, a => { Say("and brings it back", a.dark, "dark " + a.dark); Stand(a, App.W / 2 + 330, App.H - 500); }),
+        // far up and far down: he looks where the mouse is, and G takes him there
+        (.7, a => { Mouse(Sdl.Motion, Middle + new Vector2(260, -160)); }), (.1, a => { var d = a.MouseCell() - new Vector2(a.player.X, a.player.Y); Say("the mouse, up among the islands", d.x > 60 && d.y > 40, "it points " + (int)d.x + ", " + (int)d.y + " cells from him"); Stand(a, App.W / 2 + 330, 300); }),
+        (.7, a => { Mouse(Sdl.Motion, Middle + new Vector2(-260, 160)); }), (.1, a => { var d = a.MouseCell() - new Vector2(a.player.X, a.player.Y); Say("the mouse, down in the caves", d.x < -60 && d.y < -20, "it points " + (int)d.x + ", " + (int)d.y + " cells from him"); Mouse(Sdl.Motion, Middle + new Vector2(0, -120)); }),
+        (.1, a => { x0 = a.MouseCell().y; Tap(10); }), (.05, a => { Say("G takes him to the mouse", Mathf.Abs(a.player.Y - x0) < 60, "to " + (int)a.player.Y + ", the mouse at " + (int)x0); Tap(43); }),
+        (.3, a => { Say("tab opens the menu", a.menu.open && a.armed, "open " + a.menu.open); a.player.MoveTo(App.W / 2, 1509); Tap(43); Mouse(Sdl.Motion, Middle + new Vector2(200, 0)); Mouse(Sdl.ButtonDown, Middle + new Vector2(200, 0), 1); }),
         (.3, a => { Say("the button shoots", shots > 0, shots + " in the air"); Mouse(Sdl.ButtonUp, Middle, 1); }),
-        (1, a => { int out_ = 0; for (int y = 0; y < App.H; y++) for (int x = 900; x < 1700; x++) if (a.sight.known[y * App.W + x] > 100) out_++; Say("the light of the next window is learnt from this one", out_ > 1000, out_ + " cells"); took.Sort(); Say("frames", took[took.Count / 2] < 10, took.Count + ", half under " + took[took.Count / 2].ToString("0.0") + " ms, one in a hundred over " + took[took.Count * 99 / 100].ToString("0.0")); water = a.grid.Count(Mat.Water); Tap(41); }),
+        (1, a => { int out_ = 0; for (int y = 0; y < App.H; y++) for (int x = App.W / 2 + 480; x < App.W / 2 + 1280; x++) if (a.sight.known[y * App.W + x] > 100) out_++; Say("the light of the next window is learnt from this one", out_ > 1000, out_ + " cells"); took.Sort(); Say("frames", took[took.Count / 2] < 10, took.Count + ", half under " + took[took.Count / 2].ToString("0.0") + " ms, one in a hundred over " + took[took.Count * 99 / 100].ToString("0.0")); water = a.grid.Count(Mat.Water); Tap(41); }),
         (.3, a => { Say("escape stops it", a.front.page == Front.Page.Pause, a.front.page.ToString()); Shot("pausa"); Click(a.front.Middle("Reportar un problema")); }),
         (.6, a => { Say("a report", Reported(a, out string how), how); Shot("reporte"); Click(a.front.Middle("Opciones")); }),
         (.3, a => { Say("the options", a.front.page == Front.Page.Options, a.front.page.ToString()); Shot("opciones"); Click(a.front.Middle("Idioma")); }),
