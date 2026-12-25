@@ -75,6 +75,19 @@ public static class Backdrop
             if (any) { var g = light.Next(); if (g.x + g.y + g.z > .02f) c = new Color32(Lit(c.r, g.x * lit), Lit(c.g, g.y * lit), Lit(c.b, g.z * lit), 255); } into[start + k] = c;
         }
     }
+    // for the card: the layers themselves, when others are seen than those it has, and where each is in this picture (as Deep has it; see room.hlsl)
+    static Look given; static int era = -1;
+    public static void Give(float[] says, int left, int low)
+    {
+        var l = All[shown];
+        if (given != l || era != Window.era)
+        {
+            (given, era) = (l, Window.era); int wide = Mathf.Max(256, App.W); var all = new Color32[wide * 9];
+            for (int n = 0; n < 8; n++) { var a = l.layers[n]; Card.Layer(n, a.w, a.h, a.i, a.whole); if (a.few != null) Array.Copy(a.few, 0, all, n * wide, 256); } for (int x = 0; x < wide; x++) all[8 * wide + x].r = (byte)(Mathf.Clamp01(Skin.Value(x, 0, 34, 40, 77)) * 255 + .5f); Card.Colours(all, wide);
+        }
+        says[11] = l.layers[5].sky; says[12] = (byte)(l.mist >> 16); says[13] = (byte)(l.mist >> 8); says[14] = (byte)l.mist;
+        for (int n = 0; n < 8; n++) { var a = l.layers[n]; int k = 20 + n * 4; says[k] = Mathf.FloorToInt(a.goes * left) + a.x; says[k + 1] = a.goes * (n < Walls ? low : low - Begins); says[k + 2] = a.lit; says[k + 3] = a.y; k += 32; says[k] = a.w; says[k + 1] = a.h; says[k + 2] = a.round ? 1 : 0; }
+    }
     public static bool Layered => All[shown].ready;
     public static void Wait() { painting?.Wait(); if (All[chosen].near != null || All[chosen].file == null) shown = chosen; }
     public static bool Shows { get { if (shown != chosen && All[chosen].near != null) shown = chosen; return All[shown].near != null; } }

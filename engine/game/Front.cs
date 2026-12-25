@@ -32,12 +32,12 @@ public class Front
             case Page.Pause: Do("Seguir", () => Go(Page.None)); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Guardar y volver al título", () => { app.Save(true); app.Reset(); Go(Page.Title); }); Do("Guardar y salir", () => { app.Leave(); Application.Quit(); }); break;
             case Page.Options:
                 Bar("Volumen", () => o.all, v => o.all = v); Bar("Efectos", () => o.effects, v => o.effects = v); Bar("Música", () => o.music, v => o.music = v);
-                Flip("Pantalla completa", () => o.full, v => o.full = v); Flip("Sincronizar con la pantalla", () => o.sync, v => o.sync = v);
+                Flip("Pantalla completa", () => o.full, v => o.full = v); Flip("Sincronizar con la pantalla", () => o.sync, v => o.sync = v); Flip("Panel de rendimiento (F9)", () => o.panel, v => o.panel = v);
                 l.Add(new Row { name = "Idioma", value = () => Lang.now == "es" ? "Español" : Lang.Of("(nombre del idioma)"), turns = by => { var all = Lang.All; o.language = all[((all.IndexOf(Lang.now) + by) % all.Count + all.Count) % all.Count]; Options.Apply(); changed = true; } });
                 Do("Teclas", () => { page = Page.Keys; chosen = 0; }); Do("Volver", () => Go(back)); break;
             case Page.Keys:
                 foreach (var (key, name) in Doing) l.Add(new Row { name = name, value = () => asked == key ? "apretá una tecla" : Input.Name(key), does = () => asked = key });
-                Do("Como al principio", () => { o.keys.Clear(); Options.Apply(); changed = true; }); Do("Volver", () => { page = Page.Options; chosen = 6; }); break;
+                Do("Como al principio", () => { o.keys.Clear(); Options.Apply(); changed = true; }); Do("Volver", () => { page = Page.Options; chosen = 7; }); break;
         }
         return l;
     }
@@ -69,7 +69,7 @@ public class Front
         var row = rows[chosen]; int by = Input.GetKeyDown(KeyCode.RightArrow) ? 1 : Input.GetKeyDown(KeyCode.LeftArrow) ? -1 : 0;
         if (by != 0 && row.turns != null) { row.turns(by); Sound.Play("menu_elegir", .7f); return true; }
         if (goes && over >= 0 || Input.GetKeyDown(KeyCode.Return)) { Sound.Play("menu_elegir", .7f); if (row.does != null) row.does(); else row.turns(1); return true; }
-        if (Input.GetKeyDown(KeyCode.Escape)) switch (page) { case Page.Pause: Go(Page.None); break; case Page.Options: case Page.Sure: Go(back); break; case Page.Keys: page = Page.Options; chosen = 6; break; }
+        if (Input.GetKeyDown(KeyCode.Escape)) switch (page) { case Page.Pause: Go(Page.None); break; case Page.Options: case Page.Sure: Go(back); break; case Page.Keys: page = Page.Options; chosen = 7; break; }
         return true;
     }
     bool held;

@@ -408,6 +408,14 @@ Luz y vista son dos cosas (`game/Sight.cs`): la luz dice qué está iluminado; l
 - **Los actores y lo disparado** se ven solo en línea recta y mientras los mira, aunque estén iluminados y se vea el lugar; de lejos, además, solo si están iluminados. También los tiros propios; la luz de un tiro sí se ve. Lo que provocan al pegar sí se ve. Hoy el único actor es el muñeco de prueba; los que haya después se marcan con `Body.Actor`.
 - **Y**, o el botón de la luna, la saca y la pone, para probar.
 
+## La placa de video
+
+La simulación y lo que él ve los calcula el procesador; el último paso, juntar la sala, los fondos en capas, la oscuridad y las luces, lo hace la placa (`src/Card.cs`, `art/shaders/room.hlsl`) con Direct3D 12. Si no hay placa que pueda, o falla, lo hace el procesador como antes (`Backdrop.Deep` y `Sight.Lay`) y se ve igual. **Quien cambie uno cambia el otro**: `--try-input` compara los dos y avisa si se separan. Después de tocar `room.hlsl`: `Corefall.exe --shader art/shaders` (usa el compilador que trae Unity; `--by <carpeta>` para otro) y volver a compilar el juego. Con `-renderer direct3d11` dibuja el procesador.
+
+Las pruebas sin ventana usan siempre el procesador.
+
+**Panel de rendimiento** (F9, y en las opciones; `game/Meter.cs`): FPS, lo que lleva un cuadro sin contar la espera de la pantalla, el peor del último medio segundo, la simulación, el dibujo, y cuánto se usa de procesador, placa, RAM y VRAM.
+
 ## Orden de cada paso
 
 jugador → disparos → fuerzas sobre los objetos (flotar, cargar, explosiones) → choques entre jugador y objetos → Box2D → golpes y roturas → objetos a la grilla (desplazando) → grilla → dibujo

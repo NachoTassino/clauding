@@ -56,6 +56,13 @@ public class Glow
         return any;
     }
 
+    // the same for the card: each point from (x, y) on, `wide` to a row, as its square root, or the faintest would be lost in a byte
+    public void Points(Color32[] into, int x, int y, int wide)
+    {
+        for (int k = 0; k < into.Length; k++) { var c = last[Mathf.Min(h - 1, y + k / wide) * w + Mathf.Min(w - 1, x + k % wide)]; into[k] = c.x + c.y + c.z == 0 ? default : new Color32((byte)(Mathf.Sqrt(c.x) * 255 + .5f), (byte)(Mathf.Sqrt(c.y) * 255 + .5f), (byte)(Mathf.Sqrt(c.z) * 255 + .5f), 255); }
+    }
+    public (int w, int h) Size => (w, h);
+
     public float Most(int x, int y) { var c = last[Mathf.Clamp(y / Side, 0, h - 1) * w + Mathf.Clamp(x / Side, 0, w - 1)]; return Mathf.Max(c.x, Mathf.Max(c.y, c.z)); }
     // from (x0, y0) to (x1, y1): what is shown and as much again on every side, that he be shown what was lit there when he comes to it.
     // `sight`: only over what he knows, when there is the dark
@@ -118,7 +125,7 @@ public class Glow
                 pixels[i] = new Color(c.x / most, c.y / most, c.z / most, shown * most * Strongest * (1 - .8f * crystal[i]));      // (over a crystal hardly any: it would hide its texture)
             }
         });
-        if (!aside) picture.Show(pixels, a, z);
+        if (!aside) picture.Show(pixels, w, h, a, z, low, top);
     }
 
     // which crystals are more than half full: each taken whole, as its charge is not even through it

@@ -191,7 +191,8 @@ public class Sight
     }
 
     // laid over the picture, between two columns and two rows. What he sees is learnt on the way, little by little, so that it comes out of the black
-    public void Lay(Color32[] pixels, Cells grid, Glow glow, int from, int to, int low, int top)
+    // With `mask`, `across` to a row, it only says there what it is laid with, and the card does it (see Card)
+    public void Lay(Color32[] pixels, Cells grid, Glow glow, int from, int to, int low, int top, Color32[] mask = null, int across = 0)
     {
         byte[] mat = grid.mat; float scale = (Fine - 1) / Most; int feet = ey - 9, drift = Time.frameCount >> 4;
         Parallel.For(low, top, [MethodImpl(Now)] (y) =>
@@ -207,7 +208,8 @@ public class Sight
                 }
                 else k = Lit(most);
                 int was = known[i], now = (int)(k * 255); if (now > was) known[i] = (byte)(was = Math.Min(now, was + 28));
-                float seen = learnt[was]; if (seen == 0 && see < .004f && near == 0) { pixels[i] = new Color32(0, 0, 0, 255); continue; }
+                float seen = learnt[was]; if (mask != null) { mask[(y - low) * across + x - from] = new Color32((byte)(see * 255 + .5f), (byte)(Mathf.Min(1, torch / 1.2f) * 255 + .5f), (byte)((int)(near * 127 + .5f) + (mat[i] == 0 || actors[i] ? 128 : 0)), (byte)(seen * 255 + .5f)); continue; }
+                if (seen == 0 && see < .004f && near == 0) { pixels[i] = new Color32(0, 0, 0, 255); continue; }
                 int grain = bayer[(y & 3) * 4 + (x & 3)] * Fine; float Of(float v) => steps[grain + Math.Min(Fine - 1, (int)(v * scale))];
                 bool air = mat[i] == 0 || actors[i]; float plain = Of(Mathf.Max(.6f * seen, .82f * see) + .3f * near); torch = torch > 0 ? Of(torch * (air ? 1.35f : 2.3f)) : 0;
                 float red = plain * .82f + torch * 1.06f, green = plain * .95f + torch, blue = plain * 1.12f + torch * .86f;

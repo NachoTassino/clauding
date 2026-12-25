@@ -104,7 +104,7 @@ namespace Engine
     {
         public static Matrix4x4 matrix = Matrix4x4.identity; public static Color color = Color.white; public static readonly GUISkin skin = new GUISkin();
         static Vector2 shift;                       // of what is clipped
-        static Sdl.FRect On(Rect r) { var a = matrix.MultiplyPoint3x4(new Vector3(r.x + shift.x, r.y + shift.y)); return new Sdl.FRect { x = a.x, y = a.y, w = r.width * matrix.a.x, h = r.height * matrix.b.y }; }
+        internal static Sdl.FRect On(Rect r) { var a = matrix.MultiplyPoint3x4(new Vector3(r.x + shift.x, r.y + shift.y)); return new Sdl.FRect { x = a.x, y = a.y, w = r.width * matrix.a.x, h = r.height * matrix.b.y }; }
 
         public static void DrawTexture(Rect at, Texture t) => Lay(On(at), t, color);
         static void Lay(Sdl.FRect to, Texture t, Color c)
@@ -121,7 +121,7 @@ namespace Engine
             Lay(new Sdl.FRect { x = MathF.Round(box.x + (box.w - t.width) * across / 2), y = MathF.Round(box.y + (box.h - t.height) * down / 2), w = t.width, h = t.height }, t, style.normal.textColor * color);
         }
 
-        public static unsafe void BeginClip(Rect r) { var c = On(r); var i = new Sdl.IRect { x = (int)c.x, y = (int)c.y, w = (int)c.w, h = (int)c.h }; Sdl.SDL_SetRenderClipRect(Window.renderer, &i); shift = new Vector2(r.x, r.y); }
+        public static unsafe void BeginClip(Rect r) { var c = On(r); int x = Math.Max(0, (int)c.x), y = Math.Max(0, (int)c.y); var i = new Sdl.IRect { x = x, y = y, w = Math.Max(0, Math.Min(Screen.width, (int)(c.x + c.w)) - x), h = Math.Max(0, Math.Min(Screen.height, (int)(c.y + c.h)) - y) }; Sdl.SDL_SetRenderClipRect(Window.renderer, &i); shift = new Vector2(r.x, r.y); }
         public static unsafe void EndClip() { Sdl.SDL_SetRenderClipRect(Window.renderer, null); shift = default; }
     }
 

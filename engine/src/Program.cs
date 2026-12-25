@@ -25,9 +25,9 @@ static class Window
     // whatever this computer has: Direct3D, Vulkan, OpenGL, or its processor alone
     static void Draw()
     {
-        var name = wanted == null ? IntPtr.Zero : System.Runtime.InteropServices.Marshal.StringToCoTaskMemUTF8(wanted); renderer = Sdl.SDL_CreateRenderer(window, name);
+        Card.Gone(); renderer = wanted == null ? Card.Renderer(window) : IntPtr.Zero; var name = wanted == null ? IntPtr.Zero : System.Runtime.InteropServices.Marshal.StringToCoTaskMemUTF8(wanted); if (renderer == IntPtr.Zero) renderer = Sdl.SDL_CreateRenderer(window, name);
         if (renderer == IntPtr.Zero) throw new Exception("no picture: " + Sdl.Error);
-        card = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(Sdl.SDL_GetRendererName(renderer)); Sdl.SDL_SetRenderVSync(renderer, waits ? 1 : 0); Program.Log("drawn with " + card);
+        card = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(Sdl.SDL_GetRendererName(renderer)); Sdl.SDL_SetRenderVSync(renderer, waits ? 1 : 0); Program.Log("drawn with " + card + (Card.on ? ", that puts the room together" : ""));
     }
     // the card went away, or lost what it had: all is made again
     public static void Again(bool all) { era++; if (all) { Sdl.SDL_DestroyRenderer(renderer); Draw(); } }
@@ -73,6 +73,7 @@ public static class Program
         if (Said(args, "--paint") is string into) { Textures.Paint(into, Said(args, "--only")); return 0; }
         if (Said(args, "--shifted") is string moved) { Textures.Shifted(moved, Said(args, "--only") ?? "Rock"); return 0; }
         if (Said(args, "--creatures") is string folk) { if (Said(args, "--show") is string to) Creatures.Show(folk, to, Said(args, "--only"), int.Parse(Said(args, "--zoom") ?? "4")); else Creatures.Make(folk, Said(args, "--only")); return 0; }
+        if (Said(args, "--shader") is string shaders) return Card.Compile(shaders, Said(args, "--by"));
         if (Said(args, "--layers") is string layers) { Textures.PaintLayers(layers, Said(args, "--only")); return 0; }
         if (Said(args, "--skies") is string sky) { Textures.PaintSkies(sky, Said(args, "--only")); return 0; }
         Window.none = Array.IndexOf(args, "-batchmode") >= 0; bool trial = Array.IndexOf(args, "--try-input") >= 0, tested = SelfTest.Wanted || trial; int w = int.Parse(Said(args, "-screen-width") ?? "1281"), h = int.Parse(Said(args, "-screen-height") ?? "726");
@@ -91,7 +92,7 @@ public static class Program
             if (!Window.none) { Sdl.SDL_SetRenderDrawColor(Window.renderer, 0, 0, 0, 255); Sdl.SDL_RenderClear(Window.renderer); foreach (var r in all) r.gui?.Invoke(); }
             foreach (var r in all.ToArray()) if (r.going != null && r.going.Current is WaitForEndOfFrame && !r.going.MoveNext()) r.going = null;
             if (Window.none) continue;
-            Sound.Turn();
+            Sound.Turn(); Meter.Frame((clock.Elapsed.TotalSeconds - now) * 1000);
             Sdl.SDL_RenderPresent(Window.renderer); if (!shown && !tested) Sdl.SDL_ShowWindow(Window.window); shown = true;
             // a window that is covered does not wait for the screen: no more than some 250 a second
             if (trial) Trial.took.Add((clock.Elapsed.TotalSeconds - now) * 1000);

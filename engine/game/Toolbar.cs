@@ -246,6 +246,18 @@ public class Toolbar
     }
 
     // `chosen`: what the brush leaves now, over the ten at hand
+    // at the top left, under the tabs, or the weapons: how the game goes (see Meter)
+    public void Panel(List<(string what, string is_, int bad)> rows)
+    {
+        if (rows.Count == 0) return; var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1)); float y = (low ? Screen.width * (124 / 1920f) / Scale : Tall) + 10; const float High = 17;
+        Frame(new Rect(10, y, 176, rows.Count * High + 10), Line, new Color(.03f, .035f, .045f, .82f)); y += 5; foreach (var (what, is_, bad) in rows)
+        {
+            // (letter by letter: each new number would be another picture to make)
+            Say(18, y, what, Faint, 13); if (!char.IsDigit(is_[0])) { Say(178 - Width(is_, 13), y, is_, Light, 13); y += High; continue; } float x = 178; for (int n = is_.Length - 1; n >= 0; n--) { string one = is_[n].ToString(); x -= is_[n] == ' ' ? 4 : Width(one, 13); if (one != " ") Say(x, y, one, bad == 0 ? Light : bad == 1 ? Gold : new Color(.95f, .35f, .3f), 13); } y += High;
+        }
+        GUI.matrix = keep;
+    }
+
     public void Draw(Vector2 mouse, string status, string under, string chosen = null)
     {
         Styles(); var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1)); float wide = Screen.width / Scale, tall = Screen.height / Scale;

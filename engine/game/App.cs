@@ -42,6 +42,7 @@ public partial class App : Script
     public enum Tool { Draw, Hand, Eraser, Place, Ruler }
     public Tool tool;
     public Prop placing = Prop.Crate;                // what a click leaves with Tool.Place
+    Color32[] nothing, over, mask, points; readonly float[] says = new float[84]; (int from, int to, int low, int top) seen; bool redo;      // for the card (see Card): that it is seen through, what goes over the dark, what he sees, and what shines
     Color32[] behind;                                // the backdrop, as it is lit in this picture
     byte[] own = new byte[W * H];           // the cells of ready-made objects, which have colours of their own
     public bool loose;                               // a solid drawn is an object rather than terrain
@@ -91,7 +92,7 @@ public partial class App : Script
     internal void Sized(int w, int h)
     {
         if (picture != null && w == W && h == H) return; (picture as Texture)?.Free(); glow?.picture.Free(); (W, H) = (w, h);
-        pixels = new Color32[W * H]; own = new byte[W * H]; behind = null; glow = new Glow(W, H); picture = new Texture2D(1, 1) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; picture.Show(pixels, W, H, 0, W, 0, H);
+        pixels = new Color32[W * H]; own = new byte[W * H]; behind = nothing = over = null; glow = new Glow(W, H); picture = new Texture2D(1, 1) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; picture.Show(pixels, W, H, 0, W, 0, H);
     }
 
     Cells peopled; System.Action peoples;            // the room they are in, and what puts them there once it is made
@@ -296,6 +297,7 @@ public partial class App : Script
         if (Input.GetKeyDown(KeyCode.Y)) dark = !dark;
         if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
         if (Input.GetKeyDown(KeyCode.F)) Behind(1);
+        if (Input.GetKeyDown(KeyCode.F9)) { Options.now.panel = !Options.now.panel; Options.Keep(); }
         if (Input.GetKeyDown(KeyCode.Z)) far = !far;
         if (Input.GetKeyDown(KeyCode.B) && Free(cell)) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
         if (Input.GetKeyDown(KeyCode.C)) Reset();
@@ -312,7 +314,7 @@ public partial class App : Script
             // once a step, not once a frame, or a faster screen would pour more
             straight = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             if (armed) { } else if (erasing) Use(cell, Tool.Eraser); else if (pressed) Use(cell, tool);
-            Step(walk, swim, dive);
+            double from = Meter.Now; Step(walk, swim, dive); Meter.Stepped(from);
         }
         if (!pressed && !erasing) Finish();
     }
@@ -569,14 +571,14 @@ public partial class App : Script
         // by rows, on every core; so its flicker comes from a sum, not from the dice, which only one thread may throw
         frames = Time.frameCount;
         uint now = (uint)frames * 2654435761u;
-        bool backed = Backdrop.Shows; if (backed) behind ??= new Color32[W * H]; var air = tones[128];
+        bool card = Card.on, backed = Backdrop.Shows, layered = H > 484 && Backdrop.Layered, holes = card && backed && layered; if (backed && !holes) behind ??= new Color32[W * H]; if (holes) nothing ??= new Color32[W * H]; var air = tones[128];
         var (viewX, viewY, zoom) = View(); int sky = Mathf.FloorToInt(H - (Screen.height - viewY) / zoom), edge = Mathf.FloorToInt(-viewX / zoom); float shows = Screen.width / (float)zoom, step = shows > 900 ? 880 / shows : 1;
-        bool layered = H > 484 && Backdrop.Layered; bool Buried(int i, int n) { for (int end = i + n; i < end; i++) if (grid.held[i] || !Hides[grid.mat[i]]) return false; return true; }
+        var back = holes ? nothing : backed ? behind : null; bool Buried(int i, int n) { for (int end = i + n; i < end; i++) if (grid.held[i] || !Hides[grid.mat[i]]) return false; return true; }
         Parallel.For(low, top, y =>
         {
           // (in layers, only where the ground does not hide it, by stretches of a row)
           if (backed && !layered) Backdrop.Row(behind, y * W + from, y, from, to - from, glow, H > 484 ? Ground - 56 : 0, sky, edge, step);
-          else if (backed) for (int x = from; x < to;)
+          else if (backed && !holes) for (int x = from; x < to;)
           {
               int begins = x; while (x < to && !Buried(y * W + x, Mathf.Min(32, to - x))) x += 32; int ends = Mathf.Min(x, to); x += 32;
               if (ends > begins) Backdrop.Row(behind, y * W + begins, y, begins, ends - begins, glow, Ground, sky, edge, step);
@@ -584,14 +586,15 @@ public partial class App : Script
           for (int i = y * W + from, end = y * W + to; i < end; i++)
           {
             byte m = grid.mat[i];
-            if (m == 0 && own[i] == 0 && grid.charge[i] == 0) { pixels[i] = backed ? behind[i] : tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
+            if (m == 0 && own[i] == 0 && grid.charge[i] == 0) { pixels[i] = backed ? back[i] : tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             pixels[i] = own[i] == 1 ? Prop.Palette[grid.shade[i]] : own[i] == 2 ? Prop.LampPalette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] || Core.Material.All[m].kind == Kind.Powder ? grid.shade[i] : Core.Material.All[m].kind != Kind.Static ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
             if (m == (byte)Mat.Alloy) pixels[i] = Color32.Lerp(pixels[i], Molten(grid.made[i]), .6f);      // what goes into it is seen in it, until it has stirred
             if (backed && own[i] == 0 && (m == 0 || Core.Material.All[m].kind == Kind.Gas))
             {
                 // (the tone of a gas has the plain air behind it in it already: that goes, and this comes)
-                float through = m == 0 ? 1 : 1 - Core.Material.All[m].hides; var c = pixels[i]; var b = behind[i]; if (m == 0) c = air;
+                float through = m == 0 ? 1 : 1 - Core.Material.All[m].hides; var c = pixels[i]; var b = back[i]; if (m == 0) c = air;
+                if (holes) pixels[i] = new Color32((byte)Mathf.Clamp(c.r - (int)(air.r * through), 0, 255), (byte)Mathf.Clamp(c.g - (int)(air.g * through), 0, 255), (byte)Mathf.Clamp(c.b - (int)(air.b * through), 0, 255), (byte)(255 * (1 - through) + .5f)); else
                 pixels[i] = new Color32((byte)Mathf.Clamp(c.r + (int)((b.r - air.r) * through), 0, 255), (byte)Mathf.Clamp(c.g + (int)((b.g - air.g) * through), 0, 255), (byte)Mathf.Clamp(c.b + (int)((b.b - air.b) * through), 0, 255), 255);
             }
             bool liquid = grid.KindAt(i - y * W, y) == Kind.Liquid;
@@ -608,18 +611,21 @@ public partial class App : Script
         });
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
         bodies.Shine(pixels, glow, from, to);
-        veil.behind = backed ? behind : null; veil.Lay(pixels, bodies, from, to, low, top);
+        veil.behind = back; veil.Lay(pixels, bodies, from, to, low, top);
         if (!player.Dead) veil.Wet(pixels, player);
         bolts.Draw(pixels, grid, glow);
         exhaust.Draw(pixels, grid, glow);
         if (dark && sight != null)
         {
             sight.Work(grid, EyeCell.x, EyeCell.y, bodies.list, glow, from, to, low, top);
-            foreach (var b in bodies.list) if (b.Actor && b.x1 >= from && b.x0 < to) Hide(b, backed);
+            foreach (var b in bodies.list) if (b.Actor && b.x1 >= from && b.x0 < to) Hide(b, back);
             actors.Draw(pixels, sight, glow, from, to, low, top, false);
-            sight.Lay(pixels, grid, glow, from, to, low, top); sight.Learn(glow, x0, y0, x1, y1, from, to, low, top, whole ? 0 : round, whole ? 1 : Turns);
+            int across = Card.Across(to - from), up = Card.Across(top - low); if (card && (mask == null || mask.Length != across * up)) mask = new Color32[across * up];
+            sight.Lay(pixels, grid, glow, from, to, low, top, card ? mask : null, across); sight.Learn(glow, x0, y0, x1, y1, from, to, low, top, whole ? 0 : round, whole ? 1 : Turns);
         }
         else actors.Draw(pixels, null, glow, from, to, low, top, false);
+        // (what the dark does not touch: the card lays it over the rest)
+        var last_ = pixels; if (card) { over ??= new Color32[W * H]; for (int y = low; y < top; y++) System.Array.Clear(over, y * W + from, to - from); pixels = over; }
         actors.Draw(pixels, dark ? sight : null, glow, from, to, low, top, true);
         shots.Draw(pixels, grid, glow, dark ? sight : null);
         Companions();
@@ -629,7 +635,7 @@ public partial class App : Script
             var (a, b) = measured.Value; int far = Mathf.Max(1, Mathf.Max(Mathf.Abs(b.x - a.x), Mathf.Abs(b.y - a.y)));
             for (int k = 0; k <= far; k++) pixels[Mathf.RoundToInt(Mathf.Lerp(a.y, b.y, k / (float)far)) * W + Mathf.RoundToInt(Mathf.Lerp(a.x, b.x, k / (float)far))] = new Color32(255, 217, 76, 255);
         }
-        picture.Show(pixels, W, H, from, to, low, top);
+        if (card) { pixels = last_; Give(from, to, low, top, edge, sky, step, layered && backed); } else picture.Show(pixels, W, H, from, to, low, top);
         if (whole) { glow.Work(grid, x0, y0, x1, y1, dark ? sight : null); return; }
         const int Beyond = 120, Over = 60; int l = from - Over, r = to + Over, d = low - Over, u = top + Over;      // (over what is shown it is always up to date; and what is worked out reads that much more about it)
         var (sx0, sy0, sx1, sy1) = (round & 1) != 0 ? default : (round >> 1) switch { 0 => (x0, u, x1, y1), 1 => (x0, y0, x1, d), 2 => (x0, d, l, u), _ => (r, d, x1, u) };
@@ -637,15 +643,37 @@ public partial class App : Script
         glow.Work(grid, Mathf.Max(0, l - Beyond), Mathf.Max(0, d - Beyond), Mathf.Min(W, r + Beyond), Mathf.Min(H, u + Beyond), dark ? sight : null, Beyond);
     }
 
+    // the picture to the card, that does the rest
+    void Give(int from, int to, int low, int top, int left, int foot, float step, bool layered)
+    {
+        seen = (from, to, low, top); var (pw, ph) = glow.Size; int px = Mathf.Max(0, from / 4 - 1), py = Mathf.Max(0, low / 4 - 1), wide = Card.Across(to - from) / 4 + 4, high = Card.Across(top - low) / 4 + 4; if (points == null || points.Length != wide * high) points = new Color32[wide * high]; glow.Points(points, px, py, wide);
+        says[2] = from; says[3] = low; says[4] = step; says[5] = left; says[6] = foot; says[7] = Ground; says[8] = dark && sight != null ? 1 : 0; says[9] = layered ? 1 : 0; says[10] = Time.frameCount >> 4; says[16] = px; says[17] = py; says[18] = pw - 1; says[19] = ph - 1;
+        try { if (layered) Backdrop.Give(says, left, foot); Card.Put(pixels, over, low * W + from, W, to - from, top - low, says[8] > 0 ? mask : null, points, wide, says); }
+        catch (System.InvalidOperationException e) { Card.on = false; redo = true; Program.Log("the card no longer puts the room together: " + e.Message); }      // (it is drawn again as it was before there was one)
+    }
+
+    void Picture(float x, float y, int scale)
+    {
+        if (Card.on) Card.Show(new Rect(x + seen.from * scale, y + (H - seen.top) * scale, (seen.to - seen.from) * scale, (seen.top - seen.low) * scale), seen.to - seen.from, seen.top - seen.low);
+        else GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
+    }
+    // for the trial: the room alone, by the card and without it, as it is now; how far apart they are, out of 255, and how many in a thousand are far
+    public (float mean, float far) Apart()
+    {
+        Color32[] Of(bool card) { bool was = Card.on; Card.on = card; Draw(); var (x, y, scale) = View(); Picture(x, y, scale); var p = ScreenCapture.CaptureScreenshotAsTexture().GetPixels32(); Card.on = was; return p; }
+        for (int i = 0; i < 30; i++) Draw(); var a = Of(true); var b = Of(false); float sum = 0; int far_ = 0; for (int i = 0; i < a.Length; i++) { int d = Mathf.Max(Mathf.Abs(a[i].r - b[i].r), Mathf.Max(Mathf.Abs(a[i].g - b[i].g), Mathf.Abs(a[i].b - b[i].b))); sum += d; if (d > 20) far_++; }
+        return (sum / a.Length, far_ * 1000f / a.Length);
+    }
+
     // his eyes; lying down, by the ground
     Vector2Int EyeCell => new Vector2Int(player.Cx + Player.Wide / 2, player.Cy + (player.Down ? 6 : Player.Tall - 5));
     // where an actor stands that he does not see there is what is behind it: the backdrop, or the liquid it is in
-    void Hide(Bodies.Body b, bool backed)
+    void Hide(Bodies.Body b, Color32[] back)
     {
         foreach (var (x, y) in b.cells)
         {
             if (sight.Shown(x, y, sight.Seen(x, y))) continue; int i = y * W + x, side = y * W + Mathf.Max(0, b.x0 - 1);
-            pixels[i] = Core.Material.All[grid.mat[side]].kind == Kind.Liquid ? pixels[side] : backed ? behind[i] : tones[128];
+            pixels[i] = Core.Material.All[grid.mat[side]].kind == Kind.Liquid ? pixels[side] : back != null ? back[i] : tones[128];
         }
     }
     // whether what is there can be told about: its name, its life, a sign
@@ -672,9 +700,9 @@ public partial class App : Script
         var (x, y, scale) = View();
         if (Event.current.type == EventType.Repaint)
         {
-            if (!drawn) Draw();
+            if (!drawn) { double from = Meter.Now; Draw(); if (redo) { redo = false; Draw(); } Meter.Drew(from); }
             drawn = !SelfTest.Wanted;
-            GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
+            Picture(x, y, scale);
             if (!player.Dead && veil != null)
             {
                 figure.outline.SetTexture("_Veil", Veil.rows);
@@ -712,6 +740,7 @@ public partial class App : Script
             var on = near.physics.position * CellsPerMetre; bool room = System.Array.IndexOf(pack.items, null) >= 0 || System.Array.IndexOf(pack.bag, null) >= 0;
             bar.Sign(new Vector2(x + on.x * scale, y + (H - on.y - 14) * scale), room ? "E  " + near.prop.name : near.prop.name + ": no hay lugar", true);
         }
+        if (Options.now.panel && !(armed && menu.open) && Event.current.type == EventType.Repaint) bar.Panel(Meter.rows);
         bar.Draw(Pointer, armed ? "Clic disparar   Clic derecho tirar el ítem   1 a 8 o rueda elegir   " + Input.Name(KeyCode.E) + " levantar   " + Input.Name(KeyCode.Tab) + " inventario   " + Input.Name(KeyCode.LeftControl) + " dibujar     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse   Z ver más lejos   G jugador al mouse   C reiniciar   ESC pausa" : "" + Input.Name(KeyCode.LeftControl) + " disparar   " + Input.Name(KeyCode.Tab) + " inventario   1 a 0 lo que está a mano   F1 a F8 categorías   Rueda pincel   SHIFT trazo recto   Z ver más lejos     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse   G jugador al mouse   B caja   ESC pausa", Pointed(), armed ? null : tool == Tool.Place ? summon?.name ?? placing.name : tool == Tool.Eraser ? "Goma  ·  " + radius : tool == Tool.Draw ? NameOf(brush) + "  ·  " + radius : null);
         if (armed && Gun != null) bar.Gauge(2, Gun.energy / Gun.most, "Energía " + Mathf.FloorToInt(Gun.energy) + " / " + Gun.most, new Color(.2f, .25f, .45f), new Color(.2f, .5f, .8f));
         if (player.Air < 1 && !player.Dead) bar.Gauge(armed && Gun != null ? 3 : 2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
