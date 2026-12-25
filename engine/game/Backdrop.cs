@@ -11,13 +11,14 @@ public static class Backdrop
 {
     public const int W = 1024, H = 512;
     const float Follows = .72f;                 // how much of the way of the view the sky goes with it
-    public class Look { public string name, file; public Color32[] near, far; }
+    public class Look { public string name, file; public float takes = 1;       // how much of the light that falls on it is seen
+         public Color32[] near, far; }
 
     public static readonly Look[] All =
     {
         new Look { name = "Sin fondo" },
         new Look { name = "Asteroide", file = "asteroid" },
-        new Look { name = "Luna gris", file = "moon" },
+        new Look { name = "Luna gris", file = "moon", takes = 1.7f },
         new Look { name = "Basalto", file = "basalt" },
         new Look { name = "Luna de hielo", file = "ice" },
         new Look { name = "Geoda", file = "geode" },
@@ -45,9 +46,9 @@ public static class Backdrop
         for (int k = 0; k < count; k++)
         {
             int x = from + k; var c = l.near[row + (x & W - 1)]; if (c.a == 0) c = l.far[row + (x - shift & W - 1)];
-            var g = light.Next(); if (g.x + g.y + g.z > .02f) c = new Color32(Lit(c.r, g.x), Lit(c.g, g.y), Lit(c.b, g.z), 255);
+            var g = light.Next(); if (g.x + g.y + g.z > .02f) c = new Color32(Lit(c.r, g.x, l.takes), Lit(c.g, g.y, l.takes), Lit(c.b, g.z, l.takes), 255);
             into[start + k] = c;
         }
     }
-    static byte Lit(byte c, float by) { int v = (int)(c * (1 + by * 1.7f) + by * 7); return (byte)(v > 255 ? 255 : v); }
+    static byte Lit(byte c, float by, float takes) { int v = (int)(c * (1 + by * takes) + by * 7); return (byte)(v > 255 ? 255 : v); }
 }

@@ -427,14 +427,14 @@ Un colector de chatarra naufraga en el espacio por no poder pagar combustible y 
 
 ## Fondos y luces
 
-**Fondos** (`Backdrop.cs`). Sólo se ven: no cambian nada del juego. Se eligen con F o en la barra, y la elección queda guardada en las opciones. Cada uno es un lugar en el espacio hecho del material de su suelo: el cielo, la tierra lejana en siluetas planas sobre su bruma, y la cercana. Sin huesos, sin objetos gigantes en el cielo y sin volúmenes que parezcan 3D. No usan nada de las texturas del terreno: tienen dibujo propio, más grande, más calmo y más oscuro, para que nadie confunda el paisaje con lo que se pisa. Lo lejano acompaña a la vista; la luz los ilumina. Uno nuevo es una fila en `All`, con `Land`:
+**Fondos** (`Backdrop.cs`). Sólo se ven: no cambian nada del juego. Se eligen con F o en la barra, y la elección queda guardada en las opciones. Cada uno es un lugar en el espacio hecho del material de su suelo: el cielo, la tierra lejana en siluetas planas sobre su bruma, y la cercana. Sin huesos, sin objetos gigantes en el cielo y sin volúmenes que parezcan 3D. No usan nada de las texturas del terreno. Lo que se ve es un país entero en perspectiva, como pixel art: relieve propio con caras de arriba y costados pintados aparte, sol bajo con sombras, resplandor de lo que brilla sobre lo que tiene al lado, contornos, paleta corta por mundo, tramado entre tonos y ningún píxel suelto. Más oscuro que lo que se pisa. Se pinta con `game/Paint/Country.cs` (cómo se mira y se dibuja) y `Skies.cs` (cada mundo). Uno nuevo es una fila en `All` y una receta:
 
-- Asteroide: piedra pelada, un cinturón de escombros y polvo, y la señal a lo lejos.
+- Asteroide: llanura con cráteres, lajas y bloques, montañas al fondo, un cinturón de escombros y la señal.
 - Luna gris: algo tapa el sol y sólo se ve su borde. Aprobado por el usuario: no tocar.
-- Basalto: columnas rotas, todavía calientes en las grietas, bajo una nube que se apaga.
-- Luna de hielo: placas que se quebraron y quedaron de punta, y polvo helado.
-- Geoda: astillas de cristal hasta el horizonte y gas en hebras.
-- Desierto de óxido: dunas y mesetas bajo una nube del mismo polvo.
+- Basalto: columnas de seis lados a distinta altura, con ríos de lava que iluminan lo que pasan y conos encendidos al fondo.
+- Luna de hielo: un mar quebrado en placas, grietas con luz adentro y torres de hielo.
+- Geoda: un campo de cristales, de agujas a torres; algunos dan luz.
+- Desierto de óxido: dunas y mesetas de piedra en capas, cortadas por el viento.
 
 **Materiales** (`art/textures`, recetas en `game/Paint/`). Una imagen de 512 × 512 por material, pintada por capas: relieve, luz desde arriba a la izquierda, suciedad en los huecos, bordes gastados, y lo que vino después (óxido, verdín, rayas). Los bordes se encuentran: puesta una al lado de otra no hay cortes. Se pueden retocar a mano: el juego lee cualquier PNG de ese tamaño. Oscuros, de pocos colores apagados y sucios; se distinguen por el matiz y por cómo están gastados (fracturas, óxido, manchas, vetas), no por el brillo. Nada con borde de caramelo. Los líquidos también tienen textura: los quietos, zonas claras y oscuras que se mueven despacio; los fundidos, una costra que se abre.
 
