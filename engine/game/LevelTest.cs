@@ -50,6 +50,28 @@ public partial class SelfTest
         InFolder(() => { var was = World(); app.Save(true); long size = new FileInfo(Path.Combine(Game.Folder, App.Slot)).Length; app.plan = TestRoom; app.Sized(w, h); app.Reset(); Is("read", app.Load()); l = app.level; Is("read elsewhere: " + World() + " and not " + was, l != null && Mathf.Abs(World().x - was.x) < 3 && Mathf.Abs(World().y - was.y) < 3); Is("it takes " + size / 1000 + " KB", size < 12e6); }); app.zoned = true; app.Follow(10); for (int i = 0; i < 20; i++) app.Step();
         To(begun.x, begun.y); app.Step(); var found = app.bodies.list.Find(b => b.prop == Prop.Crate); var now = found == null ? default : found.physics.position * App.CellsPerMetre + new Vector2(l.zx, l.zy) * Cells.Zone; Is("the crate is gone, or moved: " + at + " " + now, found != null && (now - at).magnitude < 3); int left = app.grid.Count(Mat.Water), hole = int.Parse(Off()), seen = 0; for (int i = 0; i < app.sight.known.Length; i += 7) if (app.sight.known[i] > 0) seen++; Is("water " + water + " and then " + left, Mathf.Abs(water - left) <= 2); Is("the hole " + holes + " and then " + hole, Mathf.Abs(holes - hole) < 60); Is("the creature is gone", app.actors.list.Count == folk); Is("what he knew " + known + " and then " + seen, seen > known * .8f);
         for (int i = 0; i < 120; i++) app.Step(); found = app.bodies.list.Find(b => b.prop == Prop.Crate); now = found == null ? default : found.physics.position * App.CellsPerMetre + new Vector2(l.zx, l.zy) * Cells.Zone; Is("the crate falls through the ground: " + at + " " + now, found != null && (now - at).magnitude < 12);
+        // objects and lamps that lie across the edges of the window, as it goes every way over them: none is lost, moved or written where it is not
+        {
+            To(begun.x, begun.y - 1800); var put = new List<(Bodies.Body b, Vector2 at, int cells)>(); int others = app.bodies.list.Count; Vector2 Of(Bodies.Body b) => b.physics.position * App.CellsPerMetre + new Vector2(l.zx, l.zy) * Cells.Zone;
+            for (int side = 0; side < 4; side++) for (int k = 1; k < 7; k++)
+            {
+                int along = 200 + k * 460; var (bx, by) = side switch { 0 => (Cells.Zone, along), 1 => (App.W - Cells.Zone, along), 2 => (along, Cells.Zone), _ => (along, App.H - Cells.Zone) }; var prop = k % 2 == 0 ? Prop.Crate : Prop.Lamps[k];
+                for (int v = -40; v < 40; v++) for (int u = -40; u < 40; u++) app.grid.Set(bx + u, by + v, v < -12 ? Mat.Metal : Mat.Air); app.bodies.Drop(new Vector2(bx, by), prop);
+            }
+            app.zoned = false; app.grid.Everywhere(); for (int i = 0; i < 400; i++) app.Step(); app.zoned = true; foreach (var b in app.bodies.list) put.Add((b, Of(b), b.cells.Count)); int had = app.bodies.list.Count, cut = 0; Is("only " + (had - others) + " of 24 to try with", had - others == 24); string bad = null;
+            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (-1, 0), (1, 0), (0, 1), (0, -1), (0, -1), (0, 1), (1, 1), (-2, -2), (1, 1) })
+            {
+                var (wx, wy) = (l.zx + dx, l.zy + dy); if (wx < 0 || wy < 0 || wx > Level.ZonesWide - Level.Across || wy > Level.ZonesHigh - Level.Down) { bad ??= "no level there to go to"; break; }
+                app.Go(wx * Cells.Zone + Level.W / 2, wy * Cells.Zone + Level.H / 2); app.player.MoveTo(App.W / 2, App.H / 2); app.Step(); app.Draw(); int held = 0, all = 0; foreach (bool h_ in app.grid.held) if (h_) held++;
+                foreach (var b in app.bodies.list) { all += b.cells.Count; if (b.x0 == 0 || b.y0 == 0 || b.x1 == App.W - 1 || b.y1 == App.H - 1) cut++; foreach (var (x, y) in b.cells) if (!app.grid.In(x, y) || !app.grid.held[y * App.W + x]) bad ??= "a cell of an object that is not there, " + x + "," + y; } if (held != all) bad ??= held + " cells held and " + all + " of objects";
+            }
+            app.zoned = false; app.grid.Everywhere(); for (int i = 0; i < 400; i++) app.Step(); app.zoned = true; Is(bad ?? "", bad == null); Is("no object was ever across the edge", cut > 10); Is("of " + had + " objects " + app.bodies.list.Count + " are left", app.bodies.list.Count == had);
+            foreach (var (b, was, cells) in put)
+            {
+                Bodies.Body near = null; foreach (var o in app.bodies.list) if (o.prop == b.prop && (near == null || (Of(o) - was).sqrMagnitude < (Of(near) - was).sqrMagnitude)) near = o;
+                if (near == null || (Of(near) - was).magnitude > 3 || near.cells.Count < cells * .95f) Is(b.prop.name + " at " + was + " of " + cells + " cells is at " + (near == null ? "" : Of(near) + " of " + near.cells.Count), false);
+            }
+        }
         // dead a long way off, he comes back where he began
         var (sx, sy) = Level.Cell(l.map.portal); To(sx, sy); app.immortal = false; app.player.Immortal = false; app.immortal = false; app.player.Struck(1000, 0, 0); for (int i = 0; i < 200; i++) app.Step(); Is("dead, he comes back to " + World() + " and not " + begun, !app.player.Dead && Mathf.Abs(World().x - begun.x) < 40 && Mathf.Abs(World().y - begun.y) < 120);
         moves.Sort(); Is("the window takes " + moves[moves.Count / 2].ToString("0.0") + " ms to move", moves[moves.Count / 2] < 25);

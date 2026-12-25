@@ -66,7 +66,14 @@ public partial class Bodies
         Cells.Slide(solid, dy * grid.W + dx); var by = new Vector2(dx, dy); int bx = dx / Cells.Block, by_ = dy / Cells.Block, across = (grid.W + Cells.Block - 1) / Cells.Block, down = (grid.H + Cells.Block - 1) / Cells.Block;
         foreach (var b in list)
         {
-            for (int k = 0; k < b.cells.Count; k++) b.cells[k] = (b.cells[k].x - dx, b.cells[k].y - dy); if (b.cells.Count > 0) { b.x0 -= dx; b.x1 -= dx; b.y0 -= dy; b.y1 -= dy; } b.placed.p -= by; b.sound = false;
+            // (of one that lies across the edge there are only the cells inside: once the rest of its place is here, it is written again whole)
+            if (b.cells.Count > 0 && Cut(b)) b.whole = false; int n = 0, count = b.cells.Count; b.x0 = b.y0 = int.MaxValue; b.x1 = b.y1 = int.MinValue; b.placed.p -= by; b.sound = false;
+            for (int k = 0; k < count; k++)
+            {
+                int x = b.cells[k].x - dx, y = b.cells[k].y - dy; if (!grid.In(x, y)) { b.whole = false; continue; }
+                b.cells[n] = (x, y); b.pixels[n++] = b.pixels[k]; if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
+            }
+            b.cells.RemoveRange(n, count - n); b.pixels.RemoveRange(n, count - n);
             foreach (var m in new List<Mat>(b.levels.Keys)) b.levels[m] -= dy; if (b.soaked != null && dy != 0) { var wet = new float[grid.H]; var dyes = new byte[2 * grid.H]; for (int y = 0; y < grid.H; y++) if (y + dy >= 0 && y + dy < grid.H) { wet[y] = b.soaked[y + dy]; dyes[2 * y] = b.dyes[2 * (y + dy)]; dyes[2 * y + 1] = b.dyes[2 * (y + dy) + 1]; } b.soaked = wet; b.dyes = dyes; }
         }
         foreach (var o in harms.all) o.over -= by; was -= by; for (int k = 0; k < shattered.Count; k++) shattered[k] -= by;
@@ -333,7 +340,18 @@ public partial class Bodies
         foreach (var b in list) if (b.waits) { b.waits = false; b.physics.held = false; }
         try { Go(player); } finally { list.AddRange(away); away.Clear(); }
     }
-    bool Live(Body b) => b.x1 < b.x0 || grid.Live(b.x0, b.y0, b.x1, b.y1);
+    bool Live(Body b) => b.x1 < b.x0 || !(window && (Cut(b) || Awaits(b))) && grid.Live(b.x0, b.y0, b.x1, b.y1);
+    // the physics have not been told yet of the ground about it: it would sink into that
+    bool Awaits(Body b)
+    {
+        if (fresh.Count + came.Count == 0) return false; const int B = Cells.Block;
+        for (int y = Mathf.Max(0, b.y0 / B - 1); y <= b.y1 / B + 1; y++) for (int x = Mathf.Max(0, b.x0 / B - 1); x <= b.x1 / B + 1; x++) if (fresh.Contains(y * 1000 + x) || came.Contains(y * 1000 + x)) return true; return false;
+    }
+    // the grid is a window on a level: what touches its edge may go on beyond it, and waits as what is far does
+    public bool window;
+    bool Cut(Body b) => b.x0 <= 0 || b.y0 <= 0 || b.x1 >= grid.W - 1 || b.y1 >= grid.H - 1;
+    // where the middle of it is, also of one that has no cell in the grid
+    public Vector2 Middle(Body b) => b.cells.Count > 0 ? new Vector2((b.x0 + b.x1) * .5f, (b.y0 + b.y1) * .5f) : Pose(b).p;
 
     int Off(int key) => Mathf.Abs(key % 1000 * Cells.Block - about.x) + Mathf.Abs(key / 1000 * Cells.Block - about.y); (int x, int y) about;
     void Go(Player player)
@@ -341,7 +359,7 @@ public partial class Bodies
         if (player != null) about = (player.Cx, player.Cy);
         shattered.Clear(); Hangs();
         Scorch();
-        if (list.Count > 0) Ground();
+        if (list.Count > 0 || away.Count > 0 && fresh.Count + came.Count > 0) Ground();
         // the grid moves water by whole cells and an object moves smoothly: what each really puts aside, beyond its cells
         beyond.Clear(); lying.Clear();
         foreach (var f in grid.surfaces)

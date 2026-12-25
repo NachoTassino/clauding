@@ -18,7 +18,7 @@ public partial class App
 
     public void LevelOne()
     {
-        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); level = new Level(new Map(seed), floor); level.All(); Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); player = new Player(grid, Home.x, Home.y); bodies = new Bodies(grid); var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
+        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); level = new Level(new Map(seed), floor); level.All(); Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); player = new Player(grid, Home.x, Home.y); bodies = new Bodies(grid) { window = true }; var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
     }
     // what goes by where the window is: the physics keep the places of the world, and what is behind goes with it, slower the larger the level
     void Fit()
@@ -53,7 +53,7 @@ public partial class App
     // a zone, by its place in the window: what is not as the map has it is kept, with the objects and the creatures that have their middle in it
     void Leave(int x, int y, bool goes)
     {
-        int x0 = x * Z, y0 = y * Z; bool In(float a, float b) => a >= x0 && b >= y0 && a < x0 + Z && b < y0 + Z; var gone = bodies.list.FindAll(b => b.cells.Count > 0 && In((b.x0 + b.x1) * .5f, (b.y0 + b.y1) * .5f)); var who = actors.list.FindAll(a => In(a.x, a.y)); byte[] left = null;
+        int x0 = x * Z, y0 = y * Z; bool In(float a, float b) => a >= x0 && b >= y0 && a < x0 + Z && b < y0 + Z; var gone = bodies.list.FindAll(b => { var m = bodies.Middle(b); return In(m.x, m.y); }); var who = actors.list.FindAll(a => In(a.x, a.y)); byte[] left = null;
         if (gone.Count + who.Count > 0) { var m = new MemoryStream(); var w = new BinaryWriter(m); var corner = new Vector2(x0, y0); bodies.Write(w, gone, corner); actors.Write(w, who, corner); w.Flush(); left = m.ToArray(); }
         // (what is held of them is air in it: before they go, as it is while they are there)
         var cells = grid.Worked(x, y, true) ? grid.Take(x, y, Level.Room(Cells.Complete)) : null; if (goes) { foreach (var b in gone) bodies.Remove(b); foreach (var a in who) actors.list.Remove(a); } level.Leave(level.zx + x, level.zy + y, cells, sight.Take(x0, y0), left);
