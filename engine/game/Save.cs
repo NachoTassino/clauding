@@ -42,7 +42,7 @@ public partial class App
         for (int k = r.ReadInt32(); k > 0; k--) { var m = Of(r.ReadString()); int x0 = r.ReadInt32(), y0 = r.ReadInt32(), x1 = r.ReadInt32(), y1 = r.ReadInt32(); if (m != Mat.Air) kept.Add((m, x0, y0, x1, y1)); }
         for (int k = r.ReadInt32(); k > 0; k--) signs.Add((r.ReadSingle(), r.ReadSingle(), r.ReadString()));
         // (before there was the dark, nothing was said of what he had seen)
-        sight = new Sight(W, H); if (format > 4) { dark = r.ReadBoolean(); r.ReadBytes(sight.known.Length).CopyTo(sight.known, 0); }
+        glow.Out(); sight = new Sight(W, H); if (format > 4) { dark = r.ReadBoolean(); r.ReadBytes(sight.known.Length).CopyTo(sight.known, 0); }
         if (r.ReadString() != Mark) throw new InvalidDataException("cut short");
         if (armed != shoots) Arm(); menu.open = false; firing = false; eye = null; drawn = false;
     }

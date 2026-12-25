@@ -387,8 +387,11 @@ Luz y vista son dos cosas (`game/Sight.cs`): la luz dice qué está iluminado; l
 - **Mira** hacia el mouse si está apuntando, y si no hacia donde camina. **Ve 160°**: completo hasta 38° de cada lado, cada vez menos hasta 66°, y se desvanece a los 81°. Nada justo arriba ni a la espalda. Al darse vuelta la luz se apaga y vuelve, no barre por arriba.
 - **La linterna** sale del casco, con el mismo rumbo: fuerte hasta 14°, y se pierde a los 54°.
 - **Lo que está parado tapa**, por fino que sea; el vidrio no, y unos granos sueltos tampoco. De una pared se ve el borde.
-- **Lo que nunca vio es negro.** Se descubre al mirarlo, a menos de unas 200 celdas o si tiene luz propia, y alrededor suyo sin mirar. **Lo que ya vio queda a la vista**, más frío y apagado, con todo lo que pasa ahí: objetos, líquidos, fuego, y la luz de la lava o las lámparas. Se guarda con la partida; reiniciar la sala lo olvida.
-- **Los actores y lo disparado** se ven solo mientras los mira, aunque estén iluminados. También los tiros propios. Lo que provocan al pegar sí se ve. Hoy el único actor es el muñeco de prueba; los que haya después se marcan con `Body.Actor`.
+- **Detrás de un borde se ve cada vez menos** (pedido con un dibujo): del 100% en la línea recta baja exponencialmente al 50% a los 18° hacia adentro de la sombra, y de ahí a nada en 11 celdas. También se ven las primeras 11 celdas detrás de una pared fina. Vale para el mapa y para la linterna, no para los actores.
+- **Lo que no se conoce es negro.** Se graba todo lo que ve o alumbra la linterna, a cualquier distancia, y alrededor suyo sin mirar; lo visto a medias queda grabado a medias hasta verlo bien.
+- **Lo que da luz revela el mapa solo**, lo mire o no y aunque haya una pared: proyectiles brillantes, lámparas, cristales, fuego, metal al rojo, líquidos luminosos, chispas. Solo dentro de lo que muestra la ventana.
+- **Lo conocido queda a la vista**, más frío y apagado, con todo lo que pasa ahí: objetos, líquidos, fuego, y la luz de la lava o las lámparas. Se guarda con la partida; reiniciar la sala lo olvida.
+- **Los actores y lo disparado** se ven solo en línea recta y mientras los mira, aunque estén iluminados y se vea el lugar. También los tiros propios; la luz de un tiro sí se ve. Lo que provocan al pegar sí se ve. Hoy el único actor es el muñeco de prueba; los que haya después se marcan con `Body.Actor`.
 - **Y**, o el botón de la luna, la saca y la pone, para probar.
 
 ## Orden de cada paso

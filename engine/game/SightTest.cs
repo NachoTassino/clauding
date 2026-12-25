@@ -13,7 +13,7 @@ partial class SelfTest
         void End(string name, string how) { Add(name, wrong.Count == 0, wrong.Count == 0 ? how : "WRONG: " + string.Join(", ", wrong)); wrong.Clear(); }
         Color32 At(int x, int y) => app.pixels[y * App.W + x]; int Light(int x, int y) { var c = At(x, y); return c.r + c.g + c.b; }
         int back = Backdrop.Chosen; Backdrop.Chosen = 0; var cone = app.sight;
-        void Set() { Bare(); app.bodies.Clear(); app.player.MoveTo(400, 12); app.dark = true; app.sight = new Sight(App.W, App.H); }
+        void Set() { Bare(); app.bodies.Clear(); app.player.MoveTo(400, 12); app.dark = true; app.sight = new Sight(App.W, App.H); app.glow.Out(); }
         void Look(float degrees) { app.sight.LookAtOnce(new Vector2(MathF.Cos(degrees * MathF.PI / 180), MathF.Sin(degrees * MathF.PI / 180))); app.Draw(); }
         const int X = 405, Y = 35;                                       // his eyes
         float Seen(float degrees, float far) => app.sight.Seen(X + Mathf.RoundToInt(MathF.Cos(degrees * MathF.PI / 180) * far), Y + Mathf.RoundToInt(MathF.Sin(degrees * MathF.PI / 180) * far));
@@ -37,6 +37,21 @@ partial class SelfTest
         // the same for what is shot
         int Shot(int x) { none = Picture(); app.shots.Launch(app.grid, new Vector2(x, 40), Vector2.right, 0, Projectile.Sphere, 1); some = Picture(); app.shots = new Shots(); return Differ(none, some, x - 12, x + 12); }
         Set(); Learn(); int front = Shot(480), rear = Shot(320); Is("ahead " + front, front > 4); Is("behind " + rear, rear == 0); End("what is shot is seen ahead and not behind him", front + " cells ahead");
+
+        // round the edge of a wall: half at 18 degrees into its shadow, and nothing a little further in. An actor there is not seen: it is not in a straight line
+        Set(); Fill(app.grid, Mat.Rock, 440, 12, 446, 60); none = Picture(); float Into(float degrees, float far) { float a = MathF.Atan2(60 - Y, 440 - X) - degrees * MathF.PI / 180; return app.sight.Known(440 + Mathf.RoundToInt(MathF.Cos(a) * far), 60 + Mathf.RoundToInt(MathF.Sin(a) * far)); }
+        float whole = Into(-4, 120), some9 = Into(9, 120), half = Into(17, 120), little = Into(21, 120), nothing = Into(27, 120); string fall = whole.ToString("0.00") + ", " + some9.ToString("0.00") + ", " + half.ToString("0.00") + ", " + little.ToString("0.00") + ", " + nothing.ToString("0.00");
+        Is(fall, whole > .95f && some9 is > .6f and < .85f && half is > .4f and < .65f && little < half - .1f && nothing == 0);
+        for (int off = 0; off < 60; off++) if (Into(off * .5f, 120) > Into(off * .5f - .5f, 120) + .05f) Is("brighter further in, at " + off * .5f, false);
+        Set(); Fill(app.grid, Mat.Rock, 440, 12, 446, 60); Fill(app.grid, Mat.Rock, 500, 12, 530, 66); app.Put(new Vector2(515, 81), Prop.Dummy); Go(30); some = Picture(); him = app.bodies.list[0]; int hx = (him.x0 + him.x1) / 2, hy = him.y1 - 3;
+        Is("where he stands is half seen: " + app.sight.Known(hx, hy), app.sight.Known(hx, hy) > .3f); Is("the actor there: " + app.sight.Seen(hx, hy), app.sight.Seen(hx, hy) == 0);
+        End("round an edge he sees half at 18 degrees into the shadow, and then nothing; but no actor there", fall);
+
+        // all that he saw or lit is kept, however far; and what shines shows the place by itself, behind him and behind a wall
+        Set(); Picture(); float far300 = app.sight.Known(X + 300, Y + 60); Learn(); Is("kept far off: " + far300 + ", " + app.sight.Known(X + 300, Y + 60), far300 > .9f && app.sight.Known(X + 300, Y + 60) == far300);
+        Set(); Fill(app.grid, Mat.Rock, 330, 12, 336, 200); Fill(app.grid, Mat.Lava, 250, 12, 262, 15); app.Put(new Vector2(290, 27), Prop.Dummy); Go(30); Picture(); Is("by lava: " + app.sight.Known(270, 30), app.sight.Known(270, 30) > .5f); Is("the actor by it", app.sight.Seen(290, 27) == 0);
+        Set(); Picture(); Is("black before", app.sight.Known(200, 100) == 0); app.shots.Launch(app.grid, new Vector2(280, 100), Vector2.left, 0, Projectile.Sphere, 1); for (int i = 0; i < 90; i++) { app.shots.list.ForEach(s => s.at = new Vector2(280 - i, 100)); app.Draw(); } float flown = app.sight.Known(230, 100); app.shots = new Shots(); Is("by a shot: " + flown, flown > .5f);
+        End("what he saw stays, however far, and what shines shows the place by itself, but not who is there", "300 cells off " + far300.ToString("0.00") + ", under a shot behind him " + flown.ToString("0.00"));
 
         // what he never saw is black; what he saw stays, dimmer, and what moves there is seen to
         Set(); Fill(app.grid, Mat.Rock, 300, 12, 340, 40); Look(0); Is("black where he has not looked", Light(320, 30) == 0 && Light(250, 60) == 0); Learn(); int looked = Light(338, 30); Picture(); int kept = Light(338, 30); Is("it stays: " + looked + ", " + kept, kept > 20 && kept < looked);

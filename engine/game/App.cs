@@ -99,7 +99,7 @@ public partial class App : Script
         sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots();
         grid = new Cells(W, H, 7);
         (plan ?? Gallery)();
-        eye = null; settled = 0; sight = new Sight(W, H);
+        eye = null; settled = 0; sight = new Sight(W, H); glow.Out();
     }
     // a new room comes to rest behind the title, a step a frame: all its pools at once would hold up the first half second of the game
     public int settled = -1;                         // steps it has had since it was made; less than nothing, it is being played

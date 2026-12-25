@@ -9,20 +9,26 @@ using Vector2 = Engine.Vector2;
 using Vector3 = Engine.Vector3;
 
 // The dark, his torch, and what he sees. Three things for each cell shown: how much of it he sees now (160 degrees about where he looks, stopped by what stands
-// between), what light falls there (his torch, and what shines by itself: see Glow), and whether he has ever seen it. What he has seen stays in view, dimmer and
-// colder, and goes on moving there; actors and what is shot are only seen while he looks at them. What he never saw is black
+// between, but for what comes round its edges), what light falls there (his torch, and what shines by itself: see Glow), and whether it is known. What he has seen
+// is known, and so is what anything that shines has lit, whether he looked or not: it stays in view, dimmer and colder, and goes on moving there. Actors and what
+// is shot are only seen in a straight line from his eyes. What is not known is black
 public class Sight
 {
-    const int Rays = 2048, Far = 440, Halo = 45, Blur = 10;              // rays to a full turn; how far, in cells; how far he knows his way about him without looking; how soft the edge of a shadow is, in rays
+    const int Rays = 2048, Far = 440, Halo = 45, Blur = 10, Row = Far + 1;              // rays to a full turn; how far, in cells; how far he knows his way about him without looking; how soft the edge of a shadow is, in rays
     const float Most = 2.6f;                                             // the strongest light: over 1 what it falls on is brighter than painted
     const MethodImplOptions Now = MethodImplOptions.AggressiveOptimization;      // made fast before it first runs, or the first seconds would crawl
     readonly int W, H; readonly bool[] actors; readonly List<int> put = new List<int>();
     public readonly byte[] known;                                        // of each cell of the room, how well he has seen it at best
     readonly float[] raw = new float[Rays * (Far + 1)], open = new float[Rays * (Far + 1)], rawHim = new float[Rays * (Far + 1)], him = new float[Rays * (Far + 1)];
+    // behind an edge he sees less and less: half at so many degrees into the shadow, and from there nothing within so many cells
+    const float Round = 18, Fade = 11, Faint = .12f; static readonly float[] halves = new float[257], fade = new float[257]; static readonly float cosRound = MathF.Cos(Round * MathF.PI / 180), sinRound = MathF.Sin(Round * MathF.PI / 180);
+    const float Free = 9;                                                // (of a ray that nothing has stopped yet: its edge is worked out if one beside it asks)
+    struct Bent { public float x, y, c, s, t; public int stood; }       // the edge it comes round, the way from his eyes to it, what is left of it, and what has stood in its way
+    readonly float[][] round = { new float[Rays * Row], new float[Rays * Row] }; readonly Bent[][] now = { new Bent[Rays], new Bent[Rays] }, then = { new Bent[Rays], new Bent[Rays] }; readonly int[] stop = new int[Rays];
     readonly float[] cone = new float[Rays], beam = new float[Rays]; readonly bool[] cast = new bool[Rays];
     int ex = -9999, ey; Vector2 way = new Vector2(1, 0); float strength;
 
-    static readonly float[] cos = new float[Rays], sin = new float[Rays], seesFar = new float[Far + 1], torchFar = new float[Far + 1], finds = new float[Far + 1], halo = new float[Halo + 1], learnt = new float[256];
+    static readonly float[] cos = new float[Rays], sin = new float[Rays], seesFar = new float[Far + 1], torchFar = new float[Far + 1], halo = new float[Halo + 1], learnt = new float[256];
     static readonly float[] light = new float[256], sight = new float[256];      // what a cell lets through of each: 1, all
     // the angle and the distance of each cell about him, worked out once
     const int Wide = 450, Tall = 450; static readonly ushort[] angle = new ushort[(2 * Wide + 1) * (2 * Tall + 1)], reach = new ushort[(2 * Wide + 1) * (2 * Tall + 1)];
@@ -33,8 +39,9 @@ public class Sight
     static Sight()
     {
         for (int a = 0; a < Rays; a++) (sin[a], cos[a]) = MathF.SinCos(a * 2 * MathF.PI / Rays);
-        for (int r = 0; r <= Far; r++) { seesFar[r] = 1 - Ease(300, 430, r); torchFar[r] = Ease(2, 20, r) / (1 + MathF.Pow(r / 210f, 2.2f)) * (1 - Ease(300, Far, r)); finds[r] = 1 - Ease(150, 215, r); if (r <= Halo) halo[r] = 1 - Ease(20, Halo, r); }
-        for (int k = 0; k < 256; k++) learnt[k] = Ease(.04f, .42f, k / 255f);
+        for (int r = 0; r <= Far; r++) { seesFar[r] = 1 - Ease(300, 430, r); torchFar[r] = Ease(2, 20, r) / (1 + MathF.Pow(r / 210f, 2.2f)) * (1 - Ease(300, Far, r)); if (r <= Halo) halo[r] = 1 - Ease(20, Halo, r); }
+        for (int k = 0; k < 256; k++) learnt[k] = Mathf.Clamp01((k / 255f - .02f) / .9f);
+        for (int k = 0; k <= 256; k++) { halves[k] = MathF.Pow(.5f, MathF.Atan(k / 256f * MathF.Tan(Round * MathF.PI / 180)) * 180 / MathF.PI / Round); fade[k] = .5f * (1 - Ease(0, 1, k / 256f)); }
         for (int m = 0; m < 256; m++) { var kind = m < Core.Material.All.Length ? Core.Material.All[m].kind : Kind.Empty; bool stands = kind == Kind.Static || kind == Kind.Powder; light[m] = m == 0 || m == (int)Mat.Actor || kind == Kind.Energy ? 1 : m == (int)Mat.Glass ? .97f : stands ? .91f : .985f; sight[m] = stands && m != (int)Mat.Glass && m != (int)Mat.Actor ? .4f : light[m]; }
         // (on this thread alone: others would wait for this to end, and it for them)
         for (int y = 0; y <= 2 * Tall; y++) for (int x = 0; x <= 2 * Wide; x++) { int dx = x - Wide, dy = y - Tall, i = y * (2 * Wide + 1) + x; angle[i] = (ushort)((int)MathF.Round(MathF.Atan2(dy, dx) * Rays / (2 * MathF.PI)) & Rays - 1); reach[i] = (ushort)Math.Min(ushort.MaxValue, (int)MathF.Round(MathF.Sqrt(dx * dx + dy * dy))); }
@@ -67,22 +74,30 @@ public class Sight
             cone[a] = full * (off < 38 ? 1 : off < 66 ? Mathf.Lerp(1, .6f, Ease(38, 66, off)) : .6f * (1 - Ease(66, 81, off)));
             beam[a] = full * ((1 - Ease(14, 34, off)) * .75f + (1 - Ease(24, 54, off)) * .4f); cast[a] = off < 81 + (Blur + 1) * 360f / Rays;
         }
-        byte[] mat = grid.mat; const int Row = Far + 1;
+        byte[] mat = grid.mat;
         Parallel.For(0, 64, [MethodImpl(Now)] (part) =>
         {
             for (int a = part * Rays / 64; a < (part + 1) * Rays / 64; a++)
             {
-                int last = cast[a] ? Far : Halo, at = a * Row, r = 0, stood = 0; float t = 1, h = 1, fx = ex + .5f, fy = ey + .5f, sx = cos[a], sy = sin[a];
+                int last = cast[a] ? Far : Halo, at = a * Row, r = 0, stood = 0; stop[a] = Row; float t = 1, h = 1, fx = ex + .5f, fy = ey + .5f, sx = cos[a], sy = sin[a];
                 for (; r <= last; r++)
                 {
                     raw[at + r] = t; rawHim[at + r] = h; int u = (int)(fx + sx * r), v = (int)(fy + sy * r); if (u < 0 || v < 0 || u >= W || v >= H) { r++; break; }
                     int i = v * W + u; byte m = mat[i];
                     // (past what stands there is no light, however thin it is; a grain or two in the air do not count)
-                    if (m == 0) { if (stood < 3) continue; t *= .5f; h *= .5f; if (t < .004f) { r++; break; } continue; }
-                    t *= light[m]; if (sight[m] < .5f && !actors[i]) stood++; if (!actors[i]) h *= sight[m]; if (t < .004f) { r++; break; }
+                    if (m == 0) { if (stood < 3) continue; t = Mathf.Min(.5f, t * .8f); h *= .5f; if (t < .004f) { r++; break; } continue; }
+                    t *= light[m]; if (sight[m] < .5f && !actors[i] && ++stood == 3) stop[a] = r; if (!actors[i]) h *= sight[m]; if (t < .004f) { r++; break; }
                 }
                 if (r <= last) { Array.Clear(raw, at + r, last + 1 - r); Array.Clear(rawHim, at + r, last + 1 - r); }
             }
+        });
+        // (one task for what bends each way)
+        int first = 0; while (first < Rays && !(cast[first] && !cast[first - 1 & Rays - 1])) first++;
+        if (first < Rays && full > 0) { int many = 0; while (many < Rays && cast[first + many & Rays - 1]) many++; Parallel.For(0, 2, side => Bend(grid, side, first, many)); }
+        Parallel.For(0, 32, [MethodImpl(Now)] (part) =>
+        {
+            int wide = Vector<float>.Count;
+            for (int a = part * Rays / 32; a < (part + 1) * Rays / 32; a++) if (cast[a] && full > 0) { int i = a * Row, end = i + Row; for (; i + wide <= end; i += wide) Vector.Max(new Vector<float>(raw, i), Vector.Max(new Vector<float>(round[0], i), new Vector<float>(round[1], i))).CopyTo(raw, i); for (; i < end; i++) raw[i] = Mathf.Max(raw[i], Mathf.Max(round[0][i], round[1][i])); }
         });
         // the edges of the shadows: each ray with those about it. The first of each part is added up, and the others take one in and let one go
         Parallel.For(0, 32, [MethodImpl(Now)] (part) =>
@@ -99,9 +114,40 @@ public class Sight
                     for (; r < Row; r++) { one[r] += raw[into + r] - raw[gone + r]; two[r] += rawHim[into + r] - rawHim[gone + r]; }
                 }
                 // (what comes through a thick wall is nothing)
-                int to = a * Row; for (int r = 0; r < Row; r++) { open[to + r] = Mathf.Max(0, one[r] * (1f / (2 * Blur + 1)) - .12f) * (1 / .88f); him[to + r] = two[r] * (1f / (2 * Blur + 1)); }
+                int to = a * Row; for (int r = 0; r < Row; r++) { open[to + r] = Mathf.Max(0, one[r] * (1f / (2 * Blur + 1)) - Faint) * (1 / (1 - Faint)); him[to + r] = two[r] * (1f / (2 * Blur + 1)); }
             }
         });
+    }
+
+    // what comes round the edges of what stands, into its shadow: ring by ring outwards, each ray takes the edge of the one beside it, or goes on with its own.
+    // One ray in two, as it is all soft: more than a hundred and sixty cells off, a wall one cell thick may let some of it by
+    [MethodImpl(Now)] void Bend(Cells grid, int side, int first, int many)
+    {
+        byte[] mat = grid.mat; Bent[] old = now[side], next = then[side]; float[] into = round[side]; int by = side == 0 ? -1 : 1;
+        for (int k = 0; k < many; k++) Array.Clear(into, (first + k & Rays - 1) * Row, Row); many /= 2; Array.Clear(old, 0, many);
+        for (int r = 1; r <= Far; r++)
+        {
+            int wide = Math.Min(30, (int)(1.3f * Rays / (4 * MathF.PI * r)) + 1);      // in rays, how far it can turn in a step
+            for (int k = 0; k < many; k++)
+            {
+                int a = first + 2 * k & Rays - 1; if (r < stop[a]) { next[k].t = Free; continue; }
+                float x = ex + .5f + cos[a] * r, y = ey + .5f + sin[a] * r;
+                float best = 0; int from = -1;
+                for (int j = 0; j < 3; j++)
+                {
+                    if (j == 1 && best > .01f && (r + k & 3) != 0) break;      // (one that goes on well with its own looks beside it now and then)
+                    int o = j == 0 ? k : k + by * (j == 1 ? 1 : wide); if (o < 0 || o >= many) continue; ref var b = ref old[o]; if (b.t < .02f) continue;
+                    if (b.t == Free) { int e = first + 2 * o & Rays - 1; b = new Bent { x = ex + .5f + cos[e] * (r - 1), y = ey + .5f + sin[e] * (r - 1), c = cos[e], s = sin[e], t = raw[e * Row + r - 1] }; }
+                    float dx = x - b.x, dy = y - b.y, on = dx * b.c + dy * b.s, off = by * (dx * b.s - dy * b.c), past = off * cosRound - on * sinRound;
+                    float much = past >= Fade ? 0 : past > 0 ? fade[(int)(past * (256 / Fade))] : off <= 0 ? 1 : halves[Math.Min(256, (int)(off * cosRound / (on * sinRound) * 256))]; much *= b.t; if (much > best) { best = much; from = o; }
+                }
+                if (best < .01f) { next[k].t = 0; continue; }
+                next[k] = old[from]; ref var n = ref next[k]; int u = (int)x, v = (int)y; if (x < 0 || y < 0 || u >= W || v >= H) { n.t = 0; continue; }
+                int i = v * W + u; byte m = mat[i]; into[a * Row + r] = into[(a + 1 & Rays - 1) * Row + r] = Faint + (1 - Faint) * best;
+                if (m == 0) { if (n.stood >= 3) n.t = Mathf.Min(.5f, n.t * .8f); } else { n.t *= light[m]; if (sight[m] < .5f && !actors[i]) n.stood++; }
+            }
+            (old, next) = (next, old);
+        }
     }
 
     // (what is very bright is held back: nothing here is to dazzle)
@@ -110,7 +156,7 @@ public class Sight
     // laid over the picture, between two columns. What he sees is learnt on the way, little by little, so that it comes out of the black
     public void Lay(Color32[] pixels, Cells grid, Glow glow, int from, int to)
     {
-        const int Row = Far + 1; byte[] mat = grid.mat; float scale = (Fine - 1) / Most; int feet = ey - 9, drift = Time.frameCount >> 4;
+        byte[] mat = grid.mat; float scale = (Fine - 1) / Most; int feet = ey - 9, drift = Time.frameCount >> 4;
         Parallel.For(0, H, [MethodImpl(Now)] (y) =>
         {
             Span<Vector3> lamps = stackalloc Vector3[to - from]; bool lit = glow.Row(lamps, y, from); int dy = y - ey, i = y * W + from, table = (dy + Tall) * (2 * Wide + 1) + Wide - ex; bool level = dy >= -Tall && dy <= Tall, about = y - feet >= -40 && y - feet <= 40;
@@ -120,14 +166,15 @@ public class Sight
                 if (level && dx >= -Wide && dx <= Wide)
                 {
                     int a = angle[table + x], r = reach[table + x];
-                    if (r <= Far && cone[a] > 0) { float free = open[a * Row + r]; see = free * cone[a] * seesFar[r]; torch = free * beam[a] * torchFar[r]; k = see * Mathf.Max(finds[r], Mathf.Min(1, most * 2)); }
+                    if (r <= Far && cone[a] > 0) { float free = open[a * Row + r]; see = free * cone[a] * seesFar[r]; torch = free * beam[a] * torchFar[r]; k = Mathf.Max(see, torch); }
                     if (r <= Halo) k = Mathf.Max(k, halo[r] * strength * Mathf.Max(0, open[a * Row + r] - (cone[a] > 0 ? 0 : .12f)));
                     if (about && dx >= -40 && dx <= 40) near = strength * (1 - Ease(6, 40, MathF.Sqrt(dx * dx + (y - feet) * (y - feet))));
                 }
+                k = Mathf.Min(1, Mathf.Max(k, (most - .06f) * 2.5f));      // (what shines shows the place by itself)
                 int was = known[i], now = (int)(k * 255); if (now > was) known[i] = (byte)(was = Math.Min(now, was + 14));
                 float seen = learnt[was]; if (seen == 0 && see < .004f && near == 0) { pixels[i] = new Color32(0, 0, 0, 255); continue; }
                 int grain = bayer[(y & 3) * 4 + (x & 3)] * Fine; float Of(float v) => steps[grain + Math.Min(Fine - 1, (int)(v * scale))];
-                bool air = mat[i] == 0 || actors[i]; float plain = Of(.6f * seen * (1 - see) + .82f * see + .3f * near); torch = torch > 0 ? Of(torch * (air ? 1.35f : 2.3f)) : 0;
+                bool air = mat[i] == 0 || actors[i]; float plain = Of(Mathf.Max(.6f * seen, .82f * see) + .3f * near); torch = torch > 0 ? Of(torch * (air ? 1.35f : 2.3f)) : 0;
                 float red = plain * .82f + torch * 1.06f, green = plain * .95f + torch, blue = plain * 1.12f + torch * .86f;
                 if (most > .01f) { float by = (.75f + .25f * Mathf.Min(1, see * 2)) * seen; red += Of(lamp.x) * by; green += Of(lamp.y) * by; blue += Of(lamp.z) * by; }
                 var c = pixels[i]; float grey = c.r * .3f + c.g * .5f + c.b * .2f, whole = .45f + .55f * Mathf.Min(1, see * 2.2f + torch + near + most * 2.4f), rest = grey * (1 - whole);

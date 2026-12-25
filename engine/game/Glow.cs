@@ -37,6 +37,9 @@ public class Glow
     readonly System.Collections.Generic.List<(int at, Vector3 c)> lamps = new System.Collections.Generic.List<(int at, Vector3 c)>();
     public void Lamp(int cellX, int cellY, Vector3 c) => lamps.Add((cellY / Side * w + cellX / Side, c));
 
+    // no light is left of the room before: it would show him places of the new one
+    public void Out() { System.Array.Clear(last); lamps.Clear(); }
+
     // only about the columns shown: light from further off would be gone before it got there
     const int Around = 45;
     // the light at each cell of a row, for the dark (see Sight): it reaches further there than what is laid over the picture. False when there is none

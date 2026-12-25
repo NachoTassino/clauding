@@ -237,7 +237,7 @@ public class Shots
         bool struck = false; float Seen(int x, int y) => sight == null ? 1 : struck ? sight.Known(x, y) : sight.Seen(x, y);
         // laid over what is there; what stands is before it
         void Dot(int x, int y, Color c, float much, bool over = false) { if (!grid.In(x, y) || !over && Stops(grid, x, y)) return; int i = y * grid.W + x; pixels[i] = Color32.Lerp(pixels[i], c, much * Seen(x, y)); }
-        void Lamp(Vector2 at, Color hue, float much) { int x = Mathf.FloorToInt(at.x), y = Mathf.FloorToInt(at.y); if (grid.In(x, y) && Seen(x, y) is > 0 and var s) glow.Lamp(x, y, new Vector3(hue.r, hue.g, hue.b) * much * s); }
+        void Lamp(Vector2 at, Color hue, float much) { int x = Mathf.FloorToInt(at.x), y = Mathf.FloorToInt(at.y); if (grid.In(x, y)) glow.Lamp(x, y, new Vector3(hue.r, hue.g, hue.b) * much); }      // (its light is seen even where it is not)
         foreach (var s in list)
         {
             var p = s.kind; var hue = Hue(p); int size = p.size, cx = Mathf.FloorToInt(s.at.x), cy = Mathf.FloorToInt(s.at.y); var look = p.look;
