@@ -10,6 +10,7 @@ public class Bolts
     class Bolt { public List<(int x, int y)> cells = new List<(int x, int y)>(); public int age, wait, level; public float force = 1; public bool violet; }
     readonly List<Bolt> bolts = new List<Bolt>();
     readonly List<(int x, int y, int age)> recent = new List<(int x, int y, int age)>();      // where the last ones began
+    public void Slide(int dx, int dy) { foreach (var b in bolts) for (int k = 0; k < b.cells.Count; k++) b.cells[k] = (b.cells[k].x - dx, b.cells[k].y - dy); for (int k = 0; k < recent.Count; k++) recent[k] = (recent[k].x - dx, recent[k].y - dy, recent[k].age); }
     public IEnumerable<(int x, int y)> Cells { get { foreach (var b in bolts) foreach (var c in b.cells) yield return c; } }      // for the self-test
 
     const int Runs = 16;                       // cells a bolt grows in a step

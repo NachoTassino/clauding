@@ -49,7 +49,7 @@ namespace Core
         bool wading;
         const int Rest = 120;                            // steps from his death until he is back where he began
         int waiting;
-        readonly int homeX, homeY;
+        int homeX, homeY;
 
         readonly Cells grid;
         float current;                                   // of the liquid that goes through him, in cells a step

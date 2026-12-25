@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Core;
+using Engine;
+using Random = Engine.Random;
+using Vector2 = Engine.Vector2;
+
+// The levels: that any seed gives one that can be gone through, with all that must be in it, and that the window on it goes along without losing or moving anything
+public partial class SelfTest
+{
+    void Maps()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var clock = System.Diagnostics.Stopwatch.StartNew(); var portals = new HashSet<int>(); float least = 1; const int Many = 12;
+        var maps = new Map[Many]; System.Threading.Tasks.Parallel.For(0, Many, s => maps[s] = new Map(100 + s * 37)); foreach (var m in maps)
+        {
+            string of = "seed " + m.seed + ": "; int row = (Map.High - m.start.y * Map.Point) / 484, col = m.start.x * Map.Point / 854; Is(of + "he begins in window " + col + ":" + row, col == 8 && row == 8); int down = (Map.High - m.portal.y * Map.Point) / 484; Is(of + "the portal in row " + down, down >= 30); portals.Add(m.portal.x / 100);
+            Is(of + "rooms", m.rooms.Count(r => r.name == "inicio") == 1 && m.rooms.Count(r => r.name == "portal") == 1 && m.rooms.Count(r => r.name == "lugar") >= 6); foreach (var a in m.rooms) foreach (var b in m.rooms) if (a != b && a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1) Is(of + a.name + " over " + b.name, false);
+            // down to it and back up, on what the tank gives; and most of what is open can be got to
+            var to = m.Reach(m.start, out _); var back = m.Reach(m.portal, out _); bool Gets(float[] f, (int x, int y) p) { for (int k = 0; k < 12; k++) if (!float.IsInfinity(f[(p.y + k) * Map.W + p.x])) return true; return false; } Is(of + "no way down", Gets(to, m.portal)); Is(of + "no way back up", Gets(back, m.start)); least = Mathf.Min(least, m.share);
+            for (int x = 0; x < Map.W; x++) if (m.at[x] == 0 || m.at[(Map.H - 1) * Map.W + x] == 0) { Is(of + "open at its edge", false); break; }
+        }
+        // and cell by cell, he himself, box and all, goes down it: the grain of the rock shuts nothing
+        foreach (var m in maps.Take(3))
+        {
+            var zones = new Dictionary<int, byte[]>(); bool Rock(int x, int y) { int zx = x / Cells.Zone, zy = y / Cells.Zone, k = zy * 100 + zx; if (!zones.TryGetValue(k, out var z)) zones[k] = z = m.Detail(zx, zy); return z[(y % Cells.Zone) * Cells.Zone + x % Cells.Zone] != 0; }
+            bool Room(int x, int y) { for (int v = 0; v < Player.Tall; v++) for (int u = 0; u < Player.Wide; u += v % 27 == 0 ? 1 : 9) if (Rock(x + u, y + v)) return false; return true; } int shut = 0; foreach (var p in m.Route(m.start, m.portal)) if (!Room(p.x * 8 - 1, p.y * 8 + 3)) shut++; Is("seed " + m.seed + ": " + shut + " places on the way down where he does not fit", shut == 0);
+        }
+        Is("he gets to " + (least * 100).ToString("0") + "% of the worst", least > .85f); Is("the portal is always about the same place", portals.Count > 5); var one = new Map(100); Is("the same seed gives another", one.at.AsSpan().SequenceEqual(maps[0].at)); Is("another seed gives the same", !maps[1].at.AsSpan().SequenceEqual(maps[0].at)); var d1 = one.Detail(5, 9).AsSpan(0, Cells.Zone * Cells.Zone).ToArray(); Is("a zone is not made twice alike", d1.AsSpan().SequenceEqual(maps[0].Detail(5, 9).AsSpan(0, Cells.Zone * Cells.Zone)));
+        Add("any seed gives a level that can be gone through, down and up again, with all that must be in it", wrong.Count == 0, wrong.Count == 0 ? Many + " seeds; at the worst he gets to " + (least * 100).ToString("0.0") + "% of what is open; " + (clock.Elapsed.TotalMilliseconds / Many).ToString("0") + " ms each" : "WRONG: " + string.Join("; ", wrong.Take(8)));
+    }
+
+    void Levels()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var (w, h) = (App.W, App.H); app.seed = 7; app.floor = 1; app.plan = app.LevelOne; app.Reset(); app.immortal = app.endless = true; app.dark = true; app.zoned = true; app.Follow(10); var l = app.level; var moves = new List<double>();
+        (int x, int y) World() => ((int)app.player.X + l.zx * Cells.Zone, (int)app.player.Y + l.zy * Cells.Zone); void To(int x, int y) { app.Go(x, y); app.player.MoveTo(x - l.zx * Cells.Zone, y - l.zy * Cells.Zone); app.Follow(10); }
+        // nothing in the window is other than the map has it, wherever it has gone, but for what is put aside
+        string Off() { int n = 0; for (int y = 0; y < Level.Down; y++) for (int x = 0; x < Level.Across; x++) { var made = l.map.Detail(l.zx + x, l.zy + y); for (int v = 0; v < Cells.Zone; v += 3) for (int u = 0; u < Cells.Zone; u++) { int i = (y * Cells.Zone + v) * App.W + x * Cells.Zone + u; byte is_ = app.grid.mat[i]; if (is_ != made[v * Cells.Zone + u] && is_ != (byte)Mat.Actor && !app.grid.held[i]) n++; } } return n.ToString(); }
+        Is("as it is made it is not as the map: " + Off(), Off() == "0"); var begun = World(); Is("he begins at " + begun, Mathf.Abs(begun.x - l.map.start.x * 8) < 20 && Mathf.Abs(begun.y - l.map.start.y * 8) < 90);
+        // a hole, water in it, a crate and a creature by it; he goes far off and comes back
+        int hx = (int)app.player.X + 40, hy = (int)app.player.Y; app.grid.Detonate(hx + 60, hy - 30, 50, Mat.Air, 0, Mat.Air); for (int i = 0; i < 30; i++) app.Step(); app.bodies.Drop(new Vector2(hx - 90, hy + 40), Prop.Crate); app.actors.Add(ActorType.Of("sabueso"), new Vector2(hx - 130, hy + 4)); for (int y = 0; y < 14; y++) for (int x = 0; x < 30; x++) if (app.grid.Get(hx + 45 + x, hy + 20 + y) == Mat.Air) app.grid.Set(hx + 45 + x, hy + 20 + y, Mat.Water); for (int i = 0; i < 260; i++) app.Step();
+        int water = app.grid.Count(Mat.Water), holes = int.Parse(Off()), crates = app.bodies.list.Count(b => b.prop == Prop.Crate), folk = app.actors.list.Count; var box = app.bodies.list.Find(b => b.prop == Prop.Crate); var at = box.physics.position * App.CellsPerMetre + new Vector2(l.zx, l.zy) * Cells.Zone; app.sight.LookAtOnce(Vector2.right); for (int k = 0; k < 40; k++) app.Draw(); int known = 0; for (int i = 0; i < app.sight.known.Length; i += 7) if (app.sight.known[i] > 0) known++;
+        Is("nothing to lose: " + water + " " + holes + " " + crates + " " + folk, water > 50 && holes > 200 && crates == 1 && folk == 1 && known > 500);
+        var way = l.map.Route(l.map.start, l.map.portal); for (float k = 0; k < way.Count; k += 1.1f) { var p = way[(int)k]; app.player.MoveTo(p.x * 8 - l.zx * Cells.Zone, p.y * 8 - l.zy * Cells.Zone); int z = l.zx * 100 + l.zy; app.Step(); app.Follow(1 / 60f); if (z != l.zx * 100 + l.zy) moves.Add(app.moved_); if ((int)k % 60 == 0) app.Draw(); if (Mathf.Abs(World().x - p.x * 8) > 40) { Is("he is not where he goes, at " + p + ": " + World(), false); break; } }
+        Is("he does not get to the portal", app.AtPortal); Is("the crate goes with him", !app.bodies.list.Exists(b => b.prop == Prop.Crate)); string there = Off(); Is("down there it is not as the map: " + there, int.Parse(there) < 60); int kept = l.Kept;
+        // the room of the portal stands again, and nothing breaks it
+        var (px, py) = app.Portal; app.grid.Detonate(px, py - 6, 60, Mat.Air, 0, Mat.Air); for (int i = 0; i < 70; i++) app.Step(); int broken = 0; for (int x = px - 30; x < px + 30; x++) if (app.grid.Get(x, py - 10) != Mat.Steel) broken++; Is("the room of the portal is broken: " + broken, broken == 0);
+        // saved there, and read; and back where he began, all is as he left it
+        InFolder(() => { var was = World(); app.Save(true); long size = new FileInfo(Path.Combine(Game.Folder, App.Slot)).Length; app.plan = TestRoom; app.Sized(w, h); app.Reset(); Is("read", app.Load()); l = app.level; Is("read elsewhere: " + World() + " and not " + was, l != null && Mathf.Abs(World().x - was.x) < 3 && Mathf.Abs(World().y - was.y) < 3); Is("it takes " + size / 1000 + " KB", size < 12e6); }); app.zoned = true; app.Follow(10); for (int i = 0; i < 20; i++) app.Step();
+        To(begun.x, begun.y); app.Step(); var found = app.bodies.list.Find(b => b.prop == Prop.Crate); var now = found == null ? default : found.physics.position * App.CellsPerMetre + new Vector2(l.zx, l.zy) * Cells.Zone; Is("the crate is gone, or moved: " + at + " " + now, found != null && (now - at).magnitude < 3); int left = app.grid.Count(Mat.Water), hole = int.Parse(Off()), seen = 0; for (int i = 0; i < app.sight.known.Length; i += 7) if (app.sight.known[i] > 0) seen++; Is("water " + water + " and then " + left, Mathf.Abs(water - left) <= 2); Is("the hole " + holes + " and then " + hole, Mathf.Abs(holes - hole) < 60); Is("the creature is gone", app.actors.list.Count == folk); Is("what he knew " + known + " and then " + seen, seen > known * .8f);
+        for (int i = 0; i < 120; i++) app.Step(); found = app.bodies.list.Find(b => b.prop == Prop.Crate); now = found == null ? default : found.physics.position * App.CellsPerMetre + new Vector2(l.zx, l.zy) * Cells.Zone; Is("the crate falls through the ground: " + at + " " + now, found != null && (now - at).magnitude < 12);
+        // dead a long way off, he comes back where he began
+        var (sx, sy) = Level.Cell(l.map.portal); To(sx, sy); app.immortal = false; app.player.Immortal = false; app.immortal = false; app.player.Struck(1000, 0, 0); for (int i = 0; i < 200; i++) app.Step(); Is("dead, he comes back to " + World() + " and not " + begun, !app.player.Dead && Mathf.Abs(World().x - begun.x) < 40 && Mathf.Abs(World().y - begun.y) < 120);
+        moves.Sort(); Is("the window takes " + moves[moves.Count / 2].ToString("0.0") + " ms to move", moves[moves.Count / 2] < 25);
+        Add("the window goes along with him through a level of 16 x 32 screens, and what he leaves is there when he comes back", wrong.Count == 0, wrong.Count == 0 ? "moved " + moves.Count + " times, half in under " + moves[moves.Count / 2].ToString("0.0") + " ms, the worst " + moves[^1].ToString("0.0") + "; " + kept + " zones kept" : "WRONG: " + string.Join("; ", wrong));
+        app.dark = false; app.zoned = false; app.immortal = app.endless = true; app.plan = TestRoom; app.Sized(w, h); app.Reset();
+    }
+}

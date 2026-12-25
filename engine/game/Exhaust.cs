@@ -10,6 +10,7 @@ public class Exhaust
 {
     struct Ion { public Vector2 at, speed; public int age, life; public bool hot, wet; public Color hue, dying; }      // hot: a spark, which falls
     readonly List<Ion> ions = new List<Ion>();
+    public void Slide(Vector2 by) { for (int k = 0; k < ions.Count; k++) { var i = ions[k]; i.at -= by; ions[k] = i; } }
     public int Count => ions.Count;
     static readonly Color White = new Color(.95f, 1, 1), Cyan = new Color(.35f, .85f, 1), Violet = new Color(.5f, .25f, 1), Last = new Color(.28f, .1f, .5f);
 

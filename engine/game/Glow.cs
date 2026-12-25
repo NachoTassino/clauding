@@ -38,6 +38,12 @@ public class Glow
     public void Lamp(int cellX, int cellY, Vector3 c) => lamps.Add((cellY / Side * w + cellX / Side, c));
 
     // no light is left of the room before: it would show him places of the new one
+    // the window on the level goes along: the light with it. What comes in is dark until it is worked out
+    public void Slide(int dx, int dy)
+    {
+        dx /= Side; dy /= Side; Cells.Slide(last, dy * w + dx); Cells.Slide(pixels, dy * w + dx); lamps.Clear();
+        for (int y = 0; y < h; y++) { bool all = dy > 0 && y >= h - dy || dy < 0 && y < -dy; if (all) { System.Array.Clear(last, y * w, w); System.Array.Clear(pixels, y * w, w); } else if (dx != 0) { int n = Mathf.Min(w, Mathf.Abs(dx)), from = y * w + (dx > 0 ? w - n : 0); System.Array.Clear(last, from, n); System.Array.Clear(pixels, from, n); } }
+    }
     public void Out() { System.Array.Clear(last); lamps.Clear(); }
 
     // whether a row has any light between two columns

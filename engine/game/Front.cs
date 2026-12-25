@@ -28,7 +28,7 @@ public class Front
         {
             case Page.Title:
                 if (App.Saved) Do("Continuar", () => { bool read = app.Load(); if (read) { app.settled = -1; Program.Slim(); } Go(Page.None); if (!read) { Go(Page.Title); says = "No se pudo leer la partida guardada"; } });
-                Do("Partida nueva", () => { if (App.Saved) Ask(Page.Title); else Begin(); }); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Salir", () => Application.Quit()); break;
+                Do("Partida nueva", () => { if (App.Saved) Ask(Page.Title); else Begin(); }); Do("Sala de pruebas", () => { app.plan = app.Station; app.endless = true; app.settled = -1; Begin(); app.plan = app.LevelOne; }); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Salir", () => Application.Quit()); break;
             case Page.Sure: Do("No, volver", () => Go(back)); Do("Sí, empezar de nuevo", Begin); break;
             case Page.Pause: Do("Seguir", () => Go(Page.None)); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Guardar y volver al título", () => { if (!app.Save(true)) { Refused(); return; } app.Reset(); Go(Page.Title); }); Do("Guardar y salir", () => { if (app.Leave()) Application.Quit(); }); break;
             case Page.Options:

@@ -61,6 +61,10 @@ public class Sight
         if (r > ends[a] || cone[a] <= 0) return 0;
         return Ease(.03f, .3f, cone[a] * him[a * Row + r] * (shines ? 1 : seesFar[r] >= 1 || lights == null ? seesFar[r] : Mathf.Max(seesFar[r], Lit(1.05f * Mathf.Sqrt(lights.Most(x, y))))));
     }
+    // the window on the level goes along (see Level): what is known goes with its places
+    public void Slide(int dx, int dy) { Cells.Slide(known, dy * W + dx); ex -= dx; ey -= dy; }
+    public byte[] Take(int x0, int y0) { const int Z = Cells.Zone; byte[] all = null; for (int v = 0; v < Z; v++) { var row = known.AsSpan((y0 + v) * W + x0, Z); if (all == null) { if (row.IndexOfAnyExcept((byte)0) < 0) continue; all = new byte[Z * Z]; } row.CopyTo(all.AsSpan(v * Z)); } return all; }
+    public void Put(int x0, int y0, byte[] all) { const int Z = Cells.Zone; for (int v = 0; v < Z; v++) { var row = known.AsSpan((y0 + v) * W + x0, Z); if (all == null) row.Clear(); else all.AsSpan(v * Z, Z).CopyTo(row); } }
     public float Known(int x, int y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : learnt[known[y * W + x]];
     // what of it is drawn, with the same grain as the light
     public bool Shown(int x, int y, float much) => much * 16 > bayer[(y & 3) * 4 + (x & 3)] * .55f && much > 0;

@@ -23,6 +23,15 @@ static class Trial
     static (double after, Action<App> does)[] Way => new (double, Action<App>)[]
     {
         (.6, a => { Options.now.language = "es"; Options.Apply(); Say("the title", a.front.page == Front.Page.Title, a.front.page.ToString()); Shot("titulo"); Click(a.front.Middle("Partida nueva")); }),
+        (1.2, a => { Say("a level, and he where it begins", a.level != null && !a.front.Shows && Math.Abs(a.player.X + a.level.zx * 512 - a.level.map.start.x * 8) < 30, a.level == null ? "none" : "seed " + a.level.map.seed + ", window " + a.level.zx + "," + a.level.zy); Shot("nivel"); Tap(16); }),
+        (.4, a => { Say("the map of it", a.mapped, a.mapped + ""); Shot("mapa"); Tap(16); var (px, py) = a.Portal; a.Go(px + a.level.zx * 512, py + a.level.zy * 512); a.player.MoveTo(a.Portal.x - 5, a.Portal.y); }),
+        (.6, a => { Say("the portal", a.AtPortal, a.Portal + ""); Shot("portal"); x0 = a.level.map.seed; Tap(8); }),
+        (1.4, a => { Say("through it, another level", a.level != null && a.level.map.seed != x0 && a.level.number == 2, a.level?.map.seed + ", number " + a.level?.number); Tap(41); }),
+        (.3, a => { Click(a.front.Middle("Guardar y volver al título")); }),
+        (1.6, a => { Say("saved, and at the title", a.front.page == Front.Page.Title && App.Saved, a.front.page + ""); Click(a.front.Middle("Continuar")); }),
+        (1.2, a => { Say("the level goes on", a.level != null && a.level.number == 2 && !a.front.Shows, a.level?.map.seed + ""); Tap(41); }),
+        (.3, a => { Click(a.front.Middle("Guardar y volver al título")); }),
+        (1.6, a => { Click(a.front.Middle("Sala de pruebas")); }),
         (.3, a => { Say("a new game", !a.front.Shows, a.front.page.ToString()); took.Clear(); x0 = a.player.X; Key(7, true); }),
         (1, a => { Key(7, false); Say("D walks", a.player.X > x0 + 20, (a.player.X - x0) + " cells"); x0 = a.player.Y; Key(44, true); }),
         (.5, a => { Key(44, false); Say("space flies", a.player.Y > x0 + 10, (a.player.Y - x0) + " cells up"); water = a.grid.Count(Mat.Water); Mouse(Sdl.Motion, Middle); Mouse(Sdl.ButtonDown, Middle, 1); }),

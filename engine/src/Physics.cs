@@ -33,7 +33,7 @@ namespace Engine
         public enum BodyType { Static, Kinematic, Dynamic }
         internal B2BodyId id;
         public bool isValid => b2Body_IsValid(id);
-        public Vector2 position { get => b2Body_GetPosition(id).U(); set => b2Body_SetTransform(id, value.B(), b2Body_GetRotation(id)); }
+        public Vector2 position { get => b2Body_GetPosition(id).U() - PhysicsWorld.Origin; set => b2Body_SetTransform(id, (value + PhysicsWorld.Origin).B(), b2Body_GetRotation(id)); }
         public PhysicsRotate rotation { get => new PhysicsRotate { r = b2Body_GetRotation(id) }; set => b2Body_SetTransform(id, b2Body_GetPosition(id), value.r); }
         public Vector2 linearVelocity { get => b2Body_GetLinearVelocity(id).U(); set => b2Body_SetLinearVelocity(id, value.B()); }
         public float angularVelocity { get => b2Body_GetAngularVelocity(id) * Mathf.Rad2Deg; set => b2Body_SetAngularVelocity(id, value * Mathf.Deg2Rad); }
@@ -45,10 +45,10 @@ namespace Engine
         public float mass => b2Body_GetMass(id);
         public float inertia => b2Body_GetRotationalInertia(id);
         public bool awake { get => b2Body_IsAwake(id); set => b2Body_SetAwake(id, value); }
-        public Vector2 GetLocalPoint(Vector2 p) => b2Body_GetLocalPoint(id, p.B()).U();
-        public Vector2 GetWorldPoint(Vector2 p) => b2Body_GetWorldPoint(id, p.B()).U();
-        public Vector2 GetWorldPointVelocity(Vector2 p) => b2Body_GetWorldPointVelocity(id, p.B()).U();
-        public void ApplyForce(Vector2 f, Vector2 at, bool wake) => b2Body_ApplyForce(id, f.B(), at.B(), wake);
+        public Vector2 GetLocalPoint(Vector2 p) => b2Body_GetLocalPoint(id, (p + PhysicsWorld.Origin).B()).U();
+        public Vector2 GetWorldPoint(Vector2 p) => b2Body_GetWorldPoint(id, p.B()).U() - PhysicsWorld.Origin;
+        public Vector2 GetWorldPointVelocity(Vector2 p) => b2Body_GetWorldPointVelocity(id, (p + PhysicsWorld.Origin).B()).U();
+        public void ApplyForce(Vector2 f, Vector2 at, bool wake) => b2Body_ApplyForce(id, f.B(), (at + PhysicsWorld.Origin).B(), wake);
         public void ApplyForceToCenter(Vector2 f, bool wake) => b2Body_ApplyForceToCenter(id, f.B(), wake);
         public void ApplyTorque(float t, bool wake) => b2Body_ApplyTorque(id, t, wake);
         public PhysicsShape CreateShape(PolygonGeometry g) => CreateShape(g, PhysicsShapeDefinition.defaultDefinition);
@@ -69,6 +69,8 @@ namespace Engine
 
     public sealed class PhysicsWorld
     {
+        // where nothing is, for the game, in the places Box2D has: these are of the world, and stay as they are when the window on it goes along (see Level)
+        public static Vector2 Origin;
         public enum SimulationType { Script }
         public struct Hit { public PhysicsShape shapeA, shapeB; public Vector2 point; public float approachSpeed; }
         static PhysicsWorld one; public static PhysicsWorld defaultWorld => one ??= new PhysicsWorld();
@@ -94,13 +96,13 @@ namespace Engine
         public PhysicsBody CreateBody(PhysicsBodyDefinition d)
         {
             var def = b2DefaultBodyDef(); def.type = d.type == PhysicsBody.BodyType.Static ? B2BodyType.b2_staticBody : d.type == PhysicsBody.BodyType.Dynamic ? B2BodyType.b2_dynamicBody : B2BodyType.b2_kinematicBody;
-            def.position = d.position.B(); def.rotation = d.rotation.r; def.linearVelocity = d.linearVelocity.B(); def.angularVelocity = d.angularVelocity * Mathf.Deg2Rad; def.isBullet = d.fastCollisionsAllowed;
+            def.position = (d.position + Origin).B(); def.rotation = d.rotation.r; def.linearVelocity = d.linearVelocity.B(); def.angularVelocity = d.angularVelocity * Mathf.Deg2Rad; def.isBullet = d.fastCollisionsAllowed;
             return new PhysicsBody { id = b2CreateBody(id, ref def) };
         }
         public void Simulate(float dt) => b2World_Step(id, dt, 4);
         public IEnumerable<Hit> contactHitEvents
         {
-            get { var e = b2World_GetContactEvents(id); for (int i = 0; i < e.hitCount; i++) { var h = e.hitEvents[i]; yield return new Hit { shapeA = new PhysicsShape { id = h.shapeIdA }, shapeB = new PhysicsShape { id = h.shapeIdB }, point = h.point.U(), approachSpeed = h.approachSpeed }; } }
+            get { var e = b2World_GetContactEvents(id); for (int i = 0; i < e.hitCount; i++) { var h = e.hitEvents[i]; yield return new Hit { shapeA = new PhysicsShape { id = h.shapeIdA }, shapeB = new PhysicsShape { id = h.shapeIdB }, point = h.point.U() - Origin, approachSpeed = h.approachSpeed }; } }
         }
     }
 }

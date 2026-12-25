@@ -209,6 +209,13 @@ public sealed class Map
         return spent;
     }
 
+    // a way from one point to another that he fits through, point by point: for whoever tries it. Nothing when there is none
+    public List<(int x, int y)> Route((int x, int y) from, (int x, int y) to)
+    {
+        var fits = Fits(); int In((int x, int y) p) { int i = p.y * W + p.x; for (int k = 0; k < 12 && !fits[i]; k++) i += W; return i; } int a = In(from), b = In(to); var prev = new int[at.Length]; Array.Fill(prev, -1); var open = new Queue<int>(); open.Enqueue(b); prev[b] = b;
+        while (open.TryDequeue(out int i) && i != a) foreach (int j in new[] { i + 1, i - 1, i + W, i - W }) if (fits[j] && prev[j] < 0) { prev[j] = i; open.Enqueue(j); } if (prev[a] < 0) return null; var way = new List<(int x, int y)>(); for (int i = a; ; i = prev[i]) { way.Add((i % W, i / W)); if (i == b) return way; }
+    }
+
     // hollows he could never get to are rock again, but for the large ones, that get a way
     void Fill()
     {
@@ -249,6 +256,35 @@ public sealed class Map
             if (lost == null) return goes && comes && share > .85f; Way(lost, had); Rest();
         }
         return false;
+    }
+
+    // ---- cell by cell
+    bool[] goes;                                                     // the points where he fits: the grain of the rock never shuts them
+    bool Clear_(int x, int y) { int gx = x / Point, gy = y / Point; for (int v = 0; v <= 4; v++) for (int u = -1; u <= 1; u++) { int X = gx + u, Y = gy - v; if (X < 0 || Y < 0 || X >= W || !goes[Y * W + X]) continue; if (Math.Abs(x - (X * Point + Point / 2)) <= 7 && y - Y * Point >= 2 && y - Y * Point <= 34) return true; } return false; }
+    byte[] soft; static readonly Core.Mat[] Stones = { Core.Mat.Rock, Core.Mat.Dirt, Core.Mat.Granite, Core.Mat.Obsidian };
+    byte[] Soft { get { lock (rooms) { if (soft != null) return soft; goes = Fits(); var s = new byte[at.Length]; Parallel.For(0, H, y => { for (int x = 0; x < W; x++) { int n = 0, all = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) { int X = x + u, Y = y + v, k = (u == 0 ? 2 : 1) * (v == 0 ? 2 : 1); all += k; if (X < 0 || Y < 0 || X >= W || Y >= H || at[Y * W + X] != 0) n += k; } s[y * W + x] = (byte)(255 * n / all); } }); return soft = s; } } }
+    // a zone of the world as the grid takes it (see Cells.Put): the matter of its cells and then their shades. The edges of the caves are drawn here, with the grain of the rock; what is
+    // built is straight
+    public byte[] Detail(int zx, int zy)
+    {
+        const int N = Core.Cells.Zone, P = N / Point; var all = Level.Room(2 * N * N); Array.Clear(all, 0, N * N); var s = Soft; int X0 = zx * N, Y0 = zy * N;
+        for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) all[N * N + y * N + x] = (byte)((X0 + x) * 374761393 + (Y0 + y) * 668265263 >> 13);
+        for (int py = 0; py < P; py++) for (int px = 0; px < P; px++)
+        {
+            int gx = X0 / Point + px, gy = Y0 / Point + py, i = gy * W + gx; var is_ = (Is)at[i]; bool same = true; for (int v = -3; v <= 3 && same; v++) for (int u = -3; u <= 3; u++) { int X = gx + u, Y = gy + v; bool rock = X < 0 || Y < 0 || X >= W || Y >= H || at[Y * W + X] != 0; if (rock != (is_ != Is.Open)) { same = false; break; } }
+            if (kept[i] || same) { if (is_ == Is.Open) continue; if (is_ != Is.Rock) { byte m = (byte)(is_ == Is.Hard ? Core.Mat.Steel : Core.Mat.Metal); for (int v = 0; v < Point; v++) for (int u = 0; u < Point; u++) all[(py * Point + v) * N + px * Point + u] = m; continue; } }
+            for (int v = 0; v < Point; v++) for (int u = 0; u < Point; u++)
+            {
+                int x = X0 + px * Point + u, y = Y0 + py * Point + v; bool rock = same || kept[i];
+                if (!rock)
+                {
+                    float wx = x + (Noise(x, y, 43, 10) - .5f) * 17, wy = y + (Noise(x, y, 43, 11) - .5f) * 17, fx = Math.Clamp((wx + .5f) / Point - .5f, 0, W - 1.001f), fy = Math.Clamp((wy + .5f) / Point - .5f, 0, H - 1.001f); int ax = (int)fx, ay = (int)fy, k = ay * W + ax; fx -= ax; fy -= ay;
+                    float f = ((s[k] * (1 - fx) + s[k + 1] * fx) * (1 - fy) + (s[k + W] * (1 - fx) + s[k + W + 1] * fx) * fy) / 255; rock = f + (Noise(x, y, 15, 12) - .5f) * .34f + (Noise(x, y, 5, 13) - .5f) * .16f > .5f && !Clear_(x, y);
+                }
+                if (!rock) continue; int kx = x + (int)((Noise(x, y, 40, 14) - .5f) * 40), ky = y + (int)((Noise(x, y, 40, 15) - .5f) * 40); all[(py * Point + v) * N + px * Point + u] = (byte)Stones[KindAt(Math.Clamp(kx / Point, 0, W - 1), Math.Clamp(ky / Point, 0, H - 1))];
+            }
+        }
+        return all;
     }
 
     // ---- to be looked at

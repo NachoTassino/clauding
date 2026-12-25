@@ -60,6 +60,23 @@ public partial class Bodies
     readonly int[] mark;                       // the write in which each cell was last an object's: before it, and after it
     int turn;
     readonly HashSet<int> changed = new HashSet<int>();      // the blocks where the terrain is not as it was
+    // the window on the level goes along: all of them with it, but for their place in the world, that the physics keep. What is of the terrain is by the number of its block
+    public void Slide(int dx, int dy)
+    {
+        Cells.Slide(solid, dy * grid.W + dx); var by = new Vector2(dx, dy); int bx = dx / Cells.Block, by_ = dy / Cells.Block, across = (grid.W + Cells.Block - 1) / Cells.Block, down = (grid.H + Cells.Block - 1) / Cells.Block;
+        foreach (var b in list)
+        {
+            for (int k = 0; k < b.cells.Count; k++) b.cells[k] = (b.cells[k].x - dx, b.cells[k].y - dy); if (b.cells.Count > 0) { b.x0 -= dx; b.x1 -= dx; b.y0 -= dy; b.y1 -= dy; } b.placed.p -= by; b.sound = false;
+            foreach (var m in new List<Mat>(b.levels.Keys)) b.levels[m] -= dy; if (b.soaked != null && dy != 0) { var wet = new float[grid.H]; var dyes = new byte[2 * grid.H]; for (int y = 0; y < grid.H; y++) if (y + dy >= 0 && y + dy < grid.H) { wet[y] = b.soaked[y + dy]; dyes[2 * y] = b.dyes[2 * (y + dy)]; dyes[2 * y + 1] = b.dyes[2 * (y + dy) + 1]; } b.soaked = wet; b.dyes = dyes; }
+        }
+        foreach (var o in harms.all) o.over -= by; was -= by; for (int k = 0; k < shattered.Count; k++) shattered[k] -= by;
+        var all = new List<KeyValuePair<int, PhysicsBody>>(ground); ground.Clear(); foreach (var (key, g) in all) { int x = key % 1000 - bx, y = key / 1000 - by_; if (key == Edge || x < 0 || y < 0 || x >= across || y >= down) g.Destroy(); else ground[y * 1000 + x] = g; }
+        var late = new List<int>(); foreach (int key in came) { int x = key % 1000 - bx, y = key / 1000 - by_; if (x >= 0 && y >= 0 && x < across && y < down) late.Add(y * 1000 + x); } came.Clear(); foreach (int key in late) came.Add(key); Behind();
+    }
+    // a square of the terrain is another now
+    public void Came(int x0, int y0, int side) { for (int y = y0 / Cells.Block; y < (y0 + side) / Cells.Block; y++) for (int x = x0 / Cells.Block; x < (x0 + side) / Cells.Block; x++) { fresh.Add(y * 1000 + x); if (ground.Remove(y * 1000 + x, out var g)) g.Destroy(); } }
+    readonly HashSet<int> fresh = new HashSet<int>(), came = new HashSet<int>();      // the blocks that have just been brought; and those the physics have not been told of yet
+    const int Apace = 14;                       // of them in a step: they are a long way off, and all at once would hold up the game
     public IEnumerable<PhysicsBody> Grounds => ground.Values;
     const int Edge = -1;                       // the key in `ground` of the walls around the world
     readonly bool[] solid;                     // the terrain: what stands still
@@ -318,8 +335,10 @@ public partial class Bodies
     }
     bool Live(Body b) => b.x1 < b.x0 || grid.Live(b.x0, b.y0, b.x1, b.y1);
 
+    int Off(int key) => Mathf.Abs(key % 1000 * Cells.Block - about.x) + Mathf.Abs(key / 1000 * Cells.Block - about.y); (int x, int y) about;
     void Go(Player player)
     {
+        if (player != null) about = (player.Cx, player.Cy);
         shattered.Clear(); Hangs();
         Scorch();
         if (list.Count > 0) Ground();
@@ -819,14 +838,14 @@ public partial class Bodies
         // from the bottom up, straight over the array, by strips a block wide, all at once: this runs every step
         int w = grid.W, across = (w + Cells.Block - 1) / Cells.Block;
         var mat = grid.mat; var held = grid.held;
-        var touched = new bool[(grid.H + Cells.Block - 1) / Cells.Block * across];
+        bool brought = fresh.Count > 0; var touched = new bool[(grid.H + Cells.Block - 1) / Cells.Block * across];
         Parallel.For(0, across, strip =>
         {
             // (only where something has changed; and what is over that, as a powder is held by what is under it)
             bool under = false;
             for (int by = 0; by * Cells.Block < grid.H; by++)
             {
-              if (surveyed && !under && !grid.Stirred(by * across + strip)) continue;
+              if (surveyed && !under && !grid.Stirred(by * across + strip) && !(brought && fresh.Contains(by * 1000 + strip))) continue;
               for (int y = by * Cells.Block, y1 = Mathf.Min(y + Cells.Block, grid.H); y < y1; y++)
                 for (int i = y * w + strip * Cells.Block, end = Mathf.Min(i + Cells.Block, (y + 1) * w); i < end; i++)
                 {
@@ -843,7 +862,10 @@ public partial class Bodies
         });
         surveyed = true;
         changed.Clear();
-        for (int k = 0; k < touched.Length; k++) if (touched[k]) changed.Add(k / across * 1000 + k % across);
+        for (int k = 0; k < touched.Length; k++) if (touched[k]) { int key = k / across * 1000 + k % across; if (fresh.Contains(key)) came.Add(key); else { changed.Add(key); came.Remove(key); } }
+        if (brought) { foreach (int key in fresh) came.Add(key); fresh.Clear(); }
+        // (at once when all of it has just come; and the nearest first, by where he is)
+        if (came.Count > 0) { var next = new List<int>(came); if (ground.Count == 0) { } else if (next.Count > Apace) { next.Sort((a, b) => Off(a).CompareTo(Off(b))); next.RemoveRange(Apace, next.Count - Apace); } foreach (int key in next) { changed.Add(key); came.Remove(key); } }
         if (!ground.ContainsKey(Edge))
         {
             // the edge of the world stops objects as it stops matter, even where the floor has been eaten away
@@ -861,7 +883,7 @@ public partial class Bodies
             {
                 int x0 = bx * B, y0 = by * B, x1 = Mathf.Min(x0 + B, grid.W) - 1, y1 = Mathf.Min(y0 + B, grid.H) - 1;
                 int key = by * 1000 + bx;
-                if (ground.TryGetValue(key, out var old)) { if (!changed.Contains(key)) continue; old.Destroy(); }
+                if (came.Contains(key)) continue; if (ground.TryGetValue(key, out var old)) { if (!changed.Contains(key)) continue; old.Destroy(); }
                 var def = PhysicsBodyDefinition.defaultDefinition;
                 def.type = PhysicsBody.BodyType.Static;
                 var body = App.Physics.CreateBody(def);

@@ -19,14 +19,16 @@ public class Sheaf : MemoryStream
 // and sparks, is not kept. Materials, parts and ready-made objects go by name, so that a later version, with others or in another order, still reads it
 public partial class App
 {
-    const string Mark = "COREFALL"; const int Format = 6; public const string Slot = "partida.sav";
+    const string Mark = "COREFALL"; const int Format = 7; public const string Slot = "partida.sav";
     public static bool Saved => File.Exists(Path.Combine(Game.Folder, Slot)) || File.Exists(Path.Combine(Game.Folder, Slot + ".bak"));
     Task writing;
 
     public void Write(BinaryWriter w)
     {
         w.Write(Mark); w.Write(Format); w.Write(Core.Material.All.Length); for (int i = 0; i < Core.Material.All.Length; i++) w.Write(((Mat)i).ToString());
-        grid.Write(w); player.Write(w); bodies.Write(w);
+        // of a level, only what is not as its map has it
+        w.Write(level != null); if (level != null) { level.Write(w); w.Write(steps); for (int y = 0; y < Level.Down; y++) for (int x = 0; x < Level.Across; x++) { bool worked = grid.Worked(x, y, true); w.Write(worked); if (worked) { var all = grid.Take(x, y); Sheaf.Put(w, all, all.Length); } } } else grid.Write(w);
+        player.Write(w); bodies.Write(w);
         foreach (var a in arms) { w.Write(a != null); a?.Write(w); }
         foreach (var i in pack.items) w.Write(i?.name ?? ""); foreach (var b in pack.bag) w.Write(b is Part p ? p.name : b is Item i ? i.name : "");
         w.Write(held); w.Write(armed); w.Write(immortal); w.Write(endless); w.Write(limitless); w.Write(vitals); w.Write(brush.ToString()); w.Write(radius); w.Write(steps);
@@ -44,8 +46,10 @@ public partial class App
         var mats = new byte[256]; int n = r.ReadInt32(); if (n < 0 || n > 256) throw new InvalidDataException("materials"); for (int i = 0; i < n; i++) mats[i] = (byte)Of(r.ReadString());
         bodies?.Clear(); signs.Clear(); kept.Clear(); sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots(); exhaust = new Exhaust(); bolts = new Bolts();
         // (one of before the room was tall opens in a room as it was then)
+        level = format > 6 && r.ReadBoolean() ? Level.Read(r, mats) : null; if (level != null) { Sized(Level.W, Level.H); grid = new Cells(W, H, 7); level.All(); r.ReadInt32(); for (int y = 0; y < Level.Down; y++) for (int x = 0; x < Level.Across; x++) { bool worked = r.ReadBoolean(); var made = worked ? r.ReadBytes(Cells.Complete) : level.Bring(level.zx + x, level.zy + y); if (made.Length < Cells.Plain || worked && made.Length < Cells.Complete) throw new EndOfStreamException(); grid.Put(x, y, made, worked ? mats : null); } } Fit(); if (level != null) goto made_;
         long at = r.BaseStream.Position; int wide = r.ReadInt32(), high = r.ReadInt32(); r.BaseStream.Position = at; if (high == 484 && wide <= 5400) Sized(5400, 484); else if (wide == Wide && high == High) Sized(wide, high); else throw new InvalidDataException("a room of another size");
-        grid = new Cells(W, H, 7); grid.Read(r, mats, format); player = new Player(grid, Home.x, Home.y, r); bodies = new Bodies(grid); bodies.Read(r, mats);
+        grid = new Cells(W, H, 7); grid.Read(r, mats, format);
+        made_: player = new Player(grid, Home.x, Home.y, r); bodies = new Bodies(grid); bodies.Read(r, mats);
         for (int i = 0; i < arms.Length; i++) arms[i] = r.ReadBoolean() ? Weapon.Read(r) : null;
         for (int i = 0; i < pack.items.Length; i++) pack.items[i] = Thing(r.ReadString()) as Item; for (int i = 0; i < pack.bag.Length; i++) pack.bag[i] = Thing(r.ReadString());
         held = Mathf.Clamp(r.ReadInt32(), 0, arms.Length + pack.items.Length - 1); bool shoots = r.ReadBoolean(); immortal = r.ReadBoolean(); endless = r.ReadBoolean(); limitless = r.ReadBoolean(); vitals = r.ReadBoolean(); brush = Of(r.ReadString()); radius = Mathf.Clamp(r.ReadInt32(), 1, 61); steps = r.ReadInt32();
@@ -84,14 +88,15 @@ public partial class App
 
 public partial class Bodies
 {
-    public void Write(BinaryWriter w)
+    // `from`: where their places are told from
+    public void Write(BinaryWriter w, List<Body> of = null, Vector2 from = default)
     {
-        var all = list.FindAll(b => b.shape.Count > 0); w.Write(all.Count);
+        var all = (of ?? list).FindAll(b => b.shape.Count > 0); w.Write(all.Count);
         foreach (var b in all)
         {
             var s = b.shape; var p = b.physics; w.Write((byte)b.mat); w.Write(b.prop?.name ?? ""); w.Write(s.W); w.Write(s.H); w.Write(s.Mx); w.Write(s.My);
             foreach (bool f in s.full) w.Write(f); w.Write(s.tone); w.Write(s.burn); w.Write(s.charge); w.Write(s.made);
-            var at = p.position; w.Write(at.x); w.Write(at.y); w.Write(p.rotation.cos); w.Write(p.rotation.sin); var v = p.linearVelocity; w.Write(v.x); w.Write(v.y); w.Write(p.angularVelocity); w.Write(b.prop != null && b.prop.Lamp ? Kept(b) : b.owed);
+            var at = p.position - from / Unit; w.Write(at.x); w.Write(at.y); w.Write(p.rotation.cos); w.Write(p.rotation.sin); var v = p.linearVelocity; w.Write(v.x); w.Write(v.y); w.Write(p.angularVelocity); w.Write(b.prop != null && b.prop.Lamp ? Kept(b) : b.owed);
             var k = b.barrel; w.Write(k != null); if (k == null) continue;
             w.Write(k.life); w.Write(k.left); w.Write(k.owed); w.Write(k.hurt); w.Write(k.since); w.Write(k.tick); w.Write(k.fuse); w.Write(k.holes.Count); foreach (var (hu, hv, du, dv) in k.holes) { w.Write(hu); w.Write(hv); w.Write(du); w.Write(dv); }
         }
@@ -102,14 +107,14 @@ public partial class Bodies
     void Recall(Body b, int k) { int way = k & 3, hp = k / (8 * 360); b.turned = way >= 2; b.dead = (k & 4) != 0; b.lean = k / 8 % 360 * Mathf.Deg2Rad; if (hp > 0 || b.dead) b.hp = hp; if (way == 1 || way == 2) Fix(b); }
 
     // each takes the cells it had, which were saved as empty
-    public void Read(BinaryReader r, byte[] mats)
+    public void Read(BinaryReader r, byte[] mats, Vector2 from = default)
     {
         for (int n = r.ReadInt32(); n > 0; n--)
         {
             var mat = (Mat)mats[r.ReadByte()]; string name = r.ReadString(); int w = r.ReadInt32(), h = r.ReadInt32(); if (w < 1 || h < 1 || w > App.W || h > App.W) throw new InvalidDataException("an object of " + w + " x " + h);
             float mx = r.ReadSingle(), my = r.ReadSingle(); var s = new Shape(w, h); var full = r.ReadBytes(w * h); var tone = r.ReadBytes(w * h); for (int i = 0; i < full.Length; i++) if (full[i] != 0) s.Add(i % w, i / w, tone[i]);
             r.ReadBytes(w * h).CopyTo(s.burn, 0); r.ReadBytes(w * h).CopyTo(s.charge, 0); r.ReadBytes(w * h).CopyTo(s.made, 0); for (int i = 0; i < s.made.Length; i++) s.made[i] = mats[s.made[i]]; s.Mx = mx; s.My = my;
-            var at = new Vector2(r.ReadSingle(), r.ReadSingle()); float cos = r.ReadSingle(), sin = r.ReadSingle(); var turn = PhysicsRotate.FromRadians(MathF.Atan2(sin, cos));
+            var at = new Vector2(r.ReadSingle(), r.ReadSingle()) + from / Unit; float cos = r.ReadSingle(), sin = r.ReadSingle(); var turn = PhysicsRotate.FromRadians(MathF.Atan2(sin, cos));
             var speed = new Vector2(r.ReadSingle(), r.ReadSingle()); float spin = r.ReadSingle(); int owed = r.ReadInt32(); Barrel k = null;
             if (r.ReadBoolean()) { k = new Barrel { life = r.ReadInt32(), left = r.ReadSingle(), owed = r.ReadInt32(), hurt = r.ReadBoolean(), since = r.ReadInt32(), tick = r.ReadInt32(), fuse = r.ReadInt32() }; k.was = k.life * 60 - k.owed; for (int i = r.ReadInt32(); i > 0; i--) k.holes.Add((r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32())); }
             if (mat == Mat.Air || s.Count == 0) continue;

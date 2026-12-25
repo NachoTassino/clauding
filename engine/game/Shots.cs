@@ -14,6 +14,10 @@ public class Shots
     readonly List<(Vector2 from, Vector2 to, int age, Color hue)> bolts = new List<(Vector2, Vector2, int, Color)>();      // of those that are there at once
     public readonly List<(Vector2 at, int wide)> struck = new List<(Vector2 at, int wide)>();      // in the last step, for whoever makes it heard
     public int Count => list.Count;
+    public void Slide(Vector2 by)
+    {
+        foreach (var s in list) { s.at -= by; s.from -= by; } for (int k = 0; k < rings.Count; k++) rings[k] = (rings[k].at - by, rings[k].r, rings[k].age, rings[k].hue); for (int k = 0; k < bolts.Count; k++) bolts[k] = (bolts[k].from - by, bolts[k].to - by, bolts[k].age, bolts[k].hue); for (int k = 0; k < struck.Count; k++) struck[k] = (struck[k].at - by, struck[k].wide);
+    }
     public float Reached { get { float x = 0; foreach (var s in list) x = Mathf.Max(x, s.at.x); return x; } }      // the furthest to the right: for the self-test
     public float Height => list.Count == 0 ? 0 : list[0].at.y;
     const float Wet = .7f;                     // how much of its way it makes under a liquid; out of it, it goes on as before

@@ -178,9 +178,14 @@ public partial class Actors
     public Vector2? Nearest(Vector2 from, float least, HashSet<object> but, Actor by) { if (by != null) return by.him && There ? Him : by.foe?.Middle; Vector2? goal = null; foreach (var a in list) { if (a.Dead || but != null && but.Contains(a)) continue; float far = (a.Middle - from).magnitude; if (far < least) (least, goal) = (far, a.Middle); } return goal; }
 
     // ---- saved with the rest: those alive, where and how they are
-    public void Write(BinaryWriter w) { var all = list.FindAll(a => !a.Dead); w.Write(all.Count); foreach (var a in all) { w.Write(a.type.id); w.Write(a.x); w.Write(a.y); w.Write(a.life); w.Write(a.home.x); w.Write(a.home.y); w.Write(a.facing); w.Write(a.calm); w.Write(a.brood); } }
-    public void Read(BinaryReader r)
+    public void Slide(int dx, int dy)
     {
-        for (int n = r.ReadInt32(); n > 0; n--) { var t = ActorType.Of(r.ReadString()); var a = new Actor { type = t, x = r.ReadSingle(), y = r.ReadSingle(), life = r.ReadSingle(), home = new Vector2(r.ReadSingle(), r.ReadSingle()), facing = r.ReadInt32() < 0 ? -1 : 1, calm = r.ReadInt32(), brood = r.ReadInt32() }; a.goal = a.home; if (t == null) continue; a.state = t.lies ? Actor.State.Rests : Actor.State.Wanders; a.life = Mathf.Clamp(a.life, 1, t.life); list.Add(a); }
+        var by = new Vector2(dx, dy); nav.Forget(); foreach (var a in list) { a.x -= dx; a.y -= dy; a.heed -= by; a.home -= by; a.goal -= by; if (a.way != null) for (int k = 0; k < a.way.Count; k++) a.way[k] = (a.way[k].x - dx, a.way[k].y - dy); }
+    }
+    // `from`: where their places are told from
+    public void Write(BinaryWriter w, List<Actor> of = null, Vector2 from = default) { var all = (of ?? list).FindAll(a => !a.Dead); w.Write(all.Count); foreach (var a in all) { w.Write(a.type.id); w.Write(a.x - from.x); w.Write(a.y - from.y); w.Write(a.life); w.Write(a.home.x - from.x); w.Write(a.home.y - from.y); w.Write(a.facing); w.Write(a.calm); w.Write(a.brood); } }
+    public void Read(BinaryReader r, Vector2 from = default)
+    {
+        for (int n = r.ReadInt32(); n > 0; n--) { var t = ActorType.Of(r.ReadString()); var a = new Actor { type = t, x = r.ReadSingle() + from.x, y = r.ReadSingle() + from.y, life = r.ReadSingle(), home = new Vector2(r.ReadSingle() + from.x, r.ReadSingle() + from.y), facing = r.ReadInt32() < 0 ? -1 : 1, calm = r.ReadInt32(), brood = r.ReadInt32() }; a.goal = a.home; if (t == null) continue; a.state = t.lies ? Actor.State.Rests : Actor.State.Wanders; a.life = Mathf.Clamp(a.life, 1, t.life); list.Add(a); }
     }
 }

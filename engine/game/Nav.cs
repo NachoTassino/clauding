@@ -10,6 +10,7 @@ public class Nav
     readonly float[] cost; readonly int[] from, mark; readonly byte[] air; int tour; readonly PriorityQueue<int, float> open = new PriorityQueue<int, float>();
     public Nav(Cells g) { this.g = g; w = g.W / N; h = g.H / N; int n = w * h; full = new byte[n]; seen = new int[n]; cost = new float[n]; from = new int[n]; mark = new int[n]; air = new byte[n]; }
     public void Tick() => now++;
+    public void Forget() => now += Stale;             // all of it is looked at again
 
     // 0: free; 1: something stands there; 2: and it is too hard to dig
     int Full(int x, int y)
