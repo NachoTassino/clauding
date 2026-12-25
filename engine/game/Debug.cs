@@ -9,6 +9,7 @@ public partial class App
     // `about`: what is seen, for the options
     public sealed class Sign_ { public string id, name, about; public Action<App, Pen> draws; }
     static readonly Color Good = new Color(.35f, .95f, .45f), Idle = new Color(.6f, .62f, .7f), Waits = new Color(.35f, .55f, 1), Hot = new Color(1, .5f, .15f), Bad = new Color(1, .25f, .25f), His = new Color(.3f, .95f, 1), Odd_ = new Color(.95f, .45f, 1), Gold = new Color(1, .85f, .3f);
+    static readonly string[] States = { "descansa", "pasea", "busca", "persigue", "huye", "muerta" };      // (as Actor.State)
     readonly List<(int x, int y, int r, int age)> booms = new List<(int x, int y, int r, int age)>();
 
     // draws with cells of the room, and leaves out what is not in the window
@@ -38,7 +39,7 @@ public partial class App
             {
                 if (c.Dead || !c.awake) continue; if (c.way != null) for (int k = Math.Max(1, c.at); k < c.way.Count; k++) p.Line(new Vector2(c.way[k - 1].x, c.way[k - 1].y), new Vector2(c.way[k].x, c.way[k].y), Gold);
                 if (c.him) p.Line(c.Middle, new Vector2(a.player.X + Player.Wide * .5f, a.player.Y + Player.Tall * .5f), Bad); else if (c.foe != null) p.Line(c.Middle, c.foe.Middle, Odd_); else if (c.since < 300) p.Line(c.Middle, c.heed, Idle);
-                p.Say(a.bar, c.x, c.y + c.H + 12, c.type.name + "  " + c.state + "  " + Mathf.CeilToInt(c.life));
+                p.Say(a.bar, c.x, c.y + c.H + 12, c.type.name + "  " + States[(int)c.state] + "  " + Mathf.CeilToInt(c.life));
             }
         } },
         new Sign_ { id = "bodies", name = "Colisión de objetos", about = "Las formas que usa la física. Verde: en movimiento. Gris: quieto. Azul: espera su turno", draws = (a, p) =>
