@@ -408,6 +408,22 @@ Luz y vista son dos cosas (`game/Sight.cs`): la luz dice qué está iluminado; l
 - **Los actores y lo disparado** se ven solo en línea recta y mientras los mira, aunque estén iluminados y se vea el lugar; de lejos, además, solo si están iluminados. También los tiros propios; la luz de un tiro sí se ve. Lo que provocan al pegar sí se ve. Hoy el único actor es el muñeco de prueba; los que haya después se marcan con `Body.Actor`.
 - **Y**, o el botón de la luna, la saca y la pone, para probar.
 
+## Qué se actualiza y cuándo
+
+`game/Sim/Zones.cs`. La sala va en **bloques** de 64 x 64, cada uno con el rectángulo de lo que se movió (nada más se revisa), y en **zonas** de 512 x 512:
+
+- **Cerca:** las que tocan las 9 pantallas de alrededor del jugador, a lo ancho y a lo alto: siempre.
+- **Recién dejadas:** 5 segundos más. Así termina lo que él provocó.
+- **Lejos:** por turnos de un segundo, dos zonas a la vez y solo las que tienen algo pendiente. En su turno van a la velocidad de siempre: **por bloques enteros, nunca en cámara lenta**. Fuera de su turno esperan tal cual, con sus objetos y criaturas.
+
+Líquidos y polvos se mueven con varios núcleos, por franjas de 128 celdas (primero las pares, después las impares, con los dados de cada franja aparte para que salga siempre igual). Fuego, gases, electricidad y lo que se desprende van después, de a uno. Las pruebas no usan zonas salvo la suya.
+
+La memoria de lo que no se usa se le devuelve a Windows al empezar (`Program.Slim`). Toda la sala sigue en memoria: guardar zonas en disco (streaming de verdad) recién hace falta con un mundo más grande.
+
+**Modo debug** (F10 y opciones, solapa Debug): `game/Debug.cs`. Cada cosa que se puede ver es una fila de `App.Signs_`; una nueva aparece sola en el menú (y necesita su frase en `texts/en.txt`).
+
+**Movimiento parejo:** el jugador se dibuja entre su posición de antes y la de después del último paso (`App.HeAt`), y él, la ventana y los fondos se ubican al píxel, no por celdas.
+
 ## La placa de video
 
 La simulación y lo que él ve los calcula el procesador; el último paso, juntar la sala, los fondos en capas, la oscuridad y las luces, lo hace la placa (`src/Card.cs`, `art/shaders/room.hlsl`) con Direct3D 12. Si no hay placa que pueda, o falla, lo hace el procesador como antes (`Backdrop.Deep` y `Sight.Lay`) y se ve igual. **Quien cambie uno cambia el otro**: `--try-input` compara los dos y avisa si se separan. Después de tocar `room.hlsl`: `Corefall.exe --shader art/shaders` (usa el compilador que trae Unity; `--by <carpeta>` para otro) y volver a compilar el juego. Con `-renderer direct3d11` dibuja el procesador.

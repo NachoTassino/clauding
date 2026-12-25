@@ -10,7 +10,7 @@ namespace Core
     public sealed partial class Cells
     {
         public readonly float[] warmth;
-        float[] warmer;                                    // that of the next look
+        readonly float[][] warmer;                         // that of the next look, of the blocks where there is any
         static readonly float[] Carries = Array.ConvertAll(Material.All, m => m.warms);
         static readonly float[] Points = { 60, 130, 205, 245 };      // by Material.melting: that of any flame, of lava, of thermite, of plasma
         const float Lava_ = 190, Flame_ = 125, Coals = 165, Thermite_ = 235, Plasma_ = 255, Thaws = 40;
@@ -39,10 +39,20 @@ namespace Core
             {
                 Parallel.For(0, sites.Count, n =>
                 {
-                    int b = sites[n]; var found = ripe[b]; found.Clear();
-                    for (int y = b / bw * Block, y1 = Math.Min(y + Block, H); y < y1; y++) for (int x = b % bw * Block, x1 = Math.Min(x + Block, W), i = y * W + x; x < x1; x++, i++) if (Carries[mat[i]] > 0) Warm(x, y, i, found); else warmer[i] = 0;
+                    int b = sites[n]; var found = ripe[b]; found.Clear(); var next = warmer[b] ??= new float[Block * Block];
+                    for (int y = b / bw * Block, y1 = Math.Min(y + Block, H); y < y1; y++) for (int x = b % bw * Block, x1 = Math.Min(x + Block, W), i = y * W + x; x < x1; x++, i++)
+                    {
+                        byte m = mat[i]; if (Carries[m] <= 0) { next[(y & Block - 1) * Block + (x & Block - 1)] = 0; continue; }
+                        // well inside something of one kind that gives none of its own, as most of the ground is: what the rest comes to there
+                        if (Whole_[m] > 0 && x > 0 && y > 0 && x < W - 1 && y < H - 1 && mat[i - 1] == m && mat[i + 1] == m && mat[i - W] == m && mat[i + W] == m)
+                        {
+                            float now = warmth[i], about = warmth[i - 1] + warmth[i + 1] + warmth[i - W] + warmth[i + W]; if (now + about == 0) { next[(y & Block - 1) * Block + (x & Block - 1)] = 0; continue; }
+                            Ends(m, i, Math.Max(0, now - (Carries[m] < .2f ? .00035f : .000015f) * now + Whole_[m] * (about - 4 * now)), found, next);
+                        }
+                        else Warm(x, y, i, found, next);
+                    }
                 });
-                Parallel.For(0, sites.Count, n => { int b = sites[n], x = b % bw * Block; for (int y = b / bw * Block, y1 = Math.Min(y + Block, H); y < y1; y++) Array.Copy(warmer, y * W + x, warmth, y * W + x, Math.Min(Block, W - x)); });
+                Parallel.For(0, sites.Count, n => { int b = sites[n], x = b % bw * Block; for (int y = b / bw * Block, y1 = Math.Min(y + Block, H); y < y1; y++) Array.Copy(warmer[b], (y & Block - 1) * Block, warmth, y * W + x, Math.Min(Block, W - x)); });
             }
             foreach (int b in sites)
                 foreach (var (i, melts) in ripe[b])
@@ -69,13 +79,14 @@ namespace Core
                     warmed[b] = hot; if (!hot && was) for (int y = by * Block, y1 = Math.Min(y + Block, H); y < y1; y++) Array.Clear(warmth, y * W + bx * Block, Math.Min(Block, W - bx * Block));
                 }
             });
-            sites.Clear(); for (int by = 0; by < bh; by++) for (int bx = 0; bx < bw; bx++) { bool any = false; for (int v = Math.Max(0, by - 1); v <= Math.Min(bh - 1, by + 1) && !any; v++) for (int u = Math.Max(0, bx - 1); u <= Math.Min(bw - 1, bx + 1); u++) any |= warmed[v * bw + u]; near[by * bw + bx] = any; if (any) sites.Add(by * bw + bx); }
+            sites.Clear(); for (int by = 0; by < bh; by++) for (int bx = 0; bx < bw; bx++) { bool any = false; for (int v = Math.Max(0, by - 1); v <= Math.Min(bh - 1, by + 1) && !any; v++) for (int u = Math.Max(0, bx - 1); u <= Math.Min(bw - 1, bx + 1); u++) any |= warmed[v * bw + u]; near[by * bw + bx] = any; if (any) sites.Add(by * bw + bx); else warmer[by * bw + bx] = null; }
         }
 
         // (no more than a quarter of the difference, or with four about it a cell would overshoot, and it would run away)
         // between two that carry it so well, what gets over: that of the worse of them, mostly
         static float Over(float a, float b) => a * b * 2 / (a + b + .2f);
-        void Warm(int x, int y, int i, List<(int i, bool melts)> found)
+        static readonly float[] Whole_ = Array.ConvertAll(Material.All, m => m.burns == 0 && m.kind == Kind.Static && m.warms > 0 ? .25f * Over(m.warms, m.warms) : 0);
+        void Warm(int x, int y, int i, List<(int i, bool melts)> found, float[] next)
         {
             byte m = mat[i]; float own = Carries[m];
             bool molten = Kinds[m] == Kind.Liquid; float now = warmth[i], gains = -(own < .2f ? .00035f : .000015f) * now;      // (stone loses it inside too: it is as large as the world)
@@ -97,7 +108,11 @@ namespace Core
                     if (from > now) gains += .12f * (from - now); break;
                 }
             }
-            float then = Math.Max(0, now + gains); warmer[i] = then;
+            Ends(m, i, Math.Max(0, now + gains), found, next);
+        }
+        void Ends(byte m, int i, float then, List<(int i, bool melts)> found, float[] next)
+        {
+            next[(i / W & Block - 1) * Block + (i % W & Block - 1)] = then;
             if ((m == (byte)Mat.Ice || m == (byte)Mat.Snow) && then >= Thaws) { found.Add((i, true)); return; }
             if (Material.All[m].melts != Mat.Air && Kinds[m] != Kind.Liquid && Material.All[m].melting < 3 && then >= Point(m)) found.Add((i, true)); else if (then > 140 && Metal[m] != 0 && m != (byte)Mat.Coal && Kinds[m] == Kind.Static) found.Add((i, false));
         }

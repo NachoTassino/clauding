@@ -98,7 +98,7 @@ namespace Core
                                 if (kind == Kind.Liquid && vx[i] == 0 && vy[i] == 0 && x > 0 && y > 0 && x < W - 1 && Still(i)) { side[i] = 0; alone[i] = false; continue; }
                                 if (y > 0 && x > 0 && x < W - 1 && (mat[i - W] == Gas || mat[i - 1] == Gas || mat[i + 1] == Gas || mat[i - W - 1] == Gas || mat[i - W + 1] == Gas)) later.Add(y * W + (leftward ? W - 1 - x : x)); else Move(x, y, i, kind);
                             }
-                            else if (kind != Kind.Static || charge[i] != 0 || life[i] != 0 && Fused[m] || Crust(m) || Odd[m]) later.Add(y * W + (leftward ? W - 1 - x : x));
+                            else if (kind != Kind.Static || charge[i] != 0 || life[i] != 0 && Fused[m] || Crust(m) && (life[i] != 0 && !held[i] || m == (byte)Mat.Ice) || Odd[m]) later.Add(y * W + (leftward ? W - 1 - x : x));
                         }
                     }
             }

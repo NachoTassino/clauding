@@ -45,9 +45,9 @@ namespace Core
             W = w; H = h; this.seed = seed | 1;
             mat = new byte[w * h]; shade = new byte[w * h]; vx = new float[w * h]; vy = new float[w * h];
             life = new byte[w * h]; charge = new byte[w * h]; stamp = new byte[w * h]; roamed = new byte[w * h]; side = new sbyte[w * h]; alone = new bool[w * h];
-            warmth = new float[w * h]; warmer = new float[w * h]; made = new byte[w * h]; lay = new int[w * h]; held = new bool[w * h]; calm = new bool[w * h]; seen = new int[w * h]; node = new int[w * h]; spot = new int[w * h];
+            warmth = new float[w * h]; made = new byte[w * h]; lay = new int[w * h]; held = new bool[w * h]; calm = new bool[w * h]; seen = new int[w * h]; node = new int[w * h]; spot = new int[w * h];
             bw = (w + Block - 1) / Block; bh = (h + Block - 1) / Block;
-            warmed = new bool[bw * bh]; near = new bool[bw * bh]; ripe = new List<(int i, bool melts)>[bw * bh]; for (int i = 0; i < ripe.Length; i++) ripe[i] = new List<(int i, bool melts)>();
+            warmer = new float[bw * bh][]; warmed = new bool[bw * bh]; near = new bool[bw * bh]; ripe = new List<(int i, bool melts)>[bw * bh]; for (int i = 0; i < ripe.Length; i++) ripe[i] = new List<(int i, bool melts)>();
             spared = new Marks(W * H); behind = new Marks(W * H); touched = new int[bw * bh]; wets = new bool[bw * bh]; now = new Rect[bw * bh]; nowX = new ulong[bw * bh]; nowY = new ulong[bw * bh]; nextX = new ulong[bw * bh]; nextY = new ulong[bw * bh]; live = new bool[bw * bh]; fresh = new bool[bw * bh]; Array.Fill(live, true);
             zw = (bw + Side - 1) / Side; zh = (bh + Side - 1) / Side; until = new int[zw * zh]; near_ = new bool[zw * zh];
             for (int i = 0; i < shade.Length; i++) shade[i] = (byte)Roll();

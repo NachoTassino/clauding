@@ -48,6 +48,10 @@ public static class Program
         all.Add(new Runs { who = m, start = Of("Start"), update = Do("Update"), late = Do("LateUpdate"), gui = Do("OnGUI") });
     }
 
+    // What it took to make the room is given back, and of what is left only what is used stays in memory: Windows keeps the rest aside, and brings it as he gets there
+    [System.Runtime.InteropServices.DllImport("psapi")] static extern bool EmptyWorkingSet(IntPtr process);
+    public static void Slim() { GC.Collect(2, GCCollectionMode.Aggressive, true, true); if (OperatingSystem.IsWindows()) EmptyWorkingSet(Process.GetCurrentProcess().Handle); }
+
     static App running;
     internal static string Said(string[] a, string name) { int i = Array.IndexOf(a, name); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 

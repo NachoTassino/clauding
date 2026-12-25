@@ -27,7 +27,7 @@ public class Front
         switch (page)
         {
             case Page.Title:
-                if (App.Saved) Do("Continuar", () => { bool read = app.Load(); if (read) app.settled = -1; Go(Page.None); if (!read) { Go(Page.Title); says = "No se pudo leer la partida guardada"; } });
+                if (App.Saved) Do("Continuar", () => { bool read = app.Load(); if (read) { app.settled = -1; Program.Slim(); } Go(Page.None); if (!read) { Go(Page.Title); says = "No se pudo leer la partida guardada"; } });
                 Do("Partida nueva", () => { if (App.Saved) Ask(Page.Title); else Begin(); }); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Salir", () => Application.Quit()); break;
             case Page.Sure: Do("No, volver", () => Go(back)); Do("Sí, empezar de nuevo", Begin); break;
             case Page.Pause: Do("Seguir", () => Go(Page.None)); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Guardar y volver al título", () => { app.Save(true); app.Reset(); Go(Page.Title); }); Do("Guardar y salir", () => { app.Leave(); Application.Quit(); }); break;
@@ -55,7 +55,7 @@ public class Front
     }
     void Open(Page to) { var from = page; Go(to); back = from; }
     void Ask(Page from) { Go(Page.Sure); back = from; }
-    void Begin() { app.Kit(); if (app.settled < 0) app.Reset(); app.settled = -1; Go(Page.None); }
+    void Begin() { app.Kit(); if (app.settled < 0) app.Reset(); app.settled = -1; Go(Page.None); Program.Slim(); }
 
     // the key for what was asked. One that did something else of these changes places with it
     void Take(int at)
