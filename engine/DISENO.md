@@ -427,7 +427,7 @@ Un colector de chatarra naufraga en el espacio por no poder pagar combustible y 
 
 ## Fondos y luces
 
-**Fondos** (`Backdrop.cs`). Sólo se ven: no cambian nada del juego. Se eligen con F o en la barra, y la elección queda guardada en las opciones. Cada uno es un lugar en el espacio hecho del material de su suelo: el cielo, la tierra lejana en siluetas planas sobre su bruma, y la cercana. Sin huesos, sin objetos gigantes en el cielo y sin volúmenes que parezcan 3D. Lo lejano acompaña a la vista; la luz los ilumina. Uno nuevo es una fila en `All`, con `Land`:
+**Fondos** (`Backdrop.cs`). Sólo se ven: no cambian nada del juego. Se eligen con F o en la barra, y la elección queda guardada en las opciones. Cada uno es un lugar en el espacio hecho del material de su suelo: el cielo, la tierra lejana en siluetas planas sobre su bruma, y la cercana. Sin huesos, sin objetos gigantes en el cielo y sin volúmenes que parezcan 3D. No usan nada de las texturas del terreno: tienen dibujo propio, más grande, más calmo y más oscuro, para que nadie confunda el paisaje con lo que se pisa. Lo lejano acompaña a la vista; la luz los ilumina. Uno nuevo es una fila en `All`, con `Land`:
 
 - Asteroide: piedra pelada, un cinturón de escombros y polvo, y la señal a lo lejos.
 - Luna gris: algo tapa el sol y sólo se ve su borde. Aprobado por el usuario: no tocar.
