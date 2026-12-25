@@ -27,7 +27,7 @@ partial class SelfTest
             Bare(); app.bodies.Clear(); Fill(app.grid, Mat.Rock, 300, 12, 306, 120); Fill(app.grid, Mat.Rock, 300, 115, 420, 120); app.player.MoveTo(700, 12);
             var b = app.Put(new Vector2(345, p.mount == Prop.Mount.None ? 20 : 60), p); if (b == null) { wrong.Add(p.name + " not put"); continue; }
             Go(5); var at = b.physics.position; Go(80); bool stays = b.Lit && (p.mount == Prop.Mount.None ? !b.hung : b.hung && (b.physics.position - at).magnitude < .001f); if (!stays) wrong.Add(p.name + " does not stay"); if (b.hung && !Rests(b)) wrong.Add(p.name + " touches nothing");
-            float light = 0; Color32 tint = default; for (int i = 0; i < 100; i++) { app.Step(); app.Draw(); int x = b.x1 + 7, y = b.y1 > 40 && b.y0 < 20 ? b.y1 - 4 : (b.y0 + b.y1) / 2; if (app.glow.At(x, y) > light) { light = app.glow.At(x, y); tint = app.glow.Tint(x, y); } }
+            float light = 0; Color32 tint = default; for (int i = 0; i < (p.beat == Prop.Beat.Breath ? 270 : 100); i++) { app.Step(); app.Draw(); int x = b.x1 + 7, y = b.y1 > 40 && b.y0 < 20 ? b.y1 - 4 : (b.y0 + b.y1) / 2; if (app.glow.At(x, y) > light) { light = app.glow.At(x, y); tint = app.glow.Tint(x, y); } }
             if (light < least) (least, dim) = (light, p.name); var c = p.shed; if (light < (p.grown != null ? .05f : .1f) || light > .49f) wrong.Add(p.name + " gives " + light.ToString("0.00"));
             if (c.r > c.b + .4f && tint.r < tint.b + 50 || c.b > c.r + .4f && tint.b < tint.r + 50 || c.g > c.r + .4f && tint.g < tint.r + 50) wrong.Add(p.name + " is of another colour: " + tint.r + " " + tint.g + " " + tint.b);
         }

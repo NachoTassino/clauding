@@ -8,7 +8,7 @@ using static Brush;
 // it is seen twice: the stars; what is in the sky; the land in three, from the mountains to what is near; and the walls of the caves, in three as well
 public static partial class Skies
 {
-    public static readonly (string file, Func<List<(string name, int wide, Color32[] p)>> of)[] Layered = { ("moon", MoonLayers) };
+    public static readonly (string file, Func<List<(string name, int wide, Color32[] p)>> of)[] Layered = { ("moon", MoonLayers), ("asteroid", AsteroidLayers), ("basalt", BasaltLayers), ("ice", IceLayers), ("geode", GeodeLayers), ("rust", RustLayers) };
     static Color32 Own(Color c) => new Color32((byte)(c.r * 255 + .5f), (byte)(c.g * 255 + .5f), (byte)(c.b * 255 + .5f), (byte)(c.a * 255 + .5f));
 
     // a country as wide as wanted, a stretch at a time: each is made with some more at its sides, for the shadows that come from there
@@ -26,7 +26,7 @@ public static partial class Skies
     static (float edge, float id, float dx, float dy) Shards(float x, float y, int seed) { int a = (int)MathF.Floor(x), b = (int)MathF.Floor(y); float near = 9, next = 9, id = 0, ox = 0, oy = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) { int i = a + u, j = b + v; float dx = x - i - Hash(i, j, seed), dy = y - j - Hash(i, j, seed + 1), d = dx * dx + dy * dy; if (d < near) { next = near; near = d; id = Hash(i, j, seed + 2); ox = dx; oy = dy; } else if (d < next) next = d; } return (MathF.Sqrt(next) - MathF.Sqrt(near), id, ox, oy); }
 
     // The back wall of a cave: rock in slabs, lit from above and from the left. `open`: how much of it is not there, and lets what is further be seen; `size`: of its shapes, in cells; `light`: how bright it is
-    static (string, int, Color32[]) Wall(string name, int wide, int high, int seed, float open, float size, float light, uint dark, uint pale, int colours)
+    static (string, int, Color32[]) Wall(string name, int wide, int high, int seed, float open, float size, float light, uint dark, uint pale, int colours, uint vein = 0, float beds = 0)
     {
         float Gap(float x, float y) { float bx = (Folds(x / 170, y / 170, seed + 10, 3) - .5f) * size * .9f, by = (Folds(x / 170, y / 170, seed + 14, 3) - .5f) * size * .7f; return Folds((x + bx) / (size * 1.7f), (y + by) / size, seed, 3, .42f) - (1 - open); }      // over 0: open
         float High(float x, float y)
@@ -38,7 +38,10 @@ public static partial class Skies
         Parallel.For(0, high, y => { for (int x = 0; x < wide; x++)
         {
             int i = y * wide + x; there[i] = open <= 0 || Gap(x, y) <= 0; float dx = (High(x + 1.5f, y) - High(x - 1.5f, y)) / 3, dy = (High(x, y + 1.5f) - High(x, y - 1.5f)) / 3, n = 1 / MathF.Sqrt(dx * dx + dy * dy + 1), lit = Math.Clamp((dx * .42f - dy * .74f + .46f) * n, 0, 1.2f);
-            float stain = Folds(x / 190f, y / 130f, seed + 80, 4), grain = Hash(x, y, seed + 90); float v = lit * light * (.45f + 1.05f * stain) * (grain > .985f ? 1.35f : grain < .02f ? .65f : 1); c[i] = C3.Mix(low, top, Math.Clamp(v, 0, 1));
+            float stain = Folds(x / 190f, y / 130f, seed + 80, 4), grain = Hash(x, y, seed + 90); float v = lit * light * (.45f + 1.05f * stain) * (grain > .985f ? 1.35f : grain < .02f ? .65f : 1); if (beds > 0) { float bed = Folds(x / 340f, (y + (Folds(x / 220f, y / 160f, seed + 97, 2) - .5f) * 40) / 7f, seed + 95, 2); v *= 1 - beds * .7f + beds * 1.4f * bed; }
+            c[i] = C3.Mix(low, top, Math.Clamp(v, 0, 1)); if (vein == 0) continue;
+            // (what runs through it and shines: thin, broken, and here and there)
+            float run = MathF.Abs(Folds((x + Folds(x / 60f, y / 60f, seed + 101, 2) * 50) / 130f, (y + Folds(x / 60f, y / 60f, seed + 103, 2) * 50) / 130f, seed + 100, 3) - .5f), some = Smooth(.52f, .68f, Folds(x / 210f, y / 170f, seed + 106, 3)), near = some * (Smooth(.0055f, .0015f, run) * .42f + Smooth(.03f, 0, run) * .1f); if (near > .01f) c[i] = C3.Mix(c[i], vein, near * (.55f + .45f * light));
         } });
         // no crumb of it hangs in the air, and no small hole goes through
         var seen = new bool[c.Length]; var part = new List<int>(); for (int s = 0; s < c.Length && open > 0; s++)
@@ -80,4 +83,25 @@ public static partial class Skies
         Land("far", 1580, 2550, true, -30, 232, 1000, .0056f, 1, 1.5f, .74f, 0x17171a, 44, true); Land("mid", 2240, 2570, false, -50, 208, 700, .006f, 1.1f, .9f, .82f, 0x151517, 44, false, .62f); Land("near", 3060, 2620, false, -80, 176, 420, .0066f, 1, .5f, .84f, 0x121214, 44, false, .14f);
         all.Add(Wall("cave1", 2070, 1000, 2600, 0, 190, .5f, 0x040405, 0x1b1b1f, 26)); all.Add(Wall("cave2", 2730, 1320, 2700, .5f, 170, .55f, 0x050506, 0x29292d, 30)); all.Add(Wall("cave3", 3520, 1700, 2800, .46f, 150, .6f, 0x060607, 0x38383b, 34)); return all;
     }
+
+    // the other five: the same countries, paints and skies as in Skies.cs, each piece apart. `tall`: how high things stand in each of the three; the seeds are others than those of the sheets, but for the furthest
+    static List<(string, int, Color32[])> Apart(Air air, Action<C3[], (C3 c, float much)[]> also, Func<int, bool, float, float, World> world, int seed, (float far, float mid, float near) tall, Func<float, float, Func<Spot, C3>> paint, uint rim, (uint far, uint pale, uint vein, float beds) rock, float light = 1)
+    {
+        var all = new List<(string, int, Color32[])>(); var gas = new (C3 c, float much)[W * H]; var stars = Sky(air, gas); also?.Invoke(stars, gas); all.Add(("stars", W, Pixels(stars, null, 60, .8f, false)));
+        // (its clouds in few steps, as all else)
+        var cloud = new Color32[W * H]; for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { var (c, k) = gas[y * W + x]; int n = (int)(k * 24 + Cross[(y & 3) * 4 + (x & 3)] / 16f); if (n == 0) continue; byte By(float v) => (byte)Math.Clamp((int)(v * 255 + .5f), 0, 255); cloud[y * W + x] = new Color32(By(c.r), By(c.g), By(c.b), (byte)Math.Min(255, n * 255 / 24)); } all.Add(("sky", W, cloud));
+        const float Shear = .371f; void Land(string name, int wide, int s, bool far, float foot, float horizon, int to, float fast, float t, float thick, float k) { var (c, there) = Broad(wide, x0 => world(s, far, x0, Shear), foot, horizon, to, fast, t, rim, paint(thick, k * light)); all.Add((name, wide, Pixels(c, there, 46, .5f, true, wide, H))); }
+        Land("far", 1580, seed, true, -30, 232, 1000, .0056f, tall.far, 1.3f, .74f); Land("mid", 2240, seed + 700, false, -50, 208, 700, .006f, tall.mid, .9f, .8f); Land("near", 3060, seed + 1400, false, -80, 176, 420, .0066f, tall.near, .5f, .8f);
+        C3 dark = rock.far, pale = rock.pale; uint Of(C3 c) => (uint)(c.r * 255 + .5f) << 16 | (uint)(c.g * 255 + .5f) << 8 | (uint)(c.b * 255 + .5f); foreach (var (name, wide, high, s, open, size, l, k, colours) in new[] { ("cave1", 2070, 1000, seed + 2000, 0f, 190f, .5f, .48f, 28), ("cave2", 2730, 1320, seed + 2100, .5f, 170f, .55f, .73f, 34), ("cave3", 3520, 1700, seed + 2200, .46f, 150f, .6f, 1f, 40) }) all.Add(Wall(name, wide, high, s, open, size, l, Of(dark), Of(C3.Mix(dark, pale, k)), colours, rock.vein, rock.beds)); return all;
+    }
+    static List<(string, int, Color32[])> AsteroidLayers() => Apart(AsteroidAir, (stars, gas) =>
+    {
+        // the belt goes with its clouds, and so does the signal
+        var belt = new C3[W * H]; for (int i = 0; i < belt.Length; i++) belt[i] = new C3(-1, 0, 0); Belt(belt); for (int i = 0; i < belt.Length; i++) if (belt[i].r >= 0) gas[i] = (belt[i], 1);
+        var told = new C3[W * H]; Signal(told, 690, 345, 0x9fd0c4); for (int i = 0; i < told.Length; i++) { float k = Math.Max(told[i].r, Math.Max(told[i].g, told[i].b)) / .82f - .035f; if (k > 0) { C3 one = 0x9fd0c4; var (c, much) = gas[i]; gas[i] = (C3.Mix(c, one, k / (k + much * (1 - k))), k + much * (1 - k)); } }
+    }, (s, far, x0, shear) => Pitted(s, far, x0, shear), 2050, (1.25f, 1.05f, .95f), AsteroidPaint(), 0xdfe2dc, (0x050607, 0x34383c, 0, .15f));
+    static List<(string, int, Color32[])> BasaltLayers() => Apart(BasaltAir, null, (s, far, x0, shear) => Columns(s, far, x0, shear), 2130, (1.3f, 1, .85f), BasaltPaint(), 0xe8a27a, (0x070506, 0x3a2f2f, 0xd2561a, .1f));
+    static List<(string, int, Color32[])> IceLayers() => Apart(IceAir, null, (s, far, x0, shear) => Broken(s, far, x0, shear), 2250, (1.5f, 1.1f, .95f), IcePaint(), 0xd4f0ec, (0x030809, 0x244a54, 0x49b8c0, .35f), .92f);
+    static List<(string, int, Color32[])> GeodeLayers() => Apart(GeodeAir, null, (s, far, x0, shear) => Prisms(s, far, x0, shear), 2350, (1.45f, 1.1f, .95f), GeodePaint(), 0xe2ccff, (0x060409, 0x37284a, 0x8a56d0, .1f));
+    static List<(string, int, Color32[])> RustLayers() => Apart(RustAir, null, (s, far, x0, shear) => Tables(s, far, x0, shear), 2450, (1.35f, 1, .9f), RustPaint(), 0xffcf96, (0x080504, 0x4a2c1f, 0, .75f));
 }

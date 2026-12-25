@@ -12,29 +12,31 @@ public static class Backdrop
 {
     public const int W = 1024, H = 512;
     const float Follows = .72f;                 // how much of the way of the view the sky goes with it
-    public class Look { public string name, file; public Color32[] near, far; public Layer[] layers; public bool ready; }
+    public class Look { public string name, file; public Color32[] near, far; public Layer[] layers; public bool ready; public uint mist; }
     // `goes`: how much of the way of the view it goes, against it; `x`, `y`: what of it is at the bottom left corner of the window when he begins; `lit`: how much of the light of the room gets to it
-    public class Layer { public string file; public float goes, lit; public int x, y, w, h; public byte[] i; public Color32[] few, whole; }
+    public class Layer { public string file; public float goes, lit; public int x, y, w, h, sky; public bool round; public byte[] i; public Color32[] few, whole; }
     public const int Begins = 1280;             // the row at the foot of the window when he begins
 
     // from the nearest to the furthest: the walls of the caves, three; the land, three; what is in the sky, and the stars
     const int Walls = 3, Lands = 3;
-    static Layer[] Layers(int near, int mid, int far, int sky, int skyY) => new[]
+    // (where each of the three of the land stands is worked out from its own skyline, see Load: `Stands` over the foot of the window)
+    static readonly int[] Stands = { 256, 292, 328 };
+    static Layer[] Layers() => new[]
     {
         new Layer { file = "cave3", goes = .74f, lit = 1, x = 50 }, new Layer { file = "cave2", goes = .5f, lit = .75f, x = 50 }, new Layer { file = "cave1", goes = .3f, lit = .5f, x = 50 },
-        new Layer { file = "near", goes = .6f, lit = .9f, x = 50, y = near }, new Layer { file = "mid", goes = .35f, lit = .6f, x = 50, y = mid }, new Layer { file = "far", goes = .15f, lit = .35f, x = 50, y = far },
-        new Layer { file = "SKY", goes = .05f, lit = .12f, x = sky, y = skyY }, new Layer { file = "stars", goes = .02f, lit = .12f, x = 50, y = 20 },
+        new Layer { file = "near", goes = .6f, lit = .9f, x = 50 }, new Layer { file = "mid", goes = .35f, lit = .6f, x = 50 }, new Layer { file = "far", goes = .15f, lit = .35f, x = 50 },
+        new Layer { file = "SKY", goes = .05f, lit = .12f, x = -60, y = -25 }, new Layer { file = "stars", goes = .02f, lit = .12f, x = 50, y = 20 },
     };
 
     public static readonly Look[] All =
     {
         new Look { name = "Sin fondo" },
-        new Look { name = "Asteroide", file = "asteroid" },
-        new Look { name = "Luna gris", file = "moon", layers = Layers(-143, -108, -62, -60, -25) },
-        new Look { name = "Basalto", file = "basalt" },
-        new Look { name = "Luna de hielo", file = "ice" },
-        new Look { name = "Geoda", file = "geode" },
-        new Look { name = "Desierto de óxido", file = "rust" },
+        new Look { name = "Asteroide", file = "asteroid", layers = Layers(), mist = 0x1b2026 },
+        new Look { name = "Luna gris", file = "moon", layers = Layers(), mist = 0x2b2824 },
+        new Look { name = "Basalto", file = "basalt", layers = Layers(), mist = 0x32140b },
+        new Look { name = "Luna de hielo", file = "ice", layers = Layers(), mist = 0x12323a },
+        new Look { name = "Geoda", file = "geode", layers = Layers(), mist = 0x23152f },
+        new Look { name = "Desierto de óxido", file = "rust", layers = Layers(), mist = 0x38190f },
     };
     // read apart, the first time it is asked for; until then the one before is seen
     static int chosen, shown; static Task painting;
@@ -50,28 +52,29 @@ public static class Backdrop
     static Color32[] Of(string name) { string file = System.IO.Path.Combine(AppContext.BaseDirectory, "art", "backdrops", name + ".png"); var t = Texture2D.Load(file); if (t != null && t.width == W && t.height == H) return t.GetPixels32(); Program.Log("no backdrop of 1024 x 512: " + file); return null; }
     static bool Load(Look l, Layer a)
     {
-        string file = System.IO.Path.Combine(AppContext.BaseDirectory, "art", "backdrops", l.file + "-layer-" + (a.file == "SKY" ? l.file : a.file) + ".png"); var t = Texture2D.Load(file); if (t == null) { Program.Log("no layer: " + file); return false; } (a.w, a.h) = (t.width, t.height); var p = t.GetPixels32(); if (a.file == "SKY") { a.whole = p; return true; }
+        string file = System.IO.Path.Combine(AppContext.BaseDirectory, "art", "backdrops", l.file + "-layer-" + (a.file != "SKY" ? a.file : l.file == "moon" ? "moon" : "sky") + ".png"); var t = Texture2D.Load(file); if (t == null) { Program.Log("no layer: " + file); return false; } (a.w, a.h) = (t.width, t.height); var p = t.GetPixels32(); if (a.file == "SKY") { a.whole = p; if (a.w == W) (a.x, a.y, a.goes, a.round) = (0, -46, .045f, true); return true; }      // (clouds as wide as the sky, that meet themselves at their sides)
+        if (a.file == "stars" && a.h == H) (a.x, a.y) = (10, -20);
         // (of few colours: one byte for each cell, and 0 where there is nothing)
-        var found = new System.Collections.Generic.Dictionary<int, byte>(); var few = new Color32[256]; var i = new byte[p.Length]; for (int k = 0; k < p.Length; k++) { var c = p[k]; if (c.a < 128) continue; int key = c.r | c.g << 8 | c.b << 16; if (!found.TryGetValue(key, out byte n)) { if (found.Count == 255) { Program.Log("more than 255 colours: " + file); return false; } found[key] = n = (byte)(found.Count + 1); few[n] = new Color32(c.r, c.g, c.b, 255); } i[k] = n; } a.i = i; a.few = few; return true;
+        var found = new System.Collections.Generic.Dictionary<int, byte>(); var few = new Color32[256]; var i = new byte[p.Length]; for (int k = 0; k < p.Length; k++) { var c = p[k]; if (c.a < 128) continue; int key = c.r | c.g << 8 | c.b << 16; if (!found.TryGetValue(key, out byte n)) { if (found.Count == 255) { Program.Log("more than 255 colours: " + file); return false; } found[key] = n = (byte)(found.Count + 1); few[n] = new Color32(c.r, c.g, c.b, 255); } i[k] = n; } a.i = i; a.few = few; int land = Array.IndexOf(l.layers, a) - Walls; if (land < 0 || land >= Lands) return true;
+        var tops = new int[a.w / 16]; for (int n = 0; n < tops.Length; n++) { int v = a.h - 1; while (v > 0 && i[v * a.w + n * 16] == 0) v--; tops[n] = v; } Array.Sort(tops); a.y = tops[tops.Length / 2] - Stands[land]; a.sky = tops[tops.Length / 2]; return true;
     }
 
     // one row of the room as it is seen in layers. `left`, `low`: the cell at the bottom left corner of the window; `step`: how much of a cell of the picture goes to one of the room, less than 1 when more of the room is seen than the layers are made for
     static void Deep(Color32[] into, int start, int y, int from, int count, Glow glow, int ground, int left, int low, float step)
     {
-        var l = All[shown]; var light = new Glow.Ray(glow, from, y); Span<int> row = stackalloc int[8], shift = stackalloc int[8]; for (int n = 0; n < 8; n++) { var a = l.layers[n]; int r = Mathf.FloorToInt((y - low) * step + a.goes * (n < Walls ? low : low - Begins)) + a.y; row[n] = Mathf.Clamp(r, 0, a.h - 1) * a.w; if (n >= Walls && n < 7 && r >= a.h || n == 6 && r < 0) row[n] = -1; shift[n] = Mathf.FloorToInt(a.goes * left) + a.x; }
-        float mist = .5f * Mathf.Exp(-Mathf.Max(0, row[5] < 0 ? 300 : row[5] / l.layers[5].w - 236) / 46f); bool edge = y > ground - 34 && y <= ground, under = y <= ground - 34;
+        var l = All[shown]; var dust = new Color32((byte)(l.mist >> 16), (byte)(l.mist >> 8), (byte)l.mist, 255); var light = new Glow.Ray(glow, from, y); Span<int> row = stackalloc int[8], shift = stackalloc int[8]; for (int n = 0; n < 8; n++) { var a = l.layers[n]; int r = Mathf.FloorToInt((y - low) * step + a.goes * (n < Walls ? low : low - Begins)) + a.y; row[n] = Mathf.Clamp(r, 0, a.h - 1) * a.w; if (n >= Walls && n < 7 && r >= a.h || n == 6 && r < 0) row[n] = -1; shift[n] = Mathf.FloorToInt(a.goes * left) + a.x; }
+        float mist = .5f * Mathf.Exp(-Mathf.Max(0, row[5] < 0 ? 300 : row[5] / l.layers[5].w - l.layers[5].sky + 30) / 46f); bool edge = y > ground - 34 && y <= ground, under = y <= ground - 34;
         for (int k = 0; k < count; k++)
         {
             int x = from + k, at = step == 1 ? x - left : Mathf.FloorToInt((x - left) * step); Color32 c = default; float lit = 1; bool seen = false, cave = under || edge && y < ground - 4 - 28 * Skin.Value(x, 0, 34, 40, 77);
             for (int n = cave ? 0 : Walls, end = cave ? Walls : Walls + Lands; n < end; n++) { if (row[n] < 0) continue; var a = l.layers[n]; int u = at + shift[n]; u = u < 0 ? 0 : u >= a.w ? a.w - 1 : u; byte i = a.i[row[n] + u]; if (i == 0) continue; c = a.few[i]; lit = a.lit; seen = true; break; }
             if (!seen)
             {
-                var s = l.layers[7]; int u = Mathf.Clamp(at + shift[7], 0, s.w - 1); c = s.few[Math.Max((byte)1, s.i[row[7] + u])]; lit = s.lit; var m = l.layers[6]; u = at + shift[6]; if (row[6] >= 0 && u >= 0 && u < m.w) { var q = m.whole[row[6] + u]; if (q.a > 0) c = Color32.Lerp(c, new Color32(q.r, q.g, q.b, 255), q.a / 255f); } if (mist > .01f) c = Color32.Lerp(c, Dust, mist);
+                var s = l.layers[7]; int u = Mathf.Clamp(at + shift[7], 0, s.w - 1); c = s.few[Math.Max((byte)1, s.i[row[7] + u])]; lit = s.lit; var m = l.layers[6]; u = at + shift[6]; if (m.round) u &= W - 1; if (row[6] >= 0 && u >= 0 && u < m.w) { var q = m.whole[row[6] + u]; if (q.a > 0) c = Color32.Lerp(c, new Color32(q.r, q.g, q.b, 255), q.a / 255f); } if (mist > .01f) c = Color32.Lerp(c, dust, mist);
             }
             var g = light.Next(); if (g.x + g.y + g.z > .02f) c = new Color32(Lit(c.r, g.x * lit), Lit(c.g, g.y * lit), Lit(c.b, g.z * lit), 255); into[start + k] = c;
         }
     }
-    static readonly Color32 Dust = new Color32(0x2b, 0x28, 0x24, 255);
     public static bool Layered => All[shown].ready;
     public static void Wait() { painting?.Wait(); if (All[chosen].near != null || All[chosen].file == null) shown = chosen; }
     public static bool Shows { get { if (shown != chosen && All[chosen].near != null) shown = chosen; return All[shown].near != null; } }

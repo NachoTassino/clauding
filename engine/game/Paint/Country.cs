@@ -22,12 +22,12 @@ public static partial class Skies
     {
         public const int K = 3, G = 1024 * K; public readonly float[] h = new float[G * G], id = new float[G * G], m = new float[G * G], lit = new float[G * G], ao = new float[G * G], glow = new float[G * G];
         // `low`: how high the sun stands, as a slope; it comes from the left, a little from before
-        // `x0`: where it begins, for a country wider than one sheet
-        public readonly float x0;
-        public World(Func<float, float, (float h, float id, float m)> f, float low, int open, int shines, float strong, float x0 = 0)
+        // for a country wider than one sheet: `x0`, where it begins; `shear`: its sheets come round every 1024, so further on they are taken from so much further back for each cell, and it is another place
+        public readonly float x0, shear;
+        public World(Func<float, float, (float h, float id, float m)> f, float low, int open, int shines, float strong, float x0 = 0, float shear = 0)
         {
-            this.x0 = x0;
-            Parallel.For(0, G, z => { for (int x = 0; x < G; x++) { int i = z * G + x; (h[i], id[i], m[i]) = f(x / (float)K + x0, z / (float)K); } }); var wide = Blur(h, open * K);
+            this.x0 = x0; this.shear = shear;
+            Parallel.For(0, G, z => { for (int x = 0; x < G; x++) { int i = z * G + x; (h[i], id[i], m[i]) = f(x / (float)K + x0, z / (float)K + (x / (float)K + x0) * shear); } }); var wide = Blur(h, open * K);
             Parallel.For(0, G, z => { for (int x = 0; x < G; x++)
             {
                 int i = z * G + x; float here = h[i], dx = (H0(x + 1, z) - H0(x - 1, z)) * .5f * K, dz = (H0(x, z + 1) - H0(x, z - 1)) * .5f * K; if (Math.Abs(dx) > 4 || Math.Abs(dz) > 4) dx = dz = 0; float l = 1 / MathF.Sqrt(dx * dx + dz * dz + 1), dark = 0;
@@ -70,7 +70,7 @@ public static partial class Skies
                 for (float g = 0; g < to * K && up < H * K; g += 1 + g * .00045f)
                 {
                     int gz = (int)g % G, i = gz * G + gx; float z = g / K, s = 1 / (1 + z * fast), high = w.h[i]; int y = (int)((horizon - (horizon - foot) * s + high * s * tall) * K); float jump = high - last, over = (z - lastZ) + .001f; last = high; lastZ = z; if (y <= up) continue; if (y > H * K) y = H * K;
-                    var p = new Spot { x = gx / (float)K + w.x0, z = z, h = high, id = w.id[i], m = w.m[i], lit = w.lit[i], ao = w.ao[i], glow = w.glow[i], d = z / to, steep = jump / over }; p.side = jump > 1.1f && p.steep > 2.4f || g == 0 && y > up + 4 * K;      // (the cut where the picture begins is a wall too)
+                    var p = new Spot { x = gx / (float)K + w.x0, z = z + (gx / (float)K + w.x0) * w.shear, h = high, id = w.id[i], m = w.m[i], lit = w.lit[i], ao = w.ao[i], glow = w.glow[i], d = z / to, steep = jump / over }; p.side = jump > 1.1f && p.steep > 2.4f || g == 0 && y > up + 4 * K;      // (the cut where the picture begins is a wall too)
                     float before = w.H0(gx, gz + 3 * K / 2); p.lip = !p.side && w.H0(gx, gz - 2) < high - 1.6f || !p.side && w.H0(gx - 2, gz) < high - 1.6f;
                     if (p.side) { float across = g == 0 ? (w.H0(gx + 30, gz) - w.H0(gx - 30, gz)) * .3f : w.H0(gx + 5, gz) - w.H0(gx - 5, gz), n = MathF.Sqrt(across * across + (g == 0 ? 60 : jump * jump * .8f)) + .01f; p.face = Math.Clamp(.34f + .8f * across / n + (across < 0 ? -.16f : 0), .04f, 1); }
                     float unit = K * s * tall; if (!p.side) { var q = paint(p); for (int v = up; v < y; v++) { c[v] = q; deep[v] = z; } } else for (int v = up; v < y; v++) { p.below = (y - v) / unit; c[v] = paint(p); deep[v] = z; } up = y;

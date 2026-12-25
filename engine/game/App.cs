@@ -569,7 +569,7 @@ public partial class App : Script
         frames = Time.frameCount;
         uint now = (uint)frames * 2654435761u;
         bool backed = Backdrop.Shows; if (backed) behind ??= new Color32[W * H]; var air = tones[128];
-        var (viewX, viewY, zoom) = View(); int sky = Mathf.FloorToInt(H - (Screen.height - viewY) / zoom), edge = Mathf.FloorToInt(-viewX / zoom); float shows = Screen.width / (float)zoom, step = shows > 1000 ? 900 / shows : 1;
+        var (viewX, viewY, zoom) = View(); int sky = Mathf.FloorToInt(H - (Screen.height - viewY) / zoom), edge = Mathf.FloorToInt(-viewX / zoom); float shows = Screen.width / (float)zoom, step = shows > 900 ? 880 / shows : 1;
         Parallel.For(low, top, y =>
         {
           if (backed) Backdrop.Row(behind, y * W + from, y, from, to - from, glow, H > 484 ? Ground - (Backdrop.Layered ? 0 : 56) : 0, sky, edge, step);

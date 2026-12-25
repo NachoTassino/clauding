@@ -58,13 +58,13 @@ namespace Engine
                 foreach (byte b in all) { crc ^= b; for (int k = 0; k < 8; k++) crc = (crc & 1) != 0 ? crc >> 1 ^ 0xEDB88320 : crc >> 1; }
                 file.Write(Four((uint)data.Length)); file.Write(all); file.Write(Four(~crc));
             }
-            // (of few colours: a list of them and one byte each, a tenth of the size)
-            var few = new Dictionary<int, byte>(); foreach (var c in pixels) { int k = c.r | c.g << 8 | c.b << 16 | c.a << 24; if (c.a != 255 || !few.ContainsKey(k) && few.Count == 256) { few = null; break; } if (!few.ContainsKey(k)) few[k] = (byte)few.Count; }
+            // (of few colours: a list of them and one byte each, a tenth of the size; nothing at all is one of them)
+            var few = new Dictionary<int, byte>(); foreach (var c in pixels) { int k = c.r | c.g << 8 | c.b << 16 | c.a << 24; if (c.a != 255 && k != 0 || !few.ContainsKey(k) && few.Count == 256) { few = null; break; } if (!few.ContainsKey(k)) few[k] = (byte)few.Count; }
             if (few != null)
             {
                 var one = new byte[(width + 1) * height]; for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) { var c = pixels[(height - 1 - y) * width + x]; one[y * (width + 1) + 1 + x] = few[c.r | c.g << 8 | c.b << 16 | c.a << 24]; }
                 var list = new byte[few.Count * 3]; foreach (var e in few) { list[e.Value * 3] = (byte)e.Key; list[e.Value * 3 + 1] = (byte)(e.Key >> 8); list[e.Value * 3 + 2] = (byte)(e.Key >> 16); }
-                var small = new MemoryStream(); using (var z = new ZLibStream(small, CompressionLevel.SmallestSize, true)) z.Write(one); var start = new MemoryStream(); start.Write(Four((uint)width)); start.Write(Four((uint)height)); start.Write(new byte[] { 8, 3, 0, 0, 0 }); Piece("IHDR", start.ToArray()); Piece("PLTE", list); Piece("IDAT", small.ToArray()); Piece("IEND", new byte[0]); return file.ToArray();
+                var small = new MemoryStream(); using (var z = new ZLibStream(small, CompressionLevel.SmallestSize, true)) z.Write(one); var start = new MemoryStream(); start.Write(Four((uint)width)); start.Write(Four((uint)height)); start.Write(new byte[] { 8, 3, 0, 0, 0 }); Piece("IHDR", start.ToArray()); Piece("PLTE", list); if (few.TryGetValue(0, out byte none)) { var seen = new byte[none + 1]; Array.Fill(seen, (byte)255); seen[none] = 0; Piece("tRNS", seen); } Piece("IDAT", small.ToArray()); Piece("IEND", new byte[0]); return file.ToArray();
             }
             var head = new MemoryStream(); head.Write(Four((uint)width)); head.Write(Four((uint)height)); head.Write(new byte[] { 8, 6, 0, 0, 0 });
             Piece("IHDR", head.ToArray()); Piece("IDAT", packed.ToArray()); Piece("IEND", new byte[0]); return file.ToArray();
