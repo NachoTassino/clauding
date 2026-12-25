@@ -467,6 +467,14 @@ public partial class App : Script
         return (Mathf.Clamp((int)(-x / scale) - 40, 0, W), Mathf.Clamp((int)((Screen.width - x) / scale) + 40, 0, W));
     }
 
+    // the cells whose light is worked out: nine windows, the one shown in the middle, as far as there is room; for the self-test, all
+    (int x0, int y0, int x1, int y1) About()
+    {
+        if (SelfTest.Wanted || far || eye == null) return (0, 0, W, H);
+        var (x, y, scale) = View(); int wide = Screen.width / scale + 1, high = Screen.height / scale + 1, left = Mathf.FloorToInt(-x / scale), low = Mathf.FloorToInt(H - (Screen.height - y) / scale);
+        return (Mathf.Clamp(left - wide, 0, W), Mathf.Clamp(low - high, 0, H), Mathf.Clamp(left + 2 * wide, 0, W), Mathf.Clamp(low + 2 * high, 0, H));
+    }
+
     Vector2 MouseCell()
     {
         var (x, y, scale) = View();
@@ -530,7 +538,7 @@ public partial class App : Script
             tones = new Color32[Core.Material.All.Length * 256];
             for (int i = 0; i < tones.Length; i++) tones[i] = Colour((byte)(i >> 8), (byte)i);
         }
-        var (from, to) = Shown();
+        var (from, to) = Shown(); var (x0, y0, x1, y1) = About();
         for (int y = 0; y < H; y++) System.Array.Clear(own, y * W + from, to - from);
         foreach (var b in bodies.list) if (b.prop != null && b.x1 >= from && b.x0 < to) { byte sheet = (byte)(b.prop.Lamp ? 2 : 1); foreach (var (cx, cy) in b.cells) if (cx >= from && cx < to) own[cy * W + cx] = sheet; }
         // by rows, on every core; so its flicker comes from a sum, not from the dice, which only one thread may throw
@@ -573,9 +581,9 @@ public partial class App : Script
         exhaust.Draw(pixels, grid, glow);
         if (dark && sight != null)
         {
-            sight.Work(grid, EyeCell.x, EyeCell.y, bodies.list);
+            sight.Work(grid, EyeCell.x, EyeCell.y, bodies.list, glow, from, to);
             foreach (var b in bodies.list) if (b.Actor && b.x1 >= from && b.x0 < to) Hide(b, backed);
-            sight.Lay(pixels, grid, glow, from, to);
+            sight.Lay(pixels, grid, glow, from, to); sight.Learn(glow, x0, y0, x1, y1, from, to);
         }
         shots.Draw(pixels, grid, glow, dark ? sight : null);
         Companions();
@@ -586,7 +594,7 @@ public partial class App : Script
             for (int k = 0; k <= far; k++) pixels[Mathf.RoundToInt(Mathf.Lerp(a.y, b.y, k / (float)far)) * W + Mathf.RoundToInt(Mathf.Lerp(a.x, b.x, k / (float)far))] = new Color32(255, 217, 76, 255);
         }
         picture.Show(pixels, from, to);
-        glow.Work(grid, from, to, dark ? sight : null);
+        glow.Work(grid, x0, y0, x1, y1, dark ? sight : null);
     }
 
     // his eyes; lying down, by the ground

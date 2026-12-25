@@ -40,8 +40,13 @@ public class Glow
     // no light is left of the room before: it would show him places of the new one
     public void Out() { System.Array.Clear(last); lamps.Clear(); }
 
-    // only about the columns shown: light from further off would be gone before it got there
-    const int Around = 45;
+    // whether a row has any light between two columns
+    public bool Any(int from, int to, int y)
+    {
+        int low = Mathf.Clamp((int)((y + .5f) / Side - .5f), 0, h - 2) * w, end = Mathf.Min(w - 1, to / Side + 1);
+        for (int x = Mathf.Max(0, from / Side - 1); x <= end; x++) { var a = last[low + x]; var b = last[low + w + x]; if (a.x + a.y + a.z + b.x + b.y + b.z > .004f) return true; }
+        return false;
+    }
     // the light at each cell of a row, for the dark (see Sight): it reaches further there than what is laid over the picture. False when there is none
     public bool Row(System.Span<Vector3> into, int y, int from)
     {
@@ -52,12 +57,13 @@ public class Glow
     }
 
     public float Most(int x, int y) { var c = last[Mathf.Clamp(y / Side, 0, h - 1) * w + Mathf.Clamp(x / Side, 0, w - 1)]; return Mathf.Max(c.x, Mathf.Max(c.y, c.z)); }
+    // from (x0, y0) to (x1, y1): what is shown and as much again on every side, that he be shown what was lit there when he comes to it.
     // `sight`: only over what he knows, when there is the dark
-    public void Work(Cells grid, int from, int to, Sight sight = null)
+    public void Work(Cells grid, int x0, int y0, int x1, int y1, Sight sight = null)
     {
-        int a = Mathf.Max(0, from / Side - Around), z = Mathf.Min(w, to / Side + Around), wide = z - a;
+        int a = Mathf.Max(0, x0 / Side), z = Mathf.Min(w, (x1 + Side - 1) / Side), wide = z - a, low = Mathf.Max(0, y0 / Side), top = Mathf.Min(h, (y1 + Side - 1) / Side), high = top - low;
         byte[] mat = grid.mat, charge = grid.charge, life = grid.life;
-        Parallel.For(0, h, y =>
+        Parallel.For(low, top, y =>
         {
             for (int x = a; x < z; x++)
             {
@@ -88,19 +94,19 @@ public class Glow
                 clear[at] = Air + (Wall - Air) * solid / (Side * Side);
             }
         });
-        Load(a, z);
-        foreach (var (at, c) in lamps) { if (at % w < a || at % w >= z) continue; var sum = light[at] + c * .4f; float most = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)); light[at] = most > 1 ? sum / most : sum; }
+        Load(a, z, low, top);
+        foreach (var (at, c) in lamps) { if (at % w < a || at % w >= z || at / w < low || at / w >= top) continue; var sum = light[at] + c * .4f; float most = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)); light[at] = most > 1 ? sum / most : sum; }
         lamps.Clear();
         // it runs along the rows and the columns, both ways, twice: enough to turn round a corner
         for (int round = 0; round < 2; round++)
         {
-            Parallel.For(0, h, y => { Run(y * w + a, 1, wide); Run(y * w + z - 1, -1, wide); });
-            Parallel.For(a, z, x => { Run(x, w, h); Run(x + (h - 1) * w, -w, h); });
+            Parallel.For(low, top, y => { Run(y * w + a, 1, wide); Run(y * w + z - 1, -1, wide); });
+            Parallel.For(a, z, x => { Run(x + low * w, w, high); Run(x + (top - 1) * w, -w, high); });
         }
         // rounded off, and eased from the step before so that flames do not make it jump
-        Parallel.For(0, h, y => Soften(light, soft, y * w + a, 1, wide));
-        Parallel.For(a, z, x => Soften(soft, light, x, w, h));
-        Parallel.For(0, h, y =>
+        Parallel.For(low, top, y => Soften(light, soft, y * w + a, 1, wide));
+        Parallel.For(a, z, x => Soften(soft, light, x + low * w, w, high));
+        Parallel.For(low, top, y =>
         {
             for (int i = y * w + a; i < y * w + z; i++)
             {
@@ -114,11 +120,11 @@ public class Glow
     }
 
     // which crystals are more than half full: each taken whole, as its charge is not even through it
-    void Load(int a, int z)
+    void Load(int a, int z, int low, int top)
     {
         loaded.Clear();
         var seen = new System.Collections.Generic.HashSet<int>();
-        for (int start = 0; start < crystal.Length; start++)
+        for (int start = low * w; start < top * w; start++)
         {
             if (crystal[start] == 0 || start % w < a || start % w >= z || !seen.Add(start)) continue;
             var all = new System.Collections.Generic.List<int> { start }; float held = 0, cells = 0;
@@ -129,7 +135,7 @@ public class Glow
                     for (int u = -1; u <= 1; u++)
                     {
                         int j = (y + v) * w + x + u;
-                        if (x + u >= a && x + u < z && y + v >= 0 && y + v < h && crystal[j] > 0 && seen.Add(j)) all.Add(j);
+                        if (x + u >= a && x + u < z && y + v >= low && y + v < top && crystal[j] > 0 && seen.Add(j)) all.Add(j);
                     }
             }
             if (held > cells * Cells.Full * .5f) loaded.Add(all.ConvertAll(at => (at % w * Side, at / w * Side)));

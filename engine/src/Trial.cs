@@ -28,7 +28,7 @@ static class Trial
         (.2, a => { Say("Y takes the dark away", !a.dark, "dark " + a.dark); Tap(28); }), (.2, a => { Say("and brings it back", a.dark, "dark " + a.dark); Tap(43); }),
         (.3, a => { Say("tab opens the menu", a.menu.open && a.armed, "open " + a.menu.open); a.player.MoveTo(20, 60); Tap(43); Mouse(Sdl.Motion, Middle + new Vector2(200, 0)); Mouse(Sdl.ButtonDown, Middle + new Vector2(200, 0), 1); }),
         (.3, a => { Say("the button shoots", shots > 0, shots + " in the air"); Mouse(Sdl.ButtonUp, Middle, 1); }),
-        (1, a => { took.Sort(); Say("frames", took[took.Count / 2] < 10, took.Count + ", half under " + took[took.Count / 2].ToString("0.0") + " ms, one in a hundred over " + took[took.Count * 99 / 100].ToString("0.0")); water = a.grid.Count(Mat.Water); Tap(41); }),
+        (1, a => { int out_ = 0; for (int y = 0; y < App.H; y++) for (int x = 900; x < 1700; x++) if (a.sight.known[y * App.W + x] > 100) out_++; Say("the light of the next window is learnt from this one", out_ > 1000, out_ + " cells"); took.Sort(); Say("frames", took[took.Count / 2] < 10, took.Count + ", half under " + took[took.Count / 2].ToString("0.0") + " ms, one in a hundred over " + took[took.Count * 99 / 100].ToString("0.0")); water = a.grid.Count(Mat.Water); Tap(41); }),
         (.3, a => { Say("escape stops it", a.front.page == Front.Page.Pause, a.front.page.ToString()); Shot("pausa"); Click(a.front.Middle("Reportar un problema")); }),
         (.6, a => { Say("a report", Reported(a, out string how), how); Shot("reporte"); Click(a.front.Middle("Opciones")); }),
         (.3, a => { Say("the options", a.front.page == Front.Page.Options, a.front.page.ToString()); Shot("opciones"); Click(a.front.Middle("Idioma")); }),

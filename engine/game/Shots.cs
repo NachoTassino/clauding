@@ -234,13 +234,14 @@ public class Shots
     // with the dark, only what he sees of them, and of where they went off what he knows
     public void Draw(Color32[] pixels, Cells grid, Glow glow, Sight sight = null)
     {
-        bool struck = false; float Seen(int x, int y) => sight == null ? 1 : struck ? sight.Known(x, y) : sight.Seen(x, y);
+        bool struck = false, shines = true; float Seen(int x, int y) => sight == null ? 1 : struck ? sight.Known(x, y) : sight.Seen(x, y, shines);
         // laid over what is there; what stands is before it
         void Dot(int x, int y, Color c, float much, bool over = false) { if (!grid.In(x, y) || !over && Stops(grid, x, y)) return; int i = y * grid.W + x; pixels[i] = Color32.Lerp(pixels[i], c, much * Seen(x, y)); }
         void Lamp(Vector2 at, Color hue, float much) { int x = Mathf.FloorToInt(at.x), y = Mathf.FloorToInt(at.y); if (grid.In(x, y)) glow.Lamp(x, y, new Vector3(hue.r, hue.g, hue.b) * much); }      // (its light is seen even where it is not)
         foreach (var s in list)
         {
             var p = s.kind; var hue = Hue(p); int size = p.size, cx = Mathf.FloorToInt(s.at.x), cy = Mathf.FloorToInt(s.at.y); var look = p.look;
+            shines = look is not (Projectile.Look.Solid or Projectile.Look.Saw or Projectile.Look.Drop or Projectile.Look.Cloud);
             if (look == Projectile.Look.Bolt || look == Projectile.Look.Beam || look == Projectile.Look.None) continue;                  // seen once they are there
             if (look == Projectile.Look.Field)
             {
@@ -305,6 +306,7 @@ public class Shots
             if (p.blast > 0 && s.age / Mathf.Max(3, (s.life - s.age) / 10) % 2 == 0) { Dot(cx, cy + size, Color.white, 1); Dot(cx, cy + size + 1, new Color(1, .5f, .1f), 1); Lamp(s.at, new Color(1, .4f, .1f), 1.2f); }
             else if (!dark || look == Projectile.Look.Hole) Lamp(s.at, hue, look == Projectile.Look.Hole ? 1.4f : size > 1 ? 1.8f : .9f);
         }
+        shines = true;
         foreach (var (from, to, age, hue) in bolts)
         {
             // crooked, another way each step, or a straight beam
