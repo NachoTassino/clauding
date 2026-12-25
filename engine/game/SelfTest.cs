@@ -17,6 +17,8 @@ public partial class SelfTest : Script
         get { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "--self-test"); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
     }
     public static bool Wanted => Arg != null;
+    // or the way of a player (see Trial): nothing is left on the desk, nor opened
+    public static bool Tried => Wanted || Array.IndexOf(Environment.GetCommandLineArgs(), "--try-input") >= 0;
     static string[] Sections { get { var a = Environment.GetCommandLineArgs(); int i = Array.IndexOf(a, "--sections"); return i >= 0 && i + 1 < a.Length ? a[i + 1].Split(',') : null; } }
 
     readonly Report report = new Report();

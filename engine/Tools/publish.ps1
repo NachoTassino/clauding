@@ -8,7 +8,9 @@ $to = "Release\Corefall"
 # never from under a game that is being played: then it is made beside it
 $here = (Get-Location).Path; if (Get-Process Corefall -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$here\Release\Corefall\*" }) { $to = "Release\Corefall-nuevo"; "the game is open: made in $to instead" }
 if (Test-Path $to) { Remove-Item $to -Recurse -Force -Confirm:$false -ErrorAction Stop }
-& $dotnet publish engine.csproj -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true -o $to -v q -clp:ErrorsOnly
+# (which it is: the commit, and whether there was more on top of it)
+$version = [regex]::Match((Get-Content src\Game.cs -Raw), 'Version = "([^"]+)"').Groups[1].Value; $commit = git rev-parse --short=7 HEAD; if (git status --porcelain -- .) { $commit += "-mas" }
+& $dotnet publish engine.csproj -c Release -r win-x64 --self-contained -p:PublishReadyToRun=true "-p:InformationalVersion=$version+$commit" -o $to -v q -clp:ErrorsOnly
 if ($LASTEXITCODE -ne 0) { "publish failed"; exit 1 }
 $all = Get-ChildItem $to -Recurse -File; "$($all.Count) files, $([math]::Round(($all | Measure-Object Length -Sum).Sum / 1MB)) MB in $to"
 if ($quick) { exit 0 }

@@ -7,7 +7,7 @@ using Engine;
 // The checks of what a game to be sold needs besides being played: saving, languages, options, sound
 public partial class SelfTest
 {
-    void Release() { Kept(); Spoiled(); Said(); Chosen(); Heard(); }
+    void Release() { Kept(); Spoiled(); Said(); Chosen(); Heard(); Reported(); }
 
     void InFolder(Action does) { string was = Game.Folder; Game.Folder = Path.Combine(Path.GetTempPath(), "corefall-test-" + Guid.NewGuid().ToString("N")); try { does(); } finally { if (Directory.Exists(Game.Folder)) Directory.Delete(Game.Folder, true); Game.Folder = was; } }
 
@@ -41,6 +41,14 @@ public partial class SelfTest
         File.WriteAllBytes(at, new byte[10]); File.WriteAllBytes(at + ".bak", new byte[0]); Is("two spoiled", !app.Load() && app.bodies != null && app.player != null); app.Step(); app.Kit(); app.Reset();
         Add("a spoiled file does not stop the game", wrong.Count == 0, wrong.Count == 0 ? "cut short, the one before it is read; 12 with bytes changed, and none at all" : "WRONG: " + string.Join(", ", wrong));
     });
+
+    // what is made when an error stops the game: with nothing of the room, as it may be what broke, but what was saved last; and never an error of its own
+    void Reported()
+    {
+        string of = Path.Combine(Path.GetTempPath(), "corefall-report-" + System.Diagnostics.Process.GetCurrentProcess().Id); Directory.CreateDirectory(of); string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), made = global::Report.Make(null, null, "Exception: at " + home + "\\x.cs", of); bool good = false; string how = "none";
+        if (made != null) using (var zip = System.IO.Compression.ZipFile.OpenRead(made)) { using var r = new StreamReader(zip.GetEntry("datos.txt").Open()); string text = r.ReadToEnd(); good = text.Contains("~\\x.cs") && !text.Contains(home) && text.Contains(Game.Version); how = text.Length + " letters, his folder told as ~ " + good; }
+        Directory.Delete(of, true); Add("an error leaves a report, without his name", good, how);
+    }
 
     // every name and every word about something is in every language
     void Said()

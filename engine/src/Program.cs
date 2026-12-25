@@ -48,6 +48,7 @@ public static class Program
         all.Add(new Runs { who = m, start = Of("Start"), update = Do("Update"), late = Do("LateUpdate"), gui = Do("OnGUI") });
     }
 
+    static App running;
     internal static string Said(string[] a, string name) { int i = Array.IndexOf(a, name); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
     [STAThread] static int Main(string[] args)
@@ -55,13 +56,14 @@ public static class Program
         Game.Folder = Said(args, "-data") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Game.Name); bool tested = args.Length > 0 && (SelfTest.Wanted || Array.IndexOf(args, "--try-input") >= 0);
         string to = Said(args, "-logFile") ?? Path.Combine(Game.Folder, "log.txt"); if (!tested) Directory.CreateDirectory(Game.Folder);
         try { if (!tested && File.Exists(to)) File.Move(to, Path.ChangeExtension(to, ".old.txt"), true); log = new StreamWriter(to); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }      // (another copy may be writing there)
-        Log(Game.Name + " " + Game.Version + ", " + System.Runtime.InteropServices.RuntimeInformation.OSDescription + ", " + Environment.ProcessorCount + " cores, " + GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1048576 + " MB, .NET " + Environment.Version);
+        Log(Game.Name + " " + Game.Version + " (" + Game.Build + "), " + System.Runtime.InteropServices.RuntimeInformation.OSDescription + ", " + Environment.ProcessorCount + " cores, " + GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1048576 + " MB, .NET " + Environment.Version);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("Exception: " + e.ExceptionObject);
         try { return Run(args); }
         catch (Exception e)
         {
             Log("Exception: " + e);
-            if (!tested) Sdl.SDL_ShowSimpleMessageBox(0x10, Game.Name, Lang.Of("El juego se cerró por un error. Si lo contás, mandá este archivo:") + "\n\n" + to + "\n\n" + e.GetType().Name + ": " + e.Message, IntPtr.Zero);
+            string made = tested ? null : Report.Make(running, null, e.ToString());
+            if (!tested) Sdl.SDL_ShowSimpleMessageBox(0x10, Game.Name, Lang.Of("El juego se cerró por un error. Si lo contás, mandá este archivo:") + "\n\n" + (made ?? to) + "\n\n" + e.GetType().Name + ": " + e.Message, IntPtr.Zero);
             return 1;
         }
     }
@@ -73,7 +75,7 @@ public static class Program
         if (Said(args, "--skies") is string sky) { Textures.PaintSkies(sky, Said(args, "--only")); return 0; }
         Window.none = Array.IndexOf(args, "-batchmode") >= 0; bool trial = Array.IndexOf(args, "--try-input") >= 0, tested = SelfTest.Wanted || trial; int w = int.Parse(Said(args, "-screen-width") ?? "1281"), h = int.Parse(Said(args, "-screen-height") ?? "726");
         if (Window.none) (Screen.width, Screen.height) = (w, h); else Window.Open(w, h, !tested, Said(args, "-renderer"));
-        var app = new GameObject("App").AddComponent<App>();
+        var app = running = new GameObject("App").AddComponent<App>();
         var clock = Stopwatch.StartNew(); double last = 0; bool shown = false;
         while (over == null)
         {

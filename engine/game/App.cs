@@ -248,6 +248,7 @@ public partial class App : Script
     {
         if (SelfTest.Wanted) return;
         var at = Pointer;
+        if (front.page == Front.Page.None) Report.Frame(Time.deltaTime);
         if (front.Update(at)) { pressed = erasing = firing = false; left = right = true; return; }      // (a button still down when it closes does nothing in the room)
         settled = -1;
         if ((unsaved += Time.deltaTime) > 120) { unsaved = 0; Save(false); }

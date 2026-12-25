@@ -7,7 +7,7 @@ using Engine;
 public class Front
 {
     public enum Page { None, Title, Pause, Options, Keys, Sure }
-    public Page page = Page.Title; Page back; readonly App app; int chosen; KeyCode? asked; string says = ""; Vector2 was; int dragged = -1; bool changed;
+    public Page page = Page.Title; Page back; readonly App app; int chosen; KeyCode? asked; string says = ""; bool well, reports; public string reported; Vector2 was; int dragged = -1; bool changed;
     static readonly (KeyCode key, string name)[] Doing = { (KeyCode.A, "Ir a la izquierda"), (KeyCode.D, "Ir a la derecha"), (KeyCode.Space, "Saltar y volar"), (KeyCode.S, "Hundirse"), (KeyCode.LeftControl, "Dibujar o disparar"), (KeyCode.Tab, "Inventario"), (KeyCode.E, "Levantar") };
     sealed class Row { public string name; public Func<string> value; public Action does; public Action<int> turns; public Func<float> share; public Action<float> set; }
     readonly Texture2D white = new Texture2D(1, 1); readonly GUIStyle style = new GUIStyle();
@@ -16,7 +16,7 @@ public class Front
 
     public Front(App app) { this.app = app; white.SetPixel(0, 0, Color.white); white.Apply(); }
     public bool Shows => page != Page.None;
-    public void Go(Page to) { page = to; chosen = 0; asked = null; dragged = -1; says = ""; Sound.Music(to == Page.None ? "juego" : to == Page.Title ? "titulo" : null); if (changed) { changed = false; Options.Keep(); } }
+    public void Go(Page to) { page = to; chosen = 0; asked = null; dragged = -1; says = ""; well = false; Sound.Music(to == Page.None ? "juego" : to == Page.Title ? "titulo" : null); if (changed) { changed = false; Options.Keep(); } }
 
     List<Row> Rows()
     {
@@ -27,9 +27,9 @@ public class Front
         {
             case Page.Title:
                 if (App.Saved) Do("Continuar", () => { bool read = app.Load(); if (read) app.settled = -1; Go(Page.None); if (!read) { Go(Page.Title); says = "No se pudo leer la partida guardada"; } });
-                Do("Partida nueva", () => { if (App.Saved) Ask(Page.Title); else Begin(); }); Do("Opciones", () => Open(Page.Options)); Do("Salir", () => Application.Quit()); break;
+                Do("Partida nueva", () => { if (App.Saved) Ask(Page.Title); else Begin(); }); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Salir", () => Application.Quit()); break;
             case Page.Sure: Do("No, volver", () => Go(back)); Do("Sí, empezar de nuevo", Begin); break;
-            case Page.Pause: Do("Seguir", () => Go(Page.None)); Do("Opciones", () => Open(Page.Options)); Do("Guardar y volver al título", () => { app.Save(true); app.Reset(); Go(Page.Title); }); Do("Guardar y salir", () => { app.Leave(); Application.Quit(); }); break;
+            case Page.Pause: Do("Seguir", () => Go(Page.None)); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Guardar y volver al título", () => { app.Save(true); app.Reset(); Go(Page.Title); }); Do("Guardar y salir", () => { app.Leave(); Application.Quit(); }); break;
             case Page.Options:
                 Bar("Volumen", () => o.all, v => o.all = v); Bar("Efectos", () => o.effects, v => o.effects = v); Bar("Música", () => o.music, v => o.music = v);
                 Flip("Pantalla completa", () => o.full, v => o.full = v); Flip("Sincronizar con la pantalla", () => o.sync, v => o.sync = v);
@@ -80,6 +80,8 @@ public class Front
     public void Draw()
     {
         if (!Shows) return;
+        // (before the menu is laid over it: the picture is of the game)
+        if (reports) { reports = false; reported = Report.Make(app, ScreenCapture.CaptureScreenshotAsTexture(), null, SelfTest.Tried ? Game.Folder : null); well = reported != null; says = well ? "Reporte guardado en el escritorio: mandá ese archivo y contá qué pasó" : "No se pudo guardar el reporte"; if (well && !SelfTest.Tried) Report.Show(reported); }
         Box(new Rect(0, 0, Screen.width, Screen.height), new Color(.03f, .03f, .06f, page == Page.Title ? .8f : .7f));
         var keep = GUI.matrix; GUI.matrix = Matrix4x4.TRS(new Vector2((Screen.width - 1920 * Scale) / 2, (Screen.height - 1080 * Scale) / 2), Quaternion.identity, new Vector3(Scale, Scale, 1));
         var rows = Rows(); chosen = Mathf.Clamp(chosen, 0, rows.Count - 1); float top = At(0, rows.Count).y;
@@ -93,8 +95,8 @@ public class Front
             if (row.share != null) { var bar = Slide(r); Box(bar, new Color(.2f, .2f, .27f)); Box(new Rect(bar.x, bar.y, bar.width * row.share(), bar.height), ink); }
             Say(new Rect(r.x + 24, r.y, r.width - 48, r.height), row.value(), 22, Color.white, TextAnchor.MiddleRight);
         }
-        if (says != "") Say(new Rect(0, top - 70, 1920, 40), says, 22, new Color(1, .5f, .48f));
-        if (page == Page.Title) Say(new Rect(20, 1040, 600, 30), Game.Version, 18, new Color(.6f, .61f, .68f), TextAnchor.MiddleLeft);
+        if (says != "") Say(new Rect(0, top - 70, 1920, 40), says, 22, well ? new Color(.55f, .88f, .6f) : new Color(1, .5f, .48f));
+        if (page == Page.Title) Say(new Rect(20, 1040, 600, 30), Game.Version + "  ·  " + Game.Build, 18, new Color(.6f, .61f, .68f), TextAnchor.MiddleLeft);
         GUI.matrix = keep;
     }
 }

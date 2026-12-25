@@ -509,3 +509,6 @@ Cristales azules = Blue crystals
 Cristales violetas = Violet crystals
 Cristales ámbar = Amber crystals
 Hongos luminosos = Glowing mushrooms
+Reportar un problema = Report a problem
+Reporte guardado en el escritorio: mandá ese archivo y contá qué pasó = Report saved on the desktop: send that file and say what happened
+No se pudo guardar el reporte = The report could not be saved

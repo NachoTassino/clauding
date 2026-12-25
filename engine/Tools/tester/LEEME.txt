@@ -1,0 +1,61 @@
+COREFALL  ·  versión de prueba @VERSION@
+========================================
+
+Gracias por probarlo. Es una sala de pruebas, todavía sin niveles ni enemigos: se
+juega con los materiales, los objetos y las armas. No tiene sonido: es normal.
+
+
+ANTES DE EMPEZAR
+  1. Descomprimí el .zip entero en una carpeta. No lo abras desde adentro del .zip.
+  2. Abrí Corefall.exe. No hay que instalar nada.
+  3. La primera vez Windows avisa que no conoce al autor, porque el juego no está
+     firmado: "Más información" y después "Ejecutar de todas formas".
+
+  Necesita Windows 10 u 11 de 64 bits. La placa de video casi no importa; el
+  procesador sí: con menos de 6 núcleos puede ir lento.
+
+
+CONTROLES
+  A y D          caminar                 ESPACIO    saltar; mantenido, volar
+  S              hundirse                E          goma; al disparar, levantar
+  clic           usar la herramienta     rueda      tamaño del pincel
+  clic derecho   borrar                  SHIFT      trazo recto
+  CTRL           pasar a disparar        TAB        inventario, armas y catálogo
+  B              soltar una caja         G          llevar al jugador al mouse
+  F              cambiar el fondo        Z          ver toda la sala
+  C              reiniciar la sala       ESC        pausa y opciones
+
+  Los materiales, los objetos y las luces están en la barra de arriba. Las teclas
+  principales se cambian en Opciones.
+
+
+QUÉ NOS SIRVE QUE PRUEBES
+  - Que abra, y que las letras y la imagen se vean bien en tu pantalla.
+  - Si va fluido. Si no, qué estabas haciendo.
+  - Mezclar materiales: agua y lava, ácido y metal, fuego, electricidad, pólvora.
+  - Romper, apilar y tirar objetos. Hacer flotar cosas.
+  - Armar armas raras en el inventario (TAB) y dispararlas.
+  - Guardar (ESC, "Guardar y salir"), volver a abrir y seguir.
+  - Lo que no se entienda sin que te lo expliquen.
+
+
+CÓMO REPORTAR
+  Apenas pase algo raro: ESC y "Reportar un problema". Deja un .zip en tu escritorio
+  con una captura, la sala tal como estaba, el registro del juego y los datos de tu
+  PC (Windows, procesador, memoria, pantalla). No se envía solo: mandámelo vos, y
+  contame en una línea qué hiciste y qué esperabas que pasara.
+  Si el juego se cierra por un error, el .zip se arma solo.
+
+
+YA LO SABEMOS (no hace falta reportarlo)
+  - No hay sonido ni música.
+  - Con muchas cosas moviéndose, o con pocos núcleos, baja la velocidad.
+  - Muy de vez en cuando un objeto o el jugador queda corrido una celda.
+  - Un tanque que gira muy rápido pierde algo de líquido.
+  - Con E se puede levantar una roca a través de una pared fina.
+  - El metal al rojo no lastima al jugador.
+
+
+DÓNDE GUARDA
+  La partida y las opciones: %LOCALAPPDATA%\Corefall. Para sacar el juego, borrá su
+  carpeta y ésa.

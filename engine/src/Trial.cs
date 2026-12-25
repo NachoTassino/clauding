@@ -28,7 +28,8 @@ static class Trial
         (.3, a => { Say("tab opens the menu", a.menu.open && a.armed, "open " + a.menu.open); a.player.MoveTo(20, 60); Tap(43); Mouse(Sdl.Motion, Middle + new Vector2(200, 0)); Mouse(Sdl.ButtonDown, Middle + new Vector2(200, 0), 1); }),
         (.3, a => { Say("the button shoots", shots > 0, shots + " in the air"); Mouse(Sdl.ButtonUp, Middle, 1); }),
         (1, a => { took.Sort(); Say("frames", took[took.Count / 2] < 10, took.Count + ", half under " + took[took.Count / 2].ToString("0.0") + " ms, one in a hundred over " + took[took.Count * 99 / 100].ToString("0.0")); water = a.grid.Count(Mat.Water); Tap(41); }),
-        (.3, a => { Say("escape stops it", a.front.page == Front.Page.Pause, a.front.page.ToString()); Shot("pausa"); Click(a.front.Middle("Opciones")); }),
+        (.3, a => { Say("escape stops it", a.front.page == Front.Page.Pause, a.front.page.ToString()); Shot("pausa"); Click(a.front.Middle("Reportar un problema")); }),
+        (.6, a => { Say("a report", Reported(a, out string how), how); Shot("reporte"); Click(a.front.Middle("Opciones")); }),
         (.3, a => { Say("the options", a.front.page == Front.Page.Options, a.front.page.ToString()); Shot("opciones"); Click(a.front.Middle("Idioma")); }),
         (.3, a => { Say("another language", Lang.now != "es" && Lang.Of("Opciones") != "Opciones", Lang.now + ": " + Lang.Of("Opciones")); Lang.unsaid.Clear(); Click(a.front.Middle("Teclas")); }),
         (.3, a => { Say("the keys", a.front.page == Front.Page.Keys, a.front.page.ToString()); Click(a.front.Middle("Ir a la derecha")); }),
@@ -43,6 +44,13 @@ static class Trial
         (.5, a => { Say("saved, at the title", a.front.page == Front.Page.Title && App.Saved, a.front.page.ToString()); a.Reset(); Click(a.front.Middle("Continuar")); }),
         (.5, a => { Say("it goes on", !a.front.Shows && a.grid.Count(Mat.Crystal) > 0 && a.bodies.list.Count > bodies, a.bodies.list.Count + " objects"); Program.Log("sounds with no file: all but " + string.Join(", ", Sound.Known)); Application.Quit(good ? 0 : 1); }),
     };
+    // the file that a tester sends: whole, with nothing of his in it, and the room in it can be read again
+    static bool Reported(App a, out string how)
+    {
+        if (a.front.reported == null) { how = "none"; return false; } using var zip = System.IO.Compression.ZipFile.OpenRead(a.front.reported); how = string.Join(", ", System.Linq.Enumerable.Select(zip.Entries, e => e.Name + " " + e.Length)); string text; using (var r = new StreamReader(zip.GetEntry("datos.txt").Open())) text = r.ReadToEnd();
+        using var z = new System.IO.Compression.GZipStream(zip.GetEntry(App.Slot).Open(), System.IO.Compression.CompressionMode.Decompress); var all = new MemoryStream(); z.CopyTo(all); foreach (var e in zip.Entries) if (e.Name.EndsWith(".txt")) using (var r = new StreamReader(e.Open())) if (r.ReadToEnd().Contains(Environment.UserName + "\\")) { how += "; HIS NAME in " + e.Name; return false; }
+        return zip.GetEntry("captura.png")?.Length > 1000 && text.Contains("procesador") && text.Contains("cuadros") && all.Length > App.W * App.H;
+    }
     static Vector2 Middle => new Vector2(Screen.width * .5f, Screen.height * .3f); static (double after, Action<App> does)[] way; static int thing;
 
     public static void Step(App app)
