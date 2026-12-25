@@ -36,6 +36,7 @@ namespace Core
 
         struct Rect { public int x0, y0, x1, y1; public bool Empty => x1 < x0; public static Rect None => new Rect { x0 = int.MaxValue, y0 = int.MaxValue, x1 = -1, y1 = -1 }; }
         readonly int bw, bh;
+        readonly int[] touched; int surveyed = -1, sought = -1;      // the step in which each block last changed; and those of the last looks for liquids and for heat: what has not changed since is as it was
         Rect[] now, next;
 
         public Cells(int w, int h, uint seed = 1)
@@ -46,7 +47,7 @@ namespace Core
             warmth = new float[w * h]; warmer = new float[w * h]; made = new byte[w * h]; lay = new int[w * h]; held = new bool[w * h]; calm = new bool[w * h]; seen = new int[w * h]; node = new int[w * h]; spot = new int[w * h];
             bw = (w + Block - 1) / Block; bh = (h + Block - 1) / Block;
             warmed = new bool[bw * bh]; near = new bool[bw * bh]; ripe = new List<(int i, bool melts)>[bw * bh]; for (int i = 0; i < ripe.Length; i++) ripe[i] = new List<(int i, bool melts)>();
-            wets = new bool[bw * bh]; now = new Rect[bw * bh]; next = new Rect[bw * bh];
+            touched = new int[bw * bh]; wets = new bool[bw * bh]; now = new Rect[bw * bh]; next = new Rect[bw * bh];
             for (int i = 0; i < now.Length; i++) now[i] = next[i] = Rect.None;
             for (int i = 0; i < shade.Length; i++) shade[i] = (byte)Roll();
         }
@@ -86,7 +87,12 @@ namespace Core
             Mark(x - Sight, y, x + Sight, y + 1);
         }
 
+        // the same for what stands and has nothing to say to what is about it: to make a room, thousands of cells at a time
+        public void Found(int x, int y, Mat m) { int i = y * W + x; mat[i] = (byte)m; shade[i] = (byte)(x * 374761393 + y * 668265263 >> 13); made[i] = 0; charge[i] = life[i] = 0; node[i] = 0; warmth[i] = 0; }
+
         public int Count(Mat m) { int n = 0; foreach (var c in mat) if (c == (byte)m) n++; return n; }
+        // whether anything has changed in a block since the step before the last
+        public bool Stirred(int block) => !now[block].Empty || !next[block].Empty;
         public int Awake { get { int n = 0; foreach (var r in next) if (!r.Empty) n++; return n; } }
 
         // what the player needs to know of the grid, and how it moves matter out of its way
@@ -353,7 +359,7 @@ namespace Core
                 {
                     ref var r = ref next[by * bw + bx];
                     if (r.x0 <= x0 && r.x1 >= x1 && r.y0 <= y0 && r.y1 >= y1) continue;
-                    int left = bx * Block, right = left + Block - 1, low = by * Block, high = low + Block - 1;
+                    touched[by * bw + bx] = steps; int left = bx * Block, right = left + Block - 1, low = by * Block, high = low + Block - 1;
                     if (left < x0) left = x0; if (right > x1) right = x1; if (low < y0) low = y0; if (high > y1) high = y1;
                     if (left < r.x0) r.x0 = left; if (right > r.x1) r.x1 = right;
                     if (low < r.y0) r.y0 = low; if (high > r.y1) r.y1 = high;

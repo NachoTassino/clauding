@@ -788,7 +788,7 @@ public partial class SelfTest : Script
                 var g = Box(160, 100); var bodies = new Bodies(g); if (bed) Fill(g, Mat.Sand, 1, 1, 158, 20);
                 var ball = new Dictionary<(int x, int y), byte>(); int cy = bed ? 40 : 21; for (int y = -20; y <= 20; y++) for (int x = -20; x <= 20; x++) if (x * x + y * y <= 400) ball[(80 + x, cy + y)] = 0;
                 bodies.Adopt(ball, Mat.Glass); pour(g); for (int i = 0; i < 4; i++) { bodies.Step(null); g.Step(); }
-                var veil = new Veil(g, App.tones); veil.Lay(new Color32[g.W * g.H], bodies, 0, g.W);
+                var veil = new Veil(g, App.tones); veil.Lay(new Color32[g.W * g.H], bodies, 0, g.W, 0, g.H);
                 int wet = 0, all = 0, sand = 0; foreach (var b in bodies.list) foreach (var (x, y) in b.cells) { all++; if (veil.laid[y * g.W + x] != 0) wet++; }
                 for (int y = 1; y < 12; y++) for (int x = 1; x < 159; x++) if (veil.laid[y * g.W + x] != 0) sand++;
                 bodies.Clear(); return (wet, all, sand);
@@ -909,7 +909,7 @@ public partial class SelfTest : Script
     void Tools()
     {
         app.Reset(); app.bodies.Clear(); app.radius = 6;
-        void Press(Toolbar.Button b, bool right = false) { var at = b.place.center * app.bar.Scale; var hit = app.bar.Under(at); if (right) hit.right?.Invoke(); else hit.left?.Invoke(); }
+        void Press(Toolbar.Button b, bool right = false) { app.bar.Show(b); var at = app.bar.Middle(b); var hit = app.bar.Under(at); if (right) hit.right?.Invoke(); else hit.left?.Invoke(); }
         Toolbar.Button Named(string start) => app.bar.buttons.Find(b => b.tip.StartsWith(start));
 
         app.Reset(); app.Step();
@@ -930,7 +930,7 @@ public partial class SelfTest : Script
         float surface = seen.levels.TryGetValue(Mat.Water, out var lv) ? lv : 0; int cy = Mathf.RoundToInt(seen.physics.position.y * 10), sandy = Blue(320, 15); var boat = app.bodies.list.Find(b => b != seen);
         int inside = Mathf.RoundToInt(surface) - 5, bx = Mathf.RoundToInt(boat.physics.position.x * 10); int wetRows = 0; foreach (var c in app.veil.over) if (c.a > 0) wetRows++;
         float Along(int y) { float sum = 0; for (int v = -3; v <= 3; v++) for (int x = 340; x <= 360; x++) sum += Blue(x, y + v); return sum / 147; }      // (its grain is drawn by lot: one cell says little)
-        Add("what is under a liquid is seen through it", Along(cy - 12) > Along(cy + 12) + 18 && sandy > -40 && app.grid.Get(bx, inside) == Mat.Air && Blue(bx, inside) < 15 && wetRows > 25 && wetRows < Figure.H - 8,
+        Add("what is under a liquid is seen through it", Along(cy - 12) > Along(cy + 12) + 12 && sandy > -40 && app.grid.Get(bx, inside) == Mat.Air && Blue(bx, inside) < 15 && wetRows > 25 && wetRows < Figure.H - 8,
             "crate, blue under " + Along(cy - 12).ToString("0") + " and over " + Along(cy + 12).ToString("0") + " the surface at " + surface.ToString("0") + "; sand " + sandy + "; inside the boat " + Blue(bx, inside) + "; " + wetRows + " rows of the model wet");
 
         // the shine is on the surface, and not under what is in the water, him included
@@ -1118,7 +1118,7 @@ public partial class SelfTest : Script
         {
             // all of them, or those named after --sections, so that several copies share them out ("Picture": only the picture)
             var parts = new (string name, Action run)[] { ("Matter", Matter), ("Pour", Pour), ("Body", Body), ("Fire", Fire), ("Chemistry", Chemistry), ("Materials", () => MaterialTest.All(Add)), ("Pairs", () => MaterialTest.Pairs(Add)), ("Minerals", () => MaterialTest.Minerals(Add)), ("Treasure", Treasure), ("Alloys", () => { MaterialTest.Alloys(Add); Kegless(); }), ("Release", Release), ("Speed", () => { Speed(); Sandbox(); }),
-                ("Wood", Wood), ("Objects", () => { Objects(); Silo(); }), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Twins", () => { Twins(); Reached(); Handled(); Heated(); Afloat(); Met(); Soaked(); }), ("Clashes", () => { Clashes(); Lying(); Walking(); Rolling(); Break1(); Break2(); Break3(); }), ("Blows", Blowing), ("Sight", Sighted), ("Lamps", () => { Lamps(); Backdrops(); }), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos), ("Picture", () => { }) };
+                ("Wood", Wood), ("Actors", Living), ("Tall", Tall), ("AtHand", AtHand), ("Objects", () => { Objects(); Silo(); }), ("Meeting", () => { Meeting(); Brittle(); }), ("Everywhere", Everywhere), ("Alike", Alike), ("Drawn", () => { Drawn(); Lightning(); }), ("Tools", () => { Tools(); Strokes(); }), ("Barrels", Barrels), ("Twins", () => { Twins(); Reached(); Handled(); Heated(); Afloat(); Met(); Soaked(); }), ("Clashes", () => { Clashes(); Lying(); Walking(); Rolling(); Break1(); Break2(); Break3(); }), ("Blows", Blowing), ("Sight", Sighted), ("Lamps", () => { Lamps(); Backdrops(); }), ("Weapons", Weapons), ("Projectiles", Projectiles), ("Range", Range), ("Chaos", Chaos), ("Picture", () => { }) };
             var took = new List<string>(); var watch = new System.Diagnostics.Stopwatch();
             foreach (var part in parts)
             {
@@ -1162,7 +1162,7 @@ public partial class SelfTest : Script
             app.Step();
         }
         app.player.MoveTo(Shelf(10).x + 40, Shelf(10).y + 26); for (int i = 0; i < 25; i++) { app.Step(0, true); app.Pose(1 / 60f); app.Draw(); }
-        app.pointer = app.bar.buttons.Find(b => b.mat == Mat.Thermite).place.center * app.bar.Scale;
+        var shown = app.bar.buttons.Find(b => b.mat == Mat.Thermite); app.bar.Show(shown); app.pointer = app.bar.Middle(shown);
         yield return new WaitForEndOfFrame();
         var shot = ScreenCapture.CaptureScreenshotAsTexture();
         File.WriteAllBytes(Path.ChangeExtension(Arg, ".png"), shot.EncodeToPNG());

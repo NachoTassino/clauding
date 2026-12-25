@@ -3,11 +3,12 @@ using Engine;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
-// The sandbox: a room of 5400 x 484 cells (see Room), seen through a window of 854 x 484 (Noita's picture, twice as wide and as tall)
+// The sandbox: a room (see Room), seen through a window of 854 x 484 (Noita's picture, twice as wide and as tall)
 // that follows him, and painted with the mouse. The window, the input and Box2D are in ../src.
 public partial class App : Script
 {
-    public const int W = 5400, H = 484;
+    public static int W = 5400, H = 484;            // of the room there is now: see Sized
+    public const int Wide = 4288, High = 3392;      // of the one he plays in: seven windows tall, three over the one he begins in and three under it
     public const int WideView = 854, HighView = 484; // the cells the window shows
     public const float CellsPerMetre = 10;          // for Box2D, which likes objects of about a metre
 
@@ -28,6 +29,11 @@ public partial class App : Script
     public Color32 Seen(int x, int y) => pixels[y * W + x];      // for the self-test
     Texture2D picture;
     public Bodies bodies;
+    public Actors actors;                            // those who act by themselves
+    public bool hunted = true;                       // they go after him; in the sandbox he can ask them not to
+    public ActorType summon;                         // what a click leaves with Tool.Place, in place of an object
+    // whether he looks at one of them now
+    public bool Watched(Actor a) { if (player.Dead) return false; if (dark && sight != null) { for (int k = 1; k < 4; k++) if (sight.Seen(Mathf.FloorToInt(a.x), Mathf.FloorToInt(a.y + a.H * k / 4f), true) > .12f) return true; return false; } var d = a.Middle - Shoulder; return d.magnitude < 430 && Vector2.Dot(d.normalized, armed ? Aim : new Vector2(figure.Facing, 0)) > .17f && actors.Clear(Shoulder, a.Middle); }
     internal Color32[] pixels;
     float clock;
     bool drawn;                                      // the picture shows the last step: a faster screen need not draw it again
@@ -37,7 +43,7 @@ public partial class App : Script
     public Tool tool;
     public Prop placing = Prop.Crate;                // what a click leaves with Tool.Place
     Color32[] behind;                                // the backdrop, as it is lit in this picture
-    readonly byte[] own = new byte[W * H];           // the cells of ready-made objects, which have colours of their own
+    byte[] own = new byte[W * H];           // the cells of ready-made objects, which have colours of their own
     public bool loose;                               // a solid drawn is an object rather than terrain
     public enum Clean { Objects, Material, All }
     public Clean clean;
@@ -47,16 +53,6 @@ public partial class App : Script
     Bodies.Body grabbed; Vector2 grip;               // what the hand holds, and by which point of the drawing
     public Toolbar bar;
     public Vector2? pointer;                         // for the self-test: where the mouse is, in place of the real one
-    static readonly (KeyCode key, string name, Mat mat)[] Keys =
-    {
-        (KeyCode.Alpha1, "1", Mat.Rock), (KeyCode.Alpha2, "2", Mat.Sand), (KeyCode.Alpha3, "3", Mat.Water), (KeyCode.Alpha4, "4", Mat.Oil),
-        (KeyCode.Alpha5, "5", Mat.Wood), (KeyCode.Alpha6, "6", Mat.Lava), (KeyCode.Alpha7, "7", Mat.Fire), (KeyCode.Alpha8, "8", Mat.Acid),
-        (KeyCode.Alpha9, "9", Mat.Gunpowder), (KeyCode.Alpha0, "0", Mat.Ice), (KeyCode.M, "M", Mat.Metal), (KeyCode.V, "V", Mat.Fumes),
-        // the newer ones, in the order they came
-        (KeyCode.F1, "F1", Mat.Spark), (KeyCode.F2, "F2", Mat.Mercury), (KeyCode.F3, "F3", Mat.Crystal), (KeyCode.F4, "F4", Mat.Glass), (KeyCode.F5, "F5", Mat.Magnet),
-        (KeyCode.F6, "F6", Mat.Frost), (KeyCode.F7, "F7", Mat.Freezing), (KeyCode.F8, "F8", Mat.Salt), (KeyCode.F9, "F9", Mat.Sodium), (KeyCode.F10, "F10", Mat.Cement),
-        (KeyCode.J, "J", Mat.Coal), (KeyCode.K, "K", Mat.Thermite), (KeyCode.L, "L", Mat.Oxygen), (KeyCode.O, "O", Mat.Heavy), (KeyCode.P, "P", Mat.AcidVapour), (KeyCode.U, "U", Mat.Molecular),
-    };
     const int Crate = 32;                            // cells
 
     public static PhysicsWorld Physics => PhysicsWorld.defaultWorld;
@@ -71,10 +67,8 @@ public partial class App : Script
             int fit = Mathf.Max(1, Mathf.Min(Display.main.systemWidth / WideView, (Display.main.systemHeight - 80) / HighView));
             Screen.SetResolution(WideView * fit, HighView * fit, false); Options.Load();
         }
-        picture = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-        pixels = new Color32[W * H];
-        Skin.Make();
-        glow = new Glow(W, H); if (!SelfTest.Wanted) Backdrop.Chosen = Options.now.backdrop;
+        Skin.Make(); Sized(W, H); if (!SelfTest.Wanted) plan = Station;
+        if (!SelfTest.Wanted) Backdrop.Chosen = Options.now.backdrop;
         figure = new Figure();
         var cam = new GameObject("Camera").AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.cullingMask = 0;
@@ -93,12 +87,21 @@ public partial class App : Script
     public void Leave() { if (front != null && front.page != Front.Page.Title && front.page != Front.Page.Sure) Save(true); writing?.Wait(); }
 
     public System.Action plan;                       // what builds the room, for the self-test, which has its own; otherwise Gallery
+    // what is as large as the room, made again when it is another size
+    void Sized(int w, int h)
+    {
+        if (picture != null && w == W && h == H) return; (picture as Texture)?.Free(); glow?.picture.Free(); (W, H) = (w, h);
+        pixels = new Color32[W * H]; own = new byte[W * H]; behind = null; glow = new Glow(W, H); picture = new Texture2D(1, 1) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; picture.Show(pixels, W, H, 0, W, 0, H);
+    }
+
+    Cells peopled; System.Action peoples;            // the room they are in, and what puts them there once it is made
     public void Reset()
     {
+        if (plan == Station) Sized(Wide, High); else if (plan == null) Sized(5400, 484);
         bodies?.Clear(); signs.Clear(); kept.Clear();
         sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots();
         grid = new Cells(W, H, 7);
-        (plan ?? Gallery)();
+        (plan ?? Gallery)(); actors ??= new Actors(this); if (peopled != grid) { actors = new Actors(this); } peopled = grid; peoples?.Invoke(); peoples = null;
         eye = null; settled = 0; sight = new Sight(W, H); glow.Out();
     }
     // a new room comes to rest behind the title, a step a frame: all its pools at once would hold up the first half second of the game
@@ -112,68 +115,72 @@ public partial class App : Script
 
     void Bar()
     {
-        bar = new Toolbar();
-        string Tip(Mat m) { var k = System.Array.Find(Keys, e => e.mat == m); return NameOf(m) + (k.name != null ? "  (" + k.name + ")" : ""); }
+        bar = new Toolbar(); string Tip(Mat m) => NameOf(m);
         void Choose(Mat m) { brush = m; if (tool != Tool.Draw) Take(Tool.Draw); }
-        bool Chosen(Mat m) => brush == m;
-        bar.Category("Sólidos", k => k == Kind.Static, Tip, Choose, Chosen);
-        bar.Category("Líquidos", k => k == Kind.Liquid, Tip, Choose, Chosen);
-        bar.Category("Polvos", k => k == Kind.Powder, Tip, Choose, Chosen);
-        bar.Category("Gases", k => k == Kind.Gas, Tip, Choose, Chosen);
-        bar.Category("Energías", k => k == Kind.Energy, Tip, Choose, Chosen);
+        bool Chosen(Mat m) => brush == m && tool == Tool.Draw;
+        void Category(string name, string key, Kind kind, string icon) { bar.Open(name, key, icon); bar.Category(k => k == kind, Tip, Choose, Chosen, Facts); }
+        Category("Sólidos", "F1", Kind.Static, "............/.####.#####./.#++#.#+++#./.####.#####./............/.######.###./.#++++#.#+#./.######.###./............/.###.######./.#+#.#++++#./.###.######.");
+        Category("Líquidos", "F2", Kind.Liquid, ".....##...../.....##...../....####..../....####..../...######.../..###+####../..##+#####../.###+######./.##+#######./.##########./..########../....####....");
+        Category("Polvos", "F3", Kind.Powder, "............/............/.....#....../...#...#..../.....##...../....#++#..../...#+##+#.../..##+#+###../..#+###+##../.##+##+#+##./.#+##+##+##./############");
+        Category("Gases", "F4", Kind.Gas, "............/....###...../...#+++#.##./..#+++++#++#/..#+++++++#./...#++++##../..##++++#.../.#++#++++#../.#+++++++#../..#++++##.../...####...../............");
+        Category("Energías", "F5", Kind.Energy, "......###.../.....##...../....##....../...##......./..########../.....###..../....##....../...##......./..##......../..#........./.#........../............");
 
-        bar.Label("Objetos");
-        foreach (var prop in Prop.All)
-        {
-            var piece = bar.Add(prop.Icon(), (prop.still ? prop.name : prop.name + " de " + Core.Material.All[(int)prop.mat].name) + ": cada clic pone uno" + (prop == Prop.Crate ? "  (B)" : ""), () => { placing = prop; Take(Tool.Place); });
-            piece.lit = () => tool == Tool.Place && placing == prop;
-        }
-        var pulse = bar.Add(Toolbar.Icon("............/............/############/#++++++++++#/#++++++....#/#++++++....#/#++++++....#/#++++++++++#/############/............/............/............"),
-            "Ver la vida de los objetos, y cuánta pierden por segundo  (Q)", () => vitals = !vitals);
-        pulse.lit = () => vitals;
-        var night = bar.Add(Toolbar.Icon("............/......#...../.....#....../....##....../...###....../...###....../...####...../...######..#/....#######./.....#####../............/............"),
-            "Oscuridad: se ve lo que mirás y lo que ya exploraste  (Y)", () => dark = !dark);
-        night.lit = () => dark;
-        bar.Space();
-        bar.Many("Luces", System.Array.ConvertAll(Prop.Lamps, lamp => (lamp.Icon(), lamp.name + (lamp.mount switch { Prop.Mount.Ceiling => ": se cuelga del techo", Prop.Mount.Wall => ": se fija a la pared", Prop.Mount.Floor => ": se para en el piso", Prop.Mount.Any => ": crece en cualquier superficie", _ => ": queda suelta" }), (System.Action)(() => { placing = lamp; Take(Tool.Place); }), (System.Func<bool>)(() => tool == Tool.Place && placing == lamp))));
-        bar.Label("Fondo");
-        var back = bar.Add(Toolbar.Icon("............/############/#..........#/#.+......#.#/#.....+....#/#..#.......#/#...++....+#/#..++++..++#/#.+++++++++#/#++++++++++#/############/............"),
-            "Cambiar el fondo. No afecta el juego  (F, clic derecho: el anterior)", () => Behind(1), 156);
-        back.right = () => Behind(-1); back.caption = () => Backdrop.All[Backdrop.Chosen].name; back.lit = () => Backdrop.Shows;
-        bar.Space();
-        bar.Label("Jugador");
-        var forever = bar.Add(Toolbar.Icon("............/..##....##../.####..####./.##########./.##########./.##########./..########../...######.../....####..../.....##...../............/............"),
-            "Inmortal: el daño se ve, pero no le baja la vida  (I)", () => immortal = !immortal, 104);
-        forever.caption = () => immortal ? "Inmortal" : "Mortal"; forever.lit = () => immortal;
-        var jet = bar.Add(Toolbar.Icon("............/...######.../...#++++#.../...#++++#.../...#++++#.../...#++++#.../...######.../....#..#..../....#..#..../....+..+..../....+..+..../............"),
-            "Jetpack de plasma infinito: no gasta el tanque  (N)", () => endless = !endless, 100);
-        jet.caption = () => endless ? "Infinito" : "Limitado"; jet.lit = () => endless;
-        bar.Label("Dibujar como");
-        var kind = bar.Add(Toolbar.Icon("............/............/....####..../...#++++#.../..#++++++#../..#++++++#../..#++++++#../..#++++++#../...#++++#.../....####..../............/............"),
-            "Los sólidos: terreno fijo u objeto suelto  (T)", () => loose = !loose, 96);
-        kind.caption = () => loose ? "Objeto" : "Terreno"; kind.lit = () => loose && Solid(brush); kind.dim = () => !Solid(brush);
-        bar.Label("Herramientas");
-        var hand = bar.Add(Toolbar.Icon("....##....../....##.##.../....##.##.##/.##.##.##.##/.##.##.##.##/.##.########/.##########+/..#########+/..#########+/...#######+./...######+../............"),
-            "Mano: arrastrar y lanzar objetos  (H)", () => Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand));
-        hand.lit = () => tool == Tool.Hand;
-        var rubber = bar.Add(Toolbar.Icon("............/.......###../......#####./.....#######/....########/...#######+./..+######+../.+++####+.../.++++##+..../..++++....../...++......./............"),
-            "Goma: borra y corta  (E, o clic derecho)", () => Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser));
-        rubber.lit = () => tool == Tool.Eraser;
-        var ruler = bar.Add(Toolbar.Icon("............/............/............/############/#+#+#+#+#+##/#+#+#+#+#+##/#++++#++++##/############/............/............/............/............"),
-            "Regla: mantené el clic y arrastrá para medir en celdas  (R)", () => Take(tool == Tool.Ruler ? Tool.Draw : Tool.Ruler));
-        ruler.lit = () => tool == Tool.Ruler;
-        var net = bar.Add(Toolbar.Icon("............/..#..#..#.../..#..#..#.../###########./..#..#..#.../..#..#..#.../###########./..#..#..#.../..#..#..#.../###########./..#..#..#.../............"),
-            "Grilla: una línea cada 10 celdas, más marcada cada 50  (X)", () => lines = !lines);
-        net.lit = () => lines;
-        var whole = bar.Add(Toolbar.Icon("............/####....####/#..........#/#..........#/#...####...#/....#++#..../....#++#..../#...####...#/#..........#/#..........#/####....####/............"),
-            "Ver toda la sala, o seguir al jugador  (Z)", () => far = !far);
-        whole.lit = () => far;
-        var trash = bar.Add(Toolbar.Icon(".....##...../..########../............/..########../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../...######.../............"),
-            "Borrar  (clic derecho: cambia qué)", Wipe, 104);
-        trash.right = () => clean = (Clean)(((int)clean + 1) % 3);
-        trash.caption = () => clean == Clean.Objects ? "Objetos" : clean == Clean.Material ? "Material" : "Todo";
-        bar.Add(Toolbar.Icon("............/....#####.../...#.....#../..#.......#./..#........./..#......#../..#.....###./..#....#####/...#.....#../....#####.../............/............"),
-            "Reiniciar la sala  (C)", Reset);
+        bar.Open("Objetos", "F6", "............/.##########./.#+#++++#+#./.#++#++#++#./.#+++##+++#./.#+++##+++#./.#++#++#++#./.#+#++++#+#./.##########./............/............/............");
+        void Leaves(object thing, Texture2D icon, string name, string about, System.Action take, System.Func<bool> lit, System.Func<List<(string, string)>> facts) => bar.Thing(thing, icon, name, take, lit, name, about, facts);
+        bar.Head("Para romper, empujar y tirar"); foreach (var prop in Prop.All) { var one = prop; Leaves(one, one.Icon(), one.name + (one.still ? "" : " de " + Core.Material.All[(int)one.mat].name), "Cada clic pone uno", () => { placing = one; summon = null; Take(Tool.Place); }, () => tool == Tool.Place && summon == null && placing == one, () => Facts(one)); }
+        bar.Head("Luces"); foreach (var lamp in Prop.Lamps) { var one = lamp; Leaves(one, one.Icon(), one.name, one.mount switch { Prop.Mount.Ceiling => "Se cuelga del techo", Prop.Mount.Wall => "Se fija a la pared", Prop.Mount.Floor => "Se para en el piso", Prop.Mount.Any => "Crece en cualquier superficie", _ => "Queda suelta" }, () => { placing = one; summon = null; Take(Tool.Place); }, () => tool == Tool.Place && summon == null && placing == one, () => Facts(one)); }
+
+        bar.Open("Criaturas", "F7", "............/...######.../..#++++++#../.#++++++++#./.#.##++##.#./.#.##++##.#./.#+++##+++#./..#++++++#../...######.../...#.##.#.../...#.##.#.../............");
+        for (int level = 1; level <= 4; level++) { bar.Head("Nivel " + level); foreach (var type in ActorType.All) { if (type.level != level) continue; var one = type; Leaves(one, Actors.Icon(one), one.name, one.about, () => { summon = one; Take(Tool.Place); }, () => tool == Tool.Place && summon == one, () => Facts(one)); } }
+
+        // the room and he: how they are now is said on each button
+        bar.Open("Sala", "F8", "............/....##.##.../..#.######.#/.####++++###/..##+....+##/.##+.....+##/.##+.....+##/..##+....+##/.####++++###/..#.######.#/....##.##.../............"); const float Broad = 210;
+        bar.Head("Jugador");
+        var forever = bar.Add(Toolbar.Icon("............/..##....##../.####..####./.##########./.##########./.##########./..########../...######.../....####..../.....##...../............/............"), "Inmortal: el daño se ve, pero no le baja la vida  (I)", () => immortal = !immortal, Broad); forever.caption = () => immortal ? "Inmortal" : "Mortal"; forever.lit = () => immortal;
+        var jet = bar.Add(Toolbar.Icon("............/...######.../...#++++#.../...#++++#.../...#++++#.../...#++++#.../...######.../....#..#..../....#..#..../....+..+..../....+..+..../............"), "Jetpack de plasma infinito: no gasta el tanque  (N)", () => endless = !endless, Broad); jet.caption = () => endless ? "Jetpack infinito" : "Jetpack limitado"; jet.lit = () => endless;
+        bar.Head("Criaturas");
+        var prey = bar.Add(Toolbar.Icon("............/....####..../..##....##../.#...##...#./.#...##...#./#..######..#/#..######..#/.#...##...#./.#...##...#./..##....##../....####..../............"), "Si te atacan a vos, o solo entre ellas  (O)", () => hunted = !hunted, Broad); prey.caption = () => hunted ? "Te atacan" : "Te ignoran"; prey.lit = () => hunted;
+        var folk = bar.Add(Toolbar.Icon("............/............/..##....##../.####..####./.####..####./..##....##../.####..####./######.#####/######.#####/############/............/............"), "Criaturas en las cuevas al reiniciar la sala", () => populated = !populated, Broad); folk.caption = () => populated ? "Cuevas pobladas" : "Cuevas vacías"; folk.lit = () => populated;
+        bar.Head("Qué se ve");
+        var night = bar.Add(Toolbar.Icon("............/......#...../.....#....../....##....../...###....../...###....../...####...../...######..#/....#######./.....#####../............/............"), "Oscuridad: se ve lo que mirás y lo que ya exploraste  (Y)", () => dark = !dark, Broad); night.caption = () => dark ? "A oscuras" : "Todo a la vista"; night.lit = () => dark;
+        var pulse = bar.Add(Toolbar.Icon("............/............/############/#++++++++++#/#++++++....#/#++++++....#/#++++++....#/#++++++++++#/############/............/............/............"), "Ver la vida de los objetos y las criaturas  (Q)", () => vitals = !vitals, Broad); pulse.caption = () => "Barras de vida"; pulse.lit = () => vitals;
+        var net = bar.Add(Toolbar.Icon("............/..#..#..#.../..#..#..#.../###########./..#..#..#.../..#..#..#.../###########./..#..#..#.../..#..#..#.../###########./..#..#..#.../............"), "Grilla: una línea cada 10 celdas, más marcada cada 50  (X)", () => lines = !lines, Broad); net.caption = () => "Grilla"; net.lit = () => lines;
+        var whole = bar.Add(Toolbar.Icon("............/####....####/#..........#/#..........#/#...####...#/....#++#..../....#++#..../#...####...#/#..........#/#..........#/####....####/............"), "Ver el doble de sala, o de cerca  (Z)", () => far = !far, Broad); whole.caption = () => "Ver más lejos"; whole.lit = () => far;
+        var back = bar.Add(Toolbar.Icon("............/############/#..........#/#.+......#.#/#.....+....#/#..#.......#/#...++....+#/#..++++..++#/#.+++++++++#/#++++++++++#/############/............"), "Cambiar el fondo. No afecta el juego  (F, clic derecho: el anterior)", () => Behind(1), Broad); back.caption = () => Backdrop.All[Backdrop.Chosen].name; back.lit = () => Backdrop.Shows; back.right = () => Behind(-1);
+        bar.Head("Volver a empezar");
+        bar.Add(Toolbar.Icon("............/....#####.../...#.....#../..#.......#./..#........./..#......#../..#.....###./..#....#####/...#.....#../....#####.../............/............"), "Reiniciar la sala  (C)", Reset, Broad).caption = () => "Reiniciar la sala";
+        bar.Close();
+
+        // the tools, at the right end
+        bar.Right(6 + 32 * 3 + 104 + 100 + 5 * 6 + 104);
+        var kind = bar.Add(Toolbar.Icon("............/............/....####..../...#++++#.../..#++++++#../..#++++++#../..#++++++#../..#++++++#../...#++++#.../....####..../............/............"), "Los sólidos: terreno fijo u objeto suelto  (T)", () => loose = !loose, 100); kind.caption = () => loose ? "Objeto" : "Terreno"; kind.lit = () => loose && Solid(brush); kind.dim = () => !Solid(brush);
+        var hand = bar.Add(Toolbar.Icon("....##....../....##.##.../....##.##.##/.##.##.##.##/.##.##.##.##/.##.########/.##########+/..#########+/..#########+/...#######+./...######+../............"), "Mano: arrastrar y lanzar objetos  (H)", () => Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand)); hand.lit = () => tool == Tool.Hand;
+        var rubber = bar.Add(Toolbar.Icon("............/.......###../......#####./.....#######/....########/...#######+./..+######+../.+++####+.../.++++##+..../..++++....../...++......./............"), "Goma: borra y corta  (E, o clic derecho)", () => Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser)); rubber.lit = () => tool == Tool.Eraser;
+        var ruler = bar.Add(Toolbar.Icon("............/............/............/############/#+#+#+#+#+##/#+#+#+#+#+##/#++++#++++##/############/............/............/............/............"), "Regla: mantené el clic y arrastrá para medir en celdas  (R)", () => Take(tool == Tool.Ruler ? Tool.Draw : Tool.Ruler)); ruler.lit = () => tool == Tool.Ruler;
+        var trash = bar.Add(Toolbar.Icon(".....##...../..########../............/..########../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../..#+#++#+#../...######.../............"), "Borrar  (clic derecho: cambia qué)", Wipe, 104); trash.right = () => clean = (Clean)(((int)clean + 1) % 3); trash.caption = () => clean == Clean.Objects ? "Objetos" : clean == Clean.Material ? "Material" : "Todo";
+        bar.Hand(Mat.Rock, Mat.Sand, Mat.Water, Mat.Oil, Mat.Wood, Mat.Lava, Mat.Fire, Mat.Acid, Mat.Gunpowder, Mat.Ice);
+    }
+
+    // ---- what the panel tells of each thing: the first line is what kind of thing it is
+    static readonly string[] Heats = { "con cualquier llama", "con lava o metal derretido", "con termita", "solo con plasma" };
+    static List<(string, string)> Facts(Mat mat)
+    {
+        var m = Core.Material.All[(int)mat]; var all = new List<(string, string)>(); void Is(string what, string is_) => all.Add((what, is_)); string Low(Mat o) => Core.Material.All[(int)o].name;
+        Is("", m.kind switch { Kind.Static => "Sólido", Kind.Liquid => "Líquido", Kind.Powder => "Polvo", Kind.Gas => "Gas", _ => "Energía" }); if (m.kind == Kind.Energy) { if (m.harm > 0) Is("Daño al tocarlo", m.harm + " por segundo"); if (m.shines != 0) Is("Luz", "propia"); return all; }
+        var water = Core.Material.All[(int)Mat.Water]; if (m.kind != Kind.Gas) Is("Peso", m.density.ToString("0.#") + (m.kind == Kind.Liquid && mat != Mat.Water || m.kind == Kind.Static ? m.density < water.density ? ", flota en agua" : m.density > water.density ? ", se hunde en agua" : "" : ""));
+        if (m.kind == Kind.Static) Is("Dureza", m.tough + (m.tough > 10 ? ", casi nada lo rompe" : m.tough > 7 ? ", lo rompe un disparo fuerte" : ", lo rompe cualquier disparo")); if (m.snaps > 0) Is("Golpes", "es frágil"); if (m.kind == Kind.Liquid) Is("Fluidez", m.viscosity < .1f ? "corre como el agua" : m.viscosity < .4f ? "espeso" : "muy espeso");
+        Is("Fuego", m.burns > 0 ? "arde" : "no arde"); if (m.melts != Mat.Air) Is("Se derrite", Heats[Mathf.Clamp(m.melting, 0, 3)] + ": " + Low(m.melts)); if (m.sets != Mat.Air) Is("Al enfriarse", Low(m.sets)); if (m.resists > 0) Is("Electricidad", "la conduce"); if (m.kind == Kind.Static || m.kind == Kind.Powder) Is("Ácido", m.eaten > 0 ? "lo corroe" : "lo resiste");
+        if (m.harm > 0) Is("Daño al tocarlo", m.harm + " por segundo"); if (m.magnetic) Is("Imán", "lo atrae"); if (m.mirror) Is("Láser", "lo refleja"); if (m.shines != 0) Is("Luz", "propia"); if (m.kind == Kind.Static && m.loosens != Mat.Air) Is("Al romperse", Low(m.loosens)); return all;
+    }
+    static List<(string, string)> Facts(Prop p)
+    {
+        var all = new List<(string, string)> { ("", p.Lamp ? "Luz" : p.still ? "Blanco para probar" : "Objeto") }; if (p.still) { all.Add(("Vida", "no se rompe")); return all; } all.Add(("Material", Core.Material.All[(int)p.mat].name)); if (p.life > 0) all.Add(("Vida", p.life.ToString())); if (p.holds != Mat.Air) all.Add(("Adentro", Core.Material.All[(int)p.holds].name)); if (p.item != null) all.Add(("Se lleva", "en la mochila")); return all;
+    }
+    static List<(string, string)> Facts(ActorType t)
+    {
+        var all = new List<(string, string)> { ("", ActorType.Sides[(int)t.side] + ", nivel " + t.level), ("Vida", t.life.ToString()), ("Anda", (t.gait switch { Gait.Walks => "a pie", Gait.Crawls => "por paredes y techos", Gait.Flies => "volando", _ => "fijo" }) + (t.speed > 0 ? ", " + t.speed + " celdas/s" : "")) }; void Is(string what, string is_) => all.Add((what, is_));
+        if (t.bite > 0 && !t.Fires || t.bite > 9) Is("Golpe", t.bite.ToString()); if (t.Fires) Is("Dispara", (t.shot.harm + t.shot.splash) + (t.salvo > 1 ? " × " + t.salvo : "") + ", a " + t.range + " celdas"); if (t.blast > 0) Is("Explota", t.blast + " celdas de radio"); if (t.shock > 0) Is("Descarga", "a " + t.shock + " celdas"); if (t.spills != Mat.Air) Is("Al morir suelta", Core.Material.All[(int)t.spills].name);
+        if (t.digs) Is("Terreno", "lo cava"); if (t.proof != Proof.None) { var o = new List<string>(); if ((t.proof & Proof.Heat) != 0) o.Add("fuego"); if ((t.proof & Proof.Acid) != 0) o.Add("ácido"); if ((t.proof & Proof.Shock) != 0) o.Add("electricidad"); if ((t.proof & Proof.Cold) != 0) o.Add("frío"); Is("Resiste", string.Join(", ", o)); } var foes = new List<string>(); foreach (Faction f in System.Enum.GetValues(typeof(Faction))) if (ActorType.Foes(t.side, f)) foes.Add(ActorType.Sides[(int)f]); Is("Pelea con", t.wary ? "quien la moleste" : foes.Count > 4 ? "todos los demás" : string.Join(", ", foes)); return all;
     }
 
     void Behind(int by) { Backdrop.Chosen += by; if (!SelfTest.Wanted) { Options.now.backdrop = Backdrop.Chosen; Options.Keep(); } drawn = false; }
@@ -181,6 +188,7 @@ public partial class App : Script
     // what there is in a cell, for the label in the corner; null when it is air
     public string Named(int x, int y)
     {
+        if (actors.At(new Vector2(x, y), 2) is Actor a) return a.type.name + "   (" + ActorType.Sides[(int)a.type.side] + ", nivel " + a.type.level + ")   vida " + Mathf.CeilToInt(a.life) + " / " + a.type.life;
         var m = grid.In(x, y) ? grid.Get(x, y) : Mat.Air;
         if (m == Mat.Air) return null;
         var body = bodies.Holding(x, y); var prop = body?.prop;
@@ -218,6 +226,7 @@ public partial class App : Script
     {
         Finish();
         foreach (var b in new List<Bodies.Body>(bodies.list)) if (clean != Clean.Material || b.mat == brush) bodies.Remove(b);
+        if (clean != Clean.Material) actors.list.Clear();
         if (clean == Clean.Objects) return;
         for (int y = 0; y < H; y++)
             for (int x = 0; x < W; x++)
@@ -237,7 +246,7 @@ public partial class App : Script
         jumped = false;
         for (int k = 0; k < Mathf.Min(3, player.Taken.Count); k++) { var (x, y) = player.Taken[Random.Range(0, player.Taken.Count)]; exhaust.Spark(new Vector2(x + .5f, y + .5f), new Color(1, .85f, .3f), new Color(.7f, .4f, .05f)); }
         exhaust.Step(grid, player, figure.Facing);
-        Shoot();
+        actors.Step(); Shoot();
         bodies.Step(player.Dead ? null : player);
         bodies.Show(exhaust);
         if (player.Took > 0) { var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * (1 - .6f * figure.Lying))); he.Took = 0; }
@@ -253,6 +262,7 @@ public partial class App : Script
         if (SelfTest.Wanted) return;
         var at = Pointer;
         if (front.page == Front.Page.None) Report.Frame(Time.deltaTime);
+        if (!armed && bar.open >= 0 && front.page == Front.Page.None && Input.GetKeyDown(KeyCode.Escape)) { bar.open = -1; return; }      // (first the panel closes)
         if (front.Update(at)) { pressed = erasing = firing = false; left = right = true; return; }      // (a button still down when it closes does nothing in the room)
         settled = -1;
         if ((unsaved += Time.deltaTime) > 120) { unsaved = 0; Save(false); }
@@ -263,22 +273,25 @@ public partial class App : Script
         int wheel = Input.mouseScrollDelta.y == 0 ? 0 : (int)Mathf.Sign(Input.mouseScrollDelta.y);
         if (armed)
         {
-            for (int k = 0; k < arms.Length + pack.items.Length; k++) if (Input.GetKeyDown(KeyCode.Alpha1 + k)) held = k;
+            // (over a part of the open menu, the number of the weapon in his hands puts it in there)
+            for (int k = 0; k < arms.Length + pack.items.Length; k++) if (Input.GetKeyDown(KeyCode.Alpha1 + k) && !(menu.open && k == held && menu.Fit(at))) held = k;
             Turn(-wheel);
             if (Input.GetKeyDown(KeyCode.E)) Pick();
         }
         else
         {
-            foreach (var k in Keys) if (Input.GetKeyDown(k.key)) { brush = k.mat; Take(Tool.Draw); }
+            for (int k = 0; k < 10; k++) if (Input.GetKeyDown(k == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + k)) bar.Number(k, at);
+            for (int k = 0; k < 8; k++) if (Input.GetKeyDown(KeyCode.F1 + k)) bar.open = bar.open == k ? -1 : k;
             if (Input.GetKeyDown(KeyCode.T)) loose = !loose;
             if (Input.GetKeyDown(KeyCode.R)) Take(tool == Tool.Ruler ? Tool.Draw : Tool.Ruler);
             if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
             if (Input.GetKeyDown(KeyCode.E)) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
-            radius = Mathf.Clamp(radius + wheel * 4, 1, 61);
+            if (!bar.Covers(at)) radius = Mathf.Clamp(radius + wheel * 4, 1, 61);
         }
         target = cell; Click(at, Input.GetMouseButton(0), Input.GetMouseButton(1));
         if (Input.GetKeyDown(KeyCode.I)) immortal = !immortal;
         if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
+        if (Input.GetKeyDown(KeyCode.O)) hunted = !hunted;
         if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
         if (Input.GetKeyDown(KeyCode.Y)) dark = !dark;
         if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
@@ -310,7 +323,7 @@ public partial class App : Script
     public void Click(Vector2 at, bool leftDown, bool rightDown)
     {
         bool onBar = bar.Covers(at), goes = leftDown && !left, clears = rightDown && !right, up = left && !leftDown; (left, right) = (leftDown, rightDown);
-        if (goes) pressed = !onBar && !menu.open; if (clears) erasing = !onBar;
+        if ((goes || clears) && !onBar) bar.open = -1; if (goes) pressed = !onBar && !menu.open; if (clears) erasing = !onBar;
         pressed &= leftDown; erasing &= rightDown;
         if (onBar) { var b = bar.Under(at); if (goes) b?.left?.Invoke(); if (clears) b?.right?.Invoke(); }
         else if (armed && menu.open) { if (goes) menu.Press(at); if (clears) menu.Empty(at); }
@@ -345,7 +358,7 @@ public partial class App : Script
             measured = (last == null || measured == null ? here : measured.Value.from, here);
             last = cell; return;
         }
-        if (with == Tool.Place) { if (last == null && Free(cell)) Put(cell, placing); last = cell; return; }      // one for each click, in the room
+        if (with == Tool.Place) { if (last == null && Free(cell)) { if (summon != null) actors.Add(summon, cell); else Put(cell, placing); } last = cell; return; }      // one for each click, in the room
         if (straight) cell = Straight(cell); else (anchor, along) = (null, Vector2.zero);
         var from = last ?? cell;
         int hops = Mathf.Max(1, Mathf.CeilToInt((cell - from).magnitude / Mathf.Max(1, Mathf.Min(radius * .5f, 2 * Mathf.Sqrt(radius)))));
@@ -356,7 +369,7 @@ public partial class App : Script
             else if (loose && Solid(brush)) Sketch(at);
             else Paint(at, brush, Solid(brush) ? 1f : .35f);
         }
-        if (with == Tool.Eraser) bodies.Cut(cell, radius, from: from);
+        if (with == Tool.Eraser) { bodies.Cut(cell, radius, from: from); actors.list.RemoveAll(a => a.Off(cell) < radius); }
         last = cell;
     }
 
@@ -439,7 +452,7 @@ public partial class App : Script
             }
     }
 
-    public bool far;                                 // the whole room at once, small, instead of the part he is in
+    public bool far;                                 // twice as much of the room, smaller
     Vector2? eye;                                    // the cell in the middle of the window; null: go straight to him
 
     // he is kept in the middle, softly, but the window never looks past the walls
@@ -462,16 +475,24 @@ public partial class App : Script
     // the columns of the room that the window shows, and some more; for the self-test, all
     (int from, int to) Shown()
     {
-        if (SelfTest.Wanted || far || eye == null) return (0, W);
+        if (H <= 484 && (SelfTest.Wanted || far) || eye == null) return (0, W);
         var (x, _, scale) = View();
         return (Mathf.Clamp((int)(-x / scale) - 40, 0, W), Mathf.Clamp((int)((Screen.width - x) / scale) + 40, 0, W));
+    }
+
+    (int low, int top) Rows()
+    {
+        if (H <= 484 && (SelfTest.Wanted || far) || eye == null) return (0, H);
+        var (_, y, scale) = View();
+        return (Mathf.Clamp((int)(H - (Screen.height - y) / scale) - 40, 0, H), Mathf.Clamp((int)(H + y / scale) + 40, 0, H));
     }
 
     // the cells whose light is worked out: nine windows, the one shown in the middle, as far as there is room; for the self-test, all
     (int x0, int y0, int x1, int y1) About()
     {
-        if (SelfTest.Wanted || far || eye == null) return (0, 0, W, H);
+        if (H <= 484 && (SelfTest.Wanted || far) || eye == null) return (0, 0, W, H);
         var (x, y, scale) = View(); int wide = Screen.width / scale + 1, high = Screen.height / scale + 1, left = Mathf.FloorToInt(-x / scale), low = Mathf.FloorToInt(H - (Screen.height - y) / scale);
+        if (far) return (Mathf.Clamp(left, 0, W), Mathf.Clamp(low, 0, H), Mathf.Clamp(left + wide, 0, W), Mathf.Clamp(low + high, 0, H));      // (it is twice as much already)
         return (Mathf.Clamp(left - wide, 0, W), Mathf.Clamp(low - high, 0, H), Mathf.Clamp(left + 2 * wide, 0, W), Mathf.Clamp(low + 2 * high, 0, H));
     }
 
@@ -529,6 +550,7 @@ public partial class App : Script
         uint h = ((uint)(x >> 2) * 2654435761u ^ (uint)(frames >> 5) * 2246822519u) * 3266489917u;
         return Color32.Lerp(c, new Color32(150, 168, 164, 255), (h >> 28 < 5 ? .5f : .24f) * (clear ? 1 : .45f));
     }
+    int rounds; const int Turns = 4;
     int frames;                                       // frames drawn, for the threads that paint
 
     public void Draw()
@@ -538,16 +560,19 @@ public partial class App : Script
             tones = new Color32[Core.Material.All.Length * 256];
             for (int i = 0; i < tones.Length; i++) tones[i] = Colour((byte)(i >> 8), (byte)i);
         }
-        var (from, to) = Shown(); var (x0, y0, x1, y1) = About();
-        for (int y = 0; y < H; y++) System.Array.Clear(own, y * W + from, to - from);
+        var (from, to) = Shown(); var (low, top) = Rows(); var (x0, y0, x1, y1) = About();
+        // (out of the picture the light is worked out one time in four, and what it shows is learnt four times as fast)
+        bool wide = H <= 484 || ++rounds % Turns == 0; if (!wide) (x0, y0, x1, y1) = (Mathf.Max(0, from - 180), Mathf.Max(0, low - 180), Mathf.Min(W, to + 180), Mathf.Min(H, top + 180));
+        for (int y = low; y < top; y++) System.Array.Clear(own, y * W + from, to - from);
         foreach (var b in bodies.list) if (b.prop != null && b.x1 >= from && b.x0 < to) { byte sheet = (byte)(b.prop.Lamp ? 2 : 1); foreach (var (cx, cy) in b.cells) if (cx >= from && cx < to) own[cy * W + cx] = sheet; }
         // by rows, on every core; so its flicker comes from a sum, not from the dice, which only one thread may throw
         frames = Time.frameCount;
         uint now = (uint)frames * 2654435761u;
         bool backed = Backdrop.Shows; if (backed) behind ??= new Color32[W * H]; var air = tones[128];
-        Parallel.For(0, H, y =>
+        int sky = low == 0 && top == H ? 0 : Mathf.FloorToInt((eye ?? default).y) - HighView / 2;
+        Parallel.For(low, top, y =>
         {
-          if (backed) Backdrop.Row(behind, y * W + from, y, from, to - from, glow);
+          if (backed) Backdrop.Row(behind, y * W + from, y, from, to - from, glow, H > 484 ? Ground - 56 : 0, sky);
           for (int i = y * W + from, end = y * W + to; i < end; i++)
           {
             byte m = grid.mat[i];
@@ -575,16 +600,19 @@ public partial class App : Script
         });
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
         bodies.Shine(pixels, glow, from, to);
-        veil.behind = backed ? behind : null; veil.Lay(pixels, bodies, from, to);
+        veil.behind = backed ? behind : null; veil.Lay(pixels, bodies, from, to, low, top);
         if (!player.Dead) veil.Wet(pixels, player);
         bolts.Draw(pixels, grid, glow);
         exhaust.Draw(pixels, grid, glow);
         if (dark && sight != null)
         {
-            sight.Work(grid, EyeCell.x, EyeCell.y, bodies.list, glow, from, to);
+            sight.Work(grid, EyeCell.x, EyeCell.y, bodies.list, glow, from, to, low, top);
             foreach (var b in bodies.list) if (b.Actor && b.x1 >= from && b.x0 < to) Hide(b, backed);
-            sight.Lay(pixels, grid, glow, from, to); sight.Learn(glow, x0, y0, x1, y1, from, to);
+            actors.Draw(pixels, sight, glow, from, to, low, top, false);
+            sight.Lay(pixels, grid, glow, from, to, low, top); if (wide) sight.Learn(glow, x0, y0, x1, y1, from, to, low, top, H <= 484 ? 28 : 28 * Turns);
         }
+        else actors.Draw(pixels, null, glow, from, to, low, top, false);
+        actors.Draw(pixels, dark ? sight : null, glow, from, to, low, top, true);
         shots.Draw(pixels, grid, glow, dark ? sight : null);
         Companions();
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
@@ -593,7 +621,7 @@ public partial class App : Script
             var (a, b) = measured.Value; int far = Mathf.Max(1, Mathf.Max(Mathf.Abs(b.x - a.x), Mathf.Abs(b.y - a.y)));
             for (int k = 0; k <= far; k++) pixels[Mathf.RoundToInt(Mathf.Lerp(a.y, b.y, k / (float)far)) * W + Mathf.RoundToInt(Mathf.Lerp(a.x, b.x, k / (float)far))] = new Color32(255, 217, 76, 255);
         }
-        picture.Show(pixels, from, to);
+        picture.Show(pixels, W, H, from, to, low, top);
         glow.Work(grid, x0, y0, x1, y1, dark ? sight : null);
     }
 
@@ -609,6 +637,7 @@ public partial class App : Script
         }
     }
     // whether what is there can be told about: its name, its life, a sign
+    public bool Tells(int x, int y, Actor who) => !dark || sight == null || sight.Seen(x, y) > .3f && !(who.type.veiled && who.strike == 0 && who.pounced < 150);
     bool Tells(int x, int y) => !dark || sight == null || sight.Known(x, y) > .5f && (bodies.Holding(x, y) is not { Actor: true } || sight.Seen(x, y) > .3f);
 
     // the model moves as he does, and is drawn small, before the frame is put together
@@ -651,9 +680,11 @@ public partial class App : Script
             if (vitals)
                 foreach (var b in bodies.list)
                     if (b.barrel != null && b.cells.Count > 0 && Tells((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2)) bar.Life(new Vector2(x + (b.x0 + b.x1 + 1) * .5f * scale, y + (H - b.y1 - 1) * scale), 14 * scale, b.barrel.life, b.barrel.pace);
+            if (vitals) foreach (var (over, wide, life) in actors.Lives()) bar.Life(new Vector2(x + over.x * scale, y + (H - over.y) * scale), wide * scale, life, 0);
             foreach (var o in bodies.harms.all)
             {
-                if (o.who != player && (o.who as Bodies.Body ?? bodies.list.Find(b => b.barrel != null && b.barrel == o.who)) is { cells.Count: > 0 } him && !Tells((him.x0 + him.x1) / 2, (him.y0 + him.y1) / 2)) continue;
+                if (o.who is Actor struck && !struck.Dead && !Tells(Mathf.FloorToInt(struck.x), Mathf.FloorToInt(struck.y + struck.H * .5f), struck)) continue;
+                if (o.who != player && o.who is not Actor && (o.who as Bodies.Body ?? bodies.list.Find(b => b.barrel != null && b.barrel == o.who)) is { cells.Count: > 0 } him && !Tells((him.x0 + him.x1) / 2, (him.y0 + him.y1) / 2)) continue;
                 // over the bar of its life, if it shows one
                 float gone = Mathf.Max(0, o.since - Harms.Window) / (float)Harms.Fading; bool bar_ = vitals && o.who is Bodies.Barrel;
                 bar.Harm(new Vector2(x + o.over.x * scale, y + (H - o.over.y) * scale - (bar_ ? 46 : 14) - gone * 26), o.says, 20 + Mathf.Min(10, o.sum / 20f) + o.pop * 7, 1 - gone);
@@ -669,7 +700,7 @@ public partial class App : Script
             var on = near.physics.position * CellsPerMetre; bool room = System.Array.IndexOf(pack.items, null) >= 0 || System.Array.IndexOf(pack.bag, null) >= 0;
             bar.Sign(new Vector2(x + on.x * scale, y + (H - on.y - 14) * scale), room ? "E  " + near.prop.name : near.prop.name + ": no hay lugar", true);
         }
-        bar.Draw(Pointer, armed ? "Clic disparar   Clic derecho tirar el ítem   1 a 8 o rueda elegir   " + Input.Name(KeyCode.E) + " levantar   " + Input.Name(KeyCode.Tab) + " inventario   " + Input.Name(KeyCode.LeftControl) + " dibujar     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse   Z ver toda la sala   G jugador al mouse   C reiniciar   ESC pausa" : "" + Input.Name(KeyCode.LeftControl) + " disparar   " + Input.Name(KeyCode.Tab) + " inventario   Pincel " + radius + "  (rueda)   SHIFT trazo recto   Z ver toda la sala     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse   G jugador al mouse   B caja   ESC pausa", Pointed());
+        bar.Draw(Pointer, armed ? "Clic disparar   Clic derecho tirar el ítem   1 a 8 o rueda elegir   " + Input.Name(KeyCode.E) + " levantar   " + Input.Name(KeyCode.Tab) + " inventario   " + Input.Name(KeyCode.LeftControl) + " dibujar     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse   Z ver más lejos   G jugador al mouse   C reiniciar   ESC pausa" : "" + Input.Name(KeyCode.LeftControl) + " disparar   " + Input.Name(KeyCode.Tab) + " inventario   1 a 0 lo que está a mano   F1 a F8 categorías   Rueda pincel   SHIFT trazo recto   Z ver más lejos     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse   G jugador al mouse   B caja   ESC pausa", Pointed(), armed ? null : tool == Tool.Place ? summon?.name ?? placing.name : tool == Tool.Eraser ? "Goma  ·  " + radius : tool == Tool.Draw ? NameOf(brush) + "  ·  " + radius : null);
         if (armed && Gun != null) bar.Gauge(2, Gun.energy / Gun.most, "Energía " + Mathf.FloorToInt(Gun.energy) + " / " + Gun.most, new Color(.2f, .25f, .45f), new Color(.2f, .5f, .8f));
         if (player.Air < 1 && !player.Dead) bar.Gauge(armed && Gun != null ? 3 : 2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
         if (player.Gold > 0) bar.Gauge(2 + (armed && Gun != null ? 1 : 0) + (player.Air < 1 && !player.Dead ? 1 : 0), 1, "Oro " + player.Gold, new Color(.5f, .35f, .08f), new Color(.62f, .43f, .1f));

@@ -11,7 +11,7 @@ using Engine;
 // and sparks, is not kept. Materials, parts and ready-made objects go by name, so that a later version, with others or in another order, still reads it
 public partial class App
 {
-    const string Mark = "COREFALL"; const int Format = 5; public const string Slot = "partida.sav";
+    const string Mark = "COREFALL"; const int Format = 6; public const string Slot = "partida.sav";
     public static bool Saved => File.Exists(Path.Combine(Game.Folder, Slot)) || File.Exists(Path.Combine(Game.Folder, Slot + ".bak"));
     Task writing;
 
@@ -24,7 +24,7 @@ public partial class App
         w.Write(held); w.Write(armed); w.Write(immortal); w.Write(endless); w.Write(limitless); w.Write(vitals); w.Write(brush.ToString()); w.Write(radius); w.Write(steps);
         w.Write(kept.Count); foreach (var (m, x0, y0, x1, y1) in kept) { w.Write(m.ToString()); w.Write(x0); w.Write(y0); w.Write(x1); w.Write(y1); }
         w.Write(signs.Count); foreach (var (x, y, text) in signs) { w.Write(x); w.Write(y); w.Write(text); }
-        w.Write(dark); w.Write(sight.known);
+        w.Write(dark); w.Write(sight.known); w.Write(hunted); actors.Write(w);
         w.Write(Mark);
     }
 
@@ -32,10 +32,12 @@ public partial class App
     static object Thing(string name) => name == "" ? null : name == Item.Rock.name ? Item.Rock : Array.Find(Part.All, p => p.name == name);
     public void Read(BinaryReader r)
     {
-        if (r.ReadString() != Mark) throw new InvalidDataException("not a saved game"); int format = r.ReadInt32(); if (format != Format && format != 4) throw new InvalidDataException("saved by another version: " + format);
+        if (r.ReadString() != Mark) throw new InvalidDataException("not a saved game"); int format = r.ReadInt32(); if (format < 4 || format > Format) throw new InvalidDataException("saved by another version: " + format);
         var mats = new byte[256]; int n = r.ReadInt32(); if (n < 0 || n > 256) throw new InvalidDataException("materials"); for (int i = 0; i < n; i++) mats[i] = (byte)Of(r.ReadString());
         bodies?.Clear(); signs.Clear(); kept.Clear(); sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots(); exhaust = new Exhaust(); bolts = new Bolts();
-        grid = new Cells(W, H, 7); grid.Read(r, mats); player = new Player(grid, 90, Ground, r); bodies = new Bodies(grid); bodies.Read(r, mats);
+        // (one of before the room was tall opens in a room as it was then)
+        long at = r.BaseStream.Position; int wide = r.ReadInt32(), high = r.ReadInt32(); r.BaseStream.Position = at; if (high == 484 && wide <= 5400) Sized(5400, 484); else if (wide == Wide && high == High) Sized(wide, high); else throw new InvalidDataException("a room of another size");
+        grid = new Cells(W, H, 7); grid.Read(r, mats, format); player = new Player(grid, Home.x, Home.y, r); bodies = new Bodies(grid); bodies.Read(r, mats);
         for (int i = 0; i < arms.Length; i++) arms[i] = r.ReadBoolean() ? Weapon.Read(r) : null;
         for (int i = 0; i < pack.items.Length; i++) pack.items[i] = Thing(r.ReadString()) as Item; for (int i = 0; i < pack.bag.Length; i++) pack.bag[i] = Thing(r.ReadString());
         held = Mathf.Clamp(r.ReadInt32(), 0, arms.Length + pack.items.Length - 1); bool shoots = r.ReadBoolean(); immortal = r.ReadBoolean(); endless = r.ReadBoolean(); limitless = r.ReadBoolean(); vitals = r.ReadBoolean(); brush = Of(r.ReadString()); radius = Mathf.Clamp(r.ReadInt32(), 1, 61); steps = r.ReadInt32();
@@ -43,6 +45,7 @@ public partial class App
         for (int k = r.ReadInt32(); k > 0; k--) signs.Add((r.ReadSingle(), r.ReadSingle(), r.ReadString()));
         // (before there was the dark, nothing was said of what he had seen)
         glow.Out(); sight = new Sight(W, H); if (format > 4) { dark = r.ReadBoolean(); r.ReadBytes(sight.known.Length).CopyTo(sight.known, 0); }
+        actors = new Actors(this); peopled = grid; if (format > 5) { hunted = r.ReadBoolean(); actors.Read(r); }
         if (r.ReadString() != Mark) throw new InvalidDataException("cut short");
         if (armed != shoots) Arm(); menu.open = false; firing = false; eye = null; drawn = false;
     }
@@ -114,20 +117,40 @@ namespace Core
         // the cells of him and of the objects go as empty: they take them again
         public void Write(BinaryWriter w)
         {
-            w.Write(W); w.Write(H); w.Write(seed); w.Write(frame); int n = W * H; var m = new byte[n]; for (int i = 0; i < n; i++) m[i] = held[i] || mat[i] == (byte)Mat.Actor ? (byte)0 : mat[i];
-            var tone = (byte[])shade.Clone(); for (int i = 0; i < n; i++) if (m[i] != mat[i]) tone[i] = 0;
-            w.Write(m); w.Write(tone); w.Write(life); w.Write(charge); w.Write(made); w.Write(roamed); foreach (var a in new[] { vx, vy }) w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())); w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan()));
-            w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(alone.AsSpan())); w.Write(System.Runtime.InteropServices.MemoryMarshal.AsBytes(calm.AsSpan()));
+            w.Write(W); w.Write(H); w.Write(seed); w.Write(frame); int n = W * H; var m = new byte[n]; System.Threading.Tasks.Parallel.For(0, H, y => { for (int i = y * W; i < (y + 1) * W; i++) m[i] = held[i] || mat[i] == (byte)Mat.Actor ? (byte)0 : mat[i]; });
+            // block by block, and of those with nothing but air only that: a large room is for the most part empty
+            var some = new byte[bw * bh]; System.Threading.Tasks.Parallel.For(0, some.Length, b => { foreach (var (i, n) in Strips(b)) if (m.AsSpan(i, n).IndexOfAnyExcept((byte)0) >= 0) { some[b] = 1; break; } });
+            var tone = (byte[])shade.Clone(); System.Threading.Tasks.Parallel.For(0, H, y => { for (int i = y * W; i < (y + 1) * W; i++) if (m[i] != mat[i]) tone[i] = 0; });
+            w.Write(some); Each(m, tone, all => { for (int b = 0; b < some.Length; b++) if (some[b] != 0) { bool any = false; foreach (var (i, n) in Strips(b)) if (any = all(i, n).IndexOfAnyExcept((byte)0) >= 0) break; w.Write(any); if (any) foreach (var (i, n) in Strips(b)) w.Write(all(i, n)); } });
             w.Write(due.Count); foreach (var d in due) { w.Write(d.x); w.Write(d.y); w.Write(d.r); w.Write((byte)d.holds); w.Write(d.amount); w.Write((byte)d.energy); }
         }
 
-        public void Read(BinaryReader r, byte[] mats)
+        void Blocks(BinaryReader r, int wide)
+        {
+            int across = (wide + Block - 1) / Block; IEnumerable<(int i, int n)> Strips(int b) { int x = b % across * Block, y0 = b / across * Block; for (int y = y0; y < Math.Min(H, y0 + Block); y++) yield return (y * W + x, Math.Min(Block, wide - x)); }      // (as it was then, if the room was narrower)
+            var some = r.ReadBytes(across * bh); if (some.Length < across * bh) throw new EndOfStreamException(); var row = new byte[Block * 4];
+            void Into(int one, Action<int, byte[], int> put) { for (int b = 0; b < some.Length; b++) if (some[b] != 0 && r.ReadBoolean()) foreach (var (i, n) in Strips(b)) { if (r.Read(row, 0, n * one) < n * one) throw new EndOfStreamException(); put(i, row, n); } }
+            foreach (var a in new[] { mat, shade, life, charge, made, roamed }) Into(1, (i, from, n) => Array.Copy(from, 0, a, i, n));  foreach (var a in new[] { vx, vy }) Into(4, (i, from, n) => Buffer.BlockCopy(from, 0, a, i * 4, n * 4));
+            Into(1, (i, from, n) => { for (int k = 0; k < n; k++) side[i + k] = (sbyte)from[k]; }); foreach (var a in new[] { alone, calm }) Into(1, (i, from, n) => { for (int k = 0; k < n; k++) a[i + k] = from[k] != 0; });
+        }
+
+        // the rows of a block, each by its first cell and its length; and every one of the lists that are saved, a piece at a time
+        IEnumerable<(int i, int n)> Strips(int b) { int x = b % bw * Block, y0 = b / bw * Block; for (int y = y0; y < Math.Min(H, y0 + Block); y++) yield return (y * W + x, Math.Min(Block, W - x)); }
+        delegate ReadOnlySpan<byte> Piece(int i, int n);
+        void Each(byte[] m, byte[] tone, Action<Piece> with)
+        {
+            foreach (var a in new[] { m, tone, life, charge, made, roamed }) with((i, n) => a.AsSpan(i, n)); foreach (var a in new[] { vx, vy }) with((i, n) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan(i, n)));
+            with((i, n) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan(i, n))); foreach (var a in new[] { alone, calm }) with((i, n) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan(i, n)));
+        }
+
+        public void Read(BinaryReader r, byte[] mats, int format = 6)
         {
             int wide = r.ReadInt32(); if (wide > W || wide < 100 || r.ReadInt32() != H) throw new InvalidDataException("a room of another size"); seed = r.ReadUInt32() | 1; frame = r.ReadByte(); int n = W * H;
             void Into(Span<byte> all) { int one = all.Length / n; for (int y = 0; y < H; y++) Some(all.Slice(y * W * one, wide * one)); }      // (row by row: it may be of when the room was narrower)
             void Some(Span<byte> a) { while (a.Length > 0) { int got = r.Read(a); if (got == 0) throw new EndOfStreamException(); a = a.Slice(got); } }
+            if (format > 5) Blocks(r, wide); else {
             Into(mat); Into(shade); Into(life); Into(charge); Into(made); Into(roamed); foreach (var a in new[] { vx, vy }) Into(System.Runtime.InteropServices.MemoryMarshal.AsBytes(a.AsSpan())); Into(System.Runtime.InteropServices.MemoryMarshal.AsBytes(side.AsSpan()));
-            var flags = new byte[n]; Into(flags); for (int i = 0; i < n; i++) alone[i] = flags[i] != 0; Into(flags); for (int i = 0; i < n; i++) calm[i] = flags[i] != 0;
+            var flags = new byte[n]; Into(flags); for (int i = 0; i < n; i++) alone[i] = flags[i] != 0; Into(flags); for (int i = 0; i < n; i++) calm[i] = flags[i] != 0; }
             for (int i = 0; i < n; i++) { mat[i] = mats[mat[i]]; made[i] = Keeps[mat[i]] ? mats[made[i]] : (byte)0; if (mat[i] == 0) life[i] = charge[i] = 0; if (!float.IsFinite(vx[i])) vx[i] = 0; if (!float.IsFinite(vy[i])) vy[i] = 0; }
             for (int k = r.ReadInt32(); k > 0; k--) due.Add((r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), (Mat)mats[r.ReadByte()], r.ReadInt32(), (Mat)mats[r.ReadByte()]));
             for (int y = 0; y < H && wide < W; y++) for (int x = wide - 4; x < W; x++) Set(x, y, y < 56 || x >= W - 4 ? Mat.Rock : Mat.Air);      // (what is new of it: ground, and the wall at the far end)

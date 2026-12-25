@@ -49,17 +49,22 @@ namespace Core
         // the blocks with any liquid in them, or him, who joins what is on both sides of him: the survey goes through no others. Looked
         // for all at once, as most of a large room has none
         readonly bool[] wets;
-        void Wets() => System.Threading.Tasks.Parallel.For(0, bh, by =>
+        void Wets()
         {
+            int since = surveyed; surveyed = steps;
+            System.Threading.Tasks.Parallel.For(0, bh, by =>
+            {
             for (int bx = 0; bx < bw; bx++)
             {
+                if (touched[by * bw + bx] < since) continue;
                 int x0 = bx * Block, x1 = Math.Min(x0 + Block, W), y0 = by * Block, y1 = Math.Min(y0 + Block, H), k = by * bw + bx;
                 bool wet = false;
                 for (int y = y0; y < y1 && !wet; y++) for (int i = y * W + x0, end = y * W + x1; i < end; i++) if (Kinds[mat[i]] == Kind.Liquid || mat[i] == (byte)Mat.Actor) { wet = true; break; }
                 if (!wet && wets[k]) for (int y = y0; y < y1; y++) Array.Clear(node, y * W + x0, x1 - x0);
                 wets[k] = wet;
             }
-        });
+            });
+        }
 
         void Survey()
         {

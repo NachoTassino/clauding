@@ -13,5 +13,6 @@ Poné acá archivos `.wav` con estos nombres y suenan solos; sin archivo, silenc
 | `salto`, `caida`, `chapuzon`, `dolor`, `muerte` | el jugador |
 | `golpe` | un objeto que lo empuja fuerte (más bajo) o lo tira al piso |
 | `jetpack`, `bajo_liquido`, `fuego`, `barril_pierde` | duran mientras pasa (se repiten) |
+| `enemigo_alerta`, `enemigo_ataque`, `enemigo_muerte`, `enemigo_cava` | las criaturas |
 | `tirar`, `levantar` | los ítems |
 | `oro` | el polvo de oro que se absorbe |

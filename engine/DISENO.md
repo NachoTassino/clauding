@@ -248,14 +248,27 @@ Un material nuevo entra solo: todos los pares de materiales; cada objeto y el ju
 
 ## La sala de pruebas
 
-`Room.cs`. 4700 × 484 celdas, vista por una ventana de 854 × 484 que sigue al jugador; con **Z** se ve entera, a un píxel por celda. Cuatro pisos, con carteles:
+**4288 × 3392 celdas: 5 pantallas de ancho por 7 de alto** (`game/Station.cs`). El jugador empieza en el medio, con 3 pantallas arriba y 3 abajo, y nada encima suyo.
 
-- **Planta baja:** una piscina de 64 × 38 de cada líquido (11) y cada polvo (6), y una zona libre al final.
-- **Primero:** cajas, un barril de cada tipo a más de 75 celdas de los otros, un bloque suelto de cada sólido, paneles finos y gruesos de vidrio y hielo, y barriles en cadena.
-- **Segundo:** cada gas en su cámara de vidrio, y experimentos armados: electricidad, mecha y pólvora, vasos comunicantes, termita, fuego, hielo y sal, limaduras y arena.
-- **Tercero:** los siete sólidos en las mismas siete formas.
+- **A su izquierda, el muestrario**: una muestra de cada material, juntas en estantes (sólidos en bloques; polvos y líquidos en vasos; gases en vidrio). Lo que no dura solo se repone.
+- **A su derecha, lo que hacen entre ellos**: los experimentos (electricidad, vasos comunicantes, crisoles, horno...) en tres pisos.
+- **Arriba**, aire con islas de roca. **Abajo**, cuatro capas de cuevas al azar, una por nivel de dificultad, a las que bajan dos pozos. Cada tramo de cueva es de una facción.
+- La sala vieja (5400 × 484) sigue existiendo para las pruebas automáticas y para abrir partidas guardadas en ella (`Gallery`).
 
-Las piscinas y cámaras de lo que no dura (cemento, derretidos, congelante, gases) se mantienen solas mientras les quede la mitad; si las vacían o explotan, se sueltan. Su interior duerme (`Cells.calm`). Las pruebas usan su propia sala (`TestRoom.cs`).
+**El HUD** (`game/Toolbar.cs`, `App.Bar`): arriba, una pestaña por categoría (F1 a F8: sólidos, líquidos, polvos, gases, energías, objetos, criaturas, sala). Abre un panel con todo lo de esa clase; al pasar el mouse sale la ficha con sus propiedades, que se arma sola desde la tabla. Abajo, diez cosas a mano (1 a 0): apretar un número sobre algo del panel lo deja ahí. El panel se cierra al usar la sala o con ESC. Un material, objeto o criatura nuevos aparecen solos.
+
+## Criaturas
+
+47: las 7 del primer juego (sin el jefe) y 40 nuevas, en 4 niveles. Una fila en `game/ActorTypes.cs` y un modelo en `game/Paint/Creatures.cs` cada una.
+
+- **Cómo se ven**: se esculpen en 3D con código (`Paint/Clay.cs`) y se pintan una sola vez a pixel art en `art/actors/<id>.png` (`--creatures art/actors --only golem`). Se pueden repintar a mano; lo de transparencia 250 brilla en la oscuridad. Tamaños y apoyo en `actors.txt`.
+- **No están en la grilla**: tienen una caja que choca con lo que está parado. Sienten lo mismo que el jugador: fuego, ácido, electricidad, frío, explosiones, ahogo, objetos que les caen. Cada una resiste lo suyo.
+- **Facciones**: Carroñeros, Compañía, Máquinas, Plaga, Abismo, Piedras. Todas pelean con todas, salvo Plaga y Abismo entre sí. Las Piedras no molestan a quien no las moleste ni se les acerque.
+- **Qué hacen** (`game/Actors.cs`): descansan o pasean cerca de su lugar; oyen disparos y explosiones y van a ver; ven de frente (de espaldas, solo de cerca) y si nada tapa; persiguen; al perder de vista a alguien van a donde lo vieron por última vez; algunas avisan a los suyos; los humanos heridos huyen. Eligen al enemigo más cercano, sea el jugador u otra criatura.
+- **Cómo llegan** (`game/Nav.cs`): buscan camino en un mapa de cuadros de 8 × 8 celdas que se actualiza con el terreno. Las que caminan suben escalones, saltan y se dejan caer; otras van por paredes y techos, vuelan o cavan. Ciempiés y minero abren paso en lo blando.
+- **Particularidades**: el que espera solo se mueve si no lo mirás; el acechador espera quieto; el del velo casi no se ve; el petardo es una bomba; la madre pare ácaros; el coro y el ojo traen derivas.
+- Viven hasta 1500 celdas del jugador; más lejos quedan dormidas. No más de 160 a la vez. Se guardan con la partida.
+- Con **O** (o en Sala) dejan de atacar al jugador y siguen peleando entre ellas.
 
 ## Objetos prearmados
 
@@ -405,7 +418,7 @@ jugador → disparos → fuerzas sobre los objetos (flotar, cargar, explosiones)
 
 ## Código
 
-Motor propio en `engine/`: C# con .NET, SDL3 (ventana, teclado, mouse e imagen) y Box2D. La simulación (`game/Sim`: grilla, reglas, partículas, materiales) no depende de nada de eso. Mapas, enemigos y sonido quedan afuera; las armas y su menú se sumaron después.
+Motor propio en `engine/`: C# con .NET, SDL3 (ventana, teclado, mouse e imagen) y Box2D. La simulación (`game/Sim`: grilla, reglas, partículas, materiales) no depende de nada de eso. Las armas, el menú y las criaturas se sumaron después; los niveles y los sonidos faltan.
 
 ## Cómo se aprueba
 

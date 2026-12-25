@@ -95,8 +95,8 @@ public class Glow
             }
         });
         Load(a, z, low, top);
-        foreach (var (at, c) in lamps) { if (at % w < a || at % w >= z || at / w < low || at / w >= top) continue; var sum = light[at] + c * .4f; float most = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)); light[at] = most > 1 ? sum / most : sum; }
-        lamps.Clear();
+        int kept = 0; for (int n = 0; n < lamps.Count; n++) { var (at, c) = lamps[n]; if (at % w < a || at % w >= z || at / w < low || at / w >= top) { if (kept < 6000) lamps[kept++] = (at, c); continue; } var sum = light[at] + c * .4f; float most = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)); light[at] = most > 1 ? sum / most : sum; }
+        lamps.RemoveRange(kept, lamps.Count - kept);      // (those out of it wait for when that part is worked out)
         // it runs along the rows and the columns, both ways, twice: enough to turn round a corner
         for (int round = 0; round < 2; round++)
         {

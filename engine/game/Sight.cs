@@ -66,8 +66,8 @@ public class Sight
     public void Look(Vector2 to, bool alive, float dt) { way = Vector2.Lerp(way, to, 1 - MathF.Exp(-18 * dt)); strength = Mathf.MoveTowards(strength, alive ? 1 : 0, dt * (alive ? 8 : 1.5f)); }
     public void LookAtOnce(Vector2 to) { way = to; strength = 1; }
 
-    // `from`, `to`: the columns shown. The rays go to where what is shown ends, and as far as the torch does beyond
-    public void Work(Cells grid, int x, int y, List<Bodies.Body> bodies, Glow glow, int from, int to)
+    // `from`, `to`, `low`, `top`: the columns and rows shown. The rays go to where what is shown ends, and as far as the torch does beyond
+    public void Work(Cells grid, int x, int y, List<Bodies.Body> bodies, Glow glow, int from, int to, int low, int top)
     {
         ex = x; ey = y; lights = glow; foreach (int i in put) actors[i] = false; put.Clear();
         foreach (var b in bodies) if (b.Actor) foreach (var (cx, cy) in b.cells) { actors[cy * W + cx] = true; put.Add(cy * W + cx); }
@@ -77,7 +77,7 @@ public class Sight
             float off = MathF.Abs(a * 360f / Rays - gaze); off %= 360; if (off > 180) off = 360 - off;
             cone[a] = full * (off < 38 ? 1 : off < 66 ? Mathf.Lerp(1, .6f, Ease(38, 66, off)) : .6f * (1 - Ease(66, 81, off)));
             beam[a] = full * ((1 - Ease(14, 34, off)) * .75f + (1 - Ease(24, 54, off)) * .4f); cast[a] = off < 81 + (Blur + 1) * 360f / Rays;
-            float side = cos[a] > .0001f ? (to - ex) / cos[a] : cos[a] < -.0001f ? (from - ex) / cos[a] : Far, up = sin[a] > .0001f ? (H - ey) / sin[a] : sin[a] < -.0001f ? -ey / sin[a] : Far;
+            float side = cos[a] > .0001f ? (to - ex) / cos[a] : cos[a] < -.0001f ? (from - ex) / cos[a] : Far, up = sin[a] > .0001f ? (top - ey) / sin[a] : sin[a] < -.0001f ? (low - ey) / sin[a] : Far;
             ends[a] = cast[a] ? (int)Mathf.Clamp(Mathf.Min(side, up) + 3, Near, Far) : Halo;
         }
         // (each as far as those about it, that it is evened out with)
@@ -171,29 +171,29 @@ public class Sight
     }
 
     // the same out of the picture, from (x0, y0) to (x1, y1): there it is only learnt, in stretches of a row, those with no light and out of his torch's reach passed over
-    public void Learn(Glow glow, int x0, int y0, int x1, int y1, int from, int to)
+    public void Learn(Glow glow, int x0, int y0, int x1, int y1, int from, int to, int low, int top, int fast = 28)
     {
         Parallel.For(y0, y1, [MethodImpl(Now)] (y) =>
         {
             Span<Vector3> lamps = stackalloc Vector3[64]; int dy = y - ey, table = (dy + Tall) * (2 * Wide + 1) + Wide - ex; bool level = dy >= -Near && dy <= Near;
             for (int x = x0; x < x1; x += 64)
             {
-                if (x >= from && x + 64 <= to) continue;      // (one that is partly in the picture learns the same there)
+                if (x >= from && x + 64 <= to && y >= low && y < top) continue;      // (one that is partly in the picture learns the same there)
                 int end = Math.Min(64, x1 - x); bool near = level && x + end > ex - Near && x < ex + Near, lit = glow.Any(x, x + end, y) && glow.Row(lamps.Slice(0, end), y, x); if (!near && !lit) continue;
                 for (int j = 0, i = y * W + x; j < end; j++, i++)
                 {
                     int was = known[i]; if (was == 255) continue; float by = 0; if (lit) { var c = lamps[j]; by = Lit(Mathf.Max(c.x, Mathf.Max(c.y, c.z))); }
-                    int dx = x + j - ex, now = (int)(255 * (level && dx >= -Near && dx <= Near ? Learns(table + x + j, by, out _, out _) : by)); if (now > was) known[i] = (byte)Math.Min(now, was + 28);
+                    int dx = x + j - ex, now = (int)(255 * (level && dx >= -Near && dx <= Near ? Learns(table + x + j, by, out _, out _) : by)); if (now > was) known[i] = (byte)Math.Min(now, was + fast);
                 }
             }
         });
     }
 
-    // laid over the picture, between two columns. What he sees is learnt on the way, little by little, so that it comes out of the black
-    public void Lay(Color32[] pixels, Cells grid, Glow glow, int from, int to)
+    // laid over the picture, between two columns and two rows. What he sees is learnt on the way, little by little, so that it comes out of the black
+    public void Lay(Color32[] pixels, Cells grid, Glow glow, int from, int to, int low, int top)
     {
         byte[] mat = grid.mat; float scale = (Fine - 1) / Most; int feet = ey - 9, drift = Time.frameCount >> 4;
-        Parallel.For(0, H, [MethodImpl(Now)] (y) =>
+        Parallel.For(low, top, [MethodImpl(Now)] (y) =>
         {
             Span<Vector3> lamps = stackalloc Vector3[to - from]; bool lit = glow.Row(lamps, y, from); int dy = y - ey, i = y * W + from, table = (dy + Tall) * (2 * Wide + 1) + Wide - ex; bool level = dy >= -Tall && dy <= Tall, about = y - feet >= -40 && y - feet <= 40;
             for (int x = from; x < to; x++, i++)

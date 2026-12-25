@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Core;
+using Engine;
+using Random = Engine.Random;
+using Vector2 = Engine.Vector2;
+
+// Those who act: their sheets, how they get about, whom they fight, what they see and hear, and what they take; and the room he plays in, with all of them in it
+partial class SelfTest
+{
+    void Living()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } void End(string name, string how) { Add(name, wrong.Count == 0, wrong.Count == 0 ? how : "WRONG: " + string.Join(", ", wrong)); wrong.Clear(); }
+        Actor Put(string id, float x, float y = 13) => app.actors.Add(ActorType.Of(id), new Vector2(x, y)); void Set() { Bare(); app.actors = new Actors(app); app.hunted = false; app.immortal = false; app.player.MoveTo(20, 12); Random.InitState(5); }
+        void Steps(int n, Func<bool> until = null) { for (int i = 0; i < n && !(until?.Invoke() ?? false); i++) app.Step(); }
+
+        // each has its sheet; there are as many as were asked for, and of every level
+        int first = 0; var levels = new int[5]; foreach (var t in ActorType.All) { levels[t.level]++; var s = Actors.Of(t.id); Is("no sheet of " + t.id, s != null); if (s != null) { Is(t.id + " aims " + t.Fires + " with " + s.rows + " rows", s.rows == 6 || !t.Fires || t.id is "saqueador" or "coro"); int cells = 0; foreach (var c in s.p) if (c.a > 0) cells++; Is(t.id + " is empty", cells > 400); } if (Array.IndexOf(new[] { "acaro", "deriva", "carronero", "petardo", "soldador", "escupidor", "golem" }, t.id) >= 0) first++; if (t.brings != null) Is(t.id + " brings nobody", ActorType.Of(t.brings) != null); }
+        Is(first + " of the first game", first == 7); Is(ActorType.All.Length + " in all", ActorType.All.Length == 47); End("the seven of the first game and forty more, each with its look", "by level " + levels[1] + ", " + levels[2] + ", " + levels[3] + ", " + levels[4]);
+
+        // each of them alone lives a while and takes no harm by itself, and gets to him over flat ground
+        var slow = new List<string>(); foreach (var t in ActorType.All)
+        {
+            Set(); app.hunted = true; app.immortal = true; app.player.MoveTo(300, 12); var a = Put(t.id, t.lies ? 370 : 420, t.gait == Gait.Flies ? 60 : 13); if (a == null) { Is(t.id + " finds no room", false); continue; } float at = a.x; bool near = false, hurt = false; int took = 0; for (int i = 0; i < 700 && !(near && hurt); i++) { app.player.Took = 0; app.Step(); took += app.bodies.harms.all.Exists(o => o.who == app.player) ? 1 : 0; hurt |= took > 0; near |= Mathf.Abs(a.x - 305) < 60 || t.gait == Gait.Stands || t.Fires && hurt; if (a.Dead) { for (int k = 0; k < 6; k++) app.Step(); hurt |= app.bodies.harms.all.Exists(o => o.who == app.player); break; } }
+            if (a.Dead && !t.bomb) Is(t.id + " dies by itself", false); if (!t.waits && !t.wary) { Is(t.id + " does not get to him, at " + (int)a.x, near); Is(t.id + " does him no harm", hurt); }
+        }
+        End("every one of them finds him and hurts him", "47, one by one");
+
+        // a stone leaves him alone until he hurts it; one that waits does not move while he looks
+        Set(); app.hunted = true; app.immortal = true; app.player.MoveTo(300, 12); var stone = Put("golem", 420); Steps(400); Is("a stone goes after him unprovoked", !stone.him); app.actors.Hurt(stone, 5, null, true); Steps(60); Is("a stone hurt by him does not answer", stone.him);
+        Set(); app.hunted = true; app.immortal = true; app.player.MoveTo(300, 12); app.armed = true; app.target = new Vector2(500, 30); var waits = Put("espera", 460); float stood = waits.x; Steps(200); Is("the one who waits moves while looked at: " + (waits.x - stood), Mathf.Abs(waits.x - stood) < 1); app.target = new Vector2(100, 30); for (int i = 0; i < 90; i++) { app.target = new Vector2(100, 30); app.Step(); } Is("it does not come when he looks away: " + (waits.x - stood), waits.x < stood - 60); app.armed = false; End("the stones are left alone, and one moves only unseen", "as they should");
+
+        // sides: a soldier and one of the plague fight; two soldiers do not; nor do the plague and the abyss
+        Actor[] Pair(string a, string b) { Set(); var o = new[] { Put(a, 400), Put(b, 520) }; for (int i = 0; i < 900 && !o[0].Dead && !o[1].Dead; i++) app.Step(); return o; } bool Whole(Actor a) => a.life == a.type.life;
+        var war = Pair("soldado", "infectado"); Is("soldier and infected do not fight", war[0].Dead || war[1].Dead); var peace = Pair("soldado", "recluta"); Is("two of the Company fight", Whole(peace[0]) && Whole(peace[1])); peace = Pair("infectado", "deriva"); Is("plague and abyss fight", Whole(peace[0]) && Whole(peace[1])); peace = Pair("infectado", "golem"); Is("a stone is attacked for nothing", Whole(peace[1])); war = Pair("saqueador", "sabueso"); Is("scavenger and hound do not fight", !Whole(war[0]) || !Whole(war[1])); End("each side fights the others and spares its own", "five pairs");
+
+        // the way: over a wall, by a gap in the floor above, through rock with a drill; along the ceiling
+        Set(); app.hunted = true; app.immortal = true; Fill(app.grid, Mat.Rock, 380, 12, 388, 34); app.player.MoveTo(300, 12); var jumps = Put("segador", 460); app.actors.Noise(new Vector2(300, 20), 9, null); Steps(500, () => jumps.x < 350); Is("it does not get over a wall, at " + (int)jumps.x, jumps.x < 350);
+        Set(); app.hunted = true; app.immortal = true; Fill(app.grid, Mat.Rock, 250, 90, 640, 97); app.player.MoveTo(300, 12); var falls = Put("infectado", 600, 98); app.actors.Noise(new Vector2(300, 20), 9, null); Steps(1700, () => falls.y < 30); Is("it finds no way down, at " + (int)falls.x + "," + (int)falls.y, falls.y < 30);
+        Set(); app.hunted = true; app.immortal = true; Fill(app.grid, Mat.Rock, 370, 12, 400, 120); app.player.MoveTo(300, 12); var drills = Put("minero", 440); drills.him = true; drills.state = Actor.State.Hunts; for (int i = 0; i < 1500 && drills.x > 350; i++) { drills.him = true; drills.since = 0; drills.state = Actor.State.Hunts; app.Step(); } Is("it does not drill through, at " + (int)drills.x, drills.x < 350);
+        Set(); app.hunted = true; app.immortal = true; Fill(app.grid, Mat.Rock, 250, 80, 520, 90); Fill(app.grid, Mat.Rock, 500, 12, 510, 79); app.player.MoveTo(300, 12); app.grid.Set(1, 1, Mat.Rock); app.hunted = false; var climbs = Put("acaro", 480, 72); Steps(40); bool up = climbs.y > 60; Is("it does not hold on to the ceiling, at " + (int)climbs.y, up); End("they find their way: jumping, falling, drilling, along a ceiling", "wall crossed, floor below reached, 30 cells of rock drilled");
+
+        // what is about them hurts them as it does him: lava, a blast, drowning; and what each resists does not
+        Set(); var burnt = Put("soldado", 400); var proof = Put("soldador", 460); Fill(app.grid, Mat.Lava, 380, 12, 480, 15); Steps(150); Is("lava does nothing to a soldier", burnt.Dead || burnt.life < 20); Is("the welder burns: " + proof.life, proof.life > 55); Set(); var blown = Put("infectado", 400); app.grid.Detonate(405, 25, 30, Mat.Air, 0, Mat.Fire); Steps(4); Is("a blast does nothing", blown.Dead);
+        Set(); Fill(app.grid, Mat.Rock, 360, 12, 365, 120); Fill(app.grid, Mat.Rock, 440, 12, 445, 120); Fill(app.grid, Mat.Rock, 366, 60, 439, 65); Fill(app.grid, Mat.Water, 366, 12, 439, 59); var drowns = Put("recluta", 400); Steps(2200); Is("one who breathes does not drown: " + drowns.life, drowns.Dead);
+        Set(); var shot = Put("sabueso", 460); app.shots.Launch(app.grid, new Vector2(400, 20), Vector2.right, 0, Projectile.Bolt, 1); Steps(20); Is("a shot does nothing", shot.life < shot.type.life); Set(); var cut = Put("sabueso", 460); app.shots.Launch(app.grid, new Vector2(400, 20), Vector2.right, 0, Projectile.Drill, 3); Steps(4); Is("a laser does nothing", cut.life < cut.type.life); Set(); app.hunted = true; app.player.MoveTo(400, 12); int health = app.player.Health; var by = Put("recluta", 700); app.shots.Launch(app.grid, new Vector2(440, 26), Vector2.left, 0, ActorType.Of("soldado").shot, 1, null, by); Steps(12); Is("theirs do nothing to him", app.player.Health < health); End("lava, blasts, water and shots hurt them, and theirs hurt him", "but not what each resists");
+
+        // saved: as they were
+        Set(); Put("madre", 400); Put("ojo", 500, 200).life = 77; Put("acaro", 300); InFolder(() => { app.Save(true); app.actors.list.Clear(); Is("read", app.Load()); Is(app.actors.list.Count + " of 3", app.actors.list.Count == 3 && app.actors.list.Exists(a => a.type.id == "ojo" && a.life == 77 && Mathf.Abs(a.x - 500) < 3)); }); End("they are saved with the rest", "three");
+        app.immortal = true; app.hunted = true; app.actors.list.Clear(); app.Reset();
+    }
+
+    // the room he plays in, at work: all there is in it, nothing breaking by itself, how long a step and a picture take, and that it is saved as it is
+    void Tall()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var clock = System.Diagnostics.Stopwatch.StartNew(); Random.InitState(3); app.plan = app.Station; app.Reset(); double made = clock.Elapsed.TotalMilliseconds; int people = app.actors.list.Count, objects = app.bodies.list.Count; Backdrop.Chosen = 2; Backdrop.Wait(); app.dark = true; app.hunted = true; app.immortal = true; app.Follow(10);
+        for (int i = 1; i < Core.Material.All.Length; i++) if ((Mat)i is not (Mat.Actor or Mat.Alloy) && Core.Material.All[i].kind != Kind.Energy) Is("no " + (Mat)i, app.grid.Count((Mat)i) > 100); Is(people + " creatures", people > 40); Is("seven windows tall", App.H == App.High && App.High >= 7 * App.HighView && app.player.Cy > 3 * App.HighView - 20 && App.H - app.player.Cy > 3 * App.HighView);
+        bool open = true; for (int y = app.player.Cy; y < App.H - 20; y += 7) for (int x = app.player.Cx - 60; x < app.player.Cx + 70; x += 7) open &= app.grid.KindAt(x, y) != Kind.Static || app.grid.Get(x, y) == Mat.Actor || app.grid.Holds(x, y); Is("it is not open over him", open);
+        var step = new List<double>(); var draw = new List<double>(); for (int i = 0; i < 900; i++) { clock.Restart(); app.Step(i / 120 % 2 == 0 ? 1 : -1); step.Add(clock.Elapsed.TotalMilliseconds); app.Pose(1 / 60f); app.Follow(1 / 60f); if (i % 6 == 0) { clock.Restart(); app.Draw(); draw.Add(clock.Elapsed.TotalMilliseconds); } } step.Sort(); draw.Sort(); int broken = app.bodies.list.FindAll(b => b.barrel != null && b.barrel.life < 100 && Mathf.Abs(b.physics.position.x * 10 - app.player.X) < 400).Count; Is(broken + " barrels broken by themselves", broken == 0); foreach (var m in new[] { Mat.Lava, Mat.Acid, Mat.Oxygen, Mat.Cement, Mat.Freezing, Mat.MoltenSteel }) Is(m + " does not last: " + app.grid.Count(m), app.grid.Count(m) > 300);
+        Is("a step takes " + step[450].ToString("0.0"), step[450] < 12); InFolder(() => { var mats = (byte[])app.grid.mat.Clone(); clock.Restart(); app.Save(false); double held = clock.Elapsed.TotalMilliseconds; app.Save(true); long size = new FileInfo(Path.Combine(Game.Folder, App.Slot)).Length; int living = app.actors.list.FindAll(a => !a.Dead).Count; clock.Restart(); Is("read", app.Load()); double read = clock.Elapsed.TotalMilliseconds; int off = 0; for (int i = 0; i < mats.Length; i++) if (mats[i] != app.grid.mat[i]) off++; Is(off + " cells differ", off == 0); Is("creatures " + app.actors.list.Count + " of " + living, app.actors.list.Count == living); Add("the tall room is saved and read as it is", wrong.Count == 0 || off == 0, size / 1000000f + " MB, the game waits " + held.ToString("0") + " ms, read in " + read.ToString("0") + " ms"); });
+        Add("the room he plays in has everything, three windows over him and three under", wrong.Count == 0, (wrong.Count == 0 ? "" : "WRONG: " + string.Join(", ", wrong) + "; ") + people + " creatures and " + objects + " objects, made in " + made.ToString("0") + " ms; half the steps under " + step[450].ToString("0.0") + " ms, one in a hundred over " + step[891].ToString("0.0") + "; pictures " + draw[75].ToString("0.0") + " and " + draw[148].ToString("0.0")); app.dark = false; app.plan = TestRoom; app.Reset();
+    }
+
+    // the panels of the bar, the ten at hand, and the number of a weapon over a part
+    void AtHand()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } Bare(); if (app.armed) app.Arm(); var bar = app.bar; bar.open = -1; var lava = bar.buttons.Find(b => b.mat == Mat.Lava); var tab = bar.buttons[0];
+        app.Click(bar.Middle(tab), true, false); app.Click(bar.Middle(tab), false, false); Is("a tab does not open", bar.open == 0); Is("what is of another tab answers", bar.Under(bar.Middle(lava))?.mat != Mat.Lava); bar.Show(lava); Is("the lava is not there", bar.Under(bar.Middle(lava)) == lava); Is("it tells nothing", lava.facts().Count > 4);
+        bar.Number(3, bar.Middle(lava)); Is("it is not kept at hand", bar.quick[3] is Mat m && m == Mat.Lava); app.brush = Mat.Water; bar.Number(3, new Vector2(Screen.width * .5f, Screen.height * .5f)); Is("the number does not take it", app.brush == Mat.Lava); var room = new Vector2(Screen.width * .9f, Screen.height * .5f); app.Click(room, true, false); Is("the panel stays open", bar.open == -1); app.Click(room, false, false);
+        var hound = bar.buttons.Find(b => b.thing is ActorType t && t.id == "sabueso"); bar.Show(hound); app.Click(bar.Middle(hound), true, false); app.Click(bar.Middle(hound), false, false); app.actors.list.Clear(); app.Use(new Vector2(600, 40), app.tool); app.Finish(); Is("a click does not leave one", app.actors.list.Count == 1); app.Use(new Vector2(600, 40), App.Tool.Eraser); app.Finish(); Is("the eraser leaves it", app.actors.list.Count == 0); Is("each creature has its button", Array.TrueForAll(ActorType.All, t => bar.buttons.Exists(b => b.thing == (object)t && b.icon.width > 4)));
+        app.Arm(); app.Kit(); app.held = 1; var gun = app.arms[1]; Array.Clear(gun.slots, 0, gun.slots.Length); gun.slots[0] = Projectile.Bolt; app.menu.open = true; Is("over a projectile the number does nothing", app.menu.Fit(app.menu.Middle(app.menu.On(Projectile.Orb))) && gun.slots[1] == Projectile.Orb); int had = Array.IndexOf(app.pack.bag, Module.Two); Is("nor over one in the backpack", app.menu.Fit(app.menu.Middle(new Spot(Place.Bag, had))) && gun.slots[2] == Module.Two && app.pack.bag[had] == null);
+        for (int i = 0; i < 12; i++) app.menu.Fit(app.menu.Middle(app.menu.On(Projectile.Orb))); Is("it is not filled", Array.IndexOf(gun.slots, null) < 0); Is("over nothing it takes the number", !app.menu.Fit(new Vector2(Screen.width * .45f, Screen.height * .7f))); app.menu.open = false; app.Arm(); app.Kit(); app.Take(App.Tool.Draw); app.brush = Mat.Water; Add("panels by kind, ten things at hand, and a weapon's number puts a part in it", wrong.Count == 0, wrong.Count == 0 ? "as the mouse and the keys do it" : "WRONG: " + string.Join(", ", wrong));
+    }
+}

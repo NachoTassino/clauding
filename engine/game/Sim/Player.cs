@@ -114,6 +114,12 @@ namespace Core
             Gold += Taken.Count;
         }
 
+        // someone strikes him, or a shot of theirs does: it hurts, and pushes him, but for what his shield stops
+        public void Struck(int harm, float px, float py)
+        {
+            if (Dead || harm <= 0 || Guarded(-px, -py, harm)) return; Pain = 1; Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py)); flung |= px * px + py * py > 1; Lose(harm);
+        }
+
         // life taken from him for something: it shows, but the last of it is his
         public void Bleed(int much) { if (Dead) return; Pain = 1; Lose(Math.Min(much, Math.Max(0, Health - 1))); }
 

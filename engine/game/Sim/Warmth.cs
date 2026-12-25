@@ -57,11 +57,12 @@ namespace Core
         // where there is anything hot: looked for now and then, as most of a large room has nothing
         void Seek()
         {
+            int since = sought; sought = steps;
             Parallel.For(0, bh, by =>
             {
                 for (int bx = 0; bx < bw; bx++)
                 {
-                    int b = by * bw + bx; bool was = near[b], hot = false;
+                    int b = by * bw + bx; bool was = near[b], hot = false; if (!was && touched[b] < since) continue;
                     for (int y = by * Block, y1 = Math.Min(y + Block, H); y < y1 && !hot; y++) for (int i = y * W + bx * Block, end = Math.Min(i + Block, y * W + W); i < end; i++) { byte m = mat[i]; if (m != 0 && (m == (byte)Mat.Lava || m == (byte)Mat.Fire || m == (byte)Mat.Plasma || life[i] != 0 && Material.All[m].burns != 0 || warmth[i] > 10)) { hot = true; break; } }
                     warmed[b] = hot; if (!hot && was) for (int y = by * Block, y1 = Math.Min(y + Block, H); y < y1; y++) Array.Clear(warmth, y * W + bx * Block, Math.Min(Block, W - bx * Block));
                 }

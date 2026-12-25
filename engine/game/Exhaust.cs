@@ -52,6 +52,9 @@ public class Exhaust
             ions.Add(new Ion { at = at + speed * (k / 3f), speed = speed, life = 240, wet = true, hue = App.Colour((byte)of, (byte)Random.Range(0, 256)) });
     }
 
+    // a drop of what someone has in him
+    public void Drop(Vector2 at, Vector2 speed, Color hue) => ions.Add(new Ion { at = at, speed = speed, life = Random.Range(24, 70), wet = true, hue = hue });
+
     public void Spark(Vector2 at, Color hue, Color dying)
     {
         float angle = Random.Range(.15f, Mathf.PI - .15f), fast = Random.Range(1f, 2.6f);

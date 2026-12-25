@@ -22,9 +22,11 @@ CONTROLS
   right click    erase                   SHIFT      straight stroke
   CTRL           switch to shooting      TAB        inventory, weapons, catalogue
   B              drop a crate            G          bring the player to the mouse
-  F              change the backdrop     Z          see the whole room
+  F              change the backdrop     Z          see further
   C              restart the room        ESC        pause and options
   Y              take the dark away, or bring it back
+  F1 to F8       categories            1 to 0     what is at hand (over something in
+  O              they leave you alone              the panel: keep it at hand)
 
 
 REPORTING

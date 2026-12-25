@@ -7,7 +7,7 @@ using Engine;
 // table, already changed by the modules of its shot: see Sim/Weapons
 public class Shots
 {
-    public class Shot { public Vector2 at, speed, from; public int age, life, bounced; public float gone, began, left; public Projectile kind; public List<Thrown> then; public HashSet<object> through; public List<byte> bag; public List<int> built; }
+    public class Shot { public Vector2 at, speed, from; public int age, life, bounced; public float gone, began, left; public Projectile kind; public List<Thrown> then; public HashSet<object> through; public List<byte> bag; public List<int> built; public Actor by; }      // by: whose it is; nobody, his
     struct Hit { public Shot s; public Vector2 at, way; public float fast; public int x, y; public Bodies.Body on; public bool ends; }
     public readonly List<Shot> list = new List<Shot>();
     readonly List<(Vector2 at, int r, int age, Color hue)> rings = new List<(Vector2, int, int, Color)>();      // of those that go off
@@ -38,32 +38,36 @@ public class Shots
     }
 
     // from his shoulder to the muzzle first: with a wall in between, it strikes that
-    public void Launch(Cells grid, Vector2 shoulder, Vector2 way, float muzzle, Projectile kind, float faster, List<Thrown> then = null)
+    public void Launch(Cells grid, Vector2 shoulder, Vector2 way, float muzzle, Projectile kind, float faster, List<Thrown> then = null, Actor by = null)
     {
         float far = 0; while (far < muzzle && (!Stops(grid, shoulder.x + way.x * (far + 1), shoulder.y + way.y * (far + 1)) || grid.Behind(Mathf.FloorToInt(shoulder.x + way.x * (far + 1)), Mathf.FloorToInt(shoulder.y + way.y * (far + 1))))) far++;
         float fast = Random.Range(kind.slowest, kind.fastest) * faster; var at = shoulder + way * far;
         // so many fields at once and no more, as each works and is drawn all the time: the oldest ends, as it would by itself
         if (kind.field > 0) { var there = list.FindAll(s => s.kind.field > 0 && s.age < s.life - 1); if (there.Count >= Fields) there[0].life = there[0].age + 1; }
         // (one with no speed of its own still faces somewhere)
-        list.Add(new Shot { at = at, from = at, speed = way * Mathf.Max(fast, .001f), began = Mathf.Max(fast, .001f), life = Mathf.Max(1, kind.life + Random.Range(-kind.more, kind.more + 1)), kind = kind, then = then });
+        list.Add(new Shot { at = at, from = at, speed = way * Mathf.Max(fast, .001f), began = Mathf.Max(fast, .001f), life = Mathf.Max(1, kind.life + Random.Range(-kind.more, kind.more + 1)), kind = kind, then = then, by = by });
     }
 
     // the same, turned as the shot says
-    public void Launch(Cells grid, Vector2 from, float angle, float muzzle, Thrown t) { float a = angle + t.turn * Mathf.Deg2Rad; Launch(grid, from, new Vector2(Mathf.Cos(a), Mathf.Sin(a)), muzzle, t.what, t.speed, t.then); }
+    public void Launch(Cells grid, Vector2 from, float angle, float muzzle, Thrown t, Actor by = null) { float a = angle + t.turn * Mathf.Deg2Rad; Launch(grid, from, new Vector2(Mathf.Cos(a), Mathf.Sin(a)), muzzle, t.what, t.speed, t.then, by); }
+
+    public Actors actors;                      // who may be struck; for the self-test of the shots alone, nobody
+    public void Arc(Vector2 from, Vector2 to, uint hue) => bolts.Add((from, to, 3, new Color((hue >> 16) / 255f, (hue >> 8 & 255) / 255f, (hue & 255) / 255f)));
+    public void Ring(Vector2 at, int r, uint hue) => rings.Add((at, r, 0, new Color((hue >> 16) / 255f, (hue >> 8 & 255) / 255f, (hue & 255) / 255f)));
 
     public void Step(Cells grid, Bodies bodies, Exhaust exhaust)
     {
         // all of them move before any of them breaks something, so that those that come together strike the same thing
-        var hits = new List<Hit>(); var carried = new List<(Vector2 at, Vector2 way, List<Thrown> what)>();
-        void Last(Shot s) { if (s.kind.last && s.then != null) { carried.Add((s.at, s.speed.normalized, s.then)); s.then = null; } }      // it ends by itself
+        var hits = new List<Hit>(); var carried = new List<(Vector2 at, Vector2 way, List<Thrown> what, Actor by)>();
+        void Last(Shot s) { if (s.kind.last && s.then != null) { carried.Add((s.at, s.speed.normalized, s.then, s.by)); s.then = null; } }      // it ends by itself
         for (int i = list.Count - 1; i >= 0; i--)
         {
             var s = list[i]; var p = s.kind;
             s.speed *= 1 - p.drag; s.speed.y -= p.falls;
-            if (p.timer > 0 && s.age == p.timer && s.then != null) { carried.Add((s.at, s.speed.normalized, s.then)); s.then = null; Burst(exhaust, s.at, 3, Hue(p)); }
+            if (p.timer > 0 && s.age == p.timer && s.then != null) { carried.Add((s.at, s.speed.normalized, s.then, s.by)); s.then = null; Burst(exhaust, s.at, 3, Hue(p)); }
             if (p.Stays) { if (!Stay(s, grid, bodies, exhaust)) { list.RemoveAt(i); Last(s); } continue; }
-            if (p.homes > 0 || p.turns > 0) Seek(s, bodies);
-            if (p.eats > 0) { bodies.Swallow(s.at, p.eats); grid.Devour(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), p.eats); s.at += s.speed * (Under(grid, s) ? Wet : 1); if (++s.age >= s.life) { list.RemoveAt(i); rings.Add((s.at, p.eats, 0, Hue(p))); Last(s); } continue; }
+            if (p.homes > 0 || p.turns > 0) Seek(s, bodies, actors);
+            if (p.eats > 0) { bodies.Swallow(s.at, p.eats); actors?.Swallow(s.at, p.eats, s.by); grid.Devour(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), p.eats); s.at += s.speed * (Under(grid, s) ? Wet : 1); if (++s.age >= s.life) { list.RemoveAt(i); rings.Add((s.at, p.eats, 0, Hue(p))); Last(s); } continue; }
             if (p.cuts > 0) { Beam(s, grid, bodies, hits); list.RemoveAt(i); if (!hits.Exists(h => h.s == s && h.ends)) Last(s); continue; }
             Hit Now(int x, int y, Bodies.Body on, bool last) => new Hit { s = s, at = s.at, way = s.speed.normalized, fast = s.speed.magnitude * (Under(grid, s) ? Wet : 1), x = x, y = y, on = on, ends = last };
 
@@ -93,6 +97,7 @@ public class Shots
                     }
                 }
                 s.at = to; s.gone += hop * part; s.left += hop * part;
+                if (actors != null && actors.Struck(s, to, s.speed.normalized, p.fades ? Mathf.CeilToInt(p.harm * s.speed.magnitude / s.began - .001f) : p.harm, out bool stops) && stops) { ends = true; hits.Add(Now(x, y, null, true)); break; }
                 if (p.look != Projectile.Look.Drop && s.speed.magnitude > .5f) grid.Plough(x, y, p.size, s.speed.x, s.speed.y);
                 if (p.trails != Mat.Air && !under && s.left >= 3 && grid.Get(x, y) == Mat.Air && s.gone > 6) { s.left = 0; grid.Set(x, y, p.trails); }
             }
@@ -111,16 +116,16 @@ public class Shots
             if (p.blast == 0) Burst(exhaust, h.at, drop ? 0 : bites ? 4 : 2, Hue(p));
             if (!drop && grid.In(h.x, h.y) && Stops(grid, h.x, h.y)) Burst(exhaust, h.at, 2, App.Colour((byte)grid.Get(h.x, h.y), 128));         // and of what it strikes
             if (bites && p.hole > 3) { rings.Add((h.at, p.hole, 0, Hue(p))); Burst(exhaust, h.at, 10, Hue(p)); }
-            bodies.Shot(h.at, h.x, h.y, h.way, p, p.fades ? Mathf.CeilToInt(p.harm * h.fast / h.s.began - .001f) : p.harm, h.on, bites);
+            if (bites) actors?.Splash(h.at, p, h.s); bodies.Shot(h.at, h.x, h.y, h.way, p, p.fades ? Mathf.CeilToInt(p.harm * h.fast / h.s.began - .001f) : p.harm, h.on, bites);
             if (!bites) continue;
             int cx = Mathf.FloorToInt(h.at.x), cy = Mathf.FloorToInt(h.at.y);
             if (p.blast > 0) grid.Detonate(cx, cy, p.blast, Mat.Air, 0, Mat.Fire);
             if (p.frees != Mat.Air) grid.Release(cx, cy, Mathf.Max(3, p.hole), p.frees, p.digs);
             if (p.heaps) { var heap = new List<byte>(); for (int k = 0; k < p.amount; k++) heap.Add((byte)p.spills); grid.Heap(cx, cy, heap); }
             else if (p.amount > 0) grid.Spill(cx, cy, p.spills, p.amount);
-            if (h.s.then != null) { carried.Add((h.at, h.way, h.s.then)); h.s.then = null; }
+            if (h.s.then != null) { carried.Add((h.at, h.way, h.s.then, h.s.by)); h.s.then = null; }
         }
-        foreach (var (at, way, what) in carried) foreach (var t in what) if (list.Count < Most) Launch(grid, at, Mathf.Atan2(way.y, way.x), 0, t);
+        foreach (var (at, way, what, by) in carried) foreach (var t in what) if (list.Count < Most) Launch(grid, at, Mathf.Atan2(way.y, way.x), 0, t, by);
         for (int i = rings.Count - 1; i >= 0; i--) { var g = rings[i]; g.age++; if (g.age > 9) rings.RemoveAt(i); else rings[i] = g; }
         for (int i = bolts.Count - 1; i >= 0; i--) { var g = bolts[i]; g.age++; if (g.age > 8) bolts.RemoveAt(i); else bolts[i] = g; }
     }
@@ -130,7 +135,7 @@ public class Shots
     {
         var p = s.kind; int cx = Mathf.FloorToInt(s.at.x), cy = Mathf.FloorToInt(s.at.y); bool first = s.age == 0, over = ++s.age >= s.life;
         if (p.ghost) s.at = new Vector2(Mathf.Clamp(s.at.x + s.speed.x, 5, grid.W - 6), Mathf.Clamp(s.at.y + s.speed.y, 13, grid.H - 6));
-        if (p.leaps > 0 && first && Goal(s, bodies, p.leaps) is Vector2 goal) { rings.Add((s.at, 6, 0, Hue(p))); s.at = goal; }
+        if (p.leaps > 0 && first && Goal(s, bodies, p.leaps, actors) is Vector2 goal) { rings.Add((s.at, 6, 0, Hue(p))); s.at = goal; }
         if ((p.ghost || p.leaps > 0) && over) rings.Add((s.at, 6, 0, Hue(p)));
         if (p.wall.wide > 0)
         {
@@ -156,7 +161,7 @@ public class Shots
             // any way, as far as it reaches or until something stands
             var way = (Vector2)(Quaternion.Euler(0, 0, Random.Range(0, 360f)) * Vector2.right); var to = s.at; for (int d = 0; d < p.field && !Stops(grid, to.x, to.y); d++) to += way;
             int x = Mathf.FloorToInt(to.x), y = Mathf.FloorToInt(to.y);
-            bolts.Add((s.at, to, 0, Hue(p))); grid.Electrify(x, y); grid.Ignite(x, y); bodies.Shot(to, x, y, Vector2.up, p, 0, null, true);
+            bolts.Add((s.at, to, 0, Hue(p))); grid.Electrify(x, y); grid.Ignite(x, y); bodies.Shot(to, x, y, Vector2.up, p, 0, null, true); s.through = null; actors?.Splash(to, p, s);
         }
         return !over;
     }
@@ -180,7 +185,7 @@ public class Shots
                     else if (Core.Material.All[(int)grid.Get(x, y)].mirror && mirrors < 12) { stopped = true; mirrors++; break; }      // as off a mirror, which is left whole
                     else if (Core.Material.All[(int)grid.Get(x, y)].tough > p.digs) { stopped = true; break; }
                 }
-                s.at = to;
+                s.at = to; if (d % 2 < .4f) actors?.Struck(s, to, way, p.harm, out _);
             }
             left -= (s.at - from).magnitude;
             grid.Slice(from.x, from.y, s.at.x, s.at.y, p.cuts, p.digs); bodies.Slice(from, s.at, p.cuts, p.digs);
@@ -195,19 +200,19 @@ public class Shots
 
     // towards the nearest of what lives and is there to be shot at. As in Noita: each step it loses some of its speed and gains so much that
     // way; or it only turns, no more than so far
-    static void Seek(Shot s, Bodies bodies)
+    static void Seek(Shot s, Bodies bodies, Actors actors)
     {
-        var p = s.kind; var goal = Goal(s, bodies, p.sees);
+        var p = s.kind; var goal = Goal(s, bodies, p.sees, actors);
         if (goal == null) return;
         var way = (goal.Value - s.at).normalized;
         if (p.homes > 0) { s.speed = s.speed * p.steady + way * p.homes / 60; return; }
         float now = Mathf.Atan2(s.speed.y, s.speed.x), turn = Mathf.Clamp(Mathf.DeltaAngle(now * Mathf.Rad2Deg, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg) * Mathf.Deg2Rad, -p.turns, p.turns);
         s.speed = new Vector2(Mathf.Cos(now + turn), Mathf.Sin(now + turn)) * s.speed.magnitude;
     }
-    static Vector2? Goal(Shot s, Bodies bodies, float least) => Nearest(bodies, s.at, least, s.through);
-    public static Vector2? Nearest(Bodies bodies, Vector2 from, float least, HashSet<object> but = null)
+    static Vector2? Goal(Shot s, Bodies bodies, float least, Actors actors) => Nearest(bodies, s.at, least, s.through, actors, s.by);
+    public static Vector2? Nearest(Bodies bodies, Vector2 from, float least, HashSet<object> but = null, Actors actors = null, Actor by = null)
     {
-        Vector2? goal = null;
+        var goal = actors?.Nearest(from, least, but, by); if (by != null) return goal; if (goal != null) least = (goal.Value - from).magnitude;
         foreach (var b in bodies.list)
         {
             if (!b.Still || b.Lit || b.cells.Count == 0 || but != null && but.Contains(b)) continue;

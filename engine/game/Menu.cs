@@ -105,6 +105,13 @@ public class Menu
         else if (from.place == Place.Arm) app.held = from.index;
         else if (from.place == Place.Item) app.held = app.pack.arms.Length + from.index;
     }
+    // the number of the weapon in his hands, over a projectile or a module: it goes into the first empty slot of that weapon. Off the shelf, another like it. False when
+    // there is nothing there that a weapon takes
+    public bool Fit(Vector2 mouse)
+    {
+        var s = Under(mouse); if (s == null || dragged != null || At(s.Value) is not Part || app.held >= app.pack.arms.Length || app.pack.arms[app.held] is not Weapon w) return false; if (s.Value.place == Place.Slot && s.Value.of == app.held) return true;
+        int at = Array.IndexOf(w.slots, null); if (at < 0) { says = "No quedan ranuras libres en esa arma"; return true; } says = ""; var to = new Spot(Place.Slot, at, app.held); if (s.Value.place == Place.Shelf) app.pack.Put(At(s.Value), to); else app.pack.Move(s.Value, to); return true;
+    }
     // the other button takes out what is there, for good: it is a sandbox, and there is more on the shelf. While he drags
     // something it only lets go of it
     public void Empty(Vector2 mouse) { if (dragged != null) { dragged = null; return; } var s = Under(mouse); if (open && s != null && s.Value.place != Place.Shelf) app.pack.Put(null, s.Value); }
@@ -149,7 +156,7 @@ public class Menu
         if (open)
         {
             Frame(new Rect(Aisle, 156, Broad, foot - 156), Line, Ground);
-            Say(Aisle + 12, 166, "CATÁLOGO", Color.white, 20); Say(Aisle + 130, 169, says != "" ? says : "clic: a la mochila     arrastrar: a su lugar     clic derecho sobre lo tuyo: sacarlo", says != "" ? Bad : Faint, 15);
+            Say(Aisle + 12, 166, "CATÁLOGO", Color.white, 20); Say(Aisle + 130, 169, says != "" ? says : "clic: a la mochila     número del arma en mano: a esa arma     arrastrar: a su lugar     clic derecho sobre lo tuyo: sacarlo", says != "" ? Bad : Faint, 15);
             foreach (var (head, about, r, ground) in heads) { var c = Of(ground); Box(r, new Color(c.r, c.g, c.b, .45f)); Say(r.x + 5, r.y + 3, head, Color.white, 14); Say(r.x + 15 + Width(head, 14), r.y + 4, about, Faint, 13); }
             foreach (var (label, r, _, lit) in buttons) { bool on = lit != null && lit(); Frame(r, on ? Gold : r.Contains(at) ? Faint : Line, new Color(.16f, .16f, .21f)); Say(r.x + (r.width - Width(label, 17)) / 2, r.y + 7, label, on ? Gold : Color.white, 17); }
         }

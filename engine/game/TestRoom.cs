@@ -5,7 +5,7 @@ using Engine;
 // The room of the checks: they were written for it, and count on where each thing is. It takes the left half of the real one.
 public partial class SelfTest
 {
-    const int W = App.W, H = App.H;
+    static int W => App.W; static int H => App.H;
 
     // a floor, walls, two basins and two ledges; on the left, a puddle and a bank of sand up to the pool
     void TestRoom()

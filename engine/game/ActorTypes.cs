@@ -1,0 +1,109 @@
+using System;
+using Core;
+using Engine;
+
+// Who acts in the room, one row for each: what it can take, how it goes about, what it does to others and whose side it is on. How it looks is in art/actors/<id>.png
+// (see Paint/Creatures.cs), and how it thinks in Actors.cs. A new one is a row here and a model there, and its button shows up by itself
+public enum Faction { Scavengers, Company, Machines, Plague, Abyss, Stones }
+public enum Gait { Walks, Crawls, Flies, Stands }      // crawls: over walls and ceilings as well
+[Flags] public enum Proof { None = 0, Heat = 1, Acid = 2, Shock = 4, Cold = 8 }
+
+public class ActorType
+{
+    public string id, name, about; public Faction side; public int level, life; public Gait gait; public (int w, int h) box; public float speed, leap;      // cells a second; how high it jumps, in cells
+    public int sees = 330, hears = 260;                  // cells
+    public int bite, every = 45; public float reach = 6, shoves;      // the harm of its blow, the steps from one to the next, how far past its box it gets, and how hard it pushes
+    public Projectile shot; public int range = 260, salvo = 1, gap = 5, wait = 90; public float fan;      // what it fires: from how far, how many at a time, the steps between those and until the next time, and how badly it aims, in degrees
+    public float keeps;                                  // how far off it stays from whom it fires at
+    public Proof proof; public bool breathes, burns, wary, digs, veiled, waits, pounces, calls, lies;      // wary: leaves alone who leaves it alone; waits: goes only while he does not look; lies: in wait, until something is near
+    public int blast; public Mat spills; public int amount; public string brings; public int broods; public float shock;      // when it dies, or gets to him if it is a bomb: an explosion, matter; what it gives birth to, and every how many steps; how far it gives off sparks
+    public bool bomb, crumbles; public uint blood = 0x6a1414; public Vector3 light;
+    public bool Fires => shot != null;
+
+    const float S = 1 / 60f, G = 1 / 3600f;
+    static Projectile Slug(int harm, uint colour, float speed = 520, float falls = 60) => new Projectile { name = "bala", slowest = speed * .94f * S, fastest = speed * S, life = 70, falls = falls * G, harm = harm, hole = 1, digs = 8, blow = 5, shoves = 6, colour = colour };
+    static Projectile Bulb(int harm, uint colour, float speed, float falls, Action<Projectile> and) { var p = new Projectile { name = "bola", slowest = speed * .92f * S, fastest = speed * S, life = 200, falls = falls * G, harm = harm, look = Projectile.Look.Ball, size = 2, colour = colour }; and(p); return p; }
+
+    static readonly Projectile Bullet = Slug(6, 0xffd27a), Round = Slug(7, 0x7fe6ff, 640), Pin = Slug(6, 0xff9a4a, 430, 140), Dart = Slug(4, 0xff4a34, 460, 0), Long = Slug(34, 0xff3a2a, 1500, 0), Heavy = Slug(9, 0xff5a3a, 700), Shot = Slug(7, 0xffb070, 560, 120),
+        Laser = new Projectile { name = "láser", slowest = 1400 * S, fastest = 1400 * S, life = 16, harm = 14, cuts = .8f, digs = 7, look = Projectile.Look.Beam, colour = 0x52e0ff },
+        Gaze = new Projectile { name = "mirada", slowest = 1400 * S, fastest = 1400 * S, life = 24, harm = 12, cuts = 1.8f, digs = 12, look = Projectile.Look.Beam, colour = 0xb06aff },
+        Ember = Bulb(5, 0xffa030, 230, 220, p => { p.life = 60; p.hole = 3; p.digs = 6; p.frees = Mat.Fire; }),
+        Flame = Bulb(3, 0xff7a1a, 260, 60, p => { p.life = 26; p.more = 6; p.hole = 5; p.digs = 4; p.frees = Mat.Fire; p.trails = Mat.Fire; }),
+        Spit = Bulb(9, 0x9dff2a, 270, 260, p => { p.hole = 3; p.digs = 7; p.spills = Mat.Acid; p.amount = 34; p.size = 3; }),
+        Coal = Bulb(12, 0xff6a1e, 280, 260, p => { p.hole = 6; p.digs = 8; p.splash = 8; p.frees = Mat.Fire; p.size = 3; p.trails = Mat.Fire; }),
+        Fume = Bulb(3, 0x9dff4a, 210, 90, p => { p.life = 34; p.hole = 3; p.digs = 5; p.spills = Mat.AcidVapour; p.amount = 26; }),
+        Chill = Bulb(8, 0xa8f0ff, 250, 80, p => { p.hole = 7; p.digs = -1; p.splash = 8; p.frees = Mat.Frost; }),
+        Grenade = new Projectile { name = "granada", slowest = 300 * S, fastest = 320 * S, life = 95, falls = 300 * G, harm = 14, blast = 20, shoves = 20, look = Projectile.Look.Solid, size = 2, colour = 0x9aa27a },
+        Shell = new Projectile { name = "obús", slowest = 520 * S, fastest = 540 * S, life = 110, falls = 90 * G, harm = 40, blast = 32, shoves = 80, trails = Mat.Smoke, look = Projectile.Look.Solid, size = 3, colour = 0xc8b48a },
+        Missile = new Projectile { name = "misil chico", slowest = 90 * S, fastest = 100 * S, life = 130, drag = -1.6f * S, sees = 260, turns = .035f, harm = 18, blast = 14, shoves = 30, trails = Mat.Smoke, look = Projectile.Look.Solid, size = 1, colour = 0xd8dde8 },
+        Wisp = Bulb(9, 0xb47dff, 150, 0, p => { p.life = 160; p.sees = 220; p.turns = .025f; p.pierces = false; }),
+        Stick = new Projectile { name = "cartucho", slowest = 230 * S, fastest = 250 * S, life = 60, falls = 350 * G, bounces = 99, keeps = .35f, blast = 26, waits = true, shoves = 5, look = Projectile.Look.Solid, size = 1, colour = 0xd8402c };
+
+    static ActorType T(string id, string name, string about, Faction side, int level, int life, Gait gait, int w, int h, float speed, Action<ActorType> and) { var t = new ActorType { id = id, name = name, about = about, side = side, level = level, life = life, gait = gait, box = (w, h), speed = speed }; if (side is Faction.Scavengers or Faction.Company) t.breathes = t.burns = true; if (side == Faction.Machines) { t.blood = 0x9a8a5a; t.proof = Proof.Cold; } if (side == Faction.Plague) t.burns = true; if (side == Faction.Stones) { t.blood = 0x5c4a44; t.proof = Proof.Heat | Proof.Cold; t.wary = t.crumbles = true; } if (side == Faction.Abyss) t.blood = 0x2a1836; and(t); return t; }
+    const Faction Sc = Faction.Scavengers, Co = Faction.Company, Ma = Faction.Machines, Pl = Faction.Plague, Ab = Faction.Abyss, St = Faction.Stones;
+
+    static void Gun(ActorType t, Projectile p, int range, int salvo, int gap, int wait, float fan, float keeps) { t.shot = p; t.range = range; t.salvo = salvo; t.gap = gap; t.wait = wait; t.fan = fan; t.keeps = keeps; }
+    static void Trooper(ActorType t) { t.leap = 34; t.calls = true; t.bite = 6; }
+    static void Host(ActorType t) { t.leap = 16; t.sees = 210; t.breathes = false; t.reach = 7; }
+    static void Golem(ActorType t) { t.leap = 0; t.reach = 13; t.every = 80; t.shoves = 5; t.sees = 260; }
+
+    public static readonly ActorType[] All =
+    {
+        // ---- level 1
+        T("acaro", "Ácaro de casco", "Se mete por los conductos, anda por paredes y techos, y muerde", Pl, 1, 9, Gait.Crawls, 13, 7, 80, t => { t.bite = 6; t.every = 40; t.pounces = true; }),
+        T("larva", "Larva", "Ciega y lenta. Donde hay una, hay más", Pl, 1, 6, Gait.Crawls, 12, 5, 34, t => { t.bite = 4; t.sees = 120; }),
+        T("infectado", "Infectado", "Fue de la tripulación. Ya no se cansa ni respira", Pl, 1, 22, Gait.Walks, 10, 26, 34, t => { Host(t); t.bite = 9; }),
+        T("sabueso", "Sabueso desollado", "Corre más que vos y salta a la garganta", Pl, 1, 16, Gait.Walks, 18, 14, 150, t => { t.bite = 8; t.every = 50; t.leap = 40; t.pounces = true; t.hears = 380; }),
+        T("recluta", "Recluta", "Pistola y miedo. Llama a los suyos", Co, 1, 20, Gait.Walks, 10, 27, 70, t => { Trooper(t); Gun(t, Bullet, 240, 1, 0, 55, 5, 120); }),
+        T("carronero", "Carroñero", "Vive de lo que otros dejan. Vos sos algo que otros dejaron", Sc, 1, 22, Gait.Walks, 10, 27, 64, t => { t.leap = 30; t.bite = 6; Gun(t, Pin, 230, 1, 0, 70, 4, 110); }),
+        T("vigia", "Dron vigía", "Te ilumina y avisa a las otras máquinas", Ma, 1, 12, Gait.Flies, 9, 9, 85, t => { t.calls = true; t.sees = 420; Gun(t, Dart, 220, 2, 9, 100, 3, 130); t.light = new Vector3(1, .25f, .18f); }),
+        T("deriva", "Deriva", "Flota hacia el calor de los vivos", Ab, 1, 18, Gait.Flies, 13, 20, 40, t => { t.bite = 9; t.light = new Vector3(.55f, .35f, .9f); Gun(t, Wisp, 170, 1, 0, 190, 6, 60); }),
+        // ---- level 2
+        T("soldado", "Soldado", "Ráfagas cortas, y se cubre cuando recarga", Co, 2, 42, Gait.Walks, 10, 27, 76, t => { Trooper(t); Gun(t, Round, 300, 3, 6, 85, 3, 150); }),
+        T("soldado_escopeta", "Soldado (escopeta)", "Avanza hasta tenerte encima", Co, 2, 56, Gait.Walks, 11, 27, 86, t => { Trooper(t); Gun(t, Shot, 120, 5, 0, 95, 13, 45); }),
+        T("soldado_quimico", "Soldado (químico)", "Rocía vapor ácido. El suyo no lo quema", Co, 2, 46, Gait.Walks, 10, 27, 70, t => { Trooper(t); t.proof = Proof.Acid; t.breathes = false; Gun(t, Fume, 95, 5, 7, 110, 8, 55); t.spills = Mat.AcidVapour; t.amount = 120; }),
+        T("saqueador", "Saqueador", "Tira cartuchos y se ríe", Sc, 2, 34, Gait.Walks, 10, 27, 78, t => { t.leap = 36; t.bite = 8; Gun(t, Stick, 170, 1, 0, 130, 6, 105); t.blast = 20; }),
+        T("petardo", "Dron petardo", "Una bomba que te busca", Ma, 2, 10, Gait.Flies, 9, 9, 125, t => { t.bomb = true; t.blast = 26; t.light = new Vector3(1, .55f, .15f); }),
+        T("soldador", "Bot soldador", "Hace años que nadie le dice que pare", Ma, 2, 60, Gait.Walks, 13, 27, 46, t => { t.leap = 12; t.proof |= Proof.Heat; t.bite = 10; Gun(t, Ember, 130, 4, 8, 90, 6, 50); t.light = new Vector3(1, .65f, .25f); }),
+        T("torreta", "Torreta olvidada", "Todavía tiene munición y órdenes", Ma, 2, 55, Gait.Stands, 14, 14, 0, t => { t.sees = 340; Gun(t, Bullet, 330, 6, 5, 110, 4, 0); }),
+        T("dron_fuego", "Dron incendiario", "Quema de arriba hacia abajo", Ma, 2, 22, Gait.Flies, 9, 10, 95, t => { t.proof |= Proof.Heat; Gun(t, Flame, 80, 8, 4, 100, 7, 55); t.spills = Mat.Oil; t.amount = 40; t.light = new Vector3(1, .5f, .15f); }),
+        T("dron_hielo", "Dron criogénico", "Congela lo que está mojado", Ma, 2, 22, Gait.Flies, 9, 10, 90, t => { Gun(t, Chill, 200, 1, 0, 110, 4, 110); t.spills = Mat.Freezing; t.amount = 40; t.light = new Vector3(.4f, .8f, 1); }),
+        T("acaro_acido", "Ácaro corrosivo", "Muerde, y al morir se derrama", Pl, 2, 16, Gait.Crawls, 13, 7, 74, t => { t.bite = 8; t.every = 40; t.proof = Proof.Acid; t.spills = Mat.Acid; t.amount = 45; t.blood = 0x86c81e; t.pounces = true; t.light = new Vector3(.3f, .6f, .1f); }),
+        T("acaro_chispa", "Ácaro eléctrico", "Cargado: cuidado con el agua y los metales", Pl, 2, 18, Gait.Crawls, 13, 7, 92, t => { t.bite = 6; t.every = 40; t.proof = Proof.Shock; t.shock = 16; t.pounces = true; t.light = new Vector3(.2f, .6f, .8f); }),
+        T("acechador", "Acechador", "Espera quieto en el techo hasta que pasás", Pl, 2, 44, Gait.Crawls, 17, 13, 110, t => { t.bite = 14; t.every = 50; t.reach = 10; t.lies = t.pounces = true; }),
+        T("hinchado", "Hinchado", "No lo revientes de cerca", Pl, 2, 48, Gait.Walks, 13, 25, 26, t => { Host(t); t.bite = 10; t.spills = Mat.Acid; t.amount = 150; t.proof = Proof.Acid; t.brings = "larva"; t.blood = 0x8c8f38; }),
+        T("infectado_blindado", "Infectado (soldado)", "La armadura todavía sirve", Pl, 2, 70, Gait.Walks, 11, 27, 40, t => { Host(t); t.bite = 13; }),
+        T("infectado_ardiente", "Infectado (ardiente)", "Nunca termina de quemarse", Pl, 2, 36, Gait.Walks, 10, 26, 62, t => { Host(t); t.bite = 9; t.proof = Proof.Heat; t.spills = Mat.Fire; t.amount = 40; t.light = new Vector3(1, .45f, .12f); }),
+        T("medusa", "Medusa de vacío", "Descarga alrededor cuando se siente cerca", Ab, 2, 40, Gait.Flies, 13, 24, 34, t => { t.proof = Proof.Shock; t.shock = 46; t.bite = 8; t.light = new Vector3(.2f, .7f, .85f); }),
+        T("golem_hielo", "Gólem (hielo)", "Enfría lo que toca. Tranquilo si lo dejan", St, 2, 90, Gait.Walks, 20, 40, 34, t => { Golem(t); t.bite = 20; t.proof = Proof.Cold; t.spills = Mat.Ice; t.amount = 260; t.blood = 0x9fd6ea; t.light = new Vector3(.35f, .65f, .8f); }),
+        // ---- level 3
+        T("golem", "Gólem de escoria", "Escoria que volvió a levantarse", St, 3, 130, Gait.Walks, 22, 42, 32, t => { Golem(t); t.bite = 28; t.spills = Mat.SlagDust; t.amount = 320; t.light = new Vector3(1, .4f, .1f); }),
+        T("golem_cristal", "Gólem (cristal)", "Guarda carga, y la suelta de golpe", St, 3, 120, Gait.Walks, 22, 42, 36, t => { Golem(t); t.bite = 24; t.proof |= Proof.Shock; t.shock = 40; t.spills = Mat.Crystal; t.amount = 280; t.blood = 0x8a7cc8; t.light = new Vector3(.6f, .5f, 1); }),
+        T("soldado_llamas", "Soldado (lanzallamas)", "Limpia pasillos", Co, 3, 80, Gait.Walks, 11, 27, 66, t => { Trooper(t); t.proof = Proof.Heat; t.burns = false; Gun(t, Flame, 95, 14, 3, 90, 8, 50); t.blast = 18; t.spills = Mat.Oil; t.amount = 60; }),
+        T("soldado_franco", "Soldado (francotirador)", "Un punto rojo, y después nada", Co, 3, 48, Gait.Walks, 10, 27, 72, t => { Trooper(t); t.sees = 520; Gun(t, Long, 520, 1, 0, 190, .6f, 320); }),
+        T("demoledor", "Demoledor", "Granadas en arco, por encima de lo que te cubre", Co, 3, 110, Gait.Walks, 13, 29, 58, t => { Trooper(t); Gun(t, Grenade, 280, 2, 22, 150, 4, 170); }),
+        T("escupidor", "Escupidor", "Su saliva atraviesa el casco", Pl, 3, 80, Gait.Walks, 22, 18, 44, t => { t.leap = 16; t.bite = 12; t.proof = Proof.Acid; Gun(t, Spit, 260, 2, 18, 120, 5, 130); t.spills = Mat.Acid; t.amount = 110; t.blood = 0x7ab82a; t.light = new Vector3(.45f, .8f, .2f); }),
+        T("escupidor_brasa", "Escupidor (brasas)", "Lleva un horno adentro", Pl, 3, 90, Gait.Walks, 22, 18, 44, t => { t.leap = 16; t.bite = 12; t.proof = Proof.Heat; t.burns = false; Gun(t, Coal, 250, 1, 0, 110, 5, 130); t.spills = Mat.Lava; t.amount = 60; t.light = new Vector3(1, .5f, .15f); }),
+        T("segador", "Segador", "Cuando lo oís ya saltó", Pl, 3, 95, Gait.Walks, 12, 31, 140, t => { t.leap = 58; t.bite = 22; t.every = 46; t.reach = 13; t.pounces = true; t.hears = 420; }),
+        T("ciempies", "Ciempiés de veta", "Cava la tierra blanda y sale debajo tuyo", Pl, 3, 110, Gait.Crawls, 34, 9, 84, t => { t.bite = 16; t.reach = 8; t.digs = true; }),
+        T("sabueso_alfa", "Sabueso (alfa)", "Los demás corren cuando corre él", Pl, 3, 75, Gait.Walks, 26, 20, 165, t => { t.bite = 17; t.every = 50; t.leap = 52; t.pounces = t.calls = true; t.hears = 420; }),
+        T("acechador_velo", "Acechador (velo)", "Casi no se ve hasta que ataca", Pl, 3, 60, Gait.Crawls, 17, 13, 120, t => { t.bite = 20; t.every = 50; t.reach = 10; t.lies = t.pounces = t.veiled = true; t.blood = 0x8fb4bc; }),
+        T("minero", "Obrero minero", "Perfora hasta llegar. No distingue roca de carne", Ma, 3, 160, Gait.Walks, 19, 34, 44, t => { t.leap = 0; t.bite = 26; t.every = 40; t.reach = 13; t.digs = true; t.light = new Vector3(1, .9f, .6f); }),
+        T("dron_asedio", "Dron de asedio", "Dos misiles que doblan esquinas", Ma, 3, 60, Gait.Flies, 11, 10, 70, t => { Gun(t, Missile, 330, 2, 16, 190, 10, 200); t.blast = 16; t.light = new Vector3(1, .3f, .15f); }),
+        T("torreta_laser", "Torreta láser", "Corta lo que tenga delante", Ma, 3, 85, Gait.Stands, 14, 14, 0, t => { t.sees = 380; Gun(t, Laser, 360, 1, 0, 105, 1, 0); t.light = new Vector3(.2f, .75f, .9f); }),
+        T("coro", "El coro", "Seis bocas y una sola voz", Ab, 3, 130, Gait.Flies, 18, 30, 30, t => { t.bite = 14; t.reach = 46; t.every = 150; t.shoves = 6; t.calls = true; t.brings = "deriva"; t.light = new Vector3(.35f, .2f, .45f); }),
+        // ---- level 4
+        T("verdugo", "Verdugo", "Exotraje pesado. La Compañía lo manda cuando no quiere testigos", Co, 4, 260, Gait.Walks, 17, 36, 50, t => { Trooper(t); t.leap = 20; t.breathes = t.burns = false; t.bite = 24; t.shoves = 4; Gun(t, Heavy, 340, 16, 4, 130, 5, 140); }),
+        T("tanque", "Tanque araña", "Artillería con patas", Ma, 4, 380, Gait.Walks, 46, 30, 42, t => { t.leap = 0; t.bite = 26; t.shoves = 6; t.sees = 460; Gun(t, Shell, 430, 1, 0, 170, 2, 210); t.blast = 44; t.light = new Vector3(1, .25f, .15f); }),
+        T("madre", "Madre de la plaga", "Todo lo que muerde salió de ella", Pl, 4, 340, Gait.Walks, 40, 26, 24, t => { t.leap = 0; t.bite = 28; t.reach = 14; t.brings = "acaro"; t.broods = 260; t.spills = Mat.Acid; t.amount = 200; t.light = new Vector3(.5f, .4f, .15f); }),
+        T("espera", "El que espera", "Solo se mueve cuando no lo mirás", Ab, 4, 220, Gait.Walks, 10, 52, 210, t => { t.leap = 60; t.bite = 45; t.every = 60; t.reach = 14; t.waits = true; t.sees = 600; }),
+        T("ojo", "Ojo de la señal", "Lo que venís siguiendo también te mira", Ab, 4, 300, Gait.Flies, 26, 26, 26, t => { t.sees = 560; Gun(t, Gaze, 420, 10, 6, 220, 2, 220); t.brings = "deriva"; t.broods = 600; t.light = new Vector3(.6f, .35f, .85f); }),
+        T("golem_magma", "Gólem (magma)", "Lo que pisa se funde", St, 4, 240, Gait.Walks, 25, 48, 34, t => { Golem(t); t.bite = 38; t.spills = Mat.Lava; t.amount = 300; t.blood = 0xff8a2a; t.light = new Vector3(1, .55f, .15f); }),
+        T("golem_uranio", "Gólem (uranio)", "Estar cerca ya hace daño", St, 4, 220, Gait.Walks, 23, 44, 32, t => { Golem(t); t.bite = 30; t.spills = Mat.Uranium; t.amount = 200; t.blood = 0x7ab84a; t.shock = 0; t.light = new Vector3(.4f, .9f, .25f); }),
+    };
+    public static ActorType Of(string id) => Array.Find(All, t => t.id == id);
+    public static readonly string[] Sides = { "Carroñeros", "Compañía", "Máquinas", "Plaga", "Abismo", "Piedras" };
+
+    // who fights whom. The abyss leaves alone what the plague has taken; the stones, all who do not come near or hurt them; and nobody his own
+    public static bool Foes(Faction a, Faction b) => a != b && !(a is Pl or Ab && b is Pl or Ab);
+}

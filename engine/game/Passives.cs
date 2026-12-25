@@ -32,7 +32,7 @@ public partial class App
         if (!Worn(Module.Ghost)) { ghost = Vector2.zero; return; }
         var over = new Vector2(player.X + Player.Wide * .5f - figure.Facing * 9, player.Y + Player.Tall + 9 + Mathf.Sin(Time.frameCount * .05f) * 1.5f);
         ghost = ghost == Vector2.zero ? over : Vector2.Lerp(ghost, over, .12f);
-        if (--haunts > 0 || !(Shots.Nearest(bodies, ghost, 200) is Vector2 goal) || !Sees(ghost, goal)) return;
+        if (--haunts > 0 || !(Shots.Nearest(bodies, ghost, 200, null, actors) is Vector2 goal) || !Sees(ghost, goal)) return;
         haunts = 25; shots.Launch(grid, ghost, Quaternion.Euler(0, 0, Random.Range(-8f, 8f)) * (goal - ghost).normalized, 0, Projectile.Bolt, .75f);
     }
 

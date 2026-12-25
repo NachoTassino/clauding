@@ -60,7 +60,7 @@ partial class SelfTest
         End("he sees what is lit however far, and what is not no further than before", "an actor by lava 690 cells off");
 
         // out of the picture what is lit is learnt as well, above and below as to the sides, and no further than asked
-        Set(); float Out(int x, int y, int y0, int y1) { app.sight = new Sight(App.W, App.H); app.sight.LookAtOnce(Vector2.right); app.sight.Work(app.grid, 1400, 200, app.bodies.list, app.glow, 1000, 1854); for (int i = 0; i < 40; i++) { app.glow.Lamp(x, y, new Vector3(1, .8f, .5f)); app.glow.Work(app.grid, 146, y0, 2708, y1); app.sight.Learn(app.glow, 146, y0, 2708, y1, 1000, 1854); } app.glow.Out(); return app.sight.Known(x + 6, y + 6); }
+        Set(); float Out(int x, int y, int y0, int y1) { app.sight = new Sight(App.W, App.H); app.sight.LookAtOnce(Vector2.right); app.sight.Work(app.grid, 1400, 200, app.bodies.list, app.glow, 1000, 1854, 0, App.H); for (int i = 0; i < 40; i++) { app.glow.Lamp(x, y, new Vector3(1, .8f, .5f)); app.glow.Work(app.grid, 146, y0, 2708, y1); app.sight.Learn(app.glow, 146, y0, 2708, y1, 1000, 1854, 0, App.H); } app.glow.Out(); return app.sight.Known(x + 6, y + 6); }
         float left_ = Out(300, 250, 0, App.H), right_ = Out(2500, 250, 0, App.H), above = Out(300, 440, 0, App.H), cut = Out(300, 440, 0, 300); Is("out of the picture: " + left_ + ", " + right_ + ", " + above + ", not asked " + cut, left_ > .5f && right_ > .5f && above > .5f && cut == 0);
         End("what is lit out of the picture is learnt too, in the nine windows about it", "700 cells to each side of it");
 
@@ -77,7 +77,7 @@ partial class SelfTest
 
         // dead he sees nothing, and what it takes, for a window
         app.dark = true; app.player.MoveTo(400, 60); for (int i = 0; i < 90; i++) app.sight.Look(Vector2.right, false, 1 / 60f); app.Draw(); Is("dead", app.sight.Seen(460, 80) == 0); Look(0);
-        var took = new List<double>(); var spare = new Color32[App.W * App.H]; for (int i = 0; i < 80; i++) { var clock = System.Diagnostics.Stopwatch.StartNew(); app.sight.Work(app.grid, 405, 83, app.bodies.list, app.glow, 0, 900); app.sight.Lay(spare, app.grid, app.glow, 0, 900); took.Add(clock.Elapsed.TotalMilliseconds); } took.Sort(); Is("half take over " + took[40].ToString("0.0") + " ms", took[40] < 5);
+        var took = new List<double>(); var spare = new Color32[App.W * App.H]; for (int i = 0; i < 80; i++) { var clock = System.Diagnostics.Stopwatch.StartNew(); app.sight.Work(app.grid, 405, 83, app.bodies.list, app.glow, 0, 900, 0, App.H); app.sight.Lay(spare, app.grid, app.glow, 0, 900, 0, App.H); took.Add(clock.Elapsed.TotalMilliseconds); } took.Sort(); Is("half take over " + took[40].ToString("0.0") + " ms", took[40] < 5);
         End("dead he sees nothing; and it is quick", "half in less than " + took[40].ToString("0.0") + " ms");
         app.dark = false; Backdrop.Chosen = back; app.Reset();
     }

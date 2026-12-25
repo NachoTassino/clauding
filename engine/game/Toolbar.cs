@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using Core;
 using Engine;
 
-// The bar along the top of the room, or a short one low in the middle: a swatch for every material in the table, by category, and the tools. It draws itself and
-// says which button a point is on; what a button does belongs to App.
+// The bar along the top of the room: a tab for each kind of thing there is to put in it, that opens a panel with all of that kind, and the tools; what is under
+// the pointer in the panel is told about beside it. And low in the middle, ten places at hand, by number. Or, `low`, a short bar of buttons in that same place. It draws
+// itself and says which button a point is on; what a button does belongs to App
 public class Toolbar
 {
     public class Button
@@ -16,10 +17,17 @@ public class Toolbar
         public Action left, right;
         public Func<bool> lit, dim;
         public Func<string> caption;
+        public int tab = -1, quick = -1;        // the panel it is in, and its number if it is one of those at hand
+        public object thing;                    // what it puts in the room: it can be kept at hand
+        public Func<List<(string what, string is_)>> facts; public string about, title;      // what is told of it
     }
+    class Tab { public string name; public Rect panel; public List<(Vector2 at, string text)> heads = new List<(Vector2, string)>(); public float x = Edge, y = 14; public int n; }
+    readonly List<Tab> tabs = new List<Tab>(); int making = -1; public int open = -1;      // the one its buttons go to now, and the one that is open
+    public readonly object[] quick = new object[10];
+    const float Broad = 1400, Edge = 12, Box_ = 38, Pace = 44; const int Across = 15;      // the width it is laid out for
 
-    float Tall => low ? 58 : 81;
-    const float Side = 32, Gap = 5, Small = 18, Near = 22; const int Rows = 3;      // (the materials, smaller and in rows: there are many. Near: from one to the next)
+    float Tall => low ? 58 : 46;
+    const float Side = 32, Gap = 5;
     public readonly List<Button> buttons = new List<Button>();
     readonly List<(float x, string text)> labels = new List<(float x, string text)>();
     float end = 10;
@@ -28,47 +36,68 @@ public class Toolbar
 
     public Toolbar() { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
 
-    // a row of every material of one category; new rows of the table show up by themselves
-    public void Category(string name, Func<Kind, bool> belongs, Func<Mat, string> tip, Action<Mat> choose, Func<Mat, bool> chosen)
+    // a new tab, and what follows goes in it; its key, for whoever looks
+    public Button Open(string name, string key, string icon)
     {
-        Label(name);
-        float start = end; int n = 0;
-        for (int i = 1; i < Core.Material.All.Length; i++)
-        {
-            var mat = (Mat)i;
-            if (mat == Mat.Actor || !belongs(Core.Material.All[i].kind)) continue;
-            buttons.Add(new Button { place = new Rect(start + n / Rows * Near, 15 + n % Rows * Near, Small, Small), icon = Swatch(i), tip = tip(mat), left = () => choose(mat), mat = mat, lit = () => chosen(mat) }); n++;
-        }
-        end = start + (n + Rows - 1) / Rows * Near; end = Mathf.Max(end + 10, start + name.Length * 7 + 12);          // never narrower than its name
+        int n = tabs.Count; making = -1; tabs.Add(new Tab { name = name, panel = new Rect(6, Tall + 6, Edge * 2 + Across * Pace - 6, 40) });
+        var b = new Button { place = new Rect(8 + n * 107, 6, 102, 34), icon = Icon(icon), tip = name + "  (" + key + ")", left = () => open = open == n ? -1 : n, lit = () => open == n, caption = () => name }; buttons.Add(b); making = n; return b;
+    }
+    public void Close() => making = -1;
+    public IEnumerable<string> Heads { get { foreach (var t in tabs) foreach (var (_, text) in t.heads) yield return text; } }
+    public void Head(string text) { var t = tabs[making]; if (t.n > 0) { t.y += Pace; t.n = 0; } t.heads.Add((new Vector2(t.x, t.y), text)); t.y += 20; Grow(t); }
+    void Grow(Tab t) => t.panel.height = t.y + Pace + 10;
+    Button Put(Button b, float wide = Box_)
+    {
+        var t = tabs[making]; int takes = Mathf.CeilToInt((wide - Box_) / Pace) + 1; if (t.n + takes > Across) { t.y += Pace; t.n = 0; } b.tab = making; b.place = new Rect(t.panel.x + t.x + t.n * Pace, t.panel.y + t.y, Box_ + (takes - 1) * Pace, Box_); t.n += takes; Grow(t); buttons.Add(b); return b;
+    }
+    // a button of what can be put in the room
+    public Button Thing(object thing, Texture2D icon, string tip, Action left, Func<bool> lit, string title, string about, Func<List<(string, string)>> facts) => Put(new Button { icon = icon, tip = tip, left = left, lit = lit, thing = thing, mat = thing is Mat m ? m : Mat.Air, title = title, about = about, facts = facts });
+
+    // every material of one category; new rows of the table show up by themselves
+    public void Category(Func<Kind, bool> belongs, Func<Mat, string> tip, Action<Mat> choose, Func<Mat, bool> chosen, Func<Mat, List<(string, string)>> facts)
+    {
+        for (int i = 1; i < Core.Material.All.Length; i++) { var mat = (Mat)i; if (mat == Mat.Actor || !belongs(Core.Material.All[i].kind)) continue; Thing(mat, Swatch(i), tip(mat), () => choose(mat), () => chosen(mat), tip(mat), null, () => facts(mat)); }
     }
 
-    // small ones in rows, as the materials are
-    public void Many(string name, IReadOnlyList<(Texture2D icon, string tip, Action left, Func<bool> lit)> all)
+    // the ten at hand, low in the middle
+    public void Hand(params object[] things)
     {
-        Label(name); float start = end;
-        for (int n = 0; n < all.Count; n++) buttons.Add(new Button { place = new Rect(start + n / Rows * Near, 15 + n % Rows * Near, Small, Small), icon = all[n].icon, tip = all[n].tip, left = all[n].left, lit = all[n].lit });
-        end = Mathf.Max(start + (all.Count + Rows - 1) / Rows * Near + 10, start + name.Length * 7 + 12);
+        making = -1; for (int i = 0; i < 10; i++) { int k = i; quick[i] = i < things.Length ? things[i] : null; Button Of() => buttons.Find(b => b.thing != null && b.quick < 0 && b.thing.Equals(quick[k])); buttons.Add(new Button { quick = i, left = () => Of()?.left(), lit = () => Of()?.lit() ?? false, tip = "" }); }
     }
+    public Button At(int k) => buttons.Find(b => b.thing != null && b.quick < 0 && b.thing.Equals(quick[k]));
+    // a number is pressed: over something of a panel, that is kept there; anywhere else, what is there is taken
+    public void Number(int k, Vector2 mouse) { var b = Under(mouse); if (b?.thing != null && b.quick < 0) { for (int i = 0; i < 10; i++) if (b.thing.Equals(quick[i])) quick[i] = quick[k]; quick[k] = b.thing; } else At(k)?.left(); }
 
     // room before the next group: never narrower than the name of this one
-    public void Space() => end = Mathf.Max(end + 10, labels[labels.Count - 1].x + labels[labels.Count - 1].text.Length * 7 + 12);
+    public void Space() => end = Mathf.Max(end + 10, labels.Count == 0 ? 0 : labels[labels.Count - 1].x + labels[labels.Count - 1].text.Length * 7 + 12);
     public void Label(string text) => labels.Add((end, text));
 
     public Button Add(Texture2D icon, string tip, Action left, float wide = Side)
     {
-        var button = new Button { place = new Rect(end, low ? 17 : 30, wide, Side), icon = icon, tip = tip, left = left };
+        if (making >= 0) return Put(new Button { icon = icon, tip = tip, left = left }, wide);
+        var button = new Button { place = new Rect(low ? end : Broad - rest, low ? 17 : 7, wide, Side), icon = icon, tip = tip, left = left }; if (!low) rest -= wide + Gap;
         buttons.Add(button);
         end += wide + Gap;
         return button;
     }
 
     // it shrinks with the window rather than run out of it
-    public float Scale => Mathf.Min(1, Screen.width / (end + 5));
+    public float Scale => low ? Mathf.Clamp(Screen.width / Broad, .4f, 1.5f) : Mathf.Clamp(Screen.width / Broad, .3f, 1.5f);
+    float rest = 0;                              // from the right end of the bar, where the next tool goes
+    public void Right(float wide) => rest = wide;
     public bool low;
     Vector2 Origin => low ? new Vector2((Screen.width - end * Scale) / 2, Screen.height - (Tall + 22) * Scale) : Vector2.zero;
-    public bool Covers(Vector2 at) => low ? new Rect(Origin, new Vector2(end, Tall) * Scale).Contains(at) : at.y < Tall * Scale;          // `at` as the GUI has it: from the top left
-    public Vector2 Middle(Button b) => Origin + b.place.center * Scale;      // for the self-test
-    public Button Under(Vector2 at) => buttons.Find(b => b.place.Contains((at - Origin) / Scale));
+    Rect Quick(int k) => new Rect((Screen.width / Scale - 10 * 48) / 2 + k * 48, Screen.height / Scale - 78, 42, 42);
+    Rect Place(Button b) => b.quick >= 0 ? Quick(b.quick) : b.place;
+    bool Seen(Button b) => b.tab < 0 || b.tab == open;
+    // `at` as the GUI has it: from the top left
+    public bool Covers(Vector2 at)
+    {
+        if (low) return new Rect(Origin, new Vector2(end, Tall) * Scale).Contains(at); at /= Scale; return at.y < Tall || open >= 0 && tabs[open].panel.Contains(at) || buttons.Exists(b => b.quick >= 0) && at.x >= Quick(0).x - 4 && at.x < Quick(9).xMax + 4 && at.y >= Quick(0).y - 4 && at.y < Quick(0).yMax + 4;
+    }
+    public Vector2 Middle(Button b) => Origin + Place(b).center * Scale;      // for the self-test
+    public void Show(Button b) { if (b.tab >= 0) open = b.tab; }
+    public Button Under(Vector2 at) { at = (at - Origin) / Scale; Button on = null; foreach (var b in buttons) if (Seen(b) && Place(b).Contains(at)) on = b; return on; }
 
     // a piece of the material as it looks in the room: gases and flames with air between
     static Texture2D Swatch(int mat)
@@ -124,7 +153,7 @@ public class Toolbar
     {
         var keep = GUI.matrix;
         GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
-        var frame = new Rect(Screen.width / Scale - 214, Screen.height / Scale - 46 - row * 27, 200, 22);
+        var frame = new Rect(Screen.width / Scale - 214, Screen.height / Scale - 46 - row * 27, 200, 22); Styles();
         Box(new Rect(frame.x - 1, frame.y - 1, frame.width + 2, frame.height + 2), new Color(.75f, .76f, .82f));
         Box(frame, new Color(.08f, .08f, .1f));
         Box(new Rect(frame.x, frame.y, frame.width * share, frame.height), Color.Lerp(empty, full, share));
@@ -198,60 +227,65 @@ public class Toolbar
         GUI.Label(new Rect(at.x - 40, frame.y - 32, 80, 16), "-" + pace.ToString("0") + "/s", big);
     }
 
-    public void Draw(Vector2 mouse, string status, string under)
-    {
-        Styles();
-        var keep = GUI.matrix;
-        GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
-        float wide = Screen.width / Scale;
-        // the hints go along the bottom, over the floor
-        small.normal.textColor = new Color(.85f, .85f, .9f);
-        GUI.Label(new Rect(14, Screen.height / Scale - 18, wide, 14), status, small);
+    static readonly Color Line = new Color(.3f, .31f, .39f), Ground = new Color(.06f, .06f, .085f, .94f), Cell = new Color(.14f, .14f, .185f), Gold = new Color(1, .78f, .25f), Light = new Color(.8f, .81f, .87f), Faint = new Color(.62f, .63f, .71f);
+    void Frame(Rect r, Color edge, Color inside, float thick = 1) { Box(new Rect(r.x - thick, r.y - thick, r.width + 2 * thick, r.height + 2 * thick), edge); Box(r, inside); }
+    GUIStyle plain; void Say(float x, float y, string what, Color colour, int size) { plain ??= new GUIStyle(GUI.skin.label) { padding = new RectOffset(), alignment = TextAnchor.UpperLeft, wordWrap = false }; plain.fontSize = size; plain.normal.textColor = colour; GUI.Label(new Rect(x, y, 900, 30), what, plain); }
+    float Width(string what, int size) { plain ??= new GUIStyle(GUI.skin.label) { padding = new RectOffset(), alignment = TextAnchor.UpperLeft }; plain.fontSize = size; return plain.CalcSize(new GUIContent(what)).x; }
 
+    void Show(Button b, Rect r, Button over)
+    {
+        bool lit = b.lit != null && b.lit(), dim = b.dim != null && b.dim(); Frame(r, lit ? Gold : b == over ? Light : Line, Cell, lit ? 2 : 1); GUI.color = dim ? new Color(1, 1, 1, .35f) : Color.white; var icon = b.quick >= 0 ? At(b.quick)?.icon : b.icon; bool said = b.caption != null;
+        if (icon != null)
+        {
+            // (a material fills its place; of the rest, each keeps its shape)
+            bool fills = b.mat != Mat.Air || b.quick >= 0 && quick[b.quick] is Mat; var to = said ? new Rect(r.x + 6, r.y + (r.height - 22) / 2, 22, 22) : fills ? r : new Rect(r.x + 3, r.y + 3, r.width - 6, r.height - 6);
+            if (!fills) { float s = Mathf.Min(to.width / icon.width, to.height / icon.height); to = new Rect(to.center.x - icon.width * s / 2, to.center.y - icon.height * s / 2, icon.width * s, icon.height * s); } GUI.DrawTexture(to, icon);
+        }
+        GUI.color = Color.white; if (said) { big.normal.textColor = dim ? Faint : lit ? Gold : Color.white; GUI.Label(new Rect(r.x + 30, r.y, r.width - 32, r.height), b.caption(), big); }
+        if (b.quick >= 0) { Box(new Rect(r.x, r.y, 13, 14), new Color(0, 0, 0, .7f)); Say(r.x + 3, r.y, ((b.quick + 1) % 10).ToString(), Light, 11); }
+    }
+
+    // `chosen`: what the brush leaves now, over the ten at hand
+    public void Draw(Vector2 mouse, string status, string under, string chosen = null)
+    {
+        Styles(); var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1)); float wide = Screen.width / Scale, tall = Screen.height / Scale;
+        // the hints go along the bottom, over the floor
+        small.normal.textColor = new Color(.85f, .85f, .9f); GUI.Label(new Rect(14, tall - 18, wide, 14), status, small);
         if (under != null)
         {
-            // bottom left, over the hints
-            var name = big.CalcSize(new GUIContent(under));
-            var label = new Rect(14, Screen.height / Scale - 46, name.x + 16, name.y + 8);
-            Box(new Rect(label.x - 1, label.y - 1, label.width + 2, label.height + 2), new Color(.75f, .76f, .82f));
-            Box(label, new Color(.08f, .08f, .1f));
-            big.normal.textColor = Color.white;
-            GUI.Label(label, under, big);
+            var name = big.CalcSize(new GUIContent(under)); var label = new Rect(14, tall - 46, name.x + 16, name.y + 8); Frame(label, Line, Ground); big.normal.textColor = Color.white; GUI.Label(label, under, big);
         }
-
-        GUI.matrix = Matrix4x4.TRS(Origin, Quaternion.identity, new Vector3(Scale, Scale, 1));
-        Box(new Rect(0, 0, low ? end : wide, Tall), new Color(.10f, .10f, .13f, .96f));
-        Box(new Rect(0, low ? 0 : Tall - 1, low ? end : wide, 1), new Color(.33f, .33f, .4f));
-        small.normal.textColor = new Color(.62f, .63f, .7f);
-        foreach (var (x, text) in labels) GUI.Label(new Rect(x, 2, 220, 14), text, small);
-        var over = Under(mouse);
-        foreach (var b in buttons)
+        GUI.matrix = Matrix4x4.TRS(Origin, Quaternion.identity, new Vector3(Scale, Scale, 1)); var over = Under(mouse); var at = (mouse - Origin) / Scale;
+        if (low)
         {
-            bool lit = b.lit != null && b.lit(), dim = b.dim != null && b.dim();
-            var frame = new Rect(b.place.x - 2, b.place.y - 2, b.place.width + 4, b.place.height + 4);
-            Box(frame, lit ? new Color(1, .78f, .25f) : b == over ? new Color(.75f, .76f, .82f) : new Color(.24f, .24f, .3f));
-            if (b.mat == Mat.Air) Box(b.place, new Color(.16f, .16f, .2f));
-            GUI.color = dim ? new Color(1, 1, 1, .35f) : Color.white;
-            var picture = b.mat != Mat.Air || b.place.width == Small ? b.place : new Rect(b.place.x + 4, b.place.y + 4, 24, 24);
-            if (b.icon != null) GUI.DrawTexture(picture, b.icon);
-            if (b.caption != null)
-            {
-                big.normal.textColor = Color.white;
-                GUI.Label(new Rect(b.place.x + 30, b.place.y, b.place.width - 32, b.place.height), b.caption(), big);
-            }
-            GUI.color = Color.white;
+            Frame(new Rect(0, 0, end, Tall), Line, Ground); small.normal.textColor = Faint; foreach (var (x, text) in labels) GUI.Label(new Rect(x, 2, 220, 14), text, small); foreach (var b in buttons) Show(b, b.place, over);
         }
-        if (over != null)
+        else
+        {
+            Box(new Rect(0, 0, wide, Tall), Ground); Box(new Rect(0, Tall, wide, 1), Line);
+            if (open >= 0)
+            {
+                var t = tabs[open]; Frame(t.panel, Line, Ground); foreach (var (h, text) in t.heads) Say(t.panel.x + h.x, t.panel.y + h.y, text, Faint, 13);
+            }
+            foreach (var b in buttons) if (Seen(b)) Show(b, Place(b), over);
+            if (chosen != null && over?.quick is null or < 0) { float w = Width(chosen, 13); Say((wide - w) / 2, Quick(0).y - 22, chosen, Light, 13); }
+        }
+        var told = over != null && over.quick >= 0 ? At(over.quick) : over;
+        if (told?.facts != null) { if (over.quick >= 0) Card(told, Mathf.Min(Place(over).x, wide - 330), Place(over).y - 12, true); else Card(told, tabs[open].panel.xMax + 10, tabs[open].panel.y, false); }
+        else if (told != null && !string.IsNullOrEmpty(told.tip))
         {
             // the name floats under the pointer, or over a low bar, inside the window
-            var size = big.CalcSize(new GUIContent(over.tip));
-            var at = (mouse - Origin) / Scale; float left = Origin.x / Scale;
-            var tag = new Rect(Mathf.Clamp(at.x - size.x / 2 - 8, 2 - left, wide - left - size.x - 18), low ? -size.y - 14 : Tall + 6, size.x + 16, size.y + 8);
-            Box(new Rect(tag.x - 1, tag.y - 1, tag.width + 2, tag.height + 2), new Color(.75f, .76f, .82f));
-            Box(tag, new Color(.08f, .08f, .1f));
-            big.normal.textColor = Color.white;
-            GUI.Label(tag, over.tip, big);
+            var size = big.CalcSize(new GUIContent(told.tip)); float left = Origin.x / Scale; var tag = new Rect(Mathf.Clamp(at.x - size.x / 2 - 8, 2 - left, wide - left - size.x - 18), low ? -size.y - 14 : Place(told).yMax + 8, size.x + 16, size.y + 8); Frame(tag, Light, Ground); big.normal.textColor = Color.white; GUI.Label(tag, told.tip, big);
         }
         GUI.matrix = keep;
+    }
+
+    // all there is to know of what is under the pointer
+    void Card(Button b, float x, float y, bool up)
+    {
+        var facts = b.facts(); float wide = Mathf.Max(300, b.about == null ? 0 : Width(b.about, 13) + 28); foreach (var (what, is_) in facts) wide = Mathf.Max(wide, 150 + Width(is_, 14)); float tall = 74 + facts.Count * 21 + (b.about != null ? 22 : 0) + (up ? -16 : 4); if (up) y -= tall; var r = new Rect(x, y, wide, tall); Frame(r, Line, new Color(.045f, .045f, .065f, .97f));
+        if (b.icon != null) { float s = b.mat != Mat.Air ? 44f / b.icon.width : Mathf.Min(44f / b.icon.width, 44f / b.icon.height); Frame(new Rect(r.x + 12, r.y + 12, 46, 46), Line, Cell); GUI.DrawTexture(new Rect(r.x + 35 - b.icon.width * s / 2, r.y + 35 - b.icon.height * s / 2, b.icon.width * s, b.icon.height * s), b.icon); }
+        Say(r.x + 70, r.y + 14, b.title ?? b.tip, Color.white, 18); if (facts.Count > 0) Say(r.x + 70, r.y + 38, facts[0].is_, Gold, 14); float at = r.y + 68; if (b.about != null) { Say(r.x + 14, at, b.about, Light, 13); at += 22; }
+        for (int i = 1; i < facts.Count; i++) { Say(r.x + 14, at, facts[i].what, Faint, 14); Say(r.x + 136, at, facts[i].is_, Color.white, 14); at += 21; } if (b.quick < 0 && !up) Say(r.x + 14, at + 2, "Del 1 al 0: dejarlo a mano", Faint, 12);
     }
 }

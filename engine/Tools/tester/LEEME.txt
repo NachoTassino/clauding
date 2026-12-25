@@ -22,11 +22,14 @@ CONTROLES
   clic derecho   borrar                  SHIFT      trazo recto
   CTRL           pasar a disparar        TAB        inventario, armas y catálogo
   B              soltar una caja         G          llevar al jugador al mouse
-  F              cambiar el fondo        Z          ver toda la sala
+  F              cambiar el fondo        Z          ver más lejos
   C              reiniciar la sala       ESC        pausa y opciones
   Y              sacar o poner la oscuridad
+  F1 a F8        categorías            1 a 0      lo que está a mano (sobre algo del
+  O              que no te ataquen                 panel: dejarlo a mano)
 
-  Los materiales, los objetos y las luces están en la barra de arriba. Las teclas
+  Los materiales, los objetos y las criaturas están en las pestañas de arriba.
+  En el inventario, el número del arma en mano sobre una pieza se la pone. Las teclas
   principales se cambian en Opciones.
 
 
@@ -37,6 +40,7 @@ QUÉ NOS SIRVE QUE PRUEBES
   - Romper, apilar y tirar objetos. Hacer flotar cosas.
   - Armar armas raras en el inventario (TAB) y dispararlas.
   - Guardar (ESC, "Guardar y salir"), volver a abrir y seguir.
+  - Bajar a las cuevas por los pozos: si las criaturas se entienden, y si son justas.
   - Explorar con la linterna: si se ve lo suficiente, y si molesta o suma.
   - Lo que no se entienda sin que te lo expliquen.
 

@@ -785,6 +785,7 @@ public partial class Bodies
     }
 
     // rock and bedded sand near the bodies, as rectangles for Box2D, rebuilt block by block only when they change
+    bool surveyed;                             // it has gone over all of it once
     void Ground()
     {
         // from the bottom up, straight over the array, by strips a block wide, all at once: this runs every step
@@ -793,7 +794,12 @@ public partial class Bodies
         var touched = new bool[(grid.H + Cells.Block - 1) / Cells.Block * across];
         Parallel.For(0, across, strip =>
         {
-            for (int y = 0; y < grid.H; y++)
+            // (only where something has changed; and what is over that, as a powder is held by what is under it)
+            bool under = false;
+            for (int by = 0; by * Cells.Block < grid.H; by++)
+            {
+              if (surveyed && !under && !grid.Stirred(by * across + strip)) continue;
+              for (int y = by * Cells.Block, y1 = Mathf.Min(y + Cells.Block, grid.H); y < y1; y++)
                 for (int i = y * w + strip * Cells.Block, end = Mathf.Min(i + Cells.Block, (y + 1) * w); i < end; i++)
                 {
                     byte m = mat[i];
@@ -802,9 +808,12 @@ public partial class Bodies
                         : kind == Kind.Powder && (i < w || solid[i - w]);       // a powder holds only if it stands on something that does
                     if (now == solid[i]) continue;
                     solid[i] = now;
-                    touched[y / Cells.Block * across + strip] = true;
+                    touched[by * across + strip] = true;
                 }
+              under = touched[by * across + strip];
+            }
         });
+        surveyed = true;
         changed.Clear();
         for (int k = 0; k < touched.Length; k++) if (touched[k]) changed.Add(k / across * 1000 + k % across);
         if (!ground.ContainsKey(Edge))

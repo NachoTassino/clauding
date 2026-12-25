@@ -8,6 +8,7 @@ public class Veil
 {
     readonly Cells grid;
     readonly Color32[] tones;
+    const int Near = 400;                      // objects so far out of the picture count for those in it
     const int Deep = 48;                       // rows into a bed of sand until the liquid over it no longer shows
     public static readonly Texture2D rows = new Texture2D(Figure.W, Figure.H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
     public readonly Color32[] over = new Color32[Figure.H];       // the same, over each row of the player's model
@@ -85,15 +86,15 @@ public class Veil
     // whether there is air under the middle of it
     bool Hangs(Bodies.Body b, int n) { int x = (ends[n].first[0] + ends[n].last[0]) / 2, y = b.y0 - 1; return grid.In(x, y) && grid.KindAt(x, y) is Kind.Empty or Kind.Gas; }
 
-    public void Lay(Color32[] pixels, Bodies bodies, int from, int to)
+    public void Lay(Color32[] pixels, Bodies bodies, int from, int to, int low, int top)
     {
-        System.Array.Clear(laid, 0, laid.Length); frame = Time.frameCount;
+        for (int y = low; y < top; y++) System.Array.Clear(laid, y * grid.W, grid.W); frame = Time.frameCount;
         // objects, row by row: in the liquid when it stands at both ends of the row, or at one and a wall at the other. With air at one
         // end, or with two liquids it keeps apart, it is a dam, and is seen as it is. (By its ends, so that a boat is wet outside though it is dry within)
         ends = new (int, int[], int[])[bodies.list.Count];
         for (int n = 0; n < ends.Length; n++)
         {
-            var b = bodies.list[n]; if (b.cells.Count == 0) continue;
+            var b = bodies.list[n]; if (b.cells.Count == 0 || b.y1 < low - Near || b.y0 >= top + Near || b.x1 < from - Near || b.x0 >= to + Near) continue;
             int rows = b.y1 - b.y0 + 1; var first = new int[rows]; var last = new int[rows]; ends[n] = (b.y0, first, last);
             for (int r = 0; r < rows; r++) { first[r] = int.MaxValue; last[r] = int.MinValue; }
             foreach (var (x, y) in b.cells) { int r = y - b.y0; owner[y * grid.W + x] = n; if (x < first[r]) first[r] = x; if (x > last[r]) last[r] = x; }
@@ -101,7 +102,7 @@ public class Veil
         for (int n = 0; n < ends.Length; n++)
         {
             var b = bodies.list[n];
-            if (b.cells.Count == 0 || b.x1 < from || b.x0 >= to) continue;
+            if (b.cells.Count == 0 || b.x1 < from || b.x0 >= to || b.y1 < low || b.y0 >= top) continue;
             int rows = b.y1 - b.y0 + 1; var (_, first, last) = ends[n]; var left = new int[rows]; var right = new int[rows];
             for (int r = rows - 1; r >= 0; r--)
             {
@@ -154,7 +155,7 @@ public class Veil
         {
             int x0 = s * strip, wide = Mathf.Min(strip, grid.W - x0);
             var liquid = new byte[wide]; var over = new int[wide]; var depth = new int[wide];
-            for (int y = grid.H - 1; y >= 0; y--)
+            for (int y = Mathf.Min(grid.H, top + Deep) - 1; y >= low; y--)
                 for (int k = 0, i = y * grid.W + x0; k < wide; k++, i++)
                 {
                     byte m = grid.mat[i];
