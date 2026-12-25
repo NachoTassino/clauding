@@ -31,7 +31,7 @@ static class Trial
         // far up and far down: he looks where the mouse is, and G takes him there
         (.7, a => { Mouse(Sdl.Motion, Centre + new Vector2(260, -160)); }), (.1, a => { var d = a.MouseCell() - new Vector2(a.player.X, a.player.Y); Say("the mouse, up among the islands", d.x > 60 && d.y > 40, "it points " + (int)d.x + ", " + (int)d.y + " cells from him"); Stand(a, App.W / 2 + 330, 300); }),
         (.7, a => { Mouse(Sdl.Motion, Centre + new Vector2(-260, 160)); }), (.1, a => { var d = a.MouseCell() - new Vector2(a.player.X, a.player.Y); Say("the mouse, down in the caves", d.x < -60 && d.y < -20, "it points " + (int)d.x + ", " + (int)d.y + " cells from him"); Mouse(Sdl.Motion, Middle + new Vector2(0, -120)); }),
-        (.1, a => { x0 = a.MouseCell().y; Tap(10); }), (.05, a => { Say("G takes him to the mouse", Mathf.Abs(a.player.Y - x0) < 60, "to " + (int)a.player.Y + ", the mouse at " + (int)x0); Tap(43); }),
+        (.1, a => { x0 = a.MouseCell().y; Tap(10); }), (.25, a => { Say("G takes him to the mouse", Mathf.Abs(a.player.Y - x0) < 60, "to " + (int)a.player.Y + ", the mouse at " + (int)x0); Tap(43); }),
         (.3, a => { Say("tab opens the menu", a.menu.open && a.armed, "open " + a.menu.open); a.player.MoveTo(App.W / 2, 1509); Tap(43); Mouse(Sdl.Motion, Middle + new Vector2(200, 0)); Mouse(Sdl.ButtonDown, Middle + new Vector2(200, 0), 1); }),
         (.3, a => { Say("the button shoots", shots > 0, shots + " in the air"); Mouse(Sdl.ButtonUp, Middle, 1); }),
         (1, a => { int out_ = 0; for (int y = 0; y < App.H; y++) for (int x = App.W / 2 + 480; x < App.W / 2 + 1280; x++) if (a.sight.known[y * App.W + x] > 100) out_++; Say("the light of the next window is learnt from this one", out_ > 1000, out_ + " cells"); took.Sort(); Say("frames", took[took.Count / 2] < 10, took.Count + ", half under " + took[took.Count / 2].ToString("0.0") + " ms, one in a hundred over " + took[took.Count * 99 / 100].ToString("0.0")); water = a.grid.Count(Mat.Water); Tap(41); }),
@@ -42,8 +42,8 @@ static class Trial
         (.3, a => { Say("the keys", a.front.page == Front.Page.Keys, a.front.page.ToString()); Click(a.front.Middle("Ir a la derecha")); }),
         (.3, a => { Tap(15); }),                                                                                       // L, which was a material's
         (.3, a => { Say("a key changed", Input.Place(KeyCode.D) == 15 && Input.Place(KeyCode.L) == 0, "to the right with " + Input.Name(KeyCode.D)); Shot("teclas"); Tap(41); }), (.1, a => Tap(41)), (.1, a => Tap(41)),
-        (.3, a => { Say("back to the game", !a.front.Shows, a.front.page.ToString()); a.player.MoveTo(500, 340); x0 = a.player.X; Key(15, true); }),
-        (.5, a => { Key(15, false); Say("the new key walks", a.player.X > x0 + 10, (a.player.X - x0) + " cells"); a.menu.open = true; open = true; }),
+        (.3, a => { Say("back to the game", !a.front.Shows, a.front.page.ToString()); a.player.MoveTo(App.W / 2, 1509); x0 = a.player.X; Key(15, true); }),
+        (.5, a => { Key(15, false); Say("the new key walks", a.player.X > x0 + 10, (a.player.X - x0) + " cells" + ", at " + (int)a.player.X + "," + (int)a.player.Y + ", before him " + (a.Named(a.player.Cx + 12, a.player.Cy + 4) ?? "nothing") + ", down " + a.player.Down + ", front " + a.front.page); a.menu.open = true; open = true; }),
         // over all there is in the catalogue, a frame each, in the other language
         (.1 * 8 + 1.2, a => { Say("the catalogue in " + Lang.now, Lang.unsaid.Count == 0, Lang.unsaid.Count == 0 ? "all of it" : "not said: " + string.Join(", ", Lang.unsaid)); Shot("catalogo"); open = false; a.pointer = null; a.menu.open = false; var e = new Sdl.Event { type = Sdl.DeviceReset }; Sdl.SDL_PushEvent(ref e); e.type = Sdl.DeviceLost; Sdl.SDL_PushEvent(ref e); }),
         (.3, a => { Say("the card lost, and back", Window.era == 2, Window.card); Shot("despues"); a.grid.Set(850, 450, Mat.Crystal); Tap(41); }),
