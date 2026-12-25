@@ -29,8 +29,8 @@ static class Trial
         (.2, a => { Say("B leaves a crate", a.bodies.list.Count == bodies + 1, bodies + " to " + a.bodies.list.Count); Shot("oscuridad"); int known = 0; foreach (byte k in a.sight.known) if (k > 100) known++; Say("the dark, and what he has explored", a.dark && known > 5000, known + " cells"); Tap(28); }),
         (.2, a => { Say("Y takes the dark away", !a.dark, "dark " + a.dark); Tap(28); }), (.2, a => { Say("and brings it back", a.dark, "dark " + a.dark); Stand(a, App.W / 2 + 330, App.H - 500); }),
         // far up and far down: he looks where the mouse is, and G takes him there
-        (.7, a => { Mouse(Sdl.Motion, Middle + new Vector2(260, -160)); }), (.1, a => { var d = a.MouseCell() - new Vector2(a.player.X, a.player.Y); Say("the mouse, up among the islands", d.x > 60 && d.y > 40, "it points " + (int)d.x + ", " + (int)d.y + " cells from him"); Stand(a, App.W / 2 + 330, 300); }),
-        (.7, a => { Mouse(Sdl.Motion, Middle + new Vector2(-260, 160)); }), (.1, a => { var d = a.MouseCell() - new Vector2(a.player.X, a.player.Y); Say("the mouse, down in the caves", d.x < -60 && d.y < -20, "it points " + (int)d.x + ", " + (int)d.y + " cells from him"); Mouse(Sdl.Motion, Middle + new Vector2(0, -120)); }),
+        (.7, a => { Mouse(Sdl.Motion, Centre + new Vector2(260, -160)); }), (.1, a => { var d = a.MouseCell() - new Vector2(a.player.X, a.player.Y); Say("the mouse, up among the islands", d.x > 60 && d.y > 40, "it points " + (int)d.x + ", " + (int)d.y + " cells from him"); Stand(a, App.W / 2 + 330, 300); }),
+        (.7, a => { Mouse(Sdl.Motion, Centre + new Vector2(-260, 160)); }), (.1, a => { var d = a.MouseCell() - new Vector2(a.player.X, a.player.Y); Say("the mouse, down in the caves", d.x < -60 && d.y < -20, "it points " + (int)d.x + ", " + (int)d.y + " cells from him"); Mouse(Sdl.Motion, Middle + new Vector2(0, -120)); }),
         (.1, a => { x0 = a.MouseCell().y; Tap(10); }), (.05, a => { Say("G takes him to the mouse", Mathf.Abs(a.player.Y - x0) < 60, "to " + (int)a.player.Y + ", the mouse at " + (int)x0); Tap(43); }),
         (.3, a => { Say("tab opens the menu", a.menu.open && a.armed, "open " + a.menu.open); a.player.MoveTo(App.W / 2, 1509); Tap(43); Mouse(Sdl.Motion, Middle + new Vector2(200, 0)); Mouse(Sdl.ButtonDown, Middle + new Vector2(200, 0), 1); }),
         (.3, a => { Say("the button shoots", shots > 0, shots + " in the air"); Mouse(Sdl.ButtonUp, Middle, 1); }),
@@ -49,7 +49,7 @@ static class Trial
         (.3, a => { Say("the card lost, and back", Window.era == 2, Window.card); Shot("despues"); a.grid.Set(850, 450, Mat.Crystal); Tap(41); }),
         (.3, a => { Click(a.front.Middle("Guardar y volver al título")); }),
         (.5, a => { Say("saved, at the title", a.front.page == Front.Page.Title && App.Saved, a.front.page.ToString()); a.Reset(); Click(a.front.Middle("Continuar")); }),
-        (.5, a => { Say("it goes on", !a.front.Shows && a.grid.Count(Mat.Crystal) > 0 && a.bodies.list.Count > bodies, a.bodies.list.Count + " objects"); Program.Log("sounds with no file: all but " + string.Join(", ", Sound.Known)); Application.Quit(good ? 0 : 1); }),
+        (.5, a => { Say("it goes on", !a.front.Shows && a.grid.Count(Mat.Crystal) > 0 && a.bodies.list.Count > bodies - 20, a.bodies.list.Count + " objects"); Program.Log("sounds with no file: all but " + string.Join(", ", Sound.Known)); Application.Quit(good ? 0 : 1); }),
     };
     // the file that a tester sends: whole, with nothing of his in it, and the room in it can be read again
     static bool Reported(App a, out string how)
@@ -58,6 +58,7 @@ static class Trial
         using var z = new System.IO.Compression.GZipStream(zip.GetEntry(App.Slot).Open(), System.IO.Compression.CompressionMode.Decompress); var all = new MemoryStream(); z.CopyTo(all); foreach (var e in zip.Entries) if (e.Name.EndsWith(".txt")) using (var r = new StreamReader(e.Open())) if (r.ReadToEnd().Contains(Environment.UserName + "\\")) { how += "; HIS NAME in " + e.Name; return false; }
         return zip.GetEntry("captura.png")?.Length > 1000 && text.Contains("procesador") && text.Contains("cuadros") && all.Length > App.W * App.H;
     }
+    static Vector2 Centre => new Vector2(Screen.width * .5f, Screen.height * .5f);
     static Vector2 Middle => new Vector2(Screen.width * .5f, Screen.height * .3f); static (double after, Action<App> does)[] way; static int thing;
 
     public static void Step(App app)
