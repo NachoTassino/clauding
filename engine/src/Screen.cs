@@ -38,6 +38,13 @@ namespace Engine
         public void Show(Color32[] own, int from, int to) { pixels = own; first = from; until = to; changed = true; }
         public void ReadPixels(Rect r, int x, int y) => Array.Copy(RenderTexture.active.pixels, pixels, pixels.Length);
 
+        // null when there is no such picture
+        public static unsafe Texture2D Load(string file)
+        {
+            if (!System.IO.File.Exists(file)) return null; var raw = Sdl.SDL_LoadPNG(file); if (raw == null) return null; var s = Sdl.SDL_ConvertSurface(raw, Sdl.Rgba); Sdl.SDL_DestroySurface(raw); if (s == null) return null;
+            var t = new Texture2D(s->w, s->h); for (int y = 0; y < s->h; y++) new ReadOnlySpan<Color32>((byte*)s->pixels + (s->h - 1 - y) * s->pitch, s->w).CopyTo(t.pixels.AsSpan(y * s->w)); Sdl.SDL_DestroySurface(s); return t;
+        }
+
         public byte[] EncodeToPNG()
         {
             var raw = new byte[(width * 4 + 1) * height]; for (int y = 0; y < height; y++) MemoryMarshal.AsBytes(pixels.AsSpan((height - 1 - y) * width, width)).CopyTo(raw.AsSpan(y * (width * 4 + 1) + 1));
@@ -49,6 +56,14 @@ namespace Engine
                 var all = new byte[4 + data.Length]; for (int i = 0; i < 4; i++) all[i] = (byte)kind[i]; data.CopyTo(all, 4); uint crc = uint.MaxValue;
                 foreach (byte b in all) { crc ^= b; for (int k = 0; k < 8; k++) crc = (crc & 1) != 0 ? crc >> 1 ^ 0xEDB88320 : crc >> 1; }
                 file.Write(Four((uint)data.Length)); file.Write(all); file.Write(Four(~crc));
+            }
+            // (of few colours: a list of them and one byte each, a tenth of the size)
+            var few = new Dictionary<int, byte>(); foreach (var c in pixels) { int k = c.r | c.g << 8 | c.b << 16 | c.a << 24; if (c.a != 255 || !few.ContainsKey(k) && few.Count == 256) { few = null; break; } if (!few.ContainsKey(k)) few[k] = (byte)few.Count; }
+            if (few != null)
+            {
+                var one = new byte[(width + 1) * height]; for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) { var c = pixels[(height - 1 - y) * width + x]; one[y * (width + 1) + 1 + x] = few[c.r | c.g << 8 | c.b << 16 | c.a << 24]; }
+                var list = new byte[few.Count * 3]; foreach (var e in few) { list[e.Value * 3] = (byte)e.Key; list[e.Value * 3 + 1] = (byte)(e.Key >> 8); list[e.Value * 3 + 2] = (byte)(e.Key >> 16); }
+                var small = new MemoryStream(); using (var z = new ZLibStream(small, CompressionLevel.SmallestSize, true)) z.Write(one); var start = new MemoryStream(); start.Write(Four((uint)width)); start.Write(Four((uint)height)); start.Write(new byte[] { 8, 3, 0, 0, 0 }); Piece("IHDR", start.ToArray()); Piece("PLTE", list); Piece("IDAT", small.ToArray()); Piece("IEND", new byte[0]); return file.ToArray();
             }
             var head = new MemoryStream(); head.Write(Four((uint)width)); head.Write(Four((uint)height)); head.Write(new byte[] { 8, 6, 0, 0, 0 });
             Piece("IHDR", head.ToArray()); Piece("IDAT", packed.ToArray()); Piece("IEND", new byte[0]); return file.ToArray();

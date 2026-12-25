@@ -475,8 +475,7 @@ public partial class App : Script
 
     public static Color32 Colour(byte mat, byte shade)
     {
-        if (Skin.Has(mat)) return Skin.Colour(mat, shade);
-        var m = Core.Material.All[mat];
+        var m = Core.Material.All[mat]; if (Skin.Has(mat)) return m.kind == Kind.Gas ? Color32.Lerp(Colour(0, 128), Skin.Colour(mat, shade), m.hides) : Skin.Colour(mat, shade);
         int tone = m.grain == 0 ? 0 : shade % m.grain - m.grain / 2;
         var c = new Color32((byte)Mathf.Clamp((int)(m.color >> 16) + tone, 0, 255), (byte)Mathf.Clamp((int)(m.color >> 8 & 255) + tone, 0, 255),
             (byte)Mathf.Clamp((int)(m.color & 255) + tone, 0, 255), 255);
@@ -540,7 +539,7 @@ public partial class App : Script
             byte m = grid.mat[i];
             if (m == 0 && own[i] == 0 && grid.charge[i] == 0) { pixels[i] = backed ? behind[i] : tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
-            pixels[i] = own[i] == 1 ? Prop.Palette[grid.shade[i]] : own[i] == 2 ? Prop.LampPalette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] ? grid.shade[i] : Core.Material.All[m].kind == Kind.Liquid ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
+            pixels[i] = own[i] == 1 ? Prop.Palette[grid.shade[i]] : own[i] == 2 ? Prop.LampPalette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] || Core.Material.All[m].kind == Kind.Powder ? grid.shade[i] : Core.Material.All[m].kind != Kind.Static ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
             if (m == (byte)Mat.Alloy) pixels[i] = Color32.Lerp(pixels[i], Molten(grid.made[i]), .6f);      // what goes into it is seen in it, until it has stirred
             if (backed && own[i] == 0 && (m == 0 || Core.Material.All[m].kind == Kind.Gas))
             {
@@ -549,7 +548,7 @@ public partial class App : Script
                 pixels[i] = new Color32((byte)Mathf.Clamp(c.r + (int)((b.r - air.r) * through), 0, 255), (byte)Mathf.Clamp(c.g + (int)((b.g - air.g) * through), 0, 255), (byte)Mathf.Clamp(c.b + (int)((b.b - air.b) * through), 0, 255), 255);
             }
             bool liquid = grid.KindAt(i - y * W, y) == Kind.Liquid;
-            if (Skin.Has(m) && !liquid) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
+            if (Skin.Has(m) && Core.Material.All[m].kind == Kind.Static) pixels[i] = Edge(i, i - y * W, y, pixels[i]);
             else if (y > 0 && y < H - 1 && liquid) pixels[i] = Surface(i, i - y * W, pixels[i]);
             // red hot, and then orange
             if (grid.warmth[i] > 45 && Cells.Glowing(m)) { float t = grid.warmth[i]; pixels[i] = Color32.Lerp(pixels[i], Color32.Lerp(new Color32(150, 20, 8, 255), new Color32(255, 150, 40, 255), (t - 70) / 120), Mathf.Clamp01((t - 45) / 190)); }

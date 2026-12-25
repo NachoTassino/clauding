@@ -68,6 +68,9 @@ public static class Program
 
     static int Run(string[] args)
     {
+        if (Said(args, "--paint") is string into) { Textures.Paint(into, Said(args, "--only")); return 0; }
+        if (Said(args, "--shifted") is string moved) { Textures.Shifted(moved, Said(args, "--only") ?? "Rock"); return 0; }
+        if (Said(args, "--skies") is string sky) { Textures.PaintSkies(sky, Said(args, "--only")); return 0; }
         Window.none = Array.IndexOf(args, "-batchmode") >= 0; bool trial = Array.IndexOf(args, "--try-input") >= 0, tested = SelfTest.Wanted || trial; int w = int.Parse(Said(args, "-screen-width") ?? "1281"), h = int.Parse(Said(args, "-screen-height") ?? "726");
         if (Window.none) (Screen.width, Screen.height) = (w, h); else Window.Open(w, h, !tested, Said(args, "-renderer"));
         var app = new GameObject("App").AddComponent<App>();

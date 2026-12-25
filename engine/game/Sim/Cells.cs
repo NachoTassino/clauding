@@ -70,13 +70,16 @@ namespace Core
         static readonly byte[] Lasts = Array.ConvertAll(Material.All, m => m.lasts);
         static Kind KindOf(byte m) => Kinds[m];
 
+        // for whoever draws it: a picture of 512 x 512 of the shades of a powder. Each grain takes the shade of where it came to be, and carries it along (but for the last of it, that is by lot: by its shade each grain also falls its own way, see Fall)
+        public static readonly byte[][] Looks = new byte[256][];
+
         public void Set(int x, int y, Mat m)
         {
             if (!In(x, y)) return;
             int i = y * W + x;
             made[i] = Keeps[(int)m] ? Keeps[mat[i]] && made[i] != 0 ? made[i] : Origin(mat[i]) : (byte)0;
             if (Carries[(int)m] <= 0) warmth[i] = 0;
-            mat[i] = (byte)m; shade[i] = (byte)Roll(); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false; node[i] = 0; charge[i] = 0;
+            mat[i] = (byte)m; shade[i] = (byte)Roll(); if (Looks[(int)m] is byte[] look) shade[i] = (byte)(look[(y & 511) << 9 | x & 511] & ~3 | shade[i] & 3); vx[i] = vy[i] = 0; side[i] = 0; roamed[i] = 0; alone[i] = false; node[i] = 0; charge[i] = 0;
             ref readonly var info = ref Material.All[(int)m];
             life[i] = info.life == 0 ? (byte)0 : (byte)(info.life + Roll() % info.spread);
             Wake(x, y);

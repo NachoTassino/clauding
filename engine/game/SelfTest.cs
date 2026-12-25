@@ -922,22 +922,23 @@ public partial class SelfTest : Script
         // what is under a liquid is seen through it: the lower half of a crate and the sand at the bottom, not the half that stands out, nor the air in a boat
         app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Rock, 300, 12, 305, 90); Fill(app.grid, Mat.Rock, 500, 12, 505, 90); Fill(app.grid, Mat.Sand, 306, 12, 499, 20); Fill(app.grid, Mat.Water, 306, 21, 499, 70);
         var seen = app.DropBox(new Vector2(350, 95)); var hull = new Dictionary<(int x, int y), byte>(); for (int x = 400; x < 460; x++) for (int y = 75; y < 100; y++) if (x < 405 || x > 454 || y < 80) hull[(x, y)] = 128; app.bodies.Adopt(hull, Mat.Metal);
-        app.player.MoveTo(470, 72); for (int i = 0; i < 300; i++) app.Step(); app.Draw();
+        app.player.MoveTo(470, 72); for (int i = 0; i < 300; i++) { app.Step(); if (i > 250) app.Draw(); }      // (the colour of the water comes over it little by little, as it is seen)
+        app.Draw();
         int Blue(int x, int y) { var c = app.Seen(x, y); return (c.g + c.b) / 2 - c.r; }      // how far it leans to the colour of the water
         float surface = seen.levels.TryGetValue(Mat.Water, out var lv) ? lv : 0; int cy = Mathf.RoundToInt(seen.physics.position.y * 10), sandy = Blue(320, 15); var boat = app.bodies.list.Find(b => b != seen);
         int inside = Mathf.RoundToInt(surface) - 5, bx = Mathf.RoundToInt(boat.physics.position.x * 10); int wetRows = 0; foreach (var c in app.veil.over) if (c.a > 0) wetRows++;
-        float Along(int y) { float sum = 0; for (int x = 340; x <= 360; x++) sum += Blue(x, y); return sum / 21; }      // (its grain is drawn by lot: one cell says little)
-        Add("what is under a liquid is seen through it", Along(cy - 12) > Along(cy + 12) + 10 && sandy > -40 && app.grid.Get(bx, inside) == Mat.Air && Blue(bx, inside) < 15 && wetRows > 25 && wetRows < Figure.H - 8,
-            "crate, blue under " + Blue(350, cy - 12) + " and over " + Blue(350, cy + 12) + " the surface at " + surface.ToString("0") + "; sand " + sandy + "; inside the boat " + Blue(bx, inside) + "; " + wetRows + " rows of the model wet");
+        float Along(int y) { float sum = 0; for (int v = -3; v <= 3; v++) for (int x = 340; x <= 360; x++) sum += Blue(x, y + v); return sum / 147; }      // (its grain is drawn by lot: one cell says little)
+        Add("what is under a liquid is seen through it", Along(cy - 12) > Along(cy + 12) + 18 && sandy > -40 && app.grid.Get(bx, inside) == Mat.Air && Blue(bx, inside) < 15 && wetRows > 25 && wetRows < Figure.H - 8,
+            "crate, blue under " + Along(cy - 12).ToString("0") + " and over " + Along(cy + 12).ToString("0") + " the surface at " + surface.ToString("0") + "; sand " + sandy + "; inside the boat " + Blue(bx, inside) + "; " + wetRows + " rows of the model wet");
 
         // the shine is on the surface, and not under what is in the water, him included
         app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Rock, 300, 12, 305, 90); Fill(app.grid, Mat.Rock, 500, 12, 505, 90); Fill(app.grid, Mat.Water, 306, 12, 499, 80);
         app.player.MoveTo(400, 45); app.DropBox(new Vector2(350, 90)); for (int i = 0; i < 40; i++) app.Step(); app.Draw();
         int Light(int x, int y) { var c = app.Seen(x, y); return c.r + c.g + c.b; }
         int Over(int x, int y) => Light(x, y) - Light(x, y - 3);      // (than the water just under it: it is clearer in some places than in others)
-        int plainWater = Light(450, 40), feet = 0, top = 0; for (int x = app.player.Cx; x < app.player.Cx + Player.Wide; x++) feet = Mathf.Max(feet, Over(x, app.player.Cy - 1));
+        int plainWater = Light(450, 40), feet = 0, top = 0; for (int x = app.player.Cx; x < app.player.Cx + Player.Wide; x++) feet += Over(x, app.player.Cy - 1); feet /= Player.Wide;
         int topRow = 0; for (int y = 12; y < 100; y++) if (app.grid.Get(450, y) == Mat.Water) topRow = y; top = Over(450, topRow);
-        var box = app.bodies.list[0]; int keel = 0; for (int x = box.x0; x <= box.x1; x++) if (app.grid.Get(x, box.y0 - 1) == Mat.Water) keel = Mathf.Max(keel, Over(x, box.y0 - 1));
+        var box = app.bodies.list[0]; int keel = 0, below = 0; for (int x = box.x0; x <= box.x1; x++) if (app.grid.Get(x, box.y0 - 1) == Mat.Water) { keel += Over(x, box.y0 - 1); below++; } keel /= Mathf.Max(1, below);
         Add("only the surface of the water shines", app.player.Cy > 14 && app.grid.Get(app.player.Cx + 4, app.player.Cy - 1) == Mat.Water && feet < 24 && keel < 24 && top > 45, "water " + plainWater + ", its surface over it " + top + ", under his feet " + feet + ", under a crate " + keel);
 
         // a pool of lava lights the air over it, orange, and hardly what is behind a wall
@@ -946,15 +947,28 @@ public partial class SelfTest : Script
         float over = app.glow.At(320, 50), behind = app.glow.At(380, 50), dark = app.glow.At(700, 300); var tint = app.glow.Tint(320, 50);
         Add("lava lights the room, and a wall stops it", over > .12f && behind < over * .4f && dark < .01f && tint.r > tint.g * 1.6f, "over it " + over.ToString("0.00") + ", behind the wall " + behind.ToString("0.00") + ", far away " + dark.ToString("0.00") + "; its colour " + tint);
 
-        // the textures: no part of the room looks like another, a hole does not move what is left, and an object takes its own along
+        // the textures: within the 512 of one no part looks like another, a hole does not move what is left, and an object takes its own along
         var alike = new List<string>(); bool unlike = true;
         foreach (var m in new[] { Mat.Rock, Mat.Wood, Mat.Metal, Mat.Ice, Mat.Coal, Mat.Crystal })          // (glass is almost even: any two places are alike)
         {
             float most = 0; int where = 0;
-            for (int shift = 16; shift < App.WideView; shift += 8) { int same = 0, n = 0; for (int y = 0; y < 480; y += 7) for (int x = 0; x + shift < App.WideView; x += 5) { n++; if (Mathf.Abs(Skin.At((int)m, x, y) - Skin.At((int)m, x + shift, y)) < 12) same++; } if (same / (float)n > most) { most = same / (float)n; where = shift; } }
+            for (int shift = 16; shift <= 256; shift += 8) { int same = 0, n = 0; for (int y = 0; y < 480; y += 7) for (int x = 0; x + shift < App.WideView; x += 5) { n++; if (Mathf.Abs(Skin.At((int)m, x, y) - Skin.At((int)m, x + shift, y)) < 12) same++; } if (same / (float)n > most) { most = same / (float)n; where = shift; } }
             unlike &= most < .62f; alike.Add(m + " " + (most * 100).ToString("0") + "% at " + where);
         }
-        Add("the textures do not repeat across the room", unlike, "the most any two places are alike: " + string.Join(", ", alike));
+        Add("the textures do not repeat within themselves", unlike, "the most any two places are alike: " + string.Join(", ", alike));
+        // and no seam: from one side to the other, and from the top to the foot, they change no more than from any row or column of them to the next. The same of the backdrops, sideways
+        var seams = new List<string>(); int looked = 0; string worst = ""; float most1 = 0;
+        void Seam(string name, Color32[] p, int w, int h, bool tall)
+        {
+            looked++; float Off(Color32 a, Color32 b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) + Mathf.Abs(a.a - b.a);
+            void One(string side, int many, System.Func<int, float> at) { float edge = at(many - 1), sum = 0, square = 0, high = 0; for (int k = 0; k < many - 1; k++) { float v = at(k); high = Mathf.Max(high, v); sum += v; square += v * v; } float mean = sum / (many - 1), wide = Mathf.Sqrt(Mathf.Max(0, square / (many - 1) - mean * mean)), far = (edge - mean) / (wide + .02f * mean + .01f); if (edge <= high) far = Mathf.Min(far, 3);      // (no more than a joint between two plates, that has others like it)
+                if (far > most1) { most1 = far; worst = name + " " + side; } if (far > 4) seams.Add(name + " " + side + " " + far.ToString("0.0")); }
+            One("sideways", w, x => { float d = 0; for (int y = 0; y < h; y++) d += Off(p[y * w + x], p[y * w + (x + 1) % w]); return d / h; }); if (tall) One("upwards", h, y => { float d = 0; for (int x = 0; x < w; x++) d += Off(p[y * w + x], p[(y + 1) % h * w + x]); return d / w; });
+        }
+        foreach (Mat m in System.Enum.GetValues(typeof(Mat))) if (Skin.Has((int)m)) { var p = new Color32[Skin.W * Skin.H]; for (int i = 0; i < p.Length; i++) p[i] = Skin.Colour((int)m, Skin.At((int)m, i % Skin.W, i / Skin.W)); Seam(m.ToString(), p, Skin.W, Skin.H, true); }
+        int chose = Backdrop.Chosen; for (int k = 1; k < Backdrop.All.Length; k++) { Backdrop.Chosen = k; Backdrop.Wait(); Seam(Backdrop.All[k].name, Backdrop.All[k].near, Backdrop.W, Backdrop.H, false); Seam(Backdrop.All[k].name + ", its sky", Backdrop.All[k].far, Backdrop.W, Backdrop.H, false); } Backdrop.Chosen = chose;
+        int without = 0; for (int k = 1; k < Core.Material.All.Length; k++) if (k != (int)Mat.Actor && Core.Material.All[k].kind != Kind.Energy && !Skin.Has(k)) without++;
+        Add("no texture or backdrop has a seam where it meets itself", seams.Count == 0 && without == 0 && looked == 107, looked + " pictures; the nearest to one: " + worst + ", " + most1.ToString("0.0") + " deviations" + (without > 0 ? "; " + without + " materials WITHOUT A TEXTURE" : "") + (seams.Count > 0 ? "; WRONG: " + string.Join(", ", seams) : ""));
         app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Rock, 100, 12, 200, 60); app.Draw(); var stayed = app.Seen(150, 40); app.grid.Set(120, 40, Mat.Air); app.Step(); app.Draw(); bool firm = app.Seen(150, 40).Equals(stayed);
         var box2 = app.DropBox(new Vector2(400, 200), Mat.Wood); app.Step(); byte[] mine = (byte[])box2.shape.tone.Clone(); for (int i = 0; i < 80; i++) app.Step(); int own2 = 0; for (int k = 0; k < box2.cells.Count; k++) if (app.grid.shade[box2.cells[k].y * App.W + box2.cells[k].x] == mine[box2.pixels[k]]) own2++;
         Add("terrain keeps its texture where it is and an object carries its own", firm && own2 == box2.cells.Count && own2 > 900, "terrain " + (firm ? "the same" : "CHANGED") + "; " + own2 + " of " + box2.cells.Count + " cells of a fallen crate show their own pixel");

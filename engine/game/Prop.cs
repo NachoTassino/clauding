@@ -99,8 +99,8 @@ public partial class Prop
         for (int i = 0; i < Paints.Length; i++)
             for (int k = 0; k < 8; k++)
             {
-                uint c = Paints[i].colour; int more = (k - 4) * 2;
-                Palette[i * 8 + k] = Shade(c, more);
+                // (by as much as the grain of what it is made of is dark or light there: see Draw)
+                uint c = Paints[i].colour; float by = .7f + .085f * k; Palette[i * 8 + k] = new Color32((byte)Mathf.Min(255, (c >> 16) * by), (byte)Mathf.Min(255, (c >> 8 & 255) * by), (byte)Mathf.Min(255, (c & 255) * by), 255);
             }
         for (int i = 0; i < LampPaints.Length; i++) for (int k = 0; k < 8; k++) LampPalette[i * 8 + k] = Shade(LampPaints[i].colour, k - 4);
     }
@@ -111,13 +111,13 @@ public partial class Prop
     public Shape Draw(int look, bool turned)
     {
         var rows = looks[look].Split('/');
-        var shape = new Shape(rows[0].Length, rows.Length);
+        var shape = new Shape(rows[0].Length, rows.Length); bool grained = !Lamp && Skin.Has((int)mat); int gx = Random.Range(0, Skin.W), gy = Random.Range(0, Skin.H);
         for (int y = 0; y < shape.H; y++)
             for (int x = 0; x < shape.W; x++)
             {
                 char c = rows[shape.H - 1 - y][turned ? shape.W - 1 - x : x];
                 if (c == '.') continue;
-                shape.Add(x, y, (byte)(System.Array.FindIndex(Paint, p => p.key == c) * 8 + Random.Range(0, 8)));
+                shape.Add(x, y, (byte)(System.Array.FindIndex(Paint, p => p.key == c) * 8 + (grained ? Skin.At((int)mat, gx + x, gy + y) / 32 : Random.Range(0, 8))));
             }
         shape.Weigh();
         return shape;

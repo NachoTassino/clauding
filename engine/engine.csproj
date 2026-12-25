@@ -8,7 +8,7 @@
   <ItemGroup>
     <Compile Include="src/*.cs" /><Compile Include="game/**/*.cs" />
     <Reference Include="Box2D.NET"><HintPath>lib/Box2D.NET.dll</HintPath></Reference>
-    <Content Include="texts/*.txt" CopyToOutputDirectory="PreserveNewest" /><Content Include="sounds/*.wav" CopyToOutputDirectory="PreserveNewest" /><Content Include="art/icon.png" Condition="Exists('art/icon.png')" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="texts/*.txt" CopyToOutputDirectory="PreserveNewest" /><Content Include="sounds/*.wav" CopyToOutputDirectory="PreserveNewest" /><Content Include="art/textures/*.png" CopyToOutputDirectory="PreserveNewest" /><Content Include="art/backdrops/*.png" CopyToOutputDirectory="PreserveNewest" /><Content Include="art/icon.png" Condition="Exists('art/icon.png')" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="lib/SDL3.dll" Link="SDL3.dll" CopyToOutputDirectory="PreserveNewest" /><Content Include="lib/*-LICENSE.txt" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

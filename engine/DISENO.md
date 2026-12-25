@@ -436,7 +436,7 @@ Un colector de chatarra naufraga en el espacio por no poder pagar combustible y 
 - Geoda: astillas de cristal hasta el horizonte y gas en hebras.
 - Desierto de óxido: dunas y mesetas bajo una nube del mismo polvo.
 
-**Materiales** (`Skin.cs`). Oscuros, de pocos colores apagados y sucios; se distinguen por el matiz y por cómo están gastados (fracturas, óxido, manchas, vetas), no por el brillo. Nada con borde de caramelo. Los líquidos también tienen textura: los quietos, zonas claras y oscuras que se mueven despacio; los fundidos, una costra que se abre.
+**Materiales** (`art/textures`, recetas en `game/Paint/`). Una imagen de 512 × 512 por material, pintada por capas: relieve, luz desde arriba a la izquierda, suciedad en los huecos, bordes gastados, y lo que vino después (óxido, verdín, rayas). Los bordes se encuentran: puesta una al lado de otra no hay cortes. Se pueden retocar a mano: el juego lee cualquier PNG de ese tamaño. Oscuros, de pocos colores apagados y sucios; se distinguen por el matiz y por cómo están gastados (fracturas, óxido, manchas, vetas), no por el brillo. Nada con borde de caramelo. Los líquidos también tienen textura: los quietos, zonas claras y oscuras que se mueven despacio; los fundidos, una costra que se abre.
 
 **Luces** (`Lamps.cs`). Veinte objetos que alumbran, cada uno con su color, su fuerza y su manera de titilar:
 
