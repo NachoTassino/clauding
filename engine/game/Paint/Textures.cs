@@ -39,4 +39,7 @@ public static partial class Textures
     {
         Directory.CreateDirectory(folder); var names = only?.Split(','); foreach (var (file, of) in Skies.All) { if (names != null && Array.IndexOf(names, file) < 0) continue; var (near, far) = of(); File.WriteAllBytes(Path.Combine(folder, file + "-near.png"), Image(near, 1024, 512).EncodeToPNG()); File.WriteAllBytes(Path.Combine(folder, file + "-far.png"), Image(far, 1024, 512).EncodeToPNG()); }
     }
+
+    // `--layers <folder> [moon...]`: the backdrops in layers, see Vistas.cs
+    public static void PaintLayers(string folder, string only) { Directory.CreateDirectory(folder); var names = only?.Split(','); foreach (var (file, of) in Skies.Layered) { if (names != null && Array.IndexOf(names, file) < 0) continue; foreach (var (name, w, p) in of()) File.WriteAllBytes(Path.Combine(folder, file + "-layer-" + name + ".png"), Image(p, w, p.Length / w).EncodeToPNG()); } }
 }

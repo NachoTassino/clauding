@@ -22,9 +22,12 @@ public static partial class Skies
     {
         public const int K = 3, G = 1024 * K; public readonly float[] h = new float[G * G], id = new float[G * G], m = new float[G * G], lit = new float[G * G], ao = new float[G * G], glow = new float[G * G];
         // `low`: how high the sun stands, as a slope; it comes from the left, a little from before
-        public World(Func<float, float, (float h, float id, float m)> f, float low, int open, int shines, float strong)
+        // `x0`: where it begins, for a country wider than one sheet
+        public readonly float x0;
+        public World(Func<float, float, (float h, float id, float m)> f, float low, int open, int shines, float strong, float x0 = 0)
         {
-            Parallel.For(0, G, z => { for (int x = 0; x < G; x++) { int i = z * G + x; (h[i], id[i], m[i]) = f(x / (float)K, z / (float)K); } }); var wide = Blur(h, open * K);
+            this.x0 = x0;
+            Parallel.For(0, G, z => { for (int x = 0; x < G; x++) { int i = z * G + x; (h[i], id[i], m[i]) = f(x / (float)K + x0, z / (float)K); } }); var wide = Blur(h, open * K);
             Parallel.For(0, G, z => { for (int x = 0; x < G; x++)
             {
                 int i = z * G + x; float here = h[i], dx = (H0(x + 1, z) - H0(x - 1, z)) * .5f * K, dz = (H0(x, z + 1) - H0(x, z - 1)) * .5f * K; if (Math.Abs(dx) > 4 || Math.Abs(dz) > 4) dx = dz = 0; float l = 1 / MathF.Sqrt(dx * dx + dz * dz + 1), dark = 0;
@@ -67,7 +70,7 @@ public static partial class Skies
                 for (float g = 0; g < to * K && up < H * K; g += 1 + g * .00045f)
                 {
                     int gz = (int)g % G, i = gz * G + gx; float z = g / K, s = 1 / (1 + z * fast), high = w.h[i]; int y = (int)((horizon - (horizon - foot) * s + high * s * tall) * K); float jump = high - last, over = (z - lastZ) + .001f; last = high; lastZ = z; if (y <= up) continue; if (y > H * K) y = H * K;
-                    var p = new Spot { x = gx / (float)K, z = z, h = high, id = w.id[i], m = w.m[i], lit = w.lit[i], ao = w.ao[i], glow = w.glow[i], d = z / to, steep = jump / over }; p.side = jump > 1.1f && p.steep > 2.4f || g == 0 && y > up + 4 * K;      // (the cut where the picture begins is a wall too)
+                    var p = new Spot { x = gx / (float)K + w.x0, z = z, h = high, id = w.id[i], m = w.m[i], lit = w.lit[i], ao = w.ao[i], glow = w.glow[i], d = z / to, steep = jump / over }; p.side = jump > 1.1f && p.steep > 2.4f || g == 0 && y > up + 4 * K;      // (the cut where the picture begins is a wall too)
                     float before = w.H0(gx, gz + 3 * K / 2); p.lip = !p.side && w.H0(gx, gz - 2) < high - 1.6f || !p.side && w.H0(gx - 2, gz) < high - 1.6f;
                     if (p.side) { float across = g == 0 ? (w.H0(gx + 30, gz) - w.H0(gx - 30, gz)) * .3f : w.H0(gx + 5, gz) - w.H0(gx - 5, gz), n = MathF.Sqrt(across * across + (g == 0 ? 60 : jump * jump * .8f)) + .01f; p.face = Math.Clamp(.34f + .8f * across / n + (across < 0 ? -.16f : 0), .04f, 1); }
                     float unit = K * s * tall; if (!p.side) { var q = paint(p); for (int v = up; v < y; v++) { c[v] = q; deep[v] = z; } } else for (int v = up; v < y; v++) { p.below = (y - v) / unit; c[v] = paint(p); deep[v] = z; } up = y;
@@ -95,7 +98,7 @@ public static partial class Skies
 
     static readonly int[] Cross = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
     // in few colours: the nearest to each, or in between, one crossed with the other in a pattern of four by four. With `clean`, a pixel unlike all those round it goes with most of them
-    static Color32[] Pixels(C3[] c, bool[] there, int colours, float cross, bool clean)
+    static Color32[] Pixels(C3[] c, bool[] there, int colours, float cross, bool clean, int W = 1024, int H = 512)
     {
         static byte By(float v) => (byte)Math.Clamp((int)(v * 255 + .5f), 0, 255); var all = new List<Color32>(); for (int i = 0; i < c.Length; i++) if (there == null || there[i]) all.Add(new Color32(By(c[i].r), By(c[i].g), By(c[i].b), 255)); var few = Sheet.Few(all.ToArray(), colours).colours; var which = new int[c.Length];
         Parallel.For(0, H, y => { for (int x = 0; x < W; x++)
@@ -105,7 +108,7 @@ public static partial class Skies
         } });
         for (int round = 0; round < 2; round++)
         {
-            var was = (int[])which.Clone(); Parallel.For(0, H, y => { var seen = new int[8]; for (int x = 0; x < W; x++) { int i = y * W + x, me = was[i]; if (me < 0 || !clean && there == null && c[i].r + c[i].g + c[i].b > .9f) continue; int like = 0, n = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) { if (u == 0 && v == 0 || y + v < 0 || y + v >= H) continue; int o = was[(y + v) * W + (x + u & W - 1)]; if (o == me) like++; seen[n++] = o; } if (like > 0 || !clean && y > 250) continue; int bestK = me, bestN = 1; for (int k = 0; k < n; k++) { int m = 0; for (int q = 0; q < n; q++) if (seen[q] == seen[k]) m++; if (m > bestN && seen[k] >= 0) (bestN, bestK) = (m, seen[k]); } which[i] = bestK; } });
+            var was = (int[])which.Clone(); Parallel.For(0, H, y => { var seen = new int[8]; for (int x = 0; x < W; x++) { int i = y * W + x, me = was[i]; if (me < 0 || !clean && there == null && c[i].r + c[i].g + c[i].b > .9f) continue; int like = 0, n = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) { if (u == 0 && v == 0 || y + v < 0 || y + v >= H) continue; int o = was[(y + v) * W + (x + u + W) % W]; if (o == me) like++; seen[n++] = o; } if (like > 0 || !clean && y > 250) continue; int bestK = me, bestN = 1; for (int k = 0; k < n; k++) { int m = 0; for (int q = 0; q < n; q++) if (seen[q] == seen[k]) m++; if (m > bestN && seen[k] >= 0) (bestN, bestK) = (m, seen[k]); } which[i] = bestK; } });
         }
         var p = new Color32[c.Length]; for (int i = 0; i < p.Length; i++) p[i] = which[i] < 0 ? default : few[which[i]]; return p;
     }

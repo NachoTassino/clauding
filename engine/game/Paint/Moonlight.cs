@@ -63,4 +63,22 @@ public static class Moonlight
             return c;
         }
     }
+
+    // the same, apart, for a sky in layers: its stars, over any width; what hides the sun, by the light about it, that lets the stars through (`side` cells to a side); and what stands on the hills
+    public static Color[] StarsAlone(int wide, int high) { Color deep = C(0x020203), haze = C(0x11100f); var p = new Color[wide * high]; Parallel.For(0, high, y => { for (int x = 0; x < wide; x++) p[y * wide + x] = Stars(x, y, deep, haze, 420, 1.1f); }); return p; }
+    public static Color[] Alone(int side)
+    {
+        const float R = 168; Color rim = C(0xc9b28a), dust = C(0x2b2824), black = C(0x030304); var p = new Color[side * side]; Parallel.For(0, side, v => { for (int u = 0; u < side; u++)
+        {
+            float dx = u - side / 2, dy = v - side / 2, d = Mathf.Sqrt(dx * dx + dy * dy) - R, a = Mathf.Atan2(dy, dx); int x = u + 360 - side / 2, y = v + 330 - side / 2;
+            if (d > 0) { float ray = .55f + .45f * Skin.Value((a + 3.1416f) * 163, 60, 40, 60, 430) + .3f * (Skin.Value((a + 3.1416f) * 163, 200, 7, 60, 431) - .5f), of = .35f + .65f * Mathf.Clamp01(.5f + .5f * Mathf.Cos(a - 2.4f)); p[v * side + u] = new Color(rim.r, rim.g, rim.b, Mathf.Clamp01((Mathf.Exp(-d / 2.2f) * .8f + Mathf.Exp(-d / 17) * .3f + Mathf.Exp(-d / 62) * .12f) * ray * of * (.9f + .1f * Skin.Hash(x, y, 94))) * Smooth(side / 2, side / 2 - 40, d + R)); }
+            else { float fold = Skin.Value((a + 3.1416f) * 163 + d * 1.1f, 256 + d, 42, 23, 436); var c = Color.Lerp(black, dust, Mathf.Clamp01(Smooth(.5f, .95f, fold) * .13f * Smooth(-R, -20, d))); c.a = 1; p[v * side + u] = c; }
+        } }); return p;
+    }
+    // (the three tallest groups of them, `up` cells higher or lower)
+    public static Color[] SpiresAlone(int up)
+    {
+        var spires = new Relief(); foreach (var (x, tall, lean, thick) in new[] { (120f, 150f, 16f, 5f), (150f, 96f, 22f, 3.6f), (92f, 78f, 6f, 3f), (560f, 210f, -26f, 6.5f), (604f, 128f, -30f, 4.4f), (640f, 88f, -24f, 3f), (880f, 118f, 12f, 4f), (905f, 70f, 18f, 2.6f) }) spires.Tube(thick, .7f, 0, (x, 120), (x + lean * .3f, 150 + tall * .4f), (x + lean * .5f, 150 + tall * .75f), (x + lean * 1.5f, 150 + tall));
+        var p = new Color[W * H]; Color rim = C(0xc9b28a); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { int v = y - up; if (v < 1 || v >= H - 1 || spires[x, v] <= 0) continue; var c = Color.Lerp(C(0x060607), rim, spires[x, v] < 1.6f && spires[x - 1, v + 1] <= 0 ? .2f : 0); c.a = 1; p[y * W + x] = c; } return p;
+    }
 }

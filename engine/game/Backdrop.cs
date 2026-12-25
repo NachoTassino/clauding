@@ -7,17 +7,30 @@ using Engine;
 // of the stuff the ground there is made of: a sky, the land far off in flat black shapes on its haze, and the land near by. Nothing in the sky is an object. Two sheets as wide as Skin's
 // textures: the near one, the rock at the back of the cave, stands still with the room and lets the far one through its holes; the far one, the sky,
 // goes along with the view, and so looks far away. Lights fall on both. A new one is a row in `All`.
+// In the tall room, those that have been painted in layers (see Paint/Vistas.cs) are seen so: each layer goes its own share of the way he goes, both ways, and none comes round again.
 public static class Backdrop
 {
     public const int W = 1024, H = 512;
     const float Follows = .72f;                 // how much of the way of the view the sky goes with it
-    public class Look { public string name, file; public Color32[] near, far; }
+    public class Look { public string name, file; public Color32[] near, far; public Layer[] layers; public bool ready; }
+    // `goes`: how much of the way of the view it goes, against it; `x`, `y`: what of it is at the bottom left corner of the window when he begins; `lit`: how much of the light of the room gets to it
+    public class Layer { public string file; public float goes, lit; public int x, y, w, h; public byte[] i; public Color32[] few, whole; }
+    public const int Begins = 1280;             // the row at the foot of the window when he begins
+
+    // from the nearest to the furthest: the walls of the caves, three; the land, three; what is in the sky, and the stars
+    const int Walls = 3, Lands = 3;
+    static Layer[] Layers(int near, int mid, int far, int sky, int skyY) => new[]
+    {
+        new Layer { file = "cave3", goes = .74f, lit = 1, x = 50 }, new Layer { file = "cave2", goes = .5f, lit = .75f, x = 50 }, new Layer { file = "cave1", goes = .3f, lit = .5f, x = 50 },
+        new Layer { file = "near", goes = .6f, lit = .9f, x = 50, y = near }, new Layer { file = "mid", goes = .35f, lit = .6f, x = 50, y = mid }, new Layer { file = "far", goes = .15f, lit = .35f, x = 50, y = far },
+        new Layer { file = "SKY", goes = .05f, lit = .12f, x = sky, y = skyY }, new Layer { file = "stars", goes = .02f, lit = .12f, x = 50, y = 20 },
+    };
 
     public static readonly Look[] All =
     {
         new Look { name = "Sin fondo" },
         new Look { name = "Asteroide", file = "asteroid" },
-        new Look { name = "Luna gris", file = "moon" },
+        new Look { name = "Luna gris", file = "moon", layers = Layers(-143, -108, -62, -60, -25) },
         new Look { name = "Basalto", file = "basalt" },
         new Look { name = "Luna de hielo", file = "ice" },
         new Look { name = "Geoda", file = "geode" },
@@ -31,18 +44,44 @@ public static class Backdrop
         set
         {
             chosen = (value % All.Length + All.Length) % All.Length; var l = All[chosen]; if (l.near != null || l.file == null) { shown = chosen; return; } var before = painting;
-            painting = Task.Run(() => { before?.Wait(); if (l.near != null) return; var far = Of(l.file + "-far"); var near = Of(l.file + "-near"); if (far == null || near == null) return; l.far = far; System.Threading.Volatile.Write(ref l.near, near); });
+            painting = Task.Run(() => { before?.Wait(); if (l.near != null) return; var far = Of(l.file + "-far"); var near = Of(l.file + "-near"); if (far == null || near == null) return; l.far = far; if (l.layers != null) l.ready = Array.TrueForAll(l.layers, a => Load(l, a)); System.Threading.Volatile.Write(ref l.near, near); });
         }
     }
     static Color32[] Of(string name) { string file = System.IO.Path.Combine(AppContext.BaseDirectory, "art", "backdrops", name + ".png"); var t = Texture2D.Load(file); if (t != null && t.width == W && t.height == H) return t.GetPixels32(); Program.Log("no backdrop of 1024 x 512: " + file); return null; }
+    static bool Load(Look l, Layer a)
+    {
+        string file = System.IO.Path.Combine(AppContext.BaseDirectory, "art", "backdrops", l.file + "-layer-" + (a.file == "SKY" ? l.file : a.file) + ".png"); var t = Texture2D.Load(file); if (t == null) { Program.Log("no layer: " + file); return false; } (a.w, a.h) = (t.width, t.height); var p = t.GetPixels32(); if (a.file == "SKY") { a.whole = p; return true; }
+        // (of few colours: one byte for each cell, and 0 where there is nothing)
+        var found = new System.Collections.Generic.Dictionary<int, byte>(); var few = new Color32[256]; var i = new byte[p.Length]; for (int k = 0; k < p.Length; k++) { var c = p[k]; if (c.a < 128) continue; int key = c.r | c.g << 8 | c.b << 16; if (!found.TryGetValue(key, out byte n)) { if (found.Count == 255) { Program.Log("more than 255 colours: " + file); return false; } found[key] = n = (byte)(found.Count + 1); few[n] = new Color32(c.r, c.g, c.b, 255); } i[k] = n; } a.i = i; a.few = few; return true;
+    }
+
+    // one row of the room as it is seen in layers. `left`, `low`: the cell at the bottom left corner of the window; `step`: how much of a cell of the picture goes to one of the room, less than 1 when more of the room is seen than the layers are made for
+    static void Deep(Color32[] into, int start, int y, int from, int count, Glow glow, int ground, int left, int low, float step)
+    {
+        var l = All[shown]; var light = new Glow.Ray(glow, from, y); Span<int> row = stackalloc int[8], shift = stackalloc int[8]; for (int n = 0; n < 8; n++) { var a = l.layers[n]; int r = Mathf.FloorToInt((y - low) * step + a.goes * (n < Walls ? low : low - Begins)) + a.y; row[n] = Mathf.Clamp(r, 0, a.h - 1) * a.w; if (n >= Walls && n < 7 && r >= a.h || n == 6 && r < 0) row[n] = -1; shift[n] = Mathf.FloorToInt(a.goes * left) + a.x; }
+        float mist = .5f * Mathf.Exp(-Mathf.Max(0, row[5] < 0 ? 300 : row[5] / l.layers[5].w - 236) / 46f); bool edge = y > ground - 34 && y <= ground, under = y <= ground - 34;
+        for (int k = 0; k < count; k++)
+        {
+            int x = from + k, at = step == 1 ? x - left : Mathf.FloorToInt((x - left) * step); Color32 c = default; float lit = 1; bool seen = false, cave = under || edge && y < ground - 4 - 28 * Skin.Value(x, 0, 34, 40, 77);
+            for (int n = cave ? 0 : Walls, end = cave ? Walls : Walls + Lands; n < end; n++) { if (row[n] < 0) continue; var a = l.layers[n]; int u = at + shift[n]; u = u < 0 ? 0 : u >= a.w ? a.w - 1 : u; byte i = a.i[row[n] + u]; if (i == 0) continue; c = a.few[i]; lit = a.lit; seen = true; break; }
+            if (!seen)
+            {
+                var s = l.layers[7]; int u = Mathf.Clamp(at + shift[7], 0, s.w - 1); c = s.few[Math.Max((byte)1, s.i[row[7] + u])]; lit = s.lit; var m = l.layers[6]; u = at + shift[6]; if (row[6] >= 0 && u >= 0 && u < m.w) { var q = m.whole[row[6] + u]; if (q.a > 0) c = Color32.Lerp(c, new Color32(q.r, q.g, q.b, 255), q.a / 255f); } if (mist > .01f) c = Color32.Lerp(c, Dust, mist);
+            }
+            var g = light.Next(); if (g.x + g.y + g.z > .02f) c = new Color32(Lit(c.r, g.x * lit), Lit(c.g, g.y * lit), Lit(c.b, g.z * lit), 255); into[start + k] = c;
+        }
+    }
+    static readonly Color32 Dust = new Color32(0x2b, 0x28, 0x24, 255);
+    public static bool Layered => All[shown].ready;
     public static void Wait() { painting?.Wait(); if (All[chosen].near != null || All[chosen].file == null) shown = chosen; }
     public static bool Shows { get { if (shown != chosen && All[chosen].near != null) shown = chosen; return All[shown].near != null; } }
 
     // the row y of it, from the column `from` on; what light falls on each cell brightens it
     // In a room taller than it: `ground`, the row its foot stands on. Over it there is only the sky, that goes up with him from `sky`; under
     // it, the rock of its own ground, over and over and darker
-    public static void Row(Color32[] into, int start, int y, int from, int count, Glow glow, int ground = 0, int sky = 0)
+    public static void Row(Color32[] into, int start, int y, int from, int count, Glow glow, int ground = 0, int sky = 0, int left = 0, float step = 1)
     {
+        if (ground > 0 && All[shown].ready) { Deep(into, start, y, from, count, glow, ground, left, sky, step); return; }
         if (ground > 0) { Tall(into, start, y - ground, from, count, glow, y, y - sky); return; }
         var l = All[shown]; int shift = Mathf.FloorToInt(from * Follows), row = (y & H - 1) * W; var light = new Glow.Ray(glow, from, y);
         for (int k = 0; k < count; k++)
