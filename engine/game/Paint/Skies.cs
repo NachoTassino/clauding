@@ -9,7 +9,7 @@ using static Brush;
 public static partial class Skies
 {
     const int W = 1024, H = 512;
-    public static readonly (string file, Func<(Color32[] near, Color32[] far)> of)[] All = { ("asteroid", Asteroid), ("moon", Moonlight.Paint), ("basalt", Basalt), ("ice", Ice), ("geode", Geode), ("rust", Rust) };
+    public static readonly (string file, Func<(Color32[] near, Color32[] far)> of)[] All = { ("asteroid", Asteroid), ("moon", Moon), ("basalt", Basalt), ("ice", Ice), ("geode", Geode), ("rust", Rust) };
 
     struct C3 { public float r, g, b; public C3(float r, float g, float b) { this.r = r; this.g = g; this.b = b; } public static implicit operator C3(uint c) => new C3((c >> 16) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f); public static C3 operator *(C3 a, float k) => new C3(a.r * k, a.g * k, a.b * k); public static C3 operator +(C3 a, C3 b) => new C3(a.r + b.r, a.g + b.g, a.b + b.b); public static C3 Mix(C3 a, C3 b, float k) => new C3(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k); }
     // (half a step of grain, so that dark skies have no bands)
@@ -94,6 +94,29 @@ public static partial class Skies
         var (front, back) = Both(sky, Pitted(2050, true), 1.1f, Pitted(2070, false), .78f, 0x1b2026, 0xdfe2dc, 40, Paint(1.05f), Paint(.6f));
         // (the signal over all, with a colour nothing else has)
         var told = Array.ConvertAll(back, q => new C3(q.r / 255f, q.g / 255f, q.b / 255f)); Signal(told, 690, 380, 0x9fd0c4); for (int i = 270 * W; i < back.Length; i++) back[i] = new Color32((byte)(told[i].r * 255 + .5f), (byte)(told[i].g * 255 + .5f), (byte)(told[i].b * 255 + .5f), 255); return (front, back);
+    }
+
+    // 2. The grey moon: old seas of dust with craters grown one over another, their walls sunk in steps, deep furrows that wind for ever, and round highlands under what hides the sun
+    static World Lunar(int seed, bool far)
+    {
+        var roll = Fbm(3, seed, 4, .45f); var round = Fbm(5, seed + 1, 5, .46f); var fold = Ridge(5, 5, seed + 2, 4); var fine = Fbm(50, seed + 3, 2); var furrow = Fbm(3, seed + 4, 4, .42f); var pits = Bowls(far ? 170 : 96, 12, far ? 88 : 112, seed + 5); var small = Bowls(far ? 1700 : 1000, 2.2f, 10, seed + 6); var (rock, own) = Blocks(far ? 1100 : 760, 1.1f, far ? 7 : 11, seed + 7, pits);
+        return new World((x, z) =>
+        {
+            int i = ((int)z & 1023) * 1024 + ((int)x & 1023); float hollow = Fine(pits, x, z) * 1.9f; if (hollow < -2) { float step = 4.2f, k = hollow / step, n = MathF.Floor(k); hollow = (n + Smooth(.55f, .98f, k - n)) * step; }      // (their walls went down in steps)
+            float high = (Big(roll, x, z) - .5f) * 84 + hollow + Fine(small, x, z) * 1.5f + At(fine, x, z) * .8f + (far ? Smooth(470, 960, z) * (MathF.Pow(Big(round, x, z), 1.5f) * 250 + Big(fold, x, z) * 46) : 0), cleft = Math.Abs(Big(furrow, x, z) - .5f) / (far ? .0125f : .017f); if (cleft < 1 && z < 700) return (high - 24 * (1 - cleft * cleft * .3f), .01f, 1);
+            float b = Fine(rock, x, z); return (high + b, b > .4f ? .02f + own[i] * .96f : 0, 0);
+        }, .38f, 10, 0, 1);
+    }
+    static (Color32[], Color32[]) Moon()
+    {
+        var sky = Array.ConvertAll(Moonlight.Sky(), q => new C3(q.r, q.g, q.b)); var sea = Fbm(4, 2540, 5); var beds = FbmXY(1, 56, 2541, 3); var soil = new Grain(2542, 46, 42, .3f); var wall = new Grain(2544, 62, 30, .5f); C3 sun = new C3(1.32f, 1.2f, 1.02f), shade = new C3(.17f, .18f, .215f), air = 0x151517;
+        Func<Spot, C3> Paint(float thick) => p =>
+        {
+            C3 stone = C3.Mix(0x353639, 0x5b5b5a, Smooth(.36f, .62f, Big(sea, p.x, p.z))); if (p.id > .015f) stone = C3.Mix(0x464749, 0x74726d, p.id * 5.1f % 1); if (p.m > .5f && !p.side) stone = stone * .5f; float light = p.side ? p.face * (.5f + .5f * p.lit) : p.lit;
+            if (p.side) { float bed = At(beds, 3, (p.h - p.below) * 2.4f + (Big(sea, p.x, p.z) - .5f) * 24); stone = stone * ((.64f + .74f * bed) * wall.At(p.x * 1.5f, p.h - p.below, p.d)); if (p.below < 1) stone = stone * 1.4f; } else { stone = stone * (p.id > .015f ? wall.At(p.x * 1.5f, p.z * 1.4f, p.d) * 1.1f : soil.At(p.x * 1.2f, p.z, p.d)); if (p.lip) stone = stone * 1.22f; }
+            return Far(Lay(stone, light, sun, shade, p.side ? .8f : p.ao), air, p.d, thick);
+        };
+        return Both(sky, Lunar(2550, true), 1.1f, Lunar(2570, false), .78f, 0x100f0e, 0xe6d0a4, 42, Paint(1), Paint(.6f), 34, 218);
     }
 
     // 4. Ice: a sea that broke and froze again; crevasses with the last of the light in them, towers where it was pushed up, and snow on all that lies flat
