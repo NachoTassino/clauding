@@ -242,8 +242,8 @@ public partial class App : Script
     public void Step(int walk = 0, bool swim = false, bool dive = false)
     {
         drawn = false;
-        player.Immortal = immortal; player.Endless = endless;
-        player.Step(walk, jumped, swim, dive);
+        player.Immortal = immortal; player.Endless = endless; var from = new Vector2(player.X, player.Y);
+        player.Step(walk, jumped, swim, dive); Went(from);
         jumped = false;
         for (int k = 0; k < Mathf.Min(3, player.Taken.Count); k++) { var (x, y) = player.Taken[Random.Range(0, player.Taken.Count)]; exhaust.Spark(new Vector2(x + .5f, y + .5f), new Color(1, .85f, .3f), new Color(.7f, .4f, .05f)); }
         exhaust.Step(grid, player, figure.Facing);
@@ -460,16 +460,24 @@ public partial class App : Script
     // he is kept in the middle, softly, but the window never looks past the walls
     public void Follow(float dt)
     {
-        var he = new Vector2(player.X + Player.Wide * .5f, player.Y + Player.Tall * .5f);
-        eye = eye == null ? he : Vector2.Lerp(eye.Value, he, 1 - Mathf.Exp(-9 * dt));
+        var he = HeAt() + new Vector2(Player.Wide * .5f, Player.Tall * .5f);
+        eye = eye == null ? he : Vector2.Lerp(eye.Value, he, 1 - Mathf.Exp(-7 * dt));
     }
 
+    // Where he is seen: between where he was before the last step and where he is after it, as far as the clock has gone on since, and not by whole cells.
+    // A step up on the ground is gone up little by little
+    Vector2 before, after; float lift; bool walked;
+    void Went(Vector2 from) { before = from; after = new Vector2(player.X, player.Y); bool far_ = (after - before).magnitude > 12; if (far_) before = after; lift *= .72f; if (!far_ && walked && player.Grounded && Mathf.Abs(after.y - before.y) > .5f) { lift += after.y - before.y; before.y = after.y; } walked = player.Grounded; }
+    public Vector2 HeAt() { var now = new Vector2(player.X, player.Y); return SelfTest.Wanted || (now - after).magnitude > .01f ? now : Vector2.Lerp(before, after, clock * 60) - new Vector2(0, lift); }
+
     // where the top left of the room is in the window, and how many pixels a cell is: whole ones
-    public (float x, float y, int scale) View()
+    public (float x, float y, int scale) View() { var (x, y, scale) = Seen(); return (Mathf.Round(x), Mathf.Round(y), scale); }
+    // the same, not to whole pixels: what goes along with the view, as he does, is placed by it, or it would shake against the ground
+    (float x, float y, int scale) Seen()
     {
         int scale = far ? Mathf.Max(1, Mathf.Min(Screen.width / W, Screen.height / H)) : Mathf.Max(1, Mathf.Min(Screen.width / WideView, Screen.height / HighView));
         // along each side: in the middle when all of it fits, or else about him
-        float Along(int window, int room, float middle) => room <= window ? (window - room) / 2 : -Mathf.Clamp(Mathf.Round(middle - window * .5f), 0, room - window);
+        float Along(int window, int room, float middle) => room <= window ? (window - room) / 2 : -Mathf.Clamp(middle - window * .5f, 0, room - window);
         var at = eye ?? new Vector2(W, H) * .5f;
         return (Along(Screen.width, W * scale, at.x * scale), Along(Screen.height, H * scale, (H - at.y) * scale), scale);
     }
@@ -648,12 +656,15 @@ public partial class App : Script
     {
         seen = (from, to, low, top); var (pw, ph) = glow.Size; int px = Mathf.Max(0, from / 4 - 1), py = Mathf.Max(0, low / 4 - 1), wide = Card.Across(to - from) / 4 + 4, high = Card.Across(top - low) / 4 + 4; if (points == null || points.Length != wide * high) points = new Color32[wide * high]; glow.Points(points, px, py, wide);
         says[2] = from; says[3] = low; says[4] = step; says[5] = left; says[6] = foot; says[7] = Ground; says[8] = dark && sight != null ? 1 : 0; says[9] = layered ? 1 : 0; says[10] = Time.frameCount >> 4; says[16] = px; says[17] = py; says[18] = pw - 1; says[19] = ph - 1;
-        try { if (layered) Backdrop.Give(says, left, foot); Card.Put(pixels, over, low * W + from, W, to - from, top - low, says[8] > 0 ? mask : null, points, wide, says); }
+        try { says[15] = 0; if (layered) Backdrop.Give(says, left, foot); Card.Put(pixels, over, low * W + from, W, to - from, top - low, says[8] > 0 ? mask : null, points, wide, says); }
         catch (System.InvalidOperationException e) { Card.on = false; redo = true; Program.Log("the card no longer puts the room together: " + e.Message); }      // (it is drawn again as it was before there was one)
     }
 
+    bool apart;
     void Picture(float x, float y, int scale)
     {
+        // (between two pictures the window goes on: what is behind goes with it, to the pixel, each layer at its pace)
+        if (Card.on && says[9] > 0 && !apart) { says[5] = -x / scale; says[6] = H - (Screen.height - y) / scale; says[15] = 1; Backdrop.Give(says, says[5], says[6]); Card.Say(says); }
         if (Card.on) Card.Show(new Rect(x + seen.from * scale, y + (H - seen.top) * scale, (seen.to - seen.from) * scale, (seen.top - seen.low) * scale), seen.to - seen.from, seen.top - seen.low);
         else GUI.DrawTexture(new Rect(x, y, W * scale, H * scale), picture);
     }
@@ -661,8 +672,8 @@ public partial class App : Script
     public (float mean, float far) Apart()
     {
         Color32[] Of(bool card) { bool was = Card.on; Card.on = card; Draw(); var (x, y, scale) = View(); Picture(x, y, scale); var p = ScreenCapture.CaptureScreenshotAsTexture().GetPixels32(); Card.on = was; return p; }
-        for (int i = 0; i < 30; i++) Draw(); var a = Of(true); var b = Of(false); float sum = 0; int far_ = 0; for (int i = 0; i < a.Length; i++) { int d = Mathf.Max(Mathf.Abs(a[i].r - b[i].r), Mathf.Max(Mathf.Abs(a[i].g - b[i].g), Mathf.Abs(a[i].b - b[i].b))); sum += d; if (d > 20) far_++; }
-        return (sum / a.Length, far_ * 1000f / a.Length);
+        apart = true; for (int i = 0; i < 30; i++) Draw(); var a = Of(true); var b = Of(false); float sum = 0; int far_ = 0; for (int i = 0; i < a.Length; i++) { int d = Mathf.Max(Mathf.Abs(a[i].r - b[i].r), Mathf.Max(Mathf.Abs(a[i].g - b[i].g), Mathf.Abs(a[i].b - b[i].b))); sum += d; if (d > 20) far_++; }
+        apart = false; return (sum / a.Length, far_ * 1000f / a.Length);
     }
 
     // his eyes; lying down, by the ground
@@ -707,7 +718,7 @@ public partial class App : Script
             {
                 figure.outline.SetTexture("_Veil", Veil.rows);
                 if (dark) { float seen = Mathf.Min(1, .75f + glow.Most(player.Cx + 5, player.Cy + 14)); GUI.color = new Color(seen * .97f, seen * .98f, seen); }
-                Graphics.DrawTexture(new Rect(x + (player.Cx + Player.Wide / 2 - Figure.W / 2) * scale, y + (H - player.Cy + Figure.Below - Figure.H) * scale, Figure.W * scale, Figure.H * scale), figure.picture, figure.outline); GUI.color = Color.white;
+                var he = HeAt(); var (fx, fy, _) = Seen(); Graphics.DrawTexture(new Rect(Mathf.Round(fx + (he.x + Player.Wide / 2 - Figure.W / 2) * scale), Mathf.Round((player.Grounded ? y : fy) + (H - he.y + Figure.Below - Figure.H) * scale), Figure.W * scale, Figure.H * scale), figure.picture, figure.outline); GUI.color = Color.white;
             }
             // the light, over it; what of it falls outside the picture is cut off
             GUI.BeginClip(new Rect(x, y, W * scale, H * scale));

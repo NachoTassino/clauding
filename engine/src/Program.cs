@@ -68,6 +68,10 @@ public static class Program
         }
     }
 
+    // the screen shows a frame each so long, however uneven our hour was when we looked: what moves goes by an even beat, and what that is out is given back little by little
+    static double beat = 1 / 60d, owed;
+    internal static double Even(double took) { if (took > .05 || took > beat * 1.6) { owed += took - beat; if (took > .05) { owed = 0; return took; } } else { beat += (took - beat) * .05; owed += took - beat; } double back = Math.Clamp(owed * .1, -beat * .5, beat); owed -= back; return beat + back; }
+
     static int Run(string[] args)
     {
         if (Said(args, "--paint") is string into) { Textures.Paint(into, Said(args, "--only")); return 0; }
@@ -84,7 +88,7 @@ public static class Program
         {
             if (!Window.none) { Input.Gather(); Window.Measure(); if (Input.closed) { app.Leave(); break; } }
             if (trial) Trial.Step(app);
-            double now = clock.Elapsed.TotalSeconds; Time.deltaTime = Math.Min((float)(now - last), .333f); last = now; Time.frameCount++;
+            double now = clock.Elapsed.TotalSeconds, took = Math.Min(now - last, .333); last = now; Time.deltaTime = (float)Even(took); Time.frameCount++;
             for (int i = 0; i < all.Count; i++) if (!all[i].begun) { all[i].begun = true; all[i].going = all[i].start?.Invoke(all[i].who, null) as IEnumerator; }
             foreach (var r in all) r.update?.Invoke();
             foreach (var r in all.ToArray()) if (r.going != null && !(r.going.Current is WaitForEndOfFrame) && !r.going.MoveNext()) r.going = null;

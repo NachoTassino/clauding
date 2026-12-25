@@ -107,8 +107,9 @@ static unsafe class Card
             Drop(); stale = false; var all = stackalloc Bound[(int)T.All - 1]; for (int n = 1; n < (int)T.All; n++) all[n - 1] = new Bound { texture = Of((T)n), sampler = sampler };
             var i = new StateInfo { shader = shader, samplers = (int)T.All - 1, bound = all }; state = SDL_CreateGPURenderState(Window.renderer, ref i); if (state == IntPtr.Zero) throw new InvalidOperationException("the card does not take it: " + Sdl.Error);
         }
-        says[0] = wide; says[1] = high; fixed (float* s = says) SDL_SetGPURenderStateFragmentUniforms(state, 0, s, (uint)says.Length * 4);
+        Say(says);
     }
+    public static void Say(float[] says) { if (state == IntPtr.Zero) return; says[0] = wide; says[1] = high; fixed (float* s = says) SDL_SetGPURenderStateFragmentUniforms(state, 0, s, (uint)says.Length * 4); }
     public static void Show(Rect to, int w, int h)
     {
         if (state == IntPtr.Zero) return; var at = GUI.On(to); var from = new Sdl.FRect { w = w, h = h }; SDL_SetGPURenderState(Window.renderer, state); Sdl.SDL_RenderTextureRotated(Window.renderer, made[0], (IntPtr)(&from), ref at, 0, IntPtr.Zero, 2); SDL_SetGPURenderState(Window.renderer, IntPtr.Zero);
