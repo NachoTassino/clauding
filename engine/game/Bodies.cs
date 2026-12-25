@@ -19,6 +19,7 @@ public partial class Bodies
         public List<(int x, int y)> cells = new List<(int x, int y)>();      // the ones it holds in the grid
         public List<int> pixels = new List<int>();                        // which pixel of the shape each of those is
         public int x0 = int.MaxValue, x1 = int.MinValue, y0 = int.MaxValue, y1 = int.MinValue;       // the box around them
+        public bool Actor => prop != null && prop.still && !dead;             // one that acts, or stands for one: seen only while he looks at it (see Sight)
         public bool Still => hung || prop != null && prop.still;
         internal bool hung;                                                 // a lamp, fixed to the terrain: see Hangs
         internal bool dead; public bool Lit => prop != null && prop.Lamp && !dead; internal int hp, grip; internal float lean;      // a lamp: broken, the harm it stands still, how much ground held it, and at what angle it was drawn

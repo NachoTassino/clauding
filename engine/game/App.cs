@@ -17,6 +17,7 @@ public partial class App : Script
     public bool immortal = true;                     // the player cannot die: how the sandbox starts
     public bool lines;                               // a grid over the room, to count cells
     (Vector2Int from, Vector2Int to)? measured;      // the two cells the ruler goes between, until it measures again or is put away
+    public bool dark; public Sight sight;            // what he does not look at is not seen: see Sight. For the self-test, off
     public bool vitals = true;                       // the life of the objects that have one shows over them
     public bool endless = true;                      // his jetpack never runs out: also how the sandbox starts
     public Exhaust exhaust = new Exhaust();
@@ -27,7 +28,7 @@ public partial class App : Script
     public Color32 Seen(int x, int y) => pixels[y * W + x];      // for the self-test
     Texture2D picture;
     public Bodies bodies;
-    Color32[] pixels;
+    internal Color32[] pixels;
     float clock;
     bool drawn;                                      // the picture shows the last step: a faster screen need not draw it again
     public Mat brush = Mat.Water;
@@ -84,7 +85,7 @@ public partial class App : Script
         Bar();
         Arsenal();
         Reset();
-        if (SelfTest.Wanted) gameObject.AddComponent<SelfTest>().app = this; else front = new Front(this);
+        if (SelfTest.Wanted) gameObject.AddComponent<SelfTest>().app = this; else { dark = true; front = new Front(this); }
     }
     public Front front;                              // the title, the pause and the options; for the self-test, none
     float unsaved;                                   // seconds since it was last saved by itself
@@ -98,7 +99,7 @@ public partial class App : Script
         sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots();
         grid = new Cells(W, H, 7);
         (plan ?? Gallery)();
-        eye = null; settled = 0;
+        eye = null; settled = 0; sight = new Sight(W, H);
     }
     // a new room comes to rest behind the title, a step a frame: all its pools at once would hold up the first half second of the game
     public int settled = -1;                         // steps it has had since it was made; less than nothing, it is being played
@@ -130,6 +131,9 @@ public partial class App : Script
         var pulse = bar.Add(Toolbar.Icon("............/............/############/#++++++++++#/#++++++....#/#++++++....#/#++++++....#/#++++++++++#/############/............/............/............"),
             "Ver la vida de los objetos, y cuánta pierden por segundo  (Q)", () => vitals = !vitals);
         pulse.lit = () => vitals;
+        var night = bar.Add(Toolbar.Icon("............/......#...../.....#....../....##....../...###....../...###....../...####...../...######..#/....#######./.....#####../............/............"),
+            "Oscuridad: se ve lo que mirás y lo que ya exploraste  (Y)", () => dark = !dark);
+        night.lit = () => dark;
         bar.Space();
         bar.Many("Luces", System.Array.ConvertAll(Prop.Lamps, lamp => (lamp.Icon(), lamp.name + (lamp.mount switch { Prop.Mount.Ceiling => ": se cuelga del techo", Prop.Mount.Wall => ": se fija a la pared", Prop.Mount.Floor => ": se para en el piso", Prop.Mount.Any => ": crece en cualquier superficie", _ => ": queda suelta" }), (System.Action)(() => { placing = lamp; Take(Tool.Place); }), (System.Func<bool>)(() => tool == Tool.Place && placing == lamp))));
         bar.Label("Fondo");
@@ -203,7 +207,7 @@ public partial class App : Script
     string Pointed()
     {
         if (bar.Covers(Pointer)) { var b = bar.Under(Pointer); return b != null && b.mat != Mat.Air ? NameOf(b.mat) : null; }
-        var cell = MouseCell();
+        var cell = MouseCell(); if (!Tells(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y))) return null;
         return Named(Mathf.FloorToInt(cell.x), Mathf.FloorToInt(cell.y));
     }
 
@@ -276,6 +280,7 @@ public partial class App : Script
         if (Input.GetKeyDown(KeyCode.I)) immortal = !immortal;
         if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
         if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
+        if (Input.GetKeyDown(KeyCode.Y)) dark = !dark;
         if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
         if (Input.GetKeyDown(KeyCode.F)) Behind(1);
         if (Input.GetKeyDown(KeyCode.Z)) far = !far;
@@ -566,7 +571,13 @@ public partial class App : Script
         if (!player.Dead) veil.Wet(pixels, player);
         bolts.Draw(pixels, grid, glow);
         exhaust.Draw(pixels, grid, glow);
-        shots.Draw(pixels, grid, glow);
+        if (dark && sight != null)
+        {
+            sight.Work(grid, EyeCell.x, EyeCell.y, bodies.list);
+            foreach (var b in bodies.list) if (b.Actor && b.x1 >= from && b.x0 < to) Hide(b, backed);
+            sight.Lay(pixels, grid, glow, from, to);
+        }
+        shots.Draw(pixels, grid, glow, dark ? sight : null);
         Companions();
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         if (measured != null)
@@ -575,19 +586,34 @@ public partial class App : Script
             for (int k = 0; k <= far; k++) pixels[Mathf.RoundToInt(Mathf.Lerp(a.y, b.y, k / (float)far)) * W + Mathf.RoundToInt(Mathf.Lerp(a.x, b.x, k / (float)far))] = new Color32(255, 217, 76, 255);
         }
         picture.Show(pixels, from, to);
-        glow.Work(grid, from, to);
+        glow.Work(grid, from, to, dark ? sight : null);
     }
+
+    // his eyes; lying down, by the ground
+    Vector2Int EyeCell => new Vector2Int(player.Cx + Player.Wide / 2, player.Cy + (player.Down ? 6 : Player.Tall - 5));
+    // where an actor stands that he does not see there is what is behind it: the backdrop, or the liquid it is in
+    void Hide(Bodies.Body b, bool backed)
+    {
+        foreach (var (x, y) in b.cells)
+        {
+            if (sight.Shown(x, y, sight.Seen(x, y))) continue; int i = y * W + x, side = y * W + Mathf.Max(0, b.x0 - 1);
+            pixels[i] = Core.Material.All[grid.mat[side]].kind == Kind.Liquid ? pixels[side] : backed ? behind[i] : tones[128];
+        }
+    }
+    // whether what is there can be told about: its name, its life, a sign
+    bool Tells(int x, int y) => !dark || sight == null || sight.Known(x, y) > .5f && (bodies.Holding(x, y) is not { Actor: true } || sight.Seen(x, y) > .3f);
 
     // the model moves as he does, and is drawn small, before the frame is put together
     void LateUpdate() { if (picture != null) { Pose(Mathf.Min(Time.deltaTime, .05f)); Follow(Mathf.Min(Time.deltaTime, .05f)); } }
 
     public void Pose(float dt)
     {
-        if (player.Dead) { figure.Upright(); return; }
+        if (player.Dead) { figure.Upright(); sight?.Look(new Vector2(figure.Facing, 0), false, dt); return; }
         // (what lies on him is no ground to him)
         bool Solid(int x, int y) { if (player.Down && (grid.Holds(player.Cx + Player.Wide / 2 + x, player.Cy + y) || player.Sunk >= 2 && y >= 0 && grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y) == Kind.Powder)) return false; var kind = grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y); return (kind == Kind.Static || kind == Kind.Powder) && grid.Get(player.Cx + Player.Wide / 2 + x, player.Cy + y) != Mat.Actor; }
         figure.aim = armed ? Aim : (Vector2?)null; figure.gunned = Gun != null; figure.stoned = Handy != null;
         figure.falls = player.Down ? player.Falls < 0 ? -1 : 1 : 0; figure.rising = player.Rising; figure.shoved = player.Staggers;
+        sight?.Look(armed ? Aim : new Vector2(figure.Facing, 0), !player.Dead, dt);
         figure.Pose(dt, new Vector2(player.Vx, player.Vy) * 60, player.Grounded, player.Submerged, player.Pain, Solid);
     }
 
@@ -603,7 +629,8 @@ public partial class App : Script
             if (!player.Dead && veil != null)
             {
                 figure.outline.SetTexture("_Veil", Veil.rows);
-                Graphics.DrawTexture(new Rect(x + (player.Cx + Player.Wide / 2 - Figure.W / 2) * scale, y + (H - player.Cy + Figure.Below - Figure.H) * scale, Figure.W * scale, Figure.H * scale), figure.picture, figure.outline);
+                if (dark) { float seen = Mathf.Min(1, .75f + glow.Most(player.Cx + 5, player.Cy + 14)); GUI.color = new Color(seen * .97f, seen * .98f, seen); }
+                Graphics.DrawTexture(new Rect(x + (player.Cx + Player.Wide / 2 - Figure.W / 2) * scale, y + (H - player.Cy + Figure.Below - Figure.H) * scale, Figure.W * scale, Figure.H * scale), figure.picture, figure.outline); GUI.color = Color.white;
             }
             // the light, over it; what of it falls outside the picture is cut off
             GUI.BeginClip(new Rect(x, y, W * scale, H * scale));
@@ -611,13 +638,14 @@ public partial class App : Script
             GUI.DrawTexture(new Rect(0, H * scale - reach.y, reach.x, reach.y), glow.picture);
             GUI.EndClip();
             if (front != null && front.Shows) { front.Draw(); return; }      // alone over the room
-            foreach (var (sx, sy, text) in signs) bar.Sign(new Vector2(x + sx * scale, y + (H - sy) * scale), text, scale > 1);
+            foreach (var (sx, sy, text) in signs) if (Tells((int)sx, (int)sy)) bar.Sign(new Vector2(x + sx * scale, y + (H - sy) * scale), text, scale > 1);
             if (lines) bar.Grid(x, y + H * scale, scale, W, H);
             if (vitals)
                 foreach (var b in bodies.list)
-                    if (b.barrel != null && b.cells.Count > 0) bar.Life(new Vector2(x + (b.x0 + b.x1 + 1) * .5f * scale, y + (H - b.y1 - 1) * scale), 14 * scale, b.barrel.life, b.barrel.pace);
+                    if (b.barrel != null && b.cells.Count > 0 && Tells((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2)) bar.Life(new Vector2(x + (b.x0 + b.x1 + 1) * .5f * scale, y + (H - b.y1 - 1) * scale), 14 * scale, b.barrel.life, b.barrel.pace);
             foreach (var o in bodies.harms.all)
             {
+                if (o.who != player && (o.who as Bodies.Body ?? bodies.list.Find(b => b.barrel != null && b.barrel == o.who)) is { cells.Count: > 0 } him && !Tells((him.x0 + him.x1) / 2, (him.y0 + him.y1) / 2)) continue;
                 // over the bar of its life, if it shows one
                 float gone = Mathf.Max(0, o.since - Harms.Window) / (float)Harms.Fading; bool bar_ = vitals && o.who is Bodies.Barrel;
                 bar.Harm(new Vector2(x + o.over.x * scale, y + (H - o.over.y) * scale - (bar_ ? 46 : 14) - gone * 26), o.says, 20 + Mathf.Min(10, o.sum / 20f) + o.pop * 7, 1 - gone);

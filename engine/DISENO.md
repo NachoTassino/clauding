@@ -378,7 +378,18 @@ Una por material, de 1024 × 512 celdas (más grande que la sala, así que no se
 
 ## Luz
 
-Brillan fuego, lo encendido, lava, lo derretido, la electricidad, el cristal según su carga y, apenas, el magnetismo. La luz se frena en lo sólido (el vidrio la deja pasar) y solo aclara: no hay zonas oscuras.
+Brillan fuego, lo encendido, lava, lo derretido, la electricidad, el cristal según su carga y, apenas, el magnetismo. La luz se frena en lo sólido (el vidrio la deja pasar).
+
+## Oscuridad, linterna y vista
+
+Luz y vista son dos cosas (`game/Sight.cs`): la luz dice qué está iluminado; la vista, qué percibe el jugador.
+
+- **Mira** hacia el mouse si está apuntando, y si no hacia donde camina. **Ve 160°**: completo hasta 38° de cada lado, cada vez menos hasta 66°, y se desvanece a los 81°. Nada justo arriba ni a la espalda. Al darse vuelta la luz se apaga y vuelve, no barre por arriba.
+- **La linterna** sale del casco, con el mismo rumbo: fuerte hasta 14°, y se pierde a los 54°.
+- **Lo que está parado tapa**, por fino que sea; el vidrio no, y unos granos sueltos tampoco. De una pared se ve el borde.
+- **Lo que nunca vio es negro.** Se descubre al mirarlo, a menos de unas 200 celdas o si tiene luz propia, y alrededor suyo sin mirar. **Lo que ya vio queda a la vista**, más frío y apagado, con todo lo que pasa ahí: objetos, líquidos, fuego, y la luz de la lava o las lámparas. Se guarda con la partida; reiniciar la sala lo olvida.
+- **Los actores y lo disparado** se ven solo mientras los mira, aunque estén iluminados. También los tiros propios. Lo que provocan al pegar sí se ve. Hoy el único actor es el muñeco de prueba; los que haya después se marcan con `Body.Actor`.
+- **Y**, o el botón de la luna, la saca y la pone, para probar.
 
 ## Orden de cada paso
 

@@ -24,6 +24,7 @@ CONTROLS
   B              drop a crate            G          bring the player to the mouse
   F              change the backdrop     Z          see the whole room
   C              restart the room        ESC        pause and options
+  Y              take the dark away, or bring it back
 
 
 REPORTING

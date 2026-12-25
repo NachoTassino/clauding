@@ -24,6 +24,7 @@ CONTROLES
   B              soltar una caja         G          llevar al jugador al mouse
   F              cambiar el fondo        Z          ver toda la sala
   C              reiniciar la sala       ESC        pausa y opciones
+  Y              sacar o poner la oscuridad
 
   Los materiales, los objetos y las luces están en la barra de arriba. Las teclas
   principales se cambian en Opciones.
@@ -36,6 +37,7 @@ QUÉ NOS SIRVE QUE PRUEBES
   - Romper, apilar y tirar objetos. Hacer flotar cosas.
   - Armar armas raras en el inventario (TAB) y dispararlas.
   - Guardar (ESC, "Guardar y salir"), volver a abrir y seguir.
+  - Explorar con la linterna: si se ve lo suficiente, y si molesta o suma.
   - Lo que no se entienda sin que te lo expliquen.
 
 

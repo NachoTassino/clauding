@@ -39,7 +39,18 @@ public class Glow
 
     // only about the columns shown: light from further off would be gone before it got there
     const int Around = 45;
-    public void Work(Cells grid, int from, int to)
+    // the light at each cell of a row, for the dark (see Sight): it reaches further there than what is laid over the picture. False when there is none
+    public bool Row(System.Span<Vector3> into, int y, int from)
+    {
+        float v = Mathf.Clamp((y + .5f) / Side - .5f, 0, h - 1.001f); int b = (int)v, k = b * w; v -= b; bool any = false; Vector3 one = default, two = default; int at = -1;
+        Vector3 Of(int x) { var c = Vector3.Lerp(last[k + x], last[k + w + x], v); float most = Mathf.Max(c.x, Mathf.Max(c.y, c.z)); if (most < .004f) return default; any = true; return c * (1.05f / Mathf.Sqrt(most)); }
+        for (int i = 0; i < into.Length; i++) { float u = Mathf.Clamp((from + i + .5f) / Side - .5f, 0, w - 1.001f); int a = (int)u; if (a != at) { one = a == at + 1 && at >= 0 ? two : Of(a); two = Of(a + 1); at = a; } into[i] = Vector3.Lerp(one, two, u - a); }
+        return any;
+    }
+
+    public float Most(int x, int y) { var c = last[Mathf.Clamp(y / Side, 0, h - 1) * w + Mathf.Clamp(x / Side, 0, w - 1)]; return Mathf.Max(c.x, Mathf.Max(c.y, c.z)); }
+    // `sight`: only over what he knows, when there is the dark
+    public void Work(Cells grid, int from, int to, Sight sight = null)
     {
         int a = Mathf.Max(0, from / Side - Around), z = Mathf.Min(w, to / Side + Around), wide = z - a;
         byte[] mat = grid.mat, charge = grid.charge, life = grid.life;
@@ -92,8 +103,8 @@ public class Glow
             {
                 var c = last[i] = Vector3.Lerp(last[i], light[i], .35f);
                 float most = Mathf.Max(c.x, Mathf.Max(c.y, c.z));
-                if (most < .01f) { pixels[i] = default; continue; }
-                pixels[i] = new Color(c.x / most, c.y / most, c.z / most, most * Strongest * (1 - .8f * crystal[i]));      // (over a crystal hardly any: it would hide its texture)
+                float shown = sight == null ? 1 : sight.Known((i - y * w) * Side + 2, y * Side + 2) * .55f; if (most * shown < .01f) { pixels[i] = default; continue; }
+                pixels[i] = new Color(c.x / most, c.y / most, c.z / most, shown * most * Strongest * (1 - .8f * crystal[i]));      // (over a crystal hardly any: it would hide its texture)
             }
         });
         picture.Show(pixels, a, z);

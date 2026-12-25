@@ -11,7 +11,7 @@ using Engine;
 // and sparks, is not kept. Materials, parts and ready-made objects go by name, so that a later version, with others or in another order, still reads it
 public partial class App
 {
-    const string Mark = "COREFALL"; const int Format = 4; public const string Slot = "partida.sav";
+    const string Mark = "COREFALL"; const int Format = 5; public const string Slot = "partida.sav";
     public static bool Saved => File.Exists(Path.Combine(Game.Folder, Slot)) || File.Exists(Path.Combine(Game.Folder, Slot + ".bak"));
     Task writing;
 
@@ -24,6 +24,7 @@ public partial class App
         w.Write(held); w.Write(armed); w.Write(immortal); w.Write(endless); w.Write(limitless); w.Write(vitals); w.Write(brush.ToString()); w.Write(radius); w.Write(steps);
         w.Write(kept.Count); foreach (var (m, x0, y0, x1, y1) in kept) { w.Write(m.ToString()); w.Write(x0); w.Write(y0); w.Write(x1); w.Write(y1); }
         w.Write(signs.Count); foreach (var (x, y, text) in signs) { w.Write(x); w.Write(y); w.Write(text); }
+        w.Write(dark); w.Write(sight.known);
         w.Write(Mark);
     }
 
@@ -31,7 +32,7 @@ public partial class App
     static object Thing(string name) => name == "" ? null : name == Item.Rock.name ? Item.Rock : Array.Find(Part.All, p => p.name == name);
     public void Read(BinaryReader r)
     {
-        if (r.ReadString() != Mark) throw new InvalidDataException("not a saved game"); int format = r.ReadInt32(); if (format != Format) throw new InvalidDataException("saved by another version: " + format);
+        if (r.ReadString() != Mark) throw new InvalidDataException("not a saved game"); int format = r.ReadInt32(); if (format != Format && format != 4) throw new InvalidDataException("saved by another version: " + format);
         var mats = new byte[256]; int n = r.ReadInt32(); if (n < 0 || n > 256) throw new InvalidDataException("materials"); for (int i = 0; i < n; i++) mats[i] = (byte)Of(r.ReadString());
         bodies?.Clear(); signs.Clear(); kept.Clear(); sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots(); exhaust = new Exhaust(); bolts = new Bolts();
         grid = new Cells(W, H, 7); grid.Read(r, mats); player = new Player(grid, 90, Ground, r); bodies = new Bodies(grid); bodies.Read(r, mats);
@@ -40,6 +41,8 @@ public partial class App
         held = Mathf.Clamp(r.ReadInt32(), 0, arms.Length + pack.items.Length - 1); bool shoots = r.ReadBoolean(); immortal = r.ReadBoolean(); endless = r.ReadBoolean(); limitless = r.ReadBoolean(); vitals = r.ReadBoolean(); brush = Of(r.ReadString()); radius = Mathf.Clamp(r.ReadInt32(), 1, 61); steps = r.ReadInt32();
         for (int k = r.ReadInt32(); k > 0; k--) { var m = Of(r.ReadString()); int x0 = r.ReadInt32(), y0 = r.ReadInt32(), x1 = r.ReadInt32(), y1 = r.ReadInt32(); if (m != Mat.Air) kept.Add((m, x0, y0, x1, y1)); }
         for (int k = r.ReadInt32(); k > 0; k--) signs.Add((r.ReadSingle(), r.ReadSingle(), r.ReadString()));
+        // (before there was the dark, nothing was said of what he had seen)
+        sight = new Sight(W, H); if (format > 4) { dark = r.ReadBoolean(); r.ReadBytes(sight.known.Length).CopyTo(sight.known, 0); }
         if (r.ReadString() != Mark) throw new InvalidDataException("cut short");
         if (armed != shoots) Arm(); menu.open = false; firing = false; eye = null; drawn = false;
     }
