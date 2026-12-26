@@ -59,7 +59,9 @@ coro 56 59 26 8 13
 coro-02 50 54 23 7 12
 coro-03 48 50 22 7 11
 coro-04 53 57 25 9 12
-demoledor 51 43 35 4
+demoledor 26 40 12 3 25
+demoledor-02 25 38 11 3 24
+demoledor-03 26 39 12 3 25
 deriva 37 43 22 2 12
 deriva-02 32 39 19 6 10
 deriva-03 34 39 20 2 11
@@ -150,7 +152,9 @@ petardo-04 30 24 14 4 25
 prisma 84 89 41 12 48
 prisma-02 73 80 36 10 42
 prisma-03 81 80 39 10 45
-recluta 46 38 32 3
+recluta 24 38 9 3 20
+recluta-02 23 36 9 3 19
+recluta-03 24 36 9 3 19
 sabueso 46 41 21 6 41
 sabueso-02 43 39 20 6 37
 sabueso-03 41 37 18 6 35
@@ -167,11 +171,21 @@ segador 66 68 22 5 57
 segador-02 63 67 21 6 52
 segador-03 58 62 19 5 49
 segador-04 64 66 21 5 55
-soldado 47 39 32 3
-soldado_escopeta 47 39 32 3
-soldado_franco 52 44 32 3
-soldado_llamas 48 40 32 3
-soldado_quimico 47 39 32 3
+soldado 32 40 16 3 26
+soldado-02 30 38 15 3 25
+soldado-03 31 39 15 3 25
+soldado_escopeta 30 41 13 3 25
+soldado_escopeta-02 28 39 12 3 23
+soldado_escopeta-03 29 40 13 3 24
+soldado_franco 31 48 9 4 27
+soldado_franco-02 29 46 8 4 25
+soldado_franco-03 30 46 8 3 26
+soldado_llamas 35 42 13 4 24
+soldado_llamas-02 34 40 13 4 23
+soldado_llamas-03 34 41 13 4 23
+soldado_quimico 36 37 17 2 23
+soldado_quimico-02 34 35 16 2 22
+soldado_quimico-03 36 36 17 2 22
 soldador 34 41 12 4 11
 soldador-02 32 38 11 4 10
 soldador-03 33 40 11 4 10
@@ -184,7 +198,9 @@ torreta-03 42 47 16 9 0
 torreta_laser 41 47 16 6 0
 torreta_laser-02 37 42 15 5 0
 torreta_laser-03 40 44 16 5 0
-verdugo 59 50 41 5
+verdugo 38 48 15 4 26
+verdugo-02 36 46 14 4 25
+verdugo-03 37 47 14 4 25
 vigia 31 23 17 4 25
 vigia-02 29 22 16 3 23
 vigia-03 30 22 16 3 24
