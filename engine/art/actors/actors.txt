@@ -1,6 +1,6 @@
-acaro 22 11 11 1
-acaro_acido 22 11 11 1
-acaro_chispa 22 11 11 1
+acaro 40 40 20 19
+acaro_acido 40 40 20 19
+acaro_chispa 40 40 20 19
 acechador 43 18 21 1
 acechador_velo 44 18 22 1
 carronero 48 39 32 3

@@ -16,9 +16,11 @@ public class Actor
     public Actor foe; public bool him;                   // whom it goes after: another, or him
     public Vector2 heed; public int since = 9999, patience;     // where it saw or heard something last, how long ago, and until when it looks for it
     public List<(int x, int y)> way; public int at, thinks, asked, stuck; public Vector2 home, goal;
-    public int cool, left, next, strike, held, calm, pounced, brood, burning, flash, still, buried; internal int bumped; public float air = 1, aim, stride, swings; public bool grounded, awake; public int owed = Cells.Rest, face;      // face: what it holds on to: 0 the ground, 1 a wall ahead to the right, 2 the ceiling, 3 a wall to the left
+    public int cool, left, next, strike, held, calm, pounced, brood, burning, flash, still, buried; internal int bumped, sway, loose, edge; public float tilt; public float air = 1, aim, stride, swings; public bool grounded, awake; public int owed = Cells.Rest, face;      // face: what it holds on to: 0 the ground, 1 a wall ahead to the right, 2 the ceiling, 3 a wall to the left; and `tilt`, just how it leans, in degrees to the left. Of one that crawls, `facing` is the way it goes along that
     public Actor() { id = ++made * 7919; thinks = id % 23; }
-    public bool Dead => state == State.Dead; public int W => type.box.w; public int H => type.box.h; public float X0 => x - W * .5f; public Vector2 Middle => new Vector2(x, y + H * .5f);
+    public bool Dead => state == State.Dead; public int W => Upright ? type.box.h : type.box.w; public int H => Upright ? type.box.w : type.box.h; bool Upright => (face & 1) == 1; public bool Crawls => type.gait == Gait.Crawls;
+    // which way it looks, along the room
+    public float Ahead => Crawls ? facing * Mathf.Cos(tilt * Mathf.Deg2Rad) : facing; public float X0 => x - W * .5f; public Vector2 Middle => new Vector2(x, y + H * .5f);
     public bool Has(Vector2 p, float by = 0) => p.x >= X0 - by && p.x < X0 + W + by && p.y >= y - by && p.y < y + H + by;
     public float Off(Vector2 p) => new Vector2(Mathf.Max(0, Mathf.Abs(p.x - x) - W * .5f), Mathf.Max(0, Mathf.Max(y - p.y, p.y - y - H))).magnitude;
     public bool Busy => foe != null || him;
@@ -49,11 +51,15 @@ public partial class Actors
     bool Bears(int x, int y) { if (Stands(x, y)) return true; if (Kinds[grid.mat[y * grid.W + x]] != Kind.Powder) return false; var under = grid.KindAt(x, y - 1); return under is Kind.Static or Kind.Powder && grid.Get(x, y - 1) != Mat.Actor; }
     static readonly Kind[] Kinds = Array.ConvertAll(Core.Material.All, m => m.kind);
     // (loose matter stops only its feet: over that it goes through it, as he does)
+    // One that crawls is held by the middle of it alone, and its legs find where to stand: its box would catch on every stone
     bool Fits(Actor a, float x, float y)
     {
+        if (a.Crawls && !a.Dead) return Core_(a, x, y + a.H * .5f);
         int x0 = Mathf.FloorToInt(x - a.W * .5f), y0 = Mathf.FloorToInt(y); if (x0 < 0 || y0 < 0 || x0 + a.W >= grid.W || y0 + a.H >= grid.H) return false;
         for (int v = 0; v < a.H; v++) for (int u = 0; u < a.W; u++) if (v < 2 ? Bears(x0 + u, y0 + v) : Stands(x0 + u, y0 + v)) return false; return true;
     }
+    static int Half(Actor a) => Math.Max(2, a.type.box.h / 2 - 2);
+    bool Core_(Actor a, float x, float y) { int r = Half(a), x0 = Mathf.FloorToInt(x) - r, y0 = Mathf.FloorToInt(y) - r, n = 2 * r; if (x0 < 0 || y0 < 0 || x0 + n >= grid.W || y0 + n >= grid.H) return false; for (int v = 0; v <= n; v++) for (int u = 0; u <= n; u++) if (Stands(x0 + u, y0 + v)) return false; return true; }
     // whether nothing stands between two places
     public bool Clear(Vector2 from, Vector2 to) { var d = to - from; int n = Mathf.CeilToInt(d.magnitude / 2); for (int k = 1; k < n; k++) { int x = Mathf.FloorToInt(from.x + d.x * k / n), y = Mathf.FloorToInt(from.y + d.y * k / n); if (Stands(x, y) && grid.Get(x, y) != Mat.Glass || grid.KindAt(x, y) == Kind.Powder) return false; } return true; }
 
@@ -79,7 +85,7 @@ public partial class Actors
     }
     bool Notices(Actor a, Vector2 at, float far, bool lit)
     {
-        var from = a.Middle + new Vector2(0, a.H * .3f); var d = at - from; float off = d.magnitude; bool turned = off > 55 && !a.Busy && d.x * a.facing < -Mathf.Abs(d.y) * .3f;      // (behind it, only what is near)
+        var from = a.Middle + new Vector2(0, a.H * .3f); var d = at - from; float off = d.magnitude; bool turned = off > 55 && !a.Busy && d.x * a.Ahead < -Mathf.Abs(d.y) * .3f;      // (behind it, only what is near)
         return off < far * (turned ? .3f : lit ? 1 : .8f) && Clear(from, at);
     }
     void Looks(Actor a)
@@ -141,7 +147,7 @@ public partial class Actors
     static Color Of(uint c) => new Color((c >> 16) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
     void Kill(Actor a)
     {
-        var t = a.type; a.state = Actor.State.Dead; a.age = 0; a.still = 0; a.foe = null; a.him = false; a.strike = 0; a.vx *= .5f; a.life = 0; int cx = Mathf.FloorToInt(a.x), cy = Mathf.FloorToInt(a.y + a.H * .5f); app.Noise("enemigo_muerte", a.Middle); Bleed(a, a.Middle, Vector2.zero, 10 + a.W * a.H / 25);
+        var t = a.type; a.state = Actor.State.Dead; a.age = 0; a.still = 0; a.foe = null; a.him = false; a.strike = 0; a.vx *= .5f; a.life = 0; if (a.Crawls) { Level(a, 0); a.tilt = 0; for (int up = 0; up < 8 && !Fits(a, a.x, a.y); up++) a.y++; } int cx = Mathf.FloorToInt(a.x), cy = Mathf.FloorToInt(a.y + a.H * .5f); app.Noise("enemigo_muerte", a.Middle); Bleed(a, a.Middle, Vector2.zero, 10 + a.W * a.H / 25);
         if (t.blast > 0) grid.Detonate(cx, cy, t.blast, Mat.Air, 0, Mat.Fire); if (t.amount > 0) { if (Kinds[(int)t.spills] is Kind.Powder or Kind.Static) { var heap = new List<byte>(); for (int k = 0; k < t.amount; k++) heap.Add((byte)Loose(t.spills)); grid.Heap(cx, cy, heap); } else if (Kinds[(int)t.spills] == Kind.Energy) grid.Release(cx, cy, 9, t.spills, 0); else grid.Spill(cx, cy, t.spills, t.amount); }
         if (t.brings != null && t.broods == 0) for (int k = 0; k < 2; k++) Add(ActorType.Of(t.brings), new Vector2(a.x + k * 8 - 4, a.y + 2)); if (t.crumbles) a.still = Lies - 60;
     }

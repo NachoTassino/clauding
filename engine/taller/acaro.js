@@ -36,7 +36,7 @@ const MATS = {
   shell: paint({ ...SHELL, seed: 1 }), shield: paint({ ...SHELL, base: '#79a39c', seed: 2 }), leg: paint({ ...SHELL, base: '#6d9c96', rust: '#8a4f44', flesh: '#8c443f', scale: 1.5, seed: 3 }), helm: paint({ ...SHELL, base: '#86aca4', scale: 1.4, seed: 4, spec: .5 }),
   flesh: paint({ base: '#7c4442', dark: '#35191f', rust: '#9c5a4c', moss: '#6b4a3a', rim: '#b06a5a', spec: .55, scale: 1.7, seed: 5 }), belly: paint({ base: '#6b5148', dark: '#2b2029', rust: '#584050', moss: '#7c6a38', rim: '#8d6a5c', spec: .4, vein: 1, seed: 6 }),
   horn: paint({ base: '#d9b36a', dark: '#6d4526', rust: '#8b5a30', moss: '#e9d6a0', rim: '#f2e2b4', spec: .7, bump: .25, scale: 2.4, seed: 7 }), eye: paint({ base: '#0b0b10', dark: '#050508', spec: 2.6, bump: 0, shine: 1, seed: 8 }), socket: paint({ base: '#8f5638', dark: '#3d1d1e', rust: '#a86a40', rim: '#d29a5a', spec: .4, scale: 3, seed: 9 }),
-  drool: new THREE.MeshBasicMaterial({ color: '#a9e05a', transparent: true, opacity: .8 })
+  drool: new THREE.MeshBasicMaterial({ color: '#8fe23a', transparent: true, opacity: .92 })
 };
 
 // ---- shapes: a sheet bent as told, whose edges, grooves and bare flesh the paint knows about
@@ -52,6 +52,7 @@ const thorn = (long, r, bend = .5) => sheet(9, 7, (u, v) => { const a = v * TAU,
 const joint = (long, a, b, bare) => sheet(18, 14, (u, v) => { const t = v * TAU, ridge = 1 + .10 * Math.pow(Math.max(0, Math.cos(t)), 6); let r = lerp(a, b, u) * (.66 + .46 * Math.pow(Math.sin(Math.PI * clamp(u * 1.02)), .7)) * ridge; r += lerp(a, b, u) * .24 * smooth(.76, .9, u) * (1 - smooth(.95, 1, u)); if (u === 0 || u === 1) r *= .25; return { p: [long * u, Math.cos(t) * r * 1.08, Math.sin(t) * r], e: smooth(.8, .9, u) * (1 - smooth(.93, 1, u)) * .8, g: smooth(.93, 1, u) * .7 + smooth(.12, 0, u) * .6, f: bare ? 1 : smooth(.2, .02, u) }; });
 const orb = (rx, ry, rz, more) => sheet(26, 32, (u, v) => { const a = u * Math.PI, t = v * TAU, d = [Math.cos(a), Math.sin(a) * Math.cos(t), Math.sin(a) * Math.sin(t)], m = more ? more(...d, a, t) : {}; const k = m.k || 1; return { p: [d[0] * rx * k, d[1] * ry * k, d[2] * rz * k], e: m.e, g: m.g, f: m.f }; });
 
+const SKINS = { acaro: {}, acaro_acido: { base: '#8a9a5a', dark: '#3c4a24', rust: '#6b5a2a', moss: '#b6c23e', glow: '#b8ff3a' }, acaro_chispa: { base: '#6a86a8', dark: '#26344e', rust: '#5a4a6a', moss: '#57b6c8', glow: '#6fe6ff' } };
 function Mite() {
   const rig = new THREE.Group(), body = new THREE.Group(), rear = new THREE.Group(), head = new THREE.Group(), meshes = [], thorns = [], eyes = []; rig.add(body); body.add(rear, head); body.matrixAutoUpdate = true; const dice = chance(7);
   const add = (to, geo, mat, id) => { const m = new THREE.Mesh(geo, MATS[mat]); m.userData.id = id; meshes.push(m); to.add(m); return m; };
@@ -90,10 +91,10 @@ function Mite() {
     const a = az * Math.PI / 180 * side, b = el * Math.PI / 180, d = V(Math.cos(b) * Math.cos(a), Math.sin(b), Math.cos(b) * Math.sin(a)), at = V(d.x * 1.44 + .1, d.y * 1.12 - .02, d.z * 1.22), spot = new THREE.Group(); spot.position.copy(at); spot.quaternion.setFromUnitVectors(V(1, 0, 0), d); head.add(spot); eyes.push(spot);
     add(spot, orb(r * .62, r * 1.42, r * 1.42, () => ({ e: .5 })), 'socket', 42); add(spot, orb(r, r, r), 'eye', 43).position.x = r * .32; }
   const jaws = [], feelers = []; for (const side of [-1, 1]) {
-    const jaw = new THREE.Group(); jaw.position.set(1.12, -.62, side * .4); head.add(jaw); jaws.push([jaw, side]); const base = add(jaw, joint(1.05, .42, .36, true), 'flesh', 44); base.rotation.z = -.85; const tip = new THREE.Group(); tip.position.set(.66, -.76, 0); jaw.add(tip); const fang = add(tip, thorn(1.25, .24, -.75), 'horn', 45); fang.rotation.z = -1.05; for (let k = 0; k < 3; k++) { const s = stick(jaw, V(.35 + k * .15, -.62 - k * .13, -side * .22), V(.3, -1, -side * .6), .32, .07, 0, 45); s.userData.keep = 1; }
+    const jaw = new THREE.Group(); jaw.position.set(1.18, -.6, side * .3); head.add(jaw); jaws.push([jaw, side]); const base = add(jaw, joint(.62, .27, .23, true), 'flesh', 44); base.rotation.z = -.95; const tip = new THREE.Group(); tip.position.set(.34, -.47, 0); jaw.add(tip); const fang = add(tip, thorn(.62, .13, -.8), 'horn', 45); fang.rotation.z = -1.15; for (let k = 0; k < 3; k++) { const s = stick(jaw, V(.12 + k * .11, -.36 - k * .06, -side * .16), V(.2, -1, -side * .5), .2, .045, 0, 45); s.userData.keep = 1; }
     const feel = new THREE.Group(); feel.position.set(.75, -.75, side * .85); head.add(feel); const a = add(feel, joint(1.05, .22, .2, true), 'flesh', 46), two = new THREE.Group(); two.position.x = 1; feel.add(two); add(two, joint(1.05, .19, .15), 'leg', 46); const three = new THREE.Group(); three.position.x = 1; two.add(three); add(three, thorn(.95, .15, -.45), 'horn', 47); feel.scale.setScalar(.72); feelers.push([feel, two, three, side]);
   }
-  const drool = [-.42, .3, .05].map((z, k) => { const m = add(head, new THREE.CylinderGeometry(.018, .05, 1, 6), 'drool', 48); m.position.set(1.75 - k * .1, -1.5, z); return m; });
+  const drool = [-.3, .28, .02].map((z, k) => { const o = new THREE.Group(); o.position.set(1.5 - k * .12, -1.02, z); head.add(o); const line = add(o, new THREE.CylinderGeometry(.02, .034, 1, 6), 'drool', 48), drop = add(o, orb(.13, .1, .1), 'drool', 48), falls = add(o, orb(.12, .085, .085), 'drool', 48); drop.rotation.z = falls.rotation.z = Math.PI / 2; return { o, line, drop, falls }; });
 
   // ---- eight legs. Where each foot rests, and the lengths of its bones: the front ones are sickles
   const legs = []; [[1.15, 6.0, 3.0, 1.1], [.45, 2.2, 3.9, .94], [-.45, -2.5, 3.9, .96], [-1.2, -6.0, 3.2, 1.1]].forEach(([hx, fx, fz, size], n) => { for (const side of [-1, 1]) {
@@ -116,7 +117,7 @@ function Mite() {
   const ground = (x, rough) => rough * (.55 * Math.sin(x * .62) + .38 * Math.sin(x * 1.37 + 1.2) + .16 * Math.sin(x * 3.1 + .4));
   // how it stands at that moment. `t`: seconds; `o`: what the page asks for. What its belly shines with comes back
   function pose(what, t, o) {
-    const long = o.legs, rough = what === 'morir' ? 0 : o.rough, walks = what === 'caminar' || what === 'trepar', pace = 1.55, stride = 2.5 * Math.min(1.1, long), gone = walks ? t * pace * stride * 2 : 0, at = x => ground(x + gone, rough);
+    const long = o.legs, rough = what === 'morir' ? 0 : o.rough, walks = what === 'caminar' || what === 'trepar', pace = 1.55, stride = 3.4 * Math.min(1.1, long), gone = walks ? t * pace * stride * 2 : 0, at = x => ground(x + gone, rough);
     let lift = 2.6 + 1.5 * (long - 1), lean = 0, ahead = 0, bob = Math.sin(t * 2.1) * .07, glow = .28 + .1 * Math.sin(t * 2), bite = .15 + .12 * Math.sin(t * 5.3) * Math.sin(t * 1.7), tail = Math.sin(t * 2.1 - .8) * .025, curl = 0, over = 0, raise = 0, wild = 0;
     if (walks) { const a = t * pace * TAU * 2; bob = Math.sin(a) * .1; tail = Math.sin(a - 1.2) * .035; lean = Math.sin(a * .5) * .018; }
     if (what === 'atacar') { const k = t % 1.9; const up = smooth(0, .55, k) * (1 - smooth(.86, 1.0, k)), hit = smooth(.86, 1.0, k) * (1 - smooth(1.12, 1.6, k)); lean = up * .82 - hit * .16; ahead = -up * 1.1 + hit * 2.5; lift += up * 1.0 - hit * .7; raise = up; glow = .3 + up * .9 + hit * .5; bite = .2 + up * .75 + hit * .75 * Math.abs(Math.sin(k * 26)); tail = -up * .22 + hit * .1; wild = up * .06 * Math.sin(k * 60); }
@@ -126,7 +127,9 @@ function Mite() {
     head.rotation.z = -.05 - lean * .62 + Math.sin(t * 1.3) * .05 + raise * .1; head.rotation.y = Math.sin(t * .8) * .08 * (walks ? .5 : 1);
     for (const [jaw, side] of jaws) { jaw.rotation.y = -side * bite * .5; jaw.rotation.z = bite * .32; }
     for (const [f, two, three, side] of feelers) { const w = Math.sin(t * 4.4 + side) * .12; f.rotation.set(0, -side * (.32 + raise * .4), -.1 + w + raise * .7); two.rotation.z = -.95 - w * 1.4; three.rotation.z = -.8 + w; }
-    drool.forEach((d, k) => { const l = (.5 + .5 * Math.sin(t * 1.4 + k * 2)) * (.55 + raise * .5) * (1 - over) + .05; d.scale.y = l; d.position.y = -1.32 - l * .5; d.rotation.z = -head.rotation.z - body.rotation.z; });
+    drool.forEach((d, k) => {
+      const u = (t * .42 + k * .37) % 1, wet = 1 - over, l = (.3 + .4 * smooth(.25, .72, u) * (1 - smooth(.72, .78, u)) + raise * .2) * (k ? .55 : o.wide ? 1.9 : 1.25) * o.drool * wet + .001, fall = clamp((u - .74) / .26); d.o.rotation.z = -head.rotation.z - body.rotation.z - (o.tilt ?? (what === 'trepar' ? Math.PI / 2 : 0)); d.o.visible = wet > .1 && o.drool > 0 && (k === 0 || !o.wide && (k === 1 || raise > .3));
+      d.line.scale.set(o.wide || 1, l, o.wide || 1); d.line.position.y = -l / 2; d.drop.position.y = -l; d.drop.scale.setScalar((.35 + .5 * smooth(.2, .7, u)) * (o.wide ? 1.2 : 1)); d.falls.visible = fall > 0; d.falls.position.y = -.8 - fall * fall * 2.6; d.falls.scale.setScalar(o.wide ? 1.1 : .75); });
     for (const leg of legs) {
       const { n, side, rest, phase } = leg, f = leg.foot; let x = rest.x * (.55 + .45 * long), z = rest.z * (.6 + .4 * long), y;
       if (walks) { const k = (t * pace * 2 + phase) % 1, on_ = .62; if (k < on_) { x += lerp(.5, -.5, k / on_) * stride * 1.24; y = at(x); } else { const u = (k - on_) / (1 - on_); x += lerp(-.5, .5, smooth(0, 1, u)) * stride * 1.24; y = at(x) + Math.sin(u * Math.PI) * 1.05; } }

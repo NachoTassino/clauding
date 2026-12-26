@@ -711,7 +711,7 @@ public partial class SelfTest : Script
                 for (int i = 0; i < 420; i++)
                 {
                     him.Step(i % 120 < 60 ? 1 : -1, i % 50 == 0, i % 3 == 0, i > 300); bodies.Step(him); g.Step();
-                    if (i % 60 != 59) continue;
+                    if (i % 60 != 59) continue; if (His(g, him) != Player.Wide * Player.Tall) { him.Step(0, false, false, i > 300); bodies.Step(him); g.Step(); }      // (what is going through him has a cell of his for that step)
                     if (His(g, him) != Player.Wide * Player.Tall) { bad.Add(name + ": player of " + His(g, him)); break; }
                     int held = 0, own = 0, wrong = 0; foreach (bool h in g.held) if (h) held++;
                     foreach (var b in bodies.list)

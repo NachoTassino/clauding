@@ -15,7 +15,7 @@ public class ActorType
     public int bite, every = 45; public float reach = 6, shoves;      // the harm of its blow, the steps from one to the next, how far past its box it gets, and how hard it pushes
     public Projectile shot; public int range = 260, salvo = 1, gap = 5, wait = 90; public float fan;      // what it fires: from how far, how many at a time, the steps between those and until the next time, and how badly it aims, in degrees
     public float keeps;                                  // how far off it stays from whom it fires at
-    public Proof proof; public bool breathes, burns, wary, digs, veiled, waits, pounces, calls, lies;      // wary: leaves alone who leaves it alone; waits: goes only while he does not look; lies: in wait, until something is near
+    public Proof proof; public bool breathes, burns, wary, digs, veiled, waits, pounces, calls, lies; public bool drills;      // drills: the hard stones too      // wary: leaves alone who leaves it alone; waits: goes only while he does not look; lies: in wait, until something is near
     public int blast; public Mat spills; public int amount; public string brings; public int broods; public float shock;      // when it dies, or gets to him if it is a bomb: an explosion, matter; what it gives birth to, and every how many steps; how far it gives off sparks
     public bool bomb, crumbles; public uint blood = 0x6a1414; public Vector3 light;
     public bool Fires => shot != null;
@@ -50,7 +50,7 @@ public class ActorType
     public static readonly ActorType[] All =
     {
         // ---- level 1
-        T("acaro", "Ácaro de casco", "Se mete por los conductos, anda por paredes y techos, y muerde", Pl, 1, 9, Gait.Crawls, 13, 7, 80, t => { t.bite = 6; t.every = 40; t.pounces = true; }),
+        T("acaro", "Ácaro de casco", "Se mete por los conductos, anda por paredes y techos, y muerde", Pl, 1, 9, Gait.Crawls, 20, 10, 80, t => { t.bite = 6; t.every = 40; t.pounces = true; }),
         T("larva", "Larva", "Ciega y lenta. Donde hay una, hay más", Pl, 1, 6, Gait.Crawls, 12, 5, 34, t => { t.bite = 4; t.sees = 120; }),
         T("infectado", "Infectado", "Fue de la tripulación. Ya no se cansa ni respira", Pl, 1, 22, Gait.Walks, 10, 26, 34, t => { Host(t); t.bite = 9; }),
         T("sabueso", "Sabueso desollado", "Corre más que vos y salta a la garganta", Pl, 1, 16, Gait.Walks, 18, 14, 150, t => { t.bite = 8; t.every = 50; t.leap = 40; t.pounces = true; t.hears = 380; }),
@@ -68,8 +68,8 @@ public class ActorType
         T("torreta", "Torreta olvidada", "Todavía tiene munición y órdenes", Ma, 2, 55, Gait.Stands, 14, 14, 0, t => { t.sees = 340; Gun(t, Bullet, 330, 6, 5, 110, 4, 0); }),
         T("dron_fuego", "Dron incendiario", "Quema de arriba hacia abajo", Ma, 2, 22, Gait.Flies, 9, 10, 95, t => { t.proof |= Proof.Heat; Gun(t, Flame, 80, 8, 4, 100, 7, 55); t.spills = Mat.Oil; t.amount = 40; t.light = new Vector3(1, .5f, .15f); }),
         T("dron_hielo", "Dron criogénico", "Congela lo que está mojado", Ma, 2, 22, Gait.Flies, 9, 10, 90, t => { Gun(t, Chill, 200, 1, 0, 110, 4, 110); t.spills = Mat.Freezing; t.amount = 40; t.light = new Vector3(.4f, .8f, 1); }),
-        T("acaro_acido", "Ácaro corrosivo", "Muerde, y al morir se derrama", Pl, 2, 16, Gait.Crawls, 13, 7, 74, t => { t.bite = 8; t.every = 40; t.proof = Proof.Acid; t.spills = Mat.Acid; t.amount = 45; t.blood = 0x86c81e; t.pounces = true; t.light = new Vector3(.3f, .6f, .1f); }),
-        T("acaro_chispa", "Ácaro eléctrico", "Cargado: cuidado con el agua y los metales", Pl, 2, 18, Gait.Crawls, 13, 7, 92, t => { t.bite = 6; t.every = 40; t.proof = Proof.Shock; t.shock = 16; t.pounces = true; t.light = new Vector3(.2f, .6f, .8f); }),
+        T("acaro_acido", "Ácaro corrosivo", "Muerde, y al morir se derrama", Pl, 2, 16, Gait.Crawls, 20, 10, 74, t => { t.bite = 8; t.every = 40; t.proof = Proof.Acid; t.spills = Mat.Acid; t.amount = 45; t.blood = 0x86c81e; t.pounces = true; t.light = new Vector3(.3f, .6f, .1f); }),
+        T("acaro_chispa", "Ácaro eléctrico", "Cargado: cuidado con el agua y los metales", Pl, 2, 18, Gait.Crawls, 20, 10, 92, t => { t.bite = 6; t.every = 40; t.proof = Proof.Shock; t.shock = 16; t.pounces = true; t.light = new Vector3(.2f, .6f, .8f); }),
         T("acechador", "Acechador", "Espera quieto en el techo hasta que pasás", Pl, 2, 44, Gait.Crawls, 17, 13, 110, t => { t.bite = 14; t.every = 50; t.reach = 10; t.lies = t.pounces = true; }),
         T("hinchado", "Hinchado", "No lo revientes de cerca", Pl, 2, 48, Gait.Walks, 13, 25, 26, t => { Host(t); t.bite = 10; t.spills = Mat.Acid; t.amount = 150; t.proof = Proof.Acid; t.brings = "larva"; t.blood = 0x8c8f38; }),
         T("infectado_blindado", "Infectado (soldado)", "La armadura todavía sirve", Pl, 2, 70, Gait.Walks, 11, 27, 40, t => { Host(t); t.bite = 13; }),
@@ -88,7 +88,7 @@ public class ActorType
         T("ciempies", "Ciempiés de veta", "Cava la tierra blanda y sale debajo tuyo", Pl, 3, 110, Gait.Crawls, 34, 9, 84, t => { t.bite = 16; t.reach = 8; t.digs = true; }),
         T("sabueso_alfa", "Sabueso (alfa)", "Los demás corren cuando corre él", Pl, 3, 75, Gait.Walks, 26, 20, 165, t => { t.bite = 17; t.every = 50; t.leap = 52; t.pounces = t.calls = true; t.hears = 420; }),
         T("acechador_velo", "Acechador (velo)", "Casi no se ve hasta que ataca", Pl, 3, 60, Gait.Crawls, 17, 13, 120, t => { t.bite = 20; t.every = 50; t.reach = 10; t.lies = t.pounces = t.veiled = true; t.blood = 0x8fb4bc; }),
-        T("minero", "Obrero minero", "Perfora hasta llegar. No distingue roca de carne", Ma, 3, 160, Gait.Walks, 19, 34, 44, t => { t.leap = 0; t.bite = 26; t.every = 40; t.reach = 13; t.digs = true; t.light = new Vector3(1, .9f, .6f); }),
+        T("minero", "Obrero minero", "Perfora hasta llegar. No distingue roca de carne", Ma, 3, 160, Gait.Walks, 19, 34, 44, t => { t.leap = 0; t.bite = 26; t.every = 40; t.reach = 13; t.digs = t.drills = true; t.light = new Vector3(1, .9f, .6f); }),
         T("dron_asedio", "Dron de asedio", "Dos misiles que doblan esquinas", Ma, 3, 60, Gait.Flies, 11, 10, 70, t => { Gun(t, Missile, 330, 2, 16, 190, 10, 200); t.blast = 16; t.light = new Vector3(1, .3f, .15f); }),
         T("torreta_laser", "Torreta láser", "Corta lo que tenga delante", Ma, 3, 85, Gait.Stands, 14, 14, 0, t => { t.sees = 380; Gun(t, Laser, 360, 1, 0, 105, 1, 0); t.light = new Vector3(.2f, .75f, .9f); }),
         T("coro", "El coro", "Seis bocas y una sola voz", Ab, 3, 130, Gait.Flies, 18, 30, 30, t => { t.bite = 14; t.reach = 46; t.every = 150; t.shoves = 6; t.calls = true; t.brings = "deriva"; t.light = new Vector3(.35f, .2f, .45f); }),

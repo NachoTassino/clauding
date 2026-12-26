@@ -22,27 +22,30 @@ public partial class Actors
         }
         return sheets.TryGetValue(id, out var o) ? o : null;
     }
-    const int Across = 17;
+    const int Across = 17, Tilts = 16;      // pictures across; and, of one that crawls and has been drawn at every slant (see taller/), how many: a row each, about the middle of it
 
     (int column, int row) Frame(Actor a, Sheet s)
     {
-        var t = a.type; if (a.Dead) return (Math.Min(7, a.age / 4), s.rows - 1); int row = s.rows > 2 ? Mathf.Clamp(Mathf.RoundToInt((60 - a.aim) / 30), 0, 4) : 0;
+        var t = a.type; if (a.Dead) return (Math.Min(7, a.age / (s.rows == Tilts + 1 ? 14 : 4)), s.rows - 1);      // (those of the workshop die as slowly as on its page)
+        int row = s.rows == Tilts + 1 ? Slant(a) : s.rows > 2 ? Mathf.Clamp(Mathf.RoundToInt((60 - a.aim) / 30), 0, 4) : 0;
         if (a.strike > 0) return (12 + Mathf.Clamp((Blow - a.strike) * 5 / Blow, 0, 4), row); if (t.Fires && a.left < t.salvo && a.cool > t.wait - 14) return (12 + Mathf.Clamp((t.wait + 14 - a.cool) / 5, 0, 1), row);
-        bool goes = t.gait == Gait.Flies || Mathf.Abs(a.vx) + (t.gait == Gait.Crawls ? Mathf.Abs(a.vy) : 0) > .12f; if (t.waits && app.Watched(a)) goes = false; float cycle = t.gait == Gait.Flies ? 24 : a.H * .9f + a.W * .3f; if (goes) return (4 + (int)(a.stride / cycle * 8) % 8 * 1, row); return (a.age / 16 % 4, row);
+        bool goes = t.gait == Gait.Flies || Mathf.Abs(a.vx) + (t.gait == Gait.Crawls ? Mathf.Abs(a.vy) : 0) > .12f; if (t.waits && app.Watched(a)) goes = false; float cycle = t.gait == Gait.Flies ? 24 : s.rows == Tilts + 1 ? 13 : a.H * .9f + a.W * .3f; if (goes) return (4 + (int)(a.stride / cycle * 8) % 8 * 1, row); return (a.age / 16 % 4, row);
     }
+
+    static int Slant(Actor a) => ((int)Mathf.Round(a.tilt * (a.facing > 0 ? 1 : -1) * Tilts / 360f) % Tilts + Tilts) % Tilts;
 
     // `shines`: only what does, over the dark
     public void Draw(Canvas pixels, Sight sight, Glow glow, int from, int to, int low, int top, bool shines)
     {
         foreach (var a in list)
         {
-            var s = Of(a.type.id); if (s == null || a.x + s.w < from || a.x - s.w >= to || a.y + s.h + s.w < low || a.y - s.w >= top) continue; var (column, row) = Frame(a, s); int start = s.Row(row) * s.w * Across + column * s.w, W = grid.W; float faint = !a.Dead && a.type.veiled && a.strike == 0 && a.pounced < 150 && a.flash == 0 ? .16f : a.Dead ? Mathf.Clamp01((Lies - a.still) / 60f) : 1; int px = Mathf.FloorToInt(a.x), py = Mathf.FloorToInt(a.y); bool lit = false; int turn = a.Dead || a.type.gait != Gait.Crawls ? 0 : a.face; int mid = a.H / 2;
+            var s = Of(a.type.id); if (s == null || a.x + s.w < from || a.x - s.w >= to || a.y + s.h + s.w < low || a.y - s.w >= top) continue; var (column, row) = Frame(a, s); int start = s.Row(row) * s.w * Across + column * s.w, W = grid.W; float faint = !a.Dead && a.type.veiled && a.strike == 0 && a.pounced < 150 && a.flash == 0 ? .16f : a.Dead ? Mathf.Clamp01((Lies - a.still) / 60f) : 1; int px = Mathf.FloorToInt(a.x), py = Mathf.FloorToInt(a.y); bool lit = false; bool drawn = s.rows == Tilts + 1; int turn = drawn || a.Dead || !a.Crawls ? 0 : a.face, mid = a.H / 2, sole = a.type.box.h / 2;
             for (int v = 0; v < s.h; v++) for (int u = 0; u < s.w; u++)
             {
                 var c = s.p[start + v * s.w * Across + u]; if (c.a == 0) continue; bool own = c.a == 250; if (shines && !own) continue; int dx = (u - s.ax) * a.facing, dy = v - s.ay, x, y;
                 // turned with what it holds on to: its feet to the wall or the ceiling
-                switch (turn) { case 1: (x, y) = (px + a.W / 2 - dy, py + mid + dx * (a.vy < -.05f ? -a.facing : a.facing)); break; case 2: (x, y) = (px + dx, py + a.H - 1 - dy); break; case 3: (x, y) = (px - a.W / 2 + dy, py + mid + dx * (a.vy < -.05f ? -a.facing : a.facing)); break; default: (x, y) = (px + dx, py + dy); break; }
-                if (x < from || x >= to || y < low || y >= top) continue; int i = y * W + x; byte m = grid.mat[i]; if (Kinds[m] is Kind.Static or Kind.Powder && m != (byte)Mat.Actor && !(dy < 3)) continue;
+                if (drawn) (x, y) = (px + dx, py + mid + dy); else (x, y) = turn switch { 1 => (px + sole - dy, py + mid + dx), 2 => (px - dx, py + a.H - 1 - dy), 3 => (px - sole + dy, py + mid - dx), _ => (px + dx, py + dy) };
+                if (x < from || x >= to || y < low || y >= top) continue; int i = y * W + x; byte m = grid.mat[i]; if (Kinds[m] is Kind.Static or Kind.Powder && m != (byte)Mat.Actor && !drawn && !(dy < 3)) continue;
                 float much = sight == null ? 1 : sight.Seen(x, y, own && !a.Dead); if (sight != null && !sight.Shown(x, y, much)) continue; float over = faint; if (Kinds[m] == Kind.Liquid) over *= 1 - Core.Material.All[m].hides * .75f; if (a.flash > 4) c = Color32.Lerp(c, new Color32(255, 236, 214, 255), .35f); if (shines) { lit = true; if (a.Dead) over *= Mathf.Clamp01(1 - a.age / 90f); over *= Mathf.Clamp01(much * 1.3f); } c.a = 255; pixels[i] = over >= 1 ? c : Color32.Lerp(pixels[i], c, over);
             }
             if (!shines || a.Dead) continue; var light = a.type.light; if (light.x + light.y + light.z > 0) glow.Lamp(Mathf.Clamp(px, 0, W - 1), Mathf.Clamp(py + mid, 0, grid.H - 1), light * (.55f + .1f * Mathf.Sin(a.age * .13f))); if (a.burning > 0) glow.Lamp(px, Mathf.Clamp(py + mid, 0, grid.H - 1), new Vector3(1, .5f, .15f));
