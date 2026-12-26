@@ -139,8 +139,8 @@ public partial class Bodies
 
     void Behind() { grid.behind.Clear(); foreach (var b in list) if (b.hung) foreach (var (x, y) in b.cells) grid.behind.Add(y * grid.W + x); }
 
-    void Fix(Body b) { b.hung = true; b.physics.still = true; }
-    public void Loosen(Body b) { if (!b.hung) return; b.hung = false; b.physics.still = false; b.physics.awake = true; }
+    internal void Fix(Body b) { b.hung = true; b.physics.still = true; }
+    public void Loosen(Body b) { if (!b.hung) return; b.hung = false; b.physics.still = false; Weigh(b); b.physics.awake = true; }
 
     // ---- what befalls them
 

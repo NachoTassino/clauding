@@ -157,7 +157,7 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 - Un trazo es un objeto: mientras se dibuja solo se ve; al soltar el botón cobra vida.
 
 - Motor: **Box2D v3**, en su versión en C# (Box2D.NET).
-- Un cuerpo es un dibujo de píxeles. De su contorno salen los polígonos de colisión.
+- Un cuerpo es un dibujo de píxeles. De su contorno salen los polígonos de colisión. Los arma `Sim/Outline.cs`: sigue los dos bordes con líneas rectas que no se apartan más de 0,7 celdas y junta los tramos en piezas de hasta 8 puntas; una caja queda exacta. El peso, el centro y lo que cuesta girarlo salen de los píxeles, no de las piezas. Lo prueba `OutlineTest.cs` contra todo lo que hay.
 - Cada paso: se saca de la grilla, se mueve y se vuelve a escribir; lo que tapa se desplaza con las reglas de arriba.
 - Al romperse, cada parte conectada pasa a ser un cuerpo, con la velocidad y el giro que le corresponden. Los pedacitos quedan como partículas.
 - El terreno fijo cercano se convierte en bordes de colisión, y solo se rehace si cambió.

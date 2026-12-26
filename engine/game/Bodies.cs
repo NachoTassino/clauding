@@ -269,13 +269,19 @@ public partial class Bodies
             of.density *= shape.Count / (Mathf.PI * radius * radius); of.drag = 1 / radius; body.physics.CreateBall(new Vector2(shape.W * .5f - shape.Mx, shape.H * .5f - shape.My) / Unit, radius / Unit, of);
         }
         else
-        foreach (var r in Shape.Cover(shape.Has, 0, 0, shape.W - 1, shape.H - 1))
         {
-            var offset = new Vector2(r.x + r.w * .5f - shape.Mx, r.y + r.h * .5f - shape.My) / Unit;
-            body.physics.CreateShape(PolygonGeometry.CreateBox(new Vector2(r.w, r.h) / Unit, 0, new PhysicsTransform(offset), false), of);
+            foreach (var piece in Outline.Pieces(shape)) { System.Span<Vector2> corners = stackalloc Vector2[piece.Length]; for (int k = 0; k < corners.Length; k++) corners[k] = new Vector2(piece[k].x - shape.Mx, piece[k].y - shape.My) / Unit; if (PolygonGeometry.Create(corners, out var made)) body.physics.CreateShape(made, of); }
+            Weigh(body);
         }
         list.Add(body);
         return body;
+    }
+
+    // it weighs what its pixels do, and turns about the middle of them, whatever the pieces it collides with
+    static void Weigh(Body b)
+    {
+        var s = b.shape; if (b.Still || Ball(s, out _)) return; double about = 0; for (int v = 0; v < s.H; v++) for (int u = 0; u < s.W; u++) if (s.full[v * s.W + u]) { double x = u + .5 - s.Mx, y = v + .5 - s.My; about += x * x + y * y + 1 / 6.0; }
+        float density = Core.Material.All[(int)b.mat].density; b.physics.Weigh(density * s.Count / (Unit * Unit), (float)(density * about / System.Math.Pow(Unit, 4)));
     }
 
     // Whether it is round, but for a nick or two. Such a one is a true disc: by the steps of its pixels it would go like a wheel with corners

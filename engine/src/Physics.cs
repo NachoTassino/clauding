@@ -3,6 +3,7 @@ using Box2D.NET;
 using Engine;
 using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Geometries;
+using static Box2D.NET.B2Hulls;
 using static Box2D.NET.B2Shapes;
 using static Box2D.NET.B2Types;
 using static Box2D.NET.B2Worlds;
@@ -18,7 +19,9 @@ namespace Engine
 
     public struct PhysicsRotate { internal B2Rot r; public float cos => r.c; public float sin => r.s; public float degrees => Mathf.Atan2(r.s, r.c) * Mathf.Rad2Deg; public static PhysicsRotate identity => new PhysicsRotate { r = new B2Rot(1, 0) }; public static PhysicsRotate FromRadians(float a) => new PhysicsRotate { r = new B2Rot(Mathf.Cos(a), Mathf.Sin(a)) }; }
     public struct PhysicsTransform { public Vector2 position; public PhysicsTransform(Vector2 at) => position = at; }
-    public struct PolygonGeometry { internal B2Polygon p; public static PolygonGeometry CreateBox(Vector2 size, float radius, PhysicsTransform at, bool _) => new PolygonGeometry { p = b2MakeOffsetRoundedBox(size.x / 2, size.y / 2, at.position.B(), PhysicsRotate.identity.r, radius) }; }
+    public struct PolygonGeometry { internal B2Polygon p; public static PolygonGeometry CreateBox(Vector2 size, float radius, PhysicsTransform at, bool _) => new PolygonGeometry { p = b2MakeOffsetRoundedBox(size.x / 2, size.y / 2, at.position.B(), PhysicsRotate.identity.r, radius) };
+        // a convex one, of up to eight corners; false when it is too thin to be one
+        public static bool Create(System.ReadOnlySpan<Vector2> corners, out PolygonGeometry made) { made = default; var l = new B2Vec2[corners.Length]; for (int i = 0; i < l.Length; i++) l[i] = corners[i].B(); var hull = b2ComputeHull(l, l.Length); if (hull.count == 0) return false; made.p = b2MakePolygon(ref hull, 0); return true; } }
     public struct PhysicsShapeDefinition { public float density, drag; public bool hitEvents; public static PhysicsShapeDefinition defaultDefinition => new PhysicsShapeDefinition { density = 1 }; }
     public struct PhysicsBodyDefinition
     {
@@ -41,8 +44,11 @@ namespace Engine
         public float angularDamping { set => b2Body_SetAngularDamping(id, value); }
         public bool still { set => b2Body_SetType(id, value ? B2BodyType.b2_staticBody : B2BodyType.b2_dynamicBody); }
         // out of the world, and back into it as it was
-        public bool held { set { if (value) b2Body_Disable(id); else b2Body_Enable(id); } }
+        public bool held { set { if (value) b2Body_Disable(id); else { var m = b2Body_GetMassData(id); b2Body_Enable(id); b2Body_SetMassData(id, m); } } }
+        // what it weighs, about the middle of it, and how hard it is to turn: told, and not by what its shapes come to
+        public void Weigh(float mass, float inertia) => b2Body_SetMassData(id, new B2MassData { mass = mass, center = new B2Vec2(0, 0), rotationalInertia = inertia });
         public float mass => b2Body_GetMass(id);
+        internal Vector2 Middle => b2Body_GetLocalCenterOfMass(id).U();      // from where its place is
         public float inertia => b2Body_GetRotationalInertia(id);
         public bool awake { get => b2Body_IsAwake(id); set => b2Body_SetAwake(id, value); }
         public Vector2 GetLocalPoint(Vector2 p) => b2Body_GetLocalPoint(id, (p + PhysicsWorld.Origin).B()).U();

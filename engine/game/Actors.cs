@@ -16,7 +16,7 @@ public class Actor
     public Actor foe; public bool him;                   // whom it goes after: another, or him
     public Vector2 heed; public int since = 9999, patience;     // where it saw or heard something last, how long ago, and until when it looks for it
     public List<(int x, int y)> way; public int at, thinks, asked, stuck; public Vector2 home, goal;
-    public int cool, left, next, strike, held, calm, pounced, brood, burning, flash, still, buried; public float air = 1, aim, stride, swings; public bool grounded, awake; public int owed = Cells.Rest, face;      // face: what it holds on to: 0 the ground, 1 a wall ahead to the right, 2 the ceiling, 3 a wall to the left
+    public int cool, left, next, strike, held, calm, pounced, brood, burning, flash, still, buried; internal int bumped; public float air = 1, aim, stride, swings; public bool grounded, awake; public int owed = Cells.Rest, face;      // face: what it holds on to: 0 the ground, 1 a wall ahead to the right, 2 the ceiling, 3 a wall to the left
     public Actor() { id = ++made * 7919; thinks = id % 23; }
     public bool Dead => state == State.Dead; public int W => type.box.w; public int H => type.box.h; public float X0 => x - W * .5f; public Vector2 Middle => new Vector2(x, y + H * .5f);
     public bool Has(Vector2 p, float by = 0) => p.x >= X0 - by && p.x < X0 + W + by && p.y >= y - by && p.y < y + H + by;
@@ -121,8 +121,8 @@ public partial class Actors
             float power = grid.Power(b, x0, y0, x0 + a.W - 1, y0 + a.H - 1); if (power <= 0) continue; float dx = a.x - b.x, dy = a.y + a.H * .5f - b.y, far = Mathf.Max(1, Mathf.Sqrt(dx * dx + dy * dy)), kick = 4.5f * Cells.Punch(b.force) * power * Heft(a); hurt += Cells.Blow(b.force, power); px += dx / far * kick; py += (dy / far + .5f) * kick;
         }
         a.vx += px; a.vy += py; if (py != 0) a.held = Mathf.Max(a.held, 20);
-        // what falls on it, or runs into it
-        if (a.age % 15 == 0) foreach (var b in app.bodies.list) { if (b.cells.Count == 0 || b.x1 < x0 || b.x0 >= x0 + a.W || b.y1 < y0 || b.y0 > y0 + a.H || b.Still) continue; float fast = b.physics.linearVelocity.magnitude; if (fast < 7) continue; hurt += Mathf.RoundToInt(Mathf.Min(120, fast * Mathf.Sqrt(b.physics.mass) * .14f)); a.vx += b.physics.linearVelocity.x * .1f * Heft(a); }
+        // what falls on it, or runs into it: looked for all the time, as something fast is gone in three steps; and then not for a quarter of a second
+        if (a.bumped > 0) a.bumped--; else foreach (var b in app.bodies.list) { if (b.cells.Count == 0 || b.x1 < x0 || b.x0 >= x0 + a.W || b.y1 < y0 || b.y0 > y0 + a.H || b.Still) continue; float fast = b.physics.linearVelocity.magnitude; if (fast < 7) continue; hurt += Mathf.RoundToInt(Mathf.Min(120, fast * Mathf.Sqrt(b.physics.mass) * .14f)); a.bumped = 15; a.vx += b.physics.linearVelocity.x * .1f * Heft(a); }
         if (hurt > 0) Hurt(a, hurt, null, false);
         if (t.shock > 0 && a.Busy && a.age % 6 == 0 && (Goal(a) - a.Middle).magnitude < t.shock + 12) { float s = Random.value * 6.28f; for (float d = a.W * .5f; d < t.shock; d++) { int sx = Mathf.FloorToInt(a.x + Mathf.Cos(s) * d), sy = Mathf.FloorToInt(a.y + a.H * .5f + Mathf.Sin(s) * d); if (Stands(sx, sy) || d + 1 >= t.shock) { grid.Electrify(sx, sy); break; } } app.shots.Arc(a.Middle, a.Middle + new Vector2(Mathf.Cos(s), Mathf.Sin(s)) * t.shock * .9f, 0x8fdcff); if (There && (Him - a.Middle).magnitude < t.shock) he.Struck(3, 0, 0); foreach (var b in list) if (b != a && !b.Dead && ActorType.Foes(t.side, b.type.side) && b.Off(a.Middle) < t.shock) Hurt(b, 3, a, false); }
         if (t.id == "golem_uranio" && a.age % 30 == 0 && There && (Him - a.Middle).magnitude < 70 && Clear(a.Middle, Him)) he.Struck(3, 0, 0);
