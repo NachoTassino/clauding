@@ -42,7 +42,7 @@ public class Exhaust
             for (int k = 0; k < 2; k++)
                 ions.Add(new Ion
                 {
-                    at = new Vector2(he.X + Player.Wide * .5f - facing * (3 + nozzle * 2), he.Y + 20 - k * 2),
+                    at = new Vector2(he.X + Player.Wide * .5f - facing * (4 + nozzle * 2), he.Y + 24 - k * 2),
                     speed = new Vector2(he.Vx * .65f + Random.Range(-.12f, .12f), he.Vy * .5f - 4.2f - Random.Range(0, .6f)), life = Random.Range(6, 11)
                 });
     }

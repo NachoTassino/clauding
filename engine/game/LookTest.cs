@@ -50,7 +50,7 @@ partial class SelfTest
                     for (int i = 0; i < 20; i++) { app.Step(); Now(); }
                     int tall = 0; foreach (var (_, y) in before) tall = Mathf.Max(tall, y - app.player.Cy + 1); least = Mathf.Min(least, tall); if (app.player.Down) stands.Add(faces + " " + way);
                 }
-        Add("thrown to the ground he lies along it and gets up, without a jump", stands.Count == 0 && length is >= 22 and <= 32 && height is >= 7 and <= 12 && inside <= 8 && leap <= 4.5f && holes == 0 && least >= 25,
+        Add("thrown to the ground he lies along it and gets up, without a jump", stands.Count == 0 && length is >= 27 and <= 39 && height is >= 8 and <= 15 && inside <= 8 && leap <= 4.5f && holes == 0 && least >= 25,
             "face down, on his back, to each side, level and on a slope: " + length + " cells long, " + height + " high, at most " + inside + " in the ground, " + leap.ToString("0.0") + " the most his outline moves in a step, " + holes + " cells of his box left in the grid, " + least + " tall when he is up" + (stands.Count > 0 ? "; still down: " + string.Join(", ", stands) : ""));
 
         // pushed, he keeps his face to where it was, and his feet on the ground

@@ -28,7 +28,7 @@ public partial class App
     {
         new Sign_ { id = "he", name = "Hitbox del jugador", about = "Celeste: su caja. Amarillo: hacia dónde va", draws = (a, p) =>
         {
-            var he = a.player; if (he.Dead) return; if (he.Down) p.Box(he.X - 9, he.Y, he.X + 19, he.Y + 10, His); else p.Box(he.Cx, he.Cy, he.Cx + Player.Wide, he.Cy + Player.Tall, His, .12f);
+            var he = a.player; if (he.Dead) return; if (he.Down) p.Box(he.X + (Player.Wide - Player.Tall) / 2, he.Y, he.X + (Player.Wide + Player.Tall) / 2, he.Y + Player.Wide, His); else p.Box(he.Cx, he.Cy, he.Cx + Player.Wide, he.Cy + Player.Tall, His, .12f);
             var mid = new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * .5f); p.Line(mid, mid + new Vector2(he.Vx, he.Vy) * 12, Gold);
         } },
         new Sign_ { id = "actors", name = "Hitbox de criaturas", about = "Verde: tranquila. Rojo: te persigue. Violeta: persigue a otra. Azul: congelada por lejos", draws = (a, p) =>

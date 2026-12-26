@@ -43,7 +43,7 @@ public partial class Actors
     Player he => app.player; Vector2 Him => new Vector2(he.X + Player.Wide * .5f, he.Y + (he.Down ? 6 : Player.Tall * .55f)); bool There => !he.Dead && app.hunted;
     static Vector2 Aimed(Actor a) => a.Middle + new Vector2(0, a.H * .1f);
     // how far it is from whom it is after, from the side of one to the side of the other
-    float Gap(Actor a) { float x, y, w, h; if (a.him) (x, y, w, h) = he.Down ? (he.X - 9, he.Y, 28, 10) : (he.X, he.Y, Player.Wide, Player.Tall); else if (a.foe != null) (x, y, w, h) = (a.foe.X0, a.foe.y, a.foe.W, a.foe.H); else return a.Off(a.heed); return new Vector2(Mathf.Max(0, Mathf.Max(x - a.X0 - a.W, a.X0 - x - w)), Mathf.Max(0, Mathf.Max(y - a.y - a.H, a.y - y - h))).magnitude; }
+    float Gap(Actor a) { float x, y, w, h; if (a.him) (x, y, w, h) = he.Down ? (he.X + (Player.Wide - Player.Tall) / 2, he.Y, Player.Tall, Player.Wide) : (he.X, he.Y, Player.Wide, Player.Tall); else if (a.foe != null) (x, y, w, h) = (a.foe.X0, a.foe.y, a.foe.W, a.foe.H); else return a.Off(a.heed); return new Vector2(Mathf.Max(0, Mathf.Max(x - a.X0 - a.W, a.X0 - x - w)), Mathf.Max(0, Mathf.Max(y - a.y - a.H, a.y - y - h))).magnitude; }
     Vector2 Goal(Actor a) => a.him ? Him : a.foe != null ? Aimed(a.foe) : a.heed;
 
     // ---- what stops them

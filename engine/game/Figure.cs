@@ -7,7 +7,7 @@ using Engine;
 public class Figure
 {
     public const int W = 64, H = 56, Below = 12;       // the picture, in cells, and how many of its rows are under his feet
-    const float Metre = 15;                             // cells: he is 1.87 m
+    const float Metre = Core.Player.Tall / 1.8667f;     // cells: he is 1.87 m
     public readonly RenderTexture picture;
     public readonly Material outline;
     readonly Camera eye; internal Camera Eye => eye;
@@ -103,8 +103,8 @@ public class Figure
     }
 
     // ---- pushed, thrown to the ground, and up again. All of it hangs from `lie`: his hips come down where he stood, his head goes one way and his feet the other
-    const float Half = 14;                              // cells from his hips to either end of him
-    const int Edge = 24;
+    const float Half = Core.Player.Tall / 2;                              // cells from his hips to either end of him
+    const int Edge = 28;
     readonly float[] ground = new float[2 * Edge + 1];  // how high it is under him, in cells from his feet, column by column from Edge to the left
     int roomL, roomR; bool held;                        // cells until a wall, and whether there is ground under him at all
     float lie, drop, pace, rises, stagger, crawl, tilt, aside, bend = 1, rest, way = 1;
@@ -178,14 +178,14 @@ public class Figure
         float soon = 1 - Mathf.Exp(-16 * dt), lack = Mathf.Max(0, 2 * Half - roomL - roomR);
         float to = lack > 0 ? (roomR - roomL) * .5f : roomL < Half ? Half - roomL : roomR < Half ? roomR - Half : 0;
         // where there is no room for the length of him he sits against the wall
-        float ahead = way > 0 ? roomR - to : roomL + to, most = ahead >= Half ? 1 : MathF.Asin(Mathf.Clamp01((ahead - 4.5f) / 8.8f)) / (Mathf.PI / 2);
+        float ahead = way > 0 ? roomR - to : roomL + to, most = ahead >= Half ? 1 : MathF.Asin(Mathf.Clamp01((ahead - Half * .32f) / (Half * .63f))) / (Mathf.PI / 2);
         if (lie < .1f) { aside = to; bend = most; tilt = held && lack == 0 ? Slope(Mathf.RoundToInt(to)) : 0; }
         aside = Mathf.Lerp(aside, to, soon); bend = Mathf.Lerp(bend, most, soon);
         tilt = Mathf.Lerp(tilt, held && lack == 0 ? Slope(Mathf.RoundToInt(aside)) : 0, soon);
 
         float over = Mathf.Min(Pitched, bend);
         root.rotation = Rot(0, 0, -way * 90 * over + tilt * lie - sway.x * (1 - lie)) * Rot(0, yaw);
-        var middle = V(aside / Metre * Mathf.Sin(Pitched * Mathf.PI / 2) + Mathf.Sin(sway.x * Mathf.Deg2Rad) * .35f * (1 - lie), Hips.y * Hipped - .06f * stagger * (1 - lie) + (held ? -6 / Metre * lie : 0));
+        var middle = V(aside / Metre * Mathf.Sin(Pitched * Mathf.PI / 2) + Mathf.Sin(sway.x * Mathf.Deg2Rad) * .35f * (1 - lie), Hips.y * Hipped - .06f * stagger * (1 - lie) + (held ? -.4f * lie : 0));
         root.position = middle - root.rotation * Hips;
         if (lie == 0) return;
         touches ??= new[] { (hips, V(0, 0), .2f), (chest, V(0, -.03f, .02f), .18f), (chest, V(0, .14f, -.05f), .2f), (head, V(0, -.03f, -.02f), .15f), (shoulderL, V(0, .02f), .16f), (shoulderR, V(0, .02f), .16f) };
@@ -256,7 +256,7 @@ public class Figure
         if (points || lifts)
         {
             var way = new Vector3(aim.Value.x, Mathf.Lerp(aim.Value.y, Mathf.Max(aim.Value.y, -.1f), lie)).normalized;
-            var on = root.position + V(0, 19 / Metre + (chest.position.y - root.position.y - Hips.y - Chest), -.3f);
+            var on = root.position + V(0, App.Chest / Metre + (chest.position.y - root.position.y - Hips.y - Chest), -.3f);
             if (lie > 0) on = Vector3.Lerp(on, V(chest.position.x, chest.position.y + .06f, -.3f) + way * .22f * Prone, Mathf.Clamp01(lie * 2));
             gun.position = on + way * .3f;
             if (lie > 0) gun.position += V(0, Mathf.Max(0, Ground(gun.position.x) + .14f - gun.position.y) * lie);

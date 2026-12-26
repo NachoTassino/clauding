@@ -8,7 +8,7 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 
 - Sala de **4700 × 484 celdas**, vista por una ventana de 854 × 484 que sigue al jugador: once veces el ancho y el doble de alto que la imagen de Noita (427 × 242). Se amplía en números enteros; con Z se ve entera.
 - **60 pasos por segundo.**
-- Jugador: caja de 10 × 28 celdas (lo que mide su modelo), corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala (quieto sobre un objeto redondo, ya desde unos 34). Pesa 1200 sobre lo que pisa, o sea 12 en las masas de los golpes: una caja de madera de 20 × 20 pesa 10, y una de 32 × 32, 25,6.
+- Jugador: caja de 10 × 34 celdas (lo que mide su modelo), corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala (quieto sobre un objeto redondo, ya desde unos 34). Pesa 1200 sobre lo que pisa, o sea 12 en las masas de los golpes: una caja de madera de 20 × 20 pesa 10, y una de 32 × 32, 25,6.
 
 ## Materiales: los ocho del principio (más el vapor) y cinco que se agregaron
 
