@@ -259,16 +259,23 @@ Un material nuevo entra solo: todos los pares de materiales; cada objeto y el ju
 
 ## Criaturas
 
-47: las 7 del primer juego (sin el jefe) y 40 nuevas, en 4 niveles. Una fila en `game/ActorTypes.cs` y un modelo en `game/Paint/Creatures.cs` cada una.
+51, en 5 niveles. Una fila en `game/ActorTypes.cs` (qué aguanta, cómo anda, qué hace) y un modelo en `taller/` cada una.
 
-- **Cómo se ven**: se esculpen en 3D con código (`Paint/Clay.cs`) y se pintan una sola vez a pixel art en `art/actors/<id>.png` (`--creatures art/actors --only golem`). Se pueden repintar a mano; lo de transparencia 250 brilla en la oscuridad. Tamaños y apoyo en `actors.txt`.
+- **Cómo se ven** (2026-12-26): modeladas en 3D con Three.js en `taller/` y pasadas a pixel art en `art/actors/<id>.png` (`node taller/foto.mjs export <archivo> art/actors`). Hay varias variantes de cada una, ya dibujadas (`golem.png`, `golem-02.png`…: 12 de los ácaros, 3 o 4 de las demás); cada criatura toma una al azar al nacer y la conserva al guardar. Lo de transparencia 250 brilla en la oscuridad. En `actors.txt`: tamaño de cada cuadro, dónde se apoya y cuántas celdas avanza en un ciclo de pasos. Las que trepan tienen 16 inclinaciones; las que apuntan, 5 ángulos.
+- **El ciempiés va por partes** (`ciempies_links`): siete pedazos que siguen el camino por el que pasó la cabeza, así dobla las esquinas.
 - **No están en la grilla**: tienen una caja que choca con lo que está parado. Sienten lo mismo que el jugador: fuego, ácido, electricidad, frío, explosiones, ahogo, objetos que les caen. Cada una resiste lo suyo.
-- **Facciones**: Carroñeros, Compañía, Máquinas, Plaga, Abismo, Piedras. Todas pelean con todas, salvo Plaga y Abismo entre sí. Las Piedras no molestan a quien no las moleste ni se les acerque.
+- **Facciones**: Carroñeros, Compañía, Máquinas, Plaga, Abismo, Piedras. Todas pelean con todas, salvo Plaga y Abismo entre sí. Las Piedras no molestan a quien no las lastime.
 - **Qué hacen** (`game/Actors.cs`): descansan o pasean cerca de su lugar; oyen disparos y explosiones y van a ver; ven de frente (de espaldas, solo de cerca) y si nada tapa; persiguen; al perder de vista a alguien van a donde lo vieron por última vez; algunas avisan a los suyos; los humanos heridos huyen. Eligen al enemigo más cercano, sea el jugador u otra criatura.
-- **Ácaros** (2026-12-26, con referencia del usuario): modelados en 3D con Three.js en `taller/` y dibujados en 16 inclinaciones; miden de 24 a 28 celdas. Hay 12 variantes de cada tipo, ya dibujadas (`acaro.png`, `acaro-02.png`…); cada uno toma una al azar al nacer y la conserva al guardar. Las demás se van a rehacer igual, cada una con su página para mirarla.
-- **Medusa** (2026-12-26): nada a empujones; cada uno la sube y la adelanta, y hasta el siguiente frena y se hunde. No dispara: se arrima por arriba y descarga unos 40 pasos sobre quien persigue, mientras siga a su alcance. El modelo nuevo está en `taller/`; falta pasarlo al juego.
+- **Cada una hace lo que dice su descripción** (pedido, 2026-12-26; `game/MannersTest.cs` lo comprueba):
+  - Las **piedras** no hacen nada hasta que las lastiman; van solo contra quien lo hizo y a los 15 segundos lo dejan.
+  - Los **acechadores** suben al techo y esperan quietos. Mientras los mirás no se mueven (si insistís, retroceden); cuando no, se acercan, y saltan de cerca o por la espalda.
+  - El **soldado** se cubre para recargar; el **recluta** huye al perder el 40 % de la vida; los **sabuesos** corren más que el jugador; los **infectados** te buscan mucho más tiempo.
+  - La **larva** es ciega: va a lo que oye o lo que toca. El **vigía** ilumina a quien ve. El **dron incendiario** quema desde arriba. El **ciempiés** va por debajo de la tierra blanda y sale bajo tus pies; no cava piedra.
+  - El **gólem de cristal** junta carga y la suelta de golpe; el de **hielo** deja frío; el **infectado ardiente**, fuego; el de **magma** pone al rojo lo que pisa.
+  - El **espectro espejo** devuelve lo que le tiran a la cara; el **leviatán** atrae al jugador y los objetos; la **catedral** no se mueve y golpea a 70 celdas.
+- **Medusa**: nada a empujones; cada uno la sube y la adelanta, y hasta el siguiente frena y se hunde. No dispara: se arrima por arriba y descarga unos 40 pasos sobre quien persigue, mientras siga a su alcance.
 - **Las que trepan** no chocan con su caja sino con el centro del cuerpo: buscan lo que tienen cerca, se quedan siempre a la misma altura de eso y avanzan por el borde, sea piso, pared o techo. El camino solo dice si van para un lado o para el otro. El minero perfora también granito y obsidiana, pero no acero.
-- **Cómo llegan** (`game/Nav.cs`): buscan camino en un mapa de cuadros de 8 × 8 celdas que se actualiza con el terreno. Las que caminan suben escalones, saltan y se dejan caer; otras van por paredes y techos, vuelan o cavan. Ciempiés y minero abren paso en lo blando.
+- **Cómo llegan** (`game/Nav.cs`): buscan camino en un mapa de cuadros de 8 × 8 celdas que se actualiza con el terreno. Las que caminan suben escalones, saltan y se dejan caer; otras van por paredes y techos, vuelan o cavan. El ciempiés abre paso en lo blando; el minero, también en la piedra.
 - **Particularidades**: el que espera solo se mueve si no lo mirás; el acechador espera quieto; el del velo casi no se ve; el petardo es una bomba; la madre pare ácaros; el coro y el ojo traen derivas.
 - Viven hasta 1500 celdas del jugador; más lejos quedan dormidas. No más de 160 a la vez. Se guardan con la partida.
 - Con **O** (o en Sala) dejan de atacar al jugador y siguen peleando entre ellas.
