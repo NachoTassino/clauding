@@ -266,3 +266,6 @@ losa-2|24|43|-8|-3|Losas grabadas|portal
 losa-3|34|29|-19|-5|Losas grabadas|portal
 umbral-0|38|66|-20|-2|Marco del velo|portal
 umbral-1|38|67|-18|-2|Marco del velo|portal
+cabina-0|72|118|-36|-3|Cápsula de mejora|portal
+cabina-1|72|118|-36|-3|Cápsula de mejora|portal
+cabina-2|72|118|-36|-3|Cápsula de mejora|portal

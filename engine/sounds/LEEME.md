@@ -15,4 +15,5 @@ Poné acá archivos `.wav` con estos nombres y suenan solos; sin archivo, silenc
 | `jetpack`, `bajo_liquido`, `fuego`, `barril_pierde` | duran mientras pasa (se repiten) |
 | `enemigo_alerta`, `enemigo_ataque`, `enemigo_muerte`, `enemigo_cava` | las criaturas |
 | `tirar`, `levantar` | los ítems |
+| `capsula_puerta`, `capsula_entra`, `capsula_brazo`, `capsula_mejora` | las cápsulas de mejora: la compuerta con el gas, cuando entra, el brazo que trabaja, y cuando ya la tiene |
 | `oro` | el polvo de oro que se absorbe |

@@ -237,13 +237,16 @@ public sealed class Map
         foreach (int side in new[] { -1, 1 }) { if (side > 0 && (kind == "laboratorio" || dice.Chance(.35f))) continue; int ex = side < 0 ? s.parts[0].x0 : s.parts[^1].x1, to = ex + side * 7; Hollow(s, Box(Math.Min(ex, to), way, Math.Max(ex, to), way + 6), 0); s.doors.Add((to, way + 3)); s.outs.Add((side, 0)); } s.floor = _ => way; Cut(s, s.parts[0].x0 - 12, cy - 24, s.parts[^1].x1 + 12, cy + 40, Is.Wall, 1.3f);
     }
     // where the way out is: not of this place, and nothing here breaks it. The floor goes up by steps to where the ring stands, a little to one side; and at each way in there is a veil, that lets only him through
+    public const int PodsWide = 34;                                  // points that the three of them take up
     void Threshold(int cx, int cy)
     {
-        var s = New("portal", 6); s.wall = Core.Mat.Sill; int w = dice.Of(58, 84), x0 = cx - w / 2, x1 = x0 + w, px = cx + (int)(dice.Of(-.2f, .2f) * w), l = dice.Of(9, 16), r = dice.Of(9, 16); var cuts = new List<(int x, float y)> { (x0, cy + dice.Of(-1, 2)), (px - l - dice.Of(5, 10), cy + 1), (px - l, cy + 3), (px + r, cy + dice.Of(1, 3)), (px + r + dice.Of(5, 10), cy + dice.Of(-1, 1)) };
-        var floor = s.floor = Steps(cuts, 3); float peak = dice.Of(8f, 12f), wide = w * dice.Of(.17f, .26f), lean = dice.Of(-3f, 3f); Hollow(s, (x, y) => { float roof = cy + 10 + peak * MathF.Exp(-(x - px - lean) * (x - px - lean) / (wide * wide)) + (Perlin(x, cy + .5f, 15, 15, seed * 31 + 48) - .5f) * 8; return Math.Max(Math.Max(floor(x) - .5f - y, y - roof), Math.Max(x0 - x, x - x1)); }, .10f);
-        for (int n = dice.Of(1, 3); n > 0; n--) { bool left = dice.Chance(.5f); float nx = left ? dice.Of(x0 + 6f, px - 15f) : dice.Of(px + 15f, x1 - 6f), ny = cy + dice.Of(9f, 13f); Hollow(s, Tube(nx, floor(nx) + 5, nx + dice.Of(-5f, 5f), ny, dice.Of(2.6f, 4f)), .5f); }      // niches in the roof
-        foreach (int side in new[] { -1, 1 }) { int ex = side < 0 ? x0 : x1, fl = (int)MathF.Round(floor(ex)), to = ex + side * 9; Hollow(s, Box(Math.Min(ex, to), fl, Math.Max(ex, to), fl + 5), 0); s.doors.Add((to, fl + 3)); s.outs.Add((side, 0)); s.veils.Add((ex + side * 4, fl)); }
-        (s.a, s.b) = (x0, x1); portal = (px, (int)MathF.Round(floor(px))); s.spots.Add((px, floor(px))); s.says = w * Point + " de ancho"; Cut(s, x0 - 16, cy - 12, x1 + 16, cy + 38, Is.Hard, 6);
+        var s = New("portal", 6); s.wall = Core.Mat.Sill; int w = dice.Of(112, 135), x0 = cx - w / 2, x1 = x0 + w, side = s.side = dice.Chance(.5f) ? 1 : -1, px = cx - side * (int)(dice.Of(.17f, .23f) * w), l = dice.Of(9, 16), r = dice.Of(9, 16); var cuts = new List<(int x, float y)> { (x0, cy + dice.Of(-1, 2)), (px - l - dice.Of(5, 10), cy + 1), (px - l, cy + 3), (px + r, cy + dice.Of(1, 3)), (px + r + dice.Of(5, 10), cy + dice.Of(-1, 1)) };
+        var floor = s.floor = Steps(cuts, 3); float peak = dice.Of(8f, 12f), wide = w * dice.Of(.17f, .26f), lean = dice.Of(-3f, 3f); Hollow(s, (x, y) => { float roof = cy + 17 + peak * MathF.Exp(-(x - px - lean) * (x - px - lean) / (wide * wide)) + (Perlin(x, cy + .5f, 15, 15, seed * 31 + 48) - .5f) * 8; return Math.Max(Math.Max(floor(x) - .5f - y, y - roof), Math.Max(x0 - x, x - x1)); }, .10f);
+        for (int n = dice.Of(1, 3); n > 0; n--) { bool left = dice.Chance(.5f); float nx = left ? dice.Of(x0 + 6f, px - 15f) : dice.Of(px + 15f, x1 - 6f), ny = cy + dice.Of(17f, 23f); Hollow(s, Tube(nx, floor(nx) + 5, nx + dice.Of(-5f, 5f), ny, dice.Of(2.6f, 4f)), .5f); }      // niches in the roof
+        foreach (int end in new[] { -1, 1 }) { int ex = end < 0 ? x0 : x1, fl = (int)MathF.Round(floor(ex)), to = ex + end * 9; Hollow(s, Box(Math.Min(ex, to), fl, Math.Max(ex, to), fl + 5), 0); s.doors.Add((to, fl + 3)); s.outs.Add((end, 0)); s.veils.Add((ex + end * 4, fl)); }
+        (s.a, s.b) = (x0, x1); portal = (px, (int)MathF.Round(floor(px))); s.spots.Add((px, floor(px))); s.says = w * Point + " de ancho";
+        // (and to the longer side of it, on the level, the three pods: see Pods)
+        int near = (side > 0 ? r : l) + 13 + PodsWide / 2, far = (side > 0 ? x1 - px : px - x0) - 7 - PodsWide / 2, pods = px + side * dice.Of(near, Math.Max(near + 1, far)); s.spots.Add((pods, floor(pods))); Cut(s, x0 - 16, cy - 12, x1 + 16, cy + 50, Is.Hard, 6);
     }
 
     const int Begins = (int)(8.5f * Screen_);

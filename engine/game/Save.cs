@@ -19,7 +19,7 @@ public class Sheaf : MemoryStream
 // and sparks, is not kept. Materials, parts and ready-made objects go by name, so that a later version, with others or in another order, still reads it
 public partial class App
 {
-    const string Mark = "COREFALL"; const int Format = 11; public const string Slot = "partida.sav";
+    const string Mark = "COREFALL"; const int Format = 12; public const string Slot = "partida.sav";
     public static bool Saved => File.Exists(Path.Combine(Game.Folder, Slot)) || File.Exists(Path.Combine(Game.Folder, Slot + ".bak"));
     Task writing;
 
@@ -34,7 +34,7 @@ public partial class App
         w.Write(held); w.Write(armed); w.Write(immortal); w.Write(endless); w.Write(limitless); w.Write(vitals); w.Write(brush.ToString()); w.Write(radius); w.Write(steps);
         w.Write(kept.Count); foreach (var (m, x0, y0, x1, y1) in kept) { w.Write(m.ToString()); w.Write(x0); w.Write(y0); w.Write(x1); w.Write(y1); }
         w.Write(signs.Count); foreach (var (x, y, text) in signs) { w.Write(x); w.Write(y); w.Write(text); }
-        w.Write(dark); Sheaf.Put(w, sight.known, sight.known.Length); w.Write(hunted); actors.Write(w); actors.Bury(w);
+        w.Write(dark); Sheaf.Put(w, sight.known, sight.known.Length); w.Write(hunted); actors.Write(w); actors.Bury(w); perks.Write(w); if (level != null) pods.Write(w);
         w.Write(Mark);
     }
 
@@ -46,7 +46,7 @@ public partial class App
         var mats = new byte[256]; int n = r.ReadInt32(); if (n < 0 || n > 256) throw new InvalidDataException("materials"); for (int i = 0; i < n; i++) mats[i] = (byte)Of(r.ReadString());
         bodies?.Clear(); signs.Clear(); kept.Clear(); sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots(); exhaust = new Exhaust(); bolts = new Bolts();
         // (one of before the room was tall opens in a room as it was then)
-        level = null; if (format > 6 && r.ReadBoolean()) { if (format < 11) throw new InvalidDataException("a level of another shape"); level = Level.Read(r, mats, format < 9); coming = null; stayed = 0; } if (level != null) { Sized(Level.W, Level.H); grid = new Cells(W, H, 7); level.All(); r.ReadInt32(); for (int y = 0; y < Level.Down; y++) for (int x = 0; x < Level.Across; x++) { bool worked = r.ReadBoolean(); var made = worked ? r.ReadBytes(Cells.Complete) : level.Bring(level.zx + x, level.zy + y); if (made.Length < Cells.Plain || worked && made.Length < Cells.Complete) throw new EndOfStreamException(); grid.Put(x, y, made, worked ? mats : null); } } Fit(); if (level != null) goto made_;
+        level = null; if (format > 6 && r.ReadBoolean()) { if (format < 12) throw new InvalidDataException("a level of another shape"); level = Level.Read(r, mats, format < 9); coming = null; stayed = 0; } if (level != null) { Sized(Level.W, Level.H); grid = new Cells(W, H, 7); level.All(); r.ReadInt32(); for (int y = 0; y < Level.Down; y++) for (int x = 0; x < Level.Across; x++) { bool worked = r.ReadBoolean(); var made = worked ? r.ReadBytes(Cells.Complete) : level.Bring(level.zx + x, level.zy + y); if (made.Length < Cells.Plain || worked && made.Length < Cells.Complete) throw new EndOfStreamException(); grid.Put(x, y, made, worked ? mats : null); } } Fit(); if (level != null) goto made_;
         long at = r.BaseStream.Position; int wide = r.ReadInt32(), high = r.ReadInt32(); r.BaseStream.Position = at; if (high == 484 && wide <= 5400) Sized(5400, 484); else if (wide == Wide && high == High) Sized(wide, high); else throw new InvalidDataException("a room of another size");
         grid = new Cells(W, H, 7); grid.Read(r, mats, format);
         made_: player = new Player(grid, Home.x, Home.y, r); bodies = new Bodies(grid) { opens = Opens }; bodies.Read(r, mats);
@@ -57,7 +57,7 @@ public partial class App
         for (int k = r.ReadInt32(); k > 0; k--) signs.Add((r.ReadSingle(), r.ReadSingle(), r.ReadString()));
         // (before there was the dark, nothing was said of what he had seen)
         glow.Out(); sight = new Sight(W, H); if (format > 4) { dark = r.ReadBoolean(); (format < 9 ? Sight.Halved(r.ReadBytes(W * H), W, H) : r.ReadBytes(sight.known.Length)).CopyTo(sight.known, 0); }
-        actors = new Actors(this); peopled = grid; if (format > 5) { hunted = r.ReadBoolean(); actors.Read(r); if (format > 9) actors.Unbury(r); }
+        actors = new Actors(this); peopled = grid; if (format > 5) { hunted = r.ReadBoolean(); actors.Read(r); if (format > 9) actors.Unbury(r); } perks.Clear(); pods = null; if (format > 11) { perks.Read(r); if (level != null) pods = new Pods(r); } player.has = perks;
         if (r.ReadString() != Mark) throw new InvalidDataException("cut short");
         if (armed != shoots) Arm(); menu.open = false; firing = false; eye = null; drawn = false;
     }
@@ -186,7 +186,7 @@ namespace Core
         public Player(Cells grid, int homeX, int homeY, BinaryReader r)
         {
             this.grid = grid; this.homeX = homeX; this.homeY = homeY; X = r.ReadSingle(); Y = r.ReadSingle(); Vx = r.ReadSingle(); Vy = r.ReadSingle(); Fuel = r.ReadSingle(); Air = r.ReadSingle(); Sunk = r.ReadSingle(); Ease = r.ReadSingle(); foul = r.ReadSingle(); current = r.ReadSingle();
-            int x = r.ReadInt32(), y = r.ReadInt32(); Health = Math.Max(0, Math.Min(Full, r.ReadInt32())); owed = r.ReadInt32(); holding = r.ReadInt32(); aloft = r.ReadInt32(); drowning = r.ReadInt32(); waiting = r.ReadInt32(); Gold = Math.Max(0, r.ReadInt32()); byte lay = r.ReadByte(); wading = (lay & 1) != 0; flung = r.ReadBoolean();
+            int x = r.ReadInt32(), y = r.ReadInt32(); Health = Math.Max(0, Math.Min(4 * Full, r.ReadInt32())); owed = r.ReadInt32(); holding = r.ReadInt32(); aloft = r.ReadInt32(); drowning = r.ReadInt32(); waiting = r.ReadInt32(); Gold = Math.Max(0, r.ReadInt32()); byte lay = r.ReadByte(); wading = (lay & 1) != 0; flung = r.ReadBoolean();
             atX = x; atY = y; if ((lay & 2) != 0 && !Dead && grid.In(x, y)) { Down = true; Falls = (lay & 4) != 0 ? 1 : -1; } else if (!Dead) Write(x, y, 0);      // (he lies as he lay; a game saved before that stands him up)
         }
     }

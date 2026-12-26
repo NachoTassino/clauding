@@ -444,6 +444,17 @@ Para ver mapas: `Corefall.exe -batchmode --maps <carpeta> --seed 1 --many 10`. P
 
 **Solo lo cercano en memoria** (`game/Level/Level.cs`, `game/Sim/Window.cs`, `game/Level/World.cs`). La grilla es una ventana de 4096 x 3584 celdas (8 x 7 zonas de 512) que se corre de a una zona. Las zonas que van a entrar se preparan antes, en otros núcleos. De lo que sale solo se guarda, comprimido, lo que no es como lo da el mapa, con sus objetos, sus criaturas y lo que él había visto. Las posiciones en el código siguen siendo las de la ventana: **todo lo que guarde una posición de un paso a otro tiene que correrse en `App.Move`**; las de la física son del mundo y no se tocan. Un objeto cruzado en el borde de la ventana espera ahí con solo las celdas que quedaron adentro, y ninguno despierta antes de que la física conozca el suelo que tiene debajo.
 
+**Las cápsulas de mejora** (pedido, 2026-12-26; `game/Pods.cs`): tres, en la pared del fondo de la sala del portal, que mide de 896 a 1080 celdas de ancho para que entren. Cada una muestra un perk en su pantalla.
+
+- Están cerradas; al acercarse se abren las tres. Con **E** entra en una y las otras dos se cierran para siempre: **uno por nivel**.
+- Adentro no se maneja ni nada lo lastima. La cápsula se cierra, un brazo trabaja unos 2,5 segundos detrás del vidrio, recibe el perk y se abre: 4,7 segundos en total (los tiempos, en `Pods`).
+- Las compuertas largan **gas**, que es solo dibujo.
+- Guardar a la mitad y volver sigue donde estaba. Reiniciar el nivel devuelve lo que ese nivel dio; en el siguiente se conservan todos. Un juego nuevo empieza sin ninguno.
+
+**Los perks** (`Core.Perk`, en `game/Sim/Perks.cs`): 36, la mayoría tomados de los de Noita, con nombres, dibujos y números nuestros. Una fila dice qué hace, qué cuesta y cuántas veces se puede repetir. Lo que le pasa a su cuerpo está en `Player`; el resto, en `game/Better.cs`. `game/PodsTest.cs` prueba cada uno: uno nuevo sin su prueba hace fallar la suite. Los que tiene se ven sobre las barras; con el mouse encima dicen qué hacen.
+
+De los 60 pensados faltan los que necesitan algo que no hay: curarse (Último aliento, Sangre prestada, Oro de sangre, Cartógrafo, Carroñero), morir de verdad (Segundo cuerpo) u otra mecánica propia (escudo, desfase, los dos teletransportes, invisibilidad, patas, estela, injerto, ranuras, batería, retorno, lanza, devolución, opción extra, ojo, radar, pacto y mirada).
+
 M muestra el mapa entero (para probar). El portal lleva a otro mapa.
 
 ## Qué se actualiza y cuándo

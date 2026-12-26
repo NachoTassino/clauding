@@ -245,15 +245,15 @@ public partial class App : Script
     {
         drawn = false;
         if (!SelfTest.Wanted || zoned) { if (Options.now.everywhere && Options.now.debug || eye == null) grid.Everywhere(); else { float w = Mathf.Max(WideView * 1.5f, Screen.width * .5f / View().scale + 128), h = Mathf.Max(HighView * 1.5f, Screen.height * .5f / View().scale + 128); grid.Focus((int)(player.X - w), (int)(player.Y - h), (int)(player.X + w), (int)(player.Y + h)); } }
-        player.Immortal = immortal; player.Endless = endless; var from = new Vector2(player.X, player.Y);
+        Attend(ref walk, ref swim, ref dive); player.Immortal = immortal; player.Endless = endless; var from = new Vector2(player.X, player.Y);
         player.Step(walk, jumped, swim, dive); Went(from);
         jumped = false;
         for (int k = 0; k < Mathf.Min(3, player.Taken.Count); k++) { var (x, y) = player.Taken[Random.Range(0, player.Taken.Count)]; exhaust.Spark(new Vector2(x + .5f, y + .5f), new Color(1, .85f, .3f), new Color(.7f, .4f, .05f)); }
         exhaust.Step(grid, player, figure.Facing);
-        actors.Step(); Shoot();
+        actors.Step(); Bettered(); Shoot();
         bodies.Step(player.Dead ? null : player);
         bodies.Show(exhaust);
-        if (player.Took > 0) { var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * (1 - .6f * figure.Lying))); he.Took = 0; }
+        if (player.Took > 0) { Repay(player.Took); var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * (1 - .6f * figure.Lying))); he.Took = 0; }
         bodies.harms.Step();
         grid.Step();
         Decorate(); Booms(); bolts.Step(grid, player, glow.loaded);
@@ -281,7 +281,7 @@ public partial class App : Script
             // (over a part of the open menu, the number of the weapon in his hands puts it in there)
             for (int k = 0; k < arms.Length + pack.items.Length; k++) if (Input.GetKeyDown(KeyCode.Alpha1 + k) && !(menu.open && k == held && menu.Fit(at))) held = k;
             Turn(-wheel);
-            if (Input.GetKeyDown(KeyCode.E) && !AtPortal) Pick();
+            if (Input.GetKeyDown(KeyCode.E) && !AtPortal && AtPod < 0 && !Inside) Pick();
         }
         else
         {
@@ -290,7 +290,7 @@ public partial class App : Script
             if (Input.GetKeyDown(KeyCode.T)) loose = !loose;
             if (Input.GetKeyDown(KeyCode.R)) Take(tool == Tool.Ruler ? Tool.Draw : Tool.Ruler);
             if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
-            if (Input.GetKeyDown(KeyCode.E) && !AtPortal) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
+            if (Input.GetKeyDown(KeyCode.E) && !AtPortal && AtPod < 0 && !Inside) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
             if (!bar.Covers(at)) radius = Mathf.Clamp(radius + wheel * 4, 1, 61);
         }
         target = cell; Click(at, Input.GetMouseButton(0), Input.GetMouseButton(1));
@@ -302,7 +302,7 @@ public partial class App : Script
         if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
         if (Input.GetKeyDown(KeyCode.F)) Behind(1);
         if (Input.GetKeyDown(KeyCode.F9)) { Options.now.panel = !Options.now.panel; Options.Keep(); }
-        if (Input.GetKeyDown(KeyCode.M)) mapped = !mapped; if (Input.GetKeyDown(KeyCode.E) && AtPortal) { Cross(); return; }
+        if (Input.GetKeyDown(KeyCode.M)) mapped = !mapped; if (Input.GetKeyDown(KeyCode.E) && AtPod >= 0) Climb(AtPod); if (Input.GetKeyDown(KeyCode.E) && AtPortal && !Inside) { Cross(); return; }
         if (Input.GetKeyDown(KeyCode.F10)) { Options.now.debug = !Options.now.debug; Options.Keep(); }
         if (Input.GetKeyDown(KeyCode.Z)) far = !far;
         if (Input.GetKeyDown(KeyCode.B) && Free(cell)) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
@@ -629,7 +629,7 @@ public partial class App : Script
         // (by the card, a block that is as it was when it was last painted, and has nothing in it that changes by itself, is not painted again)
         if (!holes) Parallel.For(low, top, y => Paint(y, from, to));
         else { var (cx, cy) = Corner; Parallel.For(0, (bx1 - bx0) * (by1 - by0), n => { int bx = bx0 + n % (bx1 - bx0), by = by0 + n / (bx1 - bx0); painted.Block(grid, pixels, bx, by, bx + cx / B, by + cy / B, Paint); }); }
-        Decorated(pixels, from, to, low, top);
+        Decorated(pixels, from, to, low, top); Cabins(from, to, low, top);
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
         bodies.Shine(pixels, glow, from, to);
         veil.behind = back; veil.Lay(pixels, bodies, from, to, low, top);
@@ -738,7 +738,7 @@ public partial class App : Script
             {
                 figure.outline.SetTexture("_Veil", Veil.rows);
                 if (dark) { float seen = Mathf.Min(1, .75f + glow.Most(player.Cx + 5, player.Cy + 14)); GUI.color = new Color(seen * .97f, seen * .98f, seen); }
-                var he = HeAt(); var (fx, fy, _) = Seen(); Graphics.DrawTexture(new Rect(Mathf.Round(fx + (he.x + Player.Wide / 2 - Figure.W / 2) * scale), Mathf.Round((player.Grounded ? y : fy) + (H - he.y + Figure.Below - Figure.H) * scale), Figure.W * scale, Figure.H * scale), figure.picture, figure.outline); GUI.color = Color.white;
+                var he = HeAt(); var (fx, fy, _) = Seen(); Graphics.DrawTexture(new Rect(Mathf.Round(fx + (he.x + Player.Wide / 2 - Figure.W / 2) * scale), Mathf.Round((player.Grounded ? y : fy) + (H - he.y + Figure.Below - Figure.H) * scale), Figure.W * scale, Figure.H * scale), figure.picture, figure.outline); if (Inside) Before(x, y, scale); GUI.color = Color.white;
             }
             // the light, over it; what of it falls outside the picture is cut off
             GUI.BeginClip(new Rect(x, y, W * scale, H * scale));
@@ -747,7 +747,7 @@ public partial class App : Script
             GUI.EndClip();
             if (front != null && front.Shows) { front.Draw(); return; }      // alone over the room
             foreach (var (sx, sy, text) in signs) if (Tells((int)sx, (int)sy)) bar.Sign(new Vector2(x + sx * scale, y + (H - sy) * scale), text, scale > 1);
-            Debugs(x, y, scale); if (AtPortal) { var (gx, gy) = Portal; bar.Sign(new Vector2(x + gx * scale, y + (H - gy - 92) * scale), Input.Name(KeyCode.E) + "  Cruzar el portal", true); }
+            Debugs(x, y, scale); if (AtPortal) { var (gx, gy) = Portal; bar.Sign(new Vector2(x + gx * scale, y + (H - gy - 92) * scale), Input.Name(KeyCode.E) + "  Cruzar el portal", true); } Told(x, y, scale);
             if (lines) bar.Grid(x, y + H * scale, scale, W, H);
             if (vitals)
                 foreach (var b in bodies.list)
@@ -784,7 +784,8 @@ public partial class App : Script
         if (player.Air < 1 && !player.Dead) bar.Gauge(armed && Gun != null ? 3 : 2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
         if (player.Gold > 0) bar.Gauge(2 + (armed && Gun != null ? 1 : 0) + (player.Air < 1 && !player.Dead ? 1 : 0), 1, "Oro " + player.Gold, new Color(.5f, .35f, .08f), new Color(.62f, .43f, .1f));
         bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
-        bar.Gauge(0, player.Health / (float)Player.Full, player.Dead ? "Muerto" : "Vida " + player.Health + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));
+        bar.Gauge(0, player.Health / (float)player.Most, player.Dead ? "Muerto" : "Vida " + player.Health + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));
+        if (perks.Any && Event.current.type == EventType.Repaint) Worn();
         if (armed) menu.Draw(Pointer);
     }
 }

@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+- La sala del portal es más grande y tiene tres cápsulas de mejora: se elige una por nivel, y las otras dos se cierran.
+- 36 perks, que se conservan de un nivel al otro y se guardan con la partida.
+- Las partidas guardadas en un nivel con la 0.2.0 no se pueden abrir: la sala del portal cambió de forma.
+
 ## 0.2.0 (26 de diciembre de 2026)
 
 La 0.1.1 era una sala de pruebas. Esta es la primera con un nivel para recorrer.

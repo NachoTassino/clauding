@@ -54,6 +54,7 @@ public partial class App
     // what he begins with
     public void Kit()
     {
+        perks.Clear();
         for (int i = 0; i < arms.Length; i++) arms[i] = new Weapon(WeaponType.All[i], Dice);
         System.Array.Clear(pack.items, 0, pack.items.Length); System.Array.Clear(pack.bag, 0, pack.bag.Length); held = 0;
         pack.items[0] = Item.Rock; pack.bag[0] = Item.Rock; { int at = 1; foreach (var part in new Part[] { Module.Two, Module.Faster, Module.Homing, Projectile.Trigger, Projectile.Ball, Projectile.Orb, Projectile.Digger, Projectile.Bomb }) pack.bag[at++] = part; }
@@ -70,13 +71,13 @@ public partial class App
     // one step: the weapons gain energy, the one in his hands fires, and what is in the air goes on
     void Shoot()
     {
-        foreach (var w in arms) w?.Step();
+        foreach (var w in arms) w?.Step(.5f * perks[Perk.Overload] + (reaped > 0 ? w.most / 60 : 0)); if (reaped > 0) reaped--;
         if (armed && firing && !player.Dead && Gun != null)
         {
             var out_ = new List<Thrown>();
             // (enough for anything, and what is left of it is not kept)
             if (limitless) Gun.energy = 1e6f;
-            Gun.Fire(out_, Dice);
+            if (Gun.Fire(out_, Dice)) { if (perks[Perk.Overload] > 0) Gun.Hurry(perks[Perk.Overload]); Gun.wait += 2 * perks[Perk.Focused]; } if (perks.Any) Better(out_);
             if (limitless) Gun.energy = Gun.most;
             if (Gun.bled > 0) { player.Bleed(Gun.bled); Gun.bled = 0; }
             float angle = Mathf.Atan2(Aim.y, Aim.x);
@@ -84,7 +85,7 @@ public partial class App
             if (out_.Count > 0) actors.Noise(Shoulder, 1, null); if (out_.Count > 0) Noise(out_[0].what.look == Projectile.Look.Beam ? "laser" : out_[0].what.look == Projectile.Look.Drop ? "chorro" : "disparo", Shoulder, .8f);
         }
         Accompany(); shots.actors = actors; shots.veiled = level == null ? null : Veiled;
-        shots.Step(grid, bodies, exhaust);
+        Bend(); shots.Step(grid, bodies, exhaust);
         foreach (var (at, wide) in shots.struck) Noise(wide > 3 ? "estallido" : "impacto", at, wide > 3 ? .8f : .4f); shots.struck.Clear();
     }
 

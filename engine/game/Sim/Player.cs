@@ -24,7 +24,13 @@ namespace Core
         public int Cy => atY;
 
         public const int Full = 100;
+        public Perks has = new Perks();                   // what he was made better with
+        public int Most => has.Has(Perk.Glass) ? Full / 2 : Full + Full / 2 * has[Perk.Organ];      // the health he has when whole
+        public bool Safe;                                 // nothing hurts him: in a pod
+        public float Stomped;                             // how fast he came down in this step, if his feet bear it
         public int Health { get; private set; } = Full;
+        public void Whole(int more) { if (!Dead) Health = Math.Max(1, Math.Min(Most, Health + more)); }
+        public void Refuel(float much) { if (!Dead) Fuel = Math.Min(1, Fuel + much); }
         public bool Immortal = true;                      // what hurts him shows, and blasts push him, but his health stays: the sandbox starts like this
         public int Took;                                  // the harm done to him since whoever shows it last asked, though he be immortal
         public int Gold;                                  // the grains of gold dust he has taken
@@ -66,7 +72,7 @@ namespace Core
             wading = false; Upright();
             while (y < grid.H && !Fits(x, y)) y++;       // never into rock or sand: up to the first room for it
             if (y >= grid.H) return;
-            if (Dead) { waiting = 0; Health = Full; Pain = 0; }
+            if (Dead) { waiting = 0; Health = Most; Pain = 0; }
             Air = 1; foul = 0;
             X = x; Y = y; Vx = Vy = 0; flung = false;
             Write(x, y, 0);
@@ -80,23 +86,23 @@ namespace Core
         {
             Pain = Math.Max(0, Pain - .05f);
             int sum = 0, worst = 0;
-            void Touch(int x, int y) { int harm = grid.Harm(x, y); sum += harm; worst = Math.Max(worst, harm); }
+            void Touch(int x, int y) { int harm = grid.Harm(x, y); if (harm > 0 && has.Any && Bears(x, y)) return; sum += harm; worst = Math.Max(worst, harm); }
             var (bx, by, bw, bh) = Self;
             for (int dy = 0; dy < bh; dy++) { Touch(bx - 1, by + dy); Touch(bx + bw, by + dy); }
             for (int dx = 0; dx < bw; dx++) { Touch(bx + dx, by - 1); Touch(bx + dx, by + bh); if (Down) Touch(bx + dx, by); }      // (lying he is out of the grid, and what lies on the ground is where he is)
             int hurt = Cells.Due(ref owed, Math.Min(worst, (sum + Wide - 1) / Wide));      // as many cells as he is wide are enough for all of it
 
             if (grid.Dosed > 0) { hurt += 2 * grid.Dosed; worst = 1; grid.Dosed = 0; }      // radiation goes into him, rather than touch him
-            int blow = 0, most = 45; float px = 0, py = 0;
+            bool struck = false; int blow = 0, most = 45; float px = 0, py = 0;
             foreach (var blast in grid.blasts)
             {
                 float power = grid.Power(blast, bx, by, bx + bw - 1, by + bh - 1);
                 if (power <= 0) continue;
                 float cx = bx + bw * .5f - blast.x, cy = by + bh * .5f - blast.y, far = Math.Max(1, (float)Math.Sqrt(cx * cx + cy * cy));
                 int one = Cells.Blow(blast.force, power); if (Guarded(-cx, -cy, one)) continue;
-                float kick = 4.5f * Cells.Punch(blast.force); blow += one; most = Math.Max(most, one); px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
+                float kick = has.Has(Perk.Anchor) ? 0 : 4.5f * Cells.Punch(blast.force); struck |= one > 0; if (has.Has(Perk.Plated) || has.Has(Perk.Corpses)) one = 0; blow += one; most = Math.Max(most, one); px += cx / far * power * kick; py += (cy / far + .5f) * power * kick;
             }
-            if (blow > 0)
+            if (struck)
             {
                 hurt += Math.Min(blow, most);                           // many small ones at once hurt him no more than this
                 flung |= px * px + py * py > .1f;
@@ -106,18 +112,27 @@ namespace Core
             if (hurt > 0) Lose(hurt);
         }
 
+        // whether what is there does nothing to him, for what he was made better with
+        bool Bears(int x, int y)
+        {
+            int i = y * grid.W + x; var m = grid.Get(x, y); if (grid.charge[i] != 0 && m != Mat.Crystal) return has.Has(Perk.Insulated) || has.Has(Perk.Live);
+            return m == Mat.Fire || grid.OnFire(i) ? has.Has(Perk.Fireproof) || has.Has(Perk.Frost) : m is Mat.Acid or Mat.AcidVapour ? has.Has(Perk.Sealed) : m is Mat.Freezing or Mat.Frost && has.Has(Perk.Frost);
+        }
+
         // gold dust comes to him by itself, from within him and round him: at his sides from further than he goes in a step, or he would climb the heap
         void Gather()
         {
-            for (int y = atY - 2; y < atY + Tall + 2; y++)
-                for (int x = atX - 4; x < atX + Wide + 4; x++)
+            int far = 24 * has[Perk.Magnet];
+            for (int y = atY - 2 - far; y < atY + Tall + 2 + far; y++)
+                for (int x = atX - 4 - far; x < atX + Wide + 4 + far; x++)
                     if (grid.Get(x, y) == Mat.GoldDust) { grid.Set(x, y, Mat.Air); Taken.Add((x, y)); }
-            Gold += Taken.Count;
+            Gold += Taken.Count << has[Perk.Greed];
         }
 
         // someone strikes him, or a shot of theirs does: it hurts, and pushes him, but for what his shield stops
-        public void Struck(int harm, float px, float py)
+        public void Struck(int harm, float px, float py, bool close = false, bool shot = false)
         {
+            if (Safe || close && has.Has(Perk.Armoured)) return; if (shot && has.Any) harm = (int)Math.Ceiling(harm * (1 + .26f * has[Perk.Repulsor] + .25f * has[Perk.Echo])); if (has.Has(Perk.Anchor)) px = py = 0;
             if (Dead || harm <= 0 || Guarded(-px, -py, harm)) return; Pain = 1; Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py)); flung |= px * px + py * py > 1; Lose(harm);
         }
 
@@ -136,6 +151,7 @@ namespace Core
 
         void Lose(int hurt)
         {
+            if (Safe) return;
             Took += hurt;
             if (Immortal) return;
             Health = Math.Max(0, Health - hurt);
@@ -149,6 +165,7 @@ namespace Core
         // out of the grid like the rest of him: it is what is in its own cells and before it that he breathes
         void Breathe()
         {
+            if (has.Has(Perk.Gills)) { Air = 1; foul = 0; return; }
             int n = 0, bad = 0, good = 0, face = 0;
             var (bx, by, bw, bh) = Self; int hx = Down && Falls > 0 ? bx + bw - Head : bx, hy = Down ? by : by + bh - Head, hw = Down ? Head : bw;
             for (int y = hy; y < (Down ? by + bh : by + bh + 3); y++)
@@ -251,9 +268,9 @@ namespace Core
         // one step of 1/60 s. walk: -1, 0 or 1. jump: pressed just now. swim: the same key held. dive: the down key held
         public void Step(int walk, bool jump, bool swim, bool dive = false)
         {
-            Taken.Clear();
-            if (Dead) { if (--waiting == 0) { Health = Full; Pain = 0; MoveTo(homeX, homeY); } return; }
-            if (Immortal) Health = Full;
+            Taken.Clear(); Stomped = 0; float quick = 1 + .4f * has[Perk.Legs], stroke = Stroke * (has.Has(Perk.Gills) ? 1.2f : 1), jumps = Jump * (has.Has(Perk.Lead) ? .8f : 1), climbs = Jump * (1 + .75f * has[Perk.Nozzle]); int tank = Tank << has[Perk.Tank];
+            if (Dead) { if (--waiting == 0) { Health = Most; Pain = 0; MoveTo(homeX, homeY); } return; }
+            if (Immortal) Health = Most; else if (Health > Most) Health = Most;
             Feel();
             if (Dead) return;
             Breathe();
@@ -297,39 +314,39 @@ namespace Core
                 if (Fits(cx + d, cy) && Fits(cx + 3 * d, cy - steep)) { slip = d; Grounded = false; }
             // thrown by an explosion he goes on until he comes down, whatever he does with his legs
             if (Grounded && Vy <= 0 || s > .5f) flung = false;
-            float want = walk * Run * (1 - .5f * s), grip = flung ? .02f : shoved > 0 ? Footing : Grounded ? .7f : .35f;
+            float want = walk * Run * quick * (1 - .5f * s), grip = flung ? .02f : shoved > 0 ? Footing : Grounded ? .7f : .35f;
             if (shoved > 0) shoved--;
             Vx += Math.Max(-grip, Math.Min(grip, want - Vx));
 
-            Vy -= Cells.Pull;
+            Vy -= Cells.Pull; if (s == 0 && Vy < 0 && has.Has(Perk.Nozzle)) Vy -= .4f * Cells.Pull;
             if (s > 0)
             {
                 Vy += Cells.Pull * weight / Weight * s;          // lifted by the weight of the liquid it has pushed aside
                 Vy *= 1 - .12f * s;
-                if (dive) Vy = Math.Min(Vy, -Stroke);            // swimming down, for as long as the key is held
-                else if (swim) Vy = Math.Max(Vy, Stroke);
+                if (dive) Vy = Math.Min(Vy, -stroke);            // swimming down, for as long as the key is held
+                else if (swim) Vy = Math.Max(Vy, stroke);
                 else if (Math.Abs(Vy) < .15f && Math.Abs(rows - Tall * Weight / weight) <= 1) Vy = 0;     // afloat: at rest, not bobbing for ever
             }
             asked = jump ? Early : asked - 1;
-            if (jump && s > 0 && s < 1 || asked > 0 && (Grounded || aloft < Late && Vy <= 0 && !flung)) { Vy = Jump; asked = aloft = 0; }
+            if (jump && s > 0 && s < 1 || asked > 0 && (Grounded || aloft < Late && Vy <= 0 && !flung)) { Vy = jumps; asked = aloft = 0; }
             // (deep in a liquid the same key swims)
             holding = swim ? holding + 1 : 0;
             if (Endless) Fuel = 1;
             Flying = swim && s < .5f && Fuel > 0 && (holding > Tap || !Grounded && !jump && aloft > Tap);
             if (Flying)
             {
-                Vy = Math.Max(Vy, Math.Min(Jump, Vy + Cells.Pull * 75 / 35));
-                if (!Endless) Fuel = Math.Max(0, Fuel - 1f / Tank);
+                Vy = Math.Max(Vy, Math.Min(climbs, Vy + Cells.Pull * 75 / 35));
+                if (!Endless) Fuel = Math.Max(0, Fuel - 1f / tank);
             }
             aloft = Grounded || s >= .5f ? 0 : aloft + 1;
-            if (aloft == 0) Fuel = Math.Min(1, Fuel + 6f / Tank);
-            else if (!swim && aloft > Pause) Fuel = Math.Min(1, Fuel + .4f / Tank);
+            if (aloft == 0) Fuel = Math.Min(1, Fuel + 6f / tank);
+            else if (!swim && aloft > Pause) Fuel = Math.Min(1, Fuel + .4f / tank);
             Vy = Math.Max(-8, Vy);
             if (wading)
             {
                 // up with the jump key held, as slowly as what is on him lets him; no blow throws him out of it either
                 if (swim) Vy = Jump;
-                Vy = Math.Min(Vy, Jump * Ease); Vx = Math.Max(-Run * Ease, Math.Min(Run * Ease, Vx));
+                Vy = Math.Min(Vy, Jump * Ease); Vx = Math.Max(-Run * quick * Ease, Math.Min(Run * quick * Ease, Vx));
                 // to the knees or less, he climbs out of it as he walks
                 int top = 0;
                 for (int dy = 0; dy < Tall; dy++) for (int dx = 0; dx < Wide; dx++) if (Settled(atX + dx, atY + dy) && grid.KindAt(atX + dx, atY + dy) == Kind.Powder) top = dy + 1;

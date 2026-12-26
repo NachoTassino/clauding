@@ -336,12 +336,15 @@ namespace Core
         public void Changed() { next = 0; extra = 0; }
 
         // one step: it gains energy all the time, also when it is not the one in his hands
-        public void Step()
+        public void Step(float more = 0)
         {
-            energy = Math.Min(most, energy + charge / 60);
+            energy = Math.Min(most, energy + charge / 60 + more);
             if (wait > 0) wait--;
             if (reload > 0) reload--;
         }
+
+        // it takes less until the next: a fifth, and five steps more
+        public void Hurry(int times) { for (; times > 0; times--) { if (wait > 0) wait = Math.Max(1, (int)(wait * .8f) - 5); if (reload > 0) reload = Math.Max(1, (int)(reload * .8f) - 5); } }
 
         // what is drawn for one shot shares this
         sealed class Shot { public float spread, fan; public int after; public readonly List<Module> modules = new List<Module>(); public readonly List<(Projectile what, List<Thrown> then)> list = new List<(Projectile, List<Thrown>)>(); }
