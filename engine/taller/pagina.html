@@ -97,6 +97,6 @@ const kin=IT.looks||variants(IT.born,12),show=v=>{Object.assign(o,v);K.forEach(k
 kin.forEach((v,i)=>setTimeout(()=>{const was={...o};Object.assign(o,v,{act:'quieto',rough:0,wide:4});mite.pose('quieto',.3,o);pixels(0);const n=shot.n,c=document.querySelectorAll('#kin canvas')[i];c.getContext('2d').drawImage(shot.cv,Math.round(IT.thumb[0]/2-n/2),Math.round(IT.thumb[2]-n/2));Object.assign(o,was);o.wide=0;shot=null},60+i*30));
 if(IT.looks){$('kins').textContent=IT.looksName;$('more').style.display='none'}
 $('kin').onclick=e=>{const b=e.target.closest('button');if(b)show(kin[+b.dataset.k])};$('more').onclick=()=>show(born(IT.born,Math.random));show(kin[IT.best||0]);
-window.taller={o,mite,gl,sheet,saves:async(names,many=12)=>{const l=[];for(const n of names)for(const[i,v]of variants(IT.born,many).entries()){const{px,...m}=sheet(n,v);m.name=i?n+'-'+String(i+1).padStart(2,'0'):n;const r=await fetch('/',{method:'POST',headers:{'x-sheet':JSON.stringify(m)},body:px});l.push(m.name+' '+m.w+'x'+m.h+' '+r.status)}return l},set:(k,v)=>{o[k]=v;mark()},at:v=>{time=v;o.speed=0}};
+window.taller={o,mite,gl,sheet,scene,turn,earth,small:tilt=>{pixels(tilt);return shot},saves:async(names,many=12)=>{const l=[];for(const n of names)for(const[i,v]of variants(IT.born,many).entries()){const{px,...m}=sheet(n,v);m.name=i?n+'-'+String(i+1).padStart(2,'0'):n;const r=await fetch('/',{method:'POST',headers:{'x-sheet':JSON.stringify(m)},body:px});l.push(m.name+' '+m.w+'x'+m.h+' '+r.status)}return l},set:(k,v)=>{o[k]=v;mark()},at:v=>{time=v;o.speed=0}};
 }
 }</script></body></html>
