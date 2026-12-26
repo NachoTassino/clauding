@@ -6,7 +6,7 @@ Texture2D mask : register(t1, space2);        // of each square of 2 x 2 cells, 
 Texture2D over_ : register(t2, space2);       // what the dark does not touch
 Texture2D lamps : register(t3, space2);       // the light of what shines, a point to four cells, as its square root
 Texture2D layers[8] : register(t4, space2);   // each cell a number of its colours, 0 where there is nothing; the seventh, the sky, colours
-Texture2D colours : register(t12, space2);    // the colours of each layer, a row to each; and in the ninth, column by column, how ragged the edge of the ground is
+Texture2D colours : register(t12, space2);    // the colours of each layer, a row to each; and in the ninth, column by column, how ragged the edge of the ground is, and where the ground is
 Texture2D airs : register(t13, space2);       // 0 where there is nothing, or an actor
 SamplerState s[14] : register(s0, space2);
 cbuffer Is : register(b0, space3)
@@ -31,9 +31,9 @@ float3 Soft(float3 v) { return floor(min(255, min(v, 75 + v * .5))); }
 
 float3 Behind(int2 c, float2 fine, float3 light)
 {
-    fine = dust.w > 0 ? fine : c; float along = floor((c.x - view.y) * view.x), up = (fine.y - view.z) * view.x; float ground = view.w; int row[8]; int n;
-    for (n = 0; n < 8; n++) { int r = (int)(floor(up + at[n].y) + at[n].w), h = (int)sizes[n].y; row[n] = n >= 3 && n < 7 && r >= h || n == 6 && r < 0 ? -1 : clamp(r, 0, h - 1); }
-    float ragged = colours.Load(int3(c.x, 8, 0)).r; bool cave = c.y <= ground - 34 || c.y < ground - 4 - 28 * ragged;
+    fine = dust.w > 0 ? fine : c; float along = floor((c.x - view.y) * view.x), up = (fine.y - view.z) * view.x; int row[8], raw = 0; int n;
+    for (n = 0; n < 8; n++) { int r = (int)(floor(up + at[n].y) + at[n].w), h = (int)sizes[n].y; if (n == 5) raw = r >= h ? -9999 : r; row[n] = n >= 3 && n < 7 && r >= h || n == 6 && r < 0 ? -1 : clamp(r < 0 ? -1 - r : r >= h ? 2 * h - 1 - r : r, 0, h - 1); }
+    float4 of_ = colours.Load(int3(c.x, 8, 0)); float ragged = of_.r, ground = floor(of_.g * 255 + .5) * 256 + floor(of_.b * 255 + .5); ground = ground < 1 ? view.w : ground - 16384; bool cave = c.y <= ground - 34 || c.y < ground - 4 - 28 * ragged;
     float3 found = 0; float lit = 1; bool seen = false; [unroll] for (n = 0; n < 6; n++)
     {
         if (seen || (n < 3) != cave || row[n] < 0) continue; int u = clamp(X(n, along, fine.x), 0, (int)sizes[n].x - 1); int i = (int)(layers[n].Load(int3(u, row[n], 0)).r * 255 + .5);
@@ -43,7 +43,7 @@ float3 Behind(int2 c, float2 fine, float3 light)
     {
         int u = clamp(X(7, along, fine.x), 0, (int)sizes[7].x - 1), i = max(1, (int)(layers[7].Load(int3(u, row[7], 0)).r * 255 + .5)); found = colours.Load(int3(i, 7, 0)).rgb * 255; lit = at[7].z;
         u = X(6, along, fine.x); if (sizes[6].z > 0) u &= (int)sizes[6].x - 1; if (row[6] >= 0 && u >= 0 && u < (int)sizes[6].x) { float4 q = layers[6].Load(int3(u, row[6], 0)); found = lerp(found, q.rgb * 255, q.a); }
-        float haze = .5 * exp(-max(0, row[5] < 0 ? 300 : row[5] - how.w + 30) / 46.); found = lerp(found, dust.rgb, haze);
+        float haze = .5 * exp(-max(0, raw == -9999 ? 300 : raw - how.w + 30) / 46.); found = lerp(found, dust.rgb, haze);
     }
     found = floor(found + .01); return light.r + light.g + light.b > .02 ? Lit(found, light * lit) : found;
 }

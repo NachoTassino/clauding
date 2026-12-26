@@ -26,6 +26,8 @@ public partial class App
     void Fit()
     {
         var (x, y) = Corner; PhysicsWorld.Origin = new Vector2(x, y) / CellsPerMetre; Backdrop.At = new Vector2(x, y); Backdrop.Slow = level == null ? Vector2.one : new Vector2((Wide - WideView) / (float)(Map.Wide - WideView), Backdrop.Begins / (level.map.start.y * Map.Point - 228f)); Backdrop.Begun = level == null ? Backdrop.Begins : level.map.start.y * Map.Point - 228; if (level != null) line = level.map.Line * Map.Point - y; Hang();
+        // (between two points of the map the ground goes from one to the other)
+        Backdrop.Tops = level == null ? null : Enumerable.Range(x, W).Select(c => { float p = (c + .5f) / Map.Point - .5f; int a = Math.Clamp((int)MathF.Floor(p), 0, Map.W - 1), b = Math.Min(Map.W - 1, a + 1); return (int)((Mathf.Lerp(level.map.top[a], level.map.top[b], Mathf.Clamp01(p - a)) + 1) * Map.Point) - y; }).ToArray();
         Sight.Sun(level == null ? null : Enumerable.Range(x, W).Select(c => (level.map.top[Math.Min(Map.W - 1, c / Map.Point)] + 1) * Map.Point - y).ToArray());
     }
 

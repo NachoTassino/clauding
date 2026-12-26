@@ -4,6 +4,7 @@
 
 - La sala del portal es más grande y tiene tres cápsulas de mejora: se elige una por nivel, y las otras dos se cierran.
 - Un punto blanco alrededor del jugador apunta siempre al portal.
+- Al subir se ve más cielo: el paisaje se hunde hasta que queda el vacío con la luna. Los huecos cerca de la superficie ya no muestran rayas en el fondo, y el relieve cercano de la luna no tiene más un bloque negro.
 - 36 perks, que se conservan de un nivel al otro y se guardan con la partida.
 - Las partidas guardadas en un nivel con la 0.2.0 no se pueden abrir: la sala del portal cambió de forma.
 
