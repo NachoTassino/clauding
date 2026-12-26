@@ -757,7 +757,7 @@ public partial class App : Script
                 if (o.who != player && o.who is not Actor && (o.who as Bodies.Body ?? bodies.list.Find(b => b.barrel != null && b.barrel == o.who)) is { cells.Count: > 0 } him && !Tells((him.x0 + him.x1) / 2, (him.y0 + him.y1) / 2)) continue;
                 // over the bar of its life, if it shows one
                 float gone = Mathf.Max(0, o.since - Harms.Window) / (float)Harms.Fading; bool bar_ = vitals && o.who is Bodies.Barrel;
-                bar.Harm(new Vector2(x + o.over.x * scale, y + (H - o.over.y) * scale - (bar_ ? 46 : 14) - gone * 26), o.says, 20 + Mathf.Min(10, o.sum / 20f) + o.pop * 7, 1 - gone);
+                bar.Harm(new Vector2(x + o.over.x * scale, y + (H - o.over.y) * scale - (bar_ ? 46 : 14) - gone * 26 - Mathf.Round(o.pop * 3) * scale), o.sum, Mathf.Max(2, scale * 3 / 2), 1 - gone);
             }
             if (measured != null)
             {

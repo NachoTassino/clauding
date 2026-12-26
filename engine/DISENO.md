@@ -364,7 +364,7 @@ El **muñeco de prueba** es un objeto prearmado (`Prop.still`): queda donde se l
 
 El daño y la vida son siempre **números enteros**. Si un modificador, la distancia o la velocidad dejan un decimal, se redondea para arriba. Lo que lastima de a poco (ácido, lava, fuego) se dice en puntos por segundo, y las fracciones de cada paso se guardan hasta juntar un punto (`Cells.Due`): 35 por segundo son 35 justos.
 
-Sobre lo que recibe daño (muñecos, barriles y el jugador, aunque sea inmortal) flota un **número** (`Harms.cs`). Mientras entre un golpe y el siguiente pase menos de 1,5 s, es el mismo y va sumando; después sube, se apaga, y el próximo empieza de cero. Lo que un barril pierde solo no se cuenta.
+Sobre lo que recibe daño (muñecos, barriles y el jugador, aunque sea inmortal) flota un **número** (`Harms.cs`). Mientras entre un golpe y el siguiente pase menos de 1,5 s, es el mismo y va sumando; después sube, se apaga, y el próximo empieza de cero. Lo que un barril pierde solo no se cuenta. Es rojo, de 4 × 6 puntos con una sombra negra debajo (dado con una imagen); los dígitos están dibujados en `Toolbar.Figures`.
 
 ## Inventario
 
@@ -451,6 +451,7 @@ Las pruebas sin ventana usan siempre el procesador.
 
 - `game/Painted.cs` guarda cada bloque de 64 × 64 ya pintado y lo copia mientras sus celdas sean las mismas; se comparan todas, así que nadie tiene que avisar que cambió algo. Lo que cambia solo (líquido, gas, fuego, calor, carga, objetos, el jugador) se pinta siempre.
 - `Glow` vuelve a mirar qué da luz solo en los bloques donde algo cambió, y no calcula nada donde no hay ninguna luz.
+- Las imágenes sueltas (el astronauta, la luz, los textos) van a la placa por un buffer que se conserva (`Card.Update`), y solo si cambiaron.
 - La vista (`Sight`) va de a cuadros de 2 × 2 celdas, y la placa los suaviza.
 - El nivel siguiente se arma mientras se juega (`Level.Ready`), en un núcleo solo y con baja prioridad: cruzar el portal lleva unos 90 ms y no 1200.
 - `--try-input` controla que lo guardado sea igual a lo pintado de cero (`App.Stale`).

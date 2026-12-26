@@ -201,16 +201,18 @@ public class Toolbar
         big ??= new GUIStyle(GUI.skin.label) { fontSize = 13, padding = new RectOffset(), alignment = TextAnchor.MiddleCenter, wordWrap = false };
     }
 
-    // a number of harm, its foot at the middle of `at`
-    GUIStyle harm;
-    public void Harm(Vector2 at, string text, float size, float shown)
+    // a number of harm, its foot at the middle of `at`: figures of 4 x 6 dots, red, with a black one under each, all in one picture. `dot`: how large, in pixels of the window
+    static readonly string[] Figures = { ".##.#..##..##..##..#.##.", "..#..##...#...#...#..###", ".##.#..#...#..#..#..####", "###....#.##....#...####.", "..##.#.##..#####...#...#", "#####...###....##..#.##.", ".##.#...#.#.##.##..#.##.", "####...#..#...#..#...#..", ".##.#..#.##.#..##..#.##.", ".##.#..##.##.#.#...#.##." };
+    const int Wide = 4, High = 7; static Texture2D figures;
+    static void Draw()
     {
-        harm ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter, fontStyle = FontStyle.Bold, wordWrap = false, padding = new RectOffset() };
-        harm.fontSize = Mathf.RoundToInt(size);
-        var r = new Rect(Mathf.Round(at.x) - 100, Mathf.Round(at.y) - 60, 200, 60);
-        harm.normal.textColor = new Color(.08f, .03f, .03f, shown);
-        foreach (var (u, v) in new[] { (-2, 0), (2, 0), (0, -2), (0, 2) }) GUI.Label(new Rect(r.x + u, r.y + v, r.width, r.height), text, harm);
-        harm.normal.textColor = new Color(1, .86f, .42f, shown); GUI.Label(r, text, harm);
+        figures = new Texture2D(Wide * 10, High) { filterMode = FilterMode.Point }; bool On(int n, int x, int y) => y >= 0 && y < High - 1 && Figures[n][y * Wide + x] == '#';
+        for (int n = 0; n < 10; n++) for (int y = 0; y < High; y++) for (int x = 0; x < Wide; x++) figures.SetPixel(n * Wide + x, High - 1 - y, On(n, x, y) ? new Color32(208, 7, 7, 255) : On(n, x, y - 1) ? new Color32(7, 7, 7, 255) : default(Color32));
+    }
+    public void Harm(Vector2 at, int sum, int dot, float shown)
+    {
+        if (figures == null) Draw(); int many = 1; for (int k = sum; k >= 10; k /= 10) many++; float x = Mathf.Round(at.x - (many * (Wide + 1) - 1) * dot * .5f), y = Mathf.Round(at.y) - High * dot; GUI.color = new Color(1, 1, 1, shown);
+        for (int k = many - 1; k >= 0; k--, sum /= 10) GUI.DrawPart(new Rect(x + k * (Wide + 1) * dot, y, Wide * dot, High * dot), figures, sum % 10 * Wide, 0, Wide, High); GUI.color = Color.white;
     }
 
     // the life of an object, over it: `at` is the middle of its top, in pixels of the window; how fast it goes, over that

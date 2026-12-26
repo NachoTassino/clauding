@@ -18,7 +18,7 @@ namespace Engine
         {
             if (era != Window.era) { era = Window.era; made = IntPtr.Zero; }      // the card was lost, and all that was in it
             if (made == IntPtr.Zero) { made = Sdl.SDL_CreateTexture(Window.renderer, Sdl.Rgba, 1, width, height); if (made == IntPtr.Zero) throw new Exception("no texture: " + Sdl.Error); Sdl.SDL_SetTextureScaleMode(made, filterMode == FilterMode.Point ? 0 : 1); Sdl.SDL_SetTextureBlendMode(made, 1); changed = true; }
-            if (changed) { var part = new Sdl.IRect { x = first, y = low, w = (until == 0 ? width : until) - first, h = (top == 0 ? height : top) - low }; fixed (Color32* p = pixels) Sdl.SDL_UpdateTexture(made, (IntPtr)(&part), p + low * width + first, width * 4); changed = false; }
+            if (changed) { var part = new Sdl.IRect { x = first, y = low, w = (until == 0 ? width : until) - first, h = (top == 0 ? height : top) - low }; fixed (Color32* p = pixels) if (!Card.Update(made, p + low * width + first, part, width, part.w == width && part.h == height)) Sdl.SDL_UpdateTexture(made, (IntPtr)(&part), p + low * width + first, width * 4); changed = false; }
             return made;
         }
         internal void Free() { if (made != IntPtr.Zero && era == Window.era) Sdl.SDL_DestroyTexture(made); made = IntPtr.Zero; }
@@ -112,10 +112,12 @@ namespace Engine
         public static void Fill(Rect r, Color c) { if (Window.renderer == IntPtr.Zero) return; Ink(c); var to = new Sdl.FRect { x = r.x, y = r.y, w = r.width, h = r.height }; Sdl.SDL_RenderFillRect(Window.renderer, ref to); }
 
         public static void DrawTexture(Rect at, Texture t) => Lay(On(at), t, color);
-        static void Lay(Sdl.FRect to, Texture t, Color c)
+        // only a part of it, in its own pixels from the bottom left
+        public static unsafe void DrawPart(Rect at, Texture t, int x, int y, int w, int h) { var part = new Sdl.FRect { x = x, y = y, w = w, h = h }; Lay(On(at), t, color, (IntPtr)(&part)); }
+        static void Lay(Sdl.FRect to, Texture t, Color c, IntPtr part = default)
         {
             if (to.w == 0 || to.h == 0) return; var made = t.Ready();
-            Sdl.SDL_SetTextureColorModFloat(made, c.r, c.g, c.b); Sdl.SDL_SetTextureAlphaModFloat(made, c.a); Sdl.SDL_RenderTextureRotated(Window.renderer, made, IntPtr.Zero, ref to, 0, IntPtr.Zero, 2);
+            Sdl.SDL_SetTextureColorModFloat(made, c.r, c.g, c.b); Sdl.SDL_SetTextureAlphaModFloat(made, c.a); Sdl.SDL_RenderTextureRotated(Window.renderer, made, part, ref to, 0, IntPtr.Zero, 2);
         }
 
         // the letters are made at the size they are seen at, not stretched
@@ -136,14 +138,14 @@ namespace Engine
         // the model over the room: hard pixels, a dark line one cell wide round it, and over both the liquid it is in
         public static void DrawTexture(Rect at, RenderTexture model, Material with)
         {
-            int w = model.width, h = model.height; made ??= new Texture2D(w, h) { filterMode = FilterMode.Point }; var line = new Color(.03f, .025f, .045f); bool There(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && model.pixels[y * w + x].a > 127;
+            int w = model.width, h = model.height; made ??= new Texture2D(w, h) { filterMode = FilterMode.Point }; bool other = false; var line = new Color(.03f, .025f, .045f); bool There(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && model.pixels[y * w + x].a > 127;
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                 {
-                    int i = y * w + x; bool on = There(x, y); if (!on && !There(x + 1, y) && !There(x - 1, y) && !There(x, y + 1) && !There(x, y - 1)) { made.pixels[i] = default; continue; }
-                    Color veil = with.veil.pixels[i], c = Color.Lerp(on ? model.pixels[i] : line, veil, veil.a); c.a = 1; made.pixels[i] = c;
+                    int i = y * w + x; bool on = There(x, y); if (!on && !There(x + 1, y) && !There(x - 1, y) && !There(x, y + 1) && !There(x, y - 1)) { other |= made.pixels[i].a != 0; made.pixels[i] = default; continue; }
+                    Color veil = with.veil.pixels[i], c = Color.Lerp(on ? model.pixels[i] : line, veil, veil.a); c.a = 1; Color32 now = c; if (!now.Equals(made.pixels[i])) { made.pixels[i] = now; other = true; }
                 }
-            made.Apply(); GUI.DrawTexture(at, made);
+            if (other) made.Apply(); GUI.DrawTexture(at, made);
         }
     }
 

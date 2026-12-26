@@ -48,7 +48,7 @@ static unsafe class Card
     public static bool able, turned;                    // there is one that can; and that it is another who draws from now on
     public static bool on;                              // it is the card that puts the room together
     static IntPtr device, shader, sampler, state; static int wide, high;       // of the textures of the room: a little larger than what is seen
-    enum T { Room, Mask, Over, Lamps, Layer, Colours = 12, Air, All } static readonly IntPtr[] made = new IntPtr[(int)T.All]; static readonly (int w, int h, bool bytes)[] sizes = new (int, int, bool)[(int)T.All]; static bool stale; static IntPtr carrier; static uint carries;
+    enum T { Room, Mask, Over, Lamps, Layer, Colours = 12, Air, All } static readonly IntPtr[] made = new IntPtr[(int)T.All]; static readonly (int w, int h, bool bytes)[] sizes = new (int, int, bool)[(int)T.All]; static bool stale; static IntPtr carrier, porter; static uint carries, ports;
     const uint Bytes = 0x13000801;                      // SDL_PIXELFORMAT_INDEX8
 
     // what draws on that window with it; nothing when it cannot
@@ -64,9 +64,9 @@ static unsafe class Card
     }
     static IntPtr No(string what) { Program.Log("the card does not put the room together, no " + what + ": " + Sdl.Error); return IntPtr.Zero; }
     // before the drawing goes, with its textures: what is ours on the card
-    public static void Let() { Drop(); if (device == IntPtr.Zero) return; if (carrier != IntPtr.Zero) SDL_ReleaseGPUTransferBuffer(device, carrier); if (sampler != IntPtr.Zero) SDL_ReleaseGPUSampler(device, sampler); if (shader != IntPtr.Zero) SDL_ReleaseGPUShader(device, shader); carrier = sampler = shader = IntPtr.Zero; }
+    public static void Let() { Drop(); if (device == IntPtr.Zero) return; if (carrier != IntPtr.Zero) SDL_ReleaseGPUTransferBuffer(device, carrier); if (porter != IntPtr.Zero) SDL_ReleaseGPUTransferBuffer(device, porter); porter = IntPtr.Zero; ports = 0; if (sampler != IntPtr.Zero) SDL_ReleaseGPUSampler(device, sampler); if (shader != IntPtr.Zero) SDL_ReleaseGPUShader(device, shader); carrier = sampler = shader = IntPtr.Zero; }
     // and after it, the card itself
-    public static void Gone() { if (device != IntPtr.Zero) SDL_DestroyGPUDevice(device); device = IntPtr.Zero; on = able = false; state = shader = sampler = IntPtr.Zero; wide = high = 0; carrier = IntPtr.Zero; carries = 0; Array.Clear(made); Array.Clear(sizes); }
+    public static void Gone() { if (device != IntPtr.Zero) SDL_DestroyGPUDevice(device); device = IntPtr.Zero; on = able = false; state = shader = sampler = IntPtr.Zero; wide = high = 0; carrier = porter = IntPtr.Zero; carries = ports = 0; Array.Clear(made); Array.Clear(sizes); }
 
     static void Make(T t, int w, int h, bool bytes = false)
     {
@@ -89,6 +89,15 @@ static unsafe class Card
             var from = new From { buffer = carrier, at = at, across = (uint)even, rows = (uint)a.h }; var region = new Region { texture = Of(a.t), w = (uint)a.w, h = (uint)a.h, d = 1 }; SDL_UploadToGPUTexture(pass, ref from, ref region, true); at += (uint)(a.h * even * bytes + 511 & ~511);
         }
         SDL_UnmapGPUTransferBuffer(device, carrier); SDL_EndGPUCopyPass(pass); if (!SDL_SubmitGPUCommandBuffer(commands)) throw new InvalidOperationException("the card does nothing: " + Sdl.Error);
+    }
+    // a picture of SDL's own that has changed, in a buffer that is kept as well: it would make one and throw it away each time. `whole`: nothing of what was there stays. False where there is no card that does it
+    public static bool Update(IntPtr texture, Color32* from, Sdl.IRect part, int row, bool whole)
+    {
+        if (device == IntPtr.Zero) return false; if (part.w <= 0 || part.h <= 0) return true; var into = SDL_GetPointerProperty(SDL_GetTextureProperties(texture), "SDL.texture.gpu.texture", IntPtr.Zero); if (into == IntPtr.Zero) return false;
+        int even = Even(part.w, 4); uint size = (uint)(even * part.h * 4); if (size > ports) { if (porter != IntPtr.Zero) SDL_ReleaseGPUTransferBuffer(device, porter); var i = new BufferInfo { size = ports = Math.Max(size + size / 4, 65536) }; porter = SDL_CreateGPUTransferBuffer(device, ref i); if (porter == IntPtr.Zero) { ports = 0; return false; } }
+        var to = SDL_MapGPUTransferBuffer(device, porter, true); if (to == null) return false; for (int y = 0; y < part.h; y++) Buffer.MemoryCopy(from + y * row, (Color32*)to + y * even, part.w * 4, part.w * 4); SDL_UnmapGPUTransferBuffer(device, porter);
+        var commands = SDL_AcquireGPUCommandBuffer(device); if (commands == IntPtr.Zero) return false; var pass = SDL_BeginGPUCopyPass(commands);
+        var what = new From { buffer = porter, across = (uint)even, rows = (uint)part.h }; var region = new Region { texture = into, x = (uint)part.x, y = (uint)part.y, w = (uint)part.w, h = (uint)part.h, d = 1 }; SDL_UploadToGPUTexture(pass, ref what, ref region, whole); SDL_EndGPUCopyPass(pass); return SDL_SubmitGPUCommandBuffer(commands);
     }
     static int Even(int w, int bytes) => (w * bytes + 255 & ~255) / bytes;
     static IntPtr Of(T t) => SDL_GetPointerProperty(SDL_GetTextureProperties(made[(int)t]), "SDL.texture.gpu.texture", IntPtr.Zero);
