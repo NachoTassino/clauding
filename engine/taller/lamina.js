@@ -1,6 +1,5 @@
-// A character sheet of whoever is on the page: views, details and poses drawn large, with ink where one part ends and another begins. In the page's console, once it is served by exportar.py from a folder that has this file:
-// await import('./lamina.js').then(m => m.sheet({ file, title, rows })) ; each row: { high, panels: [{ wide, name, act, t, yaw, pitch, at: [x, y, z], tall, notes, small, o }] }
-export async function sheet({ file, title, under, rows, wide = 2400, light = 1.3 }) {
+// A character sheet of whoever is on the page: views, details and poses drawn large, with ink where one part ends and another begins. foto.mjs makes it. Each row: { high, panels: [{ wide, name, act, t, yaw, pitch, at: [x, y, z], tall, notes, small, o }] }
+export async function sheet({ title, under, rows, wide = 2400, light = 1.3 }) {
   const { gl, scene, turn, earth, mite, o, small } = window.taller, W = wide, pad = 34, gap = 18, top = 150, H = top + rows.reduce((h, r) => h + r.high + gap, 0) + pad, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); await document.fonts.load('700 60px Rajdhani'); await document.fonts.load('400 20px Inter');
   g.fillStyle = '#121c26'; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(80,130,140,.10)'; g.lineWidth = 1; for (let x = 20; x < W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 20; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } g.strokeStyle = '#4f7f88'; g.lineWidth = 3; g.strokeRect(14, 14, W - 28, H - 28);
   g.textAlign = 'center'; g.fillStyle = '#e6dfc4'; g.font = '700 62px Rajdhani'; g.fillText(title, W / 2, 78); g.fillStyle = '#6fa3b0'; g.font = '700 28px Rajdhani'; g.fillText(under, W / 2, 118);
@@ -24,5 +23,10 @@ export async function sheet({ file, title, under, rows, wide = 2400, light = 1.3
       g.strokeStyle = '#5b8b95'; g.lineWidth = 3; g.strokeRect(x, y, w, r.high); g.fillStyle = '#0c161d'; g.fillRect(x + 2, y + h, w - 4, 46); g.beginPath(); g.moveTo(x, y + h); g.lineTo(x + w, y + h); g.stroke(); g.textAlign = 'center'; g.fillStyle = '#e6dfc4'; g.font = '700 28px Rajdhani'; g.fillText(p.name, x + w / 2, y + h + 34); x += w + gap;
     } y += r.high + gap;
   }
-  if (file) { const d = g.getImageData(0, 0, W, H); const r = await fetch('/', { method: 'POST', headers: { 'x-sheet': JSON.stringify({ name: file, w: W, h: H, ax: 0, ay: 0, W, H }) }, body: new Uint8Array(d.data.buffer) }); return W + 'x' + H + ' ' + r.status; } return cv;
+  return cv;
+}
+// the usual sheet of any of them: five views, three moments of each thing it does, and how it looks in the game
+export function usual() {
+  const it = taller.IT, L = it.look('quieto'), at = [L.at[0], L.at[1], 0], tall = L.far * .50, view = (name, yaw, pitch) => ({ wide: 1, name, yaw, pitch, at, tall }), acts = Object.entries(it.acts || { Caminar: 'caminar', Atacar: 'atacar', Morir: 'morir' }).filter(([, a]) => a !== 'quieto' && a !== 'trepar').slice(0, 3), times = a => a === 'caminar' ? [0, .33, .66].map(k => k * (it.cycle || 1)) : [1, 2, 4].map(i => ((it.when || {})[a] || [.2, .5, .8, 1.1, 1.5])[a === 'morir' ? i + 3 : i]);
+  return [{ high: 560, panels: [view('FRENTE', Math.PI / 2, .06), view('TRES CUARTOS', .9, .15), view('COSTADO', 0, .04), view('ATRÁS', -Math.PI / 2, .06), view('ARRIBA', 0, 1.5)] }, ...acts.map(([n, a]) => { const l = it.look(a); return { high: 520, panels: times(a).map((t, i) => ({ wide: 1, name: n.toUpperCase() + ' ' + (i + 1), act: a, t: t ?? 1, yaw: .4, pitch: .1, at: [l.at[0], l.at[1], 0], tall: l.far * .52 })) }; }), { high: 420, panels: [{ wide: 1, name: 'EN EL JUEGO', small: Math.max(2, Math.min(7, Math.floor(330 / (taller.variants()[0].size || taller.o.size) / 1.3))), poses: [['quieto', .3], ...acts.flatMap(([, a]) => times(a).slice(0, 2).map(t => [a, t ?? 1]))] }] }];
 }

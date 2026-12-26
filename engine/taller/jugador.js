@@ -7,7 +7,6 @@ const MATS = {
   visor: paint({ base: '#1c8fa0', dark: '#0f5a68', flesh: '#4ff0ff', spec: .8, bump: 0, shine: 1, lit: .95, seed: 8 }), lamp: paint({ base: '#fff4d6', dark: '#ffe6ac', flesh: '#fff2cc', spec: .3, bump: 0, lit: .9, seed: 9 }), plasma: new THREE.MeshBasicMaterial({ color: '#d8f6ff', transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false }), haze: new THREE.MeshBasicMaterial({ color: '#28b8e0', transparent: true, opacity: .38, blending: THREE.AdditiveBlending, depthWrite: false }),
   beam: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { much: { value: 1 } }, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;uniform float much;void main(){float k=1.-p.x/9.;gl_FragColor=vec4(vec3(1.,.93,.74),k*k*.08*much);}' })
 };
-const SKINS = { jugador: {} };
 // the suits to choose from: plates, body and what is loud, each from its light to its dark
 const SUITS = [
   { name: 'Naranja', plate: ['#a6a6a8', '#8b8c8f'], body: ['#66676c', '#4f5055'], loud: ['#f57a12', '#d9600a'] }, { name: 'Amarillo', plate: ['#a6a6a8', '#8b8c8f'], body: ['#6e7074', '#54565a'], loud: ['#f4c01c', '#d69c0f'] }, { name: 'Rojo', plate: ['#a6a5a2', '#8a8986'], body: ['#6c6a6a', '#535152'], loud: ['#e23a24', '#b82814'] }, { name: 'Grafito', plate: ['#6d7278', '#565a60'], body: ['#4c4f55', '#3a3d42'], loud: ['#f57a12', '#d9600a'] }
@@ -167,9 +166,8 @@ function Player() {
   }
   return { rig, meshes, pose, ground };
 }
-const PC = v => Math.round(v * 100) + ' %';
 const IT = {
-  name: 'El jugador', make: Player, born: {}, skins: SKINS, skinned: [], first: 'jugador', span: 24, unit: 10, high: per => Math.round(per * 7), old: [0, 0, 0], light: 1.16, fast: 1, thumb: [44, 34, 21], says: 'En el juego, junto al astronauta de hoy',
+  name: 'El jugador', side: 'Jugador', make: Player, born: {}, forms: { jugador: {} }, cycle: .56, when: { atacar: [0, .06, .12, .2, .28], morir: [.2, .5, .8, 1.2, 1.5, 1.8, 2.2, 4] }, span: 24, unit: 10, high: per => Math.round(per * 7), light: 1.16, fast: 1, thumb: [44, 34, 21], says: 'En el juego, junto al astronauta de hoy',
   acts: { 'Quieto': 'quieto', 'Correr': 'caminar', 'Saltar': 'saltar', 'Propulsor': 'volar', 'Nadar': 'nadar', 'Disparar': 'atacar', 'Caer y levantarse': 'caer', 'Morir': 'morir' }, looks: SUITS, looksName: 'Colores del traje',
   extra: ['#f57a12', '#d9600a', '#a85008', '#ffb060', '#a6a6a8', '#8b8c8f', '#c8c9ca', '#e2e3e4', '#66676c', '#4f5055', '#303135', '#1d1e21', '#e23a24', '#7d7560', '#544e3e', '#3f4249', '#2a2c32', '#8b8f90', '#565b60', '#9a9d98', '#c4c8c4', '#6c7072', '#4ff0ff', '#1c8fa0', '#e08a4a', '#c56a34', '#9a4c28', '#6b3420', '#efe8d6', '#d9d2bf', '#b0a792', '#857d6c', '#5d6a58', '#3a443a', '#35363c', '#1c1d22', '#8a9096', '#3f6480', '#28425a', '#74805a', '#4c5640', '#a03a26', '#c9a23a', '#6fe9ff', '#1b4c5a', '#ffb454', '#fff2cc'], wet: [222, 206, 255], shines: (id, q) => id === 47 || id === 46 && q[0] + q[1] + q[2] > 330,
   look: act => ({ far: act === 'volar' || act === 'saltar' || act === 'nadar' ? 32 : 25, at: act === 'morir' || act === 'caer' ? [0, 3.8] : act === 'saltar' ? [0, 6.5] : act === 'volar' || act === 'nadar' ? [0, 7] : [0, 5] }),

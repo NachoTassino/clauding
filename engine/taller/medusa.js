@@ -8,7 +8,6 @@ const MATS = {
   glass: new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uDead: shared.uDead, uGlow: shared.uGlow }, vertexShader: 'varying vec3 n,v;void main(){vec4 m=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-m.xyz;gl_Position=projectionMatrix*m;}',
     fragmentShader: 'varying vec3 n,v;uniform float uDead,uGlow;void main(){vec3 a=normalize(n),b=normalize(v);float d=abs(dot(a,b)),e=pow(1.-d,2.);float s=pow(max(0.,dot(a,normalize(normalize(vec3(-.45,.8,.6))+b))),60.);vec3 c=mix(vec3(.42,.82,.84),vec3(.5,.55,.55),uDead)*(.85+.4*uGlow*(1.-uDead));gl_FragColor=vec4(c+s,clamp(.05+.85*e+s*.9,0.,.95));}' })
 };
-const SKINS = { medusa: {} };
 // from where to where each setting goes
 const BORN = { size: [38, 48], legs: [.9, 1.25], arms: [.75, 1.25], glow: [.6, 1.5], tone: [0, .8] };
 const TONES = [['#d0489a', '#6d2264', '#b23a8c', '#d95a9c'], ['#8a56cc', '#3a2470', '#7446b4', '#a468cc']].map(l => l.map(hex));
@@ -68,9 +67,8 @@ function Jelly() {
   }
   return { rig, meshes, pose, ground };
 }
-const PC = v => Math.round(v * 100) + ' %', TALL = v => v.toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' celdas de alto';
 const IT = {
-  name: 'Medusa de vacío', make: Jelly, born: BORN, skins: SKINS, skinned: [], first: 'medusa', span: 24, unit: 11.4, high: per => Math.round(per * 8), old: [26, 32, 31], fast: 1, best: 7, thumb: [60, 60, 32], acts: { 'Quieta': 'quieto', 'Nadar': 'caminar', 'Atacar': 'atacar', 'Morir': 'morir' },
+  name: 'Medusa de vacío', side: 'Abismo', level: 2, make: Jelly, born: BORN, forms: { medusa: {} }, cycle: 1.35, rest: 1.9, floats: 2.6, when: { atacar: [.3, .7, .95, 1.3, 1.7], morir: [.15, .5, .8, 1.1, 1.4, 1.8, 2.3, 3.4] }, span: 24, unit: 11.4, high: per => Math.round(per * 8), fast: 1, best: 7, thumb: [60, 60, 32], acts: { 'Quieta': 'quieto', 'Nadar': 'caminar', 'Atacar': 'atacar', 'Morir': 'morir' },
   extra: ['#2c1030', '#5a1c52', '#8f2f78', '#c4468f', '#e873a4', '#f7a48c', '#ffd08a', '#fff0c0', '#5a3a94', '#8a5cc8', '#b48ae0', '#4fb0b8', '#8fe4e0', '#c8fbf4', '#cfdcff', '#6f86c0'], wet: [190, 246, 255], shines: (id, q) => id === 46 || id === 47 || id === 13 || id === 12 && q[0] + q[1] + q[2] > 330,
   look: act => ({ far: act === 'morir' ? 30 : 29, at: act === 'morir' ? [0, 4.5] : [act === 'atacar' ? 2 : 0, 7.2] }),
   knobs: [['size', 'Tamaño en el juego', 26, 70, 1, 42, TALL], ['legs', 'Largo de los hilos', .5, 1.4, .05, 1, PC], ['arms', 'Largo de los brazos', .4, 1.5, .05, 1, PC], ['glow', 'Brillo', 0, 2, .1, 1, PC], ['tone', 'Color: de rosa a violeta', 0, 1, .05, 0, PC], ['rough', 'Terreno irregular', 0, 1.5, .1, 1, PC], ['speed', 'Velocidad', 0, 1.5, .1, 1, PC]]

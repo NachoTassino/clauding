@@ -7,7 +7,7 @@ const NOISE = `
 float hash(vec3 p){ p=fract(p*.3183099+vec3(.1,.17,.13)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float noise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float fbm(vec3 p){ return noise(p)*.52+noise(p*2.03+3.1)*.29+noise(p*4.1+7.7)*.19; }`;
-const shared = { uWear: { value: 1 }, uGlow: { value: .35 }, uTime: { value: 0 }, uCalm: { value: 1 }, uBorn: { value: 0 }, uSmall: { value: 0 }, uDead: { value: 0 } };      // uCalm: how much of the grain is left; for so few cells as in the game, less. uBorn: where its stains fall, in each others; uSmall: seen as small as in the game, where only what is large is seen; uDead: how far its colours are gone
+const shared = { uWear: { value: 1 }, uGlow: { value: .35 }, uTime: { value: 0 }, uCalm: { value: 1 }, uBorn: { value: 0 }, uSmall: { value: 0 }, uDead: { value: 0 }, uTint: { value: new THREE.Color(.72, 1, .22) } };      // uCalm: how much of the grain is left; for so few cells as in the game, less. uBorn: where its stains fall, in each others; uSmall: seen as small as in the game, where only what is large is seen; uDead: how far its colours are gone; uTint: of what the veins shine
 const hex = c => new THREE.Color(c);
 function paint(o) {
   return new THREE.ShaderMaterial({
@@ -15,7 +15,7 @@ function paint(o) {
     uniforms: { ...shared, uBase: { value: hex(o.base) }, uDark: { value: hex(o.dark) }, uRust: { value: hex(o.rust || o.dark) }, uMoss: { value: hex(o.moss || o.base) }, uRim: { value: hex(o.rim || o.base) }, uFlesh: { value: hex(o.flesh || o.base) }, uFine: { value: o.fine || 0 }, uLit: { value: o.lit || 0 }, uSpec: { value: o.spec ?? .35 }, uBump: { value: o.bump ?? .5 }, uVein: { value: o.vein || 0 }, uShine: { value: o.shine || 0 }, uSeed: { value: o.seed || 0 }, uScale: { value: o.scale || 1 }, uGrain: { value: V(...(o.grain || [1, 1, 1])) } },
     vertexShader: `attribute float aEdge, aGroove, aFlesh; attribute vec3 aOwn, aHard; attribute float aCut; varying vec3 vD; varying float vC; varying vec3 vP, vN, vV; varying float vE, vG, vF, vZ; uniform float uSeed; uniform vec3 uGrain;
       void main(){ vP=(position+aOwn)*uGrain+uSeed*7.; vN=normalMatrix*normal; vec4 m=modelViewMatrix*vec4(position,1.); vV=-m.xyz; vD=aHard; vC=aCut; vE=aEdge; vG=aGroove; vF=aFlesh; vZ=(modelMatrix*vec4(position,1.)).z; gl_Position=projectionMatrix*m; }`,
-    fragmentShader: NOISE + `varying vec3 vP, vN, vV; varying float vE, vG, vF, vZ, vC; varying vec3 vD; uniform vec3 uBase,uDark,uRust,uMoss,uRim,uFlesh; uniform float uWear,uGlow,uTime,uSpec,uBump,uVein,uShine,uScale; uniform mat3 normalMatrix; uniform float uCalm, uBorn, uSmall, uFine, uLit, uDead;
+    fragmentShader: NOISE + `varying vec3 vP, vN, vV; varying float vE, vG, vF, vZ, vC; varying vec3 vD; uniform vec3 uBase,uDark,uRust,uMoss,uRim,uFlesh; uniform float uWear,uGlow,uTime,uSpec,uBump,uVein,uShine,uScale; uniform mat3 normalMatrix; uniform float uCalm, uBorn, uSmall, uFine, uLit, uDead; uniform vec3 uTint;
 #define uTurn normalMatrix
       void main(){
         vec3 q=vP*uScale; float big=fbm(q*.55), mid=fbm(q*1.35+11.), fine=mix(.5,fbm(q*3.1+5.),uCalm);
@@ -27,7 +27,7 @@ function paint(o) {
         vec3 v=normalize(vV), l=normalize(vec3(-.35,.85,.55)); float d=dot(n,l), key=smoothstep(-.25,.95,d); vec3 light=vec3(.16,.19,.25)+vec3(.92,.86,.78)*key*key+vec3(.16,.10,.20)*max(0.,dot(n,vec3(.6,-.5,.3)));
         c*=light; float s=pow(max(0.,dot(n,normalize(l+v))),uShine>0.?90.:22.)*uSpec*(.3+.9*fine); c+=s*vec3(.80,.88,.84); c+=pow(1.-max(0.,dot(n,v)),3.)*vec3(.13,.19,.21)*(.4+.6*max(0.,n.y));
         c*=mix(.5,1.,smoothstep(-3.6,-.2,vZ));
-        if(uVein>0.){ float k=abs(fbm(vP*1.15+3.)-.47), w=smoothstep(.030+.07*uSmall,.004+.03*uSmall,k); c=mix(c,vec3(.72,1.,.22)*1.25,w*uGlow*uVein); c+=vec3(.35,.55,.08)*smoothstep(.13,.0,k)*uGlow*.55*uVein; }
+        if(uVein>0.){ float k=abs(fbm(vP*1.15+3.)-.47), w=smoothstep(.030+.07*uSmall,.004+.03*uSmall,k); c=mix(c,uTint*1.25,w*uGlow*uVein); c+=uTint*.5*smoothstep(.13,.0,k)*uGlow*.55*uVein; }
         c+=uFlesh*vF*uLit*uGlow; c=mix(c,dot(c,vec3(.35,.45,.2))*vec3(1.12,.90,.80),uDead);
         gl_FragColor=vec4(c,1.); }`
   });
@@ -71,3 +71,4 @@ function hanging(put, off, n, sides, wide, thick, turns, warm, edged) {
 // How each one is born: from where to where every setting goes. `variants`: so many, that share out each range among them in an order of its own, so that no two are alike and the ends are all there
 const born = (BORN, dice) => { const o = {}; for (const k in BORN) o[k] = lerp(...BORN[k], dice()); o.born = Math.floor(dice() * 99); return o; };
 function variants(BORN, n) { const dice = chance(20), all = Array.from({ length: n }, () => ({})); for (const k in BORN) { const order = all.map((_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(dice() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } order.forEach((at, i) => all[at][k] = lerp(...BORN[k], i / (n - 1))); } all.forEach((o, i) => o.born = i * 7 % 13); return all; }
+const PC = v => Math.round(v * 100) + ' %', CELLS = v => v.toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' celdas de largo', TALL = v => v.toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' celdas de alto';

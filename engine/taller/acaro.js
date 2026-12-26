@@ -102,9 +102,11 @@ function Mite() {
 }
 
 // what the page needs to know of it. `span`: how much of the world its picture takes, `unit`: how long it is, `high`: how high its middle is over what it stands on, in cells; `old`: the picture it had before
-const PC = v => Math.round(v * 100) + ' %', CELLS = v => v.toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' celdas de largo';
+// the same mite in other paint; `glow`: what shines in its belly, and drips
+function dressed(form) { const k = SKINS[form]; for (const m of ['shell', 'shield', 'leg', 'helm']) for (const [u, c] of [['uBase', k.base], ['uDark', k.dark], ['uRust', k.rust], ['uMoss', k.moss]]) if (c) MATS[m].uniforms[u].value.set(c); if (k.glow) { shared.uTint.value.set(k.glow); MATS.drool.color.set(k.glow); } return Mite(); }
 const IT = {
-  name: 'Ácaro de casco', make: Mite, born: BORN, skins: SKINS, skinned: ['shell', 'shield', 'leg', 'helm'], first: 'acaro', span: 19, unit: 12.2, high: () => 5, old: [22, 11, 12], fast: 1.5, extra: [], thumb: [40, 26, 15],
+  name: 'Ácaro de casco', side: 'Plaga', make: dressed, born: BORN, many: 12, turns: 16, cycle: 1 / 3.1, rest: TAU / 2.1, when: { atacar: [.3, .7, .98, 1.12, 1.42], morir: [0, 1, 2, 3, 4, 5, 6, 7].map(i => .12 + i / 7 * 2.5) },
+  forms: { acaro: { name: 'Ácaro de casco', level: 1 }, acaro_acido: { name: 'Ácaro corrosivo', level: 2, wet: [184, 255, 58], extra: ['#b8ff3a', '#7fae24'] }, acaro_chispa: { name: 'Ácaro eléctrico', level: 2, wet: [111, 230, 255], extra: ['#6fe6ff', '#3a9cc0', '#c8f6ff'] } }, shines: (id, q) => id === 20 && Math.max(...q.slice(0, 3)) > 190, span: 19, unit: 12.2, high: () => 5, fast: 1.5, extra: [], thumb: [40, 26, 15],
   look: act => ({ far: act === 'atacar' ? 33 : 28, at: act === 'trepar' ? [-2, 0] : [0, act === 'atacar' ? 4.6 : 3.2] }),
   knobs: [['size', 'Tamaño en el juego', 22, 64, .5, 26, CELLS], ['legs', 'Largo de las patas', .6, 1.4, .05, .75, PC], ['thorns', 'Púas', 0, 2, .1, 1, PC], ['eyes', 'Ojos', .6, 1.7, .05, .75, PC], ['drool', 'Baba', 0, 2, .1, .3, PC], ['wear', 'Óxido y moho', 0, 1.4, .1, 1, PC], ['glow', 'Brillo de la panza', 0, 2, .1, 1, PC], ['rough', 'Terreno irregular', 0, 1.5, .1, 1, PC], ['speed', 'Velocidad', 0, 1.5, .1, 1, PC]]
 };

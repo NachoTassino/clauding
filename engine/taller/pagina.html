@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>/*NAME*/ en 3D</title>
-<meta name="claude:search" content="Taller de una criatura de videojuego: /*NAME*/, modelada en 3D, que se gira con el mouse y camina, trepa, ataca y muere. Al lado se ve en pixel art al tamaño del juego, junto al astronauta. Controles para el tamaño, las patas y las púas. También: visor de modelo, sprite, creature viewer.">
+<title>Criaturas de Corefall en 3D</title>
+<meta name="claude:search" content="Taller con todas las criaturas de un videojuego de terror espacial, modeladas en 3D: se elige una de la lista, se gira con el mouse y camina, trepa, vuela, ataca y muere. Al lado se ve en pixel art al tamaño del juego. Bichos, drones, soldados, gólems, jefes y el jugador. También: visor de modelos, bestiario, sprites, creature viewer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#0b1519;--up:#122229;--line:#2b4952;--ink:#e4efee;--dim:#93adb1;--hot:#e0b25c}
@@ -24,41 +24,49 @@ label{display:grid;grid-template-columns:1fr auto;font-size:15px}label b{font-we
 #kin button{position:relative}#kin span{position:absolute;left:8px;top:6px;line-height:1.2;font-size:13px;color:var(--ink);text-shadow:0 1px 3px #000}
 #no{display:none;padding:40px 20px}
 @media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.stage{height:min(72vw,460px)}.knobs{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:32px}}@media(max-width:480px){.knobs{grid-template-columns:minmax(0,1fr)}}
-</style></head><body><main>
-<header><h1>/*NAME*/</h1><p>Arrastrá para girarlo. La otra imagen es cómo se vería en el juego.</p></header>
+.all{display:grid;grid-template-columns:210px minmax(0,1fr);gap:24px}#list{align-self:start;position:sticky;top:0;max-height:100vh;overflow-y:auto;padding:0 6px 20px 0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}#list h3{font:700 16px Rajdhani,"Arial Narrow",sans-serif;color:var(--dim);margin:14px 0 4px}#list button{display:block;width:100%;min-height:36px;padding:4px 10px;margin:0 0 3px;text-align:left;background:none;border-color:transparent;font-size:14px}#list button:hover{border-color:var(--line)}#list button[aria-pressed=true]{background:var(--hot);border-color:var(--hot)}
+#pick{display:none;width:100%;min-height:44px;margin-bottom:14px;padding:0 10px;background:var(--up);border:1px solid var(--line);border-radius:4px;color:var(--ink);font:inherit}main.solo .all{grid-template-columns:minmax(0,1fr)}main.solo #list,main.solo #pick{display:none!important}#load{position:absolute;inset:0;display:none;place-items:center;color:var(--dim)}
+@media(max-width:1000px){.all{grid-template-columns:minmax(0,1fr)}#list{display:none}#pick{display:block}}
+</style></head><body><main id="main">
+<div class="all"><nav id="list" aria-label="Criaturas"></nav><div>
+<select id="pick" aria-label="Criatura"></select>
+<header><h1 id="name"></h1><p id="about">Arrastrá para girarlo. La otra imagen es cómo se vería en el juego.</p></header>
 <div class="two">
-<div><div class="stage"><canvas id="big"></canvas><div class="tag">Modelo 3D</div><div id="no">Este navegador no puede mostrar 3D (WebGL).</div></div>
+<div><div class="stage"><canvas id="big"></canvas><div class="tag">Modelo 3D</div><div id="load">Armando el modelo</div><div id="no">Este navegador no puede mostrar 3D (WebGL).</div></div>
 <div class="row" role="group" aria-label="Desde dónde se mira" id="views"></div></div>
 <div><div class="stage"><canvas id="cave"></canvas><div class="tag" id="says">En el juego</div></div>
 <div class="row" role="group" aria-label="Qué hace" id="acts"></div></div></div>
-<section class="kin"><div class="row"><h2 id="kins">12 variantes</h2><button id="more">Inventar otra</button></div><div id="kin"></div></section>
+<section class="kin" id="kinbox"><div class="row"><h2 id="kins"></h2><button id="more">Inventar otra</button></div><div id="kin"></div></section>
 <div class="knobs" id="knobs"></div>
-</main>
+</div></div></main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>{
-/*CREATURE*/
-const HERO='/*HERO*/',OLD='/*OLD*/',$=i=>document.getElementById(i);
-const VIEWS={'Costado':[.38,.16],'Frente':[1.5,.12],'Arriba':[.0,1.5],'Tres cuartos':[.95,.42],'De atrás':[-1.0,.35]},ACTS=IT.acts||{'Quieto':'quieto','Caminar':'caminar','Trepar':'trepar','Atacar':'atacar','Morir':'morir'};
-const K=IT.knobs;
-const o={act:'caminar',yaw:.38,pitch:.16};K.forEach(k=>o[k[0]]=k[5]);
-$('views').innerHTML=Object.keys(VIEWS).map(n=>`<button data-v="${n}">${n}</button>`).join('');$('acts').innerHTML=Object.keys(ACTS).map(n=>`<button data-a="${ACTS[n]}">${n}</button>`).join('');
-$('knobs').innerHTML=K.map(([i,n,a,b,s,v])=>`<label for="k-${i}">${n}<b id="b-${i}"></b><input id="k-${i}" type="range" min="${a}" max="${b}" step="${s}" value="${v}"></label>`).join('');
-let view='Costado',time=0;const mark=()=>{document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==view));document.querySelectorAll('[data-a]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a==o.act));K.forEach(k=>$('b-'+k[0]).textContent=k[6](o[k[0]]));$('says').textContent=IT.says||'En el juego, junto al astronauta y al de antes'};
-$('views').onclick=e=>{const v=e.target.dataset.v;if(v){view=v;[o.yaw,o.pitch]=VIEWS[v];mark()}};$('acts').onclick=e=>{const a=e.target.dataset.a;if(a){o.act=a;time=0;mark()}};K.forEach(k=>$('k-'+k[0]).oninput=e=>{o[k[0]]=+e.target.value;mark()});mark();
+/*COMUN*/
+const REG={},HERO='/*HERO*/',OLDS=/*OLDS*/;
+/*CREATURES*/
+const $=i=>document.getElementById(i),SIDES=['Jugador','Carroñeros','Compañía','Máquinas','Plaga','Abismo','Piedras'],LIST=[];
+for(const file in REG){const it=REG[file]();for(const form in it.forms)LIST.push({file,form,name:it.forms[form].name||it.name,side:it.forms[form].side||it.side,level:it.forms[form].level??it.level??0})}
+LIST.sort((a,b)=>SIDES.indexOf(a.side)-SIDES.indexOf(b.side)||a.level-b.level);
+$('list').innerHTML=SIDES.filter(s=>LIST.some(l=>l.side==s)).map(s=>'<h3>'+s+'</h3>'+LIST.filter(l=>l.side==s).map(l=>`<button data-f="${l.form}">${l.name}</button>`).join('')).join('');$('pick').innerHTML=SIDES.filter(s=>LIST.some(l=>l.side==s)).map(s=>`<optgroup label="${s}">`+LIST.filter(l=>l.side==s).map(l=>`<option value="${l.form}">${l.name}</option>`).join('')+'</optgroup>').join('');if(LIST.length<2)$('main').classList.add('solo');
+const VIEWS={'Costado':[.38,.16],'Frente':[1.5,.12],'Arriba':[.0,1.5],'Tres cuartos':[.95,.42],'De atrás':[-1.0,.35]},ACTS={'Quieto':'quieto','Caminar':'caminar','Trepar':'trepar','Atacar':'atacar','Morir':'morir'};
+$('views').innerHTML=Object.keys(VIEWS).map(n=>`<button data-v="${n}">${n}</button>`).join('');
+let IT=null,mite=null,K=[],o={},view='Costado',time=0,kin=[],form='',PAL=[];
+const mark=()=>{document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==view));document.querySelectorAll('[data-a]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a==o.act));document.querySelectorAll('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f==form));K.forEach(k=>$('b-'+k[0]).textContent=k[6](o[k[0]]))};
+$('views').onclick=e=>{const v=e.target.dataset.v;if(v){view=v;[o.yaw,o.pitch]=VIEWS[v];mark()}};$('acts').onclick=e=>{const a=e.target.dataset.a;if(a){o.act=a;time=0;mark()}};
 let gl;try{gl=new THREE.WebGLRenderer({canvas:$('big'),antialias:true,alpha:true,preserveDrawingBuffer:true})}catch(e){$('no').style.display='block';$('big').style.display='none'}
 if(gl){
-gl.setPixelRatio(Math.min(2,devicePixelRatio));const scene=new THREE.Scene(),turn=new THREE.Group(),mite=IT.make();scene.add(turn);turn.add(mite.rig);
-// the ground it walks on, or the wall it climbs
-const N=90,strip=new THREE.PlaneGeometry(1,1,N,1),earth=new THREE.Mesh(strip,paint({base:'#59616b',dark:'#20262d',rust:'#4a4038',moss:'#4b5a4a',rim:'#7a858f',spec:.12,scale:.5,seed:11}));earth.userData.id=200;earth.material.uniforms.uDead={value:0};turn.add(earth);
-const under=(gone,at)=>{const p=strip.attributes.position;for(let j=0;j<2;j++)for(let i=0;i<=N;i++){const x=(i/N-.5)*Math.max(26,SPAN*1.1);p.setXYZ(j*(N+1)+i,x,at(x)-.02,j?-4.6:4.6)}p.needsUpdate=true;strip.computeVertexNormals()};
-const cam=new THREE.PerspectiveCamera(30,1,.1,200);let down=null;const big=$('big');big.onpointerdown=e=>{down=[e.clientX,e.clientY,o.yaw,o.pitch];big.setPointerCapture(e.pointerId)};big.onpointermove=e=>{if(!down)return;o.yaw=down[2]+(e.clientX-down[0])*.008;o.pitch=clamp(down[3]+(e.clientY-down[1])*.008,-.6,1.55);view='';mark()};big.onpointerup=big.onpointercancel=()=>down=null;
+gl.setPixelRatio(Math.min(2,devicePixelRatio));const scene=new THREE.Scene(),turn=new THREE.Group();scene.add(turn);
+// the ground they walk on, or the wall they climb
+const N=90,strip=new THREE.PlaneGeometry(1,1,N,1),earth=new THREE.Mesh(strip,paint({base:'#59616b',dark:'#20262d',rust:'#4a4038',moss:'#4b5a4a',rim:'#7a858f',spec:.12,scale:.5,seed:11}));earth.userData.id=200;for(const u of ['uDead','uSmall','uCalm','uBorn'])earth.material.uniforms[u]={value:u=='uCalm'?1:0};earth.material.uniforms.uWear={value:1};turn.add(earth);
+const under=(gone,at)=>{const w=Math.max(26,IT.span*1.1),p=strip.attributes.position;for(let j=0;j<2;j++)for(let i=0;i<=N;i++){const x=(i/N-.5)*w;p.setXYZ(j*(N+1)+i,x,at(x)-.02,j?-(IT.deep||4.6):(IT.deep||4.6))}p.needsUpdate=true;strip.computeVertexNormals()};
+const cam=new THREE.PerspectiveCamera(30,1,.1,400);let down=null;const big=$('big');big.onpointerdown=e=>{down=[e.clientX,e.clientY,o.yaw,o.pitch];big.setPointerCapture(e.pointerId)};big.onpointermove=e=>{if(!down)return;o.yaw=down[2]+(e.clientX-down[0])*.008;o.pitch=clamp(down[3]+(e.clientY-down[1])*.008,-.6,1.55);view='';mark()};big.onpointerup=big.onpointercancel=()=>down=null;
 // ---- to pixels, as the game would have it: drawn four times as large, each cell the paint of what is most of it, dark lines where one part passes before another, and few colours
-const PAL=['#070a0c','#10191d','#1b2b31','#29424a','#3a5a62','#50777a','#6c9691','#8fb2a6','#b7cfbd','#241318','#3b1c23','#572a31','#763b3c','#96534a','#b8745c','#d49d7e','#37351d','#59562a','#807b38','#a9a04d','#5b3b20','#8a6030','#bd8e46','#e2bf74','#f6e8b8','#2b2430','#45394a','#665763','#5f8f22','#a2dc3c','#dcff8a','#eef5ec',...IT.extra].map(h=>{const c=parseInt(h.slice(1),16);return[c>>16,c>>8&255,c&255]});
+const BASE=['#070a0c','#10191d','#1b2b31','#29424a','#3a5a62','#50777a','#6c9691','#8fb2a6','#b7cfbd','#241318','#3b1c23','#572a31','#763b3c','#96534a','#b8745c','#d49d7e','#37351d','#59562a','#807b38','#a9a04d','#5b3b20','#8a6030','#bd8e46','#e2bf74','#f6e8b8','#2b2430','#45394a','#665763','#5f8f22','#a2dc3c','#dcff8a','#eef5ec'],rgb=h=>{const c=parseInt(h.slice(1),16);return[c>>16,c>>8&255,c&255]};
 const near=(r,g,b)=>{let m=1e9,k=0;for(let i=0;i<PAL.length;i++){const p=PAL[i],R=(r+p[0])/2,x=r-p[0],y=g-p[1],z=b-p[2],d=(2+R/256)*x*x+4*y*y+(2+(255-R)/256)*z*z;if(d<m){m=d;k=i}}return PAL[k]};
 const S=4,flat=new THREE.OrthographicCamera(-1,1,1,-1,.1,100);let rt,rs=0;const ids=new Map();const idm=id=>{if(!ids.has(id))ids.set(id,new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{i:{value:id/255}},vertexShader:'varying float z;void main(){vec4 m=modelViewMatrix*vec4(position,1.);z=-m.z;gl_Position=projectionMatrix*m;}',fragmentShader:'varying float z;uniform float i;void main(){float d=clamp(z/60.,0.,1.)*255.;gl_FragColor=vec4(i,floor(d)/255.,fract(d),1.);}'}));return ids.get(id)};
 const B_drool=(B,x,y,n,w)=>{for(let v=0;v<4;v++)for(let u=0;u<4;u++)if(B[(((n-1-y)*4+v)*w+x*4+u)*4]==48)return true;return false};
-let shot=null;const SPAN=IT.span,LIT=1.12*(IT.light||1);
-function pixels(tilt=o.act=='trepar'?Math.PI/2:0){
+let shot=null;
+function pixels(tilt=o.act=='trepar'?Math.PI/2:0){const SPAN=IT.span,LIT=1.12*(IT.light||1);
  const per=o.size/IT.unit,HIGH=IT.high(per),MID=HIGH/per,n=Math.round(SPAN*per),big_=n*S;if(rs!=big_){rt&&rt.dispose();rt=new THREE.WebGLRenderTarget(big_,big_);rs=big_}
  const yaw=turn.rotation.clone();turn.rotation.set(0,0,tilt);turn.position.set(MID*Math.sin(tilt),-MID*Math.cos(tilt),0);earth.visible=false;const a=.40,e=.15,at=[0,0];flat.left=flat.bottom=-SPAN/2;flat.right=flat.top=SPAN/2;flat.updateProjectionMatrix();flat.position.set(at[0]+Math.sin(a)*Math.cos(e)*-30*-1,at[1]+Math.sin(e)*30,Math.cos(a)*Math.cos(e)*30);flat.lookAt(at[0],at[1],0);
  const A=new Uint8Array(big_*big_*4),B=new Uint8Array(big_*big_*4);const wear=shared.uWear.value;shared.uSmall.value=1;shared.uCalm.value=.3;gl.setRenderTarget(rt);gl.setClearColor(0,0);gl.clear();gl.render(scene,flat);gl.readRenderTargetPixels(rt,0,0,big_,big_,A);const keep=mite.meshes.map(m=>m.material);mite.meshes.forEach(m=>m.material=idm(m.userData.id));gl.clear();gl.render(scene,flat);gl.readRenderTargetPixels(rt,0,0,big_,big_,B);mite.meshes.forEach((m,i)=>m.material=keep[i]);gl.setRenderTarget(null);shared.uSmall.value=0;shared.uCalm.value=1;turn.rotation.copy(yaw);turn.position.set(0,0,0);earth.visible=true;
@@ -69,34 +77,42 @@ function pixels(tilt=o.act=='trepar'?Math.PI/2:0){
   let dark=1;for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+u,Y=y+v;if(X<0||Y<0||X>=n||Y>=n)continue;const j=Y*n+X;if(id[j]&&id[j]!=id[k]&&z[k]-z[j]>.9)dark=.42}
   if(id[k]==43)dark=1;let r=c[k*3],g=c[k*3+1],b=c[k*3+2];{const y=(r+g+b)/3;const w=r>b?1.12:1.4;r=y+(r-y)*w;g=y+(g-y)*w;b=y+(b-y)*w}const l=(r*.3+g*.5+b*.2)/255,f=dark*(.72+.62*l);const q=id[k]==48?(IT.wet||[162,220,60]):id[k]==43?(l>.13?[238,245,236]:[7,10,12]):id[k]==42?[189,120,58]:near(Math.min(255,r*f*LIT),Math.min(255,g*f*LIT),Math.min(255,b*f*LIT));const own=id[k]==48||IT.shines&&IT.shines(id[k],q)||id[k]==43&&l>.13||q[1]>200&&q[0]<230&&q[1]-q[2]>70;out.data.set([q[0],q[1],q[2],own?250:255],p)}
  const cv=document.createElement('canvas');cv.width=cv.height=n;cv.getContext('2d').putImageData(out,0,0);shot={cv,n,per,at,HIGH};}
-const hero=new Image,old=new Image;hero.src='data:image/png;base64,'+HERO;old.src='data:image/png;base64,'+OLD;
+const hero=new Image,old=new Image;hero.src='data:image/png;base64,'+HERO;
 function rock(x,y){let h=(x*374761393+y*668265263)|0;h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)&255)/255}
-function cave(gone,at){
+function cave(gone,at){if(!shot)return;
  const cv=$('cave'),W=cv.clientWidth*devicePixelRatio,H=cv.clientHeight*devicePixelRatio,per=shot.per,HIGH=shot.HIGH,wide=Math.max(112,o.size*1.12+34+IT.old[0]),k=Math.max(1,Math.floor(Math.min(W/wide,H/Math.max(84,o.act=='trepar'?o.size*1.3:o.size*.9)))),w=Math.ceil(W/k),h=Math.ceil(H/k);if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}const g=cv.getContext('2d');g.clearRect(0,0,w,h);g.imageSmoothingEnabled=false;const im=g.createImageData(w,h),climbs=o.act=='trepar',floor=h-14,mid=climbs?Math.round(w*.60):Math.round(26+(w-26-IT.old[0])/2),wall=mid+Math.round(1*per);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let deep;if(climbs){const s=wall-at((h*.5-y)/per)*per;deep=Math.max(x-s,y-floor)}else deep=y-(floor-at((x-mid)/per)*per);const p=(y*w+x)*4;const wx=Math.floor(x+(climbs?0:gone*per)),wy=Math.floor(y-(climbs?gone*per:0));if(deep>=0){const r=.5*rock(wx>>1,wy>>1)+.3*rock(wx>>2,wy>>3)+.2*rock(wx,wy);let v=deep<1.2?.95:deep<3?.62:.24+.3*r-Math.min(.16,deep*.004);im.data.set([78*v+8,88*v+8,102*v+10,255],p)}else{const r=rock(wx>>3,wy>>3);im.data.set([13+r*4,16+r*4,21+r*5,255],p)}}
  g.putImageData(im,0,0);const n=shot.n;const sx=Math.round((climbs?wall-HIGH:mid)-n/2),sy=Math.round((climbs?h*.5:floor-HIGH)-n/2);g.drawImage(shot.cv,sx,sy);
  const put=(img,x,foot,fw,fh,base,flip)=>{const t=document.createElement('canvas');t.width=fw+2;t.height=fh+2;const q=t.getContext('2d');q.drawImage(img,0,0,fw,fh,1,1,fw,fh);const d=q.getImageData(0,0,fw+2,fh+2),e=new Uint8ClampedArray(d.data);for(let v=0;v<fh+2;v++)for(let u=0;u<fw+2;u++){const i=(v*(fw+2)+u)*4;if(e[i+3]>127)continue;let by=0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=u+a,Y=v+b;if(X>=0&&Y>=0&&X<fw+2&&Y<fh+2&&e[(Y*(fw+2)+X)*4+3]>127)by=1}if(by)d.data.set([8,7,11,255],i)}q.putImageData(d,0,0);g.save();g.translate(Math.round(x),Math.round(foot-base));if(flip){g.translate(fw+2,0);g.scale(-1,1)}g.drawImage(t,0,0);g.restore()};
  const foot=x=>climbs?floor:floor-at((x-mid)/per)*per;if(hero.complete&&hero.naturalWidth){const x=Math.round(w*.04);put(hero,x-24,foot(x+9),64,56,44+1)}if(old.complete&&old.naturalWidth&&!climbs){const[a,b,c]=IT.old,x=w-a-2;put(old,x-2,foot(x+a/2)+1,a,b,c)}
 }
+
+// ---- which of them is on the page
+const SHARED=Object.fromEntries(Object.entries(shared).map(([k,u])=>[k,u.value&&u.value.clone?u.value.clone():u.value]));
+function show(v){Object.assign(o,v);K.forEach(k=>$('k-'+k[0]).value=o[k[0]]);mark();document.querySelectorAll('#kin button').forEach((b,i)=>b.setAttribute('aria-pressed',kin[i]===v))}
+let turnOf=0;function open(f){
+ const l=LIST.find(l=>l.form==f)||LIST[0],mine=++turnOf;form=l.form;for(const k in SHARED)shared[k].value=SHARED[k]&&SHARED[k].clone?SHARED[k].clone():SHARED[k];
+ if(mite){turn.remove(mite.rig);mite.rig.traverse(m=>{m.geometry&&m.geometry.dispose();if(m.material&&m.isMesh)m.material.dispose()})}
+ const all=REG[l.file]();IT={...all,...all.forms[form]};mite=IT.make(form);turn.add(mite.rig);PAL=[...BASE,...(IT.extra||[])].map(rgb);shot=null;time=0;view='Costado';
+ const was=o;o={act:'caminar',yaw:.38,pitch:.16};K=IT.knobs;K.forEach(k=>o[k[0]]=k[5]);if(!Object.values(IT.acts||ACTS).includes('caminar'))o.act='quieto';$('name').textContent=IT.name;$('says').textContent=IT.says||(OLDS[form]?'En el juego, junto al astronauta y a cómo era antes':'En el juego, junto al astronauta');old.src=OLDS[form]?'data:image/png;base64,'+OLDS[form].p:'';IT.old=OLDS[form]?OLDS[form].s:[0,0,0];$('pick').value=form;
+ $('acts').innerHTML=Object.entries(IT.acts||ACTS).map(([n,a])=>`<button data-a="${a}">${n}</button>`).join('');$('knobs').innerHTML=K.map(([i,n,a,b,s,v])=>`<label for="k-${i}">${n}<b id="b-${i}"></b><input id="k-${i}" type="range" min="${a}" max="${b}" step="${s}" value="${v}"></label>`).join('');K.forEach(k=>$('k-'+k[0]).oninput=e=>{o[k[0]]=+e.target.value;mark()});
+ kin=IT.looks||variants(IT.born,IT.many||4);$('kins').textContent=IT.looksName||kin.length+' variantes en el juego';$('more').style.display=IT.looks?'none':'';const[tw,th,ty]=IT.thumb;$('kin').innerHTML=kin.map((v,i)=>`<button data-k="${i}" aria-label="${v.name||'Variante '+(i+1)}"><canvas width="${tw}" height="${th}"></canvas>${v.name?'<span>'+v.name+'</span>':''}</button>`).join('');
+ kin.forEach((v,i)=>setTimeout(()=>{if(mine!=turnOf)return;const keep={...o};Object.assign(o,v,{act:'quieto',rough:0,wide:4});mite.pose('quieto',.3,o);pixels(0);const n=shot.n,c=document.querySelectorAll('#kin canvas')[i];c&&c.getContext('2d').drawImage(shot.cv,Math.round(tw/2-n/2),Math.round(ty-n/2));for(const k in o)if(!(k in keep))delete o[k];Object.assign(o,keep);shot=null},60+i*30));
+ show(kin[IT.best||0]);try{history.replaceState(0,'','#'+form)}catch(e){}}
+$('list').onclick=e=>{const f=e.target.dataset.f;if(f)open(f)};$('pick').onchange=e=>open(e.target.value);$('kin').onclick=e=>{const b=e.target.closest('button');if(b)show(kin[+b.dataset.k])};$('more').onclick=()=>show(born(IT.born,Math.random));
 let last=performance.now(),tick=0;function frame(now){
- const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt*o.speed*(o.act=='atacar'||o.act=='morir'?IT.fast:1);const said=mite.pose(o.act,time,o);under(said.gone,said.at);
- const w=big.clientWidth,h=big.clientHeight;if(w&&h){const r=gl.getPixelRatio();if(big.width!=Math.round(w*r)||big.height!=Math.round(h*r))gl.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h*1.35?40:30;cam.updateProjectionMatrix();
+ requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt*o.speed*(o.act=='atacar'||o.act=='morir'?IT.fast||1:1);const said=mite.pose(o.act,time,o);under(said.gone,said.at);
+ const w=big.clientWidth,h=big.clientHeight;if(!w||!h)return;const r=gl.getPixelRatio();if(big.width!=Math.round(w*r)||big.height!=Math.round(h*r))gl.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h*1.35?40:30;cam.updateProjectionMatrix();
  tick+=dt;if(!shot||tick>1/14){tick=0;o.wide=4;mite.pose(o.act,time,o);pixels();o.wide=0;mite.pose(o.act,time,o);cave(said.gone,said.at)}
  const climbs=o.act=='trepar',{far,at:c}=IT.look(o.act),yaw=climbs?-o.yaw:o.yaw;turn.rotation.set(0,0,climbs?Math.PI/2:0);cam.position.set(c[0]+Math.sin(yaw)*Math.cos(o.pitch)*far,c[1]+Math.sin(o.pitch)*far,Math.cos(yaw)*Math.cos(o.pitch)*far);cam.up.set(0,o.pitch>1.45?0:1,o.pitch>1.45?-1:0);cam.lookAt(c[0],c[1],0);gl.setClearColor(0,0);gl.clear();gl.render(scene,cam)}
- requestAnimationFrame(frame)}
-requestAnimationFrame(frame);const own_={};for(const m of IT.skinned)own_[m]=['uBase','uDark','uRust','uMoss'].map(u=>MATS[m].uniforms[u].value.getHex());
-const skin=name=>{const k=IT.skins[name];for(const m in own_)['uBase','uDark','uRust','uMoss'].forEach((u,i)=>MATS[m].uniforms[u].value.setHex(own_[m][i]));for(const m of IT.skinned)for(const[u,c]of[['uBase',k.base],['uDark',k.dark],['uRust',k.rust],['uMoss',k.moss]])if(c)MATS[m].uniforms[u].value.set(c)};
-function sheet(name,kin={}){
- skin(name);const was={...o};Object.assign(o,kin,{rough:0,wide:4,speed:0});const all=[],T=16;const take=(col,row,act,t,tilt)=>{o.act=act;o.tilt=tilt;mite.pose(act,t,o);pixels(tilt);all.push([col,row,shot.cv.getContext('2d').getImageData(0,0,shot.n,shot.n)])};
- for(let r=0;r<T;r++){const a=r/T*TAU;for(let i=0;i<4;i++)take(i,r,'quieto',i/4*TAU/2.1+.3,a);for(let i=0;i<8;i++)take(4+i,r,'caminar',i/8/3.1,a);[.3,.7,.98,1.12,1.42].forEach((t,i)=>take(12+i,r,'atacar',t,a))}for(let i=0;i<8;i++)take(i,T,'morir',.12+i/7*2.5,0);
- const n=shot.n;let x0=n,x1=0,y0=n,y1=0;const glow=IT.skins[name].glow,gc=glow&&parseInt(glow.slice(1),16);for(const[, ,d]of all)for(let y=0;y<n;y++)for(let x=0;x<n;x++){const k=(y*n+x)*4;if(!d.data[k+3])continue;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);if(gc&&d.data[k+3]==250&&d.data[k+1]-d.data[k+2]>60){const v=d.data[k+1]/255;d.data.set([(gc>>16)*v,(gc>>8&255)*v,(gc&255)*v,250],k)}}
- const w=x1-x0+1,h=y1-y0+1,cv=document.createElement('canvas');cv.width=w*17;cv.height=h*(T+1);const px=new Uint8Array(cv.width*cv.height*4);for(const[c,r,d]of all)for(let y=0;y<h;y++)px.set(d.data.subarray(((y+y0)*n+x0)*4,((y+y0)*n+x0+w)*4),((r*h+y)*cv.width+c*w)*4);
- delete o.tilt;Object.assign(o,was);skin(IT.first);return{name,w,h,ax:Math.floor(n/2)-x0,ay:h-1-(Math.floor(n/2)-y0),W:cv.width,H:cv.height,px}}
-// all of its kin at a glance, and any of them on the page
-const kin=IT.looks||variants(IT.born,12),show=v=>{Object.assign(o,v);K.forEach(k=>$('k-'+k[0]).value=o[k[0]]);mark();document.querySelectorAll('#kin button').forEach((b,i)=>b.setAttribute('aria-pressed',kin[i]===v))};$('kin').innerHTML=kin.map((_,i)=>`<button data-k="${i}" aria-label="${kin[i].name||'Variante '+(i+1)}" title="${kin[i].name||''}"><canvas width="${IT.thumb[0]}" height="${IT.thumb[1]}"></canvas>${kin[i].name?'<span>'+kin[i].name+'</span>':''}</button>`).join('');
-kin.forEach((v,i)=>setTimeout(()=>{const was={...o};Object.assign(o,v,{act:'quieto',rough:0,wide:4});mite.pose('quieto',.3,o);pixels(0);const n=shot.n,c=document.querySelectorAll('#kin canvas')[i];c.getContext('2d').drawImage(shot.cv,Math.round(IT.thumb[0]/2-n/2),Math.round(IT.thumb[2]-n/2));Object.assign(o,was);o.wide=0;shot=null},60+i*30));
-if(IT.looks){$('kins').textContent=IT.looksName;$('more').style.display='none'}
-$('kin').onclick=e=>{const b=e.target.closest('button');if(b)show(kin[+b.dataset.k])};$('more').onclick=()=>show(born(IT.born,Math.random));show(kin[IT.best||0]);
-window.taller={o,mite,gl,sheet,scene,turn,earth,small:tilt=>{pixels(tilt);return shot},saves:async(names,many=12)=>{const l=[];for(const n of names)for(const[i,v]of variants(IT.born,many).entries()){const{px,...m}=sheet(n,v);m.name=i?n+'-'+String(i+1).padStart(2,'0'):n;const r=await fetch('/',{method:'POST',headers:{'x-sheet':JSON.stringify(m)},body:px});l.push(m.name+' '+m.w+'x'+m.h+' '+r.status)}return l},set:(k,v)=>{o[k]=v;mark()},at:v=>{time=v;o.speed=0}};
+open(location.hash.slice(1));requestAnimationFrame(frame);
+// ---- into the pictures the game reads: 17 across (4 at rest, 8 of its walk, 5 of its blow), a row for each way it leans (`turns`: 16, for what climbs) or aims (`aims`: from 60 degrees up to 60 down), and one more of how it dies. It is held by the ground under its middle; by its middle if it climbs; and `floats`: how high over the ground what holds it up is
+function sheet(kin={}){
+ const was={...o};Object.assign(o,kin,{rough:0,wide:4,speed:0,still:1});const T=IT.turns||(IT.aims?5:1),W_=IT.when||{},rest=W_.quieto||[0,1,2,3].map(i=>.3+i/4*(IT.rest||3)),walk=Array.from({length:8},(_,i)=>i/8*(IT.cycle||1)),hit=W_.atacar,die=W_.morir,all=[];const take=(c,r,act,t,tilt)=>{o.act=act;if(IT.turns)o.tilt=tilt;mite.pose(act,t,o);pixels(tilt);all.push([c,r,shot.cv.getContext('2d').getImageData(0,0,shot.n,shot.n)])};
+ for(let r=0;r<T;r++){const a=IT.turns?r/T*TAU:0;o.aim=IT.aims?(60-r*30)*Math.PI/180:0;rest.forEach((t,i)=>take(i,r,'quieto',t,a));walk.forEach((t,i)=>take(4+i,r,'caminar',t,a));hit.forEach((t,i)=>take(12+i,r,'atacar',t,a))}o.aim=0;die.forEach((t,i)=>take(i,T,'morir',t,0));
+ const n=shot.n,per=shot.per,HIGH=shot.HIGH;let x0=n,x1=0,y0=n,y1=0;for(const[, ,d]of all)for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(d.data[(y*n+x)*4+3]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+ const w=x1-x0+1,h=y1-y0+1,W=w*17,H=h*(T+1),px=new Uint8Array(W*H*4);for(const[c,r,d]of all)for(let y=0;y<h;y++)px.set(d.data.subarray(((y+y0)*n+x0)*4,((y+y0)*n+x0+w)*4),((r*h+y)*W+c*w)*4);
+ const a=mite.pose('caminar',0,o).gone||0,b=mite.pose('caminar',IT.cycle||1,o).gone||0,mid=Math.floor(n/2),foot=mid+(IT.turns?0:HIGH-Math.round((IT.floats||0)*per));for(const k in o)if(!(k in was))delete o[k];Object.assign(o,was);shot=null;return{w,h,ax:mid-x0,ay:h-1-(foot-y0)+(IT.turns?0:1),step:Math.round((b-a)*per),W,H,px}}
+window.taller={get o(){return o},get mite(){return mite},get IT(){return IT},gl,sheet,scene,turn,earth,open,LIST,variants:()=>IT.looks||variants(IT.born,IT.many||4),small:tilt=>{pixels(tilt);return shot},set:(k,v)=>{o[k]=v;mark()},at:v=>{time=v;o.speed=0},ready:true};
 }
 }</script></body></html>

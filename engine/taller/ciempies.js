@@ -4,7 +4,6 @@ const MATS = {
   plate: paint({ base: '#3f8b94', dark: '#17456e', rust: '#76505a', moss: '#5f9f92', rim: '#dd7636', fine: .8, spec: .45, bump: .7, scale: 1.1, grain: [.45, 1.5, 1.5], seed: 1 }), bulb: paint({ ...BONE, base: '#d3b48c', dark: '#7d5a44', bump: 1.1, scale: 1.7, seed: 2 }), leg: paint({ ...BONE, scale: 2, seed: 3 }), spine: paint({ ...BONE, base: '#dcc59c', dark: '#7a5a44', scale: 1.8, seed: 4 }),
   skull: paint({ ...BONE, base: '#e6d5b0', scale: 1.5, seed: 5, spec: .4 }), claw: paint({ ...BONE, base: '#ead9b4', dark: '#9a744c', spec: .6, bump: .3, scale: 1.4, seed: 6 }), hole: paint({ base: '#120d10', dark: '#050406', spec: 1.6, bump: 0, shine: 1, seed: 7 })
 };
-const SKINS = { ciempies: {} };
 // from where to where each setting goes
 const BORN = { size: [70, 80], legs: [.9, 1.1], thorns: [.7, 1.3], jaws: [.85, 1.2], feelers: [.8, 1.2], wear: [.2, 1.4] };
 function Centipede() {
@@ -104,9 +103,8 @@ function Centipede() {
   }
   return { rig, meshes, pose, ground };
 }
-const PC = v => Math.round(v * 100) + ' %', CELLS = v => v.toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' celdas de largo';
 const IT = {
-  name: 'Ciempiés de veta', make: Centipede, born: BORN, skins: SKINS, skinned: [], first: 'ciempies', span: 42, unit: 32, high: per => Math.round(per * 6), old: [47, 12, 12], fast: 1, extra: ['#14314a', '#1f4f70', '#2f7391', '#4596a4', '#b85a2a', '#dc8246', '#d8c39a', '#f0e2c0'], thumb: [84, 44, 20],
+  name: 'Ciempiés de veta', side: 'Plaga', level: 3, make: Centipede, born: BORN, forms: { ciempies: {} }, cycle: 1 / 1.9, when: { atacar: [.3, .7, .95, 1.1, 1.5], morir: [.1, .5, .9, 1.3, 1.7, 2.1, 2.6, 3.5] }, span: 42, unit: 32, high: per => Math.round(per * 6), fast: 1, extra: ['#14314a', '#1f4f70', '#2f7391', '#4596a4', '#b85a2a', '#dc8246', '#d8c39a', '#f0e2c0'], thumb: [84, 44, 20],
   look: act => ({ far: act === 'atacar' ? 50 : act === 'morir' ? 38 : act === 'trepar' ? 68 : 45, at: act === 'trepar' ? [-2, 0] : [act === 'atacar' ? 1 : 0, act === 'atacar' ? 5 : act === 'morir' ? 2.5 : 3] }),
   knobs: [['size', 'Tamaño en el juego', 50, 110, 1, 75, CELLS], ['legs', 'Largo de las patas', .6, 1.4, .05, 1, PC], ['thorns', 'Púas', 0, 2, .1, 1, PC], ['jaws', 'Pinzas', .6, 1.6, .05, 1, PC], ['feelers', 'Antenas', .4, 1.6, .1, 1, PC], ['wear', 'Óxido', 0, 1.4, .1, .8, PC], ['rough', 'Terreno irregular', 0, 1.5, .1, 1, PC], ['speed', 'Velocidad', 0, 1.5, .1, 1, PC]]
 };
