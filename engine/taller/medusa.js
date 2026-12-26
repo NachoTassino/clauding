@@ -24,16 +24,7 @@ function Jelly() {
   // what hangs in the middle: a stalk that opens in points
   add(body, sheet(16, 60, (u, v) => { const a = v * TAU, points = Math.pow(.5 + .5 * Math.cos(a * 5), 1.5), r = lerp(.75, .55, smooth(0, .4, u)) + smooth(.4, 1, u) * (.35 + .85 * points), y = 1.2 - u * 2.1 - smooth(.6, 1, u) * points * .55; return { p: [Math.cos(a) * r, y, Math.sin(a) * r], e: smooth(.9, 1, u), g: (.5 + .5 * Math.cos(a * 10)) * .3 }; }), 'stalk', 14);
 
-  // ---- strands: a band about a line that changes from one moment to the next. `wide` and `thick`: half of it at each height; `turns`: how much it is twisted
-  function strand(n, sides, mat, id, wide, thick, turns, warm) {
-    const geo = sheet(n, sides, (u, v) => ({ p: [0, 0, 0], f: warm ? warm(u) : 0, e: mat.startsWith('arm') ? Math.pow(Math.abs(Math.cos(v * TAU)), 4) * .8 : 0 })), mesh = add(rig, geo, mat, id), P = Array.from({ length: n + 1 }, () => V(0, 0, 0)), at = geo.attributes.position, T = V(0, 0, 0), A = V(0, 0, 0), B = V(0, 0, 0), off = dice() * 9;
-    return { mesh, P, n, lay(fat = 1) {
-      for (let i = 0; i <= n; i++) {
-        const s = i / n; T.subVectors(P[Math.min(n, i + 1)], P[Math.max(0, i - 1)]).normalize(); A.set(.2, .1, 1).addScaledVector(T, -(.2 * T.x + .1 * T.y + T.z)).normalize(); B.crossVectors(T, A); const w = off + s * turns, c = Math.cos(w), q = Math.sin(w), a = wide(s), b = thick(s) * fat;
-        for (let j = 0; j <= sides; j++) { const v = j / sides * TAU, x = Math.cos(v) * a(v) * fat, y = Math.sin(v) * b, X = x * c - y * q, Y = x * q + y * c; at.setXYZ(i * (sides + 1) + j, P[i].x + A.x * X + B.x * Y, P[i].y + A.y * X + B.y * Y, P[i].z + A.z * X + B.z * Y); }
-      } at.needsUpdate = true; geo.computeVertexNormals();
-    } };
-  }
+  const strand = (n, sides, mat, id, wide, thick, turns, warm) => hanging(geo => add(rig, geo, mat, id), dice() * 9, n, sides, wide, thick, turns, warm, mat.startsWith('arm'));
   const threads = [], arms = [], THREADS = 22;
   for (let i = 0; i < THREADS; i++) {
     const hot = i % 2 === 0, a = (i + dice() * .5) / THREADS * TAU, long = hot ? 6.6 + dice() * 1.5 : 4.4 + dice() * 1.4, bead = s => .075 * (1 - .35 * s) * (1 + .30 * Math.sin(s * long * 11)); const o = strand(44, 6, 'thread', 20 + i, s => () => bead(s), bead, 0, hot ? s => smooth(.25, .95, s) : null);

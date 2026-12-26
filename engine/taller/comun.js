@@ -44,6 +44,16 @@ const thorn = (long, r, bend = .5) => sheet(9, 7, (u, v) => { const a = v * TAU,
 const joint = (long, a, b, bare) => sheet(18, 14, (u, v) => { const t = v * TAU, ridge = 1 + .10 * Math.pow(Math.max(0, Math.cos(t)), 6); let r = lerp(a, b, u) * (.66 + .46 * Math.pow(Math.sin(Math.PI * clamp(u * 1.02)), .7)) * ridge; r += lerp(a, b, u) * .24 * smooth(.76, .9, u) * (1 - smooth(.95, 1, u)); if (u === 0 || u === 1) r *= .25; return { p: [long * u, Math.cos(t) * r * 1.08, Math.sin(t) * r], e: smooth(.8, .9, u) * (1 - smooth(.93, 1, u)) * .8, g: smooth(.93, 1, u) * .7 + smooth(.12, 0, u) * .6, f: bare ? 1 : smooth(.2, .02, u) }; });
 const orb = (rx, ry, rz, more) => sheet(26, 32, (u, v) => { const a = u * Math.PI, t = v * TAU, d = [Math.cos(a), Math.sin(a) * Math.cos(t), Math.sin(a) * Math.sin(t)], m = more ? more(...d, a, t) : {}; const k = m.k || 1; return { p: [d[0] * rx * k, d[1] * ry * k, d[2] * rz * k], e: m.e, g: m.g, f: m.f }; });
 
+// a strand: a band about a line that changes from one moment to the next; `P`, its points, are set and then it is laid. `wide` and `thick`: half of it at each height; `turns`: how much it is twisted; `warm`: how much of its other colour; `edged`: lighter along its edges
+function hanging(put, off, n, sides, wide, thick, turns, warm, edged) {
+  const geo = sheet(n, sides, (u, v) => ({ p: [0, 0, 0], f: warm ? warm(u) : 0, e: edged ? Math.pow(Math.abs(Math.cos(v * TAU)), 4) * .8 : 0 })), mesh = put(geo), P = Array.from({ length: n + 1 }, () => V(0, 0, 0)), at = geo.attributes.position, T = V(0, 0, 0), A = V(0, 0, 0), B = V(0, 0, 0);
+  return { mesh, P, n, lay(fat = 1) {
+    for (let i = 0; i <= n; i++) {
+      const s = i / n; T.subVectors(P[Math.min(n, i + 1)], P[Math.max(0, i - 1)]).normalize(); A.set(.2, .1, 1).addScaledVector(T, -(.2 * T.x + .1 * T.y + T.z)).normalize(); B.crossVectors(T, A); const w = off + s * turns, c = Math.cos(w), q = Math.sin(w), a = wide(s), b = thick(s) * fat;
+      for (let j = 0; j <= sides; j++) { const v = j / sides * TAU, x = Math.cos(v) * a(v) * fat, y = Math.sin(v) * b, X = x * c - y * q, Y = x * q + y * c; at.setXYZ(i * (sides + 1) + j, P[i].x + A.x * X + B.x * Y, P[i].y + A.y * X + B.y * Y, P[i].z + A.z * X + B.z * Y); }
+    } at.needsUpdate = true; geo.computeVertexNormals();
+  } };
+}
 // How each one is born: from where to where every setting goes. `variants`: so many, that share out each range among them in an order of its own, so that no two are alike and the ends are all there
 const born = (BORN, dice) => { const o = {}; for (const k in BORN) o[k] = lerp(...BORN[k], dice()); o.born = Math.floor(dice() * 99); return o; };
 function variants(BORN, n) { const dice = chance(20), all = Array.from({ length: n }, () => ({})); for (const k in BORN) { const order = all.map((_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(dice() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } order.forEach((at, i) => all[at][k] = lerp(...BORN[k], i / (n - 1))); } all.forEach((o, i) => o.born = i * 7 % 13); return all; }
