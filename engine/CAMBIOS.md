@@ -21,6 +21,7 @@
 - Manchas y estados, para vos y para las criaturas: mojado, ensangrentado, aceitado, intoxicado, helado, embarrado, mareado, en llamas, electrocutado y congelado.
 - Una aspiradora de polvo desde el principio: guarda hasta 1500 granos de cualquier polvo, también oro, y los suelta de a poco y mezclados.
 - El ciempiés ya no se queda yendo y viniendo sobre la misma pared.
+- Un pedazo chico de un objeto ya no puede quedar hundido debajo del piso.
 - 36 perks, que se conservan de un nivel al otro y se guardan con la partida.
 - Las partidas guardadas en un nivel con la 0.2.0 no se pueden abrir: la sala del portal cambió de forma.
 

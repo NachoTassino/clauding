@@ -403,6 +403,12 @@ public partial class Bodies
         App.Physics.Simulate(1f / 60);
         // what is shut in under a piston does not give way, whatever weighs on it
         for (int i = 0; i < stood.Length; i++) if (list[i].shut) { var p = list[i].physics; var v = p.linearVelocity; if (v.y < 0) p.linearVelocity = new Vector2(v.x, 0); if (p.position.y < stood[i]) p.position = new Vector2(p.position.x, stood[i]); }
+        // nothing goes out by where the room ends: a small piece with a lot on it can be pressed through the one cell of rock there is, and would stay under it for good
+        foreach (var b in list)
+        {
+            var p = b.physics.position * Unit; var to = new Vector2(Mathf.Clamp(p.x, opens.left ? float.MinValue : 1.5f, opens.right ? float.MaxValue : grid.W - 1.5f), opens.down ? p.y : Mathf.Max(p.y, 1.5f)); if (to == p) continue;
+            b.physics.position = to / Unit; var v = b.physics.linearVelocity; if (to.x != p.x) v.x = 0; if (to.y != p.y) v.y = 0; b.physics.linearVelocity = v;
+        }
         Struck();
         // where each now lies is worked out for all at once; writing them, one after another
         var poses = new (Vector2 p, float cos, float sin)[list.Count]; var covers = new List<(int x, int y, int pixel)>[list.Count];
