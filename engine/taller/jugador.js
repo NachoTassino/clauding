@@ -164,12 +164,13 @@ function Player() {
     for (const m of ['metal', 'cloth', 'rubber']) { const u = MATS[m].uniforms; u.plain ??= { value: u.uDark.value.clone() }; u.uDark.value.copy(u.plain.value); if (o.wide) u.uDark.value.lerp(u.uBase.value, .75); }
     shared.uWear.value = o.wear * (o.wide ? 0 : 1); shared.uGlow.value = o.glow * lit; shared.uTime.value = t; return { gone, at };
   }
-  return { rig, meshes, pose, ground };
+  const sides = {}; for (const s of [-1, 1]) for (const k in limbs[s]) sides[k + (s < 0 ? 'L' : 'R')] = limbs[s][k];
+  return { rig, meshes, pose, ground, bones: { ...on, gun, ...sides }, joints: J };
 }
 const IT = {
-  name: 'El jugador', side: 'Jugador', make: Player, born: {}, forms: { jugador: {} }, cycle: .56, when: { atacar: [0, .06, .12, .2, .28], morir: [.2, .5, .8, 1.2, 1.5, 1.8, 2.2, 4] }, span: 24, unit: 10, high: per => Math.round(per * 7), light: 1.16, fast: 1, thumb: [44, 34, 21], says: 'En el juego, junto al astronauta de hoy',
+  name: 'El jugador', side: 'Jugador', make: Player, born: {}, forms: { jugador: {} }, cycle: .56, when: { atacar: [0, .06, .12, .2, .28], morir: [.2, .5, .8, 1.2, 1.5, 1.8, 2.2, 4] }, span: 24, unit: 10, high: per => Math.round(per * 7), light: 1.16, fast: 1, thumb: [44, 34, 21], says: 'A la izquierda, como lo dibuja el juego',
   acts: { 'Quieto': 'quieto', 'Correr': 'caminar', 'Saltar': 'saltar', 'Propulsor': 'volar', 'Nadar': 'nadar', 'Disparar': 'atacar', 'Caer y levantarse': 'caer', 'Morir': 'morir' }, looks: SUITS, looksName: 'Colores del traje',
   extra: ['#f57a12', '#d9600a', '#a85008', '#ffb060', '#a6a6a8', '#8b8c8f', '#c8c9ca', '#e2e3e4', '#66676c', '#4f5055', '#303135', '#1d1e21', '#e23a24', '#7d7560', '#544e3e', '#3f4249', '#2a2c32', '#8b8f90', '#565b60', '#9a9d98', '#c4c8c4', '#6c7072', '#4ff0ff', '#1c8fa0', '#e08a4a', '#c56a34', '#9a4c28', '#6b3420', '#efe8d6', '#d9d2bf', '#b0a792', '#857d6c', '#5d6a58', '#3a443a', '#35363c', '#1c1d22', '#8a9096', '#3f6480', '#28425a', '#74805a', '#4c5640', '#a03a26', '#c9a23a', '#6fe9ff', '#1b4c5a', '#ffb454', '#fff2cc'], wet: [222, 206, 255], shines: (id, q) => id === 47 || id === 46 && q[0] + q[1] + q[2] > 330,
   look: act => ({ far: act === 'volar' || act === 'saltar' || act === 'nadar' ? 32 : 25, at: act === 'morir' || act === 'caer' ? [0, 3.8] : act === 'saltar' ? [0, 6.5] : act === 'volar' || act === 'nadar' ? [0, 7] : [0, 5] }),
-  knobs: [['size', 'Alto en el juego', 24, 60, 1, 42, v => v + ' celdas'], ['head', 'Casco', .8, 1.3, .05, 1, PC], ['bulk', 'Grosor de brazos y piernas', .75, 1.35, .05, 1, PC], ['wear', 'Suciedad', 0, 1.4, .1, .5, PC], ['glow', 'Luz del visor', 0, 2, .1, 1, PC], ['rough', 'Terreno irregular', 0, 1.5, .1, 1, PC], ['speed', 'Velocidad', 0, 1.5, .1, 1, PC]]
+  knobs: [['size', 'Alto en el juego', 24, 60, 1, 28, v => v + ' celdas'], ['head', 'Casco', .8, 1.3, .05, 1, PC], ['bulk', 'Grosor de brazos y piernas', .75, 1.35, .05, 1, PC], ['wear', 'Suciedad', 0, 1.4, .1, .5, PC], ['glow', 'Luz del visor', 0, 2, .1, 1, PC], ['rough', 'Terreno irregular', 0, 1.5, .1, 1, PC], ['speed', 'Velocidad', 0, 1.5, .1, 1, PC]]
 };

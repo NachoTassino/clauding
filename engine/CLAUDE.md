@@ -5,7 +5,7 @@ C# on .NET 10, with SDL3 (window, keys, mouse, picture; later, sound) and Box2D.
 `src/`, the engine, only what the game uses, all of it in the namespace `Engine`:
 
 - `Numbers.cs`: vectors, colours, turns, dice, `Mathf`. `Physics.cs`: bodies and shapes over Box2D.NET.
-- `Screen.cs`: pictures, `GUI`, words (Windows draws the letters, once each, and they are kept). `Model.cs`: bones, skin and the camera that draws the astronaut, on the processor.
+- `Screen.cs`: pictures, `GUI`, words (Windows draws the letters, once each, and they are kept). `Model.cs`: bones, the parts of the player's body (`art/actors/jugador.bin`, made in `taller/`) and the camera that draws it, on the processor.
 - `Sdl.cs`: what is used of SDL3. `Program.cs`: the window, the round of a frame, the keys. `Trial.cs`: `--try-input`. `Game.cs`: the name and version, the player's folder, `Options` and `Lang` (the game is written in Spanish; every word on the screen goes through `Lang.Of`, and `texts/<language>.txt` has each phrase in another: a new phrase needs its line there, the tests say which is missing). `Sound.cs`: the mixer; sounds are files, see `sounds/LEEME.md`.
 
 `game/`, the game:

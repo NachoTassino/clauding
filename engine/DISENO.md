@@ -8,7 +8,7 @@ El juego completo quedó congelado en la etiqueta `corefall-freeze-2026-12-22`.
 
 - Sala de **4700 × 484 celdas**, vista por una ventana de 854 × 484 que sigue al jugador: once veces el ancho y el doble de alto que la imagen de Noita (427 × 242). Se amplía en números enteros; con Z se ve entera.
 - **60 pasos por segundo.**
-- Jugador: caja de 10 × 28 celdas (lo que mide el astronauta), corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala (quieto sobre un objeto redondo, ya desde unos 34). Pesa 1200 sobre lo que pisa, o sea 12 en las masas de los golpes: una caja de madera de 20 × 20 pesa 10, y una de 32 × 32, 25,6.
+- Jugador: caja de 10 × 28 celdas (lo que mide su modelo), corre a 180 celdas/s, salta a 150 (más o menos su altura), gravedad 350 celdas/s². Sube escalones de hasta 12 (de a 4 celdas por paso) y pendientes de hasta 45 grados; contra algo más empinado choca, y si queda apoyado ahí resbala (quieto sobre un objeto redondo, ya desde unos 34). Pesa 1200 sobre lo que pisa, o sea 12 en las masas de los golpes: una caja de madera de 20 × 20 pesa 10, y una de 32 × 32, 25,6.
 
 ## Materiales: los ocho del principio (más el vapor) y cinco que se agregaron
 
@@ -463,7 +463,7 @@ Las pruebas sin ventana usan siempre el procesador.
 
 - `game/Painted.cs` guarda cada bloque de 64 × 64 ya pintado y lo copia mientras sus celdas sean las mismas; se comparan todas, así que nadie tiene que avisar que cambió algo. Lo que cambia solo (líquido, gas, fuego, calor, carga, objetos, el jugador) se pinta siempre.
 - `Glow` vuelve a mirar qué da luz solo en los bloques donde algo cambió, y no calcula nada donde no hay ninguna luz.
-- Las imágenes sueltas (el astronauta, la luz, los textos) van a la placa por un buffer que se conserva (`Card.Update`), y solo si cambiaron.
+- Las imágenes sueltas (el jugador, la luz, los textos) van a la placa por un buffer que se conserva (`Card.Update`), y solo si cambiaron.
 - La vista (`Sight`) va de a cuadros de 2 × 2 celdas, y la placa los suaviza.
 - El nivel siguiente se arma mientras se juega (`Level.Ready`), en un núcleo solo y con baja prioridad: cruzar el portal lleva unos 90 ms y no 1200.
 - `--try-input` controla que lo guardado sea igual a lo pintado de cero (`App.Stale`).

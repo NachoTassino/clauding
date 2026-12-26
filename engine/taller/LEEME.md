@@ -8,4 +8,4 @@ Acá se modelan las criaturas y el jugador en 3D con Three.js. No es parte del j
 - `node foto.mjs export golem ../art/actors` pasa al juego todas sus formas y variantes. Los rangos de las variantes están en `BORN`.
 - `lamina.js`: las láminas; `lamina-jugador.js`, qué va en la del jugador.
 - `antes/`: cómo era cada una antes, para comparar en la página.
-- El jugador nuevo todavía no está en el juego: mide 42 celdas y su caja, 28. Hay que decidir el tamaño.
+- `node foto.mjs body jugador ../art/actors/jugador.bin` pasa al juego el cuerpo del jugador, a 28 celdas de alto (lo que mide su caja). No va en láminas como las criaturas: van sus piezas con sus huesos, y el juego las mueve (`game/Figure.cs`), así apunta para cualquier lado, pisa el terreno y cae según lo que lo empuja. `astronauta.png` es cómo queda, para comparar en la página.

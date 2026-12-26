@@ -72,8 +72,6 @@ public partial class App : Script
         Skin.Make(); Sized(W, H); if (!SelfTest.Wanted) { plan = LevelOne; if (int.TryParse(Program.Said(System.Environment.GetCommandLineArgs(), "--seed"), out int s)) (seed, chosen) = (s, true); }
         if (!SelfTest.Wanted) Backdrop.Chosen = Options.now.backdrop;
         figure = new Figure();
-        var cam = new GameObject("Camera").AddComponent<Camera>();
-        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.cullingMask = 0;
 
         var world = Physics;
         world.simulationType = PhysicsWorld.SimulationType.Script;
