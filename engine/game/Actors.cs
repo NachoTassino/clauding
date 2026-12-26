@@ -16,7 +16,7 @@ public class Actor
     public Actor foe; public bool him;                   // whom it goes after: another, or him
     public bool wronged; public Actor wrong; public Vector2 heed; public int since = 9999, patience;     // where it saw or heard something last, how long ago, and until when it looks for it
     public List<(int x, int y)> way; public int at, thinks, asked, stuck; public Vector2 home, goal;
-    public int cool, left, next, strike, held, calm, pounced, brood, burning, flash, still, buried; internal int bumped, zaps, beat, hoard, eyed, sway, loose, edge; public float tilt; public int look = System.Random.Shared.Next(100000); public float air = 1, aim, stride, swings; public bool grounded, awake; public int owed = Cells.Rest, face;      // wronged, wrong: whether he hurt it, and who else did last. eyed: how long he has been looking at it. zaps: steps left of its discharge; beat: until its next push. look: which of its kin it is (see Actors.Of), drawn apart from all other chance, as it changes nothing but its looks. face: what it holds on to: 0 the ground, 1 a wall ahead to the right, 2 the ceiling, 3 a wall to the left; and `tilt`, just how it leans, in degrees to the left. Of one that crawls, `facing` is the way it goes along that
+    public int cool, left, next, strike, held, calm, pounced, brood, burning, flash, still, buried; internal int bumped, zaps, beat, hoard, eyed, sway, loose, edge; public float tilt; public readonly List<(Vector2 p, Vector2 up)> trail = new List<(Vector2, Vector2)>(); public int look = System.Random.Shared.Next(100000); public float air = 1, aim, stride, swings; public bool grounded, awake; public int owed = Cells.Rest, face;      // trail: where the middle of one that is long has been, for its body to follow. wronged, wrong: whether he hurt it, and who else did last. eyed: how long he has been looking at it. zaps: steps left of its discharge; beat: until its next push. look: which of its kin it is (see Actors.Of), drawn apart from all other chance, as it changes nothing but its looks. face: what it holds on to: 0 the ground, 1 a wall ahead to the right, 2 the ceiling, 3 a wall to the left; and `tilt`, just how it leans, in degrees to the left. Of one that crawls, `facing` is the way it goes along that
     public Actor() { id = ++made * 7919; thinks = id % 23; }
     public bool Dead => state == State.Dead; public int W => Upright ? type.box.h : type.box.w; public int H => Upright ? type.box.w : type.box.h; bool Upright => (face & 1) == 1; public bool Crawls => type.gait == Gait.Crawls;
     // which way it looks, along the room
@@ -72,7 +72,7 @@ public partial class Actors
         {
             var a = list[i]; a.age++; if (a.flash > 0) a.flash--; a.awake = Mathf.Abs(a.x - here.x) < Awake && Mathf.Abs(a.y - here.y) < Awake && grid.Live((int)a.x, (int)a.y); if (!a.awake) continue;
             if (a.Dead) { Falls(a); if (++a.still > Lies) list.RemoveAt(i); continue; }
-            Feels(a); if (a.Dead) continue; Leaves(a); if (a.foe != null && (a.foe.Dead || !list.Contains(a.foe))) a.foe = null; if (a.him && !There) a.him = false;
+            Feels(a); if (a.Dead) continue; Leaves(a); if (a.type.trails && (a.trail.Count == 0 || (a.trail[^1].p - a.Middle).magnitude > 2)) { float r = a.tilt * Mathf.Deg2Rad; a.trail.Add((a.Middle, new Vector2(-Mathf.Sin(r), Mathf.Cos(r)))); if (a.trail.Count > 60) a.trail.RemoveAt(0); } if (a.foe != null && (a.foe.Dead || !list.Contains(a.foe))) a.foe = null; if (a.him && !There) a.him = false;
             if (++a.thinks % 11 == 0) Looks(a); a.since++; Acts(a);
         }
     }
@@ -208,7 +208,7 @@ public partial class Actors
     // ---- saved with the rest: those alive, where and how they are
     public void Slide(int dx, int dy)
     {
-        var by = new Vector2(dx, dy); nav.Forget(); foreach (var a in list) { a.x -= dx; a.y -= dy; a.heed -= by; a.home -= by; a.goal -= by; if (a.way != null) for (int k = 0; k < a.way.Count; k++) a.way[k] = (a.way[k].x - dx, a.way[k].y - dy); }
+        var by = new Vector2(dx, dy); nav.Forget(); foreach (var a in list) { a.x -= dx; a.y -= dy; a.heed -= by; a.home -= by; a.goal -= by; for (int k = 0; k < a.trail.Count; k++) a.trail[k] = (a.trail[k].p - by, a.trail[k].up); if (a.way != null) for (int k = 0; k < a.way.Count; k++) a.way[k] = (a.way[k].x - dx, a.way[k].y - dy); }
     }
     // `from`: where their places are told from
     public void Write(BinaryWriter w, List<Actor> of = null, Vector2 from = default) { var all = (of ?? list).FindAll(a => !a.Dead); w.Write(all.Count); foreach (var a in all) { w.Write(a.type.id); w.Write(a.x - from.x); w.Write(a.y - from.y); w.Write(a.life); w.Write(a.home.x - from.x); w.Write(a.home.y - from.y); w.Write(a.facing * (a.look + 2)); w.Write(a.calm); w.Write(a.brood); } }

@@ -36,6 +36,8 @@ function Centipede() {
     }
   }
   const TOTAL = far;
+  // for the game it goes in pieces, one after another along its way (see taller.links): which segments are of each, and which meshes of which segment
+  const PIECES = [[0, 2], [3, 5], [6, 8], [9, 11], [12, 14], [15, 17], [18, 21]], own = new Map(), mine = (m, i) => m.traverse(k => k.isMesh && own.set(k, i)); parts.forEach((p, i) => mine(p.o, i)); for (const l of legs) for (const p of l.p) mine(p, l.i);
 
   // ---- the head: a skull with holes for eyes, the great pincers, what it chews with and the feelers
   const head = loose(); add(head, orb(1.12, .84, 1.0, (x, y, z) => { const mid = Math.exp(-Math.pow(z / .05, 2)) * (y > 0 ? 1 : 0), brow = smooth(.16, 0, Math.abs(y - .22 - .3 * Math.max(0, x - .4))) * smooth(0, .4, x), cheek = smooth(.3, 0, Math.hypot(x - .35, y + .1)) * Math.abs(z); return { k: 1 - .03 * mid + .07 * brow - .05 * cheek - .08 * smooth(.6, 1, -y), e: brow * .6, g: mid * .6 + cheek * .5 + smooth(-.5, -.95, y) * .4 }; }), 'skull', 41, 1).position.x = .55;
@@ -50,6 +52,8 @@ function Centipede() {
   // ---- and the tail: two long hooks and some hairs
   const tail = loose(), hooks = []; for (const side of [-1, 1]) { const o = group(tail); o.position.set(-.1, 0, side * .26); const a = add(o, joint(1.55, .2, .27), 'claw', 50 + side, 5), two = group(o); two.position.x = 1.5; const c = add(two, thorn(2.7, .26, -.42), 'claw', 50 + side, 6); hooks.push({ o, two, side }); for (let k = 0; k < 4; k++) horn(tail, V(-.1, -.05 + k * .05, side * .15), V(-1, -.12 + k * .02 - dice() * .3, side * (.1 + k * .14)), V(0, -1, 0), 1.1 + dice() * .7, .035, .4, 'claw', 52, k); }
 
+  mine(head, 0); mine(tail, N - 1);
+  const middle = k => (parts[PIECES[k][0]].d + parts[PIECES[k][1]].d) / 2;
   const X = V(0, 0, 0), Y = V(0, 0, 0), Q = V(0, 0, 0); function lay(o, a, b, aside) { X.subVectors(b, a).normalize(); Q.copy(aside).addScaledVector(X, -aside.dot(X)).normalize(); Y.crossVectors(Q, X); o.matrix.makeBasis(X, Y, Q); o.matrix.setPosition(a); }
   const spot = (o, x, y, z) => V(0, 0, 0).copy(o.P).addScaledVector(o.T, x).addScaledVector(o.U, y).addScaledVector(o.Z, z);
   // from the hip to the foot: up and outwards to the knee, and then down
@@ -62,13 +66,14 @@ function Centipede() {
 
   const ground = (x, rough) => rough * (.62 * Math.sin(x * .42) + .36 * Math.sin(x * .93 + 1.2) + .12 * Math.sin(x * 2.6 + .4));
   function pose(what, t, o) {
+    for (const m of own.keys()) m.visible = true;
     const long = o.legs, fat = o.wide ? 1.6 : 1, rough = what === 'morir' ? 0 : o.rough, walks = what === 'caminar' || what === 'trepar', beat = 1.9, held = .6, step = 1.75 * long, gone = walks ? t * beat * step / held : 0, at = x => ground(x + gone, rough), soft = x => (at(x - 1.1) + at(x) * 2 + at(x + 1.1)) / 4;
-    let up = 0, hit = 0, dead = 0, lies = 0, open = .30 + .10 * Math.sin(t * 1.7), wave = walks ? .42 : .3, ahead = 0, k = 0;
+    let up = 0, hit = 0, dead = 0, lies = 0, open = .30 + .10 * Math.sin(t * 1.7), wave = o.piece !== undefined ? 0 : walks ? .42 : .3, ahead = 0, k = 0;
     if (what === 'atacar') { k = t % 2.0; up = smooth(0, .62, k) * (1 - smooth(1.35, 1.95, k)); hit = smooth(.92, 1.06, k) * (1 - smooth(1.2, 1.7, k)); ahead = hit * 1.6 - up * .8; open = .3 + up * .75 - hit * 1.05 + Math.sin(k * 40) * .06 * up; wave = .3 + up * .75; }
     if (what === 'morir') { k = Math.min(t % 4.6, 3.6); dead = smooth(.35, 2.1, k); lies = smooth(.2, 1.1, k) * .95; open = .3 + .7 * smooth(0, .3, k) * (1 - dead * .5); }
     // where the line of its back goes
     const mid = TOTAL / 2, neck = 9, pitch = [];
-    parts.forEach((p, i) => { const s = i / (N - 1), x = mid - p.d + ahead; p.P.set(x, soft(x) + (.95 + p.h * .95) * (.55 + .45 * long) + 1.15 * Math.pow(1 - smooth(0, .3, s), 1.5) + Math.sin(t * 2 - i * .3) * .04, wave * Math.sin(p.d * .42 - (walks ? gone * .42 : t * .7)) * smooth(0, .12, s) * 1.6); });
+    parts.forEach((p, i) => { const s = i / (N - 1), x = mid - p.d + ahead; p.P.set(x, soft(x) + (.95 + p.h * .95) * (.55 + .45 * long) + (o.piece !== undefined ? 0 : 1.15) * Math.pow(1 - smooth(0, .3, s), 1.5) + Math.sin(t * 2 - i * .3) * .04, wave * Math.sin(p.d * .42 - (walks ? gone * .42 : t * .7)) * smooth(0, .12, s) * 1.6); });
     if (up > 0) for (let i = neck - 1; i >= 0; i--) { const a = parts[i], b = parts[i + 1], u = (neck - i) / neck, way = Math.atan2(a.P.y - b.P.y, a.P.x - b.P.x); pitch[i] = lerp(0, lerp(1.95 * smooth(0, .38, u) - 2.25 * smooth(.48, 1, u), 1.0 * smooth(0, .35, u) - 1.25 * smooth(.4, 1, u), hit), up) + (1 - up) * .12; }
     if (up > 0) for (let i = neck - 1; i >= 0; i--) { const a = parts[i], b = parts[i + 1], l = a.d - b.d; a.P.set(b.P.x - l * Math.cos(pitch[i]), b.P.y - l * Math.sin(pitch[i]), lerp(a.P.z, b.P.z * .9, up)); }
     if (dead || what === 'morir') {      // it writhes, and rolls up around its own belly with the tail inside
@@ -99,9 +104,10 @@ function Centipede() {
     for (const { chain, side } of feelers) chain.forEach((c, j) => { const w = Math.sin(t * 3.1 - j * .55 + side) * .05; if (!j) c.rotation.set(0, -side * (.30 + .1 * up), .95 - .75 * up + w - dead * .9); else c.rotation.set(0, -side * .02, lerp(j < 4 ? -.02 : .17, .13, up) + w - dead * .22); const f = o.wide ? 1.9 : 1; c.children[0].scale.set(1, f, f); if (!j) c.scale.setScalar(o.feelers); });
     for (const { o: h, two, side } of hooks) { const w = Math.sin(t * 1.9 + side) * .07; h.rotation.set(0, Math.PI + side * (.34 + w + up * .25), .04 + up * .45 + dead * .3); two.rotation.set(0, -side * .5, -.05); }
     spines.forEach((m, i) => { m.visible = !o.wide || i % 2 === 1; const q = Math.max(.001, o.thorns), f = o.wide ? 1.7 : 1; m.scale.set(q, (.6 + .4 * q) * f, (.6 + .4 * q) * f); }); for (const l of legs) for (const p of l.p) p.visible = !o.wide || l.i % 2 === (l.side > 0 ? 0 : 1);
+    if (o.piece !== undefined) { const [a, b] = PIECES[o.piece]; for (const [m, i] of own) m.visible = m.visible && i >= a && i <= b; rig.position.x = middle(o.piece) - mid; } else rig.position.x = 0;
     shared.uWear.value = o.wear; shared.uBorn.value = o.born || 0; shared.uTime.value = t; return { gone, at };
   }
-  return { rig, meshes, pose, ground };
+  return { rig, meshes, pose, ground, links: { many: PIECES.length, at: k => middle(k) - middle(0) } };
 }
 const IT = {
   name: 'Ciempiés de veta', side: 'Plaga', level: 3, make: Centipede, born: BORN, forms: { ciempies: {} }, cycle: 1 / 1.9, when: { atacar: [.3, .7, .95, 1.1, 1.5], morir: [.1, .5, .9, 1.3, 1.7, 2.1, 2.6, 3.5] }, span: 42, unit: 32, high: per => Math.round(per * 6), fast: 1, extra: ['#14314a', '#1f4f70', '#2f7391', '#4596a4', '#b85a2a', '#dc8246', '#d8c39a', '#f0e2c0'], thumb: [84, 44, 20],

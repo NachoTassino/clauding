@@ -11,21 +11,27 @@ using Vector3 = Engine.Vector3;
 // liquids treat them as all the rest. What shines of them goes over the dark, if he can see it
 public partial class Actors
 {
-    // (they have few colours, so what is kept is the number of each)
+    // (they have few colours, so what is kept is the number of each). step: the cells it goes in a whole turn of its walk, for those made in the workshop; at: of what is drawn in pieces, how far behind the first each is
     public class Sheet
     {
-        public int w, h, ax, ay, rows; byte[] which; Color32[] colours; public int Length => which.Length; public Color32 this[int i] => colours[which[i]]; public int Row(int r) => (rows - 1 - r) * h;
+        public int w, h, ax, ay, rows, step; public int[] at; byte[] which; Color32[] colours; public int Length => which.Length; public Color32 this[int i] => colours[which[i]]; public int Row(int r) => (rows - 1 - r) * h;
         public bool Take(Color32[] p) { var all = new Dictionary<Color32, byte>(); which = new byte[p.Length]; for (int i = 0; i < p.Length; i++) { var c = p[i].a == 0 ? default : p[i]; if (!all.TryGetValue(c, out byte n)) { if (all.Count == 256) return false; all[c] = n = (byte)all.Count; } which[i] = n; } colours = new Color32[all.Count]; foreach (var (c, n) in all) colours[n] = c; return true; }
     }
     // by its name; and of those that were drawn in several ways, `acaro`, `acaro-02` and so on, each has the one it was born with
     static Dictionary<string, List<Sheet>> sheets; public static int Kin(string id) => Of(id) == null ? 0 : sheets[id].Count;
+    static Sheet Links(Actor a) { if (!Of_(a.type.id + "_links", out var l)) return null; return l[a.look % l.Count]; } static bool Of_(string id, out List<Sheet> l) { l = null; return sheets != null && sheets.TryGetValue(id, out l); }
+    // a place on the way its head came, so many cells behind it, and which way is off what it holds on to there; past the end of what is remembered, straight on
+    static (Vector2 p, Vector2 up) On(Actor a, float back)
+    {
+        var at = a.Middle; float r = a.tilt * Mathf.Deg2Rad; var up = new Vector2(-Mathf.Sin(r), Mathf.Cos(r)); var way = new Vector2(up.y, -up.x) * -a.facing; for (int k = a.trail.Count - 1; k >= 0; k--) { var (p, u) = a.trail[k]; float l = (p - at).magnitude; if (l > back) return (at + (p - at) * (back / l), u); if (l > .01f) way = (p - at) / l; back -= l; at = p; up = u; } return (at + way * back, up);
+    }
     static Sheet Of(Actor a) => Of(a.type.id) == null ? null : sheets[a.type.id][a.look % sheets[a.type.id].Count];
     public static Sheet Of(string id)
     {
         if (sheets == null)
         {
             var all = new SortedDictionary<string, Sheet>(StringComparer.Ordinal); string folder = Path.Combine(AppContext.BaseDirectory, "art", "actors"), names = Path.Combine(folder, "actors.txt"); var lines = File.Exists(names) ? File.ReadAllLines(names) : new string[0];
-            Parallel.ForEach(lines, l => { var s = l.Split(' '); if (s.Length < 5) return; var t = Texture2D.Load(Path.Combine(folder, s[0] + ".png")); if (t == null) return; var sheet = new Sheet { w = int.Parse(s[1]), h = int.Parse(s[2]), ax = int.Parse(s[3]), ay = int.Parse(s[4]) }; if (t.width < sheet.w * 17 || t.height % sheet.h != 0) { Program.Log("not a sheet of " + sheet.w + " x " + sheet.h + ": " + s[0]); return; } sheet.rows = t.height / sheet.h; if (!sheet.Take(t.GetPixels32())) { Program.Log("more than 256 colours: " + s[0]); return; } lock (all) all[s[0]] = sheet; }); var kin = new Dictionary<string, List<Sheet>>(); foreach (var (name, one) in all) { string own = name.Split('-')[0]; if (!kin.TryGetValue(own, out var l)) kin[own] = l = new List<Sheet>(); l.Add(one); } sheets = kin;
+            Parallel.ForEach(lines, l => { var s = l.Split(' '); if (s.Length < 5) return; var t = Texture2D.Load(Path.Combine(folder, s[0] + ".png")); if (t == null) return; var sheet = new Sheet { w = int.Parse(s[1]), h = int.Parse(s[2]), ax = int.Parse(s[3]), ay = int.Parse(s[4]), step = s.Length > 5 ? int.Parse(s[5]) : 0, at = s.Length > 6 ? Array.ConvertAll(s[6..], int.Parse) : null }; if (t.width < sheet.w * (sheet.at == null ? 17 : 8 * sheet.at.Length) || t.height % sheet.h != 0) { Program.Log("not a sheet of " + sheet.w + " x " + sheet.h + ": " + s[0]); return; } sheet.rows = t.height / sheet.h; if (!sheet.Take(t.GetPixels32())) { Program.Log("more than 256 colours: " + s[0]); return; } lock (all) all[s[0]] = sheet; }); var kin = new Dictionary<string, List<Sheet>>(); foreach (var (name, one) in all) { string own = name.Split('-')[0]; if (!kin.TryGetValue(own, out var l)) kin[own] = l = new List<Sheet>(); l.Add(one); } sheets = kin;
         }
         return sheets.TryGetValue(id, out var o) ? o[0] : null;
     }
@@ -33,10 +39,10 @@ public partial class Actors
 
     (int column, int row) Frame(Actor a, Sheet s)
     {
-        var t = a.type; if (a.Dead) return (Math.Min(7, a.age / (s.rows == Tilts + 1 ? 14 : 4)), s.rows - 1);      // (those of the workshop die as slowly as on its page)
+        var t = a.type; if (a.Dead) return (Math.Min(7, a.age / (s.step > 0 ? 14 : 4)), s.rows - 1);      // (those of the workshop die as slowly as on its page)
         int row = s.rows == Tilts + 1 ? Slant(a) : s.rows > 2 ? Mathf.Clamp(Mathf.RoundToInt((60 - a.aim) / 30), 0, 4) : 0;
         if (a.strike > 0) return (12 + Mathf.Clamp((Blow - a.strike) * 5 / Blow, 0, 4), row); if (t.Fires && a.left < t.salvo && a.cool > t.wait - 14) return (12 + Mathf.Clamp((t.wait + 14 - a.cool) / 5, 0, 1), row);
-        bool goes = t.gait == Gait.Flies || Mathf.Abs(a.vx) + (t.gait == Gait.Crawls ? Mathf.Abs(a.vy) : 0) > .12f; if (t.waits && app.Watched(a)) goes = false; float cycle = t.gait == Gait.Flies ? 24 : s.rows == Tilts + 1 ? 13 : a.H * .9f + a.W * .3f; if (goes) return (4 + (int)(a.stride / cycle * 8) % 8 * 1, row); return (a.age / 16 % 4, row);
+        bool goes = t.gait == Gait.Flies || Mathf.Abs(a.vx) + (t.gait == Gait.Crawls ? Mathf.Abs(a.vy) : 0) > .12f; if (t.waits && app.Watched(a)) goes = false; float cycle = t.gait == Gait.Flies ? 24 : s.step > 0 ? s.step : a.H * .9f + a.W * .3f; if (goes) return (4 + (int)(a.stride / cycle * 8) % 8 * 1, row); return (a.age / 16 % 4, row);
     }
 
     static int Slant(Actor a) => ((int)Mathf.Round(a.tilt * (a.facing > 0 ? 1 : -1) * Tilts / 360f) % Tilts + Tilts) % Tilts;
@@ -46,14 +52,20 @@ public partial class Actors
     {
         foreach (var a in list)
         {
-            var s = Of(a); if (s == null || a.x + s.w < from || a.x - s.w >= to || a.y + s.h + s.w < low || a.y - s.w >= top) continue; var (column, row) = Frame(a, s); int start = s.Row(row) * s.w * Across + column * s.w, W = grid.W; float faint = !a.Dead && a.type.veiled && a.strike == 0 && a.pounced < 150 && a.flash == 0 ? .16f : a.Dead ? Mathf.Clamp01((Lies - a.still) / 60f) : 1; int px = Mathf.FloorToInt(a.x), py = Mathf.FloorToInt(a.y); bool lit = false; bool drawn = s.rows == Tilts + 1; float own_ = drawn ? .88f + a.look / 7 % 25 * .01f : 1; int turn = drawn || a.Dead || !a.Crawls ? 0 : a.face, mid = a.H / 2, sole = a.type.box.h / 2;
-            for (int v = 0; v < s.h; v++) for (int u = 0; u < s.w; u++)
+            var s = Of(a); if (s == null || a.x + s.w + 40 < from || a.x - s.w - 40 >= to || a.y + s.h + s.w < low || a.y - s.w - 40 >= top) continue; var (column, row) = Frame(a, s); int start = s.Row(row) * s.w * Across + column * s.w, W = grid.W; float faint = !a.Dead && a.type.veiled && a.strike == 0 && a.pounced < 150 && a.flash == 0 ? .16f : a.Dead ? Mathf.Clamp01((Lies - a.still) / 60f) : 1; int px = Mathf.FloorToInt(a.x), py = Mathf.FloorToInt(a.y); bool drawn = s.rows == Tilts + 1; float own_ = s.step > 0 ? .88f + a.look / 7 % 25 * .01f : 1; var t_ = a.Dead ? null : Links(a); int turn = drawn || a.Dead || !a.Crawls ? 0 : a.face, mid = a.H / 2, sole = a.type.box.h / 2;
+            if (t_ == null) Stamp(s, start, px, turn == 0 ? drawn ? py + mid : py : py, a.facing, turn, !drawn, s.w * Across);
+            // what is long goes in pieces along the way its head came, the last one first
+            else for (int k = t_.at.Length - 1; k >= 0; k--) { var (p, up) = On(a, t_.at[k]); float d = a.strike > 0 ? Mathf.Sin(Mathf.Clamp01((Blow - a.strike) / (float)Blow * 1.15f) * Mathf.PI) * Mathf.Max(0, 1 - t_.at[k] / 30f) : 0; var ahead = On(a, Mathf.Max(0, t_.at[k] - 5)).p - On(a, t_.at[k] + 5).p; int f = ahead.x * up.y - ahead.y * up.x >= 0 ? 1 : -1; if (d > 0) p += up * (d * 13) + ahead.normalized * (d * (a.strike < Lands + 3 ? 12 : -5)); float lies = ahead.sqrMagnitude < .1f ? a.tilt : Mathf.Atan2(ahead.y * f, ahead.x * f) * Mathf.Rad2Deg; if (d > 0 && k == 0) lies += f * 24 * (a.strike < Lands + 3 ? -.3f : 1) * d; int r = ((int)Mathf.Round(lies * f * Tilts / 360f) % Tilts + Tilts) % Tilts, i = ((int)(a.stride / t_.step * 8) % 8 + 8) % 8; Stamp(t_, t_.Row(r) * t_.w * 8 * t_.at.Length + (k * 8 + i) * t_.w, Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), f, 0, false, t_.w * 8 * t_.at.Length); }
+            void Stamp(Sheet s, int start, int px, int py, int facing, int turn, bool hides, int across)
             {
-                var c = s[start + v * s.w * Across + u]; if (c.a == 0) continue; bool own = c.a == 250; if (shines && !own) continue; int dx = (u - s.ax) * a.facing, dy = v - s.ay, x, y;
-                // turned with what it holds on to: its feet to the wall or the ceiling
-                if (drawn) (x, y) = (px + dx, py + mid + dy); else (x, y) = turn switch { 1 => (px + sole - dy, py + mid + dx), 2 => (px - dx, py + a.H - 1 - dy), 3 => (px - sole + dy, py + mid - dx), _ => (px + dx, py + dy) };
-                if (x < from || x >= to || y < low || y >= top) continue; int i = y * W + x; byte m = grid.mat[i]; if (Kinds[m] is Kind.Static or Kind.Powder && m != (byte)Mat.Actor && !drawn && !(dy < 3)) continue;
-                float much = sight == null ? 1 : sight.Seen(x, y, own && !a.Dead); if (sight != null && !sight.Shown(x, y, much)) continue; float over = faint; if (Kinds[m] == Kind.Liquid) over *= 1 - Core.Material.All[m].hides * .75f; if (drawn && !own) c = new Color32((byte)Mathf.Min(255, c.r * own_), (byte)Mathf.Min(255, c.g * own_), (byte)Mathf.Min(255, c.b * own_), c.a); if (a.flash > 4) c = Color32.Lerp(c, new Color32(255, 236, 214, 255), .35f); if (shines) { lit = true; if (a.Dead) over *= Mathf.Clamp01(1 - a.age / 90f); over *= Mathf.Clamp01(much * 1.3f); } c.a = 255; pixels[i] = over >= 1 ? c : Color32.Lerp(pixels[i], c, over);
+                for (int v = 0; v < s.h; v++) for (int u = 0; u < s.w; u++)
+                {
+                    var c = s[start + v * across + u]; if (c.a == 0) continue; bool own = c.a == 250; if (shines && !own) continue; int dx = (u - s.ax) * facing, dy = v - s.ay, x, y;
+                    // turned with what it holds on to: its feet to the wall or the ceiling
+                    (x, y) = turn switch { 1 => (px + sole - dy, py + mid + dx), 2 => (px - dx, py + a.H - 1 - dy), 3 => (px - sole + dy, py + mid - dx), _ => (px + dx, py + dy) };
+                    if (x < from || x >= to || y < low || y >= top) continue; int i = y * W + x; byte m = grid.mat[i]; if (hides && dy >= 3 && Kinds[m] is Kind.Static or Kind.Powder && m != (byte)Mat.Actor && hides && dy >= 3) continue;
+                    float much = sight == null ? 1 : sight.Seen(x, y, own && !a.Dead); if (sight != null && !sight.Shown(x, y, much)) continue; float over = faint; if (Kinds[m] == Kind.Liquid) over *= 1 - Core.Material.All[m].hides * .75f; if (own_ != 1 && !own) c = new Color32((byte)Mathf.Min(255, c.r * own_), (byte)Mathf.Min(255, c.g * own_), (byte)Mathf.Min(255, c.b * own_), c.a); if (a.flash > 4) c = Color32.Lerp(c, new Color32(255, 236, 214, 255), .35f); if (shines) { if (a.Dead) over *= Mathf.Clamp01(1 - a.age / 90f); over *= Mathf.Clamp01(much * 1.3f); } c.a = 255; pixels[i] = over >= 1 ? c : Color32.Lerp(pixels[i], c, over);
+                }
             }
             if (!shines || a.Dead) continue; var light = a.type.light; if (light.x + light.y + light.z > 0) glow.Lamp(Mathf.Clamp(px, 0, W - 1), Mathf.Clamp(py + mid, 0, grid.H - 1), light * (.55f + .1f * Mathf.Sin(a.age * .13f))); if (a.type.spots && a.him && a.since < 26) glow.Lamp(Mathf.Clamp(Mathf.FloorToInt(Him.x), 0, W - 1), Mathf.Clamp(Mathf.FloorToInt(Him.y), 0, grid.H - 1), new Vector3(1, .86f, .7f) * .9f); if (a.burning > 0) glow.Lamp(px, Mathf.Clamp(py + mid, 0, grid.H - 1), new Vector3(1, .5f, .15f));
             // a red line, a moment before a long shot
