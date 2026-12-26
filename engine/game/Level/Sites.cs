@@ -8,10 +8,12 @@ using Vector2 = Engine.Vector2;
 // ground of it, hollow and solid, is the map's (see Map.Cut); here goes what stands, hangs, shines, lies or lives in it. A new one is a rule in Map.Rules, its shapes there and a method here
 public partial class App
 {
-    public bool furnishes = true;                        // for the tests that want only the ground of a level
+    const int Altars_ = 1000; public bool furnishes = true;                        // for the tests that want only the ground of a level
     void Furnish()
     {
         if (level == null || !furnishes) return; var (cx, cy) = Corner; for (int k = 0; k < level.map.sites.Count; k++) { var s = level.map.sites[k]; if (level.furnished.Contains(k) || s.x0 * Map.Point - 60 < cx && cx > 0 || (s.x1 + 1) * Map.Point + 60 > cx + W && cx + W < Map.Wide || s.y0 * Map.Point - 60 < cy && cy > 0 || (s.y1 + 1) * Map.Point + 60 > cy + H && cy + H < Map.High) continue; level.furnished.Add(k); new Furnisher(this, s).All(); }
+        // (and the altars, that are told apart from the structures by a number past all of them)
+        for (int k = 0; k < level.map.altars.Count; k++) { var (x, y, large, own) = level.map.altars[k]; int wx = x * Map.Point, wy = y * Map.Point; if (level.furnished.Contains(Altars_ + k) || wx - 60 < cx || wx + 60 > cx + W || wy - 60 < cy || wy + 100 > cy + H) continue; level.furnished.Add(Altars_ + k); new Furnisher(this, new Map.Site { kind = "altar", seed = own }).Altar(x, y, large); }
     }
 
     sealed class Furnisher
@@ -55,6 +57,13 @@ public partial class App
         public void All()
         {
             switch (s.kind) { case "capsula": Capsule(); break; case "mina": Mine(); break; case "nido": Nest(); break; case "puesto": Post(); break; case "campamento": Camp(); break; case "derrumbe": CaveIn(); break; case "deposito": Store(); break; case "laboratorio": Laboratory(); break; case "portal": Threshold(); break; }
+        }
+
+        // of the stone of the portal: a module on the narrow ones, a weapon on the wide
+        public void Altar(int px, int py, bool large)
+        {
+            int x = X(px), y = Y(py) + 12; if (Set("altar", I(0, 2) + (large ? 3 : 0), x, y) is not Deco o) return; if (!large) { o.holds = Piece(.4f); return; }
+            var type = WeaponType.Found(d, a.level.number, Yes(.25f)); var w = Weapon.Born(type, d); for (int k = I(1, 2) + type.level / 2; k > 0; k--) w.slots[d.Next(w.slots.Length)] = Piece(.25f); o.holds = w;
         }
 
         void Capsule()

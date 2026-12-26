@@ -29,7 +29,7 @@ public sealed class Map
 
     public Map(int seed)
     {
-        this.seed = seed; for (tries = 0; tries < 12; tries++) { dice = new Dice(seed + tries * 7919); if (Make()) return; }      // (what is opened by hand makes it right nearly always at the first)
+        this.seed = seed; for (tries = 0; tries < 12; tries++) { dice = new Dice(seed + tries * 7919); if (Make()) { Altars(); return; } }      // (what is opened by hand makes it right nearly always at the first)
         throw new InvalidOperationException("no map out of the seed " + seed);
     }
 
@@ -399,6 +399,21 @@ public sealed class Map
             if (linked == 0 && lost.Count == 0) return goes && comes && share > .85f; Rest();
         }
         return false;
+    }
+
+    // ---- the altars, with a module or a weapon on each: on the floor of the caves, where he gets to and there is room, and as far from each other as they can be, so that there are some all along and all the way down
+    public readonly List<(int x, int y, bool large, int seed)> altars = new List<(int, int, bool, int)>(); public const int AltarsNear = 34;      // points between any two, at the least
+    void Altars()
+    {
+        var reach = Reach(start, out _); var all = new List<(int x, int y)>(); for (int y = Edge + 3; y < Surface; y++) for (int x = Edge + 6; x < W - Edge - 6; x++)
+        {
+            int i = y * W + x; if (at[i] != 0 || at[i - W] == 0 || y > top[x] - 16 || float.IsInfinity(reach[i])) continue; bool even = true; for (int u = -3; u <= 3 && even; u++) { even = at[i - W + u] != 0; for (int v = 0; v < 8 && even; v++) even = at[i + v * W + u] == 0; } if (!even) continue;
+            bool own = false; foreach (var s in sites) own |= x > s.x0 - 6 && x < s.x1 + 6 && y > s.y0 - 6 && y < s.y1 + 6; if (!own) all.Add((x, y));
+        }
+        int many = dice.Of(22, 29); for (int tries_ = 0; altars.Count < many && tries_ < 80 && all.Count > 0; tries_++)
+        {
+            (int x, int y) best = default; float most = -1; for (int n = 0; n < 24; n++) { var p = all[dice.Of(0, all.Count)]; float near = 9999; foreach (var o in altars) near = Math.Min(near, MathF.Sqrt((p.x - o.x) * (p.x - o.x) + (p.y - o.y) * (p.y - o.y) * 2)); if (near > most) (most, best) = (near, p); } if (most < AltarsNear) continue; altars.Add((best.x, best.y, dice.Chance(.3f), dice.Of(1, 1 << 24)));
+        }
     }
 
     // ---- cell by cell

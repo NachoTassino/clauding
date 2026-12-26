@@ -12,6 +12,7 @@ public sealed class Deco
     public enum How : byte { Rests, Hangs, Fixed, Floats }
     public string kind; public int look, x, y; public bool flip; public How how; public object holds; public bool spent;      // where in the world its foot is; what one gets by taking it; and, of eggs, that nothing is left in them
     public bool[] gone; public int less; internal float vy; internal int own = Random.Range(0, 1000); internal bool loose;      // which of its cells it has lost, and how many
+    public bool Altar => kind == "altar";       // what it holds floats over it, and it stays when that is taken
     public Decor.Pic Pic => Decor.Of(kind, look);
 }
 
@@ -89,14 +90,31 @@ public partial class App
         foreach (var d in all)
         {
             var p = d.Pic; if (p == null) continue; int x = d.x - cx, y = d.y - cy, x0 = x + (d.flip ? -(p.ax + p.w) : p.ax); if (d.how == Deco.How.Floats) y += Mathf.RoundToInt(2.4f * Mathf.Sin(frames * .021f + d.own)); int y0 = y + p.ay; if (x0 >= ax1 || x0 + p.w <= ax0 || y0 >= ay1 || y0 + p.h <= ay0) continue;
-            if (p.lights.Count > 0) { float beat = d.kind is "fogata" or "ofrenda" ? .86f + .14f * Mathf.Sin(frames * .23f + d.own) * Mathf.Sin(frames * .11f + d.own * 2) : 1; foreach (var (u, v, c) in p.lights) { int X = d.flip ? x0 + p.w - 1 - u : x0 + u, Y = y0 + v; if (grid.In(X, Y) && (d.gone == null || !d.gone[v * p.w + u]) && !Ground_(X, Y)) glow.Lamp(X, Y, c * beat); } }
+            bool empty = d.Altar && d.holds == null; if (p.lights.Count > 0 && !empty) { float beat = d.kind is "fogata" or "ofrenda" ? .86f + .14f * Mathf.Sin(frames * .23f + d.own) * Mathf.Sin(frames * .11f + d.own * 2) : d.Altar ? .3f : 1; foreach (var (u, v, c) in p.lights) { int X = d.flip ? x0 + p.w - 1 - u : x0 + u, Y = y0 + v; if (grid.In(X, Y) && (d.gone == null || !d.gone[v * p.w + u]) && !Ground_(X, Y)) glow.Lamp(X, Y, c * beat); } }
             if (x0 >= to || x0 + p.w <= from || y0 >= top || y0 + p.h <= low) continue;
             for (int v = Math.Max(0, low - y0), end = Math.Min(p.h, top - y0); v < end; v++) for (int u = 0; u < p.w; u++)
             {
                 int k = v * p.w + u; var c = p.p[k]; if (c.a < 128 || d.gone != null && d.gone[k]) continue; int X = d.flip ? x0 + p.w - 1 - u : x0 + u, Y = y0 + v; if (X < from || X >= to) continue; int i = Y * W + X; byte m = grid.mat[i]; if (grid.held[i] && m != (byte)Mat.Actor || Holds_[m] && m != (byte)Mat.Actor) continue;
-                c.a = 255; pixels[i] = m == 0 || m == (byte)Mat.Actor || mats[m].kind == Kind.Energy ? c : Color32.Lerp(c, pixels[i], mats[m].hides * .72f);
+                if (empty && c.a == 254) c = new Color32(34, 30, 44, 255); c.a = 255; pixels[i] = m == 0 || m == (byte)Mat.Actor || mats[m].kind == Kind.Energy ? c : Color32.Lerp(c, pixels[i], mats[m].hides * .72f);
             }
+            if (d.Altar && !empty) Offered(d, x, y + Upon, pixels, from, to, low, top);
         }
+    }
+
+    // what an altar holds, over it: it goes up and down a little, in a light of its own
+    const int Upon = 24; static readonly Dictionary<object, (int w, int h, Color32[] p)> shown_ = new Dictionary<object, (int, int, Color32[])>();
+    // the drawing of the menu, half as large again, in steel, with a dark line round it
+    static (int, int, Color32[]) Arm_(string drawing)
+    {
+        const int N = 20; var rows = drawing.Split('/'); char At(int u, int v) { int x = (u - 1) * 12 / 18, y = (v - 1) * 12 / 18; return u < 1 || v < 1 || x > 11 || y > 11 ? '.' : rows[11 - y][x]; } var p = new Color32[N * N];
+        for (int v = 0; v < N; v++) for (int u = 0; u < N; u++) { char c = At(u, v); if (c != '.') { bool lit = At(u, v + 1) == '.'; p[v * N + u] = c == '#' ? lit ? new Color32(226, 232, 232, 255) : new Color32(150, 160, 168, 255) : new Color32(84, 92, 108, 255); } else if (At(u - 1, v) != '.' || At(u + 1, v) != '.' || At(u, v - 1) != '.' || At(u, v + 1) != '.') p[v * N + u] = new Color32(18, 16, 26, 255); }
+        return (N, N, p);
+    }
+    void Offered(Deco d, int x, int y, Canvas pixels, int from, int to, int low, int top)
+    {
+        object key = d.holds is Weapon g ? g.type.family : d.holds; if (!shown_.TryGetValue(key, out var pic)) { pic = d.holds is Weapon w ? Arm_(Drawings[(int)w.type.family]) : Icons.Of((Part)d.holds) is var t ? (t.width, t.height, t.GetPixels32()) : default; shown_[key] = pic; }
+        y += Mathf.RoundToInt(1.6f * Mathf.Sin(frames * .045f + d.own)); int x0 = x - pic.w / 2; bool rare = d.holds is Weapon { fixed_: not null } || d.holds is Weapon { type: { level: 8 } }; if (grid.In(x, y + pic.h / 2)) glow.Lamp(x, y + pic.h / 2, (rare ? new Vector3(1, .78f, .3f) : new Vector3(.82f, .76f, 1)) * (.85f + .15f * Mathf.Sin(frames * .06f + d.own)));
+        for (int v = 0; v < pic.h; v++) for (int u = 0; u < pic.w; u++) { var c = pic.p[v * pic.w + u]; int X = x0 + u, Y = y + v; if (c.a < 128 || X < from || X >= to || Y < low || Y >= top) continue; int i = Y * W + X; byte m = grid.mat[i]; if (m != (byte)Mat.Actor && (grid.held[i] || Holds_[m])) continue; c.a = 255; pixels[i] = c; }
     }
 
     // the wall that somebody built behind, where there is one: of which material it is
@@ -109,7 +127,7 @@ public partial class App
     // ---- what can be taken
     internal Deco Found()
     {
-        var all = decos; if (all == null) return null; Deco best = null; float least = 26; var (cx, cy) = Corner; foreach (var d in all) { if (d.holds == null) continue; float far = new Vector2(d.x - cx - player.X - Player.Wide * .5f, d.y + 4 - cy - player.Y - Player.Tall * .3f).magnitude; if (far < least) (best, least) = (d, far); } return best;
+        var all = decos; if (all == null) return null; Deco best = null; float least = 26; var (cx, cy) = Corner; foreach (var d in all) { if (d.holds == null) continue; float far = new Vector2(d.x - cx - player.X - Player.Wide * .5f, d.y + (d.Altar ? 14 : 4) - cy - player.Y - Player.Tall * .3f).magnitude; if (far < least) (best, least) = (d, far); } return best;
     }
     internal static string Called(object thing) => thing is Weapon w ? w.type.name + (w.fixed_ == null ? "" : "  +  " + w.fixed_.name) : thing is Part p ? p.name : "";
     internal bool Room_(object thing) => thing is Weapon ? Array.IndexOf(pack.arms, null) >= 0 || held < arms.Length : Array.IndexOf(pack.bag, null) >= 0;

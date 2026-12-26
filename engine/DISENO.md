@@ -465,6 +465,8 @@ Para ver mapas: `Corefall.exe -batchmode --maps <carpeta> --seed 1 --many 10`. P
 
 De los 60 pensados faltan los que necesitan algo que no hay: curarse (Último aliento, Sangre prestada, Oro de sangre, Cartógrafo, Carroñero), morir de verdad (Segundo cuerpo) u otra mecánica propia (escudo, desfase, los dos teletransportes, invisibilidad, patas, estela, injerto, ranuras, batería, retorno, lanza, devolución, opción extra, ojo, radar, pacto y mirada).
 
+**Altares** (pedido, 2026-12-26; `Map.Altars`, `Furnisher.Altar`): de 22 a 28 por nivel, de la piedra del portal, en el piso de las cuevas, donde se llega y fuera de las estructuras. Se reparten a lo ancho y a lo alto: cada uno va lo más lejos posible de los demás. Siete de cada diez son angostos y sostienen un **módulo o proyectil**; los otros, anchos, un **arma**, con las chances de su nivel. Lo que sostienen flota y da luz: dorada si es legendaria o trae un módulo fijo. Se toma con E; el altar queda, apagado. Un arma que se cambia por otra deja la anterior ahí. Son decorado: se pasa por delante, caen si les falta el piso y las explosiones los rompen. En las estructuras el botín sigue en el suelo.
+
 **Hacia dónde está el portal** (pedido, 2026-12-26): un punto blanco gira a 120 celdas del jugador y apunta siempre al anillo; más cerca que eso, queda sobre él. No se puede apagar (`App.Points`).
 
 M muestra el mapa entero (para probar). El portal lleva a otro mapa.

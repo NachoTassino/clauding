@@ -269,3 +269,9 @@ umbral-1|38|67|-18|-2|Marco del velo|portal
 cabina-0|72|118|-36|-3|Cápsula de mejora|portal
 cabina-1|72|118|-36|-3|Cápsula de mejora|portal
 cabina-2|72|118|-36|-3|Cápsula de mejora|portal
+altar-0|30|33|-15|-2|Altar|portal
+altar-1|30|35|-15|-3|Altar|portal
+altar-2|30|35|-15|-3|Altar|portal
+altar-3|39|34|-19|-3|Altar|portal
+altar-4|37|35|-19|-3|Altar|portal
+altar-5|39|35|-20|-3|Altar|portal

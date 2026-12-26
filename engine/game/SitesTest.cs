@@ -41,9 +41,9 @@ public partial class SelfTest
         }
         Is("only " + guns + " weapons and " + parts + " parts", guns >= 4 && parts >= 4);
         // taken: with room, and without, when it changes places with the one in his hands
-        Before(11, "capsula"); var l = app.level; var gun = app.decos.Find(d => d.holds is Weapon); if (gun == null) Is("no weapon by the pod", false); else
+        Before(11, "capsula"); var l = app.level; var gun = app.decos.Find(d => !d.Altar && d.holds is Weapon); if (gun == null) Is("no weapon by the pod", false); else
         {
-            var its = (Weapon)gun.holds; void By(Deco d) { app.player.MoveTo(d.x - l.zx * Cells.Zone - 4, d.y - l.zy * Cells.Zone + 1); } app.held = 0; app.arms[3] = null; By(gun); Is("it is not found", app.Found() == gun); Is("it is not taken", app.Pick() && app.arms[3] == its && !app.decos.Contains(gun)); app.Kit(); var mine = app.arms[0]; app.decos.Add(gun); gun.holds = its; By(gun); Is("it does not change places", app.Pick() && app.arms[0] == its && gun.holds == mine && app.decos.Contains(gun)); int bag = app.pack.bag.Count(b => b != null); var part = new Deco { kind = "modulo", x = gun.x + 200, y = gun.y + 60, holds = Module.Two, how = Deco.How.Rests }; app.decos.Add(part); By(part); Is("a part is not taken", app.Pick() && app.pack.bag.Count(b => b != null) == bag + 1);
+            var its = (Weapon)gun.holds; void By(Deco d) { app.player.MoveTo(d.x - l.zx * Cells.Zone - 4, d.y - l.zy * Cells.Zone + 1); } app.held = 0; app.arms[3] = null; By(gun); Is("it is not found: he is at " + (app.player.X + l.zx * Cells.Zone - gun.x) + "," + (app.player.Y + l.zy * Cells.Zone - gun.y) + ", window " + (gun.x - l.zx * Cells.Zone) + "," + (gun.y - l.zy * Cells.Zone) + " found " + app.Found()?.kind, app.Found() == gun); Is("it is not taken", app.Pick() && app.arms[3] == its && !app.decos.Contains(gun)); app.Kit(); var mine = app.arms[0]; app.decos.Add(gun); gun.holds = its; By(gun); Is("it does not change places", app.Pick() && app.arms[0] == its && gun.holds == mine && app.decos.Contains(gun)); int bag = app.pack.bag.Count(b => b != null); var part = new Deco { kind = "modulo", x = gun.x + 200, y = gun.y + 60, holds = Module.Two, how = Deco.How.Rests }; app.decos.Add(part); By(part); Is("a part is not taken", app.Pick() && app.pack.bag.Count(b => b != null) == bag + 1);
         }
         // it falls when its ground goes, an explosion tears it, and eggs that are shot at hatch
         {
@@ -55,6 +55,28 @@ public partial class SelfTest
         Before(12, "nido"); l = app.level; for (int i = 0; i < 20; i++) app.Step(); var at = ((int)app.player.X + l.zx * Cells.Zone, (int)app.player.Y + l.zy * Cells.Zone); int things = app.decos.Count, done = l.furnished.Count, folk = app.actors.list.Count, objects = app.bodies.list.Count; var (sx, sy) = Level.Cell(l.map.start); var where = (l.zx, l.zy); app.Go(sx, sy); app.Go((where.zx + 4) * Cells.Zone, (where.zy + 3) * Cells.Zone + 200); Is("back there: " + (l.zx, l.zy) + " and not " + where, (l.zx, l.zy) == where);
         Is("creatures " + folk + ", then " + app.actors.list.Count, app.actors.list.Count >= folk && app.actors.list.Count <= folk + 40); int now = app.decos.Count; InFolder(() => { app.Save(true); app.plan = TestRoom; app.Sized(w, h); app.Reset(); Is("read", app.Load()); Is("read with " + app.decos?.Count + " things and not " + now, app.decos?.Count == now && app.level.furnished.Count == l.furnished.Count && app.decos.Count(d => d.holds != null) == l.decos.Count(d => d.holds != null)); });
         Leave_(w, h); Add("what is in the structures stands where it should, can be taken, falls, breaks, hatches and is kept", wrong.Count == 0, wrong.Count == 0 ? string.Join(", ", told) + "; " + guns + " weapons and " + parts + " parts; a move of the window, at the most " + most.ToString("0") + " ms" : "WRONG: " + string.Join("; ", wrong.Take(9)));
+    }
+
+    // the altars: spread all over, where he gets to, and what they hold can be taken
+    void Altared()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } int least = 99, most = 0, wide = 0; var maps = new Map[8]; System.Threading.Tasks.Parallel.For(0, 8, s => maps[s] = new Map(700 + s * 37));
+        foreach (var m in maps)
+        {
+            string of = "seed " + m.seed + ": "; int n = m.altars.Count; least = Math.Min(least, n); most = Math.Max(most, n); wide += m.altars.Count(a => a.large); Is(of + n + " altars", n is >= 18 and <= 29); var fits = m.Reach(m.start, out _); var third = new int[3]; var fourth = new int[4];
+            foreach (var (x, y, _, _) in m.altars) { third[Math.Min(2, x * 3 / Map.W)]++; fourth[Math.Min(3, y * 4 / Map.Surface)]++; Is(of + "one he does not get to at " + x + "," + y, !float.IsInfinity(fits[y * Map.W + x])); Is(of + "one in the air at " + x + "," + y, m.at[y * Map.W + x] == 0 && m.at[(y - 1) * Map.W + x] != 0); Is(of + "one in a structure", !m.sites.Exists(s => x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1)); }
+            for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) { var (p, q) = (m.altars[a], m.altars[b]); Is(of + "two together", (p.x - q.x) * (p.x - q.x) + 2 * (p.y - q.y) * (p.y - q.y) >= Map.AltarsNear * Map.AltarsNear); } Is(of + "along " + string.Join(" ", third) + ", down " + string.Join(" ", fourth), third.Min() >= 3 && fourth.Min() >= 2); var again = new Map(m.seed); Is(of + "not the same again", again.altars.SequenceEqual(m.altars));
+        }
+        // in the game: a narrow one and a wide one
+        var (w, h) = (App.W, App.H); Before(21, "portal"); var l = app.level; app.actors.Forget(_ => true); app.hunted = false; app.perks.Clear(); app.Kit(); void At(Deco d) { app.player.MoveTo(d.x - l.zx * Cells.Zone - 5, d.y - l.zy * Cells.Zone + 1); app.Step(); } int stands = 0;
+        foreach (bool large in new[] { false, true })
+        {
+            var a = l.map.altars.Find(o => o.large == large); app.Go(a.x * Map.Point, a.y * Map.Point); app.player.MoveTo(a.x * Map.Point + 40 - l.zx * Cells.Zone, a.y * Map.Point + 8 - l.zy * Cells.Zone); app.Follow(10); app.actors.Forget(_ => true); for (int i = 0; i < 30; i++) app.Step(); var d = app.decos.Find(o => o.Altar && Math.Abs(o.x - a.x * Map.Point) < 80 && Math.Abs(o.y - a.y * Map.Point) < 60); Is("no altar, large " + large, d != null); if (d == null) continue; int foot = 0; for (int u = -10; u <= 10; u += 5) for (int v = 1; v < 9; v++) if (app.Ground_(d.x - l.zx * Cells.Zone + u, d.y - l.zy * Cells.Zone - v)) { foot++; break; } Is("it stands on " + foot, foot >= 4); stands++;
+            Is("it holds " + d.holds, large ? d.holds is Weapon : d.holds is Part); Is("its picture " + d.look, d.look >= 3 == large); var had = d.holds; int look = d.look; At(d); Is("not found there", app.Found() == d);
+            if (large) { app.held = 1; app.arms[2] = null; Is("not taken", app.Pick() && app.arms[2] == had && d.holds == null); d.holds = had; app.arms[2] = new Weapon(WeaponType.Starter, new System.Random(1)); var mine = app.arms[1]; Is("not changed for his", app.Pick() && app.arms[1] == had && d.holds == mine && d.look == look); } else { Array.Clear(app.pack.bag, 0, app.pack.bag.Length); Is("not taken", app.Pick() && app.pack.bag.Contains(had) && d.holds == null); Is("the altar goes with it", app.decos.Contains(d) && app.Found() != d); }
+        }
+        int all = app.decos.Count(d => d.Altar), empty = app.decos.Count(d => d.Altar && d.holds == null); InFolder(() => { app.Save(true); app.plan = TestRoom; app.Sized(w, h); app.Reset(); Is("read", app.Load()); Is("kept " + app.decos?.Count(d => d.Altar) + " of " + all, app.decos.Count(d => d.Altar) == all && app.decos.Count(d => d.Altar && d.holds == null) == empty && empty == 1); });
+        app.Kit(); Leave_(w, h); Add("altars all over the caves, each with a module or a weapon", wrong.Count == 0 && stands == 2, wrong.Count == 0 ? least + " to " + most + " in each of 8 maps, " + wide + " with a weapon" : "WRONG: " + string.Join("; ", wrong.Take(10)));
     }
 
     void Sealed()

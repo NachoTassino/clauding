@@ -769,7 +769,7 @@ public partial class App : Script
         }
         if (armed && Near() == null && Found() is Deco found)
         {
-            var (ox, oy) = Corner; bar.Sign(new Vector2(x + (found.x - ox) * scale, y + (H - found.y + oy - 16) * scale), Room_(found.holds) ? "E  " + Called(found.holds) + (found.holds is Weapon && System.Array.IndexOf(pack.arms, null) < 0 ? " (cambia la que tenés en la mano)" : "") : Called(found.holds) + ": no hay lugar", true);
+            var (ox, oy) = Corner; bar.Sign(new Vector2(x + (found.x - ox) * scale, y + (H - found.y + oy - (found.Altar ? 54 : 16)) * scale), Room_(found.holds) ? "E  " + Called(found.holds) + (found.holds is Weapon && System.Array.IndexOf(pack.arms, null) < 0 ? " (cambia la que tenés en la mano)" : "") : Called(found.holds) + ": no hay lugar", true);
         }
         if (armed && Near() is Bodies.Body near)
         {

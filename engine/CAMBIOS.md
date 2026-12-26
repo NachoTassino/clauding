@@ -9,6 +9,7 @@
 - 30 armas nuevas: 36 en seis tipos, de nivel 1 a 7, y tres legendarias de nivel 8. Lo que aparece en el suelo depende del nivel.
 - Algunas armas traen un módulo fijo que no ocupa ranura: casi nunca las básicas, hasta un 6% las de nivel 7.
 - 36 proyectiles nuevos: los que ya había, con gatillo o con temporizador.
+- Altares de la piedra del portal, repartidos por las cuevas, con un módulo o un arma en cada uno.
 - 36 perks, que se conservan de un nivel al otro y se guardan con la partida.
 - Las partidas guardadas en un nivel con la 0.2.0 no se pueden abrir: la sala del portal cambió de forma.
 

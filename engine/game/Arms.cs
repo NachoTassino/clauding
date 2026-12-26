@@ -129,7 +129,7 @@ public partial class App
     // what lies about in the level: a part to the backpack; a weapon with the others, or, with no room for it, in place of the one in his hands, that stays there
     bool Take(Deco d)
     {
-        if (player.Dead || !Room_(d.holds)) return false; if (d.holds is Weapon w && System.Array.IndexOf(arms, null) < 0) { var was = arms[held]; arms[held] = w; d.holds = was; d.look = Mathf.Max(0, (int)was.type.family - 1); } else { if (!pack.Stow(d.holds)) return false; decos.Remove(d); } Noise("levantar", Shoulder); return true;
+        if (player.Dead || !Room_(d.holds)) return false; if (d.holds is Weapon w && System.Array.IndexOf(arms, null) < 0) { var was = arms[held]; arms[held] = w; d.holds = was; if (!d.Altar) d.look = Mathf.Max(0, (int)was.type.family - 1); } else { if (!pack.Stow(d.holds)) return false; if (d.Altar) d.holds = null; else decos.Remove(d); } Noise("levantar", Shoulder); return true;
     }
     public bool Pick() { var b = Near(); if (b == null && Found() is Deco d) return Take(d); if (b == null || player.Dead || !pack.Stow(b.prop.item)) return false; bodies.Remove(b); Noise("levantar", Shoulder); return true; }
 }
