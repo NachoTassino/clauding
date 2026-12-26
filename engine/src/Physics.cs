@@ -4,6 +4,8 @@ using Engine;
 using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Geometries;
 using static Box2D.NET.B2Hulls;
+using static Box2D.NET.B2Joints;
+using static Box2D.NET.B2RevoluteJoints;
 using static Box2D.NET.B2Shapes;
 using static Box2D.NET.B2Types;
 using static Box2D.NET.B2Worlds;
@@ -22,14 +24,18 @@ namespace Engine
     public struct PolygonGeometry { internal B2Polygon p; public static PolygonGeometry CreateBox(Vector2 size, float radius, PhysicsTransform at, bool _) => new PolygonGeometry { p = b2MakeOffsetRoundedBox(size.x / 2, size.y / 2, at.position.B(), PhysicsRotate.identity.r, radius) };
         // a convex one, of up to eight corners; false when it is too thin to be one
         public static bool Create(System.ReadOnlySpan<Vector2> corners, out PolygonGeometry made) { made = default; var l = new B2Vec2[corners.Length]; for (int i = 0; i < l.Length; i++) l[i] = corners[i].B(); var hull = b2ComputeHull(l, l.Length); if (hull.count == 0) return false; made.p = b2MakePolygon(ref hull, 0); return true; } }
-    public struct PhysicsShapeDefinition { public float density, drag; public bool hitEvents; public static PhysicsShapeDefinition defaultDefinition => new PhysicsShapeDefinition { density = 1 }; }
+    public struct PhysicsShapeDefinition { public float density, drag; public bool hitEvents, soft;      // soft: of what lies dead, that strikes the terrain and the objects but not its like
+        public static PhysicsShapeDefinition defaultDefinition => new PhysicsShapeDefinition { density = 1 }; }
     public struct PhysicsBodyDefinition
     {
         public PhysicsBody.BodyType type; public Vector2 position, linearVelocity; public PhysicsRotate rotation; public float angularVelocity; public bool fastCollisionsAllowed;
         public static PhysicsBodyDefinition defaultDefinition => new PhysicsBodyDefinition { type = PhysicsBody.BodyType.Static, rotation = PhysicsRotate.identity };
     }
 
-    public struct PhysicsShape { internal B2ShapeId id; public bool isValid => b2Shape_IsValid(id); public PhysicsBody body => new PhysicsBody { id = b2Shape_GetBody(id) }; }
+    public struct PhysicsShape { internal B2ShapeId id; public bool isValid => b2Shape_IsValid(id); public bool soft => b2Shape_GetFilter(id).categoryBits == 2; public PhysicsBody body => new PhysicsBody { id = b2Shape_GetBody(id) }; }
+
+    // one held to another by a pin, about which it turns so far and no farther
+    public struct PhysicsJoint { internal B2JointId id; public bool isValid => id.index1 != 0 && b2Joint_IsValid(id); public void Destroy() { if (isValid) b2DestroyJoint(id, true); id = default; } }
 
     public struct PhysicsBody
     {
@@ -59,8 +65,8 @@ namespace Engine
         public void ApplyTorque(float t, bool wake) => b2Body_ApplyTorque(id, t, wake);
         public PhysicsShape CreateShape(PolygonGeometry g) => CreateShape(g, PhysicsShapeDefinition.defaultDefinition);
         // a disc. `drag` is how much it resists rolling: the slope, as a tangent, on which it just does not roll
-        public PhysicsShape CreateBall(Vector2 centre, float radius, PhysicsShapeDefinition d) { var def = b2DefaultShapeDef(); def.density = d.density; def.enableHitEvents = d.hitEvents; def.material.rollingResistance = d.drag; var disc = new B2Circle(centre.B(), radius); return new PhysicsShape { id = b2CreateCircleShape(id, ref def, ref disc) }; }
-        public PhysicsShape CreateShape(PolygonGeometry g, PhysicsShapeDefinition d) { var def = b2DefaultShapeDef(); def.density = d.density; def.enableHitEvents = def.enablePreSolveEvents = d.hitEvents; return new PhysicsShape { id = b2CreatePolygonShape(id, ref def, ref g.p) }; }
+        public PhysicsShape CreateBall(Vector2 centre, float radius, PhysicsShapeDefinition d) { var def = b2DefaultShapeDef(); def.density = d.density; def.enableHitEvents = d.hitEvents; def.material.rollingResistance = d.drag; if (d.soft) { def.filter.categoryBits = 2; def.filter.maskBits = 1; def.material.friction = .7f; }  var disc = new B2Circle(centre.B(), radius); return new PhysicsShape { id = b2CreateCircleShape(id, ref def, ref disc) }; }
+        public PhysicsShape CreateShape(PolygonGeometry g, PhysicsShapeDefinition d) { var def = b2DefaultShapeDef(); def.density = d.density; def.enableHitEvents = def.enablePreSolveEvents = d.hitEvents; if (d.soft) { def.filter.categoryBits = 2; def.filter.maskBits = 1; def.material.friction = .7f; } return new PhysicsShape { id = b2CreatePolygonShape(id, ref def, ref g.p) }; }
         // the corners of each of its shapes, where they now are; of a disc, its middle and its radius
         public IEnumerable<(Vector2[] points, float radius)> Outlines()
         {
@@ -104,6 +110,11 @@ namespace Engine
             var def = b2DefaultBodyDef(); def.type = d.type == PhysicsBody.BodyType.Static ? B2BodyType.b2_staticBody : d.type == PhysicsBody.BodyType.Dynamic ? B2BodyType.b2_dynamicBody : B2BodyType.b2_kinematicBody;
             def.position = (d.position + Origin).B(); def.rotation = d.rotation.r; def.linearVelocity = d.linearVelocity.B(); def.angularVelocity = d.angularVelocity * Mathf.Deg2Rad; def.isBullet = d.fastCollisionsAllowed;
             return new PhysicsBody { id = b2CreateBody(id, ref def) };
+        }
+        // `on` and `at`: where the pin is, from the middle of each; how far the second turns from how the first is, in degrees; and how stiff it is
+        public PhysicsJoint Join(PhysicsBody a, PhysicsBody b, Vector2 on, Vector2 at, float lo, float hi, float stiff)
+        {
+            var def = b2DefaultRevoluteJointDef(); def.@base.bodyIdA = a.id; def.@base.bodyIdB = b.id; def.@base.localFrameA = new B2Transform(on.B(), PhysicsRotate.identity.r); def.@base.localFrameB = new B2Transform(at.B(), PhysicsRotate.identity.r); def.enableLimit = true; def.lowerAngle = lo * Mathf.Deg2Rad; def.upperAngle = hi * Mathf.Deg2Rad; def.enableMotor = true; def.maxMotorTorque = stiff; return new PhysicsJoint { id = b2CreateRevoluteJoint(id, ref def) };
         }
         public void Simulate(float dt) => b2World_Step(id, dt, 4);
         public IEnumerable<Hit> contactHitEvents

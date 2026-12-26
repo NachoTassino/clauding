@@ -24,7 +24,7 @@ public partial class App : Script
     public Exhaust exhaust = new Exhaust();
     public Bolts bolts = new Bolts();
     public Glow glow;
-    public Figure figure;
+    public Figure figure; bool gone;
     public Veil veil; Cells veiled;
     public Color32 Seen(int x, int y) => pixels[y * W + x];      // for the self-test
     Texture2D picture;
@@ -228,7 +228,7 @@ public partial class App : Script
     {
         Finish();
         foreach (var b in new List<Bodies.Body>(bodies.list)) if (clean != Clean.Material || b.mat == brush) bodies.Remove(b);
-        if (clean != Clean.Material) actors.list.Clear();
+        if (clean != Clean.Material) actors.Forget(a => true);
         if (clean == Clean.Objects) return;
         for (int y = 0; y < H; y++)
             for (int x = 0; x < W; x++)
@@ -257,6 +257,7 @@ public partial class App : Script
         bodies.harms.Step();
         grid.Step();
         Booms(); bolts.Step(grid, player, glow.loaded);
+        if (player.Dead && !gone) actors.Fell(player.Vx, player.Vy, (int)Mathf.Sign(figure.Facing)); gone = player.Dead;
         Keep(); Along();
         if (!SelfTest.Wanted) Hear();
     }
@@ -376,7 +377,7 @@ public partial class App : Script
             else if (loose && Solid(brush)) Sketch(at);
             else Paint(at, brush, Solid(brush) ? 1f : .35f);
         }
-        if (with == Tool.Eraser) { bodies.Cut(cell, radius, from: from); actors.list.RemoveAll(a => a.Off(cell) < radius); }
+        if (with == Tool.Eraser) { bodies.Cut(cell, radius, from: from); actors.Forget(a => a.Off(cell) < radius); }
         last = cell;
     }
 

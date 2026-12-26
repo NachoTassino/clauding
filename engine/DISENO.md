@@ -278,6 +278,7 @@ Un material nuevo entra solo: todos los pares de materiales; cada objeto y el ju
 - **Cómo llegan** (`game/Nav.cs`): buscan camino en un mapa de cuadros de 8 × 8 celdas que se actualiza con el terreno. Las que caminan suben escalones, saltan y se dejan caer; otras van por paredes y techos, vuelan o cavan. El ciempiés abre paso en lo blando; el minero, también en la piedra.
 - **Particularidades**: el que espera solo se mueve si no lo mirás; el acechador espera quieto; el del velo casi no se ve; el petardo es una bomba; la madre pare ácaros; el coro y el ojo traen derivas.
 - Viven hasta 1500 celdas del jugador; más lejos quedan dormidas. No más de 160 a la vez. Se guardan con la partida.
+- **Al morir** (`game/Remains.cs`) el cuerpo queda en piezas sólidas, de 4 a 14, unidas por articulaciones con tope; torretas, drones, gólems, prisma y catedral se desarman en pedazos sueltos. Cae como estaba y hacia donde lo empujó lo que lo mató. Choca con el terreno y los objetos, rueda, flota si es de carne y se hunde si es de hierro o piedra; una explosión cerca le arranca partes. **No ocupa lugar**: ni el jugador, ni las criaturas, ni el agua chocan con él; el jugador y las criaturas lo arrastran un poco al pasar y los disparos lo atraviesan y lo empujan. Quieto no cuesta nada; no se mueven más de 14 a la vez. Dura 25 segundos y se guarda con la partida. El jugador muere igual.
 - Con **O** (o en Sala) dejan de atacar al jugador y siguen peleando entre ellas.
 
 ## Objetos prearmados

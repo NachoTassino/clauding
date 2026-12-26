@@ -52,6 +52,7 @@ public partial class Actors
     {
         foreach (var a in list)
         {
+            if (a.body != null) { Lies_(a); continue; }
             var s = Of(a); if (s == null || a.x + s.w + 40 < from || a.x - s.w - 40 >= to || a.y + s.h + s.w < low || a.y - s.w - 40 >= top) continue; var (column, row) = Frame(a, s); int start = s.Row(row) * s.w * Across + column * s.w, W = grid.W; float faint = !a.Dead && a.type.veiled && a.strike == 0 && a.pounced < 150 && a.flash == 0 ? .16f : a.Dead ? Mathf.Clamp01((Lies - a.still) / 60f) : 1; int px = Mathf.FloorToInt(a.x), py = Mathf.FloorToInt(a.y); bool drawn = s.rows == Tilts + 1; float own_ = s.step > 0 ? .88f + a.look / 7 % 25 * .01f : 1; var t_ = a.Dead ? null : Links(a); int turn = drawn || a.Dead || !a.Crawls ? 0 : a.face, mid = a.H / 2, sole = a.type.box.h / 2;
             if (t_ == null) Stamp(s, start, px, turn == 0 ? drawn ? py + mid : py : py, a.facing, turn, !drawn, s.w * Across);
             // what is long goes in pieces along the way its head came, the last one first
@@ -70,6 +71,17 @@ public partial class Actors
             if (!shines || a.Dead) continue; var light = a.type.light; if (light.x + light.y + light.z > 0) glow.Lamp(Mathf.Clamp(px, 0, W - 1), Mathf.Clamp(py + mid, 0, grid.H - 1), light * (.55f + .1f * Mathf.Sin(a.age * .13f))); if (a.type.spots && a.him && a.since < 26) glow.Lamp(Mathf.Clamp(Mathf.FloorToInt(Him.x), 0, W - 1), Mathf.Clamp(Mathf.FloorToInt(Him.y), 0, grid.H - 1), new Vector3(1, .86f, .7f) * .9f); if (a.burning > 0) glow.Lamp(px, Mathf.Clamp(py + mid, 0, grid.H - 1), new Vector3(1, .5f, .15f));
             // a red line, a moment before a long shot
             if (Aims(a) && a.type.range > 400 && a.type.gait != Gait.Flies) { var h = Hand(a); float r = a.aim * Mathf.Deg2Rad; var w = new Vector2(Mathf.Cos(r) * a.facing, Mathf.Sin(r)); for (float d = 14; d < 520; d += 1) { int x = Mathf.FloorToInt(h.x + w.x * d), y = Mathf.FloorToInt(h.y + w.y * d); if (Stands(x, y)) break; if (x < from || x >= to || y < low || y >= top) continue; pixels[y * W + x] = Color32.Lerp(pixels[y * W + x], new Color32(255, 40, 30, 255), .45f); } }
+        }
+        // the dead: what is left of them, as it lies, that loses its colour little by little and at the end goes
+        void Lies_(Actor a)
+        {
+            var (mx, my, cells) = a.body.Picture(); int W = grid.W; float faint = Mathf.Clamp01((Lies - a.still) / 60f), pale = Mathf.Clamp01(a.age / 90f) * (a.type.side is Faction.Machines or Faction.Stones ? .25f : .45f), out_ = Mathf.Clamp01(1 - a.age / 90f); if (shines && out_ == 0) return;
+            foreach (var (u, v, cell) in cells)
+            {
+                int x = mx + u, y = my + v; if (x < from || x >= to || y < low || y >= top) continue; var c = cell; bool own = c.a == 250; if (shines && !own) continue; int i = y * W + x; byte m = grid.mat[i]; if (Kinds[m] == Kind.Static && m != (byte)Mat.Actor) continue;
+                float much = sight == null ? 1 : sight.Seen(x, y, false); if (sight != null && !sight.Shown(x, y, much)) continue; float over = faint; if (Kinds[m] == Kind.Liquid) over *= 1 - Core.Material.All[m].hides * .75f; else if (Kinds[m] == Kind.Powder) over *= .25f; if (shines) over *= out_ * Mathf.Clamp01(much * 1.3f); else { float grey = c.r * .35f + c.g * .45f + c.b * .2f; c = Color32.Lerp(c, new Color32((byte)Mathf.Min(255, grey), (byte)(grey * .86f), (byte)(grey * .78f), 255), pale); }
+                c.a = 255; pixels[i] = over >= 1 ? c : Color32.Lerp(pixels[i], c, over);
+            }
         }
     }
 

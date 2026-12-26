@@ -62,7 +62,7 @@ public partial class App
         int x0 = x * Z, y0 = y * Z; bool In(float a, float b) => a >= x0 && b >= y0 && a < x0 + Z && b < y0 + Z; var gone = bodies.list.FindAll(b => { var m = bodies.Middle(b); return In(m.x, m.y); }); var who = actors.list.FindAll(a => In(a.x, a.y)); byte[] left = null;
         if (gone.Count + who.Count > 0) { var m = new MemoryStream(); var w = new BinaryWriter(m); var corner = new Vector2(x0, y0); bodies.Write(w, gone, corner); actors.Write(w, who, corner); w.Flush(); left = m.ToArray(); }
         // (what is held of them is air in it: before they go, as it is while they are there)
-        var cells = grid.WorkedZone(x, y) ? grid.Take(x, y, Level.Room(Cells.Complete)) : null; if (goes) { foreach (var b in gone) bodies.Remove(b); foreach (var a in who) actors.list.Remove(a); } level.Leave(level.zx + x, level.zy + y, cells, sight.Take(x0, y0), left);
+        var cells = grid.WorkedZone(x, y) ? grid.Take(x, y, Level.Room(Cells.Complete)) : null; if (goes) { foreach (var b in gone) bodies.Remove(b); foreach (var a in who) { a.body?.Gone(); actors.list.Remove(a); } } level.Leave(level.zx + x, level.zy + y, cells, sight.Take(x0, y0), left);
     }
     // zones of the world into the window, that has its place for them already
     void Bring(int zx, int zy, int wide, int high)

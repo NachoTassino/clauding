@@ -22,7 +22,7 @@ public partial class Bodies
         var blows = new List<(Body a, Body b, Vector2 at, float speed, float mass)>();
         foreach (var e in App.Physics.contactHitEvents)
         {
-            if (!e.shapeA.isValid || !e.shapeB.isValid) continue;
+            if (!e.shapeA.isValid || !e.shapeB.isValid || e.shapeA.soft || e.shapeB.soft) continue;
             PhysicsBody pa = e.shapeA.body, pb = e.shapeB.body;
             Body a = list.Find(b => b.physics == pa), c = list.Find(b => b.physics == pb);
             if (a == null) (a, c) = (c, a);
