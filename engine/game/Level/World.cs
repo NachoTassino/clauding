@@ -103,6 +103,13 @@ public partial class App
         }
     }
     public bool AtPortal { get { var (x, y) = Portal; return level != null && !player.Dead && Mathf.Abs(player.X + Player.Wide * .5f - x) < 26 && player.Y > y - 12 && player.Y < y + 50; } }
+    // a white point that goes round him, always towards the ring; from nearer than that, upon it
+    const float Round = 120; internal Vector2? Pointing(Vector2 he) { if (level == null || player.Dead) return null; var (x, y) = Portal; return he + Vector2.ClampMagnitude(new Vector2(x, y + 33) - he, Round); }
+    void Points(float x, float y, int scale)
+    {
+        if (Pointing(HeAt() + new Vector2(Player.Wide, Player.Tall) * .5f) is not Vector2 at) return; float u = Mathf.Round(x + at.x * scale), v = Mathf.Round(y + (H - at.y) * scale); void Disc(int r, Color c) { GUI.Fill(new Rect(u - r * scale, v - (r - 1) * scale, 2 * r * scale, 2 * (r - 1) * scale), c); GUI.Fill(new Rect(u - (r - 1) * scale, v - r * scale, 2 * (r - 1) * scale, scale), c); GUI.Fill(new Rect(u - (r - 1) * scale, v + (r - 1) * scale, 2 * (r - 1) * scale, scale), c); }
+        Disc(3, new Color(0, 0, 0, .45f)); Disc(2, Color.white);
+    }
     // through it: another level, further on, with what he carries
     internal void Cross() => Enter(level.map.seed + 1, level.number + 1);
     void Enter(int which, int number) { bool was = endless; (plan, seed, chosen, floor) = (LevelOne, which, true, number); Reset(); (endless, floor, settled) = (was, 1, -1); GC.Collect(2, GCCollectionMode.Forced, false); }

@@ -746,7 +746,7 @@ public partial class App : Script
             GUI.DrawTexture(new Rect(0, H * scale - reach.y, reach.x, reach.y), glow.picture);
             GUI.EndClip();
             if (front != null && front.Shows) { front.Draw(); return; }      // alone over the room
-            foreach (var (sx, sy, text) in signs) if (Tells((int)sx, (int)sy)) bar.Sign(new Vector2(x + sx * scale, y + (H - sy) * scale), text, scale > 1);
+            Points(x, y, scale); foreach (var (sx, sy, text) in signs) if (Tells((int)sx, (int)sy)) bar.Sign(new Vector2(x + sx * scale, y + (H - sy) * scale), text, scale > 1);
             Debugs(x, y, scale); if (AtPortal) { var (gx, gy) = Portal; bar.Sign(new Vector2(x + gx * scale, y + (H - gy - 92) * scale), Input.Name(KeyCode.E) + "  Cruzar el portal", true); } Told(x, y, scale);
             if (lines) bar.Grid(x, y + H * scale, scale, W, H);
             if (vitals)
