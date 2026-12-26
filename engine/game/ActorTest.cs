@@ -68,7 +68,7 @@ partial class SelfTest
         End("the jellyfish swims in pushes, comes close and discharges", swam);
 
         // saved: as they were
-        Set(); Put("madre", 400); Put("ojo", 500, 200).life = 77; Put("acaro", 300).look = 5; Is("mites of " + Actors.Kin("acaro") + " looks", Actors.Kin("acaro") == 12); InFolder(() => { app.Save(true); app.actors.list.Clear(); Is("read", app.Load()); Is("another look", app.actors.list.Exists(a => a.type.id == "acaro" && a.look == 5)); Is(app.actors.list.Count + " of 3", app.actors.list.Count == 3 && app.actors.list.Exists(a => a.type.id == "ojo" && a.life == 77 && Mathf.Abs(a.x - 500) < 3)); }); End("they are saved with the rest", "three");
+        Set(); Put("madre", 400); Put("ojo", 500, 200).life = 77; Put("acaro", 300).look = 5; foreach (var t in ActorType.All) { var sheet = Actors.Of(t.id); if (sheet == null || t.speed == 0) continue; float turns = t.gait == Gait.Flies ? (.35f + t.speed / 120) * 60 / Actors.Turn(t, sheet) : t.speed / Actors.Turn(t, sheet); Is(t.id + " goes round " + turns.ToString("0.0") + " times a second", turns > .2f && turns < (t.gait == Gait.Flies ? 3.6f : 3.25f)); } Is("mites of " + Actors.Kin("acaro") + " looks", Actors.Kin("acaro") == 12); InFolder(() => { app.Save(true); app.actors.list.Clear(); Is("read", app.Load()); Is("another look", app.actors.list.Exists(a => a.type.id == "acaro" && a.look == 5)); Is(app.actors.list.Count + " of 3", app.actors.list.Count == 3 && app.actors.list.Exists(a => a.type.id == "ojo" && a.life == 77 && Mathf.Abs(a.x - 500) < 3)); }); End("they are saved with the rest", "three");
         app.immortal = true; app.hunted = true; app.actors.list.Clear(); app.Reset();
     }
 

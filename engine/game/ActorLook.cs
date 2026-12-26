@@ -37,12 +37,21 @@ public partial class Actors
     }
     const int Across = 17, Tilts = 16;      // pictures across; and, of one that crawls and has been drawn at every slant (see taller/), how many: a row each, about the middle of it
 
+    // the cells it goes in a whole turn of its walk. The steps it was drawn with (`step`) are far shorter than what most of them go, and to keep to those their legs would be a blur: so no more turns than
+    // something of that size and that speed would give, though the foot slides a little. Of those that fly, that beat also where they are, the larger the slower
+    const int Breath = 34;                   // steps that each of the four pictures of keeping still is there
+    public static float Turn(ActorType t, Sheet s)
+    {
+        if (t.gait == Gait.Flies) return t.swims ? 24 : Mathf.Max(24, t.box.h * 1.6f); bool crawls = t.gait == Gait.Crawls; int far = s.step > 0 ? s.step : 1;
+        return Mathf.Max(far, Mathf.Max(Mathf.Sqrt(t.speed * (crawls ? t.box.w : t.box.h)) / (crawls ? 1.35f : 1.15f), t.speed / 3.2f));
+    }
+
     (int column, int row) Frame(Actor a, Sheet s)
     {
         var t = a.type; if (a.Dead) return (Math.Min(7, a.age / (s.step > 0 ? 14 : 4)), s.rows - 1);      // (those of the workshop die as slowly as on its page)
         int row = s.rows == Tilts + 1 ? Slant(a) : s.rows > 2 ? Mathf.Clamp(Mathf.RoundToInt((60 - a.aim) / 30), 0, 4) : 0;
         if (a.strike > 0) return (12 + Mathf.Clamp((Blow - a.strike) * 5 / Blow, 0, 4), row); if (t.Fires && a.left < t.salvo && a.cool > t.wait - 14) return (12 + Mathf.Clamp((t.wait + 14 - a.cool) / 5, 0, 1), row);
-        bool goes = t.gait == Gait.Flies || Mathf.Abs(a.vx) + (t.gait == Gait.Crawls ? Mathf.Abs(a.vy) : 0) > .12f; if (t.waits && app.Watched(a)) goes = false; float cycle = t.gait == Gait.Flies ? 24 : s.step > 0 ? s.step : a.H * .9f + a.W * .3f; if (goes) return (4 + (int)(a.stride / cycle * 8) % 8 * 1, row); return (a.age / 16 % 4, row);
+        bool goes = t.gait == Gait.Flies || Mathf.Abs(a.vx) + (t.gait == Gait.Crawls ? Mathf.Abs(a.vy) : 0) > .12f; if (t.waits && app.Watched(a)) goes = false; if (goes) return (4 + (int)(a.stride / Turn(t, s) * 8) % 8 * 1, row); return (a.age / Breath % 4, row);
     }
 
     static int Slant(Actor a) => ((int)Mathf.Round(a.tilt * (a.facing > 0 ? 1 : -1) * Tilts / 360f) % Tilts + Tilts) % Tilts;
@@ -56,7 +65,7 @@ public partial class Actors
             var s = Of(a); if (s == null || a.x + s.w + 40 < from || a.x - s.w - 40 >= to || a.y + s.h + s.w < low || a.y - s.w - 40 >= top) continue; var (column, row) = Frame(a, s); int start = s.Row(row) * s.w * Across + column * s.w, W = grid.W; float faint = !a.Dead && a.type.veiled && a.strike == 0 && a.pounced < 150 && a.flash == 0 ? .16f : a.Dead ? Mathf.Clamp01((Lies - a.still) / 60f) : 1; int px = Mathf.FloorToInt(a.x), py = Mathf.FloorToInt(a.y); bool drawn = s.rows == Tilts + 1; float own_ = s.step > 0 ? .88f + a.look / 7 % 25 * .01f : 1; var t_ = a.Dead ? null : Links(a); int turn = drawn || a.Dead || !a.Crawls ? 0 : a.face, mid = a.H / 2, sole = a.type.box.h / 2;
             if (t_ == null) Stamp(s, start, px, turn == 0 ? drawn ? py + mid : py : py, a.facing, turn, !drawn, s.w * Across);
             // what is long goes in pieces along the way its head came, the last one first
-            else for (int k = t_.at.Length - 1; k >= 0; k--) { var (p, up) = On(a, t_.at[k]); float d = a.strike > 0 ? Mathf.Sin(Mathf.Clamp01((Blow - a.strike) / (float)Blow * 1.15f) * Mathf.PI) * Mathf.Max(0, 1 - t_.at[k] / 30f) : 0; var ahead = On(a, Mathf.Max(0, t_.at[k] - 5)).p - On(a, t_.at[k] + 5).p; int f = ahead.x * up.y - ahead.y * up.x >= 0 ? 1 : -1; if (d > 0) p += up * (d * 13) + ahead.normalized * (d * (a.strike < Lands + 3 ? 12 : -5)); float lies = ahead.sqrMagnitude < .1f ? a.tilt : Mathf.Atan2(ahead.y * f, ahead.x * f) * Mathf.Rad2Deg; if (d > 0 && k == 0) lies += f * 24 * (a.strike < Lands + 3 ? -.3f : 1) * d; int r = ((int)Mathf.Round(lies * f * Tilts / 360f) % Tilts + Tilts) % Tilts, i = ((int)(a.stride / t_.step * 8) % 8 + 8) % 8; Stamp(t_, t_.Row(r) * t_.w * 8 * t_.at.Length + (k * 8 + i) * t_.w, Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), f, 0, false, t_.w * 8 * t_.at.Length); }
+            else for (int k = t_.at.Length - 1; k >= 0; k--) { var (p, up) = On(a, t_.at[k]); float d = a.strike > 0 ? Mathf.Sin(Mathf.Clamp01((Blow - a.strike) / (float)Blow * 1.15f) * Mathf.PI) * Mathf.Max(0, 1 - t_.at[k] / 30f) : 0; var ahead = On(a, Mathf.Max(0, t_.at[k] - 5)).p - On(a, t_.at[k] + 5).p; int f = ahead.x * up.y - ahead.y * up.x >= 0 ? 1 : -1; if (d > 0) p += up * (d * 13) + ahead.normalized * (d * (a.strike < Lands + 3 ? 12 : -5)); float lies = ahead.sqrMagnitude < .1f ? a.tilt : Mathf.Atan2(ahead.y * f, ahead.x * f) * Mathf.Rad2Deg; if (d > 0 && k == 0) lies += f * 24 * (a.strike < Lands + 3 ? -.3f : 1) * d; int r = ((int)Mathf.Round(lies * f * Tilts / 360f) % Tilts + Tilts) % Tilts, i = ((int)(a.stride / Turn(a.type, t_) * 8) % 8 + 8) % 8; Stamp(t_, t_.Row(r) * t_.w * 8 * t_.at.Length + (k * 8 + i) * t_.w, Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), f, 0, false, t_.w * 8 * t_.at.Length); }
             void Stamp(Sheet s, int start, int px, int py, int facing, int turn, bool hides, int across)
             {
                 for (int v = 0; v < s.h; v++) for (int u = 0; u < s.w; u++)
