@@ -60,11 +60,26 @@ dron_hielo-03 37 24 18 3 24
 escupidor 41 25 22 5
 escupidor_brasa 41 25 22 5
 espera 87 67 60 2
-golem 65 57 21 6
-golem_cristal 53 57 24 6
-golem_hielo 60 53 19 6
-golem_magma 61 67 27 8
-golem_uranio 56 61 25 7
+golem 64 68 29 6 16
+golem-02 64 66 28 5 16
+golem-03 63 65 27 5 15
+golem-04 64 67 29 5 16
+golem_cristal 61 68 26 5 17
+golem_cristal-02 58 68 25 5 16
+golem_cristal-03 57 65 24 5 15
+golem_cristal-04 61 68 27 5 16
+golem_hielo 60 65 24 5 16
+golem_hielo-02 57 62 24 5 15
+golem_hielo-03 57 60 24 5 14
+golem_hielo-04 62 64 26 6 15
+golem_magma 87 85 33 7 17
+golem_magma-02 83 81 32 6 16
+golem_magma-03 81 80 31 7 15
+golem_magma-04 85 83 32 7 16
+golem_uranio 65 71 26 6 12
+golem_uranio-02 61 66 25 5 11
+golem_uranio-03 61 65 25 5 11
+golem_uranio-04 64 68 26 5 12
 hinchado 46 37 29 4
 infectado 49 39 31 3
 infectado_ardiente 49 38 31 3
