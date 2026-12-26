@@ -17,7 +17,7 @@ partial class SelfTest
 
         // each has its sheet; there are as many as were asked for, and of every level
         int first = 0; var levels = new int[6]; foreach (var t in ActorType.All) { levels[t.level]++; var s = Actors.Of(t.id); Is("no sheet of " + t.id, s != null); if (s != null) { Is(t.id + " aims " + t.Fires + " with " + s.rows + " rows", s.rows == 6 || !t.Fires || t.id is "saqueador" or "coro"); int cells = 0; for (int i = 0; i < s.Length; i++) if (s[i].a > 0) cells++; Is(t.id + " is empty", cells > 400); } if (Array.IndexOf(new[] { "acaro", "deriva", "carronero", "petardo", "soldador", "escupidor", "golem" }, t.id) >= 0) first++; if (t.brings != null) Is(t.id + " brings nobody", ActorType.Of(t.brings) != null); }
-        Is(first + " of the first game", first == 7); Is(ActorType.All.Length + " in all", ActorType.All.Length == 47); End("the seven of the first game and forty more, each with its look", "by level " + levels[1] + ", " + levels[2] + ", " + levels[3] + ", " + levels[4]);
+        Is(first + " of the first game", first == 7); Is(ActorType.All.Length + " in all", ActorType.All.Length == 51); End("the seven of the first game and forty-four more, each with its look", "by level " + levels[1] + ", " + levels[2] + ", " + levels[3] + ", " + levels[4] + ", " + levels[5]);
 
         // each of them alone lives a while and takes no harm by itself, and gets to him over flat ground
         var slow = new List<string>(); foreach (var t in ActorType.All)

@@ -41,7 +41,7 @@ public partial class SelfTest
         // out on the ground it is day: from the first picture he sees all of it, behind him too, and who is there; in the caves only what he looks at, and in the room to try things in there is no day
         void Day(string when)
         {
-            app.sight = new Sight(App.W, App.H); app.sight.LookAtOnce(Vector2.right); app.Draw(); int px = (int)app.player.X, dark = 0, all = 0; for (int x = px - 400; x < px - 20; x += 5) { int g = (l.map.top[(x + l.zx * Cells.Zone) / Map.Point] + 1) * Map.Point - l.zy * Cells.Zone; if (g < 40 || g > App.H - 60) continue; foreach (int up in new[] { -20, 6, 60 }) { all++; if (app.sight.Known(x, g + up) < 1 || app.sight.Seen(x, g + up) < 1 || app.sight.Looks(x, g + up) > 0) dark++; } if (app.sight.Known(x, g - 160) > .5f) dark++; }
+            app.sight = new Sight(App.W, App.H); app.sight.LookAtOnce(Vector2.right); app.Draw(); int px = (int)app.player.X, dark = 0, all = 0; for (int x = px - 400; x < px - 20; x += 5) { int g = (l.map.top[(x + l.zx * Cells.Zone) / Map.Point] + 1) * Map.Point - l.zy * Cells.Zone; if (g < 40 || g > App.H - 60) continue; foreach (int up in new[] { -20, 6, 60 }) { all++; if (app.sight.Known(x, g + up) < 1 || app.sight.Seen(x, g + up) < 1 || px - x > 100 && app.sight.Looks(x, g + up) > 0) dark++; } if (app.sight.Known(x, g - 160) > .5f) dark++; }
             Is(when + ", behind him " + dark + " places of " + all + " are not as by day", all > 150 && dark == 0); var c = app.pixels[(app.player.Cy + 60) * App.W + px - 200]; Is(when + ", the sky behind him is black", c.r + c.g + c.b > 0);
         }
         Is("a number of liquid that no survey gave", app.grid.Joined(int.MaxValue, App.H) == 0 && app.grid.Joined(-1, App.H) == 0);

@@ -187,7 +187,7 @@ public partial class Actors
     void Lash(Actor a)
     {
         var t = a.type; bool wide = t.reach > 30; bool Gets(Vector2 p, float w, float h) => a.Crawls ? Mathf.Max(Mathf.Abs(p.x - a.x) - w - a.W * .5f, Mathf.Abs(p.y - a.y - a.H * .5f) - h - a.H * .5f) < t.reach + 2 : wide ? a.Off(p) < t.reach : p.x + w > (a.facing > 0 ? a.x : a.X0 - t.reach) && p.x - w < (a.facing > 0 ? a.x + a.W * .5f + t.reach : a.x) && p.y + h > a.y - 4 && p.y - h < a.y + a.H + 6;
-        if (wide) app.shots.Ring(a.Middle, (int)t.reach, 0xb48aff); int to = a.Crawls ? a.x < Goal(a).x ? 1 : -1 : a.facing; float push = to * t.shoves;
+        if (wide && t.gait != Gait.Stands) app.shots.Ring(a.Middle, (int)t.reach, 0xb48aff); int to = a.Crawls ? a.x < Goal(a).x ? 1 : -1 : a.facing; float push = to * t.shoves;
         if (There && Gets(new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * .5f), Player.Wide * .5f, Player.Tall * .5f)) he.Struck(t.bite, wide ? Mathf.Sign(Him.x - a.x) * t.shoves * .5f : push * .5f + to * .5f, t.shoves > 0 ? 1.6f : .6f);
         foreach (var b in list.ToArray()) if (b != a && !b.Dead && ActorType.Foes(t.side, b.type.side) && (!b.type.wary || b.calm > 0 || a.foe == b) && Gets(b.Middle, b.W * .5f, b.H * .5f)) { b.vx += (push + to) * .6f * Heft(b); b.vy += t.shoves * .25f * Heft(b); Bleed(b, b.Middle, new Vector2(to, .3f), 5); Hurt(b, t.bite, a, false); }
     }
