@@ -378,9 +378,10 @@ namespace Core
         }
 
         // Now and then one is born with a module of its own, that takes no slot and cannot be taken out: it is in every shot, for nothing but the time it takes; or, if it is a passive one, always at work. (Noita's always cast)
-        public Module fixed_; public static double Luck = .08;
+        public Module fixed_; public static double Luck = 1;      // (none in the self-test, but where it says so)
+        public static readonly double[] Chance = { 0, .003, .006, .01, .02, .033, .046, .06, .03 };      // of each level: hardly ever in the plain ones
         static readonly Module[] Own = Array.FindAll(Module.All, m => m.sort == Sort.Modifier && m.energy >= 0 || m.sort == Sort.Passive);
-        public static Weapon Born(WeaponType type, Random dice) { var w = new Weapon(type, dice); if (Luck > 0 && dice.NextDouble() < Luck) w.fixed_ = Own[dice.Next(Own.Length)]; return w; }
+        public static Weapon Born(WeaponType type, Random dice) { var w = new Weapon(type, dice); if (Luck > 0 && dice.NextDouble() < Luck * Chance[type.level]) w.fixed_ = Own[dice.Next(Own.Length)]; return w; }
 
         // something was put in or taken out: it begins again from the first
         public void Changed() { next = 0; extra = 0; }

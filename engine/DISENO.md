@@ -338,7 +338,7 @@ Cada arma tiene: energía máxima, carga por segundo, tiempo entre disparos, rec
 
 Lo que un arma hace por sí misma, sin gastar ranuras, son datos de su fila: `always` (módulos gratis en cada disparo), `thirst` (qué parte gasta), `blood` (vida cada tantos disparos), `kick` (cuánto lo empuja para atrás), `winds` (arranca lenta y se acelera mientras no se suelta el gatillo) y `sleeps` (solo carga guardada). `Armoury` las prueba.
 
-**Módulo fijo** (pedido, 2026-12-26; el "always cast" de Noita): cualquier arma tiene un 8% de salir con uno (`Weapon.Luck`). No ocupa ranura, no se puede sacar y no gasta energía; el tiempo que suma o resta sí cuenta. Puede ser un modificador, bueno o malo (menos Batería extra, que daría energía sin fin), o un pasivo.
+**Módulo fijo** (pedido, 2026-12-26; el "always cast" de Noita): cualquier arma puede salir con uno. La chance va con su nivel (`Weapon.Chance`): 0,3%, 0,6%, 1%, 2%, 3,3%, 4,6% y 6% del 1 al 7, y 3% las legendarias. No ocupa ranura, no se puede sacar y no gasta energía; el tiempo que suma o resta sí cuenta. Puede ser un modificador, bueno o malo (menos Batería extra, que daría energía sin fin), o un pasivo.
 
 **En el suelo** (`WeaponType.Found`): el 66% son del nivel de armas igual al del juego, 26% uno más y 8% dos más; donde hay un buen botín, un nivel más. Una de cada cien de esas es legendaria.
 

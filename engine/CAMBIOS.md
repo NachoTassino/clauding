@@ -7,7 +7,7 @@
 - Al subir se ve más cielo: el paisaje se hunde hasta que queda el vacío con la luna. Los huecos cerca de la superficie ya no muestran rayas en el fondo, y el relieve cercano de la luna no tiene más un bloque negro.
 - Las criaturas caminan, trepan y respiran a un ritmo acorde a su tamaño y velocidad: antes los ácaros movían las patas 16 veces por segundo.
 - 30 armas nuevas: 36 en seis tipos, de nivel 1 a 7, y tres legendarias de nivel 8. Lo que aparece en el suelo depende del nivel.
-- Un arma de cada doce, más o menos, trae un módulo fijo que no ocupa ranura.
+- Algunas armas traen un módulo fijo que no ocupa ranura: casi nunca las básicas, hasta un 6% las de nivel 7.
 - 36 perks, que se conservan de un nivel al otro y se guardan con la partida.
 - Las partidas guardadas en un nivel con la 0.2.0 no se pueden abrir: la sala del portal cambió de forma.
 
