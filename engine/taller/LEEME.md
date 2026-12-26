@@ -8,3 +8,4 @@ Acá se modelan las criaturas en 3D con Three.js. No es parte del juego: lo que 
 - `antes-acaro.png`, `antes-ciempies.png`: los dibujos anteriores, para comparar.
 - El ciempiés, la medusa y el jugador todavía no están en el juego.
 - `lamina.js`: arma una lámina (vistas, detalles y poses, con tinta) de la criatura que esté en la página; `lamina-jugador.js` dice qué va en la del jugador. Se copian junto a la página servida por `exportar.py` y, en la consola, `(await import("./lamina-jugador.js")).make()`.
+- `calco.js`: pone cada vista del jugador al lado del dibujo del que se calcó, a la misma escala (los dibujos, de `shots/referencias`, van en una carpeta `ref` junto a la página).
