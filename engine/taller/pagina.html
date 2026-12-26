@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ácaro de casco en 3D</title>
+<meta name="claude:search" content="Taller de una criatura de videojuego: un ácaro acorazado con ocho patas, modelado en 3D, que se gira con el mouse y camina, trepa, ataca y muere. Al lado se ve en pixel art al tamaño del juego, junto al astronauta. Controles para el tamaño, las patas, las púas y los ojos. Fondo oscuro de ficha técnica. También: visor de modelo, sprite, araña, creature viewer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1519;--up:#122229;--line:#2b4952;--ink:#e4efee;--dim:#93adb1;--hot:#e0b25c}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1500px;margin:auto;padding:20px max(16px,2.5vw) 40px}
+h1,h2{font-family:Rajdhani,"Arial Narrow",sans-serif;font-weight:700;margin:0;line-height:1.05}h1{font-size:38px}h2{font-size:22px;margin-bottom:8px}
+p{margin:0;max-width:68ch;color:var(--dim)}header{display:flex;flex-wrap:wrap;gap:6px 28px;align-items:baseline;margin-bottom:16px}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px}
+.stage{position:relative;height:clamp(340px,58vh,640px);background:radial-gradient(ellipse at 45% 40%,#1b343c,#0d1a1f 72%);border-radius:4px;overflow:hidden;touch-action:pan-y}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}.stage canvas:active{cursor:grabbing}
+#cave{background:#0a0b0f;cursor:default!important;image-rendering:pixelated}
+.tag{position:absolute;left:14px;top:10px;font-size:14px;color:var(--dim);pointer-events:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button{min-height:44px;padding:0 16px;background:var(--up);border:1px solid var(--line);border-radius:4px;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}button:hover{border-color:var(--dim)}button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#17120a;font-weight:600}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.knobs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 28px;margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+label{display:grid;grid-template-columns:1fr auto;font-size:15px}label b{font-weight:600;color:var(--hot);font-variant-numeric:tabular-nums}input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--hot)}
+#no{display:none;padding:40px 20px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}.stage{height:min(72vw,460px)}.knobs{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:32px}}@media(max-width:480px){.knobs{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><main>
+<header><h1>Ácaro de casco</h1><p>Arrastrá para girarlo. La otra imagen es cómo se vería en el juego.</p></header>
+<div class="two">
+<div><div class="stage"><canvas id="big"></canvas><div class="tag">Modelo 3D</div><div id="no">Este navegador no puede mostrar 3D (WebGL).</div></div>
+<div class="row" role="group" aria-label="Desde dónde se mira" id="views"></div></div>
+<div><div class="stage"><canvas id="cave"></canvas><div class="tag" id="says">En el juego</div></div>
+<div class="row" role="group" aria-label="Qué hace" id="acts"></div></div></div>
+<div class="knobs" id="knobs"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>{
+/*ACARO*/
+const HERO='/*HERO*/',OLD='/*OLD*/',$=i=>document.getElementById(i);
+const VIEWS={'Costado':[.38,.16],'Frente':[1.5,.12],'Arriba':[.0,1.5],'Tres cuartos':[.95,.42],'De atrás':[-1.0,.35]},ACTS={'Quieto':'quieto','Caminar':'caminar','Trepar':'trepar','Atacar':'atacar','Morir':'morir'};
+const K=[['size','Tamaño en el juego',22,64,2,44,v=>v+' celdas de largo'],['legs','Largo de las patas',.75,1.4,.05,1,v=>Math.round(v*100)+' %'],['thorns','Púas',0,2,.1,1,v=>Math.round(v*100)+' %'],['eyes','Ojos',.6,1.7,.05,1,v=>Math.round(v*100)+' %'],['wear','Óxido y moho',0,1.4,.1,1,v=>Math.round(v*100)+' %'],['glow','Brillo de la panza',0,2,.1,1,v=>Math.round(v*100)+' %'],['rough','Terreno irregular',0,1.5,.1,1,v=>Math.round(v*100)+' %'],['speed','Velocidad',0,1.5,.1,1,v=>Math.round(v*100)+' %']];
+const o={act:'caminar',yaw:.38,pitch:.16};K.forEach(k=>o[k[0]]=k[5]);
+$('views').innerHTML=Object.keys(VIEWS).map(n=>`<button data-v="${n}">${n}</button>`).join('');$('acts').innerHTML=Object.keys(ACTS).map(n=>`<button data-a="${ACTS[n]}">${n}</button>`).join('');
+$('knobs').innerHTML=K.map(([i,n,a,b,s,v])=>`<label for="k-${i}">${n}<b id="b-${i}"></b><input id="k-${i}" type="range" min="${a}" max="${b}" step="${s}" value="${v}"></label>`).join('');
+let view='Costado',time=0;const mark=()=>{document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==view));document.querySelectorAll('[data-a]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a==o.act));K.forEach(k=>$('b-'+k[0]).textContent=k[6](o[k[0]]));$('says').textContent='En el juego, junto al astronauta y al ácaro de hoy'};
+$('views').onclick=e=>{const v=e.target.dataset.v;if(v){view=v;[o.yaw,o.pitch]=VIEWS[v];mark()}};$('acts').onclick=e=>{const a=e.target.dataset.a;if(a){o.act=a;time=0;mark()}};K.forEach(k=>$('k-'+k[0]).oninput=e=>{o[k[0]]=+e.target.value;mark()});mark();
+let gl;try{gl=new THREE.WebGLRenderer({canvas:$('big'),antialias:true,alpha:true,preserveDrawingBuffer:true})}catch(e){$('no').style.display='block';$('big').style.display='none'}
+if(gl){
+gl.setPixelRatio(Math.min(2,devicePixelRatio));const scene=new THREE.Scene(),turn=new THREE.Group(),mite=Mite();scene.add(turn);turn.add(mite.rig);
+// the ground it walks on, or the wall it climbs
+const N=90,strip=new THREE.PlaneGeometry(1,1,N,1),earth=new THREE.Mesh(strip,paint({base:'#59616b',dark:'#20262d',rust:'#4a4038',moss:'#4b5a4a',rim:'#7a858f',spec:.12,scale:.5,seed:11}));earth.userData.id=200;turn.add(earth);
+const under=(gone,at)=>{const p=strip.attributes.position;for(let j=0;j<2;j++)for(let i=0;i<=N;i++){const x=(i/N-.5)*26;p.setXYZ(j*(N+1)+i,x,at(x)-.02,j?-4.6:4.6)}p.needsUpdate=true;strip.computeVertexNormals()};
+const cam=new THREE.PerspectiveCamera(30,1,.1,200);let down=null;const big=$('big');big.onpointerdown=e=>{down=[e.clientX,e.clientY,o.yaw,o.pitch];big.setPointerCapture(e.pointerId)};big.onpointermove=e=>{if(!down)return;o.yaw=down[2]+(e.clientX-down[0])*.008;o.pitch=clamp(down[3]+(e.clientY-down[1])*.008,-.6,1.55);view='';mark()};big.onpointerup=big.onpointercancel=()=>down=null;
+// ---- to pixels, as the game would have it: drawn four times as large, each cell the paint of what is most of it, dark lines where one part passes before another, and few colours
+const PAL=['#070a0c','#10191d','#1b2b31','#29424a','#3a5a62','#50777a','#6c9691','#8fb2a6','#b7cfbd','#241318','#3b1c23','#572a31','#763b3c','#96534a','#b8745c','#d49d7e','#37351d','#59562a','#807b38','#a9a04d','#5b3b20','#8a6030','#bd8e46','#e2bf74','#f6e8b8','#2b2430','#45394a','#665763','#5f8f22','#a2dc3c','#dcff8a','#eef5ec'].map(h=>{const c=parseInt(h.slice(1),16);return[c>>16,c>>8&255,c&255]});
+const near=(r,g,b)=>{let m=1e9,k=0;for(let i=0;i<PAL.length;i++){const p=PAL[i],R=(r+p[0])/2,x=r-p[0],y=g-p[1],z=b-p[2],d=(2+R/256)*x*x+4*y*y+(2+(255-R)/256)*z*z;if(d<m){m=d;k=i}}return PAL[k]};
+const S=4,flat=new THREE.OrthographicCamera(-1,1,1,-1,.1,100);let rt,rs=0;const ids=new Map();const idm=id=>{if(!ids.has(id))ids.set(id,new THREE.ShaderMaterial({side:THREE.DoubleSide,uniforms:{i:{value:id/255}},vertexShader:'varying float z;void main(){vec4 m=modelViewMatrix*vec4(position,1.);z=-m.z;gl_Position=projectionMatrix*m;}',fragmentShader:'varying float z;uniform float i;void main(){float d=clamp(z/60.,0.,1.)*255.;gl_FragColor=vec4(i,floor(d)/255.,fract(d),1.);}'}));return ids.get(id)};
+let shot=null;const SPAN=19;function pixels(){
+ const per=o.size/12.2,n=Math.round(SPAN*per),big_=n*S;if(rs!=big_){rt&&rt.dispose();rt=new THREE.WebGLRenderTarget(big_,big_);rs=big_}
+ const yaw=turn.rotation.clone();turn.rotation.set(0,0,o.act=='trepar'?Math.PI/2:0);earth.visible=false;const a=.40,e=.15,at=o.act=='trepar'?[-4,0]:[0,5.4];flat.left=flat.bottom=-SPAN/2;flat.right=flat.top=SPAN/2;flat.updateProjectionMatrix();flat.position.set(at[0]+Math.sin(a)*Math.cos(e)*-30*-1,at[1]+Math.sin(e)*30,Math.cos(a)*Math.cos(e)*30);flat.lookAt(at[0],at[1],0);
+ const A=new Uint8Array(big_*big_*4),B=new Uint8Array(big_*big_*4);const wear=shared.uWear.value;shared.uWear.value=wear*.6;shared.uCalm.value=.3;gl.setRenderTarget(rt);gl.setClearColor(0,0);gl.clear();gl.render(scene,flat);gl.readRenderTargetPixels(rt,0,0,big_,big_,A);const keep=mite.meshes.map(m=>m.material);mite.meshes.forEach(m=>m.material=idm(m.userData.id));gl.clear();gl.render(scene,flat);gl.readRenderTargetPixels(rt,0,0,big_,big_,B);mite.meshes.forEach((m,i)=>m.material=keep[i]);gl.setRenderTarget(null);shared.uWear.value=wear;shared.uCalm.value=1;turn.rotation.copy(yaw);earth.visible=true;
+ const id=new Uint8Array(n*n),z=new Float32Array(n*n),c=new Float32Array(n*n*3),out=new ImageData(n,n);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const s={};let all=0;for(let v=0;v<S;v++)for(let u=0;u<S;u++){const k=((n-1-y)*S+v)*big_+x*S+u;if(!B[k*4+3])continue;all++;const i=B[k*4],q=s[i]||(s[i]=[0,0,0,0,0]);q[0]++;q[1]+=A[k*4];q[2]+=A[k*4+1];q[3]+=A[k*4+2];q[4]+=B[k*4+1]+B[k*4+2]/255}
+  if(all<6)continue;let m=0,w=0;for(const i in s){const k=s[i][0]*(i==43?3.4:i==42?2.2:i==45||i==47?1.8:1);if(k>w){w=k;m=i}}const q=s[m],k=y*n+x;id[k]=m;z[k]=q[4]/q[0];for(let j=0;j<3;j++)c[k*3+j]=q[1+j]/q[0]}
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const k=y*n+x,p=k*4;if(!id[k]){let by=0;for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+u,Y=y+v;if(X>=0&&Y>=0&&X<n&&Y<n&&id[Y*n+X])by=1}if(by){out.data.set([7,9,11,255],p)}continue}
+  let dark=1;for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+u,Y=y+v;if(X<0||Y<0||X>=n||Y>=n)continue;const j=Y*n+X;if(id[j]&&id[j]!=id[k]&&z[k]-z[j]>.9)dark=.42}
+  if(id[k]==43)dark=1;let r=c[k*3],g=c[k*3+1],b=c[k*3+2];const l=(r*.3+g*.5+b*.2)/255,f=dark*(.72+.62*l);const q=id[k]==48?[162,220,60]:id[k]==43?(l>.13?[238,245,236]:[7,10,12]):id[k]==42?[189,120,58]:near(Math.min(255,r*f*1.12),Math.min(255,g*f*1.12),Math.min(255,b*f*1.12));out.data.set([q[0],q[1],q[2],255],p)}
+ const cv=document.createElement('canvas');cv.width=cv.height=n;cv.getContext('2d').putImageData(out,0,0);shot={cv,n,per,at};}
+const hero=new Image,old=new Image;hero.src='data:image/png;base64,'+HERO;old.src='data:image/png;base64,'+OLD;
+function rock(x,y){let h=(x*374761393+y*668265263)|0;h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)&255)/255}
+function cave(gone,at){
+ const cv=$('cave'),W=cv.clientWidth*devicePixelRatio,H=cv.clientHeight*devicePixelRatio,per=shot.per,wide=Math.max(112,o.size*1.45+62),k=Math.max(1,Math.floor(Math.min(W/wide,H/Math.max(84,o.size*1.75)))),w=Math.ceil(W/k),h=Math.ceil(H/k);if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}const g=cv.getContext('2d');g.clearRect(0,0,w,h);g.imageSmoothingEnabled=false;const im=g.createImageData(w,h),climbs=o.act=='trepar',floor=h-14,mid=climbs?Math.round(w*.60):Math.round(w*.52),wall=mid+Math.round(1*per);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let deep;if(climbs){const s=wall-at((h*.5-y)/per)*per;deep=Math.max(x-s,y-floor)}else deep=y-(floor-at((x-mid)/per)*per);const p=(y*w+x)*4;const wx=Math.floor(x+(climbs?0:gone*per)),wy=Math.floor(y-(climbs?gone*per:0));if(deep>=0){const r=.5*rock(wx>>1,wy>>1)+.3*rock(wx>>2,wy>>3)+.2*rock(wx,wy);let v=deep<1.2?.95:deep<3?.62:.24+.3*r-Math.min(.16,deep*.004);im.data.set([78*v+8,88*v+8,102*v+10,255],p)}else{const r=rock(wx>>3,wy>>3);im.data.set([13+r*4,16+r*4,21+r*5,255],p)}}
+ g.putImageData(im,0,0);const n=shot.n;let sx,sy;if(climbs){sx=wall-Math.round((n/2)-(-4-0)*-per*-1);sx=Math.round(wall-(n/2+4*per));sy=Math.round(h*.5-n/2)}else{sx=Math.round(mid-n/2);sy=Math.round(floor-(n/2+5.4*per*Math.cos(.15)))}g.drawImage(shot.cv,sx,sy);
+ const put=(img,x,foot,fw,fh,base,flip)=>{const t=document.createElement('canvas');t.width=fw+2;t.height=fh+2;const q=t.getContext('2d');q.drawImage(img,0,0,fw,fh,1,1,fw,fh);const d=q.getImageData(0,0,fw+2,fh+2),e=new Uint8ClampedArray(d.data);for(let v=0;v<fh+2;v++)for(let u=0;u<fw+2;u++){const i=(v*(fw+2)+u)*4;if(e[i+3]>127)continue;let by=0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=u+a,Y=v+b;if(X>=0&&Y>=0&&X<fw+2&&Y<fh+2&&e[(Y*(fw+2)+X)*4+3]>127)by=1}if(by)d.data.set([8,7,11,255],i)}q.putImageData(d,0,0);g.save();g.translate(Math.round(x),Math.round(foot-base));if(flip){g.translate(fw+2,0);g.scale(-1,1)}g.drawImage(t,0,0);g.restore()};
+ const foot=x=>climbs?floor:floor-at((x-mid)/per)*per;if(hero.complete&&hero.naturalWidth){const x=Math.round(w*.04);put(hero,x-24,foot(x+9),64,56,44+1)}if(old.complete&&old.naturalWidth&&!climbs){const x=w-24;put(old,x-2,foot(x+8)+1,22,11,12)}
+}
+let last=performance.now(),tick=0;function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt*o.speed;const said=mite.pose(o.act,time,o);under(said.gone,said.at);
+ const w=big.clientWidth,h=big.clientHeight;if(w&&h){const r=gl.getPixelRatio();if(big.width!=Math.round(w*r)||big.height!=Math.round(h*r))gl.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h*1.35?40:30;cam.updateProjectionMatrix();
+ tick+=dt;if(!shot||tick>1/14){tick=0;pixels();cave(said.gone,said.at)}
+ const climbs=o.act=='trepar',far=o.act=='atacar'?33:28,c=climbs?[-2,0]:[0,o.act=='atacar'?4.6:3.2],yaw=climbs?-o.yaw:o.yaw;turn.rotation.set(0,0,climbs?Math.PI/2:0);cam.position.set(c[0]+Math.sin(yaw)*Math.cos(o.pitch)*far,c[1]+Math.sin(o.pitch)*far,Math.cos(yaw)*Math.cos(o.pitch)*far);cam.up.set(0,o.pitch>1.45?0:1,o.pitch>1.45?-1:0);cam.lookAt(c[0],c[1],0);gl.setClearColor(0,0);gl.clear();gl.render(scene,cam)}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);window.taller={o,mite,gl,set:(k,v)=>{o[k]=v;mark()},at:v=>{time=v;o.speed=0}};
+}
+}</script></body></html>

@@ -1,0 +1,7 @@
+# Taller de criaturas
+
+Acá se modelan las criaturas en 3D con Three.js. No es parte del juego: lo que el juego lee son los PNG de `art/actors`.
+
+- `acaro.js`: el modelo, su esqueleto y lo que hace. `pagina.html`: la página para mirarlo y cambiarle cosas, con la vista en pixel art al tamaño del juego.
+- `python armar.py astronauta.png <salida.html>` junta todo en una sola página. Se abre con cualquier navegador (baja Three.js de internet).
+- Todavía falta: exportar los cuadros a `art/actors`.
