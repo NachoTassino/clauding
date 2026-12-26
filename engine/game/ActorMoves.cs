@@ -25,7 +25,7 @@ public partial class Actors
             case Actor.State.Looks: pace = .8f; if ((a.heed - a.Middle).magnitude > 26) to = a.heed; else if (a.age % 70 == 0) a.facing = -a.facing; break;
             case Actor.State.Flees: to = a.Middle + new Vector2(a.x < goal.x ? -260 : 260, 40); pace = 1.15f; if (off > 420) a.state = Actor.State.Looks; break;
             case Actor.State.Hunts:
-                if (t.gait == Gait.Stands) break; to = goal; if (!t.Fires) break; if (!sees || off > t.range * .9f) break;
+                if (t.gait == Gait.Stands) break; to = t.swims ? goal + new Vector2(0, a.H * .8f) : goal; if (!t.Fires) break; if (!sees || off > t.range * .9f) break;
                 if (off < t.keeps * .7f) { to = a.Middle + new Vector2(a.x < goal.x ? -90 : 90, t.gait == Gait.Flies ? 50 : 0); pace = .85f; } else if (off < t.keeps * 1.3f) to = t.gait == Gait.Flies ? goal + new Vector2(Mathf.Sin(a.age * .011f + a.id) * t.keeps, 40 + t.keeps * .45f) : (Vector2?)null; break;
         }
         if (a.state == Actor.State.Hunts)
@@ -39,9 +39,9 @@ public partial class Actors
             if (t.broods > 0 && --a.brood <= 0) { a.brood = t.broods; int kin = 0; foreach (var b in list) if (!b.Dead && b.type.id == t.brings && (b.Middle - a.Middle).magnitude < 320) kin++; if (kin < 7) for (int k = 0; k < 2; k++) { var c = Add(ActorType.Of(t.brings), new Vector2(a.x - a.facing * a.W * .4f, a.y + a.H * .4f)); if (c != null) { c.heed = goal; c.since = 0; c.patience = 600; c.state = Actor.State.Looks; c.vx = -a.facing * 1.2f; c.vy = 1.4f; c.held = 18; } } }
         }
         if (a.held > 0 && a.pounced > 0 && t.bite > 0 && a.Busy && a.strike == 0 && gap < 3) { a.strike = Lands + 1; a.vx *= .3f; }
-        if (a.strike > 0 && --a.strike == Lands) Lash(a);
+        if (a.strike > 0 && --a.strike == Lands) { if (t.swims) a.zaps = 42; else Lash(a); } if (a.zaps > 0) Zap(a, gap);
         var way = to == null || a.held > 0 ? default : Steer(a, to.Value); float speed = t.speed / 60 * pace * (a.strike > 0 ? .3f : 1) * (a.swings > .4f && t.gait != Gait.Flies ? .55f : 1) * (t.Fires && a.left > 0 && t.gait == Gait.Walks ? .35f : 1);
-        if (t.gait == Gait.Flies) Fly(a, way, speed); else if (t.gait == Gait.Crawls) Crawl(a, way, speed); else Walk(a, way, speed);
+        if (t.swims) Swim(a, way, speed); else if (t.gait == Gait.Flies) Fly(a, way, speed); else if (t.gait == Gait.Crawls) Crawl(a, way, speed); else Walk(a, way, speed);
         Room(a);
     }
     int counted;
@@ -143,6 +143,22 @@ public partial class Actors
     {
         var want = way * speed; want.y += Mathf.Sin(a.age * .06f + a.id) * .12f; float k = a.held > 0 ? .02f : .07f; a.vx += (want.x - a.vx) * k; a.vy += (want.y - a.vy) * k; float wx = a.x, wy = a.y; a.grounded = false; Side(a, a.vx, 0); Rise(a, a.vy); a.stride += .35f + Mathf.Abs(a.vx) * .5f; if (a.strike == 0 && a.left == 0 && Mathf.Abs(way.x) > .3f && !(a.state == Actor.State.Hunts && a.since < 26)) a.facing = Math.Sign(way.x);
         if (way != default && Mathf.Abs(a.x - wx) + Mathf.Abs(a.y - wy) < speed * .2f) { if (++a.stuck > 40) { a.stuck = 0; a.way = null; } } else if (a.stuck > 0) a.stuck--; if (!Fits(a, a.x, a.y)) Free(a);
+    }
+    // as a jellyfish does: a push that closes its bell, along its way and always somewhat upwards, and then it slows down and sinks until the next. What it is after being below, it lets itself sink
+    void Swim(Actor a, Vector2 way, float speed)
+    {
+        const float Drag = .955f, Sinks = .017f; const int Beat = 50; if (a.beat > 0) a.beat--; bool down = way != default && way.y < -.55f; a.grounded = false;
+        // (a push carries it `far` cells in all: as many as it goes in a beat, and those it sinks meanwhile)
+        if (a.beat == 0 && a.held == 0 && a.zaps == 0) { float far = speed * Beat, up = Sinks / (1 - Drag) * Beat * (down ? .25f : 1); a.vx += way.x * far * (1 - Drag); a.vy += (way.y * far + up) * (1 - Drag); a.beat = Beat - 4 + a.id % 9; a.stride = 0; }
+        a.vx *= Drag; a.vy = a.vy * Drag - Sinks; float wx = a.x, wy = a.y; Side(a, a.vx, 0); Rise(a, a.vy); a.stride += 24f / Beat; a.tilt = Turned(a.tilt, Mathf.Clamp(-a.vx * 26, -40, 40), 2); if (a.strike == 0 && a.zaps == 0 && Mathf.Abs(way.x) > .3f) a.facing = Math.Sign(way.x);
+        if (way != default && Mathf.Abs(a.x - wx) + Mathf.Abs(a.y - wy) < .05f) { if (++a.stuck > 60) { a.stuck = 0; a.way = null; } } else if (a.stuck > 0) a.stuck--; if (!Fits(a, a.x, a.y)) Free(a);
+    }
+    // its discharge: into whom it is after and nobody else, for as long as they stay within its reach, and into what they stand on or in
+    void Zap(Actor a, float gap)
+    {
+        if (--a.zaps % 6 != 0) return; var from = new Vector2(a.x, a.y + a.H * .3f); var to = Goal(a); if (!a.Busy || gap > a.type.reach + 6 || !Clear(from, to)) return; app.Noise("enemigo_ataque", from, .4f);
+        for (int k = -1; k < 2; k++) app.shots.Arc(from + new Vector2(k * a.W * .35f, 0), to + new Vector2(Random.Range(-4f, 4f), Random.Range(-8f, 8f)), 0x8fdcff);
+        if (a.him) { he.Struck(a.type.bite, 0, 0); grid.Electrify(Mathf.FloorToInt(he.X + Player.Wide * .5f), Mathf.FloorToInt(he.Y) - 1); } else if (a.foe != null) { var foe = a.foe; grid.Electrify(Mathf.FloorToInt(foe.x), Mathf.FloorToInt(foe.y) - 1); Hurt(foe, a.type.bite, a, false); }
     }
     // they do not stand one inside another
     void Room(Actor a) { if (a.type.gait == Gait.Stands || (steps + a.id) % 4 != 0) return; foreach (var b in list) { if (b == a || b.Dead || Mathf.Abs(b.x - a.x) > (a.W + b.W) * .4f || Mathf.Abs(b.y - a.y) > (a.H + b.H) * .4f) continue; float way = a.x == b.x ? (a.id < b.id ? 1 : -1) : Mathf.Sign(a.x - b.x); if (Fits(a, a.x + way, a.y)) a.x += way * .6f; return; } }

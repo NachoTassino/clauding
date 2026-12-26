@@ -2,20 +2,20 @@
 const V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); }, TAU = Math.PI * 2;
 function chance(seed) { return () => { seed = seed * 1664525 + 1013904223 >>> 0; return seed / 4294967296; }; }
 
-// ---- what they are made of: one shader for all, that gives each its stains, its cracks and its light. `grain`: how fine along each axis, for streaks; `fine`: how much of its rims is lost when seen small; the attribute aOwn: where the stains of a part begin, for parts of the same shape
+// ---- what they are made of: one shader for all, that gives each its stains, its cracks and its light. `grain`: how fine along each axis, for streaks; `lit`: how much its bare flesh shines; `fine`: how much of its rims is lost when seen small; the attribute aOwn: where the stains of a part begin, for parts of the same shape
 const NOISE = `
 float hash(vec3 p){ p=fract(p*.3183099+vec3(.1,.17,.13)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float noise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float fbm(vec3 p){ return noise(p)*.52+noise(p*2.03+3.1)*.29+noise(p*4.1+7.7)*.19; }`;
-const shared = { uWear: { value: 1 }, uGlow: { value: .35 }, uTime: { value: 0 }, uCalm: { value: 1 }, uBorn: { value: 0 }, uSmall: { value: 0 } };      // uCalm: how much of the grain is left; for so few cells as in the game, less. uBorn: where its stains fall, in each others; uSmall: seen as small as in the game, where only what is large is seen
+const shared = { uWear: { value: 1 }, uGlow: { value: .35 }, uTime: { value: 0 }, uCalm: { value: 1 }, uBorn: { value: 0 }, uSmall: { value: 0 }, uDead: { value: 0 } };      // uCalm: how much of the grain is left; for so few cells as in the game, less. uBorn: where its stains fall, in each others; uSmall: seen as small as in the game, where only what is large is seen; uDead: how far its colours are gone
 const hex = c => new THREE.Color(c);
 function paint(o) {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { ...shared, uBase: { value: hex(o.base) }, uDark: { value: hex(o.dark) }, uRust: { value: hex(o.rust || o.dark) }, uMoss: { value: hex(o.moss || o.base) }, uRim: { value: hex(o.rim || o.base) }, uFlesh: { value: hex(o.flesh || o.base) }, uFine: { value: o.fine || 0 }, uSpec: { value: o.spec ?? .35 }, uBump: { value: o.bump ?? .5 }, uVein: { value: o.vein || 0 }, uShine: { value: o.shine || 0 }, uSeed: { value: o.seed || 0 }, uScale: { value: o.scale || 1 }, uGrain: { value: V(...(o.grain || [1, 1, 1])) } },
+    uniforms: { ...shared, uBase: { value: hex(o.base) }, uDark: { value: hex(o.dark) }, uRust: { value: hex(o.rust || o.dark) }, uMoss: { value: hex(o.moss || o.base) }, uRim: { value: hex(o.rim || o.base) }, uFlesh: { value: hex(o.flesh || o.base) }, uFine: { value: o.fine || 0 }, uLit: { value: o.lit || 0 }, uSpec: { value: o.spec ?? .35 }, uBump: { value: o.bump ?? .5 }, uVein: { value: o.vein || 0 }, uShine: { value: o.shine || 0 }, uSeed: { value: o.seed || 0 }, uScale: { value: o.scale || 1 }, uGrain: { value: V(...(o.grain || [1, 1, 1])) } },
     vertexShader: `attribute float aEdge, aGroove, aFlesh; attribute vec3 aOwn; varying vec3 vP, vN, vV; varying float vE, vG, vF, vZ; uniform float uSeed; uniform vec3 uGrain;
       void main(){ vP=(position+aOwn)*uGrain+uSeed*7.; vN=normalMatrix*normal; vec4 m=modelViewMatrix*vec4(position,1.); vV=-m.xyz; vE=aEdge; vG=aGroove; vF=aFlesh; vZ=(modelMatrix*vec4(position,1.)).z; gl_Position=projectionMatrix*m; }`,
-    fragmentShader: NOISE + `varying vec3 vP, vN, vV; varying float vE, vG, vF, vZ; uniform vec3 uBase,uDark,uRust,uMoss,uRim,uFlesh; uniform float uWear,uGlow,uTime,uSpec,uBump,uVein,uShine,uScale; uniform mat3 normalMatrix; uniform float uCalm, uBorn, uSmall, uFine;
+    fragmentShader: NOISE + `varying vec3 vP, vN, vV; varying float vE, vG, vF, vZ; uniform vec3 uBase,uDark,uRust,uMoss,uRim,uFlesh; uniform float uWear,uGlow,uTime,uSpec,uBump,uVein,uShine,uScale; uniform mat3 normalMatrix; uniform float uCalm, uBorn, uSmall, uFine, uLit, uDead;
 #define uTurn normalMatrix
       void main(){
         vec3 q=vP*uScale; float big=fbm(q*.55), mid=fbm(q*1.35+11.), fine=mix(.5,fbm(q*3.1+5.),uCalm);
@@ -27,6 +27,7 @@ function paint(o) {
         c*=light; float s=pow(max(0.,dot(n,normalize(l+v))),uShine>0.?90.:22.)*uSpec*(.3+.9*fine); c+=s*vec3(.80,.88,.84); c+=pow(1.-max(0.,dot(n,v)),3.)*vec3(.13,.19,.21)*(.4+.6*max(0.,n.y));
         c*=mix(.5,1.,smoothstep(-3.6,-.2,vZ));
         if(uVein>0.){ float k=abs(fbm(vP*1.15+3.)-.47), w=smoothstep(.030+.07*uSmall,.004+.03*uSmall,k); c=mix(c,vec3(.72,1.,.22)*1.25,w*uGlow*uVein); c+=vec3(.35,.55,.08)*smoothstep(.13,.0,k)*uGlow*.55*uVein; }
+        c+=uFlesh*vF*uLit*uGlow; c=mix(c,dot(c,vec3(.35,.45,.2))*vec3(1.12,.90,.80),uDead);
         gl_FragColor=vec4(c,1.); }`
   });
 }

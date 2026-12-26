@@ -37,7 +37,7 @@ label{display:grid;grid-template-columns:1fr auto;font-size:15px}label b{font-we
 <script>{
 /*CREATURE*/
 const HERO='/*HERO*/',OLD='/*OLD*/',$=i=>document.getElementById(i);
-const VIEWS={'Costado':[.38,.16],'Frente':[1.5,.12],'Arriba':[.0,1.5],'Tres cuartos':[.95,.42],'De atrás':[-1.0,.35]},ACTS={'Quieto':'quieto','Caminar':'caminar','Trepar':'trepar','Atacar':'atacar','Morir':'morir'};
+const VIEWS={'Costado':[.38,.16],'Frente':[1.5,.12],'Arriba':[.0,1.5],'Tres cuartos':[.95,.42],'De atrás':[-1.0,.35]},ACTS=IT.acts||{'Quieto':'quieto','Caminar':'caminar','Trepar':'trepar','Atacar':'atacar','Morir':'morir'};
 const K=IT.knobs;
 const o={act:'caminar',yaw:.38,pitch:.16};K.forEach(k=>o[k[0]]=k[5]);
 $('views').innerHTML=Object.keys(VIEWS).map(n=>`<button data-v="${n}">${n}</button>`).join('');$('acts').innerHTML=Object.keys(ACTS).map(n=>`<button data-a="${ACTS[n]}">${n}</button>`).join('');
@@ -48,7 +48,7 @@ let gl;try{gl=new THREE.WebGLRenderer({canvas:$('big'),antialias:true,alpha:true
 if(gl){
 gl.setPixelRatio(Math.min(2,devicePixelRatio));const scene=new THREE.Scene(),turn=new THREE.Group(),mite=IT.make();scene.add(turn);turn.add(mite.rig);
 // the ground it walks on, or the wall it climbs
-const N=90,strip=new THREE.PlaneGeometry(1,1,N,1),earth=new THREE.Mesh(strip,paint({base:'#59616b',dark:'#20262d',rust:'#4a4038',moss:'#4b5a4a',rim:'#7a858f',spec:.12,scale:.5,seed:11}));earth.userData.id=200;turn.add(earth);
+const N=90,strip=new THREE.PlaneGeometry(1,1,N,1),earth=new THREE.Mesh(strip,paint({base:'#59616b',dark:'#20262d',rust:'#4a4038',moss:'#4b5a4a',rim:'#7a858f',spec:.12,scale:.5,seed:11}));earth.userData.id=200;earth.material.uniforms.uDead={value:0};turn.add(earth);
 const under=(gone,at)=>{const p=strip.attributes.position;for(let j=0;j<2;j++)for(let i=0;i<=N;i++){const x=(i/N-.5)*Math.max(26,SPAN*1.1);p.setXYZ(j*(N+1)+i,x,at(x)-.02,j?-4.6:4.6)}p.needsUpdate=true;strip.computeVertexNormals()};
 const cam=new THREE.PerspectiveCamera(30,1,.1,200);let down=null;const big=$('big');big.onpointerdown=e=>{down=[e.clientX,e.clientY,o.yaw,o.pitch];big.setPointerCapture(e.pointerId)};big.onpointermove=e=>{if(!down)return;o.yaw=down[2]+(e.clientX-down[0])*.008;o.pitch=clamp(down[3]+(e.clientY-down[1])*.008,-.6,1.55);view='';mark()};big.onpointerup=big.onpointercancel=()=>down=null;
 // ---- to pixels, as the game would have it: drawn four times as large, each cell the paint of what is most of it, dark lines where one part passes before another, and few colours
@@ -66,7 +66,7 @@ function pixels(tilt=o.act=='trepar'?Math.PI/2:0){
   if(all<(B_drool(B,x,y,n,big_)?2:6))continue;let m=0,w=0;for(const i in s){const k=s[i][0]*(i==48?5:i==43?3.4:i==42?2.2:i==45||i==47?1.8:1);if(k>w){w=k;m=i}}const q=s[m],k=y*n+x;id[k]=m;z[k]=q[4]/q[0];for(let j=0;j<3;j++)c[k*3+j]=q[1+j]/q[0]}
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const k=y*n+x,p=k*4;if(!id[k]){let by=0;for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+u,Y=y+v;if(X>=0&&Y>=0&&X<n&&Y<n&&id[Y*n+X])by=1}if(by){out.data.set([7,9,11,255],p)}continue}
   let dark=1;for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+u,Y=y+v;if(X<0||Y<0||X>=n||Y>=n)continue;const j=Y*n+X;if(id[j]&&id[j]!=id[k]&&z[k]-z[j]>.9)dark=.42}
-  if(id[k]==43)dark=1;let r=c[k*3],g=c[k*3+1],b=c[k*3+2];{const y=(r+g+b)/3;const w=r>b?1.12:1.4;r=y+(r-y)*w;g=y+(g-y)*w;b=y+(b-y)*w}const l=(r*.3+g*.5+b*.2)/255,f=dark*(.72+.62*l);const q=id[k]==48?[162,220,60]:id[k]==43?(l>.13?[238,245,236]:[7,10,12]):id[k]==42?[189,120,58]:near(Math.min(255,r*f*1.12),Math.min(255,g*f*1.12),Math.min(255,b*f*1.12));const own=id[k]==48||id[k]==43&&l>.13||q[1]>200&&q[0]<230&&q[1]-q[2]>70;out.data.set([q[0],q[1],q[2],own?250:255],p)}
+  if(id[k]==43)dark=1;let r=c[k*3],g=c[k*3+1],b=c[k*3+2];{const y=(r+g+b)/3;const w=r>b?1.12:1.4;r=y+(r-y)*w;g=y+(g-y)*w;b=y+(b-y)*w}const l=(r*.3+g*.5+b*.2)/255,f=dark*(.72+.62*l);const q=id[k]==48?(IT.wet||[162,220,60]):id[k]==43?(l>.13?[238,245,236]:[7,10,12]):id[k]==42?[189,120,58]:near(Math.min(255,r*f*1.12),Math.min(255,g*f*1.12),Math.min(255,b*f*1.12));const own=id[k]==48||IT.shines&&IT.shines(id[k],q)||id[k]==43&&l>.13||q[1]>200&&q[0]<230&&q[1]-q[2]>70;out.data.set([q[0],q[1],q[2],own?250:255],p)}
  const cv=document.createElement('canvas');cv.width=cv.height=n;cv.getContext('2d').putImageData(out,0,0);shot={cv,n,per,at,HIGH};}
 const hero=new Image,old=new Image;hero.src='data:image/png;base64,'+HERO;old.src='data:image/png;base64,'+OLD;
 function rock(x,y){let h=(x*374761393+y*668265263)|0;h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)&255)/255}
@@ -94,7 +94,7 @@ function sheet(name,kin={}){
 // all of its kin at a glance, and any of them on the page
 const kin=variants(IT.born,12),show=v=>{Object.assign(o,v);K.forEach(k=>$('k-'+k[0]).value=o[k[0]]);mark();document.querySelectorAll('#kin button').forEach((b,i)=>b.setAttribute('aria-pressed',kin[i]===v))};$('kin').innerHTML=kin.map((_,i)=>`<button data-k="${i}" aria-label="Variante ${i+1}"><canvas width="${IT.thumb[0]}" height="${IT.thumb[1]}"></canvas></button>`).join('');
 kin.forEach((v,i)=>setTimeout(()=>{const was={...o};Object.assign(o,v,{act:'quieto',rough:0,wide:4});mite.pose('quieto',.3,o);pixels(0);const n=shot.n,c=document.querySelectorAll('#kin canvas')[i];c.getContext('2d').drawImage(shot.cv,Math.round(IT.thumb[0]/2-n/2),Math.round(IT.thumb[2]-n/2));Object.assign(o,was);o.wide=0;shot=null},60+i*30));
-$('kin').onclick=e=>{const b=e.target.closest('button');if(b)show(kin[+b.dataset.k])};$('more').onclick=()=>show(born(IT.born,Math.random));show(kin[0]);
+$('kin').onclick=e=>{const b=e.target.closest('button');if(b)show(kin[+b.dataset.k])};$('more').onclick=()=>show(born(IT.born,Math.random));show(kin[IT.best||0]);
 window.taller={o,mite,gl,sheet,saves:async(names,many=12)=>{const l=[];for(const n of names)for(const[i,v]of variants(IT.born,many).entries()){const{px,...m}=sheet(n,v);m.name=i?n+'-'+String(i+1).padStart(2,'0'):n;const r=await fetch('/',{method:'POST',headers:{'x-sheet':JSON.stringify(m)},body:px});l.push(m.name+' '+m.w+'x'+m.h+' '+r.status)}return l},set:(k,v)=>{o[k]=v;mark()},at:v=>{time=v;o.speed=0}};
 }
 }</script></body></html>

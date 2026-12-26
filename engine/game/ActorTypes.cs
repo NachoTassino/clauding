@@ -15,7 +15,7 @@ public class ActorType
     public int bite, every = 45; public float reach = 6, shoves;      // the harm of its blow, the steps from one to the next, how far past its box it gets, and how hard it pushes
     public Projectile shot; public int range = 260, salvo = 1, gap = 5, wait = 90; public float fan;      // what it fires: from how far, how many at a time, the steps between those and until the next time, and how badly it aims, in degrees
     public float keeps;                                  // how far off it stays from whom it fires at
-    public Proof proof; public bool breathes, burns, wary, digs, veiled, waits, pounces, calls, lies; public bool drills;      // drills: the hard stones too      // wary: leaves alone who leaves it alone; waits: goes only while he does not look; lies: in wait, until something is near
+    public Proof proof; public bool breathes, burns, wary, digs, veiled, waits, pounces, calls, lies; public bool drills, swims;      // drills: the hard stones too; swims: through the air as a jellyfish does, in pushes, and its blow is a discharge that goes on for a while      // wary: leaves alone who leaves it alone; waits: goes only while he does not look; lies: in wait, until something is near
     public int blast; public Mat spills; public int amount; public string brings; public int broods; public float shock;      // when it dies, or gets to him if it is a bomb: an explosion, matter; what it gives birth to, and every how many steps; how far it gives off sparks
     public bool bomb, crumbles; public uint blood = 0x6a1414; public Vector3 light;
     public bool Fires => shot != null;
@@ -74,7 +74,7 @@ public class ActorType
         T("hinchado", "Hinchado", "No lo revientes de cerca", Pl, 2, 48, Gait.Walks, 13, 25, 26, t => { Host(t); t.bite = 10; t.spills = Mat.Acid; t.amount = 150; t.proof = Proof.Acid; t.brings = "larva"; t.blood = 0x8c8f38; }),
         T("infectado_blindado", "Infectado (soldado)", "La armadura todavía sirve", Pl, 2, 70, Gait.Walks, 11, 27, 40, t => { Host(t); t.bite = 13; }),
         T("infectado_ardiente", "Infectado (ardiente)", "Nunca termina de quemarse", Pl, 2, 36, Gait.Walks, 10, 26, 62, t => { Host(t); t.bite = 9; t.proof = Proof.Heat; t.spills = Mat.Fire; t.amount = 40; t.light = new Vector3(1, .45f, .12f); }),
-        T("medusa", "Medusa de vacío", "Descarga alrededor cuando se siente cerca", Ab, 2, 40, Gait.Flies, 13, 24, 34, t => { t.proof = Proof.Shock; t.shock = 46; t.bite = 8; t.light = new Vector3(.2f, .7f, .85f); }),
+        T("medusa", "Medusa de vacío", "Nada a empujones, se te arrima y te electrocuta", Ab, 2, 40, Gait.Flies, 13, 24, 46, t => { t.proof = Proof.Shock; t.swims = true; t.reach = 14; t.bite = 3; t.every = 120; t.light = new Vector3(.2f, .7f, .85f); }),
         T("golem_hielo", "Gólem (hielo)", "Enfría lo que toca. Tranquilo si lo dejan", St, 2, 90, Gait.Walks, 20, 40, 34, t => { Golem(t); t.bite = 20; t.proof = Proof.Cold; t.spills = Mat.Ice; t.amount = 260; t.blood = 0x9fd6ea; t.light = new Vector3(.35f, .65f, .8f); }),
         // ---- level 3
         T("golem", "Gólem de escoria", "Escoria que volvió a levantarse", St, 3, 130, Gait.Walks, 22, 42, 32, t => { Golem(t); t.bite = 28; t.spills = Mat.SlagDust; t.amount = 320; t.light = new Vector3(1, .4f, .1f); }),
