@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Engine;
 using Vector2 = Engine.Vector2;
@@ -47,6 +48,8 @@ public sealed class Map
         throw new InvalidOperationException("no map out of the seed " + seed);
     }
 
+    // on every core; but on one alone when it is made meanwhile (see Level.Ready), as he is playing on the others
+    static void Each(int from, int to, Action<int> what) { if (Thread.CurrentThread.Priority < ThreadPriority.Normal) for (int i = from; i < to; i++) what(i); else Parallel.For(from, to, what); }
     bool Make()
     {
         Land(); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) at[y * W + x] = (byte)(y > top[x] ? Is.Open : Is.Rock); Array.Clear(kept); nodes.Clear(); rooms.Clear(); ways.Clear(); start = portal = default;
@@ -172,7 +175,7 @@ public sealed class Map
         for (int y = H - 2; y > 0; y--) for (int x = W - 2; x > 0; x--) { int i = y * W + x; far[i] = Math.Min(far[i], Math.Min(Math.Min(far[i + 1], far[i + W]) + 1, Math.Min(far[i + W - 1], far[i + W + 1]) + 1.4f)); }
         var into = new float[at.Length]; for (int i = 0; i < at.Length; i++) into[i] = at[i] != 0 ? 0 : 99;
         for (int y = 1; y < H; y++) for (int x = 1; x < W - 1; x++) { int i = y * W + x; into[i] = Math.Min(into[i], Math.Min(into[i - 1], into[i - W]) + 1); } for (int y = H - 2; y > 0; y--) for (int x = W - 2; x > 0; x--) { int i = y * W + x; into[i] = Math.Min(into[i], Math.Min(into[i + 1], into[i + W]) + 1); }
-        Parallel.For(Edge, H - Edge, y =>
+        Each(Edge, H - Edge, y =>
         {
             for (int x = Edge; x < W - Edge; x++)
             {
@@ -203,7 +206,7 @@ public sealed class Map
         var next = new byte[at.Length];
         for (int pass = 0; pass < 4; pass++)
         {
-            Parallel.For(0, H, y => { for (int x = 0; x < W; x++) { int i = y * W + x; next[i] = at[i]; if (kept[i] || x < Edge || y < Edge || x >= W - Edge || y >= H - Edge) continue; int rock = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if ((u != 0 || v != 0) && at[i + v * W + u] != 0) rock++; float n = pass is 0 or 1 ? (Noise(x, y, 11, 50 + pass) - .5f) * 5 : 0; if (at[i] != 0) { if (rock + n < 4) next[i] = 0; } else if (rock + n > 5.4f) next[i] = (byte)Is.Rock; } });
+            Each(0, H, y => { for (int x = 0; x < W; x++) { int i = y * W + x; next[i] = at[i]; if (kept[i] || x < Edge || y < Edge || x >= W - Edge || y >= H - Edge) continue; int rock = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if ((u != 0 || v != 0) && at[i + v * W + u] != 0) rock++; float n = pass is 0 or 1 ? (Noise(x, y, 11, 50 + pass) - .5f) * 5 : 0; if (at[i] != 0) { if (rock + n < 4) next[i] = 0; } else if (rock + n > 5.4f) next[i] = (byte)Is.Rock; } });
             Buffer.BlockCopy(next, 0, at, 0, at.Length);
         }
     }
@@ -213,7 +216,7 @@ public sealed class Map
     const int HisH = 5; const float Tank = 150, Up = 3.2f, Along = 1.1f;
     bool[] Fits()
     {
-        var fits = new bool[at.Length]; Parallel.For(0, H - HisH, y => { for (int x = 1; x < W - 1; x++) { bool free = true; for (int v = 0; v < HisH && free; v++) for (int u = -1; u <= 1; u++) if (at[(y + v) * W + x + u] != 0) { free = false; break; } fits[y * W + x] = free; } }); return fits;
+        var fits = new bool[at.Length]; Each(0, H - HisH, y => { for (int x = 1; x < W - 1; x++) { bool free = true; for (int v = 0; v < HisH && free; v++) for (int u = -1; u <= 1; u++) if (at[(y + v) * W + x + u] != 0) { free = false; break; } fits[y * W + x] = free; } }); return fits;
     }
     // how much of his tank he has spent, at the least, when he gets to each point from there; infinite where he does not
     public float[] Reach((int x, int y) from, out int farthest, bool[] fits = null)
@@ -281,7 +284,7 @@ public sealed class Map
     bool[] goes;                                                     // the points where he fits: the grain of the rock never shuts them
     bool Clear_(int x, int y) { int gx = x / Point, gy = y / Point; for (int v = 0; v <= 4; v++) for (int u = -1; u <= 1; u++) { int X = gx + u, Y = gy - v; if (X < 0 || Y < 0 || X >= W || !goes[Y * W + X]) continue; if (Math.Abs(x - (X * Point + Point / 2)) <= 7 && y - Y * Point >= 2 && y - Y * Point <= 34) return true; } return false; }
     byte[] soft; static readonly Core.Mat[] Stones = { Core.Mat.Rock, Core.Mat.Dirt, Core.Mat.Granite, Core.Mat.Obsidian };
-    byte[] Soft { get { lock (rooms) { if (soft != null) return soft; goes = Fits(); var s = new byte[at.Length]; Parallel.For(0, H, y => { for (int x = 0; x < W; x++) { int n = 0, all = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) { int X = x + u, Y = y + v, k = (u == 0 ? 2 : 1) * (v == 0 ? 2 : 1); all += k; if (at[Math.Clamp(Y, 0, H - 1) * W + Math.Clamp(X, 0, W - 1)] != 0) n += k; } s[y * W + x] = (byte)(255 * n / all); } }); return soft = s; } } }
+    byte[] Soft { get { lock (rooms) { if (soft != null) return soft; goes = Fits(); var s = new byte[at.Length]; Each(0, H, y => { for (int x = 0; x < W; x++) { int n = 0, all = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) { int X = x + u, Y = y + v, k = (u == 0 ? 2 : 1) * (v == 0 ? 2 : 1); all += k; if (at[Math.Clamp(Y, 0, H - 1) * W + Math.Clamp(X, 0, W - 1)] != 0) n += k; } s[y * W + x] = (byte)(255 * n / all); } }); return soft = s; } } }
     // a zone of the world as the grid takes it (see Cells.Put): the matter of its cells and then their shades. The edges of the caves are drawn here, with the grain of the rock; what is
     // built is straight
     public byte[] Detail(int zx, int zy)

@@ -33,8 +33,9 @@ namespace Core
         readonly List<(int x, int y)> spots = new List<(int x, int y)>();
         readonly List<int> stretch = new List<int>();
 
-        public int Joined(int n, int height) { while (parent[n] != n && since[n] <= height) n = parent[n]; return n; }
-        public int NodeAt(int x, int y) => In(x, y) ? node[y * W + x] : 0;
+        // (a number of a survey before the last says nothing: there may not be as many now)
+        public int Joined(int n, int height) { if ((uint)n >= (uint)parent.Count) return 0; while (parent[n] != n && since[n] <= height) n = parent[n]; return n; }
+        public int NodeAt(int x, int y) { if (!In(x, y)) return 0; int n = node[y * W + x]; return (uint)n < (uint)parent.Count ? n : 0; }
 
         void Join(int a, int b, int row)
         {

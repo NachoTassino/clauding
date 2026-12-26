@@ -359,7 +359,7 @@ public partial class Bodies
         if (player != null) about = (player.Cx, player.Cy);
         shattered.Clear(); Hangs();
         Scorch();
-        if (list.Count > 0 || away.Count > 0 && fresh.Count + came.Count > 0) Ground();
+        Ground();      // (with no object too: what changes meanwhile would never be known to the first that comes)
         // the grid moves water by whole cells and an object moves smoothly: what each really puts aside, beyond its cells
         beyond.Clear(); lying.Clear();
         foreach (var f in grid.surfaces)

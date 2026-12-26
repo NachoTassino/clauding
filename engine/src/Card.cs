@@ -48,7 +48,7 @@ static unsafe class Card
     public static bool able, turned;                    // there is one that can; and that it is another who draws from now on
     public static bool on;                              // it is the card that puts the room together
     static IntPtr device, shader, sampler, state; static int wide, high;       // of the textures of the room: a little larger than what is seen
-    enum T { Room, Mask, Over, Lamps, Layer, Colours = 12, All } static readonly IntPtr[] made = new IntPtr[(int)T.All]; static readonly (int w, int h, bool bytes)[] sizes = new (int, int, bool)[(int)T.All]; static bool stale; static IntPtr carrier; static uint carries;
+    enum T { Room, Mask, Over, Lamps, Layer, Colours = 12, Air, All } static readonly IntPtr[] made = new IntPtr[(int)T.All]; static readonly (int w, int h, bool bytes)[] sizes = new (int, int, bool)[(int)T.All]; static bool stale; static IntPtr carrier; static uint carries;
     const uint Bytes = 0x13000801;                      // SDL_PIXELFORMAT_INDEX8
 
     // what draws on that window with it; nothing when it cannot
@@ -78,19 +78,19 @@ static unsafe class Card
 
     // What changes in every picture goes in one buffer that is kept, all at once: SDL would make one for each texture each time, and that takes longer than all the rest.
     // Rows of it are of 256 bytes or so many times that, as Direct3D wants them
-    static void Send(ReadOnlySpan<(T t, IntPtr from, int w, int h, int row)> all)
+    static void Send(ReadOnlySpan<(T t, IntPtr from, int w, int h, int row, int bytes)> all)
     {
-        uint size = 0; foreach (var a in all) size += (uint)(a.h * Even(a.w) * 4 + 511 & ~511); if (size > carries) { if (carrier != IntPtr.Zero) SDL_ReleaseGPUTransferBuffer(device, carrier); var i = new BufferInfo { size = carries = size + size / 4 }; carrier = SDL_CreateGPUTransferBuffer(device, ref i); }
+        uint size = 0; foreach (var a in all) size += (uint)(a.h * Even(a.w, a.bytes) * a.bytes + 511 & ~511); if (size > carries) { if (carrier != IntPtr.Zero) SDL_ReleaseGPUTransferBuffer(device, carrier); var i = new BufferInfo { size = carries = size + size / 4 }; carrier = SDL_CreateGPUTransferBuffer(device, ref i); }
         var to = carrier == IntPtr.Zero ? null : SDL_MapGPUTransferBuffer(device, carrier, true); if (to == null) throw new InvalidOperationException("the card takes nothing: " + Sdl.Error);
         var commands = SDL_AcquireGPUCommandBuffer(device); if (commands == IntPtr.Zero) throw new InvalidOperationException("the card listens to nothing: " + Sdl.Error); uint at = 0; var pass = SDL_BeginGPUCopyPass(commands);
         foreach (var a in all)
         {
-            var begin = to + at; var (first, w, h, row, even) = (a.from, a.w, a.h, a.row, Even(a.w)); System.Threading.Tasks.Parallel.For(0, (h + 63) / 64, part => { for (int y = part * 64, end = Math.Min(h, y + 64); y < end; y++) Buffer.MemoryCopy((Color32*)first + y * row, (Color32*)begin + y * even, w * 4, w * 4); });
-            var from = new From { buffer = carrier, at = at, across = (uint)even, rows = (uint)a.h }; var region = new Region { texture = Of(a.t), w = (uint)a.w, h = (uint)a.h, d = 1 }; SDL_UploadToGPUTexture(pass, ref from, ref region, true); at += (uint)(a.h * even * 4 + 511 & ~511);
+            var begin = to + at; var (first, w, h, row, even, bytes) = (a.from, a.w, a.h, a.row, Even(a.w, a.bytes), a.bytes); System.Threading.Tasks.Parallel.For(0, (h + 63) / 64, part => { for (int y = part * 64, end = Math.Min(h, y + 64); y < end; y++) Buffer.MemoryCopy((byte*)first + (long)y * row * bytes, begin + (long)y * even * bytes, w * bytes, w * bytes); });
+            var from = new From { buffer = carrier, at = at, across = (uint)even, rows = (uint)a.h }; var region = new Region { texture = Of(a.t), w = (uint)a.w, h = (uint)a.h, d = 1 }; SDL_UploadToGPUTexture(pass, ref from, ref region, true); at += (uint)(a.h * even * bytes + 511 & ~511);
         }
         SDL_UnmapGPUTransferBuffer(device, carrier); SDL_EndGPUCopyPass(pass); if (!SDL_SubmitGPUCommandBuffer(commands)) throw new InvalidOperationException("the card does nothing: " + Sdl.Error);
     }
-    static int Even(int w) => w + 63 & ~63;
+    static int Even(int w, int bytes) => (w * bytes + 255 & ~255) / bytes;
     static IntPtr Of(T t) => SDL_GetPointerProperty(SDL_GetTextureProperties(made[(int)t]), "SDL.texture.gpu.texture", IntPtr.Zero);
 
     // how many cells there are to a row of its textures, for that much of the room
@@ -99,13 +99,13 @@ static unsafe class Card
     public static void Layer(int n, int w, int h, byte[] cells, Color32[] whole) { Make(T.Layer + n, w, h, cells != null); fixed (byte* b = cells) fixed (Color32* c = whole) Fill(T.Layer + n, cells != null ? b : (byte*)c, w, h, cells != null ? w : w * 4); }
     public static void Colours(Color32[] all, int w) { Make(T.Colours, w, all.Length / w); fixed (Color32* c = all) Fill(T.Colours, c, w, all.Length / w, w * 4); }
 
-    // what it is made of in this picture: `w` by `h` cells of the room, whose first is `first`; `mask`, as Across says, and `lamps`, a point to four cells
-    public static void Put(Color32[] room, Color32[] over, int first, int row, int w, int h, Color32[] mask, Color32[] lamps, int points, float[] says)
+    // what it is made of in this picture: `w` by `h` cells of the room, whose first is `first`; `mask`, by squares of two by two, and `air`, both as Across says, and `lamps`, a point to four cells
+    public static void Put(Color32[] room, Color32[] over, int first, int row, int w, int h, Color32[] mask, byte[] air, Color32[] lamps, int points, float[] says)
     {
-        if (Across(w) > wide || Across(h) > high || Across(w) * 2 < wide) (wide, high) = (Across(w), Across(h)); foreach (var t in new[] { T.Room, T.Mask, T.Over }) Make(t, wide, high); Make(T.Lamps, points, lamps.Length / points); for (int n = 0; n < 8; n++) if (made[(int)T.Layer + n] == IntPtr.Zero) Make(T.Layer + n, 1, 1); if (made[(int)T.Colours] == IntPtr.Zero) Make(T.Colours, 1, 1);
-        fixed (Color32* a = room, b = over, c = mask, d = lamps)
+        if (Across(w) > wide || Across(h) > high || Across(w) * 2 < wide) (wide, high) = (Across(w), Across(h)); Make(T.Room, wide, high); Make(T.Over, wide, high); Make(T.Mask, wide / 2, high / 2); Make(T.Air, wide, high, true); Make(T.Lamps, points, lamps.Length / points); for (int n = 0; n < 8; n++) if (made[(int)T.Layer + n] == IntPtr.Zero) Make(T.Layer + n, 1, 1); if (made[(int)T.Colours] == IntPtr.Zero) Make(T.Colours, 1, 1);
+        fixed (byte* e = air) fixed (Color32* a = room, b = over, c = mask, d = lamps)
         {
-            Span<(T, IntPtr, int, int, int)> all = stackalloc (T, IntPtr, int, int, int)[4] { (T.Room, (IntPtr)(a + first), w, h, row), (T.Over, (IntPtr)(b + first), w, h, row), (T.Lamps, (IntPtr)d, points, lamps.Length / points, points), (T.Mask, (IntPtr)c, w, h, Across(w)) }; Send(mask != null ? all : all.Slice(0, 3));
+            Span<(T, IntPtr, int, int, int, int)> all = stackalloc (T, IntPtr, int, int, int, int)[5] { (T.Room, (IntPtr)(a + first), w, h, row, 4), (T.Over, (IntPtr)(b + first), w, h, row, 4), (T.Lamps, (IntPtr)d, points, lamps.Length / points, points, 4), (T.Mask, (IntPtr)c, w / 2, h / 2, Across(w), 4), (T.Air, (IntPtr)e, w, h, Across(w), 1) }; Send(mask != null ? all : all.Slice(0, 3));
         }
         if (stale || state == IntPtr.Zero)
         {

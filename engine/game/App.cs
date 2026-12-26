@@ -42,7 +42,7 @@ public partial class App : Script
     public enum Tool { Draw, Hand, Eraser, Place, Ruler }
     public Tool tool;
     public Prop placing = Prop.Crate;                // what a click leaves with Tool.Place
-    static readonly Canvas nothing = new Canvas(new Color32[0]); readonly Canvas over = new Canvas(new Color32[0]); Color32[] mask, points; readonly float[] says = new float[84]; (int from, int to, int low, int top) seen; bool redo;      // for the card (see Card): that it is seen through, what goes over the dark, what he sees, and what shines
+    static readonly Canvas nothing = new Canvas(new Color32[0]); readonly Canvas over = new Canvas(new Color32[0]); Color32[] mask, points; byte[] airs; readonly float[] says = new float[88]; (int from, int to, int low, int top) seen; bool redo;      // for the card (see Card): that it is seen through, what goes over the dark, what he sees, and what shines
     Canvas behind;                                    // the backdrop, as it is lit in this picture
     readonly Painted painted = new Painted(); readonly List<int> owned = new List<int>();
     byte[] own = new byte[W * H];           // the cells of ready-made objects, which have colours of their own
@@ -639,8 +639,8 @@ public partial class App : Script
             sight.Work(grid, EyeCell.x, EyeCell.y, bodies.list, glow, from, to, low, top);
             foreach (var b in bodies.list) if (b.Actor && b.x1 >= from && b.x0 < to) Hide(b, back);
             actors.Draw(pixels, sight, glow, from, to, low, top, false);
-            int across = Card.Across(to - from), up = Card.Across(top - low); if (card && (mask == null || mask.Length != across * up)) mask = new Color32[across * up];
-            sight.Lay(pixels, grid, glow, from, to, low, top, card ? mask : null, across); sight.Learn(glow, x0, y0, x1, y1, from, to, low, top, whole ? 0 : round, whole ? 1 : Turns);
+            int across = Card.Across(to - from), up = Card.Across(top - low); if (mask == null || mask.Length != across * up) { mask = new Color32[across * up]; airs = new byte[across * up]; }
+            sight.Mask(glow, from, to, low, top, mask, across); if (card) sight.Airs(grid, from, to, low, top, airs, across); else sight.Lay(pixels, grid, glow, from, to, low, top, mask, across); sight.Learn(glow, x0, y0, x1, y1, from, to, low, top, whole ? 0 : round, whole ? 1 : Turns);
         }
         else actors.Draw(pixels, null, glow, from, to, low, top, false);
         // (what the dark does not touch: the card lays it over the rest)
@@ -666,8 +666,8 @@ public partial class App : Script
     void Give(int from, int to, int low, int top, int left, int foot, float step, bool layered)
     {
         seen = (from, to, low, top); var (pw, ph) = glow.Size; int px = Mathf.Max(0, from / 4 - 1), py = Mathf.Max(0, low / 4 - 1), wide = Card.Across(to - from) / 4 + 4, high = Card.Across(top - low) / 4 + 4; if (points == null || points.Length != wide * high) points = new Color32[wide * high]; glow.Points(points, px, py, wide);
-        says[2] = from; says[3] = low; says[4] = step; says[5] = left; says[6] = foot; says[7] = Ground; says[8] = dark && sight != null ? 1 : 0; says[9] = layered ? 1 : 0; says[10] = Time.frameCount >> 4; says[16] = px; says[17] = py; says[18] = pw - 1; says[19] = ph - 1;
-        try { says[15] = 0; if (layered) Backdrop.Give(says, left, foot); Card.Put(pixels.all, over.all, low * W + from - pixels.from, W, to - from, top - low, says[8] > 0 ? mask : null, points, wide, says); }
+        says[2] = from; says[3] = low; says[4] = step; says[5] = left; says[6] = foot; says[7] = Ground; says[8] = dark && sight != null ? 1 : 0; says[9] = layered ? 1 : 0; says[10] = Time.frameCount >> 4; says[16] = px; says[17] = py; says[84] = (to - from) / 2 - 1; says[85] = (top - low) / 2 - 1; says[18] = pw - 1; says[19] = ph - 1;
+        try { says[15] = 0; if (layered) Backdrop.Give(says, left, foot); Card.Put(pixels.all, over.all, low * W + from - pixels.from, W, to - from, top - low, says[8] > 0 ? mask : null, airs, points, wide, says); }
         catch (System.InvalidOperationException e) { Card.on = Card.able = false; redo = Window.broken = true; Program.Log("the card no longer puts the room together: " + e.Message); }      // (it is drawn again as it was before there was one)
     }
 
@@ -690,7 +690,7 @@ public partial class App : Script
     // for the trial: how many cells of the picture, and points of the light, are not as they would be if nothing of them had been kept from one picture to the next
     public (int cells, int points) Stale()
     {
-        Draw(); var was = (Color32[])pixels.all.Clone(); var lit = (Vector3[])glow.Given.Clone(); painted.Forget(); glow.Forget(); Draw(); int cells = 0, points = 0; for (int i = 0; i < was.Length; i++) if (!was[i].Equals(pixels.all[i])) cells++; for (int i = 0; i < lit.Length; i++) if (lit[i] != glow.Given[i]) points++; return (cells, points);
+        Draw(); var was = (Color32[])pixels.all.Clone(); var lit = (Vector3[])glow.Given.Clone(); var sure = glow.Sure; painted.Forget(); glow.Forget(); Draw(); int cells = 0, points = 0; for (int i = 0; i < was.Length; i++) if (!was[i].Equals(pixels.all[i])) cells++; for (int i = 0; i < lit.Length; i++) if (sure[i] && lit[i] != glow.Given[i]) points++; return (cells, points);
     }
 
     // his eyes; lying down, by the ground

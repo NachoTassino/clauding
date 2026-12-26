@@ -67,9 +67,9 @@ namespace Core
             int x0 = zx * Zone, y0 = zy * Zone; bool whole = all.Length > Plain;
             Parallel.For(0, Zone, v =>
             {
-                int i = (y0 + v) * W + x0, at = v * Zone; Buffer.BlockCopy(all, at, mat, i, Zone); Buffer.BlockCopy(all, All + at, shade, i, Zone); if (!whole) return;
+                int i = (y0 + v) * W + x0, at = v * Zone; Buffer.BlockCopy(all, at, mat, i, Zone); Buffer.BlockCopy(all, All + at, shade, i, Zone); Array.Clear(node, i, Zone); if (!whole) return;
                 Buffer.BlockCopy(all, 2 * All + at, life, i, Zone); Buffer.BlockCopy(all, 3 * All + at, charge, i, Zone); Buffer.BlockCopy(all, 4 * All + at, made, i, Zone); Buffer.BlockCopy(all, 5 * All + at, roamed, i, Zone); Buffer.BlockCopy(all, 6 * All + at, side, i, Zone); Buffer.BlockCopy(all, 7 * All + at, alone, i, Zone); Buffer.BlockCopy(all, 8 * All + at, calm, i, Zone);
-                Buffer.BlockCopy(all, 9 * All + at * 4, vx, i * 4, Zone * 4); Buffer.BlockCopy(all, 13 * All + at * 4, vy, i * 4, Zone * 4); Buffer.BlockCopy(all, 17 * All + at * 4, warmth, i * 4, Zone * 4); Array.Clear(held, i, Zone); Array.Clear(node, i, Zone);
+                Buffer.BlockCopy(all, 9 * All + at * 4, vx, i * 4, Zone * 4); Buffer.BlockCopy(all, 13 * All + at * 4, vy, i * 4, Zone * 4); Buffer.BlockCopy(all, 17 * All + at * 4, warmth, i * 4, Zone * 4); Array.Clear(held, i, Zone);
             });
             for (int by = 0; by < Side; by++) for (int bx = 0; bx < Side; bx++)
             {

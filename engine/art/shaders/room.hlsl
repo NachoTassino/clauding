@@ -2,12 +2,13 @@
 // dark, his torch and what shines (see Sight.Lay). It has to come out as those two do: whoever changes one changes the other.
 // After a change: Corefall.exe --shader art/shaders
 Texture2D room : register(t0, space2);        // r, g, b and how much hides what is behind, already multiplied by it
-Texture2D mask : register(t1, space2);        // how much he sees, what his torch lights, how near it is (and, over 127, that it is air), how well he knows it
+Texture2D mask : register(t1, space2);        // of each square of 2 x 2 cells, how much he sees, what his torch lights, how near it is, how well he knows it
 Texture2D over_ : register(t2, space2);       // what the dark does not touch
 Texture2D lamps : register(t3, space2);       // the light of what shines, a point to four cells, as its square root
 Texture2D layers[8] : register(t4, space2);   // each cell a number of its colours, 0 where there is nothing; the seventh, the sky, colours
 Texture2D colours : register(t12, space2);    // the colours of each layer, a row to each; and in the ninth, column by column, how ragged the edge of the ground is
-SamplerState s[13] : register(s0, space2);
+Texture2D airs : register(t13, space2);       // 0 where there is nothing, or an actor
+SamplerState s[14] : register(s0, space2);
 cbuffer Is : register(b0, space3)
 {
     float4 size;        // of the texture; the first cell of the room in it
@@ -17,6 +18,7 @@ cbuffer Is : register(b0, space3)
     float4 point_;      // the first point of `lamps`; how many there are in all, both ways, less one
     float4 at[8];       // of each layer: how far along it is, how far up, and how much of the light gets to it
     float4 sizes[8];    // how wide and how tall it is; whether it comes round; and where it begins
+    float4 squares;     // how many squares are seen, both ways, less one
 };
 
 float3 Lamp(int2 p) { float3 c = lamps.Load(int3(p - int2(point_.xy), 0)).rgb; return c * c; }
@@ -53,9 +55,10 @@ float4 main(float4 colour : TEXCOORD0, float2 uv : TEXCOORD1) : SV_Target
     if (how.y > 0 && r.a < 1) mine += Behind(c, uv * size.xy + size.zw, lerp(lerp(Lamp(k), Lamp(k + int2(1, 0)), w.x), lerp(Lamp(k + int2(0, 1)), Lamp(k + int2(1, 1)), w.x), w.y)) * (1 - r.a);
     if (how.x > 0)
     {
-        float4 m = mask.Load(int3(p, 0)); float see = m.r, torch = m.g * 1.2, seen = m.a; int b = (int)(m.b * 255 + .5); bool air = b > 127; float near = (b & 127) / 127., grain = Bayer(c);
+        float2 q = clamp((p + .5) / 2 - .5, 0, squares.xy); int2 a = min(int2(q), max(0, int2(squares.xy) - 1)), b = min(a + 1, int2(squares.xy)); q -= a;
+        float4 m = lerp(lerp(mask.Load(int3(a, 0)), mask.Load(int3(b.x, a.y, 0)), q.x), lerp(mask.Load(int3(a.x, b.y, 0)), mask.Load(int3(b, 0)), q.x), q.y); float see = m.r, torch = m.g * 1.2, near = m.b, seen = m.a, grain = Bayer(c); bool air = airs.Load(int3(p, 0)).r == 0;
         float3 lamp = lerp(Point(k.x, k.y, w.y), Point(k.x + 1, k.y, w.y), w.x); float most = max(lamp.r, max(lamp.g, lamp.b));
-        if (seen == 0 && see < .004 && near == 0) mine = 0;
+        if (seen < .002 && see < .004 && near < .002) mine = 0;
         else
         {
             float plain = Of(max(.6 * seen, .82 * see) + .3 * near, grain).x; torch = torch > 0 ? Of(torch * (air ? 1.35 : 2.3), grain).x : 0;

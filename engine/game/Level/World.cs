@@ -11,6 +11,7 @@ using Vector2 = Engine.Vector2;
 public partial class App
 {
     internal Level level; internal int seed = 1, floor = 1; bool chosen;      // of the next one that is made: by chance, unless it was asked for (--seed)
+    internal Task<Level> coming; int stayed;                          // the one behind the portal, made while he is in this one; and how long he has been here
     const int Z = Cells.Zone; public bool mapped; Texture2D chart; Map charted; Task<Texture2D> charting;
     // where that cell is in the world, and back
     (int x, int y) Corner => level == null ? (0, 0) : (level.zx * Z, level.zy * Z);
@@ -19,7 +20,7 @@ public partial class App
 
     public void LevelOne()
     {
-        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); chosen = false; level = new Level(new Map(seed), floor); level.All(); Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); player = new Player(grid, Home.x, Home.y); bodies = new Bodies(grid) { opens = Opens }; var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
+        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); chosen = false; level = coming is { IsCompletedSuccessfully: true, Result: Level l } && l.map.seed == seed && l.number == floor ? l : new Level(new Map(seed), floor); coming = null; stayed = 0; level.All(); Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); player = new Player(grid, Home.x, Home.y); bodies = new Bodies(grid) { opens = Opens }; var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
     }
     // what goes by where the window is: the physics keep the places of the world, and what is behind goes with it, slower the larger the level
     void Fit()
@@ -35,9 +36,9 @@ public partial class App
     const int Keeps = 1536, Holds = 1280;                              // cells there always are on each side of him, along and up, where there is level
     void Along()
     {
-        if (level == null) return; if (player.Returns) { var (hx, hy) = player.Home; Go(hx + Corner.x, hy + Corner.y); }
+        if (level == null) return; if (++stayed == 120 && !SelfTest.Wanted) coming = Level.Ready(level.map.seed + 1, level.number + 1); if (player.Returns) { var (hx, hy) = player.Home; Go(hx + Corner.x, hy + Corner.y); }
         int dx = player.X > W - Keeps && level.zx < Level.ZonesWide - Level.Across ? 1 : player.X < Keeps && level.zx > 0 ? -1 : 0, dy = player.Y > H - Holds && level.zy < Level.ZonesHigh - Level.Down ? 1 : player.Y < Holds && level.zy > 0 ? -1 : 0;
-        if (dx != 0) Move(dx, 0); else if (dy != 0) Move(0, dy); if (steps % 4 == 0) level.Ahead(player.X > W / 2 ? 1 : -1, player.Y > H / 2 ? 1 : -1); if (steps % 30 == 0) Mend();
+        if (dx != 0) Move(dx, 0); else if (dy != 0) Move(0, dy); if (player.Dead) { var (hx, hy) = player.Home; level.Expect(hx + Corner.x, hy + Corner.y); } else if (steps % 4 == 0) level.Ahead(player.X > W / 2 ? 1 : -1, player.Y > H / 2 ? 1 : -1); if (steps % 30 == 0) Mend();
     }
     // the window to where that cell of the world is in the middle of it, however far
     public void Go(int x, int y) { var (zx, zy) = Level.About(x, y); if (zx != level.zx) Move(zx - level.zx, 0); if (zy != level.zy) Move(0, zy - level.zy); }
@@ -81,7 +82,7 @@ public partial class App
     public bool AtPortal { get { var (x, y) = Portal; return level != null && !player.Dead && Mathf.Abs(player.X + Player.Wide * .5f - x) < 26 && player.Y > y - 12 && player.Y < y + 50; } }
     // through it: another level, further on, with what he carries
     internal void Cross() => Enter(level.map.seed + 1, level.number + 1);
-    void Enter(int which, int number) { bool was = endless; (plan, seed, chosen, floor) = (LevelOne, which, true, number); Reset(); (endless, floor, settled) = (was, 1, -1); Program.Slim(); }
+    void Enter(int which, int number) { bool was = endless; (plan, seed, chosen, floor) = (LevelOne, which, true, number); Reset(); (endless, floor, settled) = (was, 1, -1); GC.Collect(2, GCCollectionMode.Forced, false); }
     // from the start of where he is: the same map as it was, or the room to try things in
     internal void Again() { if (level != null) { Enter(level.map.seed, level.number); return; } var was = plan; if (was == LevelOne) plan = Station; Reset(); plan = was; }
 

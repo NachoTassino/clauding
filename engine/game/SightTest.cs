@@ -80,7 +80,7 @@ partial class SelfTest
 
         // dead he sees nothing, and what it takes, for a window
         app.dark = true; app.player.MoveTo(400, 60); for (int i = 0; i < 90; i++) app.sight.Look(Vector2.right, false, 1 / 60f); app.Draw(); Is("dead", app.sight.Seen(460, 80) == 0); Look(0);
-        var took = new List<double>(); var spare = new Color32[App.W * App.H]; for (int i = 0; i < 80; i++) { var clock = System.Diagnostics.Stopwatch.StartNew(); app.sight.Work(app.grid, 405, 83, app.bodies.list, app.glow, 0, 900, 0, App.H); app.sight.Lay(spare, app.grid, app.glow, 0, 900, 0, App.H); took.Add(clock.Elapsed.TotalMilliseconds); } took.Sort(); Is("half take over " + took[40].ToString("0.0") + " ms", took[40] < 5);
+        var took = new List<double>(); var spare = new Color32[App.W * App.H]; var masks = new Color32[900 * App.H]; for (int i = 0; i < 80; i++) { var clock = System.Diagnostics.Stopwatch.StartNew(); app.sight.Work(app.grid, 405, 83, app.bodies.list, app.glow, 0, 900, 0, App.H); app.sight.Mask(app.glow, 0, 900, 0, App.H, masks, 900); app.sight.Lay(spare, app.grid, app.glow, 0, 900, 0, App.H, masks, 900); took.Add(clock.Elapsed.TotalMilliseconds); } took.Sort(); Is("half take over " + took[40].ToString("0.0") + " ms", took[40] < 5);
         End("dead he sees nothing; and it is quick", "half in less than " + took[40].ToString("0.0") + " ms");
         app.dark = false; Backdrop.Chosen = back; app.Reset();
     }
