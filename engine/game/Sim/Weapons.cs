@@ -290,26 +290,70 @@ namespace Core
     public sealed class Thrown { public Projectile what; public float turn, speed; public List<Thrown> then; }
 
     // A kind of weapon: between what and what each of its numbers falls. The common ones are for the first levels, so all of them are
-    // low, and each is good at one thing. The first one is always the same
+    // low, and each is good at one thing. The first one is always the same. Each of those six is the first of a family, whose others are better at the same, by levels
+    public enum Family { Even, Rapid, Scatter, Precise, Battery, Loaded }
     public sealed class WeaponType
     {
-        public string name, about;
+        public string name, about, cost = ""; public Family family; public int level = 1;      // cost: what it has against it; level: from 1, the plain ones, to 7, works of art; and 8, of which there is one of each
+        // what a kind does by itself: modules that change every shot, for nothing; a share of what its slots cost; one of his life every so many shots; how hard it throws him back, in cells a step; it begins slow, and quickens as long as he goes on; it gains energy only when it is not in his hands
+        public Module[] always = { }; public float thirst = 1, kick; public int blood; public bool winds, sleeps;
+        public static readonly string[] Families = { "Equilibradas", "Automáticas", "Dispersoras", "De precisión", "Baterías", "Cargadoras" };
         public (float least, float most) energy, charge;           // what it holds, and what it gains in a second
         public (int least, int most) delay, recharge;              // steps from a shot to the next, and once it has gone through all its slots
         public (int least, int most) slots;
         public int shots = 1;                                      // slots it fires at once
         public (float least, float most) spread;                   // degrees of its cone; less than nothing, it makes up for what its slots add
 
-        public static readonly WeaponType Starter = new WeaponType { name = "Reglamentaria", about = "la inicial: simple y pareja", energy = (100, 100), charge = (32, 32), delay = (12, 12), recharge = (24, 24), slots = (3, 3) };
+        public static readonly WeaponType Starter = new WeaponType { name = "Reglamentaria", family = Family.Even, about = "la inicial: simple y pareja", energy = (100, 100), charge = (32, 32), delay = (12, 12), recharge = (24, 24), slots = (3, 3) };
         public static readonly WeaponType[] All =
         {
             Starter,
-            new WeaponType { name = "Ráfaga", about = "muy rápida, pero abre el tiro", energy = (90, 130), charge = (35, 50), delay = (2, 4), recharge = (32, 44), slots = (5, 7), spread = (6, 10) },
-            new WeaponType { name = "Dispersora", about = "tres a la vez, en abanico", energy = (110, 150), charge = (28, 40), delay = (18, 26), recharge = (40, 55), slots = (6, 6), shots = 3, spread = (16, 24) },
-            new WeaponType { name = "Tirador", about = "lenta y certera: corrige la dispersión", energy = (130, 180), charge = (28, 40), delay = (16, 24), recharge = (26, 38), slots = (3, 4), spread = (-7, -4) },
-            new WeaponType { name = "Batería", about = "mucha energía, que tarda en volver", energy = (260, 340), charge = (10, 16), delay = (8, 12), recharge = (22, 32), slots = (4, 5), spread = (1, 4) },
-            new WeaponType { name = "Cargador", about = "muchas ranuras, recarga larga", energy = (90, 130), charge = (28, 38), delay = (9, 14), recharge = (62, 85), slots = (8, 10), spread = (2, 5) },
+            new WeaponType { name = "Ráfaga", family = Family.Rapid, about = "muy rápida, pero abre el tiro", energy = (90, 130), charge = (35, 50), delay = (2, 4), recharge = (32, 44), slots = (5, 7), spread = (6, 10) },
+            new WeaponType { name = "Dispersora", family = Family.Scatter, about = "tres a la vez, en abanico", energy = (110, 150), charge = (28, 40), delay = (18, 26), recharge = (40, 55), slots = (6, 6), shots = 3, spread = (16, 24) },
+            new WeaponType { name = "Tirador", family = Family.Precise, about = "lenta y certera: corrige la dispersión", energy = (130, 180), charge = (28, 40), delay = (16, 24), recharge = (26, 38), slots = (3, 4), spread = (-7, -4) },
+            new WeaponType { name = "Batería", family = Family.Battery, about = "mucha energía, que tarda en volver", energy = (260, 340), charge = (10, 16), delay = (8, 12), recharge = (22, 32), slots = (4, 5), spread = (1, 4) },
+            new WeaponType { name = "Cargador", family = Family.Loaded, about = "muchas ranuras, recarga larga", energy = (90, 130), charge = (28, 38), delay = (9, 14), recharge = (62, 85), slots = (8, 10), spread = (2, 5) },
+
+            // ---- the better ones, from level 2 to 7; and those there is only one like, of level 8: high in all, and with something against them
+            new WeaponType { name = "Escolta", family = Family.Even, level = 2, about = "la inicial, mejor en todo", energy = (150, 190), charge = (45, 58), delay = (10, 12), recharge = (20, 26), slots = (4, 5) },
+            new WeaponType { name = "Veterana", family = Family.Even, level = 3, about = "nunca abre el tiro", energy = (230, 290), charge = (70, 90), delay = (9, 11), recharge = (18, 24), slots = (5, 6), spread = (-6, -4) },
+            new WeaponType { name = "Contrato", family = Family.Even, level = 4, about = "dos por vez", energy = (340, 420), charge = (110, 130), delay = (9, 12), recharge = (18, 24), slots = (6, 8), spread = (0, 2), shots = 2 },
+            new WeaponType { name = "Decana", family = Family.Even, level = 6, about = "gasta un cuarto menos", energy = (700, 820), charge = (210, 250), delay = (6, 8), recharge = (12, 18), slots = (10, 12), thirst = .75f },
+            new WeaponType { name = "Medida justa", family = Family.Even, level = 7, about = "rápida, certera y con lugar para todo", energy = (1000, 1150), charge = (320, 370), delay = (4, 6), recharge = (8, 12), slots = (12, 15), spread = (-6, -3) },
+            new WeaponType { name = "Zumbido", family = Family.Rapid, level = 2, about = "más ranuras y más carga que la Ráfaga", energy = (150, 190), charge = (60, 75), delay = (2, 3), recharge = (30, 40), slots = (6, 8), spread = (8, 12) },
+            new WeaponType { name = "Cosedora", family = Family.Rapid, level = 3, about = "todo lo que dispara rebota 3 veces", energy = (240, 300), charge = (85, 105), delay = (2, 3), recharge = (28, 36), slots = (7, 9), spread = (5, 8), always = new[] { new Module { bounces = 3 } } },
+            new WeaponType { name = "Torno", family = Family.Rapid, level = 5, about = "se acelera mientras no soltás el gatillo", cost = "Arranca muy lenta", energy = (520, 600), charge = (200, 240), delay = (1, 2), recharge = (20, 28), slots = (10, 12), spread = (6, 9), winds = true },
+            new WeaponType { name = "Enjambre", family = Family.Rapid, level = 6, about = "todo lo que dispara busca al enemigo", cost = "Abre mucho el tiro", energy = (720, 820), charge = (260, 300), delay = (2, 3), recharge = (18, 24), slots = (11, 14), spread = (24, 30), always = new[] { new Module { homes = 130, steady = .86f, sees = 150 } } },
+            new WeaponType { name = "Rito de sangre", family = Family.Rapid, level = 8, about = "no para nunca, y pega 12 más", cost = "Cada 10 disparos te saca 1 de vida", energy = (1500, 1500), charge = (600, 600), delay = (3, 3), recharge = (4, 4), slots = (18, 18), spread = (2, 2), always = new[] { new Module { harm = 12 } }, blood = 10 },
+            new WeaponType { name = "Abanico", family = Family.Scatter, level = 2, about = "cuatro a la vez", energy = (180, 220), charge = (45, 58), delay = (18, 24), recharge = (36, 48), slots = (8, 8), spread = (18, 26), shots = 4 },
+            new WeaponType { name = "Rompepuertas", family = Family.Scatter, level = 4, about = "cinco a la vez, bien juntos", cost = "Patea", energy = (380, 460), charge = (110, 135), delay = (20, 26), recharge = (34, 44), slots = (10, 10), spread = (12, 18), shots = 5, kick = 1.6f },
+            new WeaponType { name = "Corona", family = Family.Scatter, level = 5, about = "ocho a la vez, uno para cada lado", cost = "No se puede apuntar", energy = (560, 660), charge = (160, 190), delay = (20, 28), recharge = (30, 40), slots = (16, 16), shots = 8, always = new[] { new Module { fan = 180 } } },
+            new WeaponType { name = "Muralla", family = Family.Scatter, level = 7, about = "diez a la vez", cost = "Patea", energy = (1100, 1300), charge = (320, 380), delay = (14, 18), recharge = (20, 28), slots = (20, 20), spread = (24, 32), shots = 10, kick = 1.8f },
+            new WeaponType { name = "Diluvio", family = Family.Scatter, level = 8, about = "treinta a la vez, con todo lo demás altísimo", cost = "Los 30 salen siempre juntos, y te tiran para atrás", energy = (2400, 2400), charge = (700, 700), delay = (10, 10), recharge = (20, 20), slots = (30, 30), spread = (50, 50), shots = 30, kick = 5 },
+            new WeaponType { name = "Aguja", family = Family.Precise, level = 2, about = "más certera que el Tirador", energy = (170, 210), charge = (45, 55), delay = (15, 20), recharge = (24, 32), slots = (4, 4), spread = (-10, -7) },
+            new WeaponType { name = "Mirilla", family = Family.Precise, level = 3, about = "lo que dispara va el doble de rápido", energy = (250, 310), charge = (70, 90), delay = (14, 18), recharge = (22, 30), slots = (4, 5), spread = (-12, -8), always = new[] { new Module { speed = 2 } } },
+            new WeaponType { name = "Clavo", family = Family.Precise, level = 5, about = "atraviesa lo que tiene vida", energy = (560, 660), charge = (150, 180), delay = (18, 24), recharge = (20, 26), slots = (6, 7), spread = (-20, -14), always = new[] { new Module { pierces = true } } },
+            new WeaponType { name = "Sentencia", family = Family.Precise, level = 6, about = "cada disparo pega 30 más", cost = "Muy lenta, y patea", energy = (780, 900), charge = (220, 260), delay = (26, 34), recharge = (24, 30), slots = (7, 9), spread = (-25, -20), always = new[] { new Module { harm = 30 } }, kick = 1 },
+            new WeaponType { name = "Último argumento", family = Family.Precise, level = 7, about = "atraviesa, y cada disparo pega 20 más", energy = (1100, 1300), charge = (330, 380), delay = (10, 14), recharge = (12, 16), slots = (9, 11), spread = (-30, -25), always = new[] { new Module { harm = 20 }, new Module { pierces = true } } },
+            new WeaponType { name = "Acumulador", family = Family.Battery, level = 3, about = "mucha energía, que vuelve de a poco", energy = (600, 750), charge = (25, 35), delay = (8, 12), recharge = (20, 28), slots = (5, 6), spread = (1, 3) },
+            new WeaponType { name = "Dínamo", family = Family.Battery, level = 4, about = "gasta poco más de la mitad", energy = (700, 850), charge = (60, 80), delay = (8, 12), recharge = (20, 28), slots = (6, 8), spread = (1, 3), thirst = .6f },
+            new WeaponType { name = "Represa", family = Family.Battery, level = 5, about = "energía para los disparos más caros", energy = (1500, 1800), charge = (70, 90), delay = (8, 11), recharge = (18, 24), slots = (8, 10), spread = (0, 3) },
+            new WeaponType { name = "Central", family = Family.Battery, level = 7, about = "casi no se vacía", energy = (2600, 3000), charge = (160, 200), delay = (6, 9), recharge = (12, 18), slots = (12, 15), spread = (0, 2) },
+            new WeaponType { name = "Sol muerto", family = Family.Battery, level = 8, about = "la mayor reserva que hay", cost = "Solo carga guardada: en la mano no recupera nada", energy = (6000, 6000), charge = (900, 900), delay = (3, 3), recharge = (6, 6), slots = (20, 20), spread = (-5, -5), sleeps = true },
+            new WeaponType { name = "Cinta", family = Family.Loaded, level = 2, about = "más ranuras que el Cargador", energy = (150, 190), charge = (45, 58), delay = (8, 12), recharge = (58, 76), slots = (11, 13), spread = (2, 5) },
+            new WeaponType { name = "Rosario", family = Family.Loaded, level = 3, about = "una fila larga de disparos", energy = (240, 300), charge = (72, 92), delay = (7, 10), recharge = (54, 70), slots = (13, 15), spread = (2, 5) },
+            new WeaponType { name = "Biblioteca", family = Family.Loaded, level = 4, about = "lugar para probar de todo", energy = (360, 440), charge = (110, 135), delay = (6, 9), recharge = (50, 64), slots = (16, 18), spread = (2, 4) },
+            new WeaponType { name = "Letanía", family = Family.Loaded, level = 6, about = "dispara mucho antes de recargar", energy = (740, 860), charge = (230, 270), delay = (4, 6), recharge = (44, 56), slots = (21, 24), spread = (1, 4) },
+            new WeaponType { name = "Archivo total", family = Family.Loaded, level = 7, about = "más ranuras que ninguna de su nivel", cost = "Sigue tardando en recargar", energy = (1000, 1200), charge = (330, 380), delay = (3, 5), recharge = (40, 50), slots = (26, 28), spread = (0, 3) },
         };
+
+        public static List<WeaponType> Of(Family f) { var l = new List<WeaponType>(Array.FindAll(All, t => t.family == f)); l.Sort((a, b) => a.level - b.level); return l; }
+        // one of those that lie about in such a level of the game: most are of its own level, some of the two after; where there is something `good`, one better. Of the last ones, hardly ever, and only there
+        public static WeaponType Found(Random dice, int floor, bool good)
+        {
+            double p = dice.NextDouble(); int level = Math.Min(7, Math.Max(1, floor) + (good ? 1 : 0) + (p < .66 ? 0 : p < .92 ? 1 : 2)); if (good && dice.NextDouble() < .01) level = 8;
+            var some = Array.FindAll(All, t => t.level == level && t != Starter); return some[dice.Next(some.Length)];
+        }
     }
 
     // One weapon. It fires what is in its slots in order, always; past the last it recharges, and begins again
@@ -320,6 +364,7 @@ namespace Core
         public readonly Part[] slots;                         // null: empty
         public float energy;
         public int next, wait, reload;                              // the slot that goes next, and the steps until it may
+        int idle, heat, spilt; const int Warm = 24;                 // steps since its last shot, how many it has fired one after another, of those that warm it up, and those that count towards his blood
         int extra;                                                  // what its slots have added to the recharge since the last one
 
         public Weapon(WeaponType type, Random dice)
@@ -336,9 +381,9 @@ namespace Core
         public void Changed() { next = 0; extra = 0; }
 
         // one step: it gains energy all the time, also when it is not the one in his hands
-        public void Step(float more = 0)
+        public void Step(float more = 0, bool inHand = false)
         {
-            energy = Math.Min(most, energy + charge / 60 + more);
+            if (!(type.sleeps && inHand)) energy = Math.Min(Math.Max(most, energy), energy + charge / 60 + more); if (++idle > 45) heat = 0;
             if (wait > 0) wait--;
             if (reload > 0) reload--;
         }
@@ -375,8 +420,8 @@ namespace Core
                     if (deck.Count == 0) return true;
                 }
                 int i = deck[0]; deck.RemoveAt(0); var part = slots[i];
-                if (part.energy > energy) { gone.Add(i); return false; }
-                energy = Math.Min(Math.Max(most, energy), energy - part.energy); if (part is Module taker) bled += taker.blood; hand.Add(part);
+                float costs = part.energy > 0 ? part.energy * type.thirst : part.energy; if (costs > energy) { gone.Add(i); return false; }
+                energy = Math.Min(Math.Max(most, energy), energy - costs); if (part is Module taker) bled += taker.blood; hand.Add(part);
                 shot.after += part.delay; extra += part.recharge; Run(part, shot, true);
                 return true;
             }
@@ -432,9 +477,9 @@ namespace Core
                 }
             }
 
-            var main = new Shot { spread = spread, after = delay }; int before = into.Count;
+            var main = new Shot { spread = spread, after = delay }; int before = into.Count; foreach (var m in type.always) { main.modules.Add(m); main.spread += m.spread; if (m.fan > 0) main.fan = m.fan; }
             DrawMany(main, shots, false); Leave(main, into);
-            if (hand.Count > 0) wait = Math.Max(1, main.after);
+            if (hand.Count > 0) wait = Math.Max(1, main.after); if (into.Count > before) { idle = 0; if (type.blood > 0 && ++spilt % type.blood == 0) bled++; if (type.winds) { wait += (Warm - heat) * 14 / Warm; if (heat < Warm) heat++; } }
             if (again && !round) next = 0;
             else if (deck.Count == 0 || round) { next = 0; reload = Math.Max(0, recharge + extra); extra = 0; } else next = deck[0];
             return into.Count > before;

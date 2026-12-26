@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Core;
 using Engine;
 
@@ -25,9 +26,9 @@ public partial class SelfTest
                 var w = new Weapon(t, dice); kinds.Add(w.most + " " + w.charge + " " + w.delay + " " + w.recharge + " " + w.slots.Length);
                 if (!In(w.most, t.energy) || !In(w.charge, t.charge) || !In(w.delay, t.delay) || !In(w.recharge, t.recharge) || !In(w.slots.Length, t.slots) || !In(w.spread, t.spread)) { wrong.Add(t.name); break; }
             }
-            if (kinds.Count == 1 != (t == WeaponType.Starter)) wrong.Add(t.name + " " + kinds.Count + " kinds");
+            if (kinds.Count == 1 != (t == WeaponType.Starter || t.level == 8)) wrong.Add(t.name + " " + kinds.Count + " kinds");
         }
-        Add("six weapons, the first always the same and the rest within their numbers", WeaponType.All.Length == 6 && wrong.Count == 0, wrong.Count == 0 ? "200 of each" : string.Join(", ", wrong));
+        Add("thirty six weapons, the first and the legends always the same and the rest within their numbers", WeaponType.All.Length == 36 && wrong.Count == 0, wrong.Count == 0 ? "200 of each" : string.Join(", ", wrong));
     }
 
     void Sequence()
@@ -292,11 +293,32 @@ public partial class SelfTest
         Add("a bomb waits its three seconds however it is thrown", good && moves < .1f, string.Join(", ", told) + " steps; what it lies on moves at " + moves.ToString("0.00") + " m/s");
     }
 
+    // the families and their levels, and what some kinds do by themselves
+    void Armoury()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var dice = new System.Random(6); var all = WeaponType.All; float Mean((float a, float b) r) => (r.a + r.b) / 2;
+        Is("names", all.Select(t => t.name).Distinct().Count() == all.Length); Is("legends " + all.Count(t => t.level == 8), all.Count(t => t.level == 8) == 3 && all.Where(t => t.level == 8).All(t => t.cost != "")); for (int l = 1; l < 8; l++) Is("of level " + l + " there are " + all.Count(t => t.level == l), all.Count(t => t.level == l) >= 4);
+        for (int f = 0; f < WeaponType.Families.Length; f++) { var kin = WeaponType.Of((Family)f); Is(WeaponType.Families[f] + " " + kin.Count, kin.Count >= 5 && kin[0].level == 1); for (int k = 1; k < kin.Count; k++) { var (a, b) = (kin[k - 1], kin[k]); Is(b.name + " is no better than " + a.name, b.level > a.level && Mean(b.energy) / b.thirst * Mean(b.charge) * Mean(b.slots) > 1.3f * Mean(a.energy) / a.thirst * Mean(a.charge) * Mean(a.slots)); } }
+        // each fires all it has, and begins again
+        foreach (var t in all) { var w = new Weapon(t, dice); int shots = 0, times = 0, turns = 0; for (int i = 0; i < 1500 && turns < 2; i++) { w.energy = w.most; var bin = new List<Thrown>(); if (w.Fire(bin, dice)) { times++; shots += bin.Count; Is(t.name + " fires " + bin.Count + " at once", bin.Count <= t.shots); } if (w.reload > 0 && w.next == 0 && bin.Count > 0) turns++; w.Step(); } Is(t.name + ": " + shots + " shots of " + 2 * w.slots.Length, turns == 2 && shots == 2 * w.slots.Length); }
+        WeaponType Of(string name) => Array.Find(all, t => t.name == name); List<Thrown> Once(Weapon w) { var bin = new List<Thrown>(); w.wait = w.reload = 0; w.energy = w.most; w.Fire(bin, dice); return bin; } var bolt = Projectile.Bolt;
+        Is("thirty at once", Once(new Weapon(Of("Diluvio"), dice)).Count == 30); { var w = new Weapon(Of("Dínamo"), dice); Once(w); Is("spends " + (w.most - w.energy), Mathf.Abs(w.most - w.energy - bolt.energy * .6f) < .01f); } Is("harder", Once(new Weapon(Of("Sentencia"), dice))[0].what.harm == bolt.harm + 30); { var p = Once(new Weapon(Of("Último argumento"), dice))[0].what; Is("goes through", p.pierces && p.harm == bolt.harm + 20); } Is("bounces", Once(new Weapon(Of("Cosedora"), dice))[0].what.bounces == 3); Is("seeks", Once(new Weapon(Of("Enjambre"), dice))[0].what.homes > 0); Is("fast", Once(new Weapon(Of("Mirilla"), dice))[0].speed == 2);
+        { var turns = Once(new Weapon(Of("Corona"), dice)).Select(o => ((o.turn % 360) + 360) % 360).OrderBy(x => x).ToList(); bool round = turns.Count == 8; for (int k = 1; k < turns.Count; k++) round &= Mathf.Abs(turns[k] - turns[k - 1] - 45) < 1; Is("one to each side: " + string.Join(" ", turns), round); }
+        { var w = new Weapon(Of("Rito de sangre"), dice); for (int k = 0; k < 50; k++) Once(w); Is("blood " + w.bled, w.bled == 5); } { var w = new Weapon(Of("Torno"), dice); Once(w); int slow = w.wait; for (int k = 0; k < 30; k++) Once(w); int fast = w.wait; for (int k = 0; k < 60; k++) w.Step(); Once(w); Is("waits " + slow + ", warm " + fast + ", cold again " + w.wait, slow >= 14 && fast <= 6 && w.wait >= 14); } { var w = new Weapon(Of("Sol muerto"), dice) { energy = 0 }; for (int k = 0; k < 60; k++) w.Step(0, true); float held = w.energy; for (int k = 0; k < 60; k++) w.Step(); Is("in his hands " + held + ", put away " + w.energy, held == 0 && w.energy > 890); }
+        // it throws him back, and the plain ones do not
+        float Back(string name) { Bare(); if (!app.armed) app.Arm(); app.player.MoveTo(500, 12); for (int i = 0; i < 20; i++) app.Step(); app.held = 0; app.arms[0] = new Weapon(Of(name), dice); app.target = new Vector2(900, 36); app.firing = true; app.Step(); app.firing = false; for (int i = 0; i < 60; i++) app.Step(); return 500 - app.player.X; } float none = Back("Escolta"), some = Back("Rompepuertas"), most = Back("Diluvio"); Is("thrown back " + none + ", " + some + ", " + most, Mathf.Abs(none) < 1 && some > 1 && most > 30);
+        // what lies about in each level of the game
+        for (int floor = 1; floor <= 8; floor++) foreach (bool good in new[] { false, true }) { var n = new int[9]; for (int k = 0; k < 4000; k++) n[WeaponType.Found(dice, floor, good).level]++; int least = Math.Min(7, floor + (good ? 1 : 0)); Is("floor " + floor + (good ? ", good: " : ": ") + string.Join(" ", n), n.Take(least).Sum() == 0 && n[least] > 2300 && (good ? n[8] is > 10 and < 90 : n[8] == 0)); }
+        // and four of the longest go in the window, with all their slots
+        { for (int k = 0; k < 4; k++) app.arms[k] = new Weapon(Of("Diluvio"), dice); app.menu.open = true; float low = 0; foreach (var (spot, at) in app.menu.Spots()) low = Mathf.Max(low, at.yMax); Is("they go down to " + low, low < 1080); app.menu.open = false; app.Kit(); if (app.armed) app.Arm(); }
+        Add("weapons of six families, by levels, each with what it does by itself", wrong.Count == 0, wrong.Count == 0 ? all.Length + " kinds" : "WRONG: " + string.Join("; ", wrong.Take(12)));
+    }
+
     void Mouse()
     {
         Bare(); app.player.MoveTo(100, 12); if (app.armed) app.Arm();
-        var drawing = app.bar; bool pencil = drawing.buttons.Exists(b => b.mat == Mat.Water); app.Arm(); var arms = app.bar; bool weapons = arms != drawing && arms.buttons.Count == 1 + WeaponType.All.Length;
-        app.held = 2; arms.buttons[4].left(); var got = app.arms[2].type; app.held = 0; arms.buttons[1].left();
+        var drawing = app.bar; bool pencil = drawing.buttons.Exists(b => b.mat == Mat.Water); app.Arm(); var arms = app.bar; bool weapons = arms != drawing && arms.buttons.Count == 1 + WeaponType.Families.Length; var firsts = WeaponType.Of(Family.Rapid); app.held = 1; app.arms[1] = null; for (int k = 0; k < firsts.Count; k++) { arms.buttons[2].left(); weapons &= app.arms[1].type == firsts[k]; }
+        app.held = 2; arms.buttons[4].left(); var got = app.arms[2].type; app.held = 0; app.arms[0] = new Weapon(WeaponType.Starter, new System.Random(1));
         app.target = new Vector2(400, 40); app.firing = true; int most = 0; float spent = 0; for (int i = 0; i < 50; i++) { float had = app.arms[0].energy; app.Step(); spent += Mathf.Max(0, had - app.arms[0].energy); most = Mathf.Max(most, app.shots.Count); }
         // three in 15 + 15 steps, then the recharge
         app.firing = false; app.Arm(); for (int i = 0; i < 60; i++) app.Step();

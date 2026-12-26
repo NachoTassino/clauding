@@ -42,11 +42,12 @@ public partial class App
         guns.Label("Modo"); Switch(guns);
         guns.Space();
         guns.Label("Poner en la mano un arma nueva");
-        for (int i = 0; i < WeaponType.All.Length; i++)
+        // a button for each family: click after click, from the plainest of it to the best
+        for (int i = 0; i < WeaponType.Families.Length; i++)
         {
-            var type = WeaponType.All[i];
-            var piece = guns.Add(Toolbar.Icon(Drawings[i]), type.name + ": " + type.about, () => { if (held >= arms.Length) held = Mathf.Max(0, System.Array.IndexOf(arms, null)); arms[held] = new Weapon(type, Dice); });
-            piece.lit = () => Gun?.type == type;
+            var kin = WeaponType.Of((Family)i); var family = (Family)i; string head = WeaponType.Families[i] + ": cada clic, la que sigue";
+            var piece = guns.Add(Toolbar.Icon(Drawings[i]), head, () => { if (held >= arms.Length) held = Mathf.Max(0, System.Array.IndexOf(arms, null)); arms[held] = new Weapon(kin[(kin.IndexOf(Gun?.type) + 1) % kin.Count], Dice); });
+            piece.lit = () => Gun?.type.family == family;
         }
         Kit(); Switch(draws);
     }
@@ -71,7 +72,7 @@ public partial class App
     // one step: the weapons gain energy, the one in his hands fires, and what is in the air goes on
     void Shoot()
     {
-        foreach (var w in arms) w?.Step(.5f * perks[Perk.Overload] + (reaped > 0 ? w.most / 60 : 0)); if (reaped > 0) reaped--;
+        for (int k = 0; k < arms.Length; k++) if (arms[k] is Weapon w) w.Step(.5f * perks[Perk.Overload] + (reaped > 0 ? w.most / 60 : 0), k == held); if (reaped > 0) reaped--;
         if (armed && firing && !player.Dead && Gun != null)
         {
             var out_ = new List<Thrown>();
@@ -81,7 +82,7 @@ public partial class App
             if (limitless) Gun.energy = Gun.most;
             if (Gun.bled > 0) { player.Bleed(Gun.bled); Gun.bled = 0; }
             float angle = Mathf.Atan2(Aim.y, Aim.x);
-            foreach (var o in out_) shots.Launch(grid, Shoulder, angle, Muzzle, o);
+            foreach (var o in out_) shots.Launch(grid, Shoulder, angle, Muzzle, o); if (out_.Count > 0 && Gun.type.kick > 0) player.Thrust(-Aim.x * Gun.type.kick, -Aim.y * Gun.type.kick + (Gun.type.kick > 3 ? 1.5f : 0));
             if (out_.Count > 0) actors.Noise(Shoulder, 1, null); if (out_.Count > 0) Noise(out_[0].what.look == Projectile.Look.Beam ? "laser" : out_[0].what.look == Projectile.Look.Drop ? "chorro" : "disparo", Shoulder, .8f);
         }
         Accompany(); shots.actors = actors; shots.veiled = level == null ? null : Veiled;
@@ -128,7 +129,7 @@ public partial class App
     // what lies about in the level: a part to the backpack; a weapon with the others, or, with no room for it, in place of the one in his hands, that stays there
     bool Take(Deco d)
     {
-        if (player.Dead || !Room_(d.holds)) return false; if (d.holds is Weapon w && System.Array.IndexOf(arms, null) < 0) { var was = arms[held]; arms[held] = w; d.holds = was; d.look = Mathf.Max(0, System.Array.IndexOf(WeaponType.All, was.type) - 1); } else { if (!pack.Stow(d.holds)) return false; decos.Remove(d); } Noise("levantar", Shoulder); return true;
+        if (player.Dead || !Room_(d.holds)) return false; if (d.holds is Weapon w && System.Array.IndexOf(arms, null) < 0) { var was = arms[held]; arms[held] = w; d.holds = was; d.look = Mathf.Max(0, (int)was.type.family - 1); } else { if (!pack.Stow(d.holds)) return false; decos.Remove(d); } Noise("levantar", Shoulder); return true;
     }
     public bool Pick() { var b = Near(); if (b == null && Found() is Deco d) return Take(d); if (b == null || player.Dead || !pack.Stow(b.prop.item)) return false; bodies.Remove(b); Noise("levantar", Shoulder); return true; }
 }

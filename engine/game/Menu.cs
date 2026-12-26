@@ -19,13 +19,14 @@ public class Menu
 
     public Menu(App app) { this.app = app; white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); Stock(); }
 
-    static int Rows(Weapon w) => (w.slots.Length + 6) / 7;
+    // (a weapon of many slots has them smaller, or four of those would not go in the window)
+    static bool Crowded(Weapon w) => w.slots.Length > 14; static float Slots(Weapon w) => Crowded(w) ? (w.slots.Length + 11) / 12 * 35 + 4 : (w.slots.Length + 6) / 7 * Step;
     // the weapon's piece of the panel; empty when there is none
     Rect Card(int k)
     {
         float y = 156;
-        for (int i = 0; i < k; i++) if (app.pack.arms[i] != null) y += 96 + Rows(app.pack.arms[i]) * Step;
-        return app.pack.arms[k] == null ? default : new Rect(Left - 2, y, Wide, 90 + Rows(app.pack.arms[k]) * Step);
+        for (int i = 0; i < k; i++) if (app.pack.arms[i] != null) y += 96 + Slots(app.pack.arms[i]);
+        return app.pack.arms[k] == null ? default : new Rect(Left - 2, y, Wide, 90 + Slots(app.pack.arms[k]));
     }
 
     public IEnumerable<(Spot spot, Rect at)> Spots()
@@ -38,7 +39,7 @@ public class Menu
         for (int k = 0; k < app.pack.arms.Length; k++)
         {
             var card = Card(k);
-            for (int i = 0; app.pack.arms[k] != null && i < app.pack.arms[k].slots.Length; i++) yield return (new Spot(Place.Slot, i, k), new Rect(card.x + 12 + i % 7 * Step, card.y + 82 + i / 7 * Step, Side, Side));
+            for (int i = 0; app.pack.arms[k] != null && i < app.pack.arms[k].slots.Length; i++) yield return (new Spot(Place.Slot, i, k), Crowded(app.pack.arms[k]) ? new Rect(card.x + 12 + i % 12 * 35, card.y + 82 + i / 12 * 35, 31, 31) : new Rect(card.x + 12 + i % 7 * Step, card.y + 82 + i / 7 * Step, Side, Side));
         }
     }
 
@@ -63,7 +64,7 @@ public class Menu
         const float Near = Aisle + 14, Far = Near + 8 * Pace;
         Kind(Near, 15, Sort.Projectile); y += 2 * Pace + 34; Kind(Near, 7, Sort.Static); Kind(Far, 7, Sort.Matter); y += Pace + 34;
         Kind(Near, 15, Sort.Modifier); y += Pace + 34; Kind(Near, 7, Sort.Multiple); Kind(Far, 7, Sort.Utility); y += Pace + 34; Kind(Near, 7, Sort.Other); Kind(Far, 7, Sort.Passive); y += Pace + 34;
-        Row(Near, 7, "ARMAS", "", 0x22222a, Array.ConvertAll(WeaponType.All, t => (object)new Weapon(t, dice))); Row(Far, 7, "ÍTEMS", "", 0x22222a, new object[] { Item.Rock }); y += Pace + 34;
+        var byLevel = new List<WeaponType>(WeaponType.All); byLevel.Sort((a, b) => a.level != b.level ? a.level - b.level : a.family - b.family); Row(Near, 15, "ARMAS", "por nivel, del 1 al 8", 0x22222a, byLevel.ConvertAll(t => (object)new Weapon(t, dice)).ToArray()); y += 3 * Pace + 34; Row(Near, 15, "ÍTEMS", "", 0x22222a, new object[] { Item.Rock }); y += Pace + 34;
         float x = Aisle + 12; y += 6;
         void Button(string text, float wide, Action does, Func<bool> lit = null) { buttons.Add((text, new Rect(x, y, wide, 34), does, lit)); x += wide + 12; }
         Button("Energía infinita", 170, () => app.limitless = !app.limitless, () => app.limitless);
@@ -130,7 +131,7 @@ public class Menu
     Texture2D Picture(string drawing) => pictures.TryGetValue(drawing, out var p) ? p : pictures[drawing] = Toolbar.Icon(drawing);
     Texture2D Picture(object thing)
     {
-        if (thing is Weapon w) return Picture(App.Drawings[Array.IndexOf(WeaponType.All, w.type)]);
+        if (thing is Weapon w) return Picture(App.Drawings[(int)w.type.family]);
         if (thing is Item item) return pictures.TryGetValue(item.name, out var p) ? p : pictures[item.name] = Prop.Of(item).Icon();
         var part = (Part)thing; return pictures.TryGetValue(part.name, out var q) ? q : pictures[part.name] = Icons.Of(part);
     }
@@ -178,6 +179,7 @@ public class Menu
             Frame(r, takes ? Good : mine ? Gold : over != null && over.Value.Is(spot) ? Faint : new Color(.24f, .24f, .31f), Bed(thing));
             if (thing != null) Thing(thing, r, dragged != null && dragged.Value.Is(spot) && spot.place != Place.Shelf || dragged == null && Strangers(seen, thing) ? .22f : 1);
             if (spot.place == Place.Arm || spot.place == Place.Item) Say(r.x + 4, r.y + 1, (spot.index + 1 + (spot.place == Place.Item ? pack.arms.Length : 0)).ToString(), Faint, 13);
+            if (thing is Weapon one && spot.place != Place.Slot) Say(r.xMax - 11, r.y + 1, one.type.level.ToString(), one.type.level == 8 ? Gold : Faint, 13);
             if (spot.place == Place.Arm && thing is Weapon w)
             {
                 // its energy, and over it how its recharge goes
@@ -231,18 +233,18 @@ public class Menu
 
     void Detail(Weapon w, Vector2 at)
     {
-        int rows = (w.slots.Length + 7) / 8; float wide = 400, tall = 82 + Numbers.Length * 25 + rows * 44 + 10; var hand = app.held < app.pack.arms.Length ? app.pack.arms[app.held] : null;
+        int rows = (w.slots.Length + 7) / 8; text.fontSize = 16; float wide = Mathf.Max(400, 36 + Mathf.Max(Width(w.type.about, 16), w.type.cost == "" ? 0 : Width("Contra: " + w.type.cost, 16))), tall = 104 + (w.type.cost == "" ? 0 : 20) + Numbers.Length * 25 + rows * 44 + 10; var hand = app.held < app.pack.arms.Length ? app.pack.arms[app.held] : null;
         var r = new Rect(Mathf.Min(at.x + 20, 1912 - wide), Mathf.Min(at.y + 24, Screen.height / Scale - tall - 8), wide, tall);
         Frame(r, Line, new Color(.05f, .05f, .07f, .97f));
-        Say(r.x + 18, r.y + 12, w.type.name.ToUpper(), Color.white, 22); Say(r.x + 18, r.y + 38, w.type.about, Faint, 16);
-        float y = r.y + 70;
+        Say(r.x + 18, r.y + 12, w.type.name.ToUpper(), Color.white, 22); Say(r.x + 18, r.y + 38, "Nivel " + w.type.level + "  ·  " + WeaponType.Families[(int)w.type.family], Gold, 16); Say(r.x + 18, r.y + 60, w.type.about, Faint, 16);
+        float y = r.y + 92; if (w.type.cost != "") { Say(r.x + 18, r.y + 80, "Contra: " + w.type.cost, Bad, 16); y += 20; }
         foreach (var (icon, name, of, says, better) in Numbers)
         {
             GUI.DrawTexture(new Rect(r.x + 18, y + 1, 18, 18), Picture(icon)); Say(r.x + 48, y, name, Faint);
             float more = hand == null ? 0 : (float)Math.Round(of(w) - of(hand), 2) * better;
             Say(r.x + 230, y, says(w), more > 0 ? Good : more < 0 ? Bad : Color.white); y += 25;
         }
-        Thing(w, new Rect(r.x + 306, r.y + 100, 84, 84));
+        Thing(w, new Rect(r.x + 306, y - 90, 84, 84));
         for (int i = 0; i < w.slots.Length; i++)
         {
             var s = new Rect(r.x + 20 + i % 8 * 45, y + 10 + i / 8 * 44, 36, 36);
