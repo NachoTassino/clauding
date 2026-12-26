@@ -3,10 +3,10 @@ using System.Linq;
 using Core;
 using Engine;
 
-// The vacuum: with it in his hands, one button takes the powder there is before him, from its surface and grain by grain, and the other blows it out again, mixed as it is. It is always his: it cannot be thrown
+// The vacuum: with it in his hands, one button takes the powder there is before him, from its surface and grain by grain, and the other, held, blows out all it has, little by little and mixed; gold dust like any other. It is always his: it cannot be thrown
 public partial class App
 {
-    internal readonly List<byte> dust = new List<byte>(); const int Fullest = 1500, Rays = 16, Reach_ = 78, Blows_ = 6; const float Cone = .3f;      // grains it holds, tries in a step, cells it gets to, grains it blows out in a step, and half of how wide it takes, in radians
+    internal readonly List<byte> dust = new List<byte>(); const int Fullest = 1500, Rays = 16, Reach_ = 78, Blows_ = 2; const float Cone = .3f;      // grains it holds, tries in a step, cells it gets to, grains it blows out in a step, and half of how wide it takes, in radians
     readonly List<(Vector2 at, Color32 hue, int age)> motes = new List<(Vector2, Color32, int)>(); bool Sucks => armed && Handy == Item.Vacuum;
     bool Bars(int x, int y) => !grid.In(x, y) || grid.KindAt(x, y) == Kind.Static && grid.Get(x, y) != Mat.Actor;
     // the mouth of it: as far from his shoulder as there is room for
@@ -22,8 +22,8 @@ public partial class App
                 float a = way + Random.Range(-Cone, Cone), reach = Reach_ * Mathf.Sqrt(Random.value); var one = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
                 for (float far = 0; far < reach; far++)
                 {
-                    int x = Mathf.FloorToInt(from.x + one.x * far), y = Mathf.FloorToInt(from.y + one.y * far); if (Bars(x, y)) break; if (grid.KindAt(x, y) != Kind.Powder || grid.Holds(x, y)) continue; var m = grid.Get(x, y); if (m != Mat.GoldDust && dust.Count >= Fullest) break;
-                    grid.Set(x, y, Mat.Air); if (m == Mat.GoldDust) player.Gold += 1 << perks[Perk.Greed]; else dust.Add((byte)m); if (motes.Count < 160) motes.Add((new Vector2(x, y), Rgb(Core.Material.All[(int)m].color), 0)); break;
+                    int x = Mathf.FloorToInt(from.x + one.x * far), y = Mathf.FloorToInt(from.y + one.y * far); if (Bars(x, y)) break; if (grid.KindAt(x, y) != Kind.Powder || grid.Holds(x, y)) continue; var m = grid.Get(x, y); if (dust.Count >= Fullest) break;
+                    grid.Set(x, y, Mat.Air); dust.Add((byte)m); if (motes.Count < 160) motes.Add((new Vector2(x, y), Rgb(Core.Material.All[(int)m].color), 0)); break;
                 }
             }
         }

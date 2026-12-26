@@ -419,7 +419,7 @@ La **roca** es el primer ítem: un objeto prearmado de piedra (`Prop.item` dice 
 
 ### Aspiradora
 
-Es un ítem con el que se empieza y que no se puede tirar (`game/Vacuum.cs`). Clic: toma polvo de la superficie, grano por grano, en un cono de 78 celdas de largo; no atraviesa paredes. Clic derecho: lo suelta mezclado, a presión. Entran 1500 granos. El oro no se guarda ahí: va al jugador.
+Es un ítem con el que se empieza y que no se puede tirar (`game/Vacuum.cs`). Clic: toma polvo de la superficie, grano por grano, en un cono de 78 celdas de largo; no atraviesa paredes. Clic derecho mantenido: suelta todo lo que tiene, de a poco (120 granos por segundo) y mezclado. Entran 1500 granos. El polvo de oro es uno más: entra, sale, y se cobra al tocarlo.
 
 ## Agua
 
