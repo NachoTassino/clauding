@@ -35,7 +35,7 @@ public partial class Prop
     public static readonly Color32[] LampPalette = new Color32[256];
     public static bool Shines(byte tone) => Lit.IndexOf(LampPaints[tone / 8].key) >= 0;
     public static byte Tone(char c) => (byte)(Array.FindIndex(LampPaints, p => p.key == c) * 8 + Random.Range(0, 8));
-    public Color32[] Colours => Lamp ? LampPalette : Palette;
+    public Color32[] Colours => own ?? (Lamp ? LampPalette : Palette);
     (char key, uint colour)[] Paint => Lamp ? LampPaints : Paints;
 
     static readonly Color White = new Color(.88f, .85f, .72f), Cool = new Color(.6f, .76f, .78f), Warm = new Color(.93f, .64f, .33f), Amber = new Color(.86f, .45f, .15f), Red = new Color(.85f, .1f, .07f), Green = new Color(.28f, .75f, .42f), Cyan = new Color(.24f, .68f, .72f),
@@ -122,7 +122,7 @@ public partial class Prop
         Grown("Cristales ámbar", Mat.Crystal, Amber, 4, Gems("789", new[] { (-1f, 104f, 4f, 1.5f), (1.2f, 70f, 5.5f, 1.4f) }, new[] { (-3f, 97f, 5f, 1.7f), (0f, 88f, 8f, 1.8f), (2.8f, 78f, 4.5f, 1.5f) }, new[] { (0f, 118f, 10f, 1.8f), (1.6f, 82f, 7f, 1.8f) }, new[] { (-2f, 128f, 7f, 1.6f), (2.4f, 58f, 8f, 1.6f), (-.6f, 101f, 11f, 1.9f), (1.2f, 74f, 9f, 1.5f) })),
         Grown("Hongos luminosos", Mat.Fungus, Teal, 4, Caps(new[] { (0f, 94f, 4f, 2.6f, 2.2f) }, new[] { (-1f, 104f, 6.5f, 3.4f, 2.6f), (1.6f, 66f, 3.4f, 2.2f, 1.8f) }, new[] { (0f, 86f, 9f, 4.2f, 3f), (-1.4f, 126f, 4.5f, 2.2f, 1.8f) }, new[] { (-1.6f, 116f, 6f, 2.8f, 2.2f), (0f, 88f, 9.6f, 3.2f, 2.6f), (1.8f, 56f, 5.4f, 2.6f, 2f) })),
     };
-    public static Prop Any(string name) => Array.Find(All, p => p.name == name) ?? Array.Find(Lamps, p => p.name == name);
+    public static Prop Any(string name) => Array.Find(All, p => p.name == name) ?? Array.Find(Lamps, p => p.name == name) ?? Array.Find(Made, p => p.name == name);
 
     // how much of its light it gives now, at the age of so many steps; `own` sets it apart from the others of its kind
     public float Now(int age, int own)

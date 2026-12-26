@@ -126,6 +126,8 @@ public partial class App
         // fungus, its dust and its gas
         Fill(2800, Ground, 2850, Ground + 17, Mat.Fungus); Fill(2865, Ground, 2915, Ground + 9, Mat.FungusDust); Box(2930, Ground, 2975, Ground + 45, Mat.Glass, 3); Fill(2933, Ground + 3, 2972, Ground + 42, Mat.FungusGas);
         kept.Add((Mat.FungusGas, 2933, Ground + 3, 2972, Ground + 42)); Sign(2857, Ground + 32, NameOf(Mat.Fungus));
+        // what the structures are made of
+        { int x = 2986; foreach (var m in new[] { Mat.Resin, Mat.Plating, Mat.Concrete, Mat.Rusted, Mat.Tile, Mat.Hewn, Mat.Glazed, Mat.Sill }) { Fill(x, Ground, x + 17, Ground + 17, m); x += 20; } Sign(3064, Ground + 32, "Estructuras"); }
         Sign(3180, Ground + 40, "Zona libre");
 
         // the solids, a square, a ball, a beam and two smaller squares of each

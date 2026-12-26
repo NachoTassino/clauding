@@ -22,7 +22,7 @@ public partial class Actors
             case Actor.State.Rests: if (t.stalks && (a.face != 2 || Mathf.Abs(a.x - a.home.x) > 40)) { int x = Mathf.FloorToInt(a.home.x), y = Mathf.FloorToInt(a.home.y) + 8, n = 0; if (a.edge == 0) { while (n < 260 && !Stands(x, y + n)) n++; a.edge = n < 260 ? y + n : -1; } if (a.edge > 0) { to = new Vector2(x, a.edge - Half(a) - 3); pace = .5f; } } break;
             case Actor.State.Wanders:
                 pace = .45f; if (t.gait == Gait.Stands) { if (a.age % 200 == a.id % 200) a.facing = -a.facing; break; }
-                if ((a.goal - a.Middle).magnitude < 20 || a.age % 420 == a.id % 420) { a.goal = a.home + new Vector2(Random.Range(-150f, 150f), t.gait == Gait.Flies ? Random.Range(-50f, 60f) : t.gait == Gait.Crawls ? Random.Range(-60f, 90f) : 0); a.way = null; a.still = Random.Range(30, 240); }
+                if ((a.goal - a.Middle).magnitude < 20 || a.age % 420 == a.id % 420) { a.goal = a.home + new Vector2(Random.Range(-150f, 150f), t.gait == Gait.Flies ? Random.Range(-50f, 60f) : t.gait == Gait.Crawls ? Random.Range(-60f, 90f) : 0); a.way = null; a.still = Random.Range(30, 240); if (app.Dread(a.goal.x, a.goal.y) > app.Dread(a.home.x, a.home.y)) a.goal = a.home; }
                 if (a.still > 0) a.still--; else to = a.goal; break;
             case Actor.State.Looks: pace = .8f; if ((a.heed - a.Middle).magnitude > 26) to = a.heed; else if (a.age % 70 == 0) a.facing = -a.facing; break;
             case Actor.State.Flees: to = a.Middle + new Vector2(a.x < goal.x ? -260 : 260, 40); pace = 1.15f; if (off > 420) a.state = Actor.State.Looks; break;

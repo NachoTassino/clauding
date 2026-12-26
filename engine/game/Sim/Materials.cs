@@ -17,7 +17,9 @@ namespace Core
         MoltenTin, MoltenZinc, MoltenLead, MoltenNickel, MoltenBronze, MoltenBrass, MoltenRoseGold, MoltenSterling, MoltenElectrum, MoltenCupronickel, MoltenSolder, MoltenSteel,
         Alloy, Slag, SlagDust,
         // what grows in the dark
-        Fungus, FungusDust, FungusGas }
+        Fungus, FungusDust, FungusGas,
+        // what the structures are built of and grown over with
+        Resin, Plating, Concrete, Rusted, Tile, Hewn, Glazed, Sill }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
@@ -185,6 +187,15 @@ namespace Core
             new Material("hongo", Kind.Static, 2.5f, 0, 0, 0,               0x5b5246, 26, 200, .25f, eaten: .03f, loosens: Mat.FungusDust, warms: 0.02f),
             new Material("polvo de hongo", Kind.Powder, 2.2f, 0, 0, 0,      0x6f654f, 44, 70, .3f, eaten: .03f, warms: 0.02f),
             new Material("gas fungi", Kind.Gas, 0, 0, 0, 0,                 0x46574a, 14, life: 200, spread: 56),
+
+            new Material("costra", Kind.Static, 3.4f, 0, 0, 0,              0x7b4a30, 24, 160, .12f, eaten: .04f, loosens: Mat.FungusDust, tough: 5, warms: 0.03f),      // what the mites cover the rock with: it burns, and any shot goes through it
+            new Material("chapa", Kind.Static, 7.8f, 0, 0, 0,               0x4a6078, 14, eaten: .02f, stands: .22f, loosens: Mat.Filings, resists: 1, lasts: 138, tough: 12, melts: Mat.Molten, magnetic: true, warms: 0.5f),      // the Company's: metal, painted
+            new Material("hormigón", Kind.Static, 9, 0, 0, 0,               0x6b716d, 18, eaten: .0006f, stands: .45f, loosens: Mat.Gravel, tough: 12, melts: Mat.Lava, melting: 3, ease: .2f, warms: 0.08f),
+            new Material("chapa oxidada", Kind.Static, 7.2f, 0, 0, 0,       0x925838, 22, eaten: .06f, stands: .5f, loosens: Mat.Filings, resists: 3, lasts: 60, tough: 9, melts: Mat.Molten, magnetic: true, warms: 0.35f),      // years of damp: it gives sooner than metal
+            new Material("azulejo", Kind.Static, 6.4f, 0, 0, 0,             0x98a8a2, 16, eaten: .001f, stands: .6f, loosens: Mat.Gravel, tough: 9, melts: Mat.Lava, melting: 3, ease: .3f, warms: 0.06f),
+            new Material("roca picada", Kind.Static, 10, 0, 0, 0,           0x535660, 22, eaten: .006f, stands: .62f, loosens: Mat.Gravel, tough: 10, melts: Mat.Lava, melting: 3, ease: .3f),
+            new Material("suelo vidriado", Kind.Static, 6.5f, 0, 0, 0,      0x34303a, 16, stands: .5f, loosens: Mat.Gravel, tough: 11, melts: Mat.Lava, melting: 2, ease: .3f, warms: 0.12f),      // ground that melted under a fall and set again
+            new Material("piedra del umbral", Kind.Static, 14, 0, 0, 0,     0x565063, 20, stands: 0, tough: 1000, warms: 0),      // about the way out: nothing here digs it, breaks it, melts it nor eats it
         };
     }
 }

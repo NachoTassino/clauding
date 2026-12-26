@@ -64,7 +64,7 @@ public static class Backdrop
     // one row of the room as it is seen in layers. `left`, `low`: the cell at the bottom left corner of the window; `step`: how much of a cell of the picture goes to one of the room, less than 1 when more of the room is seen than the layers are made for
     static void Deep(Color32[] into, int start, int y, int from, int count, Glow glow, int ground, int left, int low, float step)
     {
-        var l = All[shown]; var dust = new Color32((byte)(l.mist >> 16), (byte)(l.mist >> 8), (byte)l.mist, 255); var light = new Glow.Ray(glow, from, y); bool any = glow.Any(from, from + count, y); Span<int> row = stackalloc int[8], shift = stackalloc int[8]; for (int n = 0; n < 8; n++) { var a = l.layers[n]; int r = Mathf.FloorToInt((y - low) * step + a.goes * (n < Walls ? Risen(low) : low + At.y - Begun)) + a.y; row[n] = Mathf.Clamp(r, 0, a.h - 1) * a.w; if (n >= Walls && n < 7 && r >= a.h || n == 6 && r < 0) row[n] = -1; shift[n] = Mathf.FloorToInt(a.goes * Gone(left)) + a.x; }
+        var l = All[shown]; var dust = new Color32((byte)(l.mist >> 16), (byte)(l.mist >> 8), (byte)l.mist, 255); var light = new Glow.Ray(glow, from, y); bool any = glow.Any(from, from + count, y); Span<int> row = stackalloc int[8], shift = stackalloc int[8]; for (int n = 0; n < 8; n++) { var a = l.layers[n]; int r = Mathf.FloorToInt((y - low) * step + Up(a, n, low)) + a.y; row[n] = Mathf.Clamp(r, 0, a.h - 1) * a.w; if (n >= Walls && n < 7 && r >= a.h || n == 6 && r < 0) row[n] = -1; shift[n] = Mathf.FloorToInt(a.goes * Gone(left)) + a.x; }
         float mist = .5f * Mathf.Exp(-Mathf.Max(0, row[5] < 0 ? 300 : row[5] / l.layers[5].w - l.layers[5].sky + 30) / 46f); int haze = (int)(mist * 256); bool edge = y > ground - 34 && y <= ground, under = y <= ground - 34;
         for (int k = 0; k < count; k++)
         {
@@ -88,8 +88,10 @@ public static class Backdrop
             for (int n = 0; n < 8; n++) { var a = l.layers[n]; Card.Layer(n, a.w, a.h, a.i, a.whole); if (a.few != null) Array.Copy(a.few, 0, all, n * wide, 256); } for (int x = 0; x < wide; x++) all[8 * wide + x].r = (byte)(Mathf.Clamp01(Skin.Value(x, 0, 34, 40, 77)) * 255 + .5f); Card.Colours(all, wide);
         }
         says[11] = l.layers[5].sky; says[12] = (byte)(l.mist >> 16); says[13] = (byte)(l.mist >> 8); says[14] = (byte)l.mist;
-        for (int n = 0; n < 8; n++) { var a = l.layers[n]; int k = 20 + n * 4; says[k] = a.goes * Gone(left); says[k + 1] = a.goes * (n < Walls ? Risen(low) : low + At.y - Begun); says[k + 2] = a.lit; says[k + 3] = a.y; k += 32; says[k] = a.w; says[k + 1] = a.h; says[k + 2] = a.round ? 1 : 0; says[k + 3] = a.x; }
+        for (int n = 0; n < 8; n++) { var a = l.layers[n]; int k = 20 + n * 4; says[k] = a.goes * Gone(left); says[k + 1] = Up(a, n, low); says[k + 2] = a.lit; says[k + 3] = a.y; k += 32; says[k] = a.w; says[k + 1] = a.h; says[k + 2] = a.round ? 1 : 0; says[k + 3] = a.x; }
     }
+    // how far up a layer is. The walls of the caves end a little over where he begins: on higher ground they go no further, or their last row would be drawn out into stripes
+    static float Up(Layer a, int n, float low) => n < Walls ? Mathf.Min(a.goes * Risen(low), a.h - 1 - a.y - App.HighView) : a.goes * (low + At.y - Begun);
     public static bool Layered => All[shown].ready;
     public static void Wait() { painting?.Wait(); if (All[chosen].near != null || All[chosen].file == null) shown = chosen; }
     public static bool Shows { get { if (shown != chosen && All[chosen].near != null) shown = chosen; return All[shown].near != null; } }

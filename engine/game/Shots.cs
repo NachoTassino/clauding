@@ -9,7 +9,7 @@ public class Shots
 {
     public class Shot { public Vector2 at, speed, from; public int age, life, bounced; public float gone, began, left; public Projectile kind; public List<Thrown> then; public HashSet<object> through; public List<byte> bag; public List<int> built; public Actor by; }      // by: whose it is; nobody, his
     struct Hit { public Shot s; public Vector2 at, way; public float fast; public int x, y; public Bodies.Body on; public bool ends; }
-    public readonly List<Shot> list = new List<Shot>();
+    public readonly List<Shot> list = new List<Shot>(); public System.Func<float, float, bool> veiled;      // where any of them ends, though nothing stands there: see App.Veiled
     readonly List<(Vector2 at, int r, int age, Color hue)> rings = new List<(Vector2, int, int, Color)>();      // of those that go off
     readonly List<(Vector2 from, Vector2 to, int age, Color hue)> bolts = new List<(Vector2, Vector2, int, Color)>();      // of those that are there at once
     public readonly List<(Vector2 at, int wide)> struck = new List<(Vector2 at, int wide)>();      // in the last step, for whoever makes it heard
@@ -71,7 +71,7 @@ public class Shots
             if (p.timer > 0 && s.age == p.timer && s.then != null) { carried.Add((s.at, s.speed.normalized, s.then, s.by)); s.then = null; Burst(exhaust, s.at, 3, Hue(p)); }
             if (p.Stays) { if (!Stay(s, grid, bodies, exhaust)) { list.RemoveAt(i); Last(s); } continue; }
             if (p.homes > 0 || p.turns > 0) Seek(s, bodies, actors);
-            if (p.eats > 0) { bodies.Swallow(s.at, p.eats); actors?.Swallow(s.at, p.eats, s.by); grid.Devour(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), p.eats); s.at += s.speed * (Under(grid, s) ? Wet : 1); if (++s.age >= s.life) { list.RemoveAt(i); rings.Add((s.at, p.eats, 0, Hue(p))); Last(s); } continue; }
+            if (p.eats > 0) { bodies.Swallow(s.at, p.eats); actors?.Swallow(s.at, p.eats, s.by); grid.Devour(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), p.eats); s.at += s.speed * (Under(grid, s) ? Wet : 1); if (++s.age >= s.life || veiled != null && veiled(s.at.x, s.at.y)) { list.RemoveAt(i); rings.Add((s.at, p.eats, 0, Hue(p))); Last(s); } continue; }
             if (p.cuts > 0) { Beam(s, grid, bodies, hits); list.RemoveAt(i); if (!hits.Exists(h => h.s == s && h.ends)) Last(s); continue; }
             Hit Now(int x, int y, Bodies.Body on, bool last) => new Hit { s = s, at = s.at, way = s.speed.normalized, fast = s.speed.magnitude * (Under(grid, s) ? Wet : 1), x = x, y = y, on = on, ends = last };
 
@@ -82,6 +82,7 @@ public class Shots
                 // a drop is one with the first pool it gets to; past loose ones, as those before it, it goes on
                 if (p.look == Projectile.Look.Drop && s.gone > 2 && Pool(grid, x, y)) { ends = true; hits.Add(Now(x, y, null, true)); break; }
                 // (what he stands before is behind the muzzle too)
+                if (veiled != null && veiled(to.x, to.y)) { ends = true; Ring(to, 6, 0xc890ff); break; }
                 if (Stops(grid, to.x, to.y) && !(grid.Behind(x, y) && (to - s.from).sqrMagnitude < 144))
                 {
                     var on = bodies.Holding(x, y);
@@ -182,6 +183,7 @@ public class Shots
             for (float d = .5f; d <= left && !stopped; d += .5f)
             {
                 var to = from + way * d; x = Mathf.FloorToInt(to.x); y = Mathf.FloorToInt(to.y);
+                if (veiled != null && veiled(to.x, to.y)) { bolts.Add((from, to, 0, Hue(p))); Ring(to, 6, 0xc890ff); return; }
                 if (Stops(grid, to.x, to.y))
                 {
                     var on = bodies.Holding(x, y);

@@ -14,6 +14,7 @@ public static partial class Textures
         [Mat.Rock] = Rock, [Mat.Coal] = Coal, [Mat.Granite] = Granite, [Mat.Marble] = Marble, [Mat.Obsidian] = Obsidian, [Mat.Dirt] = Dirt, [Mat.Clay] = Clay, [Mat.Ice] = Ice, [Mat.Crystal] = Crystal, [Mat.Diamond] = Diamond, [Mat.Uranium] = Uranium, [Mat.Slag] = Slag, [Mat.Fungus] = Fungus,
         [Mat.Metal] = Metal, [Mat.Steel] = Steel, [Mat.Gold] = Gold, [Mat.Silver] = Silver, [Mat.Copper] = Copper, [Mat.Tin] = Tin, [Mat.Zinc] = Zinc, [Mat.Lead] = Lead, [Mat.Nickel] = Nickel, [Mat.Bronze] = Bronze, [Mat.Brass] = Brass, [Mat.RoseGold] = RoseGold, [Mat.Sterling] = Sterling, [Mat.Electrum] = Electrum, [Mat.Cupronickel] = Cupronickel, [Mat.Solder] = Solder,
         [Mat.Wood] = Wood, [Mat.Glass] = Glass,
+        [Mat.Resin] = Nest, [Mat.Plating] = Plating, [Mat.Concrete] = Concrete, [Mat.Rusted] = Corroded, [Mat.Tile] = Tiles, [Mat.Hewn] = Hewn, [Mat.Glazed] = Glazed, [Mat.Sill] = Sill,
     };
 
     static Textures() { foreach (var (m, of) in Poured) Recipes[m] = of; }

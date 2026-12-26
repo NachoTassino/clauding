@@ -30,7 +30,7 @@ public class Actor
 public partial class Actors
 {
     public readonly List<Actor> list = new List<Actor>(); readonly App app; Cells grid => app.grid; readonly Nav nav; readonly Cells of;
-    public Actors(App app) { this.app = app; of = app.grid; nav = new Nav(of); Remains.Clear(); }
+    public Actors(App app) { this.app = app; of = app.grid; nav = new Nav(of) { barred = app.Veiled, dread = app.Dread }; Remains.Clear(); }
     const int Awake = 1500, Lies = 1500, Crowd = 160;     // cells from him at which they go on living; steps a body stays; and no more of them than so many
     int steps;
 
@@ -48,7 +48,7 @@ public partial class Actors
     Vector2 Goal(Actor a) => a.him ? Him : a.foe != null ? Aimed(a.foe) : a.heed;
 
     // ---- what stops them
-    bool Stands(int x, int y) { if (!grid.In(x, y)) return true; byte m = grid.mat[y * grid.W + x]; if (m == 0 || m == (byte)Mat.Actor) return false; return Kinds[m] == Kind.Static; }
+    bool Stands(int x, int y) { if (!grid.In(x, y) || app.Veiled(x, y)) return true; byte m = grid.mat[y * grid.W + x]; if (m == 0 || m == (byte)Mat.Actor) return false; return Kinds[m] == Kind.Static; }
     bool Bears(int x, int y) { if (Stands(x, y)) return true; if (Kinds[grid.mat[y * grid.W + x]] != Kind.Powder) return false; var under = grid.KindAt(x, y - 1); return under is Kind.Static or Kind.Powder && grid.Get(x, y - 1) != Mat.Actor; }
     static readonly Kind[] Kinds = Array.ConvertAll(Core.Material.All, m => m.kind);
     // (loose matter stops only its feet: over that it goes through it, as he does)

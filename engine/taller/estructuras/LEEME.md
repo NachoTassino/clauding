@@ -1,8 +1,5 @@
-# Estructuras del nivel 1 (borrador, no está en el juego)
+# Objetos y decoraciones de las estructuras
 
-Aprobadas por el usuario el 2026-12-26 para probar cómo se ven; el altar quedó afuera. Nada de esta carpeta se compila ni se carga.
+`objetos.js`: cada objeto en 3D, una unidad por celda, con todas sus versiones. `node objetos.mjs ../../art/decor [tipos]` los pasa a píxeles (necesita Chrome): un PNG cada uno y su línea en `decor.txt` (nombre, tamaño, dónde apoya). Alfa 254: ese píxel da luz. Uno nuevo es una fila ahí. `node lamina.mjs ../../art/decor lamina.png 3 1900 [de quién]` hace la lámina.
 
-- `objetos.js`: los objetos y decoraciones en 3D, una unidad por celda, con sus versiones. `node objetos.mjs objetos` los pasa a píxeles (necesita Chrome): un PNG cada uno y `objetos.txt` con nombre, tamaño y dónde apoya. Alfa 254: ese píxel da luz.
-- `Hechas.cs`: las recetas de las siete texturas nuevas, para `game/Paint/`. Cada una necesita su material (hoy ninguna lo tiene; en las capturas ocuparon el lugar de otros).
-- `Sitios.cs`: cómo se arma cada estructura, con sus números al azar. Hoy cava en la grilla, dibuja los objetos y pone lámparas, cajas, barriles y criaturas de verdad. Para el juego falta: que los objetos sean cuerpos, que el mapa les reserve lugar y que se pueblen al acercarse.
-- `lamina.mjs` y `montaje.mjs`: las láminas de `shots/estructuras`.
+El juego los lee en `game/Decor.cs`; dónde va cada uno, en `game/Level/Sites.cs`. Los que además son objetos que se empujan están en `Prop.Made`.

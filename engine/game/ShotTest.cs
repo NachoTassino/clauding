@@ -105,7 +105,7 @@ public partial class SelfTest
         Bare(); for (int k = 0; k < 30; k++) Fill(app.grid, Mat.Silver, 320 + k, 12 + k, 326 + k, 12 + k); Fill(app.grid, Mat.Wood, 322, 45, 350, 49); wood = app.grid.Count(Mat.Wood); int plate = app.grid.Count(Mat.Silver); Fire(new Vector2(318, 27.5f), Vector2.right); int through = wood - app.grid.Count(Mat.Wood); Is("off silver " + through + ", which loses " + (plate - app.grid.Count(Mat.Silver)), through > 10 && app.grid.Count(Mat.Silver) == plate);
         // off what it cannot cut, with bounces; and longer with speed
         Bare(); Fill(app.grid, Mat.Crystal, 330, 12, 340, 100); Fill(app.grid, Mat.Wood, 280, 70, 329, 72); wood = app.grid.Count(Mat.Wood); o.Clear(); Load(Module.Bounce, Module.Faster, Projectile.Drill).Fire(o, new System.Random(1)); app.shots.Launch(app.grid, new Vector2(300, 30), new Vector2(.7071f, .7071f), 0, o[0].what, o[0].speed); app.Step(); Is("bounced " + (wood - app.grid.Count(Mat.Wood)), wood - app.grid.Count(Mat.Wood) > 8 && app.grid.Count(Mat.Crystal) == 11 * 89);
-        Add("a laser cuts clean through all but " + string.Join(", ", cut) + ", and through what lives", wrong.Count == 0 && cut.Count == 5, wrong.Count == 0 ? "three rows of each material and nothing else; crate, metal and barrel in two; two dummies hurt and whole, and the wall behind them cut" : "WRONG: " + string.Join("; ", wrong));
+        Add("a laser cuts clean through all but " + string.Join(", ", cut) + ", and through what lives", wrong.Count == 0 && cut.Count == 6 && cut.Contains("Sill"), wrong.Count == 0 ? "three rows of each material and nothing else; crate, metal and barrel in two; two dummies hurt and whole, and the wall behind them cut" : "WRONG: " + string.Join("; ", wrong));
     }
 
     void EachModule()

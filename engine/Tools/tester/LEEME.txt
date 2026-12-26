@@ -1,8 +1,8 @@
 COREFALL  ·  versión de prueba @VERSION@
 ========================================
 
-Gracias por probarlo. Es una sala de pruebas, todavía sin niveles ni enemigos: se
-juega con los materiales, los objetos y las armas. No tiene sonido: es normal.
+Gracias por probarlo. Ya hay un primer nivel: empezás en la superficie de una luna,
+bajás por las cuevas y buscás el portal, abajo de todo. El mapa sale distinto cada vez.
 
 
 ANTES DE EMPEZAR
@@ -33,12 +33,21 @@ CONTROLES
   principales se cambian en Opciones.
 
 
+EL NIVEL
+  Las armas y los módulos que veas en el piso se levantan con E mientras disparás
+  (CTRL cambia entre dibujar y disparar). Si no te queda lugar, el arma se cambia por
+  la que tenés en la mano. El portal está en una sala sellada: las puertas son velos de
+  luz que solo vos podés cruzar. M muestra el mapa entero, por ahora.
+
+
 QUÉ NOS SIRVE QUE PRUEBES
   - Que abra, y que las letras y la imagen se vean bien en tu pantalla.
   - Si va fluido. Si no, qué estabas haciendo.
   - Mezclar materiales: agua y lava, ácido y metal, fuego, electricidad, pólvora.
   - Romper, apilar y tirar objetos. Hacer flotar cosas.
   - Armar armas raras en el inventario (TAB) y dispararlas.
+  - Encontrar la cápsula, la mina, los nidos, los puestos: si dan ganas de entrar, y si
+    lo que hay adentro vale el riesgo.
   - Guardar (ESC, "Guardar y salir"), volver a abrir y seguir.
   - Bajar a las cuevas por los pozos: si las criaturas se entienden, y si son justas.
   - Explorar con la linterna: si se ve lo suficiente, y si molesta o suma.
@@ -54,6 +63,8 @@ CÓMO REPORTAR
 
 
 YA LO SABEMOS (no hace falta reportarlo)
+  - Una partida guardada en un nivel de una versión anterior no se puede abrir.
+  - El oro todavía no sirve para nada.
   - No hay sonido ni música.
   - Con muchas cosas moviéndose, o con pocos núcleos, baja la velocidad.
   - Muy de vez en cuando un objeto o el jugador queda corrido una celda.

@@ -8,7 +8,7 @@ using Engine;
 // What the game is called, and where it keeps what is the player's. The name is said only here: when it changes, so does the folder
 public static class Game
 {
-    public const string Name = "Corefall", Version = "0.1.1";
+    public const string Name = "Corefall", Version = "0.2.0";
     // which of them it is: what was committed when it was made (see Tools/publish.ps1)
     public static readonly string Build = (System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Game).Assembly)?.InformationalVersion ?? "").Split('+') is { Length: > 1 } p ? p[1] : "sin publicar";
     public static string Folder;

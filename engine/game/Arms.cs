@@ -83,7 +83,7 @@ public partial class App
             foreach (var o in out_) shots.Launch(grid, Shoulder, angle, Muzzle, o);
             if (out_.Count > 0) actors.Noise(Shoulder, 1, null); if (out_.Count > 0) Noise(out_[0].what.look == Projectile.Look.Beam ? "laser" : out_[0].what.look == Projectile.Look.Drop ? "chorro" : "disparo", Shoulder, .8f);
         }
-        Accompany(); shots.actors = actors;
+        Accompany(); shots.actors = actors; shots.veiled = level == null ? null : Veiled;
         shots.Step(grid, bodies, exhaust);
         foreach (var (at, wide) in shots.struck) Noise(wide > 3 ? "estallido" : "impacto", at, wide > 3 ? .8f : .4f); shots.struck.Clear();
     }
@@ -124,5 +124,10 @@ public partial class App
         }
         return found;
     }
-    public bool Pick() { var b = Near(); if (b == null || player.Dead || !pack.Stow(b.prop.item)) return false; bodies.Remove(b); Noise("levantar", Shoulder); return true; }
+    // what lies about in the level: a part to the backpack; a weapon with the others, or, with no room for it, in place of the one in his hands, that stays there
+    bool Take(Deco d)
+    {
+        if (player.Dead || !Room_(d.holds)) return false; if (d.holds is Weapon w && System.Array.IndexOf(arms, null) < 0) { var was = arms[held]; arms[held] = w; d.holds = was; d.look = Mathf.Max(0, System.Array.IndexOf(WeaponType.All, was.type) - 1); } else { if (!pack.Stow(d.holds)) return false; decos.Remove(d); } Noise("levantar", Shoulder); return true;
+    }
+    public bool Pick() { var b = Near(); if (b == null && Found() is Deco d) return Take(d); if (b == null || player.Dead || !pack.Stow(b.prop.item)) return false; bodies.Remove(b); Noise("levantar", Shoulder); return true; }
 }

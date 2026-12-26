@@ -9,6 +9,7 @@ public class Nav
     readonly Cells g; readonly int w, h; readonly byte[] full; readonly int[] seen; int now = 1000;
     readonly float[] cost; readonly int[] from, mark; readonly byte[] air; int tour; readonly PriorityQueue<int, float> open = new PriorityQueue<int, float>();
     public Nav(Cells g) { this.g = g; w = g.W / N; h = g.H / N; int n = w * h; full = new byte[n]; seen = new int[n]; cost = new float[n]; from = new int[n]; mark = new int[n]; air = new byte[n]; }
+    public Func<float, float, bool> barred; public Func<float, float, float> dread;      // where nobody goes; and where all would rather not, from 0 to 1
     public void Tick() => now++;
     public void Forget() => now += Stale;             // all of it is looked at again
 
@@ -17,7 +18,7 @@ public class Nav
     // 0: free; otherwise something stands there, and how hard it is
     int Full(int x, int y)
     {
-        if (x < 0 || y < 0 || x >= w || y >= h) return 3; int i = y * w + x; if (now - seen[i] < Stale) return full[i]; seen[i] = now; int n = 0, hard = 0, never = 0;
+        if (x < 0 || y < 0 || x >= w || y >= h) return 3; int i = y * w + x; if (now - seen[i] < Stale) return full[i]; seen[i] = now; if (barred != null) for (int u = 1; u < N; u += 3) for (int v = 1; v < N; v += 3) if (barred(x * N + u, y * N + v)) return full[i] = 3; int n = 0, hard = 0, never = 0;
         for (int v = 0; v < N; v += 2) for (int u = (v >> 1) & 1; u < N; u += 2) { byte m = g.mat[(y * N + v) * g.W + x * N + u]; if (m == 0 || m == (byte)Mat.Actor) continue; var k = Material.All[m].kind; if (k != Kind.Static && k != Kind.Powder) continue; n++; int how = Hard((Mat)m); if (how == 3) never++; else if (how == 2) hard++; }
         return full[i] = (byte)(n < 3 ? 0 : never > 2 ? 3 : hard > 2 ? 2 : 1);
     }
@@ -50,7 +51,7 @@ public class Nav
                     else if (dy < 0) then = up + 1; else if (!stands) { then = rose + 1; if (then > up + 1 && !Stands(X, Y)) continue; }
                 }
                 if (!Fits(X, Y) || dx != 0 && dy != 0 && !(Fits(x, Y) || Fits(X, y)) || gait == Gait.Crawls && !Clings(X, Y) && dy >= 0) continue;
-                int j = Y * w + X; float c = so + (dx != 0 && dy != 0 ? 1.4f : 1) + (Digs(X, Y) ? crawls ? 0 : 7 : crawls && digs > 0 ? 2 : 0) + (gait == Gait.Walks && dy > 0 ? .8f : 0) + (gait == Gait.Flies && Stands(X, Y) ? .5f : 0); if (mark[j] == tour && cost[j] <= c) continue; mark[j] = tour; cost[j] = c; from[j] = i; air[j] = (byte)Math.Min(250, then); open.Enqueue(j, c + Far(X, Y) * 1.15f);
+                int j = Y * w + X; float c = so + (dx != 0 && dy != 0 ? 1.4f : 1) + (Digs(X, Y) ? crawls ? 0 : 7 : crawls && digs > 0 ? 2 : 0) + (gait == Gait.Walks && dy > 0 ? .8f : 0) + (gait == Gait.Flies && Stands(X, Y) ? .5f : 0) + (dread != null ? 9 * dread(X * N, Y * N) : 0); if (mark[j] == tour && cost[j] <= c) continue; mark[j] = tour; cost[j] = c; from[j] = i; air[j] = (byte)Math.Min(250, then); open.Enqueue(j, c + Far(X, Y) * 1.15f);
             }
         }
         var way = new List<(int x, int y)>(); for (int i = best; i >= 0; i = from[i]) way.Add((i % w * N + N / 2, i / w * N)); way.Reverse(); return way;

@@ -1,8 +1,9 @@
 COREFALL  ·  test version @VERSION@
 ===================================
 
-Thanks for trying it. It is a test room, with no levels or enemies yet: you play with
-the materials, the objects and the weapons. It has no sound: that is normal.
+Thanks for trying it. There is a first level now: you begin on the surface of a moon,
+go down through the caves and look for the portal, at the very bottom. The map is
+different every time.
 
 
 BEFORE YOU START
@@ -29,6 +30,13 @@ CONTROLS
   O              they leave you alone              the panel: keep it at hand)
 
 
+THE LEVEL
+  Weapons and parts lying about are picked up with E while shooting (CTRL switches
+  between drawing and shooting). With no room left, a weapon swaps with the one in your
+  hand. The portal is in a sealed room: its doors are veils of light that only you can
+  cross. M shows the whole map, for now.
+
+
 REPORTING
   As soon as something odd happens: ESC, then "Report a problem". It leaves a .zip on
   your desktop with a screenshot, the room as it was, the game's log and what computer
@@ -38,6 +46,8 @@ REPORTING
 
 
 WE KNOW ALREADY
+  - A game saved in a level of an earlier version cannot be opened.
+  - Gold is good for nothing yet.
   - There is no sound or music.
   - With a lot moving, or few cores, it slows down.
   - Once in a while an object or the player ends up one cell off.

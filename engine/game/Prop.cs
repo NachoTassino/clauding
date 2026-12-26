@@ -14,6 +14,7 @@ public partial class Prop
     public Item item;                         // what it is in his pack, if he can take it
     public Mat holds; public float full;      // what is inside, and how many cells of it
     public Mat energy;                        // and what comes out with it when it goes off
+    public string kind; public byte sheet; Color32[] own;      // drawn from pictures (see Decor), with colours of its own: which picture, and which of the sheets of colours
     public Color spark = new Color(1, .78f, .25f), dying = new Color(.8f, .22f, .05f);      // the sparks it throws before: at first, and as they go out
 
     // the paints of the drawings
@@ -87,6 +88,20 @@ public partial class Prop
                 "...5555555.../.....343...../.....343...../.....343...../.....343...../...2234322.../..122222221..",
             } },
     };
+    // those of the structures, that are objects like any other: from the pictures of art/decor
+    static Prop[] made; public static Prop[] Made => made ??= new[] { Pictured("Caja de la Compañía", Mat.Metal, "caja-metal"), Pictured("Vagoneta", Mat.Metal, "vagon"), Pictured("Bolsas de arena", Mat.Dirt, "sacos-arena"), Pictured("Barricada", Mat.Metal, "barricada") };
+    static readonly System.Collections.Generic.List<Color32[]> sheets = new System.Collections.Generic.List<Color32[]> { null, Palette, LampPalette }; public static Color32[] Sheet(int n) => sheets[n];
+    static Prop Pictured(string name, Mat mat, string kind)
+    {
+        // (as many colours as fit in a byte, and of what is over them the nearest)
+        var p = new Prop { name = name, mat = mat, kind = kind, looks = new string[Mathf.Max(1, Decor.Many(kind))], own = new Color32[256], sheet = (byte)sheets.Count }; int n = 0; for (int k = 0; k < Decor.Many(kind); k++) foreach (var c in Decor.Of(kind, k).p) if (c.a >= 128 && n < 256 && System.Array.FindIndex(p.own, 0, n, o => o.r == c.r && o.g == c.g && o.b == c.b) < 0) p.own[n++] = new Color32(c.r, c.g, c.b, 255); sheets.Add(p.own); return p;
+    }
+    byte Tone(Color32 c) { int best = 0, least = int.MaxValue; for (int k = 0; k < own.Length && least > 0; k++) { var o = own[k]; int d = (o.r - c.r) * (o.r - c.r) + (o.g - c.g) * (o.g - c.g) + (o.b - c.b) * (o.b - c.b); if (d < least) (least, best) = (d, k); } return (byte)best; }
+    Shape Picture(int look, bool turned)
+    {
+        var pic = Decor.Of(kind, look); if (pic == null) { var plain = new Shape(20, 14); for (int i = 0; i < 280; i++) plain.Add(i % 20, i / 20, 0); plain.Weigh(); return plain; } var shape = new Shape(pic.w, pic.h); for (int i = 0; i < pic.p.Length; i++) if (pic.p[i].a >= 128) shape.Add(turned ? pic.w - 1 - i % pic.w : i % pic.w, i / pic.w, Tone(pic.p[i]));
+        var parts = shape.Parts(); parts.Sort((a, b) => b.part.Count.CompareTo(a.part.Count)); return parts[0].part;      // (a speck that hangs on nothing is not of it)
+    }
     public static Prop Dummy => System.Array.Find(All, p => p.still);
     public static Prop Of(Item item) => System.Array.Find(All, p => p.item == item);
     public static Prop Crate => All[0];
@@ -110,6 +125,7 @@ public partial class Prop
     public Shape Draw() => Draw(Random.Range(0, looks.Length), Random.value < .5f);
     public Shape Draw(int look, bool turned)
     {
+        if (kind != null) return Picture(look, turned);
         var rows = looks[look].Split('/');
         var shape = new Shape(rows[0].Length, rows.Length); bool grained = !Lamp && Skin.Has((int)mat); int gx = Random.Range(0, Skin.W), gy = Random.Range(0, Skin.H);
         for (int y = 0; y < shape.H; y++)

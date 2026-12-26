@@ -424,19 +424,27 @@ Luz y vista son dos cosas (`game/Sight.cs`): la luz dice qué está iluminado; l
 
 ## El nivel 1
 
-**Forma** (`game/Level/Map.cs`). Todo sale de una semilla, en una hoja de 1 punto por cada 8 x 8 celdas: 13.824 x 11.776 celdas, algo más de 16 x 24 pantallas. Como en Noita y Terraria, lo obligatorio va primero:
+**Forma, por capas** (`game/Level/Map.cs`). Todo sale de una semilla, en una hoja de 1 punto por cada 8 x 8 celdas: 13.824 x 11.776 celdas, algo más de 16 x 24 pantallas. Primero el terreno entero, y recién después lo que hay en él:
 
-1. Arriba va la superficie: dos pantallas y media de cielo, lomas bajas que suben en los costados y, en el medio, la plataforma donde empieza. Sobre ella no se genera nada. De ahí bajan cinco bocas.
-2. Se reservan la sala del portal (abajo, en cualquier lugar a lo ancho) y siete `lugar`, vacíos, para lo que venga.
-3. El resto de las salas, algunas dibujadas a mano, se une con todas las demás; hay tres caminos del inicio al portal que no comparten sala, y vueltas.
-4. Las cuevas crecen alrededor según la profundidad: grietas, galerías, cavernas y vetas.
-5. Se recorre como lo haría él, con su tamaño y un tanque de jetpack: bajar y volver a subir. Donde no llega se abre paso o se ponen descansos.
+1. La superficie: dos pantallas y media de cielo, lomas bajas y, en los costados, cerros distintos uno del otro. En el medio, donde empieza.
+2. Gusanos de Perlin: galerías largas a lo ancho que ondulan, ramas, y cada tanto una caída por escalones. De la superficie bajan de cuatro a seis bocas en diagonal.
+3. Ruido de Perlin: cavernas más anchas que altas.
+4. ConvChain (mxgmn, licencia MIT, en `lib/`): rincones y paredes comidas, a partir de un dibujo de muestra nuestro.
+5. Los bordes se cierran irregulares y cada cueva suelta se une a la más cercana.
+6. Las estructuras (`Rules`: mínimo, chance de cada una de más, a qué profundidad), con `GapX` y `GapY` puntos libres alrededor. Cada una son **formas**: funciones que dicen dónde es hueco, que el mapa mira punto por punto y `Detail` celda por celda.
+7. Se recorre como lo haría él: bajar y volver, y llegar a cada estructura. Donde no llega se abre paso o se ponen descansos.
 
-**Salas a mano:** `art/level/*.png`, un píxel por punto. Negro, pared; blanco, vacío; gris, lo que haya; rojo, irrompible; verde, entrada; azul, dónde empieza; magenta, el portal. Las `sala-*.png` se reparten solas: para agregar una alcanza con poner el archivo. Para ver mapas: `Corefall.exe -batchmode --maps <carpeta> --seed 1 --many 10`. Para jugar uno: `Corefall.exe --seed 7`.
+Para ver mapas: `Corefall.exe -batchmode --maps <carpeta> --seed 1 --many 10`. Para jugar uno: `Corefall.exe --seed 7`.
+
+**Lo que hay en cada estructura** (`game/Level/Sites.cs`) se pone la primera vez que entra entera en la ventana, con dados propios: cápsula, mina, nido, puesto, campamento, derrumbe, depósito, laboratorio y la sala del portal. Una nueva es una regla, sus formas en `Map` y un método ahí.
+
+**Decorados** (`game/Decor.cs`, `art/decor`, hechos en `taller/estructuras`): dibujos detrás de quien pasa, que no están en la grilla. Se apoyan o cuelgan, se caen si les sacan el piso, las explosiones les arrancan pedazos, se guardan. Armas y módulos se levantan con E (sin lugar, el arma se cambia por la de la mano). Los huevos se abren con un tiro, fuego, una explosión cerca o si los pisa. Las cajas de la Compañía, vagonetas, bolsas y barricadas son objetos de verdad (`Prop.Made`).
+
+**La sala del portal** es de piedra del umbral, que nada rompe. En cada entrada hay un **velo** (`App.Veiled`): él pasa caminando, con lo que lleve o empuje; para las criaturas es una pared, no ven a través, y los disparos terminan ahí de los dos lados. Las criaturas la **evitan sin saber por qué** (`App.Dread`): cerca, todo camino les parece más largo, y ninguna pasea hacia ahí. No cambia lo que hacen al verlo.
 
 **Solo lo cercano en memoria** (`game/Level/Level.cs`, `game/Sim/Window.cs`, `game/Level/World.cs`). La grilla es una ventana de 4096 x 3584 celdas (8 x 7 zonas de 512) que se corre de a una zona. Las zonas que van a entrar se preparan antes, en otros núcleos. De lo que sale solo se guarda, comprimido, lo que no es como lo da el mapa, con sus objetos, sus criaturas y lo que él había visto. Las posiciones en el código siguen siendo las de la ventana: **todo lo que guarde una posición de un paso a otro tiene que correrse en `App.Move`**; las de la física son del mundo y no se tocan. Un objeto cruzado en el borde de la ventana espera ahí con solo las celdas que quedaron adentro, y ninguno despierta antes de que la física conozca el suelo que tiene debajo.
 
-**Por ahora:** solo el layout. M muestra el mapa entero (para probar). El portal lleva a otro mapa.
+M muestra el mapa entero (para probar). El portal lleva a otro mapa.
 
 ## Qué se actualiza y cuándo
 

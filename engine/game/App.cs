@@ -99,7 +99,7 @@ public partial class App : Script
     Cells peopled; System.Action peoples;            // the room they are in, and what puts them there once it is made
     public void Reset()
     {
-        level = null; Fit(); if (plan == Station) Sized(Wide, High); else if (plan == LevelOne) Sized(Level.W, Level.H); else if (plan == null) Sized(5400, 484);
+        level = null; painted.Forget(); Fit(); if (plan == Station) Sized(Wide, High); else if (plan == LevelOne) Sized(Level.W, Level.H); else if (plan == null) Sized(5400, 484);
         bodies?.Clear(); signs.Clear(); kept.Clear();
         sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots();
         grid = new Cells(W, H, 7);
@@ -129,7 +129,7 @@ public partial class App : Script
 
         bar.Open("Objetos", "F6", "............/.##########./.#+#++++#+#./.#++#++#++#./.#+++##+++#./.#+++##+++#./.#++#++#++#./.#+#++++#+#./.##########./............/............/............");
         void Leaves(object thing, Texture2D icon, string name, string about, System.Action take, System.Func<bool> lit, System.Func<List<(string, string)>> facts) => bar.Thing(thing, icon, name, take, lit, name, about, facts);
-        bar.Head("Para romper, empujar y tirar"); foreach (var prop in Prop.All) { var one = prop; Leaves(one, one.Icon(), one.name + (one.still ? "" : " de " + Core.Material.All[(int)one.mat].name), "Cada clic pone uno", () => { placing = one; summon = null; Take(Tool.Place); }, () => tool == Tool.Place && summon == null && placing == one, () => Facts(one)); }
+        bar.Head("Para romper, empujar y tirar"); foreach (var prop in System.Linq.Enumerable.Concat(Prop.All, Prop.Made)) { var one = prop; Leaves(one, one.Icon(), one.name + (one.still ? "" : " de " + Core.Material.All[(int)one.mat].name), "Cada clic pone uno", () => { placing = one; summon = null; Take(Tool.Place); }, () => tool == Tool.Place && summon == null && placing == one, () => Facts(one)); }
         bar.Head("Luces"); foreach (var lamp in Prop.Lamps) { var one = lamp; Leaves(one, one.Icon(), one.name, one.mount switch { Prop.Mount.Ceiling => "Se cuelga del techo", Prop.Mount.Wall => "Se fija a la pared", Prop.Mount.Floor => "Se para en el piso", Prop.Mount.Any => "Crece en cualquier superficie", _ => "Queda suelta" }, () => { placing = one; summon = null; Take(Tool.Place); }, () => tool == Tool.Place && summon == null && placing == one, () => Facts(one)); }
 
         bar.Open("Criaturas", "F7", "............/...######.../..#++++++#../.#++++++++#./.#.##++##.#./.#.##++##.#./.#+++##+++#./..#++++++#../...######.../...#.##.#.../...#.##.#.../............");
@@ -256,7 +256,7 @@ public partial class App : Script
         if (player.Took > 0) { var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * (1 - .6f * figure.Lying))); he.Took = 0; }
         bodies.harms.Step();
         grid.Step();
-        Booms(); bolts.Step(grid, player, glow.loaded);
+        Decorate(); Booms(); bolts.Step(grid, player, glow.loaded);
         if (player.Dead && !gone) actors.Fell(player.Vx, player.Vy, (int)Mathf.Sign(figure.Facing)); gone = player.Dead;
         Keep(); Along();
         if (!SelfTest.Wanted) Hear();
@@ -582,7 +582,7 @@ public partial class App : Script
         bool whole = H <= 484; int round = ++rounds % Turns;
         const int B = Cells.Block; int bx0 = from / B, by0 = low / B, bx1 = (to + B - 1) / B, by1 = (top + B - 1) / B, left = bx0 * B, right = Mathf.Min(W, bx1 * B), foot = by0 * B, head = Mathf.Min(H, by1 * B);
         foreach (int i in owned) own[i] = 0; owned.Clear();
-        foreach (var b in bodies.list) if (b.prop != null && b.x1 >= left && b.x0 < right) { byte sheet = (byte)(b.prop.Lamp ? 2 : 1); foreach (var (cx, cy) in b.cells) if (cx >= left && cx < right) { own[cy * W + cx] = sheet; owned.Add(cy * W + cx); } }
+        foreach (var b in bodies.list) if (b.prop != null && b.x1 >= left && b.x0 < right) { byte sheet = b.prop.sheet > 0 ? b.prop.sheet : (byte)(b.prop.Lamp ? 2 : 1); foreach (var (cx, cy) in b.cells) if (cx >= left && cx < right) { own[cy * W + cx] = sheet; owned.Add(cy * W + cx); } }
         // by rows, on every core; so its flicker comes from a sum, not from the dice, which only one thread may throw
         frames = Time.frameCount;
         uint now = (uint)frames * 2654435761u;
@@ -601,15 +601,17 @@ public partial class App : Script
           for (int i = y * W + from, end = y * W + to; i < end; i++)
           {
             byte m = grid.mat[i];
+            // (where somebody built, there is a wall behind)
+            Color32 paper = default; if (level != null && own[i] == 0 && (m == 0 || Core.Material.All[m].kind == Kind.Gas) && Papered(i - y * W, y) is var wall && wall != Mat.Air && Skin.Has((int)wall)) { paper = tones[(int)wall << 8 | Skin.At((int)wall, i - y * W, y)]; paper = new Color32((byte)(paper.r * .33f), (byte)(paper.g * .33f), (byte)(paper.b * .35f), 255); if (m == 0 && grid.charge[i] == 0) { pixels[i] = paper; continue; } }
             if (m == 0 && own[i] == 0 && grid.charge[i] == 0) { pixels[i] = holes ? default : backed ? back[i] : tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
-            pixels[i] = own[i] == 1 ? Prop.Palette[grid.shade[i]] : own[i] == 2 ? Prop.LampPalette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] || Core.Material.All[m].kind == Kind.Powder ? grid.shade[i] : Core.Material.All[m].kind != Kind.Static ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
+            pixels[i] = own[i] > 0 ? Prop.Sheet(own[i])[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] || Core.Material.All[m].kind == Kind.Powder ? grid.shade[i] : Core.Material.All[m].kind != Kind.Static ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
             if (m == (byte)Mat.Alloy) pixels[i] = Color32.Lerp(pixels[i], Molten(grid.made[i]), .6f);      // what goes into it is seen in it, until it has stirred
             if (backed && own[i] == 0 && (m == 0 || Core.Material.All[m].kind == Kind.Gas))
             {
                 // (the tone of a gas has the plain air behind it in it already: that goes, and this comes)
-                float through = m == 0 ? 1 : 1 - Core.Material.All[m].hides; var c = pixels[i]; var b = back[i]; if (m == 0) c = air;
-                if (holes) pixels[i] = new Color32((byte)Mathf.Clamp(c.r - (int)(air.r * through), 0, 255), (byte)Mathf.Clamp(c.g - (int)(air.g * through), 0, 255), (byte)Mathf.Clamp(c.b - (int)(air.b * through), 0, 255), (byte)(255 * (1 - through) + .5f)); else
+                float through = m == 0 ? 1 : 1 - Core.Material.All[m].hides; var c = pixels[i]; var b = paper.a > 0 ? paper : back[i]; if (m == 0) c = air;
+                if (holes && paper.a == 0) pixels[i] = new Color32((byte)Mathf.Clamp(c.r - (int)(air.r * through), 0, 255), (byte)Mathf.Clamp(c.g - (int)(air.g * through), 0, 255), (byte)Mathf.Clamp(c.b - (int)(air.b * through), 0, 255), (byte)(255 * (1 - through) + .5f)); else
                 pixels[i] = new Color32((byte)Mathf.Clamp(c.r + (int)((b.r - air.r) * through), 0, 255), (byte)Mathf.Clamp(c.g + (int)((b.g - air.g) * through), 0, 255), (byte)Mathf.Clamp(c.b + (int)((b.b - air.b) * through), 0, 255), 255);
             }
             bool liquid = grid.KindAt(i - y * W, y) == Kind.Liquid;
@@ -627,6 +629,7 @@ public partial class App : Script
         // (by the card, a block that is as it was when it was last painted, and has nothing in it that changes by itself, is not painted again)
         if (!holes) Parallel.For(low, top, y => Paint(y, from, to));
         else { var (cx, cy) = Corner; Parallel.For(0, (bx1 - bx0) * (by1 - by0), n => { int bx = bx0 + n % (bx1 - bx0), by = by0 + n / (bx1 - bx0); painted.Block(grid, pixels, bx, by, bx + cx / B, by + cy / B, Paint); }); }
+        Decorated(pixels, from, to, low, top);
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
         bodies.Shine(pixels, glow, from, to);
         veil.behind = back; veil.Lay(pixels, bodies, from, to, low, top);
@@ -646,7 +649,7 @@ public partial class App : Script
         var last_ = pixels; if (card) { over.Over(foot_, rows, W); for (int y = low; y < top; y++) System.Array.Clear(over.all, y * W + from - over.from, to - from); pixels = over; }
         actors.Draw(pixels, dark ? sight : null, glow, from, to, low, top, true);
         shots.Draw(pixels, grid, glow, dark ? sight : null);
-        Gate(); Companions();
+        Gate(); Veils(); Companions();
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         if (measured != null)
         {
@@ -763,6 +766,10 @@ public partial class App : Script
                 var (a, b) = measured.Value; var low = Vector2Int.Min(a, b); var high = Vector2Int.Max(a, b) + Vector2Int.one;
                 bar.Measure(new Rect(x + low.x * scale, y + (H - high.y) * scale, (high.x - low.x) * scale, (high.y - low.y) * scale), new Vector2(x + (b.x + .5f) * scale, y + (H - b.y - .5f) * scale), Measure());
             }
+        }
+        if (armed && Near() == null && Found() is Deco found)
+        {
+            var (ox, oy) = Corner; bar.Sign(new Vector2(x + (found.x - ox) * scale, y + (H - found.y + oy - 16) * scale), Room_(found.holds) ? "E  " + Called(found.holds) + (found.holds is Weapon && System.Array.IndexOf(pack.arms, null) < 0 ? " (cambia la que tenés en la mano)" : "") : Called(found.holds) + ": no hay lugar", true);
         }
         if (armed && Near() is Bodies.Body near)
         {

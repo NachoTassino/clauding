@@ -20,12 +20,12 @@ public partial class App
 
     public void LevelOne()
     {
-        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); chosen = false; level = coming is { IsCompletedSuccessfully: true, Result: Level l } && l.map.seed == seed && l.number == floor ? l : new Level(new Map(seed), floor); coming = null; stayed = 0; level.All(); Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); player = new Player(grid, Home.x, Home.y); bodies = new Bodies(grid) { opens = Opens }; var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
+        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); chosen = false; level = coming is { IsCompletedSuccessfully: true, Result: Level l } && l.map.seed == seed && l.number == floor ? l : new Level(new Map(seed), floor); coming = null; stayed = 0; level.All(); peoples = Furnish; Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); player = new Player(grid, Home.x, Home.y); bodies = new Bodies(grid) { opens = Opens }; var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
     }
     // what goes by where the window is: the physics keep the places of the world, and what is behind goes with it, slower the larger the level
     void Fit()
     {
-        var (x, y) = Corner; PhysicsWorld.Origin = new Vector2(x, y) / CellsPerMetre; Backdrop.At = new Vector2(x, y); Backdrop.Slow = level == null ? Vector2.one : new Vector2((Wide - WideView) / (float)(Map.Wide - WideView), Backdrop.Begins / (level.map.start.y * Map.Point - 228f)); Backdrop.Begun = level == null ? Backdrop.Begins : level.map.start.y * Map.Point - 228; if (level != null) line = level.map.Line * Map.Point - y;
+        var (x, y) = Corner; PhysicsWorld.Origin = new Vector2(x, y) / CellsPerMetre; Backdrop.At = new Vector2(x, y); Backdrop.Slow = level == null ? Vector2.one : new Vector2((Wide - WideView) / (float)(Map.Wide - WideView), Backdrop.Begins / (level.map.start.y * Map.Point - 228f)); Backdrop.Begun = level == null ? Backdrop.Begins : level.map.start.y * Map.Point - 228; if (level != null) line = level.map.Line * Map.Point - y; Hang();
         Sight.Sun(level == null ? null : Enumerable.Range(x, W).Select(c => (level.map.top[Math.Min(Map.W - 1, c / Map.Point)] + 1) * Map.Point - y).ToArray());
     }
 
@@ -53,7 +53,7 @@ public partial class App
         Parallel.Invoke(() => grid.Slide(dx, dy), () => sight.Slide(cx, cy), () => glow.Slide(cx, cy)); bodies.Slide(cx, cy); bodies.opens = Opens; actors.Slide(cx, cy); player.Slide(cx, cy); shots.Slide(by); exhaust.Slide(by); bolts.Slide(cx, cy);
         if (eye != null) eye -= by; before -= by; after -= by; target -= by; ghost -= by; last = null; anchor = null; measured = null; for (int k = 0; k < signs.Count; k++) signs[k] = (signs[k].x - cx, signs[k].y - cy, signs[k].text); for (int k = 0; k < booms.Count; k++) booms[k] = (booms[k].x - cx, booms[k].y - cy, booms[k].r, booms[k].age);
         if (sketch.Count > 0) { var all = new List<KeyValuePair<(int x, int y), byte>>(sketch); sketch.Clear(); foreach (var s in all) sketch[(s.Key.x - cx, s.Key.y - cy)] = s.Value; }
-        if (dx != 0) Bring(dx > 0 ? level.zx + Level.Across - ax : level.zx, level.zy, ax, Level.Down); else Bring(level.zx, dy > 0 ? level.zy + Level.Down - ay : level.zy, Level.Across, ay); drawn = false; moved_ = clock.Elapsed.TotalMilliseconds;
+        if (dx != 0) Bring(dx > 0 ? level.zx + Level.Across - ax : level.zx, level.zy, ax, Level.Down); else Bring(level.zx, dy > 0 ? level.zy + Level.Down - ay : level.zy, Level.Across, ay); drawn = false; Furnish(); moved_ = clock.Elapsed.TotalMilliseconds;
     }
 
     // a zone, by its place in the window: what is not as the map has it is kept, with the objects and the creatures that have their middle in it
@@ -76,8 +76,31 @@ public partial class App
     // the room of the portal is of what nothing breaks: what was broken of it stands again
     void Mend()
     {
-        var (px, py) = Portal; if (px < -500 || py < -300 || px > W + 500 || py > H + 300) return; var (cx, cy) = Corner;
-        foreach (var (x0, y0, x1, y1, name) in level.map.rooms) if (name == "portal") for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (level.map.at[y * Map.W + x] == (byte)Map.Is.Hard) for (int v = 0; v < Map.Point; v++) for (int u = 0; u < Map.Point; u++) { int X = x * Map.Point + u - cx, Y = y * Map.Point + v - cy; if (grid.In(X, Y) && grid.mat[Y * W + X] != (byte)Mat.Steel && !grid.Holds(X, Y) && grid.Get(X, Y) != Mat.Actor) grid.Set(X, Y, Mat.Steel); }
+        var (px, py) = Portal; if (px < -500 || py < -300 || px > W + 500 || py > H + 300) return; var (cx, cy) = Corner; var s = Site_("portal"); if (s == null) return;
+        if (sealed_ != level.map) { sealed_ = level.map; seal.Clear(); for (int zy = s.y0 * Map.Point / Z; zy <= (s.y1 + 1) * Map.Point / Z; zy++) for (int zx = s.x0 * Map.Point / Z; zx <= (s.x1 + 1) * Map.Point / Z; zx++) { var all = level.map.Detail(zx, zy); for (int i = 0; i < Z * Z; i++) if (all[i] == (byte)Mat.Sill) seal.Add((zx * Z + i % Z, zy * Z + i / Z)); Level.Done(all); } }
+        foreach (var (wx, wy) in seal) { int X = wx - cx, Y = wy - cy; if (grid.In(X, Y) && grid.mat[Y * W + X] != (byte)Mat.Sill && !grid.Holds(X, Y) && grid.mat[Y * W + X] != (byte)Mat.Actor) grid.Set(X, Y, Mat.Sill); }
+    }
+    Map sealed_; readonly List<(int x, int y)> seal = new List<(int, int)>();      // the cells of it, in the world
+    Map.Site Site_(string kind) => level?.map.sites.Find(s => s.kind == kind);
+
+    // The veils at its doors: he goes through them, and what he carries, throws or pushes. For whoever else acts they are a wall, and nobody sees through them; and what is shot ends there, from either side
+    const int Thick = 6; readonly List<(int x0, int y0, int x1, int y1)> veils = new List<(int, int, int, int)>();
+    void Hang() { veils.Clear(); var (cx, cy) = Corner; if (Site_("portal") is Map.Site s) foreach (var (vx, vy) in s.veils) { int x = vx * Map.Point + Map.Point / 2 - cx, y = vy * Map.Point - cy; veils.Add((x - Thick / 2, y - 4, x + Thick / 2, y + 6 * Map.Point + 4)); } }
+    public bool Veiled(float x, float y) { foreach (var v in veils) if (x >= v.x0 && x < v.x1 && y >= v.y0 && y < v.y1) return true; return false; }
+    // how little those who live here like to be there: nothing far from it, 1 beside the ring. They do not know why; it only makes a way by it seem longer, and none goes there for a walk
+    const float Uneasy = 420; public float Dread(float x, float y) { if (level == null) return 0; var (px, py) = Portal; float far = Mathf.Sqrt((x - px) * (x - px) + (y - py - 30) * (y - py - 30)); return far >= Uneasy ? 0 : 1 - far / Uneasy; }
+    void Veils()
+    {
+        foreach (var (x0, y0, x1, y1) in veils)
+        {
+            if (x1 < 0 || y1 < 0 || x0 >= W || y0 >= H) continue; float near = Mathf.Clamp01(1 - Mathf.Abs(player.X + Player.Wide * .5f - (x0 + x1) * .5f) / 40) * (player.Y > y0 - 30 && player.Y < y1 ? 1 : 0);      // (it opens before him as a curtain does)
+            for (int y = Math.Max(0, y0); y < Math.Min(H, y1); y++) for (int x = Math.Max(0, x0 - 1); x < Math.Min(W, x1 + 1); x++)
+            {
+                if (grid.KindAt(x, y) == Kind.Static && grid.mat[y * W + x] != (byte)Mat.Actor) continue; float u = (x - (x0 + x1) * .5f + .5f) / (Thick * .5f + 1), wave = .5f + .5f * Mathf.Sin(y * .31f - frames * .07f + Mathf.Sin(x * .9f + frames * .031f) * 1.7f), fold = Mathf.Clamp01(1 - Mathf.Abs(u + .45f * Mathf.Sin(y * .13f + frames * .043f))), much = (.28f + .5f * fold * wave + .2f * fold) * (1 - .75f * near);
+                var c = Color.Lerp(new Color(.36f, .12f, .62f), new Color(.93f, .78f, 1), fold * wave); int i = y * W + x; c.a = 1; pixels[i] = Color32.Lerp(pixels[i], c, much);
+            }
+            for (int y = y0 + 6; y < y1; y += 11) if (grid.In((x0 + x1) / 2, y)) glow.Lamp((x0 + x1) / 2, y, new Vector3(.62f, .26f, .95f) * 1.5f);
+        }
     }
     public bool AtPortal { get { var (x, y) = Portal; return level != null && !player.Dead && Mathf.Abs(player.X + Player.Wide * .5f - x) < 26 && player.Y > y - 12 && player.Y < y + 50; } }
     // through it: another level, further on, with what he carries

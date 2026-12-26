@@ -14,6 +14,7 @@ public sealed class Level
     public readonly Map map; public readonly int number; public int zx, zy;      // the zone at the bottom left of the window
     readonly Dictionary<int, byte[]> kept = new Dictionary<int, byte[]>(), known = new Dictionary<int, byte[]>(), things = new Dictionary<int, byte[]>();      // by zone, packed: its cells, what he has seen of it, and the objects and creatures in it
     readonly Dictionary<int, Task<byte[]>> ready = new Dictionary<int, Task<byte[]>>(), packing = new Dictionary<int, Task<byte[]>>(), seeing = new Dictionary<int, Task<byte[]>>();
+    public readonly HashSet<int> furnished = new HashSet<int>(); public List<Deco> decos = new List<Deco>();      // which of the structures of the map have what goes in them; and what there is of it that is not in the grid, by its place in the world
     public int Kept => kept.Count + packing.Count;
 
     public Level(Map map, int number = 1) { this.map = map; this.number = number; var (x, y) = Cell(map.start); (zx, zy) = About(x, y); }
@@ -79,6 +80,7 @@ public sealed class Level
     {
         foreach (var t in packing.Values) t.Wait(); foreach (var t in seeing.Values) t.Wait(); Settle(); w.Write(map.seed); w.Write(number); w.Write(zx); w.Write(zy);
         foreach (var all in new[] { kept, known, things }) { w.Write(all.Count); foreach (var (k, b) in all) { w.Write(k); w.Write(b.Length); Sheaf.Put(w, b, b.Length); } }
+        w.Write(furnished.Count); foreach (int k in furnished) w.Write(k); Decor.Write(w, decos);
     }
     // `mats`: what each number was a material of, when it was saved
     // `halve`: what he has seen was kept cell by cell
@@ -86,6 +88,7 @@ public sealed class Level
     {
         int seed = r.ReadInt32(); var l = new Level(new Map(seed), r.ReadInt32()); l.zx = r.ReadInt32(); l.zy = r.ReadInt32(); if (l.zx < 0 || l.zy < 0 || l.zx > ZonesWide - Across || l.zy > ZonesHigh - Down) throw new InvalidDataException("a window off the level");
         foreach (var all in new[] { l.kept, l.known, l.things }) for (int n = r.ReadInt32(); n > 0; n--) { int k = r.ReadInt32(), size = r.ReadInt32(); if (k < 0 || k >= ZonesWide * ZonesHigh || size < 0 || size > 1 << 25) throw new InvalidDataException("a zone of " + size); all[k] = r.ReadBytes(size); }
+        for (int n = r.ReadInt32(); n > 0; n--) l.furnished.Add(r.ReadInt32()); l.decos = Decor.Read(r);
         if (halve) foreach (int k in new List<int>(l.known.Keys)) l.known[k] = Pack(Sight.Halved(Unpack(l.known[k], Cells.Zone * Cells.Zone), Cells.Zone, Cells.Zone));
         bool other = false; for (int i = 0; i < Core.Material.All.Length; i++) other |= mats[i] != i; if (other) { foreach (int k in new List<int>(l.kept.Keys)) { var b = Unpack(l.kept[k], Cells.Complete); Cells.Translate(b, mats); l.kept[k] = Pack(b); } l.old.UnionWith(l.things.Keys); l.mats = mats; } return l;
     }
