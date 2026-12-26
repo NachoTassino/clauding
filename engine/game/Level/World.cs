@@ -20,7 +20,7 @@ public partial class App
 
     public void LevelOne()
     {
-        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); chosen = false; level = coming is { IsCompletedSuccessfully: true, Result: Level l } && l.map.seed == seed && l.number == floor ? l : new Level(new Map(seed), floor); coming = null; stayed = 0; level.All(); peoples = Furnish; Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); pods = new Pods(perks, seed, floor); player = new Player(grid, Home.x, Home.y) { has = perks }; player.Vigor = vigor; player.Whole(999); if (carried is (int, int) was) { player.Whole(was.health - player.Health); player.Gold = was.gold; carried = null; } bodies = new Bodies(grid) { opens = Opens }; var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
+        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); chosen = false; level = coming is { IsCompletedSuccessfully: true, Result: Level l } && l.map.seed == seed && l.number == floor ? l : new Level(new Map(seed), floor); coming = null; stayed = 0; level.All(); peoples = () => { Furnish(); if (growing) growing = Layers(int.MaxValue); }; Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); pods = new Pods(perks, seed, floor); player = new Player(grid, Home.x, Home.y) { has = perks }; player.Vigor = vigor; player.Whole(999); if (carried is (int, int) was) { player.Whole(was.health - player.Health); player.Gold = was.gold; carried = null; } bodies = new Bodies(grid) { opens = Opens }; var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
     }
     // what goes by where the window is: the physics keep the places of the world, and what is behind goes with it, slower the larger the level
     void Fit()
@@ -40,10 +40,11 @@ public partial class App
     {
         if (level == null) return; if (++stayed == 120 && !SelfTest.Wanted) coming = Level.Ready(level.map.seed + 1, level.number + 1); if (player.Returns) { var (hx, hy) = player.Home; Go(hx + Corner.x, hy + Corner.y); }
         int dx = player.X > W - Keeps && level.zx < Level.ZonesWide - Level.Across ? 1 : player.X < Keeps && level.zx > 0 ? -1 : 0, dy = player.Y > H - Holds && level.zy < Level.ZonesHigh - Level.Down ? 1 : player.Y < Holds && level.zy > 0 ? -1 : 0;
-        if (dx != 0) Move(dx, 0); else if (dy != 0) Move(0, dy); if (player.Dead) { var (hx, hy) = player.Home; level.Expect(hx + Corner.x, hy + Corner.y); } else if (steps % 4 == 0) level.Ahead(player.X > W / 2 ? 1 : -1, player.Y > H / 2 ? 1 : -1); if (steps % 30 == 0) Mend();
+        if (dx != 0) Move(dx, 0); else if (dy != 0) Move(0, dy); if (player.Dead) { var (hx, hy) = player.Home; level.Expect(hx + Corner.x, hy + Corner.y); } else if (steps % 4 == 0) level.Ahead(player.X > W / 2 ? 1 : -1, player.Y > H / 2 ? 1 : -1); if (steps % 30 == 0) Mend(); if (growing) growing = Layers(30);
     }
     // the window to where that cell of the world is in the middle of it, however far
-    public void Go(int x, int y) { var (zx, zy) = Level.About(x, y); if (zx != level.zx) Move(zx - level.zx, 0); if (zy != level.zy) Move(0, zy - level.zy); }
+    public void Go(int x, int y) { var (zx, zy) = Level.About(x, y); if (zx != level.zx) Move(zx - level.zx, 0); if (zy != level.zy) Move(0, zy - level.zy); if (growing) growing = Layers(int.MaxValue); }
+    bool growing;                                                     // there are things of the caves still to put in the window: a few in each step, far out of his sight
 
     public double moved_;                                             // ms that the last one took, for whoever measures it
     void Move(int dx, int dy)
@@ -78,11 +79,19 @@ public partial class App
     // the room of the portal is of what nothing breaks: what was broken of it stands again
     void Mend()
     {
+        // (which cells they are is worked out apart from the first moment, long before he is near: it takes a fifth of a second)
+        if (sealed_ != level.map) { sealed_ = level.map; var m = level.map; seal = Task.Run(() => Sealed(m)); }
         var (px, py) = Portal; if (px < -500 || py < -300 || px > W + 500 || py > H + 300) return; var (cx, cy) = Corner; var s = Site_("portal"); if (s == null) return;
-        if (sealed_ != level.map) { sealed_ = level.map; seal.Clear(); for (int zy = s.y0 * Map.Point / Z; zy <= (s.y1 + 1) * Map.Point / Z; zy++) for (int zx = s.x0 * Map.Point / Z; zx <= (s.x1 + 1) * Map.Point / Z; zx++) { var all = level.map.Detail(zx, zy); for (int i = 0; i < Z * Z; i++) if (all[i] == (byte)Mat.Sill) seal.Add((zx * Z + i % Z, zy * Z + i / Z)); Level.Done(all); } }
-        foreach (var (wx, wy) in seal) { int X = wx - cx, Y = wy - cy; if (grid.In(X, Y) && grid.mat[Y * W + X] != (byte)Mat.Sill && !grid.Holds(X, Y) && grid.mat[Y * W + X] != (byte)Mat.Actor) grid.Set(X, Y, Mat.Sill); }
+        if (!seal.IsCompleted && !SelfTest.Wanted) return;
+        foreach (var (wx, wy) in seal.Result) { int X = wx - cx, Y = wy - cy; if (grid.In(X, Y) && grid.mat[Y * W + X] != (byte)Mat.Sill && !grid.Holds(X, Y) && grid.mat[Y * W + X] != (byte)Mat.Actor) grid.Set(X, Y, Mat.Sill); }
     }
-    Map sealed_; readonly List<(int x, int y)> seal = new List<(int, int)>();      // the cells of it, in the world
+    static List<(int x, int y)> Sealed(Map m)
+    {
+        var seal = new List<(int, int)>(); var s = m.sites.Find(o => o.kind == "portal"); if (s == null) return seal;
+        for (int zy = s.y0 * Map.Point / Z; zy <= (s.y1 + 1) * Map.Point / Z; zy++) for (int zx = s.x0 * Map.Point / Z; zx <= (s.x1 + 1) * Map.Point / Z; zx++) { var all = m.Detail(zx, zy); for (int i = 0; i < Z * Z; i++) if (all[i] == (byte)Mat.Sill) seal.Add((zx * Z + i % Z, zy * Z + i / Z)); Level.Done(all); }
+        return seal;
+    }
+    Map sealed_; Task<List<(int x, int y)>> seal;      // the cells of it, in the world
     Map.Site Site_(string kind) => level?.map.sites.Find(s => s.kind == kind);
 
     // The veils at its doors: he goes through them, and what he carries, throws or pushes. For whoever else acts they are a wall, and nobody sees through them; and what is shot ends there, from either side

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -158,7 +159,7 @@ namespace Engine
         [DllImport(G, CharSet = CharSet.Unicode)] static extern IntPtr CreateFontW(int h, int w, int e, int o, int weight, int i, int u, int s, int set, int outp, int clip, int quality, int pitch, string face);
         [DllImport(G, CharSet = CharSet.Unicode)] static extern bool GetTextExtentPoint32W(IntPtr dc, string s, int n, out Extent e); [DllImport(G, CharSet = CharSet.Unicode)] static extern bool TextOutW(IntPtr dc, int x, int y, string s, int n);
         [DllImport(G)] static extern IntPtr CreateDIBSection(IntPtr dc, ref Info i, uint use, out byte* bits, IntPtr s, uint o); [DllImport(G)] static extern uint SetTextColor(IntPtr dc, uint c); [DllImport(G)] static extern int SetBkMode(IntPtr dc, int m); [DllImport(G)] static extern bool GdiFlush();
-        static readonly IntPtr dc = CreateCompatibleDC(IntPtr.Zero); static readonly Dictionary<(int, bool), IntPtr> fonts = new Dictionary<(int, bool), IntPtr>(); static readonly Dictionary<(string, int, bool), Texture2D> made = new Dictionary<(string, int, bool), Texture2D>();
+        static readonly IntPtr dc = CreateCompatibleDC(IntPtr.Zero); static readonly Dictionary<(int, bool), IntPtr> fonts = new Dictionary<(int, bool), IntPtr>(); static readonly Dictionary<(string, int, bool), (Texture2D t, long used)> made = new Dictionary<(string, int, bool), (Texture2D, long)>(); static long uses;
         const int Most = 600, Fine = 4;       // drawn so many times larger and brought down: at their own size Windows moves the letters to whole pixels, and small ones crowd
 
         static Extent Measure(string text, int size, bool bold) { if (!fonts.TryGetValue((size, bold), out var f)) fonts[(size, bold)] = f = CreateFontW(-size * Fine, 0, 0, 0, bold ? 700 : 400, 0, 0, 0, 1, 0, 0, 4, 0, "Arial"); SelectObject(dc, f); GetTextExtentPoint32W(dc, text, text.Length, out var e); return e; }
@@ -167,13 +168,14 @@ namespace Engine
         static Vector2 Extents(string text, int size, bool bold) { var e = Measure(text, size, bold); return new Vector2(MathF.Ceiling(e.w / (float)Fine), MathF.Ceiling(e.h / (float)Fine)); }
         public static Texture2D Picture(string text, int size, bool bold)
         {
-            text = Lang.Of(text); if (made.TryGetValue((text, size, bold), out var t)) return t;
-            if (made.Count >= Most) { foreach (var old in made.Values) old.Free(); made.Clear(); }
+            text = Lang.Of(text); if (made.TryGetValue((text, size, bold), out var had)) { made[(text, size, bold)] = (had.t, ++uses); return had.t; }
+            // (with no more room, the one not seen for longest goes: all of them at once were made again in one picture, and it stopped for an instant)
+            if (made.Count >= Most) { var old = made.MinBy(o => o.Value.used); old.Value.t.Free(); made.Remove(old.Key); }
             var e = Extents(text, size, bold); int W = Math.Max(1, (int)e.x + 1), H = Math.Max(1, (int)e.y), w = W * Fine, h = H * Fine; var info = new Info { size = 40, w = w, h = h, planes = 1, bits = 32 };
             var sheet = CreateDIBSection(dc, ref info, 0, out var bits, IntPtr.Zero, 0); var before = SelectObject(dc, sheet); SetTextColor(dc, 0xffffff); SetBkMode(dc, 1); TextOutW(dc, 0, 0, text, text.Length); GdiFlush();
-            t = new Texture2D(W, H) { filterMode = FilterMode.Point };
+            var t = new Texture2D(W, H) { filterMode = FilterMode.Point };
             for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { int sum = 0; for (int v = 0; v < Fine; v++) for (int u = 0; u < Fine; u++) sum += bits[((y * Fine + v) * w + x * Fine + u) * 4 + 1]; t.pixels[y * W + x] = new Color32(255, 255, 255, (byte)Math.Min(255, sum * 1.25f / (Fine * Fine))); }
-            SelectObject(dc, before); DeleteObject(sheet); return made[(text, size, bold)] = t;
+            SelectObject(dc, before); DeleteObject(sheet); made[(text, size, bold)] = (t, ++uses); return t;
         }
     }
 }

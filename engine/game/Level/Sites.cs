@@ -9,13 +9,8 @@ using Vector2 = Engine.Vector2;
 public partial class App
 {
     const int Altars_ = 1000; public bool furnishes = true;                        // for the tests that want only the ground of a level
-    void Furnish()
-    {
-        if (level == null || !furnishes) return; var (cx, cy) = Corner; for (int k = 0; k < level.map.sites.Count; k++) { var s = level.map.sites[k]; if (level.furnished.Contains(k) || s.x0 * Map.Point - 60 < cx && cx > 0 || (s.x1 + 1) * Map.Point + 60 > cx + W && cx + W < Map.Wide || s.y0 * Map.Point - 60 < cy && cy > 0 || (s.y1 + 1) * Map.Point + 60 > cy + H && cy + H < Map.High) continue; level.furnished.Add(k); new Furnisher(this, s).All(); }
-        // (and the altars, that are told apart from the structures by a number past all of them)
-        for (int k = 0; k < level.map.altars.Count; k++) { var (x, y, large, own) = level.map.altars[k]; int wx = x * Map.Point, wy = y * Map.Point; if (level.furnished.Contains(Altars_ + k) || wx - 60 < cx || wx + 60 > cx + W || wy - 60 < cy || wy + 100 > cy + H) continue; level.furnished.Add(Altars_ + k); new Furnisher(this, new Map.Site { kind = "altar", seed = own }).Altar(x, y, large); }
-        Layers();
-    }
+    // (all of it at once stops the game for an instant: a little in each step, see Along)
+    void Furnish() => growing = level != null && furnishes;
 
     sealed class Furnisher
     {

@@ -62,11 +62,15 @@ public sealed partial class Map
 public partial class App
 {
     const int Herds_ = 2000, Growths_ = 10000; public bool herded = true;      // herded: for the tests that want nobody in the caves
-    // what there is of the two layers in the window, once each
-    internal void Layers()
+    // what there is in the window of the structures, the altars and the two layers, once each, and no more than so many now; whether there may be some left
+    internal bool Layers(int most)
     {
         var m = level.map; var (cx, cy) = Corner; bool Here_(int x, int y, int by) => x * Map.Point - by >= cx && x * Map.Point + by <= cx + W && y * Map.Point - by >= cy && y * Map.Point + by <= cy + H;
-        for (int k = 0; k < m.growths.Count; k++) { var (x, y, kind, look, own) = m.growths[k]; if (level.furnished.Contains(Growths_ + k) || !Here_(x, y, 60)) continue; level.furnished.Add(Growths_ + k); new Furnisher(this, new Map.Site { kind = "capa", seed = own }).Grow(x, y, Map.Growths[kind], look); }
-        if (herded) for (int k = 0; k < m.herds.Count; k++) { var (x, y, kind, own, _) = m.herds[k]; if (level.furnished.Contains(Herds_ + k) || !Here_(x, y, 120)) continue; level.furnished.Add(Herds_ + k); new Furnisher(this, new Map.Site { kind = "capa", seed = own }).Herd(x, y, Map.Kinds[kind]); }
+        for (int k = 0; k < level.map.sites.Count; k++) { var s = level.map.sites[k]; if (level.furnished.Contains(k) || s.x0 * Map.Point - 60 < cx && cx > 0 || (s.x1 + 1) * Map.Point + 60 > cx + W && cx + W < Map.Wide || s.y0 * Map.Point - 60 < cy && cy > 0 || (s.y1 + 1) * Map.Point + 60 > cy + H && cy + H < Map.High) continue; level.furnished.Add(k); new Furnisher(this, s).All(); if ((most -= 30) <= 0) return true; }
+        // (and the altars, that are told apart from the structures by a number past all of them)
+        for (int k = 0; k < level.map.altars.Count; k++) { var (x, y, large, own) = level.map.altars[k]; int wx = x * Map.Point, wy = y * Map.Point; if (level.furnished.Contains(Altars_ + k) || wx - 60 < cx || wx + 60 > cx + W || wy - 60 < cy || wy + 100 > cy + H) continue; level.furnished.Add(Altars_ + k); new Furnisher(this, new Map.Site { kind = "altar", seed = own }).Altar(x, y, large); if ((most -= 10) <= 0) return true; }
+        for (int k = 0; k < m.growths.Count; k++) { var (x, y, kind, look, own) = m.growths[k]; if (level.furnished.Contains(Growths_ + k) || !Here_(x, y, 60)) continue; level.furnished.Add(Growths_ + k); new Furnisher(this, new Map.Site { kind = "capa", seed = own }).Grow(x, y, Map.Growths[kind], look); if (--most <= 0) return true; }
+        if (herded) for (int k = 0; k < m.herds.Count; k++) { var (x, y, kind, own, _) = m.herds[k]; if (level.furnished.Contains(Herds_ + k) || !Here_(x, y, 120)) continue; level.furnished.Add(Herds_ + k); new Furnisher(this, new Map.Site { kind = "capa", seed = own }).Herd(x, y, Map.Kinds[kind]); if ((most -= 10) <= 0) return true; }
+        return false;
     }
 }

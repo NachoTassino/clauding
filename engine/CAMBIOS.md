@@ -22,6 +22,7 @@
 - Una aspiradora de polvo desde el principio: guarda hasta 1500 granos de cualquier polvo, también oro, y los suelta de a poco y mezclados.
 - El ciempiés ya no se queda yendo y viniendo sobre la misma pared.
 - Un pedazo chico de un objeto ya no puede quedar hundido debajo del piso.
+- Menos tirones: al llegar a la sala del portal, al usar la aspiradora y al avanzar el mapa.
 - 36 perks, que se conservan de un nivel al otro y se guardan con la partida.
 - Las partidas guardadas en un nivel con la 0.2.0 no se pueden abrir: la sala del portal cambió de forma.
 
