@@ -47,7 +47,7 @@ public class Menu
     readonly List<(object thing, Rect at)> shelf = new List<(object, Rect)>();
     readonly List<(string text, string about, Rect at, uint ground)> heads = new List<(string, string, Rect, uint)>();
     readonly List<(string text, Rect at, Action does, Func<bool> lit)> buttons = new List<(string, Rect, Action, Func<bool>)>();
-    const float Aisle = 1180, Broad = 732, Small = 41, Pace = 47;
+    const float Aisle = 1180, Broad = 732, Small = 36, Pace = 41;
     float foot;                                                        // where it ends
     string says = "";                                                  // what the last click could not do
 
@@ -61,10 +61,10 @@ public class Menu
             for (int n = 0; n < things.Length; n++) shelf.Add((things[n], new Rect(x + n % across * Pace, y + 24 + n / across * Pace, Small, Small)));
         }
         void Kind(float x, int across, Sort sort) { var (name, about, ground) = Part.Sorts[(int)sort]; Row(x, across, name, about, ground, Array.FindAll(Part.All, p => p.sort == sort)); }
-        const float Near = Aisle + 14, Far = Near + 8 * Pace;
-        Kind(Near, 15, Sort.Projectile); y += 2 * Pace + 34; Kind(Near, 7, Sort.Static); Kind(Far, 7, Sort.Matter); y += Pace + 34;
-        Kind(Near, 15, Sort.Modifier); y += Pace + 34; Kind(Near, 7, Sort.Multiple); Kind(Far, 7, Sort.Utility); y += Pace + 34; Kind(Near, 7, Sort.Other); Kind(Far, 7, Sort.Passive); y += Pace + 34;
-        var byLevel = new List<WeaponType>(WeaponType.All); byLevel.Sort((a, b) => a.level != b.level ? a.level - b.level : a.family - b.family); Row(Near, 15, "ARMAS", "por nivel, del 1 al 8", 0x22222a, byLevel.ConvertAll(t => (object)new Weapon(t, dice)).ToArray()); y += 3 * Pace + 34; Row(Near, 15, "ÍTEMS", "", 0x22222a, new object[] { Item.Rock }); y += Pace + 34;
+        const float Near = Aisle + 14, Far = Near + 9 * Pace;
+        int shots = Array.FindAll(Part.All, p => p.sort == Sort.Projectile).Length, still = Array.FindAll(Part.All, p => p.sort == Sort.Static).Length; Kind(Near, 17, Sort.Projectile); y += (shots + 16) / 17 * Pace + 34; Kind(Near, 8, Sort.Static); Kind(Far, 8, Sort.Matter); y += (still + 7) / 8 * Pace + 34;
+        Kind(Near, 17, Sort.Modifier); y += Pace + 34; Kind(Near, 7, Sort.Multiple); Kind(Far, 7, Sort.Utility); y += Pace + 34; Kind(Near, 7, Sort.Other); Kind(Far, 7, Sort.Passive); y += Pace + 34;
+        var byLevel = new List<WeaponType>(WeaponType.All); byLevel.Sort((a, b) => a.level != b.level ? a.level - b.level : a.family - b.family); Row(Near, 17, "ARMAS", "por nivel, del 1 al 8", 0x22222a, byLevel.ConvertAll(t => (object)new Weapon(t, dice)).ToArray()); y += 3 * Pace + 34; Row(Near, 17, "ÍTEMS", "", 0x22222a, new object[] { Item.Rock }); y += Pace + 34;
         float x = Aisle + 12; y += 6;
         void Button(string text, float wide, Action does, Func<bool> lit = null) { buttons.Add((text, new Rect(x, y, wide, 34), does, lit)); x += wide + 12; }
         Button("Energía infinita", 170, () => app.limitless = !app.limitless, () => app.limitless);

@@ -25,7 +25,7 @@ public partial class SelfTest
         foreach (var p in Part.All) good &= names.Add(p.name) && !string.IsNullOrEmpty(p.about);
         // every one that is written is in the lists
         int written = 0; foreach (var type in new[] { typeof(Projectile), typeof(Module) }) foreach (var f in type.GetFields(BindingFlags.Public | BindingFlags.Static)) if (f.GetValue(null) is Part) written++;
-        Add("the eight kinds of Noita, with five or more of each", good && written == Part.All.Length, string.Join(", ", told) + "; " + written + " written");
+        Add("the eight kinds of Noita, with five or more of each", good && written == Array.FindAll(Part.All, p => p is not Projectile { of: not null }).Length, string.Join(", ", told) + "; " + written + " written");
     }
 
     // a module either changes what it is said to go with, or leaves the projectile exactly as it was

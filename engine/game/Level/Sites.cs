@@ -49,7 +49,7 @@ public partial class App
         {
             var type = WeaponType.Found(d, a.level.number, good); var w = Weapon.Born(type, d); int n = (good ? I(2, 3) : I(1, 2)) + type.level / 2; for (int k = 0; k < n; k++) w.slots[d.Next(w.slots.Length)] = Piece(good ? .5f : .15f); if (Set("arma", Math.Max(0, (int)type.family - 1), x, y) is Deco o) o.holds = w;
         }
-        Part Piece(float rare) => Yes(rare) ? Any(Part.All) : Any(Common);
+        Part Piece(float rare) { var p = Yes(rare) ? Any(Part.All) : Any(Common); return p is Projectile { of: not null } one && Yes(.6f) ? one.of : p; }      // (there are as many that carry as of all the rest)
         void Parts(int x, int y, int many, float rare) { for (int k = 0; k < many; k++) { var p = Piece(rare); if (Set("modulo", p is Projectile ? p.energy > 60 ? 3 : 2 : p.sort == Sort.Passive ? 1 : 0, x + k * 10, y) is Deco o) o.holds = p; } }
 
         public void All()

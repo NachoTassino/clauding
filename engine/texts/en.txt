@@ -965,3 +965,7 @@ Archivo total = Total Archive
 más ranuras que ninguna de su nivel = more slots than any of its level
 Sigue tardando en recargar = It still takes long to recharge
 Módulo fijo = Built-in module
+con gatillo = with trigger
+con temporizador = with timer
+Al tercio de segundo, dispara la ranura que sigue = After a third of a second, it fires the slot that follows
+Al estallar, dispara la ranura que sigue = As it goes off, it fires the slot that follows

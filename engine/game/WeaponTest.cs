@@ -293,6 +293,24 @@ public partial class SelfTest
         Add("a bomb waits its three seconds however it is thrown", good && moves < .1f, string.Join(", ", told) + " steps; what it lies on moves at " + moves.ToString("0.00") + " m/s");
     }
 
+    // those that carry: which there are, that what they carry comes out of every one, once, and that no chain of them holds up the game
+    void Carriers()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var all = Projectile.All.Where(p => p.of != null).ToList(); var plain = Projectile.All.Where(p => p.of == null).ToList(); int with = all.Count(p => p.timer == 0), timed = all.Count - with;
+        bool Has(Projectile p, bool time) => all.Exists(c => c.of == p && c.timer > 0 == time); var jets = plain.Where(p => p.look == Projectile.Look.Drop).ToList();
+        foreach (var p in jets.Concat(new[] { Projectile.SandHeap, Projectile.Wall, Projectile.Platform, Projectile.FarCast, Projectile.LeapCast, Projectile.Bolt, Projectile.Trigger, Projectile.Timed })) Is(p.name + " has one", !Has(p, true) && !Has(p, false)); foreach (var p in new[] { Projectile.Void, Projectile.FreezeField, Projectile.SparkField, Projectile.DustVacuum, Projectile.LiquidVacuum, Projectile.Cloud }) Is(p.name, Has(p, true) && !Has(p, false)); foreach (var p in new[] { Projectile.Digger, Projectile.Blaster, Projectile.Drill, Projectile.Lightning, Projectile.Explosion, Projectile.Blaze }) Is(p.name, !Has(p, true) && Has(p, false));
+        foreach (var p in new[] { Projectile.Ball, Projectile.Sphere, Projectile.Orb, Projectile.Heavy, Projectile.Saw, Projectile.Pellets, Projectile.Fire, Projectile.Rocket, Projectile.Dynamite, Projectile.Bomb, Projectile.Acid, Projectile.Ice }) Is(p.name + " lacks one", Has(p, true) && Has(p, false)); foreach (var c in all) { Is(c.name + " is not as the plain one", c.harm == c.of.harm && c.hole == c.of.hole && c.life == c.of.life && c.look == c.of.look && c.energy == c.of.energy + (c.timer > 0 ? 20 : 10) && c.triggers == 1); Is(c.name + " looks as the plain one", !Icons.Of(c).GetPixels32().SequenceEqual(Icons.Of(c.of).GetPixels32())); }
+        double worst = 0; string slow = ""; app.immortal = true; if (!app.armed) app.Arm(); var mark = new Projectile { name = "mark", slowest = .1f, fastest = .1f, life = 4 }; Weapon Loaded(params Part[] parts) { var w = new Weapon(new WeaponType { name = "prueba", energy = (9000, 9000), charge = (60, 60), delay = (4, 4), recharge = (4, 4), slots = (parts.Length, parts.Length), spread = (-90, -90) }, new System.Random(3)); for (int i = 0; i < parts.Length; i++) w.slots[i] = parts[i]; app.held = 0; return app.arms[0] = w; }
+        foreach (var c in all)
+        {
+            // against a wall not far off
+            Bare(); app.bodies.Clear(); app.player.MoveTo(300, 12); Fill(app.grid, Mat.Rock, 340, 12, 380, 200); app.shots = new Shots(); Loaded(c, mark); app.target = new Vector2(500, 60); app.firing = true; app.Step(); app.firing = false; var seen = new HashSet<Shots.Shot>(); foreach (var s in app.shots.list) if (s.kind == mark) seen.Add(s); for (int i = 0; i < c.life + c.more + 10; i++) { app.Step(); foreach (var s in app.shots.list) if (s.kind == mark) seen.Add(s); } Is(c.name + " lets go " + seen.Count, seen.Count == 1);
+            // and as many as the longest weapon takes, one in another
+            Bare(); app.player.MoveTo(100, 12); app.shots = new Shots(); Loaded(Enumerable.Repeat((Part)c, 28).ToArray()); app.target = new Vector2(500, 200); app.firing = true; int n = 0, most = 0; var clock = new System.Diagnostics.Stopwatch(); for (int i = 0; i < 90; i++) { app.arms[0].energy = 9000; clock.Restart(); app.Step(); double ms = clock.Elapsed.TotalMilliseconds; most = Mathf.Max(most, app.shots.Count); if (ms > 34) n++; if (ms > worst) (worst, slow) = (ms, c.name); } app.firing = false; Is("28 of " + c.name + " are slow in " + n + " steps, " + most + " in the air", n <= 8);
+        }
+        app.shots = new Shots(); app.Kit(); if (app.armed) app.Arm(); Bare(); Add("every projectile that can carry does, with a trigger or a timer", wrong.Count == 0, wrong.Count == 0 ? with + " with trigger and " + timed + " with timer; 28 one in another, the slowest step " + worst.ToString("0") + " ms, " + slow : "WRONG: " + string.Join("; ", wrong.Take(14)));
+    }
+
     // the families and their levels, and what some kinds do by themselves
     void Armoury()
     {

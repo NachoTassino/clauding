@@ -282,8 +282,27 @@ namespace Core
         static Projectile Drops(string name, string about, Mat m, uint colour) => new Projectile
             { sort = Sort.Matter, name = name, about = about, energy = 0, delay = -15, recharge = -30, slowest = 123 * S, fastest = 135 * S, life = 360, more = 7, falls = 400 * G, spills = m, amount = 6, look = Look.Drop, colour = colour };
         static Projectile Named(Projectile p, Action<Projectile> change) { change(p); return p; }
-        public new static readonly Projectile[] All = { Bolt, Trigger, Timed, Ball, Sphere, Orb, Heavy, Saw, Pellets, Digger, Blaster, Drill, Fire, Rocket, Dynamite, Bomb, Acid, Ice, Lightning, Void,
+        static readonly Projectile[] Plain = { Bolt, Trigger, Timed, Ball, Sphere, Orb, Heavy, Saw, Pellets, Digger, Blaster, Drill, Fire, Rocket, Dynamite, Bomb, Acid, Ice, Lightning, Void,
             Explosion, Blaze, FreezeField, SparkField, DustVacuum, LiquidVacuum, Cloud, WaterJet, OilJet, AcidJet, CementJet, LavaJet, PowderJet, SandHeap, FarCast, LeapCast, Wall, Platform };
+        // Every one of them with a trigger and with a timer, in one slot and for what the module would cost, but for those that would go wrong. With neither: the jets (sixty drops a second, each letting go
+        // a shot: there would be room in the air for nothing else), and the heap, the wall and the platform (what they carry would be born inside them). With no trigger: what never strikes anything, as the fields and the
+        // black hole. With no timer: what is gone before its time comes, as the lightning or those that dig. And those that carry already
+        public Projectile of;                 // the plain one that this is, with something added
+        static Projectile Carrier(Projectile p, Adds how)
+        {
+            bool timed = how == Adds.Timer; var c = p.With(how); c.of = p; c.name = p.name + (timed ? " con temporizador" : " con gatillo"); c.energy = p.energy + (timed ? 20 : 10);
+            c.about = p.about + (timed ? ". Al tercio de segundo, dispara la ranura que sigue" : p.blast > 0 || p.fastest == 0 ? ". Al estallar, dispara la ranura que sigue" : ". Donde pega, dispara la ranura que sigue"); return c;
+        }
+        static Projectile[] Every()
+        {
+            var all = new List<Projectile>(Plain); foreach (var p in Plain)
+            {
+                if (p.triggers > 0 || p == Bolt || p.look == Look.Drop || p.heaps || p.wall.wide > 0) continue;
+                if (p.eats == 0 && p.field == 0) all.Add(Carrier(p, Adds.Trigger)); if (p.life - p.more > 20) all.Add(Carrier(p, Adds.Timer));
+            }
+            return all.ToArray();
+        }
+        public new static readonly Projectile[] All = Every();
     }
 
     // one projectile on its way out: how many degrees off the aim, how many times as fast as it would go, and what it carries to let go later
@@ -471,6 +490,7 @@ namespace Core
             {
                 int all = 0, at = 0; foreach (var (what, _) in shot.list) all += what.count;
                 float cone = Math.Max(all > 1 && shot.fan == 0 ? 1 + all : 0, shot.spread);      // (several together always open a little, or they would look like one)
+                // (of several that leave at once only the first carries: three times as many at each link of a chain would be more than the air holds)
                 foreach (var (what, then) in shot.list)
                 {
                     var b = new Boost(); foreach (var m in shot.modules) if (m.Helps(what)) b.Add(m);
@@ -478,7 +498,7 @@ namespace Core
                     for (int k = 0; k < what.count; k++, at++)
                     {
                         float fan = shot.fan == 0 || all == 1 ? 0 : shot.fan == 180 ? at * 360f / all : shot.fan - 2 * shot.fan * at / (all - 1);
-                        to.Add(new Thrown { what = changed, then = then, speed = b.speed, turn = fan + cone * ((float)dice.NextDouble() - .5f) });
+                        to.Add(new Thrown { what = changed, then = k == 0 ? then : null, speed = b.speed, turn = fan + cone * ((float)dice.NextDouble() - .5f) });
                     }
                 }
             }

@@ -106,15 +106,16 @@ public static class Icons
 
     static readonly Dictionary<Part, Texture2D> made = new Dictionary<Part, Texture2D>();
 
-    // A new trigger version is one line here and one in Badge
     static Part Base(Part p) =>
         p == Projectile.Trigger ? Projectile.Bolt :
         p == Projectile.Timed ? Projectile.Bolt :
+        p is Projectile { of: not null } one ? one.of :
         p;
 
     static string Badge(Part p) =>
         p == Projectile.Trigger ? TriggerBadge :
         p == Projectile.Timed ? TimerBadge :
+        p is Projectile { of: not null } one ? one.timer > 0 ? TimerBadge : TriggerBadge :
         null;
 
     public static Texture2D Of(Part p)
