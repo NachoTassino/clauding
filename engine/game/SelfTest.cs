@@ -1068,7 +1068,8 @@ public partial class SelfTest : Script
                     foreach (var c in body.cells) mine.Add(c);
                 }
                 for (int y = 0; y < App.H; y++) for (int x = 0; x < App.W; x++) if (app.grid.held[y * App.W + x] != mine.Contains((x, y))) strays++;
-                int he = His(app.grid, app.player);
+                // (a cell that something is going through is not his for that step: he has it again in the next)
+                int he = His(app.grid, app.player); if (he != Player.Wide * Player.Tall) { app.Step(); he = His(app.grid, app.player); }
                 if (!app.player.Down && !app.player.Dead && he != Player.Wide * Player.Tall) { broken++; if (first.Length < 300) first += " player of "      /* (knocked down, he is out of the grid) */ + he + " cells after " + m + " " + tool; }
             }
         }

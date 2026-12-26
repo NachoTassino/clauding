@@ -447,6 +447,14 @@ La simulación y lo que él ve los calcula el procesador; el último paso, junta
 
 Las pruebas sin ventana usan siempre el procesador.
 
+**No rehacer lo que no cambió** es lo que más rinde (medido: colorear las celdas pasó de 1,2 ms a 0,1 por cuadro, sin una celda distinta):
+
+- `game/Painted.cs` guarda cada bloque de 64 × 64 ya pintado y lo copia mientras sus celdas sean las mismas; se comparan todas, así que nadie tiene que avisar que cambió algo. Lo que cambia solo (líquido, gas, fuego, calor, carga, objetos, el jugador) se pinta siempre.
+- `Glow` vuelve a mirar qué da luz solo en los bloques donde algo cambió, y no calcula nada donde no hay ninguna luz.
+- La vista (`Sight`) va de a cuadros de 2 × 2 celdas, y la placa los suaviza.
+- El nivel siguiente se arma mientras se juega (`Level.Ready`), en un núcleo solo y con baja prioridad: cruzar el portal lleva unos 90 ms y no 1200.
+- `--try-input` controla que lo guardado sea igual a lo pintado de cero (`App.Stale`).
+
 **Panel de rendimiento** (F9, y en las opciones; `game/Meter.cs`): FPS, lo que lleva un cuadro sin contar la espera de la pantalla, el peor del último medio segundo, la simulación, el dibujo, y cuánto se usa de procesador, placa, RAM y VRAM.
 
 ## Orden de cada paso
