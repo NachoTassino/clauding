@@ -8,6 +8,6 @@ class Hands(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a): super().__init__(*a, directory=str(page))
     def log_message(self, *a): pass
     def do_POST(self):
-        m = json.loads(self.headers['x-sheet']); name = m['name']; assert name.replace('_', '').isalnum(); px = self.rfile.read(int(self.headers['content-length'])); assert len(px) == m['W'] * m['H'] * 4
+        m = json.loads(self.headers['x-sheet']); name = m['name']; assert name.replace('_', '').replace('-', '').isalnum(); px = self.rfile.read(int(self.headers['content-length'])); assert len(px) == m['W'] * m['H'] * 4
         (actors / (name + '.png')).write_bytes(png(m['W'], m['H'], px)); f = actors / 'actors.txt'; l = [x for x in f.read_text().splitlines() if x and x.split()[0] != name] + [f"{name} {m['w']} {m['h']} {m['ax']} {m['ay']}"]; f.write_text('\n'.join(sorted(l)) + '\n'); self.send_response(200); self.end_headers(); self.wfile.write(b'ok')
 http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[3]) if len(sys.argv) > 3 else 8793), Hands).serve_forever()

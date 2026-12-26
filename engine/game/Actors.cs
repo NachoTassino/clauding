@@ -16,7 +16,7 @@ public class Actor
     public Actor foe; public bool him;                   // whom it goes after: another, or him
     public Vector2 heed; public int since = 9999, patience;     // where it saw or heard something last, how long ago, and until when it looks for it
     public List<(int x, int y)> way; public int at, thinks, asked, stuck; public Vector2 home, goal;
-    public int cool, left, next, strike, held, calm, pounced, brood, burning, flash, still, buried; internal int bumped, sway, loose, edge; public float tilt; public float air = 1, aim, stride, swings; public bool grounded, awake; public int owed = Cells.Rest, face;      // face: what it holds on to: 0 the ground, 1 a wall ahead to the right, 2 the ceiling, 3 a wall to the left; and `tilt`, just how it leans, in degrees to the left. Of one that crawls, `facing` is the way it goes along that
+    public int cool, left, next, strike, held, calm, pounced, brood, burning, flash, still, buried; internal int bumped, sway, loose, edge; public float tilt; public int look = Random.Range(0, 100000); public float air = 1, aim, stride, swings; public bool grounded, awake; public int owed = Cells.Rest, face;      // look: which of its kin it is (see Actors.Of). face: what it holds on to: 0 the ground, 1 a wall ahead to the right, 2 the ceiling, 3 a wall to the left; and `tilt`, just how it leans, in degrees to the left. Of one that crawls, `facing` is the way it goes along that
     public Actor() { id = ++made * 7919; thinks = id % 23; }
     public bool Dead => state == State.Dead; public int W => Upright ? type.box.h : type.box.w; public int H => Upright ? type.box.w : type.box.h; bool Upright => (face & 1) == 1; public bool Crawls => type.gait == Gait.Crawls;
     // which way it looks, along the room
@@ -189,9 +189,10 @@ public partial class Actors
         var by = new Vector2(dx, dy); nav.Forget(); foreach (var a in list) { a.x -= dx; a.y -= dy; a.heed -= by; a.home -= by; a.goal -= by; if (a.way != null) for (int k = 0; k < a.way.Count; k++) a.way[k] = (a.way[k].x - dx, a.way[k].y - dy); }
     }
     // `from`: where their places are told from
-    public void Write(BinaryWriter w, List<Actor> of = null, Vector2 from = default) { var all = (of ?? list).FindAll(a => !a.Dead); w.Write(all.Count); foreach (var a in all) { w.Write(a.type.id); w.Write(a.x - from.x); w.Write(a.y - from.y); w.Write(a.life); w.Write(a.home.x - from.x); w.Write(a.home.y - from.y); w.Write(a.facing); w.Write(a.calm); w.Write(a.brood); } }
+    public void Write(BinaryWriter w, List<Actor> of = null, Vector2 from = default) { var all = (of ?? list).FindAll(a => !a.Dead); w.Write(all.Count); foreach (var a in all) { w.Write(a.type.id); w.Write(a.x - from.x); w.Write(a.y - from.y); w.Write(a.life); w.Write(a.home.x - from.x); w.Write(a.home.y - from.y); w.Write(a.facing * (a.look + 2)); w.Write(a.calm); w.Write(a.brood); } }
     public void Read(BinaryReader r, Vector2 from = default)
     {
-        for (int n = r.ReadInt32(); n > 0; n--) { var t = ActorType.Of(r.ReadString()); var a = new Actor { type = t, x = r.ReadSingle() + from.x, y = r.ReadSingle() + from.y, life = r.ReadSingle(), home = new Vector2(r.ReadSingle() + from.x, r.ReadSingle() + from.y), facing = r.ReadInt32() < 0 ? -1 : 1, calm = r.ReadInt32(), brood = r.ReadInt32() }; a.goal = a.home; if (t == null) continue; a.state = t.lies ? Actor.State.Rests : Actor.State.Wanders; a.life = Mathf.Clamp(a.life, 1, t.life); list.Add(a); }
+        for (int n = r.ReadInt32(); n > 0; n--) { var t = ActorType.Of(r.ReadString()); int side; var a = new Actor { type = t, x = r.ReadSingle() + from.x, y = r.ReadSingle() + from.y, life = r.ReadSingle(), home = new Vector2(r.ReadSingle() + from.x, r.ReadSingle() + from.y), facing = (side = r.ReadInt32()) < 0 ? -1 : 1, calm = r.ReadInt32(), brood = r.ReadInt32() }; a.goal = a.home; if (Math.Abs(side) > 1) a.look = Math.Abs(side) - 2; if (t == null) continue;      // (with the way it faced goes which one it was; before there were any, only that)
+            a.state = t.lies ? Actor.State.Rests : Actor.State.Wanders; a.life = Mathf.Clamp(a.life, 1, t.life); list.Add(a); }
     }
 }

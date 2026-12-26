@@ -8,7 +8,7 @@ const NOISE = `
 float hash(vec3 p){ p=fract(p*.3183099+vec3(.1,.17,.13)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float noise(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
 float fbm(vec3 p){ return noise(p)*.52+noise(p*2.03+3.1)*.29+noise(p*4.1+7.7)*.19; }`;
-const shared = { uWear: { value: 1 }, uGlow: { value: .35 }, uTime: { value: 0 }, uCalm: { value: 1 } };      // uCalm: how much of the grain is left; for so few cells as in the game, less
+const shared = { uWear: { value: 1 }, uGlow: { value: .35 }, uTime: { value: 0 }, uCalm: { value: 1 }, uBorn: { value: 0 }, uSmall: { value: 0 } };      // uCalm: how much of the grain is left; for so few cells as in the game, less. uBorn: where its stains fall, in each others; uSmall: seen as small as in the game, where only what is large is seen
 const hex = c => new THREE.Color(c);
 function paint(o) {
   return new THREE.ShaderMaterial({
@@ -16,18 +16,18 @@ function paint(o) {
     uniforms: { ...shared, uBase: { value: hex(o.base) }, uDark: { value: hex(o.dark) }, uRust: { value: hex(o.rust || o.dark) }, uMoss: { value: hex(o.moss || o.base) }, uRim: { value: hex(o.rim || o.base) }, uFlesh: { value: hex(o.flesh || o.base) }, uSpec: { value: o.spec ?? .35 }, uBump: { value: o.bump ?? .5 }, uVein: { value: o.vein || 0 }, uShine: { value: o.shine || 0 }, uSeed: { value: o.seed || 0 }, uScale: { value: o.scale || 1 } },
     vertexShader: `attribute float aEdge, aGroove, aFlesh; varying vec3 vP, vN, vV; varying float vE, vG, vF, vZ; uniform float uSeed;
       void main(){ vP=position+uSeed*7.; vN=normalMatrix*normal; vec4 m=modelViewMatrix*vec4(position,1.); vV=-m.xyz; vE=aEdge; vG=aGroove; vF=aFlesh; vZ=(modelMatrix*vec4(position,1.)).z; gl_Position=projectionMatrix*m; }`,
-    fragmentShader: NOISE + `varying vec3 vP, vN, vV; varying float vE, vG, vF, vZ; uniform vec3 uBase,uDark,uRust,uMoss,uRim,uFlesh; uniform float uWear,uGlow,uTime,uSpec,uBump,uVein,uShine,uScale; uniform mat3 normalMatrix; uniform float uCalm;
+    fragmentShader: NOISE + `varying vec3 vP, vN, vV; varying float vE, vG, vF, vZ; uniform vec3 uBase,uDark,uRust,uMoss,uRim,uFlesh; uniform float uWear,uGlow,uTime,uSpec,uBump,uVein,uShine,uScale; uniform mat3 normalMatrix; uniform float uCalm, uBorn, uSmall;
 #define uTurn normalMatrix
       void main(){
         vec3 q=vP*uScale; float big=fbm(q*.55), mid=fbm(q*1.35+11.), fine=mix(.5,fbm(q*3.1+5.),uCalm);
-        vec3 c=mix(uDark,uBase,smoothstep(.22,.62,big*.6+fine*.45)); c=mix(c,uRust,smoothstep(.5,.66,mid)*.85*uWear); c=mix(c,uMoss,smoothstep(.54,.66,fbm(q*1.8+31.)*.78+fine*.22)*.8*uWear); c=mix(c,uFlesh*(.65+.7*fine),vF);
+        vec3 c=mix(uDark,uBase,smoothstep(.22,.62,big*.6+fine*.45)); vec3 at=vec3(uBorn*3.7,uBorn*1.9,uBorn*5.3); float wide=(uWear-1.)*.13+uSmall*.05, rust=fbm(q*mix(1.35,.7,uSmall)+11.+at), moss=fbm(q*mix(1.8,.85,uSmall)+31.+at*1.7), much=min(1.,uWear*1.3); c=mix(c,uRust*(1.-.12*uSmall),smoothstep(.5-wide,.62-wide,rust)*.9*much); c=mix(c,uMoss*(1.-.22*uSmall),smoothstep(.54-wide,.65-wide,moss*.8+fine*.2)*.85*much); c=mix(c,uFlesh*(.65+.7*fine),vF);
         c=mix(c,uRim*(.75+.5*fine),smoothstep(.3,.9,vE)*.9); c*=1.-.86*vG;
         #define RELIEF(p) (noise((p)*2.6+9.)*.55+noise((p)*6.3+2.)*.22)
         float h=RELIEF(q); vec2 k_=vec2(.05,0.); vec3 slope=vec3(RELIEF(q+k_.xyy)-h,RELIEF(q+k_.yxy)-h,RELIEF(q+k_.yyx)-h)/.05, n=normalize(normalize(gl_FrontFacing?vN:-vN)-uTurn*slope*.42*uBump*uCalm);
         vec3 v=normalize(vV), l=normalize(vec3(-.35,.85,.55)); float d=dot(n,l), key=smoothstep(-.25,.95,d); vec3 light=vec3(.16,.19,.25)+vec3(.92,.86,.78)*key*key+vec3(.16,.10,.20)*max(0.,dot(n,vec3(.6,-.5,.3)));
         c*=light; float s=pow(max(0.,dot(n,normalize(l+v))),uShine>0.?90.:22.)*uSpec*(.3+.9*fine); c+=s*vec3(.80,.88,.84); c+=pow(1.-max(0.,dot(n,v)),3.)*vec3(.13,.19,.21)*(.4+.6*max(0.,n.y));
         c*=mix(.5,1.,smoothstep(-3.6,-.2,vZ));
-        if(uVein>0.){ float k=abs(fbm(vP*1.15+3.)-.47), w=smoothstep(.030,.004,k); c=mix(c,vec3(.72,1.,.22)*1.25,w*uGlow*uVein); c+=vec3(.35,.55,.08)*smoothstep(.13,.0,k)*uGlow*.55*uVein; }
+        if(uVein>0.){ float k=abs(fbm(vP*1.15+3.)-.47), w=smoothstep(.030+.07*uSmall,.004+.03*uSmall,k); c=mix(c,vec3(.72,1.,.22)*1.25,w*uGlow*uVein); c+=vec3(.35,.55,.08)*smoothstep(.13,.0,k)*uGlow*.55*uVein; }
         gl_FragColor=vec4(c,1.); }`
   });
 }
@@ -53,6 +53,10 @@ const joint = (long, a, b, bare) => sheet(18, 14, (u, v) => { const t = v * TAU,
 const orb = (rx, ry, rz, more) => sheet(26, 32, (u, v) => { const a = u * Math.PI, t = v * TAU, d = [Math.cos(a), Math.sin(a) * Math.cos(t), Math.sin(a) * Math.sin(t)], m = more ? more(...d, a, t) : {}; const k = m.k || 1; return { p: [d[0] * rx * k, d[1] * ry * k, d[2] * rz * k], e: m.e, g: m.g, f: m.f }; });
 
 const SKINS = { acaro: {}, acaro_acido: { base: '#8a9a5a', dark: '#3c4a24', rust: '#6b5a2a', moss: '#b6c23e', glow: '#b8ff3a' }, acaro_chispa: { base: '#6a86a8', dark: '#26344e', rust: '#5a4a6a', moss: '#57b6c8', glow: '#6fe6ff' } };
+// How each one is born: from where to where every setting goes. `variants`: so many, that share out each range among them in an order of its own, so that no two are alike and the ends are all there
+const BORN = { size: [24, 28], legs: [.75, .75], thorns: [.75, 1.5], eyes: [.75, .75], drool: [.3, .3], wear: [0, 1.4], glow: [0, 2] };
+const born = dice => { const o = {}; for (const k in BORN) o[k] = lerp(...BORN[k], dice()); o.born = Math.floor(dice() * 99); return o; };
+function variants(n) { const dice = chance(20), all = Array.from({ length: n }, () => ({})); for (const k in BORN) { const order = all.map((_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(dice() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } order.forEach((at, i) => all[at][k] = lerp(...BORN[k], i / (n - 1))); } all.forEach((o, i) => o.born = i * 7 % 13); return all; }
 function Mite() {
   const rig = new THREE.Group(), body = new THREE.Group(), rear = new THREE.Group(), head = new THREE.Group(), meshes = [], thorns = [], eyes = []; rig.add(body); body.add(rear, head); body.matrixAutoUpdate = true; const dice = chance(7);
   const add = (to, geo, mat, id) => { const m = new THREE.Mesh(geo, MATS[mat]); m.userData.id = id; meshes.push(m); to.add(m); return m; };
@@ -129,7 +133,7 @@ function Mite() {
     for (const [f, two, three, side] of feelers) { const w = Math.sin(t * 4.4 + side) * .12; f.rotation.set(0, -side * (.32 + raise * .4), -.1 + w + raise * .7); two.rotation.z = -.95 - w * 1.4; three.rotation.z = -.8 + w; }
     drool.forEach((d, k) => {
       const u = (t * .42 + k * .37) % 1, wet = 1 - over, l = (.3 + .4 * smooth(.25, .72, u) * (1 - smooth(.72, .78, u)) + raise * .2) * (k ? .55 : o.wide ? 1.9 : 1.25) * o.drool * wet + .001, fall = clamp((u - .74) / .26); d.o.rotation.z = -head.rotation.z - body.rotation.z - (o.tilt ?? (what === 'trepar' ? Math.PI / 2 : 0)); d.o.visible = wet > .1 && o.drool > 0 && (k === 0 || !o.wide && (k === 1 || raise > .3));
-      d.line.scale.set(o.wide || 1, l, o.wide || 1); d.line.position.y = -l / 2; d.drop.position.y = -l; d.drop.scale.setScalar((.35 + .5 * smooth(.2, .7, u)) * (o.wide ? 1.2 : 1)); d.falls.visible = fall > 0; d.falls.position.y = -.8 - fall * fall * 2.6; d.falls.scale.setScalar(o.wide ? 1.1 : .75); });
+      d.line.scale.set(o.wide || 1, l, o.wide || 1); d.line.position.y = -l / 2; d.drop.position.y = -l; d.drop.scale.setScalar((.35 + .5 * smooth(.2, .7, u)) * (o.wide ? 1.2 : 1)); d.falls.visible = fall > 0; d.falls.position.y = -.8 - fall * fall * 1.3; d.falls.scale.setScalar(o.wide ? 1.1 : .75); });
     for (const leg of legs) {
       const { n, side, rest, phase } = leg, f = leg.foot; let x = rest.x * (.55 + .45 * long), z = rest.z * (.6 + .4 * long), y;
       if (walks) { const k = (t * pace * 2 + phase) % 1, on_ = .62; if (k < on_) { x += lerp(.5, -.5, k / on_) * stride * 1.24; y = at(x); } else { const u = (k - on_) / (1 - on_); x += lerp(-.5, .5, smooth(0, 1, u)) * stride * 1.24; y = at(x) + Math.sin(u * Math.PI) * 1.05; } }
@@ -138,7 +142,7 @@ function Mite() {
       if (over > 0) { const c = V(rest.x * lerp(.75, .22, curl), lerp(.4, 3.1 + (n % 2) * .35, over) + (1 - curl) * over * 1.1, -side * lerp(3, .75 + .2 * n, curl)); const twitch = Math.sin(t * 23 + n * 2 + side) * .1 * over * (1 - smooth(1.6, 2.8, t % 4.2)); x = lerp(x, c.x + body.position.x, over); y = lerp(y, c.y + .4 + twitch, over); z = lerp(z, c.z, over); }
       f.set(x, y, z); reach(leg, f, long);
     }
-    for (const m of thorns) { const k = m.userData.keep ? 1 : Math.max(.001, o.thorns); m.scale.set(k, .6 + .4 * k, .6 + .4 * k); } for (const e of eyes) e.scale.setScalar(o.eyes); shared.uWear.value = o.wear; shared.uGlow.value = glow * o.glow * 1.6; shared.uTime.value = t; return { gone, at };
+    for (const m of thorns) { const k = m.userData.keep ? 1 : Math.max(.001, o.thorns); m.scale.set(k, .6 + .4 * k, .6 + .4 * k); } for (const e of eyes) e.scale.setScalar(o.eyes); shared.uWear.value = o.wear; shared.uBorn.value = o.born || 0; shared.uGlow.value = glow * o.glow * 1.6; shared.uTime.value = t; return { gone, at };
   }
   return { rig, meshes, pose, ground };
 }
