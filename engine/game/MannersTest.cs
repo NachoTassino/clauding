@@ -12,7 +12,7 @@ partial class SelfTest
     void Manners()
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } void End(string name, string how) { Add(name, wrong.Count == 0, wrong.Count == 0 ? how : "WRONG: " + string.Join(", ", wrong)); wrong.Clear(); }
-        Actor Put(string id, float x, float y = 13) => app.actors.Add(ActorType.Of(id), new Vector2(x, y)); void Set(float he = 300) { Bare(); app.actors = new Actors(app); app.hunted = app.immortal = true; app.armed = false; app.player.MoveTo((int)he, 12); Random.InitState(5); }
+        Actor Put(string id, float x, float y = 13) => app.actors.Add(ActorType.Of(id), new Vector2(x, y)); void Set(float he = 300) { Bare(); app.actors = new Actors(app); app.hunted = app.immortal = true; app.armed = false; app.player.MoveTo((int)he, 12); app.player.stains.Clear(); app.bodies.harms.all.Clear(); Random.InitState(5); }
         void Steps(int n, Func<bool> until = null, Action each = null) { for (int i = 0; i < n && !(until?.Invoke() ?? false); i++) { each?.Invoke(); app.Step(); } } bool Harmed() => app.bodies.harms.all.Exists(o => o.who == app.player);
         void Watch(float x, float y = 30) { app.armed = true; app.target = new Vector2(x, y); }
 

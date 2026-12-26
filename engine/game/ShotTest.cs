@@ -47,7 +47,7 @@ public partial class SelfTest
         app.player.MoveTo(100, 12); Fill(app.grid, Mat.Acid, 90, 12, 120, 30); app.immortal = true; for (int i = 0; i < 60; i++) app.Step(); float his = Told(app.player);
         // what hurts by the second comes to whole points, and all of it together is never less than it should be, nor a point more
         bool whole = true; foreach (int second in new[] { 1, 10, 15, 25, 35, 100, 400 }) { int owed = Cells.Rest, sum = 0; for (int i = 1; i <= 300; i++) { sum += Cells.Due(ref owed, second); whole &= sum == Mathf.CeilToInt(second * i / 60f - .0001f); } }
-        Add("numbers of harm add up within a second and a half", one == 1 && first == 3 && same && both == 6 && apart && last == 3 && gone && barrel == 3 && over != null && Mathf.Abs(over.over.x - 310) < 3 && over.over.y > 28 && his >= 33 && his <= 35 && whole,
+        Add("numbers of harm add up within a second and a half", one == 1 && first == 3 && same && both == 6 && apart && last == 3 && gone && barrel == 3 && over != null && Mathf.Abs(over.over.x - 310) < 3 && over.over.y > 28 && his >= 33 && his <= 38 && whole,
             "3, then " + both + " in the same number, then " + last + " in a new one; a barrel " + barrel + ", he in acid " + his.ToString("0"));
     }
 

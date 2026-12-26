@@ -12,7 +12,7 @@ public partial class App
     void Better(List<Thrown> out_)
     {
         for (int n = perks[Perk.Echo]; n > 0; n--) if (out_.Count > 0 && Dice.Next(2) == 0) foreach (var o in out_.ToArray()) out_.Add(new Thrown { what = o.what, turn = o.turn + 5, speed = o.speed, then = o.then });
-        float lucky = .1f * perks[Perk.Weak] + (perks.Has(Perk.Point) && actors.list.Exists(a => !a.Dead && a.Off(Heart) < 56) ? .4f * perks[Perk.Point] : 0); int by = (perks.Has(Perk.Edge) && player.Health <= 25 ? (int)Mathf.Pow(3, perks[Perk.Edge]) : 1) * (perks.Has(Perk.Glass) ? 5 : 1), aim = perks[Perk.Focused];
+        float lucky = .1f * perks[Perk.Weak] + (player.stains.Has(Stain.Blood) ? .05f : 0) + (perks.Has(Perk.Point) && actors.list.Exists(a => !a.Dead && a.Off(Heart) < 56) ? .4f * perks[Perk.Point] : 0); int by = (perks.Has(Perk.Edge) && player.Health <= 25 ? (int)Mathf.Pow(3, perks[Perk.Edge]) : 1) * (perks.Has(Perk.Glass) ? 5 : 1), aim = perks[Perk.Focused];
         var b = new Module { harm = 12 * aim, bounces = perks.Has(Perk.Bouncy) ? 3 : 0, life = perks.Has(Perk.Bouncy) ? 60 : 0 };
         var Soft = new Module { bounces = b.bounces, life = b.life }; var Plain = new Module(); Thrown One(Thrown o)
         {

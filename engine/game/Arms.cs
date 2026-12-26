@@ -55,10 +55,10 @@ public partial class App
     // what he begins with
     public void Kit()
     {
-        perks.Clear(); vigor = 0; run = new Run(); carried = null;
+        perks.Clear(); vigor = 0; run = new Run(); player?.stains.Clear(); learnt_.Clear(); lesson = default; carried = null;
         for (int i = 0; i < arms.Length; i++) arms[i] = Weapon.Born(WeaponType.All[i], Dice);
         System.Array.Clear(pack.items, 0, pack.items.Length); System.Array.Clear(pack.bag, 0, pack.bag.Length); held = 0;
-        pack.items[0] = Item.Rock; pack.bag[0] = Item.Rock; { int at = 1; foreach (var part in new Part[] { Module.Two, Module.Faster, Module.Homing, Projectile.Trigger, Projectile.Ball, Projectile.Orb, Projectile.Digger, Projectile.Bomb }) pack.bag[at++] = part; }
+        dust.Clear(); motes.Clear(); pack.items[0] = Item.Vacuum; pack.items[1] = Item.Rock; pack.bag[0] = Item.Rock; { int at = 1; foreach (var part in new Part[] { Module.Two, Module.Faster, Module.Homing, Projectile.Trigger, Projectile.Ball, Projectile.Orb, Projectile.Digger, Projectile.Bomb }) pack.bag[at++] = part; }
     }
 
     void Switch(Toolbar on)
@@ -73,7 +73,7 @@ public partial class App
     void Shoot()
     {
         for (int k = 0; k < arms.Length; k++) if (arms[k] is Weapon w) w.Step(.5f * perks[Perk.Overload] + (reaped > 0 ? w.most / 60 : 0), k == held); if (reaped > 0) reaped--;
-        if (armed && firing && !player.Dead && Gun != null)
+        if (armed && firing && !player.Dead && player.stains.stuck == 0 && Gun != null)
         {
             var out_ = new List<Thrown>();
             // (enough for anything, and what is left of it is not kept)
@@ -85,7 +85,7 @@ public partial class App
             foreach (var o in out_) shots.Launch(grid, Shoulder, angle, Muzzle, o); if (out_.Count > 0 && Gun.type.kick > 0) player.Thrust(-Aim.x * Gun.type.kick, -Aim.y * Gun.type.kick + (Gun.type.kick > 3 ? 1.5f : 0));
             if (out_.Count > 0) actors.Noise(Shoulder, 1, null); if (out_.Count > 0) Noise(out_[0].what.look == Projectile.Look.Beam ? "laser" : out_[0].what.look == Projectile.Look.Drop ? "chorro" : "disparo", Shoulder, .8f);
         }
-        Accompany(); shots.actors = actors; shots.veiled = level == null ? null : Veiled;
+        Vacuums(); Accompany(); shots.actors = actors; shots.veiled = level == null ? null : Veiled;
         Bend(); shots.Step(grid, bodies, exhaust);
         foreach (var (at, wide) in shots.struck) Noise(wide > 3 ? "estallido" : "impacto", at, wide > 3 ? .8f : .4f); shots.struck.Clear();
     }
@@ -105,7 +105,7 @@ public partial class App
     // the item in his hands flies where he aims, as an object like any other
     public void Throw()
     {
-        if (Handy == null || player.Dead) return;
+        if (Handy == null || Handy == Item.Vacuum || player.Dead) return;
         var way = Aim; float far = 0;
         while (far < 14 && !Shots.Stops(grid, Shoulder.x + way.x * (far + 5), Shoulder.y + way.y * (far + 5))) far++;
         var b = bodies.Drop(Shoulder + way * far, Prop.Of(Handy));

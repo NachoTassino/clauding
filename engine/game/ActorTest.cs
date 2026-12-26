@@ -13,7 +13,7 @@ partial class SelfTest
     void Living()
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } void End(string name, string how) { Add(name, wrong.Count == 0, wrong.Count == 0 ? how : "WRONG: " + string.Join(", ", wrong)); wrong.Clear(); }
-        Actor Put(string id, float x, float y = 13) => app.actors.Add(ActorType.Of(id), new Vector2(x, y)); void Set() { Bare(); app.actors = new Actors(app); app.hunted = false; app.immortal = false; app.player.MoveTo(20, 12); Random.InitState(5); }
+        Actor Put(string id, float x, float y = 13) => app.actors.Add(ActorType.Of(id), new Vector2(x, y)); void Set() { Bare(); app.actors = new Actors(app); app.hunted = false; app.immortal = false; app.player.MoveTo(20, 12); app.player.stains.Clear(); Random.InitState(5); }
         void Steps(int n, Func<bool> until = null) { for (int i = 0; i < n && !(until?.Invoke() ?? false); i++) app.Step(); }
 
         // each has its sheet; there are as many as were asked for, and of every level

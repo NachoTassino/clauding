@@ -220,6 +220,24 @@ Manteniendo la tecla de saltar (un toque corto solo salta). Sube a 150 celdas/s,
 
 En la sala empieza **inmortal** (botón o tecla I): el daño se ve y las explosiones lo empujan, pero no pierde vida.
 
+La partida termina cuando muere (`game/Run.cs`): a los dos segundos y medio se borra lo guardado, con su copia, y sale la pantalla "Moriste". En la sala de pruebas, que no es un nivel, vuelve a levantarse.
+
+## Manchas y estados
+
+Como en Noita: cada líquido cubre un porcentaje del cuerpo, y todos juntos no pasan de 100%. Pasado un mínimo, el efecto está entero. Lo que toca al cuerpo tapa lo que había, así que el agua limpia; moverse las sacude (unos 12 segundos caminando) y el fuego las seca. La tabla es `Stain.All` (`game/Sim/Stains.cs`) y vale igual para las criaturas.
+
+| Mancha | De qué viene | Qué hace |
+|---|---|---|
+| Mojado | agua, salmuera | no se prende fuego; la electricidad daña un 50% más |
+| Ensangrentado | herir de cerca | no se prende fuego; 5% de que un disparo pegue x5 |
+| Aceitado | aceite; herir máquinas de cerca | resbala; arde el triple de tiempo |
+| Intoxicado | ácido, ácido molecular, mercurio | pierde 2% de la vida máxima cada segundo y medio, hasta quedar en 5% |
+| Helado | líquido congelante | más lento; si además está mojado, se congela |
+| Embarrado | cemento | más lento; no se prende fuego |
+| Mareado | gas de hongos | izquierda y derecha al revés |
+
+Estados: en llamas (3,3 s, 2% de la vida por segundo; lo apaga el agua), electrocutado (0,7 s sin moverse) y congelado (2 s sin moverse; a una criatura congelada se le hace el doble de daño). Después de quedar inmóvil hay una pausa en la que no puede volver a pasar.
+
 ## Aire
 
 20 segundos de reserva. Baja cuando lo que le rodea la **cabeza** (tres celdas alrededor) no se puede respirar: cualquier líquido, un gas espeso (más del 40% de ese espacio; unas motas no cuentan) o polvo que le tapa la mitad de la cara. Sin aire pierde vida de a 1 punto, 10 por segundo. Al respirar se llena en 8 segundos; con **oxígeno** alrededor, en 2, incluso bajo el agua. La barra aparece cuando baja del 100%. Inmortal, el aire baja igual pero no muere.
@@ -399,6 +417,10 @@ Con el orden del de Noita (`Sim/Pack.cs` la lógica, `Menu.cs` la pantalla): arr
 
 La **roca** es el primer ítem: un objeto prearmado de piedra (`Prop.item` dice qué es en el inventario). Al tirarla es un cuerpo como cualquier otro: rompe vidrio, empuja y se puede volver a levantar.
 
+### Aspiradora
+
+Es un ítem con el que se empieza y que no se puede tirar (`game/Vacuum.cs`). Clic: toma polvo de la superficie, grano por grano, en un cono de 78 celdas de largo; no atraviesa paredes. Clic derecho: lo suelta mezclado, a presión. Entran 1500 granos. El oro no se guarda ahí: va al jugador.
+
 ## Agua
 
 Color medido en una captura del usuario de Noita: verde azulado muy apagado (49, 87, 76), que tapa un 62% de lo que hay atrás; acá, sobre fondo oscuro, casi sin grano. La celda de arriba de todo líquido brilla en trazos cortados que cambian despacio, más en agua y salmuera.
@@ -471,6 +493,14 @@ De los 60 pensados faltan los que necesitan algo que no hay: curarse (Último al
 **Hacia dónde está el portal** (pedido, 2026-12-26): un punto blanco gira a 120 celdas del jugador y apunta siempre al anillo; más cerca que eso, queda sobre él. No se puede apagar (`App.Points`).
 
 M muestra el mapa entero (para probar). El portal lleva a otro mapa.
+
+### Las dos últimas capas
+
+`game/Level/Layers.cs`, después de las estructuras y los altares. **Criaturas:** entre 84 y 100 grupos, lejos entre sí y del principio, nunca dentro de una estructura. Cada fila de `Map.Kinds` dice quiénes son, a qué profundidad, cuánto espacio necesitan, en qué piedra hay más y cerca de qué estructura. El 70% de los altares con arma tiene quién lo cuide. **Decoración:** cada fila de `Map.Growths` es algo sin uso que nace del suelo o cuelga del techo, por manchones. Todo aparece una sola vez, cuando su lugar entra en la ventana, fuera de la vista.
+
+### Curarse, reforzar el traje y el oro
+
+En la sala del portal hay una cuarta cápsula, que cura todo y suma 25 de vida máxima, una vez por nivel. Los talleres abandonados (2 a 4 por nivel; 3 o más en uno de cada cinco) tienen una cápsula vieja que suma 15 y no cura. Del otro lado del portal está el dios sin nombre: recibe 200 de oro y cambia las tres mejoras; cada vez pide el doble. Solo antes de elegir una.
 
 ## Qué se actualiza y cuándo
 

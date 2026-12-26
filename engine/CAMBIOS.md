@@ -11,6 +11,16 @@
 - 36 proyectiles nuevos: los que ya había, con gatillo o con temporizador.
 - Altares de la piedra del portal, repartidos por las cuevas, con un módulo o un arma en cada uno.
 - Explosiones nuevas: miles de chispas y fuego de vida corta, un destello que ilumina la cueva, y una onda que tira todo lo que alcanza. Ya no dejan escombros.
+- Morir termina la partida: se borra lo guardado y hay que empezar otra. Una pantalla dice qué te mató, hasta qué nivel llegaste, cuánto duraste y a cuántos venciste.
+- Una cápsula de curación en la sala del portal, una vez por nivel: cura todo y suma 25 de vida máxima. No cuenta como la mejora que elegís.
+- Talleres abandonados, de 2 a 4 por nivel, cada uno con una cápsula vieja que suma 15 de vida máxima y no cura.
+- El dios sin nombre, en la sala del portal: por 200 de oro cambia las tres mejoras por otras. Cada vez pide el doble, y en el nivel siguiente vuelve a 200.
+- El oro, la vida y la vida máxima pasan de un nivel al siguiente.
+- Unos 90 grupos de criaturas en las cuevas, según la profundidad, el espacio, la piedra y lo que haya cerca. Algunos cuidan un altar.
+- Las cuevas tienen estalactitas, raíces, hongos, cristales, piedras, huesos y cosas que alguien dejó. Son decoración.
+- Manchas y estados, para vos y para las criaturas: mojado, ensangrentado, aceitado, intoxicado, helado, embarrado, mareado, en llamas, electrocutado y congelado.
+- Una aspiradora de polvo desde el principio: guarda hasta 1500 granos mezclados y los suelta a presión.
+- El ciempiés ya no se queda yendo y viniendo sobre la misma pared.
 - 36 perks, que se conservan de un nivel al otro y se guardan con la partida.
 - Las partidas guardadas en un nivel con la 0.2.0 no se pueden abrir: la sala del portal cambió de forma.
 

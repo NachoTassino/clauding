@@ -250,7 +250,7 @@ public partial class App : Script
         jumped = false;
         for (int k = 0; k < Mathf.Min(3, player.Taken.Count); k++) { var (x, y) = player.Taken[Random.Range(0, player.Taken.Count)]; exhaust.Spark(new Vector2(x + .5f, y + .5f), new Color(1, .85f, .3f), new Color(.7f, .4f, .05f)); }
         exhaust.Step(grid, player, figure.Facing);
-        actors.Step(); Bettered(); Shoot();
+        actors.Step(); Bettered(); Stained(); Shoot();
         bodies.Step(player.Dead ? null : player);
         bodies.Show(exhaust);
         if (player.Took > 0) { Repay(player.Took); var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * (1 - .6f * figure.Lying))); he.Took = 0; }
@@ -324,7 +324,7 @@ public partial class App : Script
         }
         if (!pressed && !erasing) Finish();
     }
-    bool pressed, erasing;                           // a button went down in the room, not on the bar nor the menu, and is still down
+    internal bool pressed, erasing;                           // a button went down in the room, not on the bar nor the menu, and is still down
     bool left, right;                                // the buttons, as they were the last time
 
     // what the buttons of the mouse do where the pointer is: the bar first, then the menu, then the weapon in his hands
@@ -629,7 +629,7 @@ public partial class App : Script
         // (by the card, a block that is as it was when it was last painted, and has nothing in it that changes by itself, is not painted again)
         if (!holes) Parallel.For(low, top, y => Paint(y, from, to));
         else { var (cx, cy) = Corner; Parallel.For(0, (bx1 - bx0) * (by1 - by0), n => { int bx = bx0 + n % (bx1 - bx0), by = by0 + n / (bx1 - bx0); painted.Block(grid, pixels, bx, by, bx + cx / B, by + cy / B, Paint); }); }
-        Decorated(pixels, from, to, low, top); Cabins(from, to, low, top);
+        Decorated(pixels, from, to, low, top); Cabins(from, to, low, top); if (motes.Count > 0) Motes((x, y, c, much) => { if (x >= from && x < to && y >= low && y < top && grid.In(x, y)) pixels[y * W + x] = c; });
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
         bodies.Shine(pixels, glow, from, to);
         veil.behind = back; veil.Lay(pixels, bodies, from, to, low, top);
@@ -718,10 +718,10 @@ public partial class App : Script
         if (player.Dead) { figure.Upright(); sight?.Look(new Vector2(figure.Facing, 0), false, dt); return; }
         // (what lies on him is no ground to him)
         bool Solid(int x, int y) { if (player.Down && (grid.Holds(player.Cx + Player.Wide / 2 + x, player.Cy + y) || player.Sunk >= 2 && y >= 0 && grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y) == Kind.Powder)) return false; var kind = grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y); return (kind == Kind.Static || kind == Kind.Powder) && grid.Get(player.Cx + Player.Wide / 2 + x, player.Cy + y) != Mat.Actor; }
-        figure.aim = armed ? Aim : (Vector2?)null; figure.gunned = Gun != null; figure.stoned = Handy != null;
+        figure.aim = armed ? Aim : (Vector2?)null; figure.gunned = Gun != null || Handy == Item.Vacuum; figure.stoned = Handy != null && Handy != Item.Vacuum;
         figure.falls = player.Down ? player.Falls < 0 ? -1 : 1 : 0; figure.rising = player.Rising; figure.shoved = player.Staggers;
         sight?.Look(armed ? Aim : new Vector2(figure.Facing, 0), !player.Dead, dt);
-        figure.Pose(dt, new Vector2(player.Vx, player.Vy) * 60, player.Grounded, player.Submerged, player.Pain, Solid);
+        figure.Pose(dt, new Vector2(player.Vx, player.Vy) * 60, player.Grounded, player.Submerged, player.Pain, Solid); Tint();
     }
 
     void OnGUI()
@@ -781,9 +781,9 @@ public partial class App : Script
         if (Options.now.panel && !(armed && menu.open) && Event.current.type == EventType.Repaint) bar.Panel(Meter.rows);
         bar.Draw(Pointer, armed ? "Clic disparar   Clic derecho tirar el ítem   1 a 8 o rueda elegir   " + Input.Name(KeyCode.E) + " levantar   " + Input.Name(KeyCode.Tab) + " inventario   " + Input.Name(KeyCode.LeftControl) + " dibujar     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse" + (level != null ? "   " + Input.Name(KeyCode.M) + " mapa" : "") + "   Z ver más lejos   G jugador al mouse   C reiniciar   ESC pausa" : "" + Input.Name(KeyCode.LeftControl) + " disparar   " + Input.Name(KeyCode.Tab) + " inventario   1 a 0 lo que está a mano   F1 a F8 categorías   Rueda pincel   SHIFT trazo recto" + (level != null ? "   " + Input.Name(KeyCode.M) + " mapa" : "") + "   Z ver más lejos     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse   G jugador al mouse   B caja   ESC pausa", Pointed(), armed ? null : tool == Tool.Place ? summon?.name ?? placing.name : tool == Tool.Eraser ? "Goma  ·  " + radius : tool == Tool.Draw ? NameOf(brush) + "  ·  " + radius : null);
         if (armed && Gun != null) bar.Gauge(2, Gun.energy / Gun.most, "Energía " + Mathf.FloorToInt(Gun.energy) + " / " + Gun.most, new Color(.2f, .25f, .45f), new Color(.2f, .5f, .8f));
-        if (player.Air < 1 && !player.Dead) bar.Gauge(armed && Gun != null ? 3 : 2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
-        if (player.Gold > 0) bar.Gauge(2 + (armed && Gun != null ? 1 : 0) + (player.Air < 1 && !player.Dead ? 1 : 0), 1, "Oro " + player.Gold, new Color(.5f, .35f, .08f), new Color(.62f, .43f, .1f));
-        bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
+        if (Sucks) Dusty(2); if (player.Air < 1 && !player.Dead) bar.Gauge(armed && (Gun != null || Sucks) ? 3 : 2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
+        if (player.Gold > 0) bar.Gauge(2 + (armed && (Gun != null || Sucks) ? 1 : 0) + (player.Air < 1 && !player.Dead ? 1 : 0), 1, "Oro " + player.Gold, new Color(.5f, .35f, .08f), new Color(.62f, .43f, .1f));
+        Tell(2 + (armed && (Gun != null || Sucks) ? 1 : 0) + (player.Air < 1 && !player.Dead ? 1 : 0) + (player.Gold > 0 ? 1 : 0)); bar.Gauge(1, player.Fuel, "Plasma " + Mathf.CeilToInt(player.Fuel * 100) + "%" + (endless ? "  (infinito)" : ""), new Color(.4f, .2f, .65f), new Color(.3f, .45f, .85f));
         bar.Gauge(0, player.Health / (float)player.Most, player.Dead ? "Muerto" : "Vida " + player.Health + (immortal ? "  (inmortal)" : ""), new Color(.75f, .15f, .15f), new Color(.2f, .55f, .25f));
         if (perks.Any && Event.current.type == EventType.Repaint) Worn();
         if (armed) menu.Draw(Pointer);

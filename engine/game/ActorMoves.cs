@@ -63,6 +63,8 @@ public partial class Actors
     Vector2 Steer(Actor a, Vector2 to)
     {
         var t = a.type; var d = to - a.Middle; if (d.magnitude < 6) return default;
+        // (one that digs and goes up and down the same wall for three seconds goes straight there for one and a half)
+        if (t.digs && a.Crawls) { if (d.magnitude < a.nearest - 4 || a.state != Actor.State.Hunts) (a.nearest, a.lost) = (d.magnitude, 0); else if (++a.lost > 270) (a.nearest, a.lost) = (d.magnitude, 0); if (a.lost > 180) return d.normalized; }
         if (t.gait == Gait.Flies && d.magnitude < 260 && Clear(a.Middle, to) && Clear(a.Middle + new Vector2(0, a.H * .5f), to + new Vector2(0, a.H * .5f)) && Clear(a.Middle - new Vector2(0, a.H * .5f), to - new Vector2(0, a.H * .4f))) { a.way = null; return d.normalized; }
         if ((a.way == null || --a.asked <= 0) && paths < Paths)
         {
@@ -137,7 +139,7 @@ public partial class Actors
         // what it is after lies off what it holds on to, and under it: it lets go
         if (way != default && way.y < -.5f && Vector2.Dot(up, way) > .75f && up.y < .3f) { if (++a.loose > 14) { a.loose = 0; a.held = 9; a.vx = up.x * 1.2f; a.vy = 0; return; } } else a.loose = 0;
         var want = up * Mathf.Clamp((high - near) * .3f, -1.4f, 1.4f); if (way != default) want += along * (a.facing * speed); a.vx = Mathf.Lerp(a.vx, want.x, .45f); a.vy = Mathf.Lerp(a.vy, want.y, .45f);
-        float wx = a.x, wy = a.y; bool digs = a.type.digs && way != default && Mathf.Abs(on) < .6f && Vector2.Dot(up, way) < -.5f; if (digs) { (a.vx, a.vy) = (way.x * speed * .6f, way.y * speed * .6f); if (a.age % 6 == 0) Dig(a, way); }
+        float wx = a.x, wy = a.y; bool digs = a.type.digs && way != default && (a.lost > 180 || Mathf.Abs(on) < .6f && Vector2.Dot(up, way) < -.5f); if (digs) { (a.vx, a.vy) = (way.x * speed * .6f, way.y * speed * .6f); if (a.age % 6 == 0) Dig(a, way); }
         if (!Goes(a, a.vx, a.vy)) { if (!Goes(a, along.x * a.facing * speed + up.x * .8f, along.y * a.facing * speed + up.y * .8f)) Goes(a, up.x, up.y); }
         float went = Mathf.Sqrt((a.x - wx) * (a.x - wx) + (a.y - wy) * (a.y - wy)); a.stride += went;
         if (way != default && !digs && went < speed * .25f) { a.stuck++; if (a.type.digs && a.stuck % 6 == 0) Dig(a, way); if (a.stuck > 24) { a.stuck = 0; a.way = null; a.facing = -a.facing; } } else if (a.stuck > 0) a.stuck--; if (!Fits(a, a.x, a.y)) Free(a);

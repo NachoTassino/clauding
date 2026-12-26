@@ -7,6 +7,8 @@ namespace Core
     {
         public string name, about;
         public static readonly Item Rock = new Item { name = "Roca", about = "Clic derecho: tirarla. Rompe vidrio y empuja objetos" };
+        public static readonly Item Vacuum = new Item { name = "Aspiradora", about = "Clic: aspira el polvo que tengas adelante. Clic derecho: lo suelta a presión" };      // see Vacuum
+        public static readonly Item[] All = { Rock, Vacuum };
     }
 
     public enum Place { Arm, Item, Bag, Slot, Shelf }      // the last is the catalogue's: see Menu

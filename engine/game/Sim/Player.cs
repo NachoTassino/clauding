@@ -24,6 +24,7 @@ namespace Core
         public int Cy => atY;
 
         public const int Full = 100;
+        public readonly Stains stains = new Stains();     // what he is covered with, whether he burns, and whether he can move
         public Perks has = new Perks();                   // what he was made better with
         public int Vigor;                                 // the health at most that he has gained in this run, over what he began with: see Pods
         public int Most => (Full + Vigor + Full / 2 * has[Perk.Organ]) / (has.Has(Perk.Glass) ? 2 : 1);      // the health he has when whole
@@ -75,7 +76,7 @@ namespace Core
             wading = false; Upright();
             while (y < grid.H && !Fits(x, y)) y++;       // never into rock or sand: up to the first room for it
             if (y >= grid.H) return;
-            if (Dead) { waiting = 0; Health = Most; Pain = 0; }
+            if (Dead) { waiting = 0; Health = Most; Pain = 0; stains.Clear(); }
             Air = 1; foul = 0;
             X = x; Y = y; Vx = Vy = 0; flung = false;
             Write(x, y, 0);
@@ -88,11 +89,14 @@ namespace Core
         void Feel()
         {
             Pain = Math.Max(0, Pain - .05f);
-            int sum = 0, worst = 0; var what = Mat.Air;
-            void Touch(int x, int y) { int harm = grid.Harm(x, y); if (harm > 0 && has.Any && Bears(x, y)) return; if (harm > worst) what = grid.OnFire(y * grid.W + x) ? Mat.Fire : grid.charge[y * grid.W + x] != 0 ? Mat.Spark : grid.Get(x, y); sum += harm; worst = Math.Max(worst, harm); }
+            int sum = 0, worst = 0, cells = 0; var what = Mat.Air;
+            void Touch(int x, int y) { cells++; if (grid.In(x, y)) { int i = y * grid.W + x; byte m = grid.mat[i]; if (Stain.Of[m] > 0) stains.near[Stain.Of[m] - 1]++; if (grid.OnFire(i) || (Mat)m is Mat.Fire or Mat.Lava or Mat.Plasma || Material.All[m].sets != Mat.Air && Material.All[m].harm > 0) stains.hot++; else if (grid.charge[i] != 0 && (Mat)m != Mat.Crystal) stains.live++; } int harm = grid.Harm(x, y); if (harm > 0 && has.Any && Bears(x, y)) return; if (harm > worst) what = grid.OnFire(y * grid.W + x) ? Mat.Fire : grid.charge[y * grid.W + x] != 0 ? Mat.Spark : grid.Get(x, y); sum += harm; worst = Math.Max(worst, harm); }
             var (bx, by, bw, bh) = Self;
             for (int dy = 0; dy < bh; dy++) { Touch(bx - 1, by + dy); Touch(bx + bw, by + dy); }
             for (int dx = 0; dx < bw; dx++) { Touch(bx + dx, by - 1); Touch(bx + dx, by + bh); if (Down) Touch(bx + dx, by); }      // (lying he is out of the grid, and what lies on the ground is where he is)
+            if (what == Mat.Spark && stains.Shocks > 1) { sum = sum * 3 / 2; worst = worst * 3 / 2; } if (!Safe) stains.Step(cells, (float)Math.Sqrt(Vx * Vx + Vy * Vy), Submerged, has.Has(Perk.Fireproof) || has.Has(Perk.Frost), has.Has(Perk.Insulated) || has.Has(Perk.Live), has.Has(Perk.Frost), has.Has(Perk.Sealed));
+            // burning takes a little of all he can have; what poisons him, too, but never the last of it
+            if (stains.burning % 30 == 1) { Pain = 1; if (what == Mat.Air) Cause = "el fuego"; Lose(Math.Max(1, Most / 100)); if (Dead) return; } if (stains.Poisons && Health > Most / 20) { Pain = Math.Max(Pain, .5f); Cause = "el veneno"; Lose(Math.Min(Health - 1, Math.Max(1, Most / 50))); }
             int hurt = Cells.Due(ref owed, Math.Min(worst, (sum + Wide - 1) / Wide));      // as many cells as he is wide are enough for all of it
 
             if (grid.Dosed > 0) { hurt += 2 * grid.Dosed; worst = 1; grid.Dosed = 0; }      // radiation goes into him, rather than touch him
@@ -274,7 +278,7 @@ namespace Core
         // one step of 1/60 s. walk: -1, 0 or 1. jump: pressed just now. swim: the same key held. dive: the down key held
         public void Step(int walk, bool jump, bool swim, bool dive = false)
         {
-            Taken.Clear(); Stomped = 0; float quick = 1 + .4f * has[Perk.Legs], stroke = Stroke * (has.Has(Perk.Gills) ? 1.2f : 1), jumps = Jump * (has.Has(Perk.Lead) ? .8f : 1), climbs = Jump * (1 + .75f * has[Perk.Nozzle]); int tank = Tank << has[Perk.Tank];
+            Taken.Clear(); Stomped = 0; if (stains.Any) { if (stains.stuck > 0) { walk = 0; jump = swim = dive = false; } if (stains.Has(Stain.Dizzy)) walk = -walk; } float quick = (1 + .4f * has[Perk.Legs]) * stains.Slows * (stains.burning > 0 ? 1.15f : 1), stroke = Stroke * (has.Has(Perk.Gills) ? 1.2f : 1), jumps = Jump * (has.Has(Perk.Lead) ? .8f : 1) * (.5f + .5f * stains.Slows), climbs = Jump * (1 + .75f * has[Perk.Nozzle]); int tank = Tank << has[Perk.Tank];
             if (Dead) { if (Ends && waiting == 2) return; if (--waiting == 0) { Health = Most; Pain = 0; MoveTo(homeX, homeY); } return; }
             if (Immortal) Health = Most; else if (Health > Most) Health = Most;
             Feel();
@@ -320,7 +324,7 @@ namespace Core
                 if (Fits(cx + d, cy) && Fits(cx + 3 * d, cy - steep)) { slip = d; Grounded = false; }
             // thrown by an explosion he goes on until he comes down, whatever he does with his legs
             if (Grounded && Vy <= 0 || s > .5f) flung = false;
-            float want = walk * Run * quick * (1 - .5f * s), grip = flung ? .02f : shoved > 0 ? Footing : Grounded ? .7f : .35f;
+            float want = walk * Run * quick * (1 - .5f * s), grip = flung ? .02f : shoved > 0 ? Footing : Grounded ? stains.Has(Stain.Oil) ? .05f : .7f : .35f;
             if (shoved > 0) shoved--;
             Vx += Math.Max(-grip, Math.Min(grip, want - Vx));
 

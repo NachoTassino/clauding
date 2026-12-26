@@ -80,7 +80,7 @@ public partial class App
     }
     void Give_(int k)
     {
-        pods.told = 0; pods.last = k; pods.used[k] = true; Noise("capsula_mejora", Heart); shots.Ring(Heart, 26, Hue_(k)); if (k >= Pods.Perks_) { vigor += k == Pods.Heals ? Pods.Whole : Pods.Better; player.Vigor = vigor; if (k == Pods.Heals) player.Whole(9999); return; }
+        pods.told = 0; pods.last = k; pods.used[k] = true; Noise("capsula_mejora", Heart); shots.Ring(Heart, 26, Hue_(k)); if (k >= Pods.Perks_) { vigor += k == Pods.Heals ? Pods.Whole : Pods.Better; player.Vigor = vigor; if (k == Pods.Heals) { player.Whole(9999); player.stains.Clear(); } return; }
         var p = pods.offers[k]; pods.taken = p; pods.given.Clear(); if (p == Perk.Gamble) pods.given.AddRange(perks.Offer(2, Dice, p)); else pods.given.Add(p);
         foreach (var g in pods.given) { int was = player.Most; perks.Add(g); player.Whole(Math.Max(0, player.Most - was)); }
     }

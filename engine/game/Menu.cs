@@ -64,7 +64,7 @@ public class Menu
         const float Near = Aisle + 14, Far = Near + 9 * Pace;
         int shots = Array.FindAll(Part.All, p => p.sort == Sort.Projectile).Length, still = Array.FindAll(Part.All, p => p.sort == Sort.Static).Length; Kind(Near, 17, Sort.Projectile); y += (shots + 16) / 17 * Pace + 34; Kind(Near, 8, Sort.Static); Kind(Far, 8, Sort.Matter); y += (still + 7) / 8 * Pace + 34;
         Kind(Near, 17, Sort.Modifier); y += Pace + 34; Kind(Near, 7, Sort.Multiple); Kind(Far, 7, Sort.Utility); y += Pace + 34; Kind(Near, 7, Sort.Other); Kind(Far, 7, Sort.Passive); y += Pace + 34;
-        var byLevel = new List<WeaponType>(WeaponType.All); byLevel.Sort((a, b) => a.level != b.level ? a.level - b.level : a.family - b.family); Row(Near, 17, "ARMAS", "por nivel, del 1 al 8", 0x22222a, byLevel.ConvertAll(t => (object)new Weapon(t, dice)).ToArray()); y += 3 * Pace + 34; Row(Near, 17, "ÍTEMS", "", 0x22222a, new object[] { Item.Rock }); y += Pace + 34;
+        var byLevel = new List<WeaponType>(WeaponType.All); byLevel.Sort((a, b) => a.level != b.level ? a.level - b.level : a.family - b.family); Row(Near, 17, "ARMAS", "por nivel, del 1 al 8", 0x22222a, byLevel.ConvertAll(t => (object)new Weapon(t, dice)).ToArray()); y += 3 * Pace + 34; Row(Near, 17, "ÍTEMS", "", 0x22222a, Array.ConvertAll(Item.All, i => (object)i)); y += Pace + 34;
         float x = Aisle + 12; y += 6;
         void Button(string text, float wide, Action does, Func<bool> lit = null) { buttons.Add((text, new Rect(x, y, wide, 34), does, lit)); x += wide + 12; }
         Button("Energía infinita", 170, () => app.limitless = !app.limitless, () => app.limitless);
@@ -132,7 +132,7 @@ public class Menu
     Texture2D Picture(object thing)
     {
         if (thing is Weapon w) return Picture(App.Drawings[(int)w.type.family]);
-        if (thing is Item item) return pictures.TryGetValue(item.name, out var p) ? p : pictures[item.name] = Prop.Of(item).Icon();
+        if (thing is Item item) return pictures.TryGetValue(item.name, out var p) ? p : pictures[item.name] = item == Item.Vacuum ? Toolbar.Icon("............/..........##/.........###/..####..####/.#++++######/.#+..+####+#/.#+..+###.##/.#++++##..../..####....../..#..#....../............/............") : Prop.Of(item).Icon();
         var part = (Part)thing; return pictures.TryGetValue(part.name, out var q) ? q : pictures[part.name] = Icons.Of(part);
     }
     static Color Of(uint c) => new Color((c >> 16) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);

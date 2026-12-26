@@ -11,6 +11,7 @@ using Vector3 = Engine.Vector3;
 // hear and are done moves them from one state to another, and each goes after those of the sides that are not its own, not only after him
 public class Actor
 {
+    public readonly Stains stains = new Stains(); internal float nearest = 9999; internal int lost;      // of who digs: how near it has got, and for how long it has got no nearer
     public enum State { Rests, Wanders, Looks, Hunts, Flees, Dead }
     public ActorType type; public float x, y, vx, vy, life; public State state; public int facing = 1, age, id; static int made;      // x, the middle of it; y, its feet
     public Actor foe; public bool him;                   // whom it goes after: another, or him
@@ -74,7 +75,9 @@ public partial class Actors
             var a = list[i]; he.By = a.type.name; a.age++; if (a.flash > 0) a.flash--; a.awake = Mathf.Abs(a.x - here.x) < Awake && Mathf.Abs(a.y - here.y) < Awake && grid.Live((int)a.x, (int)a.y); if (!a.awake) { a.body?.Hold(true); continue; }
             if (a.Dead) { if (a.body == null) Falls(a); else { a.body.Step(grid, he, list); var m = a.body.Middle; a.x = m.x; a.y = m.y - a.H * .5f; if (float.IsNaN(a.x + a.y)) a.still = Lies; } if (++a.still > Lies) { a.body?.Gone(); list.RemoveAt(i); } continue; }
             Feels(a); if (a.Dead) continue; Leaves(a); if (a.type.trails && (a.trail.Count == 0 || (a.trail[^1].p - a.Middle).magnitude > 2)) { float r = a.tilt * Mathf.Deg2Rad; a.trail.Add((a.Middle, new Vector2(-Mathf.Sin(r), Mathf.Cos(r)))); if (a.trail.Count > 60) a.trail.RemoveAt(0); } if (a.foe != null && (a.foe.Dead || !list.Contains(a.foe))) a.foe = null; if (a.him && !There) a.him = false;
-            if (++a.thinks % 11 == 0) Looks(a); a.since++; Acts(a);
+            if (++a.thinks % 11 == 0) Looks(a); a.since++;
+            // stunned or in ice it does nothing; and what slows it leaves it still some steps
+            var on = a.stains; if (on.stuck > 0) { a.vx *= .8f; if (a.type.gait != Gait.Stands) Fall(a); a.strike = 0; } else if (on.Slows < 1 && a.age * 7919 % 100 >= on.Slows * 100) continue; else Acts(a);
         }
     }
 
@@ -114,15 +117,15 @@ public partial class Actors
     // ---- what it touches, and what goes off near it
     void Feels(Actor a)
     {
-        var t = a.type; int x0 = Mathf.FloorToInt(a.X0), y0 = Mathf.FloorToInt(a.y), sum = 0, worst = 0, wet = 0, head = 0, foul = 0; bool hot = false;
+        var t = a.type; int x0 = Mathf.FloorToInt(a.X0), y0 = Mathf.FloorToInt(a.y), sum = 0, worst = 0, wet = 0, head = 0, foul = 0, cells = 0; bool hot = false;
         void Touch(int x, int y, bool top)
         {
-            if (!grid.In(x, y)) return; int i = y * grid.W + x; byte m = grid.mat[i]; if (top) { head++; if (Kinds[m] is Kind.Liquid or Kind.Gas && m != (byte)Mat.Oxygen || Kinds[m] == Kind.Powder) foul++; } if (m == 0 && grid.charge[i] == 0) return; if (Kinds[m] == Kind.Liquid) wet++; int harm = grid.Harm(x, y); if (harm == 0) return;
+            if (!grid.In(x, y)) return; int i = y * grid.W + x; byte m = grid.mat[i]; cells++; if (Core.Stain.Of[m] > 0) a.stains.near[Core.Stain.Of[m] - 1]++; if (grid.charge[i] != 0 && m != (byte)Mat.Crystal) a.stains.live++; if (top) { head++; if (Kinds[m] is Kind.Liquid or Kind.Gas && m != (byte)Mat.Oxygen || Kinds[m] == Kind.Powder) foul++; } if (m == 0 && grid.charge[i] == 0) return; if (Kinds[m] == Kind.Liquid) wet++; int harm = grid.Harm(x, y); if (harm == 0) return;
             bool heat = grid.OnFire(i) || (Mat)m is Mat.Fire or Mat.Lava or Mat.Plasma || Core.Material.All[m].sets != Mat.Air || (Mat)m == Mat.MoltenGlass, acid = (Mat)m is Mat.Acid or Mat.Molecular or Mat.AcidVapour, cold = (Mat)m is Mat.Freezing or Mat.Frost;
             if (grid.charge[i] != 0 ? (t.proof & Proof.Shock) != 0 : heat ? (t.proof & Proof.Heat) != 0 : acid ? (t.proof & Proof.Acid) != 0 : cold && (t.proof & Proof.Cold) != 0) return; hot |= heat; sum += harm; worst = Mathf.Max(worst, harm);
         }
         for (int v = 0; v < a.H; v += 2) { Touch(x0 - 1, y0 + v, v > a.H * .7f); Touch(x0 + a.W, y0 + v, v > a.H * .7f); Touch(x0 + a.W / 2, y0 + v, false); } for (int u = 0; u < a.W; u += 2) { Touch(x0 + u, y0 - 1, false); Touch(x0 + u, y0 + a.H, true); }
-        a.swings = wet / (float)(a.H + a.W); if (hot && t.burns) a.burning = 200; if (a.burning > 0) { a.burning--; if (wet > a.H / 3) a.burning = 0; sum += 9 * a.W; worst = Mathf.Max(worst, 9); if (Random.value < .12f) { int fx = x0 + Random.Range(0, a.W), fy = y0 + a.H; if (grid.Get(fx, fy) == Mat.Air) grid.Set(fx, fy, Mat.Fire); } }
+        a.swings = wet / (float)(a.H + a.W); var on = a.stains; bool shocked = on.live > 0 && on.Shocks > 1; if (hot && t.burns) on.hot++; on.burning = a.burning; on.Step(cells, Mathf.Sqrt(a.vx * a.vx + a.vy * a.vy), wet > a.H / 3 ? 1 : 0, !t.burns, (t.proof & Proof.Shock) != 0 || t.shock > 0 || t.level > 3, (t.proof & Proof.Cold) != 0 || t.level > 3, (t.proof & Proof.Acid) != 0 || t.side is Faction.Machines or Faction.Stones); a.burning = on.burning; if (shocked) { sum = sum * 3 / 2; worst = worst * 3 / 2; } if (a.burning > 0) { sum += 9 * a.W; worst = Mathf.Max(worst, 9); if (Random.value < .12f) { int fx = x0 + Random.Range(0, a.W), fy = y0 + a.H; if (grid.Get(fx, fy) == Mat.Air) grid.Set(fx, fy, Mat.Fire); } }
         int hurt = Cells.Due(ref a.owed, Mathf.Min(worst, (sum * 2 + a.W - 1) / a.W));
         if (t.breathes) { a.air = Mathf.Clamp01(a.air + (head > 0 && foul > head * .5f ? -1f / 700 : 1f / 200)); if (a.air == 0 && a.age % 6 == 0) hurt++; }
         float px = 0, py = 0; foreach (var b in grid.blasts)
@@ -132,7 +135,7 @@ public partial class Actors
         a.vx += px; a.vy += py; if (py != 0) a.held = Mathf.Max(a.held, 20);
         // what falls on it, or runs into it: looked for all the time, as something fast is gone in three steps; and then not for a quarter of a second
         if (a.bumped > 0) a.bumped--; else foreach (var b in app.bodies.list) { if (b.cells.Count == 0 || b.x1 < x0 || b.x0 >= x0 + a.W || b.y1 < y0 || b.y0 > y0 + a.H || b.Still) continue; float fast = b.physics.linearVelocity.magnitude; if (fast < 7) continue; hurt += Mathf.RoundToInt(Mathf.Min(120, fast * Mathf.Sqrt(b.physics.mass) * .14f)); a.bumped = 15; a.vx += b.physics.linearVelocity.x * .1f * Heft(a); }
-        if (hurt > 0) Hurt(a, hurt, null, false);
+        if (on.Poisons && a.life > t.life * .05f) hurt += Mathf.CeilToInt(t.life * .02f); if (hurt > 0) Hurt(a, hurt, null, false);
         if (t.hoards) Lets(a); else if (t.shock > 0 && a.Busy && a.age % 6 == 0 && (Goal(a) - a.Middle).magnitude < t.shock + 12) { float s = Random.value * 6.28f; for (float d = a.W * .5f; d < t.shock; d++) { int sx = Mathf.FloorToInt(a.x + Mathf.Cos(s) * d), sy = Mathf.FloorToInt(a.y + a.H * .5f + Mathf.Sin(s) * d); if (Stands(sx, sy) || d + 1 >= t.shock) { grid.Electrify(sx, sy); break; } } app.shots.Arc(a.Middle, a.Middle + new Vector2(Mathf.Cos(s), Mathf.Sin(s)) * t.shock * .9f, 0x8fdcff); if (There && (Him - a.Middle).magnitude < t.shock) he.Struck(3, 0, 0); foreach (var b in list) if (b != a && !b.Dead && ActorType.Foes(t.side, b.type.side) && b.Off(a.Middle) < t.shock) Hurt(b, 3, a, false); }
         if (t.id == "golem_uranio" && a.age % 30 == 0 && There && (Him - a.Middle).magnitude < 70 && Clear(a.Middle, Him)) he.Struck(3, 0, 0);
     }
@@ -168,12 +171,13 @@ public partial class Actors
     // ---- life
     public void Hurt(Actor a, int much, Actor by, bool his)
     {
-        if (a.Dead || much <= 0) return; a.life -= much; if (a.flash == 0 && much > 1) a.flash = 7; app.bodies.harms.Add(a, much, () => a.Dead ? (Vector2?)null : new Vector2(a.x, a.y + a.H)); a.calm = 900; if (his) a.wronged = true; else if (by != null) a.wrong = by; if (a.type.hoards) a.hoard = Math.Min(Hoard, a.hoard + 40);
+        if (a.Dead || much <= 0) return; if (a.stains.frozen > 0) much *= 2; a.life -= much; if (a.flash == 0 && much > 1) a.flash = 7; app.bodies.harms.Add(a, much, () => a.Dead ? (Vector2?)null : new Vector2(a.x, a.y + a.H)); a.calm = 900; if (his) a.wronged = true; else if (by != null) a.wrong = by; if (a.type.hoards) a.hoard = Math.Min(Hoard, a.hoard + 40);
         if (his && There) { if (!a.him && (a.foe == null || Random.value < .5f)) { a.him = true; a.foe = null; a.way = null; } a.heed = Him; a.since = 0; a.state = Actor.State.Hunts; if (a.type.calls) Calls(a); }
         else if (by != null && !by.Dead && !a.Busy && ActorType.Foes(a.type.side, by.type.side)) { a.foe = by; a.since = 0; a.heed = by.Middle; a.state = Actor.State.Hunts; a.way = null; }
         if (a.life <= 0) Kill(a);
     }
-    void Bleed(Actor a, Vector2 at, Vector2 way, int n) { var c = Of(a.type.blood); for (int k = 0; k < n; k++) app.exhaust.Drop(at, way * Random.Range(.4f, 1.6f) + new Vector2(Random.Range(-1f, 1f), Random.Range(0f, 1.8f)), Color.Lerp(c, Color.black, Random.value * .45f)); }
+    // (near enough it stains him: with blood, or of a machine, with its oil)
+    void Bleed(Actor a, Vector2 at, Vector2 way, int n) { if (!he.Dead && !he.Safe && a.type.side is not (Faction.Abyss or Faction.Stones) && (at - Him).magnitude < 34) he.stains.Add(a.type.side == Faction.Machines ? Core.Stain.Oil : Core.Stain.Blood, n * .008f); var c = Of(a.type.blood); for (int k = 0; k < n; k++) app.exhaust.Drop(at, way * Random.Range(.4f, 1.6f) + new Vector2(Random.Range(-1f, 1f), Random.Range(0f, 1.8f)), Color.Lerp(c, Color.black, Random.value * .45f)); }
     static Color Of(uint c) => new Color((c >> 16) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f);
     void Kill(Actor a)
     {
