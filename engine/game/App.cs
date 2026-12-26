@@ -135,7 +135,7 @@ public partial class App : Script
         bar.Head("Luces"); foreach (var lamp in Prop.Lamps) { var one = lamp; Leaves(one, one.Icon(), one.name, one.mount switch { Prop.Mount.Ceiling => "Se cuelga del techo", Prop.Mount.Wall => "Se fija a la pared", Prop.Mount.Floor => "Se para en el piso", Prop.Mount.Any => "Crece en cualquier superficie", _ => "Queda suelta" }, () => { placing = one; summon = null; Take(Tool.Place); }, () => tool == Tool.Place && summon == null && placing == one, () => Facts(one)); }
 
         bar.Open("Criaturas", "F7", "............/...######.../..#++++++#../.#++++++++#./.#.##++##.#./.#.##++##.#./.#+++##+++#./..#++++++#../...######.../...#.##.#.../...#.##.#.../............");
-        for (int level = 1; level <= 4; level++) { bar.Head("Nivel " + level); foreach (var type in ActorType.All) { if (type.level != level) continue; var one = type; Leaves(one, Actors.Icon(one), one.name, one.about, () => { summon = one; Take(Tool.Place); }, () => tool == Tool.Place && summon == one, () => Facts(one)); } }
+        for (int level = 1; level <= 5; level++) { bar.Head("Nivel " + level); foreach (var type in ActorType.All) { if (type.level != level) continue; var one = type; Leaves(one, Actors.Icon(one), one.name, one.about, () => { summon = one; Take(Tool.Place); }, () => tool == Tool.Place && summon == one, () => Facts(one)); } }
 
         // the room and he: how they are now is said on each button
         bar.Open("Sala", "F8", "............/....##.##.../..#.######.#/.####++++###/..##+....+##/.##+.....+##/.##+.....+##/..##+....+##/.####++++###/..#.######.#/....##.##.../............"); const float Broad = 210;

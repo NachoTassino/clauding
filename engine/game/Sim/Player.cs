@@ -16,6 +16,7 @@ namespace Core
         const int Lift = 4;                              // cells it rises in one step of time while walking up: a stair takes a moment
         const float Stroke = 100f / 60;                   // speed of a swimming stroke, up or down
 
+        public float Drawn;                              // how much something pulls him to a side in this step, whatever he does with his legs
         public float X, Y, Vx, Vy;                       // the bottom left corner, in cells
         public bool Grounded { get; private set; }
         public float Submerged { get; private set; }     // the share of its height in liquid
@@ -358,7 +359,7 @@ namespace Core
 
             HitX = HitY = 0; Hit = 0;
             bool stood = touches && Vy <= 0;
-            float nx = X + Vx + push;
+            push += Drawn; Drawn = 0; float nx = X + Vx + push;
             int to = (int)Math.Floor(nx), dir = Math.Sign(to - cx), lift = Lift;
             while (cx != to)
             {

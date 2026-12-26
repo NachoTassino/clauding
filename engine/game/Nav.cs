@@ -12,8 +12,8 @@ public class Nav
     public void Tick() => now++;
     public void Forget() => now += Stale;             // all of it is looked at again
 
-    // how hard it is to dig: 1, whoever digs does; 2, the hard stones, only a drill; 3, nobody
-    public static int Hard(Mat m) => m is Mat.Granite or Mat.Obsidian ? 2 : Material.All[(int)m].tough > 10 ? 3 : 1;
+    // how hard it is to dig: 1, what is soft (earth, and all that is loose), whoever digs does; 2, stone, only a drill; 3, nobody
+    public static int Hard(Mat m) => m is Mat.Granite or Mat.Obsidian ? 2 : Material.All[(int)m].tough > 10 ? 3 : Material.All[(int)m].kind == Kind.Powder || Material.All[(int)m].tough < 10 ? 1 : 2;
     // 0: free; otherwise something stands there, and how hard it is
     int Full(int x, int y)
     {
@@ -31,10 +31,10 @@ public class Nav
         bool Digs(int x, int y) { if (digs == 0) return false; for (int v = 0; v < nh; v++) for (int u = 0; u < nw; u++) if (Full(x - side + u, y + v) != 0) return true; return false; }
         bool Stands(int x, int y) { for (int u = 0; u < nw; u++) if (Full(x - side + u, y - 1) != 0) return true; return false; }
         bool Clings(int x, int y) { for (int u = -1; u <= nw; u++) if (Full(x - side + u, y - 1) != 0 || Full(x - side + u, y + nh) != 0) return true; for (int v = 0; v < nh; v++) if (Full(x - side - 1, y + v) != 0 || Full(x - side + nw, y + v) != 0) return true; return false; }
-        int sx = x0 / N, sy = y0 / N, gx = x1 / N, gy = y1 / N; if (crawls) { (sx, sy) = Beside(sx, sy, false); (gx, gy) = Beside(gx, gy, true); }
+        int sx = x0 / N, sy = y0 / N, gx = x1 / N, gy = y1 / N; if (crawls) { (sx, sy) = Beside(sx, sy, false); if (Full(gx, gy) == 0 || Full(gx, gy) > digs) (gx, gy) = Beside(gx, gy, true); }
         // the nearest that is free: against a wall the middle of it may be in a square that the wall fills in part. `holds`: and with something to hold on to, or it would look for a way to fall on him from the ceiling
         (int, int) Beside(int x, int y, bool holds) { for (int d = 0; d < (holds ? 6 : 4); d++) for (int v = -d; v <= d; v++) for (int u = -d; u <= d; u++) if (Math.Max(Math.Abs(u), Math.Abs(v)) == d && Full(x + u, y + v) == 0 && (!holds || Clings(x + u, y + v))) return (x + u, y + v); return (x, y); }
-        for (int k = 0; k < 4 && (!Fits(sx, sy) || Digs(sx, sy)); k++) sy++; if (!Fits(sx, sy)) sy = y0 / N; if (!Fits(sx, sy)) return null; for (int k = 0; k < 3 && (!Fits(gx, gy) || Digs(gx, gy)); k++) gy++;      // (a floor may fill part of the square its feet are in)
+        for (int k = 0; k < 4 && (!Fits(sx, sy) || Digs(sx, sy)); k++) sy++; if (!Fits(sx, sy)) sy = y0 / N; if (!Fits(sx, sy)) return null; for (int k = 0; k < 3 && (!Fits(gx, gy) || !crawls && Digs(gx, gy)); k++) gy++;      // (a floor may fill part of the square its feet are in)
         float Far(int x, int y) { int a = Math.Abs(x - gx), b = Math.Abs(y - gy); return Math.Max(a, b) + .4f * Math.Min(a, b); }
         int start = sy * w + sx, best = start; float least = Far(sx, sy); cost[start] = 0; from[start] = -1; mark[start] = tour; air[start] = 0; open.Enqueue(start, least);
         for (int n = 0; open.Count > 0 && n < Most; n++)
@@ -50,7 +50,7 @@ public class Nav
                     else if (dy < 0) then = up + 1; else if (!stands) { then = rose + 1; if (then > up + 1 && !Stands(X, Y)) continue; }
                 }
                 if (!Fits(X, Y) || dx != 0 && dy != 0 && !(Fits(x, Y) || Fits(X, y)) || gait == Gait.Crawls && !Clings(X, Y) && dy >= 0) continue;
-                int j = Y * w + X; float c = so + (dx != 0 && dy != 0 ? 1.4f : 1) + (Digs(X, Y) ? 7 : 0) + (gait == Gait.Walks && dy > 0 ? .8f : 0) + (gait == Gait.Flies && Stands(X, Y) ? .5f : 0); if (mark[j] == tour && cost[j] <= c) continue; mark[j] = tour; cost[j] = c; from[j] = i; air[j] = (byte)Math.Min(250, then); open.Enqueue(j, c + Far(X, Y) * 1.15f);
+                int j = Y * w + X; float c = so + (dx != 0 && dy != 0 ? 1.4f : 1) + (Digs(X, Y) ? crawls ? 0 : 7 : crawls && digs > 0 ? 2 : 0) + (gait == Gait.Walks && dy > 0 ? .8f : 0) + (gait == Gait.Flies && Stands(X, Y) ? .5f : 0); if (mark[j] == tour && cost[j] <= c) continue; mark[j] = tour; cost[j] = c; from[j] = i; air[j] = (byte)Math.Min(250, then); open.Enqueue(j, c + Far(X, Y) * 1.15f);
             }
         }
         var way = new List<(int x, int y)>(); for (int i = best; i >= 0; i = from[i]) way.Add((i % w * N + N / 2, i / w * N)); way.Reverse(); return way;

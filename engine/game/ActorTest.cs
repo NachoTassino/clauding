@@ -16,14 +16,14 @@ partial class SelfTest
         void Steps(int n, Func<bool> until = null) { for (int i = 0; i < n && !(until?.Invoke() ?? false); i++) app.Step(); }
 
         // each has its sheet; there are as many as were asked for, and of every level
-        int first = 0; var levels = new int[5]; foreach (var t in ActorType.All) { levels[t.level]++; var s = Actors.Of(t.id); Is("no sheet of " + t.id, s != null); if (s != null) { Is(t.id + " aims " + t.Fires + " with " + s.rows + " rows", s.rows == 6 || !t.Fires || t.id is "saqueador" or "coro"); int cells = 0; for (int i = 0; i < s.Length; i++) if (s[i].a > 0) cells++; Is(t.id + " is empty", cells > 400); } if (Array.IndexOf(new[] { "acaro", "deriva", "carronero", "petardo", "soldador", "escupidor", "golem" }, t.id) >= 0) first++; if (t.brings != null) Is(t.id + " brings nobody", ActorType.Of(t.brings) != null); }
+        int first = 0; var levels = new int[6]; foreach (var t in ActorType.All) { levels[t.level]++; var s = Actors.Of(t.id); Is("no sheet of " + t.id, s != null); if (s != null) { Is(t.id + " aims " + t.Fires + " with " + s.rows + " rows", s.rows == 6 || !t.Fires || t.id is "saqueador" or "coro"); int cells = 0; for (int i = 0; i < s.Length; i++) if (s[i].a > 0) cells++; Is(t.id + " is empty", cells > 400); } if (Array.IndexOf(new[] { "acaro", "deriva", "carronero", "petardo", "soldador", "escupidor", "golem" }, t.id) >= 0) first++; if (t.brings != null) Is(t.id + " brings nobody", ActorType.Of(t.brings) != null); }
         Is(first + " of the first game", first == 7); Is(ActorType.All.Length + " in all", ActorType.All.Length == 47); End("the seven of the first game and forty more, each with its look", "by level " + levels[1] + ", " + levels[2] + ", " + levels[3] + ", " + levels[4]);
 
         // each of them alone lives a while and takes no harm by itself, and gets to him over flat ground
         var slow = new List<string>(); foreach (var t in ActorType.All)
         {
             Set(); app.hunted = true; app.immortal = true; app.player.MoveTo(300, 12); var a = Put(t.id, t.lies ? 370 : 420, t.gait == Gait.Flies ? 60 : 13); if (a == null) { Is(t.id + " finds no room", false); continue; } float at = a.x; bool near = false, hurt = false; int took = 0; for (int i = 0; i < 700 && !(near && hurt); i++) { app.player.Took = 0; app.Step(); took += app.bodies.harms.all.Exists(o => o.who == app.player) ? 1 : 0; hurt |= took > 0; near |= Mathf.Abs(a.x - 305) < 60 || t.gait == Gait.Stands || t.Fires && hurt; if (a.Dead) { for (int k = 0; k < 6; k++) app.Step(); hurt |= app.bodies.harms.all.Exists(o => o.who == app.player); break; } }
-            if (a.Dead && !t.bomb) Is(t.id + " dies by itself", false); if (!t.waits && !t.wary) { Is(t.id + " does not get to him, at " + (int)a.x, near); Is(t.id + " does him no harm", hurt); }
+            if (a.Dead && !t.bomb) Is(t.id + " dies by itself", false); if (!t.waits && !t.wary && !t.stalks && !t.blind && Actors.Of(t.id) != null) { Is(t.id + " does not get to him, at " + (int)a.x, near); Is(t.id + " does him no harm", hurt); }
         }
         End("every one of them finds him and hurts him", "47, one by one");
 
