@@ -21,7 +21,7 @@ public sealed partial class Map
         H_("caidos", .5f, 1, .9f, 4, new[] { ("infectado_blindado", 1, 2), ("infectado", 0, 1) }, near: new[] { "derrumbe", "puesto" }), H_("ardiente", .55f, 1, .6f, 4, new[] { ("infectado_ardiente", 1, 2) }), H_("medusas", .4f, 1, .7f, 6, new[] { ("medusa", 1, 2) }, flies: true),
         H_("golem frio", .5f, 1, .4f, 7, new[] { ("golem_hielo", 1, 1) }, Core.Mat.Granite), H_("golem", .62f, 1, .6f, 7, new[] { ("golem", 1, 1) }, Core.Mat.Granite), H_("golem claro", .7f, 1, .4f, 7, new[] { ("golem_cristal", 1, 1) }, Core.Mat.Obsidian),
         H_("ciempies", .55f, 1, .6f, 3, new[] { ("ciempies", 1, 1) }, Core.Mat.Dirt), H_("escupidores", .7f, 1, .6f, 5, new[] { ("escupidor", 1, 1), ("larva", 0, 3) }, near: "nido"), H_("segador", .78f, 1, .4f, 5, new[] { ("segador", 1, 1) }), H_("jauria grande", .75f, 1, .4f, 6, new[] { ("sabueso_alfa", 1, 1), ("sabueso", 2, 3) }),
-        H_("minero", .45f, 1, .3f, 6, new[] { ("minero", 1, 1) }, near: "mina"), H_("coro", .85f, 1, .25f, 9, new[] { ("coro", 1, 1) }, flies: true, near: "portal"), H_("prisma", .85f, 1, .25f, 9, new[] { ("prisma", 1, 1) }, Core.Mat.Obsidian, true),
+        H_("minero", .45f, 1, .3f, 6, new[] { ("minero", 1, 1) }, near: "mina"), H_("coro", .8f, 1, .4f, 8, new[] { ("coro", 1, 1) }, flies: true, near: "portal"), H_("prisma", .8f, 1, .6f, 8, new[] { ("prisma", 1, 1) }, Core.Mat.Obsidian, true),
     };
     public readonly List<(int x, int y, int kind, int seed, bool guards)> herds = new List<(int, int, int, int, bool)>(); public const int HerdsNear = 24, Calm = 62;      // points between any two; and with nobody, about where he begins
 
