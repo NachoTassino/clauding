@@ -45,6 +45,8 @@ acechador_velo-04 52 52 26 26 14
 carronero 34 38 11 4 12
 carronero-02 31 35 10 4 11
 carronero-03 32 36 10 4 11
+catedral 158 142 76 11 0
+catedral-02 135 129 67 10 0
 ciempies 80 41 37 9 7
 ciempies-02 72 32 35 5 7
 ciempies-03 69 33 33 7 7
@@ -76,6 +78,9 @@ escupidor-03 52 43 20 9 17
 escupidor_brasa 55 46 21 10 16
 escupidor_brasa-02 48 41 19 9 15
 escupidor_brasa-03 52 43 20 9 17
+espejo 95 101 49 10 28
+espejo-02 85 88 43 10 24
+espejo-03 92 95 46 11 26
 espera 68 81 30 5 34
 espera-02 62 74 27 4 31
 espera-03 60 72 26 5 30
@@ -120,6 +125,9 @@ larva 29 29 14 14 3
 larva-02 26 26 13 12 3
 larva-03 24 24 12 11 3
 larva-04 27 27 13 13 3
+leviatan 98 107 49 8 29
+leviatan-02 83 90 41 6 24
+leviatan-03 90 101 45 7 27
 madre 92 67 43 8 27
 madre-02 86 64 41 7 25
 madre-03 84 63 40 7 24
