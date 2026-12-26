@@ -84,11 +84,11 @@ public sealed class Level
     }
     // `mats`: what each number was a material of, when it was saved
     // `halve`: what he has seen was kept cell by cell
-    public static Level Read(BinaryReader r, byte[] mats, bool halve)
+    public static Level Read(BinaryReader r, byte[] mats, bool halve, bool fixed_ = true)
     {
         int seed = r.ReadInt32(); var l = new Level(new Map(seed), r.ReadInt32()); l.zx = r.ReadInt32(); l.zy = r.ReadInt32(); if (l.zx < 0 || l.zy < 0 || l.zx > ZonesWide - Across || l.zy > ZonesHigh - Down) throw new InvalidDataException("a window off the level");
         foreach (var all in new[] { l.kept, l.known, l.things }) for (int n = r.ReadInt32(); n > 0; n--) { int k = r.ReadInt32(), size = r.ReadInt32(); if (k < 0 || k >= ZonesWide * ZonesHigh || size < 0 || size > 1 << 25) throw new InvalidDataException("a zone of " + size); all[k] = r.ReadBytes(size); }
-        for (int n = r.ReadInt32(); n > 0; n--) l.furnished.Add(r.ReadInt32()); l.decos = Decor.Read(r);
+        for (int n = r.ReadInt32(); n > 0; n--) l.furnished.Add(r.ReadInt32()); l.decos = Decor.Read(r, fixed_);
         if (halve) foreach (int k in new List<int>(l.known.Keys)) l.known[k] = Pack(Sight.Halved(Unpack(l.known[k], Cells.Zone * Cells.Zone), Cells.Zone, Cells.Zone));
         bool other = false; for (int i = 0; i < Core.Material.All.Length; i++) other |= mats[i] != i; if (other) { foreach (int k in new List<int>(l.kept.Keys)) { var b = Unpack(l.kept[k], Cells.Complete); Cells.Translate(b, mats); l.kept[k] = Pack(b); } l.old.UnionWith(l.things.Keys); l.mats = mats; } return l;
     }

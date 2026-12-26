@@ -964,3 +964,4 @@ dispara mucho antes de recargar = it fires a lot before it recharges
 Archivo total = Total Archive
 más ranuras que ninguna de su nivel = more slots than any of its level
 Sigue tardando en recargar = It still takes long to recharge
+Módulo fijo = Built-in module

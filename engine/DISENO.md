@@ -338,6 +338,8 @@ Cada arma tiene: energía máxima, carga por segundo, tiempo entre disparos, rec
 
 Lo que un arma hace por sí misma, sin gastar ranuras, son datos de su fila: `always` (módulos gratis en cada disparo), `thirst` (qué parte gasta), `blood` (vida cada tantos disparos), `kick` (cuánto lo empuja para atrás), `winds` (arranca lenta y se acelera mientras no se suelta el gatillo) y `sleeps` (solo carga guardada). `Armoury` las prueba.
 
+**Módulo fijo** (pedido, 2026-12-26; el "always cast" de Noita): cualquier arma tiene un 8% de salir con uno (`Weapon.Luck`). No ocupa ranura, no se puede sacar y no gasta energía; el tiempo que suma o resta sí cuenta. Puede ser un modificador, bueno o malo (menos Batería extra, que daría energía sin fin), o un pasivo.
+
 **En el suelo** (`WeaponType.Found`): el 66% son del nivel de armas igual al del juego, 26% uno más y 8% dos más; donde hay un buen botín, un nivel más. Una de cada cien de esas es legendaria.
 
 El **perno de energía** es el proyectil básico de Noita con sus números: 750 a 850 celdas/s, 40 pasos de vuelo (unas 350 celdas), 3 de daño, 5 de energía, hueco de radio 2. Rompe lo que no es más duro que `digs` (`tough` en la tabla): madera y hielo sí; piedra, metal, carbón y cristal no. En Noita la madera es tan dura como la piedra; acá no, por pedido. Raja el vidrio fino como cualquier golpe, empuja objetos, daña barriles, y en un líquido se frena. No prende fuego.

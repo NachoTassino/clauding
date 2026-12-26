@@ -377,6 +377,11 @@ namespace Core
             for (int i = 0; i < slots.Length; i++) slots[i] = Projectile.Bolt;
         }
 
+        // Now and then one is born with a module of its own, that takes no slot and cannot be taken out: it is in every shot, for nothing but the time it takes; or, if it is a passive one, always at work. (Noita's always cast)
+        public Module fixed_; public static double Luck = .08;
+        static readonly Module[] Own = Array.FindAll(Module.All, m => m.sort == Sort.Modifier && m.energy >= 0 || m.sort == Sort.Passive);
+        public static Weapon Born(WeaponType type, Random dice) { var w = new Weapon(type, dice); if (Luck > 0 && dice.NextDouble() < Luck) w.fixed_ = Own[dice.Next(Own.Length)]; return w; }
+
         // something was put in or taken out: it begins again from the first
         public void Changed() { next = 0; extra = 0; }
 
@@ -397,7 +402,7 @@ namespace Core
         const int Most = 64;                                        // shortcut: no more than so many in one shot, copies of copies would never end; raise it if chains that large are wanted
 
         // whether it is in it, wherever: for those that work by being there
-        public bool Has(Part part) => Array.IndexOf(slots, part) >= 0;
+        public bool Has(Part part) => fixed_ == part && part != null || Array.IndexOf(slots, part) >= 0;
 
         // The trigger is down: what goes out is added to `into`. As in Noita, all that is drawn for a shot shares one state. A projectile
         // joins it; a module changes it and draws what comes next, which does not count among the weapon's shots. So it changes every projectile of its shot.
@@ -477,9 +482,9 @@ namespace Core
                 }
             }
 
-            var main = new Shot { spread = spread, after = delay }; int before = into.Count; foreach (var m in type.always) { main.modules.Add(m); main.spread += m.spread; if (m.fan > 0) main.fan = m.fan; }
+            var main = new Shot { spread = spread, after = delay }; int before = into.Count; foreach (var m in type.always) { main.modules.Add(m); main.spread += m.spread; if (m.fan > 0) main.fan = m.fan; } if (fixed_ != null) { main.modules.Add(fixed_); main.spread += fixed_.spread; main.after += fixed_.delay; }
             DrawMany(main, shots, false); Leave(main, into);
-            if (hand.Count > 0) wait = Math.Max(1, main.after); if (into.Count > before) { idle = 0; if (type.blood > 0 && ++spilt % type.blood == 0) bled++; if (type.winds) { wait += (Warm - heat) * 14 / Warm; if (heat < Warm) heat++; } }
+            if (hand.Count > 0) wait = Math.Max(1, main.after); if (into.Count > before) { idle = 0; if (fixed_ != null) extra += fixed_.recharge; if (type.blood > 0 && ++spilt % type.blood == 0) bled++; if (type.winds) { wait += (Warm - heat) * 14 / Warm; if (heat < Warm) heat++; } }
             if (again && !round) next = 0;
             else if (deck.Count == 0 || round) { next = 0; reload = Math.Max(0, recharge + extra); extra = 0; } else next = deck[0];
             return into.Count > before;

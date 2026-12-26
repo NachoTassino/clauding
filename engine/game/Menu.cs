@@ -77,7 +77,7 @@ public class Menu
 
     object At(Spot s) => s.place == Place.Shelf ? shelf[s.index].thing : app.pack[s];
     // off the shelf there is always another: of a weapon, one with numbers of its own
-    static object Another(object thing) => thing is Weapon w ? new Weapon(w.type, new System.Random()) : thing;
+    static object Another(object thing) => thing is Weapon w ? Weapon.Born(w.type, new System.Random()) : thing;
 
     // where the pointer (in pixels of the window) is
     public Spot? Under(Vector2 mouse) { foreach (var (spot, at) in Spots()) if (at.Contains(mouse / Scale)) return spot; return null; }
@@ -169,6 +169,7 @@ public class Menu
                 Thing(w, new Rect(card.x + 10, card.y + 6, 76, 70));
                 Say(card.x + 104, card.y + 8, w.type.name, Color.white, 20); Say(card.x + 104, card.y + 32, "Por disparo", Faint); Say(card.x + 300, card.y + 32, w.shots.ToString(), Color.white);
                 Say(card.x + 104, card.y + 52, "Energía", Faint); Say(card.x + 300, card.y + 52, Mathf.FloorToInt(w.energy) + " / " + w.most, Color.white);
+                if (w.fixed_ != null) { var own = new Rect(card.xMax - 48, card.y + 10, 36, 36); Frame(own, Gold, Bed(w.fixed_)); Thing(w.fixed_, own); }
                 if (over == null && dragged == null && card.Contains(at)) seen = w;
             }
 
@@ -233,11 +234,11 @@ public class Menu
 
     void Detail(Weapon w, Vector2 at)
     {
-        int rows = (w.slots.Length + 7) / 8; text.fontSize = 16; float wide = Mathf.Max(400, 36 + Mathf.Max(Width(w.type.about, 16), w.type.cost == "" ? 0 : Width("Contra: " + w.type.cost, 16))), tall = 104 + (w.type.cost == "" ? 0 : 20) + Numbers.Length * 25 + rows * 44 + 10; var hand = app.held < app.pack.arms.Length ? app.pack.arms[app.held] : null;
+        int rows = (w.slots.Length + 7) / 8; text.fontSize = 16; float wide = Mathf.Max(400, 36 + Mathf.Max(Width(w.type.about, 16), w.type.cost == "" ? 0 : Width("Contra: " + w.type.cost, 16))), tall = 104 + (w.type.cost == "" ? 0 : 20) + (w.fixed_ == null ? 0 : 24) + Numbers.Length * 25 + rows * 44 + 10; var hand = app.held < app.pack.arms.Length ? app.pack.arms[app.held] : null;
         var r = new Rect(Mathf.Min(at.x + 20, 1912 - wide), Mathf.Min(at.y + 24, Screen.height / Scale - tall - 8), wide, tall);
         Frame(r, Line, new Color(.05f, .05f, .07f, .97f));
         Say(r.x + 18, r.y + 12, w.type.name.ToUpper(), Color.white, 22); Say(r.x + 18, r.y + 38, "Nivel " + w.type.level + "  ·  " + WeaponType.Families[(int)w.type.family], Gold, 16); Say(r.x + 18, r.y + 60, w.type.about, Faint, 16);
-        float y = r.y + 92; if (w.type.cost != "") { Say(r.x + 18, r.y + 80, "Contra: " + w.type.cost, Bad, 16); y += 20; }
+        float y = r.y + 92; if (w.type.cost != "") { Say(r.x + 18, r.y + 80, "Contra: " + w.type.cost, Bad, 16); y += 20; } if (w.fixed_ != null) { Thing(w.fixed_, new Rect(r.x + 16, y - 6, 24, 24)); Say(r.x + 46, y - 4, "Módulo fijo: " + w.fixed_.name, Gold, 17); y += 24; }
         foreach (var (icon, name, of, says, better) in Numbers)
         {
             GUI.DrawTexture(new Rect(r.x + 18, y + 1, 18, 18), Picture(icon)); Say(r.x + 48, y, name, Faint);

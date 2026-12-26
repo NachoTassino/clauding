@@ -36,12 +36,12 @@ public static class Decor
     public static IEnumerable<string> Kinds => all.Value.Keys;
 
     public static void Write(BinaryWriter w, List<Deco> all) { w.Write(all.Count); foreach (var d in all) { w.Write(d.kind); w.Write(d.look); w.Write(d.x); w.Write(d.y); w.Write((byte)((d.flip ? 1 : 0) | (d.spent ? 2 : 0) | (int)d.how << 2 | (d.gone != null ? 16 : 0) | (d.holds is Weapon ? 32 : d.holds is Part ? 64 : 0))); if (d.gone != null) { w.Write(d.gone.Length); foreach (bool g in d.gone) w.Write(g); } if (d.holds is Weapon a) a.Write(w); else if (d.holds is Part p) w.Write(p.name); } }
-    public static List<Deco> Read(BinaryReader r)
+    public static List<Deco> Read(BinaryReader r, bool fixed_ = true)
     {
         int n = r.ReadInt32(); if (n < 0 || n > 100000) throw new InvalidDataException("so much decor: " + n); var all = new List<Deco>(n); for (; n > 0; n--)
         {
             var d = new Deco { kind = r.ReadString(), look = r.ReadInt32(), x = r.ReadInt32(), y = r.ReadInt32() }; int f = r.ReadByte(); d.flip = (f & 1) != 0; d.spent = (f & 2) != 0; d.how = (Deco.How)(f >> 2 & 3); if ((f & 16) != 0) { int m = r.ReadInt32(); if (m < 0 || m > 1 << 20) throw new InvalidDataException("a piece of decor of " + m); d.gone = new bool[m]; for (int i = 0; i < m; i++) if (d.gone[i] = r.ReadBoolean()) d.less++; }
-            if ((f & 32) != 0) d.holds = Weapon.Read(r); else if ((f & 64) != 0) { string name = r.ReadString(); d.holds = Array.Find(Part.All, p => p.name == name); if (d.holds == null) continue; } if (d.Pic is not Decor.Pic pic) continue; if (d.gone != null && d.gone.Length != pic.p.Length) { d.gone = null; d.less = 0; } all.Add(d);
+            if ((f & 32) != 0) d.holds = Weapon.Read(r, fixed_); else if ((f & 64) != 0) { string name = r.ReadString(); d.holds = Array.Find(Part.All, p => p.name == name); if (d.holds == null) continue; } if (d.Pic is not Decor.Pic pic) continue; if (d.gone != null && d.gone.Length != pic.p.Length) { d.gone = null; d.less = 0; } all.Add(d);
         }
         return all;
     }
@@ -111,6 +111,6 @@ public partial class App
     {
         var all = decos; if (all == null) return null; Deco best = null; float least = 26; var (cx, cy) = Corner; foreach (var d in all) { if (d.holds == null) continue; float far = new Vector2(d.x - cx - player.X - Player.Wide * .5f, d.y + 4 - cy - player.Y - Player.Tall * .3f).magnitude; if (far < least) (best, least) = (d, far); } return best;
     }
-    internal static string Called(object thing) => thing is Weapon w ? w.type.name : thing is Part p ? p.name : "";
+    internal static string Called(object thing) => thing is Weapon w ? w.type.name + (w.fixed_ == null ? "" : "  +  " + w.fixed_.name) : thing is Part p ? p.name : "";
     internal bool Room_(object thing) => thing is Weapon ? Array.IndexOf(pack.arms, null) >= 0 || held < arms.Length : Array.IndexOf(pack.bag, null) >= 0;
 }

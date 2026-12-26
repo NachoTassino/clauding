@@ -46,7 +46,7 @@ public partial class App
         for (int i = 0; i < WeaponType.Families.Length; i++)
         {
             var kin = WeaponType.Of((Family)i); var family = (Family)i; string head = WeaponType.Families[i] + ": cada clic, la que sigue";
-            var piece = guns.Add(Toolbar.Icon(Drawings[i]), head, () => { if (held >= arms.Length) held = Mathf.Max(0, System.Array.IndexOf(arms, null)); arms[held] = new Weapon(kin[(kin.IndexOf(Gun?.type) + 1) % kin.Count], Dice); });
+            var piece = guns.Add(Toolbar.Icon(Drawings[i]), head, () => { if (held >= arms.Length) held = Mathf.Max(0, System.Array.IndexOf(arms, null)); arms[held] = Weapon.Born(kin[(kin.IndexOf(Gun?.type) + 1) % kin.Count], Dice); });
             piece.lit = () => Gun?.type.family == family;
         }
         Kit(); Switch(draws);
@@ -56,7 +56,7 @@ public partial class App
     public void Kit()
     {
         perks.Clear();
-        for (int i = 0; i < arms.Length; i++) arms[i] = new Weapon(WeaponType.All[i], Dice);
+        for (int i = 0; i < arms.Length; i++) arms[i] = Weapon.Born(WeaponType.All[i], Dice);
         System.Array.Clear(pack.items, 0, pack.items.Length); System.Array.Clear(pack.bag, 0, pack.bag.Length); held = 0;
         pack.items[0] = Item.Rock; pack.bag[0] = Item.Rock; { int at = 1; foreach (var part in new Part[] { Module.Two, Module.Faster, Module.Homing, Projectile.Trigger, Projectile.Ball, Projectile.Orb, Projectile.Digger, Projectile.Bomb }) pack.bag[at++] = part; }
     }

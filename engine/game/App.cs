@@ -69,7 +69,7 @@ public partial class App : Script
             int fit = Mathf.Max(1, Mathf.Min(Display.main.systemWidth / WideView, (Display.main.systemHeight - 80) / HighView));
             Screen.SetResolution(WideView * fit, HighView * fit, false); Options.Load();
         }
-        Skin.Make(); Sized(W, H); if (!SelfTest.Wanted) { plan = LevelOne; if (int.TryParse(Program.Said(System.Environment.GetCommandLineArgs(), "--seed"), out int s)) (seed, chosen) = (s, true); }
+        Skin.Make(); Sized(W, H); if (SelfTest.Wanted) Weapon.Luck = 0; if (!SelfTest.Wanted) { plan = LevelOne; if (int.TryParse(Program.Said(System.Environment.GetCommandLineArgs(), "--seed"), out int s)) (seed, chosen) = (s, true); }
         if (!SelfTest.Wanted) Backdrop.Chosen = Options.now.backdrop;
         figure = new Figure();
 
