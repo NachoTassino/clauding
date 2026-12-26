@@ -57,7 +57,7 @@ public partial class SelfTest
         var crate = Hit(b => app.bodies.Drop(new Vector2(400, b.y1 + 17 + 60), 32, 32)); var far = Hit(b => app.bodies.Drop(new Vector2(400, b.y1 + 17 + 200), 32, 32)); var rock = Hit(b => Round(Mat.Rock, 400, b.y1 + 34 + 60, 33));
         var pebble = Hit(b => { var r = app.bodies.Drop(new Vector2(370, 22), Prop.Of(Item.Rock)); r.physics.linearVelocity = new Vector2(23, 0); });
         var shielded = Hit(b => { app.bodies.Drop(new Vector2(400, b.y1 + 11), 20, 20); for (int i = 0; i < 40; i++) app.Step(); app.bodies.Drop(new Vector2(400, b.y1 + 21 + 17 + 60), 32, 32); });
-        var falls = new List<string>(); int low = 0, high = 0; foreach (int h in new[] { 40, 100, 150, 175, 200, 300, 400 }) { Bare(); var b = app.bodies.Drop(new Vector2(300, 21 + h), Prop.Barrel); var it = b.barrel; int life = 100; for (int i = 0; i < 110 && life == 100; i++) { app.Step(); if (it.hurt) life = it.life; } falls.Add(h + ": " + life); if (h <= 150) low += 100 - life; if (h >= 300) high += 100 - life; }
+        var falls = new List<string>(); int low = 0, high = 0; foreach (int h in new[] { 40, 100, 150, 200, 260, 390, 450 }) { Bare(); var b = app.bodies.Drop(new Vector2(300, 21 + h), Prop.Barrel); var it = b.barrel; int life = 100; for (int i = 0; i < 110 && life == 100; i++) { app.Step(); if (it.hurt) life = it.life; } falls.Add(h + ": " + life); if (h <= 200) low += 100 - life; if (h >= 390) high += 100 - life; }
         Add("a hard blow or a high fall opens a barrel, a light one does not", crate.life == 100 && far.life < 90 && far.holes > 0 && far.oil > 5 && rock.life < 72 && rock.life > 40 && pebble.life == 100 && low == 0 && high > 30, "crate of 32 from 60 cells: " + crate + ", from 200: " + far + "; ball of 33 from 60: " + rock + "; thrown rock " + pebble + "; through a crate " + shielded + "; life after falling " + string.Join(", ", falls));
     }
 
@@ -89,8 +89,8 @@ public partial class SelfTest
     void Falling()
     {
         var falls = new List<string>(); int At(int h, Action before = null) { Bare(); before?.Invoke(); app.immortal = true; app.player.MoveTo(300, 12 + h); app.player.Took = 0; int sum = 0; for (int i = 0; i < 160; i++) { app.player.Took = 0; app.player.Step(0, false, false); sum += app.player.Took; app.grid.Step(); } return sum; }
-        var got = new Dictionary<int, int>(); foreach (int h in new[] { 30, 90, 100, 120, 150, 200, 300, 420 }) { got[h] = At(h); falls.Add(h + ": " + got[h]); }
+        var got = new Dictionary<int, int>(); foreach (int h in new[] { 30, 90, 120, 145, 195, 260, 420 }) { got[h] = At(h); falls.Add(h + ": " + got[h]); }
         int water = At(400, () => { Fill(app.grid, Mat.Rock, 240, 12, 244, 80); Fill(app.grid, Mat.Rock, 366, 12, 370, 80); Fill(app.grid, Mat.Water, 245, 12, 365, 75); });
-        Add("a fall from very high hurts him, not into water", got[90] == 0 && got[150] > 4 && got[150] < 15 && got[420] >= 33 && got[420] <= 35 && water == 0, string.Join(", ", falls) + "; into water " + water);
+        Add("a fall from very high hurts him, not into water", got[120] == 0 && got[145] > 0 && got[195] > 4 && got[195] < 15 && got[420] >= 33 && got[420] <= 35 && water == 0, string.Join(", ", falls) + "; into water " + water);
     }
 }

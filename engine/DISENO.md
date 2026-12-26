@@ -170,7 +170,7 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 
 ## Lo que se rompe con un golpe
 
-Vidrio y hielo (`Breaking.cs`; cuánto aguanta cada uno es `snaps` en la ficha: 7 y 17 m/s para algo de peso medio). Cuenta la velocidad del choque y el peso de lo que golpea. Las grietas salen del punto del golpe y llegan más lejos cuanto más fuerte: uno justo saca una esquina, uno fuerte lo destroza. Pedazos chicos cerca y grandes lejos, siempre con bordes quebrados. Un bloque de vidrio se rompe al caer de unas 10 celdas; uno de hielo, de unas 25 o más.
+Vidrio y hielo (`Breaking.cs`; cuánto aguanta cada uno es `snaps` en la ficha: 7 y 17 m/s para algo de peso medio). Cuenta la velocidad del choque y el peso de lo que golpea. Las grietas salen del punto del golpe y llegan más lejos cuanto más fuerte: uno justo saca una esquina, uno fuerte lo destroza. Pedazos chicos cerca y grandes lejos, siempre con bordes quebrados. Un bloque de vidrio se rompe al caer de unas 13 celdas; uno de hielo, de unas 33 o más. Cuánto aguanta todo una caída se cambia en un solo número, `Blows.Higher`.
 
 - Los pedazos son objetos y se vuelven a romper mientras tengan 90 celdas o más. Los de menos de 24, y el ancho de las grietas, se hacen polvo: un tercio queda como arena o agua, el resto se pierde.
 - También se rompe lo fijo (ventanas, paredes de hielo) cuando lo golpea un objeto. Lo que golpea sigue con buena parte de su velocidad, y lo que queda sin apoyo se cae.
@@ -183,8 +183,8 @@ Lo que pega un objeto (`Sim/Blows.cs`) sale de su masa y de la velocidad del cho
 
 - **Un golpe cuenta una vez.** Durante medio segundo, otro solo saca lo que tenga de más sobre el primero, que mientras tanto se va apagando. Así un montón de cajas o una lluvia de vidrio no se suman.
 - **Muñecos:** no se mueven; muestran el número.
-- **Barriles:** con menos de 18 puntos no les pasa nada. Aguantan que se los empuje, apile, cargue o tire desde unas 180 celdas. Con más, pierden esa vida y se abren hacia el costado del golpe, como con un disparo.
-- **Caída del jugador:** hasta 100 celdas, nada; 150, 11; 200, 18; desde unas 330, 35. En un líquido, nada. Si lo que pisa también está cayendo, cuenta sólo la diferencia.
+- **Barriles:** con menos de 18 puntos no les pasa nada. Aguantan que se los empuje, apile, cargue o tire desde unas 235 celdas. Con más, pierden esa vida y se abren hacia el costado del golpe, como con un disparo.
+- **Caída del jugador:** hasta 130 celdas, nada; 150, 5; 200, 15; desde unas 330, 35. En un líquido, nada. Si lo que pisa también está cayendo, cuenta sólo la diferencia.
 - **Aplastado:** 1,5 puntos por segundo bajo una caja de madera de 32, 4 bajo la bola de 33, nunca más de 5. Lo que cuesta es el golpe: la bola de 33 que le cae desde 60 celdas saca unos 38, y salir gateando de abajo, unos 2 segundos y 4 puntos más.
 - Comparado con lo demás, por segundo: lava 100, ácido 35, fuego 25.
 
@@ -288,7 +288,7 @@ Una categoría aparte (`Prop.cs`), para darle vida a la sala: cada uno es una fi
 
 El **barril explosivo**, de metal y 13 × 18, con dos dibujos (rojo con llama, y acero con franja a rayas) que son iguales por dentro: 800 celdas de aceite. Tiene 100 puntos de vida (`Barrels.cs`):
 
-- Lo daña lo mismo que al jugador, con los mismos números, y las explosiones según la distancia. Perder celdas (ácido, corte) también: un punto cada una. Un golpe fuerte o una caída de más de unas 180 celdas, también; los flojos no le hacen nada (ver Golpes).
+- Lo daña lo mismo que al jugador, con los mismos números, y las explosiones según la distancia. Perder celdas (ácido, corte) también: un punto cada una. Un golpe fuerte o una caída de más de unas 235 celdas, también; los flojos no le hacen nada (ver Golpes).
 - Con el primer daño **pierde 10 puntos por segundo solo**, y por donde lo recibió sale un chorro de aceite a presión, sin prender (hasta tres agujeros): de un costado, un arco de unas 13 celdas de alto y 50 de largo. El líquido son gotas de verdad; el chorro continuo que las une es solo dibujo. Desde el 50% larga un poco de humo; en el último 10%, chispas, que son solo dibujo (naranjas; celestes en el congelante, verdes en el ácido).
 - El **agua** lo salva si le queda 30% o más y le toca al menos un cuarto del contorno: deja de perder vida y aceite, hasta que algo lo vuelva a dañar. Con menos, sigue.
 - Partido en dos, la vida se queda en el pedazo más grande; el otro es chatarra.
@@ -540,6 +540,6 @@ Un colector de chatarra naufraga en el espacio por no poder pagar combustible y 
 
 **Colocación** (`Planting.cs`), pensada para generar mapas. Se lee hacia dónde mira el terreno en ese punto, la luz se dibuja ya inclinada así, celda por celda, y toda su base tiene que tocar terreno: lo que el suelo tapa se quita y lo que falta se extiende (un cable, unas patas) hasta un límite. Si no se puede, no se genera. Lo que cuelga de un cable cuelga derecho. `Strew` reparte sobre cualquier parte de un mapa: una de cada una y grupos de cristales y hongos. La última parte de la sala es una cueva al azar (`Caves.cs`), otra cada vez que se reinicia.
 
-**Fragilidad.** Aguantan de 3 a 5 de daño y no resisten una caída de más de unas 5 celdas; el farol y la barra, 10 de daño y una caída de unas 65. Mientras están fijas, el jugador pasa por delante sin tocarlas ni chocar, y puede disparar desde ahí sin romper la que tiene al lado; tampoco sienten un roce, y no se sueltan enteras salvo que casi no quede el terreno que las sostiene o que las agarre la mano. Rota, la luz se apaga y pasa a ser un objeto común de su material. Las eléctricas sueltan 1 celda de electricidad; la celda de plasma, 1 de plasma; la lámpara de mina y el farol, 1 de fuego. Los cristales, los hongos y la barra, nada.
+**Fragilidad.** Aguantan de 3 a 5 de daño y no resisten una caída de más de unas 6 celdas; el farol y la barra, 10 de daño y una caída de unas 85. Mientras están fijas, el jugador pasa por delante sin tocarlas ni chocar, y puede disparar desde ahí sin romper la que tiene al lado; tampoco sienten un roce, y no se sueltan enteras salvo que casi no quede el terreno que las sostiene o que las agarre la mano. Rota, la luz se apaga y pasa a ser un objeto común de su material. Las eléctricas sueltan 1 celda de electricidad; la celda de plasma, 1 de plasma; la lámpara de mina y el farol, 1 de fuego. Los cristales, los hongos y la barra, nada.
 
 **Hongo.** Terreno, polvo y gas. Por ahora es como la madera en todo, salvo que al quemarse suelta gas fungi y al deshacerse deja su polvo. El gas todavía no hace nada propio: sube y se va, y muy denso no deja respirar, como los demás.

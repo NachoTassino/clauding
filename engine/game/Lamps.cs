@@ -15,7 +15,7 @@ public partial class Prop
     public Color shed; public float power;                 // the colour of its light, and how strong
     public (float x, float y, int far) beam;               // a lamp that points: which way, and how many cells
     public int frail = 4;                                  // the harm it stands
-    public float falls = 6;                                // m/s: the blow that breaks it, whatever it weighs. 6 is a fall of some five cells
+    public float falls = 6;                                // m/s: the blow that breaks it, whatever it weighs. 6 is a fall of some six cells (see Blows.Falls)
     public Mat bears;                                      // the energy in it, of which one cell comes out when it breaks
     public float leans = 20;                               // degrees: how far from level, or from upright, the ground may be under it
     public int reach = 2;                                  // cells that each point of its base may go on to meet the ground...

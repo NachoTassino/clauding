@@ -42,7 +42,7 @@ public partial class Bodies
         {
             if (broken >= Breaks || list.Count > Crowd) break;
             float blow = speed * Mathf.Clamp(Mathf.Sqrt(mass / Heft), .35f, 1.25f);
-            bool one = Snap(a, at, blow), other = b != null ? Snap(b, at, blow) : SnapRoom(a.before, at, blow);
+            bool one = Snap(a, at, b == null || b.Still ? blow / Blows.Falls : blow), other = b != null ? Snap(b, at, blow) : SnapRoom(a.before, at, blow);
             if (one) broken++; if (other) broken++; if (one || other) shattered.Add(at);
             // what breaks gives way: the other goes on with most of the speed it had
             if (other && !one && list.Contains(a)) a.physics.linearVelocity = Vector2.Lerp(a.physics.linearVelocity, a.before, .65f);
@@ -51,11 +51,12 @@ public partial class Bodies
     }
 
     // What an object does to a dummy or a barrel that it strikes, or that falls. A blow a barrel stands is as if there had been none, as it
-    // would go off some seconds after the least harm: it can be pushed, stacked, loaded and fall from the height of six of him
+    // would go off some seconds after the least harm: it can be pushed, stacked, loaded and fall from the height of seven of him
     const int Dents = 18;
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Sore> sores = new System.Runtime.CompilerServices.ConditionalWeakTable<object, Sore>();
     void Bruise(Body b, Body by, Vector2 at, float speed)
     {
+        if (by == null || by.Still) speed /= Blows.Falls;
         if (b.Lit) { Knock(b, by, speed); return; }
         if (!b.Lives) return;
         // by what strikes it; against the ground, or something heavier that was not coming at it, by what it weighs itself
