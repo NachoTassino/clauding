@@ -282,7 +282,7 @@ public sealed class Map
 
     // ---- cell by cell
     bool[] goes;                                                     // the points where he fits: the grain of the rock never shuts them
-    bool Clear_(int x, int y) { int gx = x / Point, gy = y / Point; for (int v = 0; v <= 4; v++) for (int u = -1; u <= 1; u++) { int X = gx + u, Y = gy - v; if (X < 0 || Y < 0 || X >= W || !goes[Y * W + X]) continue; if (Math.Abs(x - (X * Point + Point / 2)) <= 7 && y - Y * Point >= 2 && y - Y * Point <= 34) return true; } return false; }
+    bool Clear_(int x, int y) { int gx = x / Point, gy = y / Point; for (int v = 0; v <= 4; v++) for (int u = -1; u <= 1; u++) { int X = gx + u, Y = gy - v; if (X < 0 || Y < 0 || X >= W || !goes[Y * W + X]) continue; if (Math.Abs(x - (X * Point + Point / 2)) <= 7 && y - Y * Point >= 2 && y - Y * Point < HisH * Point) return true; } return false; }
     byte[] soft; static readonly Core.Mat[] Stones = { Core.Mat.Rock, Core.Mat.Dirt, Core.Mat.Granite, Core.Mat.Obsidian };
     byte[] Soft { get { lock (rooms) { if (soft != null) return soft; goes = Fits(); var s = new byte[at.Length]; Each(0, H, y => { for (int x = 0; x < W; x++) { int n = 0, all = 0; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) { int X = x + u, Y = y + v, k = (u == 0 ? 2 : 1) * (v == 0 ? 2 : 1); all += k; if (at[Math.Clamp(Y, 0, H - 1) * W + Math.Clamp(X, 0, W - 1)] != 0) n += k; } s[y * W + x] = (byte)(255 * n / all); } }); return soft = s; } } }
     // a zone of the world as the grid takes it (see Cells.Put): the matter of its cells and then their shades. The edges of the caves are drawn here, with the grain of the rock; what is

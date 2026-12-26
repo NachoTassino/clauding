@@ -322,8 +322,8 @@ public partial class SelfTest : Script
         New(140, 140);
         var below = new Player(g, 58, 1); Run(5, below);
         crate = bodies.Drop(new Vector2(66, 80), 32, 32); Run(180, below);
-        Add("a crate that falls on him stays on his head", Mathf.Abs(Cy(crate) - 47) < 3 && below.Y == 1 && below.X > 57 && below.X < 59 && g.Count(Mat.Actor) == Player.Wide * Player.Tall,
-            "crate centre at " + Cy(crate).ToString("0.0") + " over a player whose head ends at 31");
+        Add("a crate that falls on him stays on his head", Mathf.Abs(Cy(crate) - Player.Tall - 17) < 3 && below.Y == 1 && below.X > 57 && below.X < 59 && g.Count(Mat.Actor) == Player.Wide * Player.Tall,
+            "crate centre at " + Cy(crate).ToString("0.0") + " over a player whose head ends at " + (Player.Tall + 1));
 
         // the same fall in clear air and in a thick cloud: as many of its cells must show (a hard landing dips it into the floor a moment)
         int Shown(bool cloudy, out int before, out int after)
@@ -718,7 +718,7 @@ public partial class SelfTest : Script
                     {
                         own += b.cells.Count; var p = b.physics.position; var v = b.physics.linearVelocity;
                         foreach (var (x, y) in b.cells) if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) wrong++;
-                        if (float.IsNaN(p.x + p.y + v.x + v.y) || p.x < 0 || p.x > 16 || p.y < 0 || v.magnitude > 60) bad.Add(name + ": object at " + p + " going " + v);
+                        if (float.IsNaN(p.x + p.y + v.x + v.y) || p.x < 0 || p.x > 16 || p.y < 0 || v.magnitude > 60) bad.Add(name + ": object of " + b.shape.Count + " at " + p + " going " + v + ", step " + i + ", he at " + him.X + ", " + him.Y + (him.Down ? " lying" : ""));
                     }
                     if (held != own || wrong > 0) { bad.Add(name + ": " + held + " cells held, " + own + " owned, " + wrong + " outside its box"); break; }
                 }

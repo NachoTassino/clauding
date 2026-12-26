@@ -15,7 +15,7 @@ partial class SelfTest
         int back = Backdrop.Chosen; Backdrop.Chosen = 0; var cone = app.sight;
         void Set() { Bare(); app.bodies.Clear(); app.player.MoveTo(400, 12); app.dark = true; app.sight = new Sight(App.W, App.H); app.glow.Out(); }
         void Look(float degrees) { app.sight.LookAtOnce(new Vector2(MathF.Cos(degrees * MathF.PI / 180), MathF.Sin(degrees * MathF.PI / 180))); app.Draw(); }
-        const int X = 405, Y = 35;                                       // his eyes
+        const int X = 405, Y = 12 + Player.Tall - 5;                                       // his eyes
         float Seen(float degrees, float far) => app.sight.Seen(X + Mathf.RoundToInt(MathF.Cos(degrees * MathF.PI / 180) * far), Y + Mathf.RoundToInt(MathF.Sin(degrees * MathF.PI / 180) * far));
 
         Is("no day in the room to try things in", Sight.ground == null);

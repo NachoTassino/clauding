@@ -98,7 +98,7 @@ namespace Core
             }
             var knee = Bury(8); var waist = Bury(16); var head = Bury(30); var hill = Bury(120); var heavy = Bury(16, Mat.Filings);
             foreach (var (name, r) in new[] { ("8 deep", knee), ("16", waist), ("30", head), ("120", hill), ("16 of metal", heavy) }) { good &= r.kept; told.Add(name + ": " + r.sunk.ToString("0") + " rows of him in it, walks " + r.walked.ToString("0") + " in 3 s" + (r.rise < 0 ? ", drowns before he is out" : ", out in " + (r.rise / 60f).ToString("0.0") + " s") + (r.kept ? "" : ", SOME LOST")); }
-            good &= Math.Abs(knee.sunk - 8) < 2 && Math.Abs(hill.sunk - 28) < 1 && knee.walked > 150 && waist.walked < 160 && head.walked < waist.walked && hill.walked < 20 && hill.walked > 1 && heavy.walked < waist.walked && head.rise > 0 && head.rise < 600 && (hill.rise < 0 || hill.rise > 900);
+            good &= Math.Abs(knee.sunk - 8) < 2 && Math.Abs(hill.sunk - Player.Tall) < 1 && knee.walked > 150 && waist.walked < 160 && head.walked < waist.walked && hill.walked < 20 && hill.walked > 1 && heavy.walked < waist.walked && head.rise > 0 && head.rise < 600 && (hill.rise < 0 || hill.rise > 900);
             var over = Box(200, 120); var on = new Player(over, 95, 1); Fill(over, Mat.Sand, 1, 1, 90, 6); for (int i = 0; i < 60; i++) { on.Step(0, false, false); over.Step(); } for (int i = 0; i < 40; i++) { on.Step(-1, false, false); over.Step(); }
             bool above = on.Cy >= 5 && on.Sunk < 2; good &= above;
             add("powder covers him and weighs on him", good, string.Join("; ", told) + "; over a bank of 6 he walks " + (above ? "on top" : "INSIDE, at " + on.Cy));
