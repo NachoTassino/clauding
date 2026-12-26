@@ -103,7 +103,7 @@ public class ActorType
         T("verdugo", "Verdugo", "Exotraje pesado. La Compañía lo manda cuando no quiere testigos", Co, 4, 260, Gait.Walks, 17, 36, 50, t => { Trooper(t); t.leap = 20; t.breathes = t.burns = false; t.bite = 24; t.shoves = 4; Gun(t, Heavy, 340, 16, 4, 130, 5, 140); }),
         T("tanque", "Tanque araña", "Artillería con patas", Ma, 4, 380, Gait.Walks, 46, 30, 42, t => { t.leap = 0; t.bite = 26; t.shoves = 6; t.sees = 460; Gun(t, Shell, 430, 1, 0, 170, 2, 210); t.blast = 44; t.light = new Vector3(1, .25f, .15f); }),
         T("madre", "Madre de la plaga", "Todo lo que muerde salió de ella", Pl, 4, 340, Gait.Walks, 40, 26, 24, t => { t.leap = 0; t.bite = 28; t.reach = 14; t.brings = "acaro"; t.broods = 260; t.spills = Mat.Acid; t.amount = 200; t.light = new Vector3(.5f, .4f, .15f); }),
-        T("espera", "El que espera", "Solo se mueve cuando no lo mirás", Ab, 4, 220, Gait.Walks, 10, 52, 210, t => { t.leap = 60; t.bite = 45; t.every = 60; t.reach = 14; t.waits = true; t.sees = 600; }),
+        T("espera", "El que espera", "Solo se mueve cuando no lo mirás", Ab, 4, 220, Gait.Walks, 10, 52, 210, t => { t.leap = 60; t.bite = 45; t.every = 60; t.reach = 24; t.waits = true; t.sees = 600; }),
         T("ojo", "Ojo de la señal", "Lo que venís siguiendo también te mira", Ab, 4, 300, Gait.Flies, 26, 26, 26, t => { t.sees = 560; Gun(t, Gaze, 420, 10, 6, 220, 2, 220); t.brings = "deriva"; t.broods = 600; t.light = new Vector3(.6f, .35f, .85f); }),
         T("golem_magma", "Gólem (magma)", "Lo que pisa se funde", St, 4, 240, Gait.Walks, 25, 48, 34, t => { Golem(t); t.bite = 38; t.warms = 125; t.spills = Mat.Lava; t.amount = 300; t.blood = 0xff8a2a; t.light = new Vector3(1, .55f, .15f); }),
         // ---- level 5
