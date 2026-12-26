@@ -99,6 +99,8 @@ namespace Core
             for (int y = y0 / Block; y <= y1 / Block; y++) for (int x = x0 / Block; x <= x1 / Block; x++) { int b = y * bw + x; if (Stirred(b) || touched[b] >= steps - 1 || near[b]) return false; }
             return true;
         }
+        // whether it is, or may soon be, any warmer than the rest; and the step in which something last changed in it
+        public bool Hot(int bx, int by) => near[by * bw + bx]; public int Changed(int bx, int by) => touched[by * bw + bx]; public int Steps => steps;
         public bool Stirred(int block) => nowX[block] != 0 || nextX[block] != 0;
         public int Awake { get { int n = 0; foreach (ulong c in nextX) if (c != 0) n++; return n; } }
 

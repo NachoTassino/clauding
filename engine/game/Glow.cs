@@ -10,9 +10,11 @@ public class Glow
     const float Air = .9f, Wall = .55f;        // what is left of the light after a point of each
     const float Strongest = .5f;               // how much of the picture it may cover
     readonly int w, h;
-    readonly Vector3[] light, last, soft;
+    readonly Vector3[] light, last, soft, gives;      // `gives`: what each point gives of its own
     readonly float[] clear;                    // what each point lets through
     readonly Color32[] pixels;
+    // what a block gives and lets through is worked out again only when something in it has changed since, or may have
+    const int Points_ = Cells.Block / Side, Anew = -9; readonly int[] asked; Cells of;      // of each block, the step in which that was done; Anew, not yet, or it changes by itself
     readonly float[] crystal, stored;          // the share of each point that is crystal, and how full that is
     // the crystals more than half full, each as the points of the map it takes, by a cell of them: for whoever draws what they give off
     public readonly System.Collections.Generic.List<System.Collections.Generic.List<(int x, int y)>> loaded = new System.Collections.Generic.List<System.Collections.Generic.List<(int x, int y)>>();
@@ -21,7 +23,7 @@ public class Glow
     public Glow(int cellsWide, int cellsHigh)
     {
         w = (cellsWide + Side - 1) / Side; h = (cellsHigh + Side - 1) / Side;
-        light = new Vector3[w * h]; last = new Vector3[w * h]; soft = new Vector3[w * h]; clear = new float[w * h]; crystal = new float[w * h]; stored = new float[w * h]; pixels = new Color32[w * h];
+        light = new Vector3[w * h]; last = new Vector3[w * h]; soft = new Vector3[w * h]; gives = new Vector3[w * h]; asked = new int[(w + Points_ - 1) / Points_ * ((h + Points_ - 1) / Points_)]; System.Array.Fill(asked, Anew); clear = new float[w * h]; crystal = new float[w * h]; stored = new float[w * h]; pixels = new Color32[w * h];
         // drawn over the picture it must match it: it may reach past the last cell
         picture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
     }
@@ -41,9 +43,11 @@ public class Glow
     // the window on the level goes along: the light with it. What comes in is dark until it is worked out
     public void Slide(int dx, int dy)
     {
-        dx /= Side; dy /= Side; Cells.Slide(last, dy * w + dx); Cells.Slide(pixels, dy * w + dx); lamps.Clear();
+        dx /= Side; dy /= Side; Cells.Slide(last, dy * w + dx); Cells.Slide(pixels, dy * w + dx); lamps.Clear(); System.Array.Fill(asked, Anew);
         for (int y = 0; y < h; y++) { bool all = dy > 0 && y >= h - dy || dy < 0 && y < -dy; if (all) { System.Array.Clear(last, y * w, w); System.Array.Clear(pixels, y * w, w); } else if (dx != 0) { int n = Mathf.Min(w, Mathf.Abs(dx)), from = y * w + (dx > 0 ? w - n : 0); System.Array.Clear(last, from, n); System.Array.Clear(pixels, from, n); } }
     }
+    // all of it is worked out anew: to see that nothing had been missed
+    internal void Forget() => System.Array.Fill(asked, Anew); internal Vector3[] Given => gives;
     public void Out() { System.Array.Clear(last); lamps.Clear(); }
 
     // whether a row has any light between two columns
@@ -78,9 +82,12 @@ public class Glow
         int a = Mathf.Max(0, x0 / Side), z = Mathf.Min(w, (x1 + Side - 1) / Side), wide = z - a, low = Mathf.Max(0, y0 / Side), top = Mathf.Min(h, (y1 + Side - 1) / Side), high = top - low;
         int rim = edge / Side, a1 = a == 0 ? 0 : a + rim, z1 = z == w ? w : z - rim, low1 = low == 0 ? 0 : low + rim, top1 = top == h ? h : top - rim; if (a1 >= z1 || low1 >= top1) return;
         byte[] mat = grid.mat, charge = grid.charge, life = grid.life;
-        Parallel.For(low, top, y =>
+        if (of != grid) { of = grid; System.Array.Fill(asked, Anew); }
+        int bw = (w + Points_ - 1) / Points_, bx0 = a / Points_, by0 = low / Points_, across = (z + Points_ - 1) / Points_ - bx0;
+        Parallel.For(0, across * ((top + Points_ - 1) / Points_ - by0), block =>
         {
-            for (int x = a; x < z; x++)
+            int bx = bx0 + block % across, by = by0 + block / across, b_ = by * bw + bx; bool stays = !grid.Hot(bx, by); if (stays && asked[b_] != Anew && grid.Changed(bx, by) < asked[b_]) return;
+            for (int y = by * Points_; y < System.Math.Min(h, (by + 1) * Points_); y++) for (int x = bx * Points_; x < System.Math.Min(w, (bx + 1) * Points_); x++)
             {
                 float r = 0, g = 0, b = 0; int solid = 0, gems = 0, held = 0;
                 for (int v = y * Side; v < (y + 1) * Side && v < grid.H; v++)
@@ -88,7 +95,7 @@ public class Glow
                     {
                         byte m = mat[i];
                         if (m == 0) continue;
-                        if (stops[m]) solid++;
+                        if (stops[m]) solid++; if (life[i] != 0 || charge[i] != 0) stays = false;
                         if (m == (byte)Mat.Crystal) { gems++; held += life[i]; }
                         var c = shine[m]; float part = 1;
                         if (charge[i] != 0) { c = Electric; if (m != (byte)Mat.Crystal) part = .1f; }      // (its light is that of the bolts)
@@ -104,11 +111,13 @@ public class Glow
                 int at = y * w + x;
                 crystal[at] = gems / (float)(Side * Side); stored[at] = held;
                 // a few lit cells are enough. All three alike, or its colour would wash out
-                float most = r > g ? r > b ? r : b : g > b ? g : b, by = most > 5 ? 1 / most : .2f;
-                light[at] = new Vector3(r * by, g * by, b * by);
+                float most = r > g ? r > b ? r : b : g > b ? g : b, part_ = most > 5 ? 1 / most : .2f;
+                gives[at] = new Vector3(r * part_, g * part_, b * part_);
                 clear[at] = Air + (Wall - Air) * solid / (Side * Side);
             }
+            asked[b_] = stays ? grid.Steps : Anew;
         });
+        Parallel.For(low, top, y => System.Array.Copy(gives, y * w + a, light, y * w + a, wide));
         if (!aside) Load(a, z, low, top);
         int kept = 0; for (int n = 0; n < lamps.Count; n++) { var (at, c) = lamps[n]; int ax = at % w, ay = at / w; if ((ax < a1 || ax >= z1 || ay < low1 || ay >= top1) && kept < 6000) lamps[kept++] = (at, c); if (ax < a || ax >= z || ay < low || ay >= top) continue; var sum = light[at] + c * .4f; float most = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)); light[at] = most > 1 ? sum / most : sum; }
         lamps.RemoveRange(kept, lamps.Count - kept);      // (those out of it wait for when that part is worked out)

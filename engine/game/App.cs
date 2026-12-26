@@ -44,6 +44,7 @@ public partial class App : Script
     public Prop placing = Prop.Crate;                // what a click leaves with Tool.Place
     static readonly Canvas nothing = new Canvas(new Color32[0]); readonly Canvas over = new Canvas(new Color32[0]); Color32[] mask, points; readonly float[] says = new float[84]; (int from, int to, int low, int top) seen; bool redo;      // for the card (see Card): that it is seen through, what goes over the dark, what he sees, and what shines
     Canvas behind;                                    // the backdrop, as it is lit in this picture
+    readonly Painted painted = new Painted(); readonly List<int> owned = new List<int>();
     byte[] own = new byte[W * H];           // the cells of ready-made objects, which have colours of their own
     public bool loose;                               // a solid drawn is an object rather than terrain
     public enum Clean { Objects, Material, All }
@@ -94,7 +95,7 @@ public partial class App : Script
     internal void Sized(int w, int h)
     {
         if (picture != null && w == W && h == H) return; (picture as Texture)?.Free(); glow?.picture.Free(); (W, H) = (w, h);
-        pixels = new Canvas(new Color32[0]); own = new byte[W * H]; behind = null; glow = new Glow(W, H); picture = new Texture2D(1, 1) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; int all = Mathf.Min(H, 484); pixels.Over(0, all, W); picture.Show(pixels.all, W, all, 0, W, 0, all);
+        pixels = new Canvas(new Color32[0]); own = new byte[W * H]; owned.Clear(); behind = null; glow = new Glow(W, H); picture = new Texture2D(1, 1) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; int all = Mathf.Min(H, 484); pixels.Over(0, all, W); picture.Show(pixels.all, W, all, 0, W, 0, all);
     }
 
     Cells peopled; System.Action peoples;            // the room they are in, and what puts them there once it is made
@@ -577,18 +578,19 @@ public partial class App : Script
             tones = new Color32[Core.Material.All.Length * 256];
             for (int i = 0; i < tones.Length; i++) tones[i] = Colour((byte)(i >> 8), (byte)i);
         }
-        var (from, to) = Shown(); var (low, top) = Rows(); var (x0, y0, x1, y1) = About();
+        var (from, to) = Shown(); var (low, top) = Rows(); var (x0, y0, x1, y1) = About(); (from, low, to, top) = (from & ~1, low & ~1, Mathf.Min(W, to + 1 & ~1), Mathf.Min(H, top + 1 & ~1));      // (what he sees goes by twos: see Sight)
         // (out of the picture the light is worked out by turns, a side of it every other time, so that no picture takes much longer than another; and learnt a row in eight)
         bool whole = H <= 484; int round = ++rounds % Turns;
-        for (int y = low; y < top; y++) System.Array.Clear(own, y * W + from, to - from);
-        foreach (var b in bodies.list) if (b.prop != null && b.x1 >= from && b.x0 < to) { byte sheet = (byte)(b.prop.Lamp ? 2 : 1); foreach (var (cx, cy) in b.cells) if (cx >= from && cx < to) own[cy * W + cx] = sheet; }
+        const int B = Cells.Block; int bx0 = from / B, by0 = low / B, bx1 = (to + B - 1) / B, by1 = (top + B - 1) / B, left = bx0 * B, right = Mathf.Min(W, bx1 * B), foot = by0 * B, head = Mathf.Min(H, by1 * B);
+        foreach (int i in owned) own[i] = 0; owned.Clear();
+        foreach (var b in bodies.list) if (b.prop != null && b.x1 >= left && b.x0 < right) { byte sheet = (byte)(b.prop.Lamp ? 2 : 1); foreach (var (cx, cy) in b.cells) if (cx >= left && cx < right) { own[cy * W + cx] = sheet; owned.Add(cy * W + cx); } }
         // by rows, on every core; so its flicker comes from a sum, not from the dice, which only one thread may throw
         frames = Time.frameCount;
         uint now = (uint)frames * 2654435761u;
-        bool card = Card.on, backed = Backdrop.Shows, layered = H > 484 && Backdrop.Layered, holes = card && backed && layered; int rows = Mathf.Min(H, Card.Across(top - low)), foot_ = Mathf.Min(low, H - rows); pixels.Over(foot_, rows, W); if (backed && !holes) (behind ??= new Canvas(new Color32[0])).Over(foot_, rows, W); var air = tones[128];
+        bool card = Card.on, backed = Backdrop.Shows, layered = H > 484 && Backdrop.Layered, holes = card && backed && layered; int rows = Mathf.Min(H, Card.Across(head - foot)), foot_ = Mathf.Min(foot, H - rows); pixels.Over(foot_, rows, W); if (backed && !holes) (behind ??= new Canvas(new Color32[0])).Over(foot_, rows, W); var air = tones[128];
         var (viewX, viewY, zoom) = View(); int sky = Mathf.FloorToInt(H - (Screen.height - viewY) / zoom), edge = Mathf.FloorToInt(-viewX / zoom); float shows = Screen.width / (float)zoom, step = shows > 900 ? 880 / shows : 1;
         var back = holes ? nothing : backed ? behind : null; bool Buried(int i, int n) { for (int end = i + n; i < end; i++) if (grid.held[i] || !Hides[grid.mat[i]]) return false; return true; }
-        Parallel.For(low, top, y =>
+        void Paint(int y, int from, int to)
         {
           // (in layers, only where the ground does not hide it, by stretches of a row)
           if (backed && !layered) Backdrop.Row(behind.all, y * W + from - behind.from, y, from, to - from, glow, H > 484 ? Ground - 56 : 0, sky, edge, step);
@@ -600,7 +602,7 @@ public partial class App : Script
           for (int i = y * W + from, end = y * W + to; i < end; i++)
           {
             byte m = grid.mat[i];
-            if (m == 0 && own[i] == 0 && grid.charge[i] == 0) { pixels[i] = backed ? back[i] : tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
+            if (m == 0 && own[i] == 0 && grid.charge[i] == 0) { pixels[i] = holes ? default : backed ? back[i] : tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             pixels[i] = own[i] == 1 ? Prop.Palette[grid.shade[i]] : own[i] == 2 ? Prop.LampPalette[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] || Core.Material.All[m].kind == Kind.Powder ? grid.shade[i] : Core.Material.All[m].kind != Kind.Static ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
             if (m == (byte)Mat.Alloy) pixels[i] = Color32.Lerp(pixels[i], Molten(grid.made[i]), .6f);      // what goes into it is seen in it, until it has stirred
@@ -622,7 +624,10 @@ public partial class App : Script
             else if (m == (byte)Mat.Crystal) pixels[i] = Lit(pixels[i], grid.life[i] / (float)Cells.Full);
             else if (m == (byte)Mat.Diamond && grid.life[i] != 0) pixels[i] = Lit(pixels[i], grid.life[i] / 255f);
           }
-        });
+        }
+        // (by the card, a block that is as it was when it was last painted, and has nothing in it that changes by itself, is not painted again)
+        if (!holes) Parallel.For(low, top, y => Paint(y, from, to));
+        else { var (cx, cy) = Corner; Parallel.For(0, (bx1 - bx0) * (by1 - by0), n => { int bx = bx0 + n % (bx1 - bx0), by = by0 + n / (bx1 - bx0); painted.Block(grid, pixels, bx, by, bx + cx / B, by + cy / B, Paint); }); }
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
         bodies.Shine(pixels, glow, from, to);
         veil.behind = back; veil.Lay(pixels, bodies, from, to, low, top);
@@ -680,6 +685,12 @@ public partial class App : Script
         Color32[] Of(bool card) { bool was = Card.on; Card.on = card; Draw(); var (x, y, scale) = View(); Picture(x, y, scale); var p = ScreenCapture.CaptureScreenshotAsTexture().GetPixels32(); Card.on = was; return p; }
         apart = true; for (int i = 0; i < 30; i++) Draw(); var a = Of(true); var b = Of(false); float sum = 0; int far_ = 0; for (int i = 0; i < a.Length; i++) { int d = Mathf.Max(Mathf.Abs(a[i].r - b[i].r), Mathf.Max(Mathf.Abs(a[i].g - b[i].g), Mathf.Abs(a[i].b - b[i].b))); sum += d; if (d > 20) far_++; }
         apart = false; return (sum / a.Length, far_ * 1000f / a.Length);
+    }
+
+    // for the trial: how many cells of the picture, and points of the light, are not as they would be if nothing of them had been kept from one picture to the next
+    public (int cells, int points) Stale()
+    {
+        Draw(); var was = (Color32[])pixels.all.Clone(); var lit = (Vector3[])glow.Given.Clone(); painted.Forget(); glow.Forget(); Draw(); int cells = 0, points = 0; for (int i = 0; i < was.Length; i++) if (!was[i].Equals(pixels.all[i])) cells++; for (int i = 0; i < lit.Length; i++) if (lit[i] != glow.Given[i]) points++; return (cells, points);
     }
 
     // his eyes; lying down, by the ground
