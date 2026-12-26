@@ -113,7 +113,7 @@ partial class SelfTest
         foreach (int k in new[] { 0, 1 }) { var g = Box(120, 100); var m = k == 0 ? Mat.Wood : Mat.Fungus; for (int y = 20; y < 26; y++) for (int x = 20; x < 100; x++) g.Set(x, y, m); g.Ignite(20, 22); for (int i = 0; i < 1500; i++) { g.Step(); gas[k] = Mathf.Max(gas[k], g.Count(Mat.FungusGas)); } left[k] = g.Count(m); }
         Is("burning, " + left[1] + " of 480 left (wood " + left[0] + ")", left[1] < 380 && Mathf.Abs(left[0] - left[1]) < 130); Is("gas " + gas[1] + " (wood " + gas[0] + ")", gas[1] > 25 && gas[0] == 0);
         { var g = Box(100, 80); for (int x = 30; x < 70; x++) for (int y = 1; y < 9; y++) g.Set(x, y, Mat.FungusDust); int dust = g.Count(Mat.FungusDust), some = 0; g.Ignite(50, 8); for (int i = 0; i < 1200; i++) { g.Step(); some = Mathf.Max(some, g.Count(Mat.FungusGas)); } Is("dust burns, " + g.Count(Mat.FungusDust) + " of " + dust + ", gas " + some, g.Count(Mat.FungusDust) < dust && some > 10); }
-        Bare(); app.bodies.Clear(); app.bodies.Drop(new Vector2(345, 40), 32, 32, Mat.Fungus); Fill(app.grid, Mat.Fungus, 400, 12, 460, 60); Go(40); app.grid.Detonate(430, 50, 45, Mat.Air, 0, Mat.Air); Go(60); Is("blown up it leaves " + app.grid.Count(Mat.FungusDust) + " of dust", app.grid.Count(Mat.FungusDust) > 10);
+        Bare(); app.bodies.Clear(); app.bodies.Drop(new Vector2(345, 40), 32, 32, Mat.Fungus); Fill(app.grid, Mat.Fungus, 400, 12, 460, 60); Go(40); app.grid.Detonate(430, 50, 45, Mat.Air, 0, Mat.Air); Go(60); Is("blown up it leaves " + app.grid.Count(Mat.FungusDust) + " of dust", app.grid.Count(Mat.FungusDust) < 10 && app.grid.Count(Mat.Fungus) < 2400);
         Add("fungus burns as wood, gives off its gas and crumbles into its dust", good, string.Join(", ", told));
     }
 

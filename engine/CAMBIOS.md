@@ -10,6 +10,7 @@
 - Algunas armas traen un módulo fijo que no ocupa ranura: casi nunca las básicas, hasta un 6% las de nivel 7.
 - 36 proyectiles nuevos: los que ya había, con gatillo o con temporizador.
 - Altares de la piedra del portal, repartidos por las cuevas, con un módulo o un arma en cada uno.
+- Explosiones nuevas: miles de chispas y fuego de vida corta, un destello que ilumina la cueva, y una onda que tira todo lo que alcanza. Ya no dejan escombros.
 - 36 perks, que se conservan de un nivel al otro y se guardan con la partida.
 - Las partidas guardadas en un nivel con la 0.2.0 no se pueden abrir: la sala del portal cambió de forma.
 

@@ -790,6 +790,16 @@ public partial class Bodies
         }
     }
 
+    // the wave, that goes further than what is broken: what it finds is thrown as it gets there. (What is within what it breaks has been already, see Blasted)
+    public void Blown((int x, int y, int r, float force) wave, float from, float to)
+    {
+        foreach (var b in list)
+        {
+            if (b.Still || b.hung || b.cells.Count == 0) continue; var d = Pose(b).p - new Vector2(wave.x, wave.y); float far = d.magnitude; if (far < from || far >= to || far < wave.r * .36f) continue; var (x0, y0, x1, y1) = Around(b); float power = grid.Power(wave, x0, y0, x1, y1); if (power <= 0) continue;
+            var push = (d / Mathf.Max(1, far) + new Vector2(0, .45f)) * (.26f * Shock * Cells.Punch(wave.force) * power / b.physics.mass); if (push.magnitude < .5f) continue; b.physics.linearVelocity = Vector2.ClampMagnitude(b.physics.linearVelocity + push, Mathf.Max(Fling, b.physics.linearVelocity.magnitude)); b.physics.angularVelocity += Random.Range(-20f, 20f) * Mathf.Min(push.magnitude, 8); b.physics.awake = true;
+        }
+    }
+
     // a diamond of about so many cells, cut: a flat table, the widest a little under it, and a point below
     void Gem(Vector2 centre, int n)
     {

@@ -313,7 +313,7 @@ Con **Shift** apretado, el pincel y la goma hacen trazos rectos: horizontales, v
 
 `Sim/Blast.cs`. Un **círculo de 75 celdas de radio**, igual para todos los barriles. Todo lo que hace termina en ese borde, y lo que aguanta en pie protege lo que tiene detrás.
 
-- **Terreno:** cada material se rompe hasta una parte del radio según su resistencia: piedra 62% (46 celdas), metal 25% (18), el resto hasta el borde. Un tercio vuela como arena o limaduras; el resto desaparece. 
+- **Terreno:** cada material se rompe hasta una parte del radio según su resistencia: piedra 62% (46 celdas), metal 25% (18), el resto hasta el borde. **No deja escombros** (pedido, 2026-12-26): lo que rompe desaparece. Solo del oro un tercio vuela como polvo, que es del jugador. 
 - **Onda expansiva:** empuja en círculo todo lo suelto, con una curva más suave que la del daño (pega fuerte más lejos). A cada columna de líquido o polvo le saca la parte de arriba, más cuanto más cerca y más liviano, y la amontona más afuera, todavía en movimiento: cerca baja el nivel y alrededor queda una cresta que sigue sola. Al agua le baja más de la mitad del nivel al lado; al mercurio, un cuarto; la arena se corre poco. Los gases se corren derecho hacia afuera. No se pierde nada.
 - En un líquido más hondo que el círculo no hay cresta: se abre una burbuja de hasta 41 celdas y lo que había sale por arriba en gotas. El congelante, al agua, la congela donde está.
 - **Objetos:** se rompen hasta la mitad de lo que se rompería el terreno de su material. Más lejos, los **empuja**: el mismo impulso para todos, proporcional a la cercanía y dividido por su masa; si no alcanza para moverlos a 2,5 m/s, no se mueven.
@@ -322,7 +322,8 @@ Con **Shift** apretado, el pincel y la goma hacen trazos rectos: horizontales, v
 - **Lo que suelta** son dos datos del barril: la materia que le quedaba adentro y una energía. Otro tipo de barril es otra fila con otro par.
 - **Pólvora:** usa la misma explosión, con un radio de 4 + 3,4 × √granos: cuentan los que están **amontonados** alrededor del que estalla, no los conectados. Un grano, 7; 64, 30; desde unos 440, los 75 de un barril (lo que sobra estalla después). La fuerza baja con el tamaño, y las chicas no marcan la piedra. Un reguero fino es una mecha: se quema de a poco, a unas 160 celdas por segundo, y enciende el montón del final. El **sodio** en agua sigue grano por grano, con explosiones de 5 a 8.
 - El jugador lanzado por una explosión conserva el envión hasta tocar el piso.
-- Sin temblor ni destello por ahora.
+- **La onda** (pedido, 2026-12-26; `App.Waves`): sale del centro y llega a dos veces y media lo que rompe, en un quinto de segundo. Tira todo lo que encuentra en el momento en que lo alcanza: al jugador, a las criaturas según lo que pesan, los cadáveres, los objetos, los disparos en el aire, y levanta polvos y líquidos de la superficie. Se debilita con la distancia, una pared la frena, y **no lastima**.
+- **Cómo se ve** (`game/Blaze.cs`, con una imagen de Noita de referencia): miles de chispas y lenguas de fuego que duran entre una décima y un segundo, y unas bolas encendidas que dejan estela. Es solo dibujo y luz: no quema. Las de frío son celestes y las de uranio, verdes. El destello ilumina la cueva un cuarto de segundo. Sin temblor de cámara ni dibujo de explosión: no se pidieron.
 
 ## Armas
 

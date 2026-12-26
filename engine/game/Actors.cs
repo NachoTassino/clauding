@@ -154,6 +154,15 @@ public partial class Actors
         foreach (var b in app.bodies.list) { if (b.Still || b.cells.Count == 0) continue; var d = m - new Vector2((b.x0 + b.x1) * .5f, (b.y0 + b.y1) * .5f); float far = d.magnitude; if (far >= t.pulls || far < a.W * .6f) continue; b.physics.linearVelocity += d / far * (.8f * (1 - far / t.pulls)); b.physics.awake = true; }
         if (a.age % 5 == 0) { float s = Random.value * 6.28f, r = t.pulls * Random.Range(.3f, .9f); var at = m + new Vector2(Mathf.Cos(s), Mathf.Sin(s)) * r; app.exhaust.Drop(at, (m - at).normalized * 2.4f, new Color(.62f, .42f, .95f)); }
     }
+    // the wave of an explosion goes by: it throws them and does not hurt them
+    public void Blown((int x, int y, int r, float force) wave, float from, float to, float push)
+    {
+        var at = new Vector2(wave.x, wave.y); foreach (var a in list)
+        {
+            if (a.body != null) { a.body.Gust(grid, wave, from, to, push); continue; } if (a.Dead || !a.awake) continue; var d = a.Middle - at; float far = d.magnitude; if (far < from || far >= to) continue; int x0 = Mathf.FloorToInt(a.X0), y0 = Mathf.FloorToInt(a.y); float power = grid.Power(wave, x0, y0, x0 + a.W - 1, y0 + a.H - 1); if (power <= 0) continue;
+            float much = push * power * Heft(a); d /= Mathf.Max(1, far); a.vx += d.x * much; a.vy += (Mathf.Max(d.y, -.2f) + .45f) * much; if (much > .5f && a.type.gait != Gait.Stands) { a.held = Mathf.Max(a.held, 16); a.way = null; }
+        }
+    }
     static float Heft(Actor a) => Mathf.Clamp(270f / (a.W * a.H), .12f, 1.6f);
 
     // ---- life

@@ -56,7 +56,7 @@ namespace Core
                 return (deep, wide, far, g.Count(Mat.Sand) + g.Count(Mat.Filings));
             }
             var rock = Crater(Mat.Rock); var metal = Crater(Mat.Metal); var wood = Crater(Mat.Wood);
-            add("an explosion opens a crater, less in metal", rock.deep >= 31 && rock.deep <= 36 && metal.deep >= 4 && metal.deep <= 8 && wood.deep >= 58 && Math.Max(rock.far, wood.far) <= R + 1 && rock.rubble > 400 && rock.rubble < 1500,
+            add("an explosion opens a crater, less in metal, and leaves no rubble", rock.deep >= 31 && rock.deep <= 36 && metal.deep >= 4 && metal.deep <= 8 && wood.deep >= 58 && Math.Max(rock.far, wood.far) <= R + 1 && rock.rubble == 0 && metal.rubble == 0,
                 "rock " + rock.deep + " deep and " + rock.wide + " wide with " + rock.rubble + " cells of rubble, metal " + metal.deep + " and " + metal.wide + ", wood " + wood.deep + " and " + wood.wide + "; nothing beyond " + Math.Max(rock.far, wood.far));
 
             var w = Box(300, 200); Fill(w, Mat.Rock, 170, 1, 205, 199); Fill(w, Mat.Glass, 210, 1, 211, 100); Fill(w, Mat.Glass, 125, 1, 126, 100); int glass = 0; w.Detonate(150, 20, R, Mat.Oil, 300, Mat.Fire); w.Step(); for (int y = 1; y <= 100; y++) if (w.Get(210, y) == Mat.Glass && w.Get(211, y) == Mat.Glass) glass++;
@@ -609,7 +609,7 @@ namespace Core
             h = Box(120, 100); Fill(h, Mat.MoltenGlass, 20, 1, 60, 8); int cast = h.Count(Mat.MoltenGlass); Run(h, 1800);
             add("lava melts glass, and it sets again", melt > 100 && h.Count(Mat.Glass) == cast && h.Awake == 0, melt + " molten; set " + h.Count(Mat.Glass) + " of " + cast);
             g = Box(200, 100); Fill(g, Mat.Glass, 80, 1, 84, 30); Fill(g, Mat.Gunpowder, 85, 1, 95, 6); g.Ignite(90, 6); Run(g, 600);
-            add("a blast shatters glass into sand", g.Count(Mat.Glass) < 130 && g.Count(Mat.Sand) > 30, "glass " + g.Count(Mat.Glass) + " of 150, sand " + g.Count(Mat.Sand));
+            add("a blast does away with glass, and leaves no sand", g.Count(Mat.Glass) < 130 && g.Count(Mat.Sand) < 6, "glass " + g.Count(Mat.Glass) + " of 150, sand " + g.Count(Mat.Sand));
 
             // mercury goes under everything, and levels
             g = Box(300, 120); Fill(g, Mat.Water, 1, 1, 298, 15); Fill(g, Mat.Mercury, 120, 30, 180, 50); int hg = g.Count(Mat.Mercury), water = g.Count(Mat.Water); Run(g, 1800);

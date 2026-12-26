@@ -19,7 +19,7 @@ namespace Core
     public sealed partial class Cells
     {
         // the explosions of the last step, for whoever moves what is not in the grid. `force` is 1 for one as large as they come
-        public readonly List<(int x, int y, int r, float force)> blasts = new List<(int x, int y, int r, float force)>();
+        public readonly List<(int x, int y, int r, float force)> blasts = new List<(int x, int y, int r, float force)>(); public readonly List<Mat> kinds = new List<Mat>();      // (kinds: the energy of each)
         // where coal has been pressed into diamond in the last step, and how many cells of it: whoever has the objects makes one of each
         public readonly List<(int x, int y, int n)> gems = new List<(int x, int y, int n)>(); int pressed;
         public const int Largest = 75;           // the radius of a barrel's, and of all the gunpowder that goes off at once
@@ -73,7 +73,7 @@ namespace Core
         void Burst(int cx, int cy, int r, Mat holds, int amount, Mat energy)
         {
             float force = r / (float)Largest;
-            blasts.Add((cx, cy, r, force)); pressed = 0;
+            blasts.Add((cx, cy, r, force)); kinds.Add(energy); pressed = 0;
             // first what it gets to, with everything still in its place: out from the middle until something stands
             int side = 2 * r + 1, rays = 10 * r;
             var hit = new bool[side * side]; var rings = new List<(int x, int y)>[r + 1];      // by their distance
@@ -140,11 +140,10 @@ namespace Core
             }
             else if (kind == Kind.Static)
             {
-                // most of it is gone; the rest flies as rubble
+                // it is gone, with no rubble (asked for); a little of the energy is left in its place. But of gold a third flies as dust, that is his
                 float roll = Chance();
-                Mat into = m == Mat.Crystal ? Mat.Spark : m == Mat.Ice && energy == Mat.Frost || Material.All[(int)m].loosens == Mat.Air ? energy : Material.All[(int)m].loosens;
-                if (roll < .35f) { Set(x, y, into); if (KindOf(mat[i]) != Kind.Energy) Throw(x, y, dx, dy, .8f + 1.4f * Chance()); }
-                else Set(x, y, roll < .42f && energy == Mat.Fire ? Mat.Smoke : Mat.Air);
+                if (m == Mat.Gold && roll < .35f) { Set(x, y, Mat.GoldDust); Throw(x, y, dx, dy, .8f + 1.4f * Chance()); }
+                else Set(x, y, m == Mat.Crystal && roll < .35f ? Mat.Spark : roll < .10f ? energy : roll < .14f && energy == Mat.Fire ? Mat.Smoke : Mat.Air);
             }
             else if (kind == Kind.Powder || kind == Kind.Liquid)
             {
@@ -263,6 +262,18 @@ namespace Core
         void Fuse(int i, float dx, float dy)
         {
             if ((mat[i] == (byte)Mat.Gunpowder || mat[i] == (byte)Mat.Sodium) && life[i] == 0) life[i] = (byte)(2 + Roll() % 3 + (int)(.7f * Math.Sqrt(dx * dx + dy * dy)));
+        }
+
+        // the wave of an explosion goes over the ground, further than what it breaks: between the distances `from` and `to` it lifts what lies loose, the less the further
+        public void Gust(int cx, int cy, float reach, float force, float from, float to)
+        {
+            for (int n = (int)(5 * to * (to - from)); n > 0; n--)
+            {
+                float angle = 6.2832f * Chance(), d = from + (to - from) * Chance(), ux = (float)Math.Cos(angle), uy = (float)Math.Sin(angle); int x = cx + (int)(ux * d), y = cy + (int)(uy * d);
+                if (!Loosely(x, y) || !Open(x, y + 1) || spared.Contains(y * W + x)) continue; float much = Punch(force) * (1 - d / reach); if (Chance() > much * (Kinds[mat[y * W + x]] == Kind.Liquid ? .35f : .8f)) continue;
+                bool shut = false; for (float k = .12f; k < .95f && !shut; k += .12f) { int X = cx + (int)(ux * d * k), Y = cy + (int)(uy * d * k); shut = In(X, Y) && Kinds[mat[Y * W + X]] == Kind.Static && mat[Y * W + X] != (byte)Mat.Actor && !held[Y * W + X]; }
+                if (!shut) Throw(x, y, ux, Math.Max(uy, 0) + .6f, (.6f + 2.2f * much) * (.5f + .7f * Chance()));
+            }
         }
 
         // the cell at (x, y) flies out that way; back, when there is something solid right behind it

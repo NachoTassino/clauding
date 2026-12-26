@@ -101,7 +101,7 @@ public partial class App : Script
     {
         level = null; painted.Forget(); Fit(); if (plan == Station) Sized(Wide, High); else if (plan == LevelOne) Sized(Level.W, Level.H); else if (plan == null) Sized(5400, 484);
         bodies?.Clear(); signs.Clear(); kept.Clear();
-        sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots();
+        sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots(); waves.Clear();
         grid = new Cells(W, H, 7);
         (plan ?? Gallery)(); actors ??= new Actors(this); if (peopled != grid) { actors = new Actors(this); } peopled = grid; peoples?.Invoke(); peoples = null;
         eye = null; settled = 0; sight = new Sight(W, H); glow.Out();
@@ -255,7 +255,7 @@ public partial class App : Script
         bodies.Show(exhaust);
         if (player.Took > 0) { Repay(player.Took); var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * (1 - .6f * figure.Lying))); he.Took = 0; }
         bodies.harms.Step();
-        grid.Step();
+        grid.Step(); Waves();
         Decorate(); Booms(); bolts.Step(grid, player, glow.loaded);
         if (player.Dead && !gone) actors.Fell(player.Vx, player.Vy, (int)Mathf.Sign(figure.Facing)); gone = player.Dead;
         Keep(); Along();
@@ -649,7 +649,7 @@ public partial class App : Script
         var last_ = pixels; if (card) { over.Over(foot_, rows, W); for (int y = low; y < top; y++) System.Array.Clear(over.all, y * W + from - over.from, to - from); pixels = over; }
         actors.Draw(pixels, dark ? sight : null, glow, from, to, low, top, true);
         shots.Draw(pixels, grid, glow, dark ? sight : null);
-        Gate(); Veils(); Companions();
+        blaze.Draw(pixels, grid, glow, dark ? sight : null); Gate(); Veils(); Companions();
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         if (measured != null)
         {

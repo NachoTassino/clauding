@@ -126,6 +126,10 @@ public class Remains
     {
         if (Mathf.Abs(vx) < .3f) return; float to = vx / Slow * .45f; for (int k = 0; k < parts.Length; k++) { var p = At(k); if (p.x < x - 1 || p.x > x + w + 1 || p.y < y - 1 || p.y > y + h) continue; var b = bodies[k]; var v = b.linearVelocity; if (v.x * Mathf.Sign(to) >= Mathf.Abs(to)) continue; v.x = Mathf.MoveTowards(v.x, to, 2.5f * Mathf.Clamp(90 / parts[k].size, .1f, 1)); b.linearVelocity = v; b.awake = true; }
     }
+    public void Gust(Cells grid, (int x, int y, int r, float force) wave, float from, float to, float push)
+    {
+        for (int k = 0; k < parts.Length; k++) { var p = At(k); var d = p - new Vector2(wave.x, wave.y); float far = d.magnitude; if (far < from || far >= to) continue; int x = Mathf.FloorToInt(p.x), y = Mathf.FloorToInt(p.y); float power = grid.Power(wave, x - 1, y - 1, x + 1, y + 2); if (power <= 0) continue; var b = bodies[k]; b.linearVelocity += (d / Mathf.Max(1, far) + new Vector2(0, .45f)) * (push / Slow * power * Mathf.Clamp(60 / parts[k].size, .35f, 1)); b.awake = true; }
+    }
     // a shot that goes through it: pushed there, and the shot goes on
     public bool Struck(Vector2 at, Vector2 way, float shoves)
     {

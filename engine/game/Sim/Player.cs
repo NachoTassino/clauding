@@ -137,7 +137,7 @@ namespace Core
         }
 
         // pushed by what he himself does, and not hurt
-        public void Thrust(float px, float py) { if (Dead || Safe || has.Has(Perk.Anchor)) return; Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py)); flung |= px * px + py * py > 9; }
+        public void Thrust(float px, float py, bool lifts = false) { if (Dead || Safe || has.Has(Perk.Anchor)) return; Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py)); flung |= px * px + py * py > (lifts ? .2f : 9); }
 
         // life taken from him for something: it shows, but the last of it is his
         public void Bleed(int much) { if (Dead) return; Pain = 1; Lose(Math.Min(much, Math.Max(0, Health - 1))); }

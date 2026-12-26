@@ -377,7 +377,7 @@ namespace Core
         {
             // before the step has its number: what they move would pass for already moved in it, and hang there asleep
             unread |= Choose(); for (int b = 0; b < live.Length && !unread; b++) unread = live[b] && nextX[b] != 0;
-            blasts.Clear();
+            blasts.Clear(); kinds.Clear();
             Detonate();
             // the stamps start over with the count, or one from 256 steps ago would pass for this step's and put its cell to sleep
             if (++frame == 0) { Array.Clear(stamp, 0, stamp.Length); frame = 1; }
