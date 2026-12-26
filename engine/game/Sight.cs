@@ -12,11 +12,12 @@ using Vector3 = Engine.Vector3;
 // The dark, his torch, and what he sees. Three things for each cell shown: how much of it he sees now (160 degrees about where he looks, stopped by what stands
 // between, but for what comes round its edges), what light falls there (his torch, and what shines by itself: see Glow), and whether it is known. What he has seen
 // is known, and so is what anything that shines has lit, whether he looked or not: it stays in view, dimmer and colder, and goes on moving there. Actors and what
-// is shot are only seen in a straight line from his eyes. What is not known is black. Out on the ground of a level it is day: there he sees all, wherever he looks
+// is shot are only seen in a straight line from his eyes; and within 90 cells of him all round, whichever way he looks. What is not known is black. Out on the ground of a level it is day: there he sees all, wherever he looks
 public class Sight
 {
     // All of it goes by squares of 2 x 2 cells: it is soft, and nobody can tell; it takes a quarter of the work, and of the memory. Where it says squares, it is not cells
-    const int Rays = 1024, Far = 492, Near = 220, Halo = 22, Blur = 5, Row = Far + 1;              // rays to a full turn; how far they go, in squares: from corner to corner of the window; how far his torch does; how far he knows his way about him without looking; how soft the edge of a shadow is, in rays
+    const int Rays = 1024, Far = 492, Near = 220, Halo = 45, Blur = 5, Row = Far + 1;              // rays to a full turn; how far they go, in squares: from corner to corner of the window; how far his torch does; how far he notices all that is about him, behind him too, without looking; how soft the edge of a shadow is, in rays
+    const float About = .7f;                                             // how well he sees what is close to him and not before him
     const float Most = 2.6f;                                             // the strongest light: over 1 what it falls on is brighter than painted
     const MethodImplOptions Now = MethodImplOptions.AggressiveOptimization;      // made fast before it first runs, or the first seconds would crawl
     readonly int W, H, w, h; readonly bool[] actors; readonly List<int> put = new List<int>();
@@ -43,7 +44,7 @@ public class Sight
     static Sight()
     {
         for (int a = 0; a < Rays; a++) (sin[a], cos[a]) = MathF.SinCos(a * 2 * MathF.PI / Rays);
-        for (int r = 0; r <= Far; r++) { seesFar[r] = 1 - Ease(150, 215, r); torchFar[r] = Ease(1, 10, r) / (1 + MathF.Pow(r / 105f, 2.2f)) * (1 - Ease(150, Near, r)); if (r <= Halo) halo[r] = 1 - Ease(10, Halo + .5f, r); }
+        for (int r = 0; r <= Far; r++) { seesFar[r] = 1 - Ease(150, 215, r); torchFar[r] = Ease(1, 10, r) / (1 + MathF.Pow(r / 105f, 2.2f)) * (1 - Ease(150, Near, r)); if (r <= Halo) halo[r] = 1 - Ease(38, Halo + 1, r); }
         for (int k = 0; k < 256; k++) learnt[k] = Mathf.Clamp01((k / 255f - .02f) / .9f);
         for (int k = 0; k <= 256; k++) { halves[k] = MathF.Pow(.5f, MathF.Atan(k / 256f * MathF.Tan(Round * MathF.PI / 180)) * 180 / MathF.PI / Round); fade[k] = .5f * (1 - Ease(0, 1, k / 256f)); }
         for (int m = 0; m < 256; m++) { var kind = m < Core.Material.All.Length ? Core.Material.All[m].kind : Kind.Empty; bool stands = kind == Kind.Static || kind == Kind.Powder; light[m] = m == 0 || m == (int)Mat.Actor || kind == Kind.Energy ? 1 : m == (int)Mat.Glass ? .97f : stands ? .91f : .985f; sight[m] = stands && m != (int)Mat.Glass && m != (int)Mat.Actor ? .4f : light[m]; walls[m] = sight[m] < .5f; (light[m], sight[m]) = (MathF.Sqrt(light[m]), MathF.Sqrt(sight[m])); }
@@ -64,12 +65,12 @@ public class Sight
     public static float Day(int x, int y) => ground == null || y <= least - Deep || (uint)x >= (uint)ground.Length ? 0 : 1 - Ease(Crust, Deep, ground[x] - y);
     // how much he sees now of an actor or a shot at a cell; far off only if it is lit, or if it `shines`. And whether he has been shown the place
     public float Seen(int x, int y, bool shines = false) => Mathf.Max(Day(x, y), Looks(x, y, shines));
-    // the same, but only where he looks
-    public float Looks(int x, int y, bool shines = false)
+    // the same, but not by day; and, unless `about`, only where he looks, not what he notices close to him
+    public float Looks(int x, int y, bool shines = false, bool about = true)
     {
         int dx = (x >> 1) - (ex >> 1), dy = (y >> 1) - (ey >> 1); if (dx < -Wide || dx > Wide || dy < -Tall || dy > Tall) return 0; int i = (dy + Tall) * (2 * Wide + 1) + dx + Wide, a = angle[i], r = reach[i];
-        if (r > ends[a] || cone[a] <= 0) return 0;
-        return Ease(.03f, .3f, cone[a] * him[a * Row + r] * (shines ? 1 : seesFar[r] >= 1 || lights == null ? seesFar[r] : Mathf.Max(seesFar[r], Lit(1.05f * Mathf.Sqrt(lights.Most(x, y))))));
+        if (r > ends[a]) return 0; float near = about && r <= Halo ? Ease(.03f, .3f, halo[r] * strength * him[a * Row + r]) : 0; if (cone[a] <= 0) return near;
+        return Mathf.Max(near, Ease(.03f, .3f, cone[a] * him[a * Row + r] * (shines ? 1 : seesFar[r] >= 1 || lights == null ? seesFar[r] : Mathf.Max(seesFar[r], Lit(1.05f * Mathf.Sqrt(lights.Most(x, y)))))));
     }
     // the window on the level goes along (see Level): what is known goes with its places
     public void Slide(int dx, int dy) { Cells.Slide(known, (dy >> 1) * w + (dx >> 1)); ex -= dx; ey -= dy; }
@@ -134,7 +135,7 @@ public class Sight
             int wide = Vector<float>.Count; var by = new Vector<float>(1f / (2 * Blur + 1)); var faint = new Vector<float>(Faint); var over = new Vector<float>(1 / (1 - Faint));
             for (int a = part * Rays / 32; a < (part + 1) * Rays / 32; a++)
             {
-                if (cone[a] <= 0) { Array.Copy(raw, a * Row, open, a * Row, Halo + 1); continue; }
+                if (cone[a] <= 0) { Array.Copy(raw, a * Row, open, a * Row, Halo + 1); Array.Copy(rawHim, a * Row, him, a * Row, Halo + 1); continue; }
                 int to = a * Row, last = ends[a]; Span<int> about = stackalloc int[2 * Blur + 1]; for (int k = 0; k < about.Length; k++) about[k] = (a + k - Blur & Rays - 1) * Row;
                 // (what comes through a thick wall is nothing)
                 int r = 0; for (; r + wide <= last + 1; r += wide)
@@ -187,7 +188,7 @@ public class Sight
     {
         int a = angle[cell], r = reach[cell]; float k = see = torch = 0;
         if (r <= ends[a] && cone[a] > 0) { float free = open[a * Row + r]; see = free * cone[a] * Mathf.Max(seesFar[r], lit); torch = free * beam[a] * torchFar[r]; k = Mathf.Max(see, torch); }
-        if (r <= Halo) k = Mathf.Max(k, halo[r] * strength * Mathf.Max(0, open[a * Row + r] - (cone[a] > 0 ? 0 : .12f)));
+        if (r <= Halo) { float near = halo[r] * strength * Mathf.Max(0, open[a * Row + r] - (cone[a] > 0 ? 0 : .12f)); k = Mathf.Max(k, near); see = Mathf.Max(see, near * About); }
         return Mathf.Min(1, Mathf.Max(k, lit));      // (what shines shows the place by itself)
     }
 

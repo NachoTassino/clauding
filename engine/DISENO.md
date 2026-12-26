@@ -400,7 +400,9 @@ Brillan fuego, lo encendido, lava, lo derretido, la electricidad, el cristal seg
 
 Luz y vista son dos cosas (`game/Sight.cs`): la luz dice qué está iluminado; la vista, qué percibe el jugador.
 
-- **Mira** hacia el mouse si está apuntando, y si no hacia donde camina. **Ve 160°**: completo hasta 38° de cada lado, cada vez menos hasta 66°, y se desvanece a los 81°. Nada justo arriba ni a la espalda. Al darse vuelta la luz se apaga y vuelve, no barre por arriba.
+- **Mira** hacia el mouse si está apuntando, y si no hacia donde camina. **Ve 160°**: completo hasta 38° de cada lado, cada vez menos hasta 66°, y se desvanece a los 81°. De lejos, nada justo arriba ni a la espalda.
+- **A menos de 90 celdas nota todo, mire a donde mire** (pedido, 2026-12-26): terreno, criaturas y disparos, también a la espalda, si no hay una pared en el medio. Notar no es mirar: "El que espera" se sigue moviendo ahí.
+- Al darse vuelta la luz se apaga y vuelve, no barre por arriba.
 - **La vista no tiene alcance, la linterna sí.** Lo que está iluminado se ve a cualquier distancia dentro del ángulo, si nada lo tapa: terreno, objetos, actores y disparos. Lo que no tiene luz se deja de ver entre 300 y 430 celdas. Un disparo brillante es su propia luz; uno opaco (sierra, misil) necesita otra.
 - **La linterna** sale del casco, con el mismo rumbo: fuerte hasta 14°, y se pierde a los 54° y a las 440 celdas.
 - **Lo que está parado tapa**, por fino que sea; el vidrio no, y unos granos sueltos tampoco. De una pared se ve el borde.

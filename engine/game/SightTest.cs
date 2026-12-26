@@ -20,24 +20,29 @@ partial class SelfTest
 
         Is("no day in the room to try things in", Sight.ground == null);
         // 160 degrees, 80 to each side, less and less towards the edge; and the same wherever he looks
-        Set(); foreach (float to in new[] { 0f, 180f, 60f, 120f }) { Look(to); foreach (int side in new[] { 1, -1 }) { if (to is 0 or 180 && (to == 0 ? side : -side) < 0) continue; Is("looking at " + to + ", " + side + " side", Seen(to, 150) > .99f && Seen(to + 40 * side, 60) > .99f && Seen(to + 76 * side, 60) is > .05f and < .99f && Seen(to + 84 * side, 60) == 0 && Seen(to + 90 * side, 60) == 0 && Seen(to + 180, 20) == 0); } }
+        Set(); foreach (float to in new[] { 0f, 180f, 60f, 120f }) { Look(to); foreach (int side in new[] { 1, -1 }) { if (to is 0 or 180 && (to == 0 ? side : -side) < 0 || to is 60 or 120 && (to == 60 ? side : -side) < 0) continue; Is("looking at " + to + ", " + side + " side", Seen(to, 150) > .99f && Seen(to + 40 * side, 120) > .99f && Seen(to + 76 * side, 120) is > .05f and < .99f && Seen(to + 84 * side, 120) == 0 && Seen(to + 90 * side, 120) == 0 && Seen(to + 180, 120) == 0); } }
         Look(0); float last = 9; for (int a = 0; a <= 90; a += 2) { float now = app.sight.Known(0, 0) + Seen(a, 100); Is("less at " + a, now <= last + .01f); last = now; }
         End("he sees 160 degrees about where he looks, and less towards the edge", "80 to each side, nothing over his head or behind");
+
+        // and all that is within 90 cells of him, behind him and over him too, but not through a wall; noticed, not looked at: who only moves unseen goes on moving there
+        Set(); foreach (float to in new[] { 0f, 180f, 60f }) { Look(to); foreach (int off in new[] { 90, 135, 180, 225, 270 }) { float at = to + off; if (MathF.Sin(at * MathF.PI / 180) < -.2f) continue; Is("about him, looking at " + to + ", at " + off + ": " + Seen(at, 70) + ", " + Seen(at, 96), Seen(at, 30) > .99f && Seen(at, 70) > .99f && Seen(at, 96) == 0); } }
+        Look(0); Is("noticed is not looked at", app.sight.Looks(X - 60, Y, true) > .9f && app.sight.Looks(X - 60, Y, true, false) == 0 && app.sight.Looks(X + 60, Y, true, false) > .9f); Set(); Fill(app.grid, Mat.Rock, 360, 12, 368, 200); Look(0); Is("through a wall behind him", Seen(180, 30) > .99f && Seen(180, 70) == 0);
+        End("he notices all that is within 90 cells of him, wherever he looks", "in five ways about him, and not through a wall");
 
         // an actor ahead is there; behind him, or behind a wall, the picture is the same as if there were none
         Color32[] Picture() { Look(0); for (int i = 0; i < 25; i++) app.Draw(); return (Color32[])app.pixels.all.Clone(); }
         int Differ(Color32[] a, Color32[] b, int x0, int x1) { int n = 0; for (int y = 14; y < 70; y++) for (int x = x0; x < x1; x++) { int i = y * App.W + x; if (Mathf.Abs(a[i].r - b[i].r) + Mathf.Abs(a[i].g - b[i].g) + Mathf.Abs(a[i].b - b[i].b) > 24) n++; } return n; }
         void Seat(int x) { app.Put(new Vector2(x, 27), Prop.Dummy); Go(30); }
         void Learn() { app.sight.LookAtOnce(Vector2.left); for (int i = 0; i < 25; i++) app.Draw(); }
-        Set(); Learn(); var none = Picture(); Set(); Seat(470); Seat(330); Learn(); var some = Picture(); var him = app.bodies.list[0]; int ahead = Differ(none, some, him.x0, him.x1 + 1), behind = Differ(none, some, 300, 380);
-        Is("ahead " + ahead + " of " + him.cells.Count, ahead > him.cells.Count / 2); Is("behind " + behind, behind == 0); Is("he can be told about", app.Named(330, 27) != null);
+        Set(); Learn(); var none = Picture(); Set(); Seat(470); Seat(280); Learn(); var some = Picture(); var him = app.bodies.list[0]; int ahead = Differ(none, some, him.x0, him.x1 + 1), behind = Differ(none, some, 255, 305);
+        Is("ahead " + ahead + " of " + him.cells.Count, ahead > him.cells.Count / 2); Is("behind " + behind, behind == 0); Is("he can be told about", app.Named(280, 27) != null);
         Set(); Fill(app.grid, Mat.Rock, 440, 12, 452, 90); none = Picture(); Set(); Fill(app.grid, Mat.Rock, 440, 12, 452, 90); Seat(490); some = Picture(); int through = Differ(none, some, 460, 520); Is("through a wall " + through, through == 0);
         Set(); Fill(app.grid, Mat.Glass, 440, 12, 441, 90); none = Picture(); Set(); Fill(app.grid, Mat.Glass, 440, 12, 441, 90); Seat(490); some = Picture(); int glass = Differ(none, some, 460, 520); Is("through glass " + glass, glass > him.cells.Count / 2);
-        End("an actor is seen ahead and through glass, not behind him nor through a wall", ahead + " cells ahead, " + glass + " through glass");
+        End("an actor is seen ahead and through glass, not far behind him nor through a wall", ahead + " cells ahead, " + glass + " through glass");
 
         // the same for what is shot
         int Shot(int x) { none = Picture(); app.shots.Launch(app.grid, new Vector2(x, 40), Vector2.right, 0, Projectile.Sphere, 1); some = Picture(); app.shots = new Shots(); return Differ(none, some, x - 12, x + 12); }
-        Set(); Learn(); int front = Shot(480), rear = Shot(320); Is("ahead " + front, front > 4); Is("behind " + rear, rear == 0); End("what is shot is seen ahead and not behind him", front + " cells ahead");
+        Set(); Learn(); int front = Shot(480), rear = Shot(280); Is("ahead " + front, front > 4); Is("behind " + rear, rear == 0); End("what is shot is seen ahead and not far behind him", front + " cells ahead");
 
         // round the edge of a wall: half at 18 degrees into its shadow, and nothing a little further in. An actor there is not seen: it is not in a straight line
         Set(); Fill(app.grid, Mat.Rock, 440, 12, 446, 60); none = Picture(); float Into(float degrees, float far) { float a = MathF.Atan2(60 - Y, 440 - X) - degrees * MathF.PI / 180; return app.sight.Known(440 + Mathf.RoundToInt(MathF.Cos(a) * far), 60 + Mathf.RoundToInt(MathF.Sin(a) * far)); }
@@ -66,8 +71,8 @@ partial class SelfTest
         End("what is lit out of the picture is learnt too, in the nine windows about it", "700 cells to each side of it");
 
         // what he never saw is black; what he saw stays, dimmer, and what moves there is seen to
-        Set(); Fill(app.grid, Mat.Rock, 300, 12, 340, 40); Look(0); Is("black where he has not looked", Light(320, 30) == 0 && Light(250, 60) == 0); Learn(); int looked = Light(338, 30); Picture(); int kept = Light(338, 30); Is("it stays: " + looked + ", " + kept, kept > 20 && kept < looked);
-        app.bodies.Drop(new Vector2(320, 100), Prop.Crate); Go(1); some = Picture(); var crate = app.bodies.list[0]; int cx = (crate.x0 + crate.x1) / 2, cy = (crate.y0 + crate.y1) / 2, there = Light(cx, cy); Go(60); Picture(); int gone = Light(cx, cy), fell = Light((crate.x0 + crate.x1) / 2, (crate.y0 + crate.y1) / 2); Is("a crate that falls behind him: " + there + " " + gone + " " + fell, crate.y1 < cy && fell > 20 && there != gone);
+        Set(); Fill(app.grid, Mat.Rock, 300, 12, 340, 40); Look(0); Is("black where he has not looked", Light(306, 30) == 0 && Light(250, 60) == 0); Learn(); int looked = Light(338, 30); Picture(); int kept = Light(338, 30); Is("it stays: " + looked + ", " + kept, kept > 20 && kept < looked);
+        app.bodies.Drop(new Vector2(320, 100), Prop.Crate); Go(1); some = Picture(); var crate = app.bodies.list[0]; int cx = (crate.x0 + crate.x1) / 2, cy = (crate.y0 + crate.y1) / 2, there = Light(cx, cy); Go(60); Picture(); int gone = Light(cx, cy), fell = Light((crate.x0 + crate.x1) / 2, (crate.y0 + crate.y1) / 2); Is("a crate that falls behind him: " + there + " " + gone + " " + fell, crate.y1 < cy && fell > 10 && there != gone);
         // and lava shines there without being looked at
         Fill(app.grid, Mat.Lava, 344, 12, 352, 14); for (int i = 0; i < 20; i++) app.Draw(); int by = Light(338, 30); Is("lava lights it: " + kept + " to " + by, by > kept * 1.3f);
         End("what he never saw is black; what he saw stays in view, with what moves and shines there", "the light on a wall: " + looked + " looked at, " + kept + " after, " + by + " by lava");
