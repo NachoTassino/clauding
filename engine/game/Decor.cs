@@ -121,7 +121,7 @@ public partial class App
     internal Mat Papered(int x, int y)
     {
         if (level == null) return Mat.Air; var (cx, cy) = Corner; int gx = (x + cx) / Map.Point, gy = (y + cy) / Map.Point; if ((uint)gx >= Map.W || (uint)gy >= Map.H) return Mat.Air; byte id = level.map.made[gy * Map.W + gx]; if (id == 0) return Mat.Air; var s = level.map.sites[id - 1]; if (s.kind == "portal" && (gx < s.veils[0].x || gx > s.veils[1].x)) return Mat.Air;
-        return s.kind switch { "puesto" => Mat.Plating, "deposito" => Mat.Concrete, "laboratorio" => Mat.Tile, "mina" => Mat.Hewn, "portal" => Mat.Sill, _ => Mat.Air };
+        return s.kind switch { "puesto" => Mat.Plating, "taller" => Mat.Rusted, "deposito" => Mat.Concrete, "laboratorio" => Mat.Tile, "mina" => Mat.Hewn, "portal" => Mat.Sill, _ => Mat.Air };
     }
 
     // ---- what can be taken

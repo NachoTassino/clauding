@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Engine;
+
+// The last two layers of the map, over the ground, the structures and the altars: who lives in the caves, and what lies, grows and hangs in them and is of no use. Both are only places and numbers here:
+// App.Furnish puts them there when their place comes into the window. A new group or a new thing is a line in Kinds or in Growths (and, of this one, its picture in art/decor)
+public sealed partial class Map
+{
+    // ---- who lives there: in small groups that go together, by how deep it is, how much room there is, of what stone, and what is near
+    public sealed class Herd { public string id; public (string who, int least, int most)[] of; public float from, to, often; public int room; public bool flies; public Core.Mat? stone; public string[] near = Array.Empty<string>(); }      // often: against the others; room: points free about it; near: the structures by which there are more
+    static Herd H_(string id, float from, float to, float often, int room, (string, int, int)[] of, Core.Mat? stone = null, bool flies = false, params string[] near) => new Herd { id = id, of = of, from = from, to = to, often = often, room = room, stone = stone, flies = flies, near = near };
+    public static readonly Herd[] Kinds =
+    {
+        H_("acaros", 0, 1, 3, 0, new[] { ("acaro", 2, 4) }, near: "nido"), H_("larvas", 0, 1, 2, 0, new[] { ("larva", 3, 6) }, Core.Mat.Dirt, near: "nido"), H_("infectados", .03f, .9f, 2.4f, 3, new[] { ("infectado", 1, 3) }, near: new[] { "derrumbe", "capsula", "taller" }),
+        H_("jauria", .08f, .85f, 1.6f, 5, new[] { ("sabueso", 2, 3) }), H_("carroneros", 0, .75f, 1.6f, 4, new[] { ("carronero", 1, 2), ("saqueador", 0, 1) }, near: "campamento"), H_("reclutas", .1f, .7f, 1.3f, 4, new[] { ("recluta", 1, 3) }, near: new[] { "puesto", "deposito" }),
+        H_("vigias", .05f, .9f, 1, 4, new[] { ("vigia", 1, 2) }, flies: true, near: new[] { "puesto", "deposito", "mina" }), H_("derivas", .15f, 1, 1.4f, 5, new[] { ("deriva", 1, 3) }, flies: true, near: new[] { "portal", "laboratorio" }),
+        H_("patrulla", .38f, 1, 1.4f, 5, new[] { ("soldado", 1, 2), ("recluta", 0, 2), ("soldado_escopeta", 0, 1) }, near: new[] { "puesto", "laboratorio" }), H_("quimicos", .5f, 1, .5f, 5, new[] { ("soldado_quimico", 1, 2) }, near: "laboratorio"), H_("petardos", .3f, 1, .9f, 4, new[] { ("petardo", 1, 3) }, flies: true, near: "deposito"),
+        H_("torreta", .25f, 1, .8f, 4, new[] { ("torreta", 1, 1) }, near: new[] { "puesto", "deposito" }), H_("soldadores", .25f, 1, .7f, 4, new[] { ("soldador", 1, 1) }, near: new[] { "taller", "mina" }), H_("drones", .4f, 1, .7f, 5, new[] { ("dron_fuego", 0, 1), ("dron_hielo", 1, 1) }, flies: true, near: "deposito"),
+        H_("acechador", .22f, 1, 1.3f, 4, new[] { ("acechador", 1, 1) }), H_("corrosivos", .35f, 1, 1, 0, new[] { ("acaro_acido", 1, 2), ("acaro", 1, 2) }, near: "nido"), H_("chispas", .35f, 1, .9f, 0, new[] { ("acaro_chispa", 1, 3) }), H_("hinchado", .4f, 1, .9f, 4, new[] { ("hinchado", 1, 1), ("infectado", 0, 2) }, near: "nido"),
+        H_("caidos", .5f, 1, .9f, 4, new[] { ("infectado_blindado", 1, 2), ("infectado", 0, 1) }, near: new[] { "derrumbe", "puesto" }), H_("ardiente", .55f, 1, .6f, 4, new[] { ("infectado_ardiente", 1, 2) }), H_("medusas", .4f, 1, .7f, 6, new[] { ("medusa", 1, 2) }, flies: true),
+        H_("golem frio", .5f, 1, .4f, 7, new[] { ("golem_hielo", 1, 1) }, Core.Mat.Granite), H_("golem", .62f, 1, .6f, 7, new[] { ("golem", 1, 1) }, Core.Mat.Granite), H_("golem claro", .7f, 1, .4f, 7, new[] { ("golem_cristal", 1, 1) }, Core.Mat.Obsidian),
+        H_("ciempies", .55f, 1, .6f, 3, new[] { ("ciempies", 1, 1) }, Core.Mat.Dirt), H_("escupidores", .7f, 1, .6f, 5, new[] { ("escupidor", 1, 1), ("larva", 0, 3) }, near: "nido"), H_("segador", .78f, 1, .4f, 5, new[] { ("segador", 1, 1) }), H_("jauria grande", .75f, 1, .4f, 6, new[] { ("sabueso_alfa", 1, 1), ("sabueso", 2, 3) }),
+        H_("minero", .45f, 1, .3f, 6, new[] { ("minero", 1, 1) }, near: "mina"), H_("coro", .85f, 1, .25f, 9, new[] { ("coro", 1, 1) }, flies: true, near: "portal"), H_("prisma", .85f, 1, .25f, 9, new[] { ("prisma", 1, 1) }, Core.Mat.Obsidian, true),
+    };
+    public readonly List<(int x, int y, int kind, int seed, bool guards)> herds = new List<(int, int, int, int, bool)>(); public const int HerdsNear = 24, Calm = 62;      // points between any two; and with nobody, about where he begins
+
+    // ---- what is of no use: by where it is, how deep, and of what stone. `sorts`: its pictures are of three stones, in this order: dirt, rock, and the dark ones
+    public sealed class Growth { public string kind; public bool hangs, sorts; public float from, to, often; public int room; public Core.Mat? stone; }
+    static Growth G_(string kind, bool hangs, bool sorts, float from, float to, float often, int room, Core.Mat? stone = null) => new Growth { kind = kind, hangs = hangs, sorts = sorts, from = from, to = to, often = often, room = room, stone = stone };
+    public static readonly Growth[] Growths =
+    {
+        G_("estalactita", true, true, .02f, 1, 5, 7), G_("liana", true, false, 0, .7f, 7, 9, Core.Mat.Dirt), G_("tela", true, false, .15f, 1, .5f, 6),
+        G_("estalagmita", false, true, .02f, 1, 3, 7), G_("piedras", false, true, -1, 1, 5, 3), G_("musgo", false, false, 0, .7f, 7, 3, Core.Mat.Dirt), G_("hongo", false, false, .04f, 1, 1.6f, 4), G_("geoda", false, false, .3f, 1, 2.6f, 4, Core.Mat.Granite), G_("geoda", false, false, .5f, 1, 3, 4, Core.Mat.Obsidian),
+        G_("huesos", false, false, .05f, 1, .5f, 3), G_("osamenta", false, false, .1f, 1, .3f, 8), G_("basura", false, false, -1, .8f, .6f, 3), G_("estela", false, false, .5f, 1, .5f, 8),
+    };
+    public readonly List<(int x, int y, int kind, int look, int seed)> growths = new List<(int, int, int, int, int)>(); public const int GrowthsNear = 5;      // points between two of the same side
+
+    internal void Layers()
+    {
+        var reach = Reach(start, out _); var room = Far(i => at[i] != 0); bool Mine(int x, int y, int by) { foreach (var s in sites) if (s.kind != "inicio" && x > s.x0 - by && x < s.x1 + by && y > s.y0 - by && y < s.y1 + by) return true; return false; }
+        float Away(Site s, int x, int y) { float dx = Math.Max(0, Math.Max(s.x0 - x, x - s.x1)), dy = Math.Max(0, Math.Max(s.y0 - y, y - s.y1)); return MathF.Sqrt(dx * dx + dy * dy); } static T One<T>(Dice dice, IReadOnlyList<T> of, Func<T, float> often) where T : class { float all = 0; foreach (var o in of) all += often(o); if (all <= 0) return null; float at = dice.Of(0f, all); foreach (var o in of) if ((at -= often(o)) < 0) return o; return of[^1]; }
+        // ---- the floor there is, and the roof
+        var floor = new List<(int x, int y, float wide)>(); var roof = new List<(int x, int y, int high)>(); int Clear(int x, int y, int way) { int n = 0; while (n < 40 && y + n * way > 0 && y + n * way < H && at[(y + n * way) * W + x] == 0) n++; return n; }
+        for (int y = Edge + 2; y < H - 2; y++) for (int x = Edge + 3; x < W - Edge - 3; x++) { int i = y * W + x; if (at[i] != 0 || Mine(x, y, 4)) continue; if (at[i - W] != 0 && !float.IsInfinity(reach[i])) { float wide = 0; for (int v = 0; v < 12 && at[i + v * W] == 0; v++) wide = Math.Max(wide, room[i + v * W]); floor.Add((x, y, wide)); } if (at[i + W] != 0 && y < top[x]) roof.Add((x, y, Clear(x, y, -1))); }
+        // ---- who lives there: first who watches over an altar, and then all over, as far from each other as they can be
+        var caves = floor.FindAll(p => p.y < top[p.x] - 12 && Clear(p.x, p.y, 1) >= 5 && !Mine(p.x, p.y, 9) && MathF.Abs(p.x - start.x) + MathF.Abs(p.y - start.y) > Calm); bool Apart(int x, int y, float by) => !herds.Exists(o => (o.x - x) * (o.x - x) + 2 * (o.y - y) * (o.y - y) < by * by);
+        void Lives((int x, int y, float wide) p, bool guards) { float deep = 1 - p.y / (float)Surface; var stone = StoneAt(p.x, p.y - 2); var k = One(dice, Kinds, h => deep < h.from || deep > h.to || p.wide < h.room ? 0 : h.often * (h.stone == null ? 1 : h.stone == stone ? 2 : .3f) * (h.near.Any(n => sites.Exists(s => s.kind == n && Away(s, p.x, p.y) < 70)) ? 4 : 1)); if (k != null) herds.Add((p.x, p.y, Array.IndexOf(Kinds, k), dice.Of(1, 1 << 24), guards)); }
+        foreach (var a in altars) { if (!dice.Chance(a.large ? .7f : .3f)) continue; var by = caves.FindAll(p => Math.Abs(p.x - a.x) is > 5 and < 18 && Math.Abs(p.y - a.y) < 8 && Apart(p.x, p.y, HerdsNear)); if (by.Count > 0) Lives(by[dice.Of(0, by.Count)], true); }
+        int many = dice.Of(84, 101); for (int n = 0; n < 400 && herds.Count < many && caves.Count > 0; n++) { var best = caves[0]; float most = -1; for (int k = 0; k < 8; k++) { var p = caves[dice.Of(0, caves.Count)]; float near = 9999; foreach (var o in herds) near = Math.Min(near, MathF.Sqrt((p.x - o.x) * (p.x - o.x) + 2 * (p.y - o.y) * (p.y - o.y))); if (near > most) (most, best) = (near, p); } if (most >= HerdsNear) Lives(best, false); }
+        // ---- and what is of no use: in patches, some places with a lot and others bare
+        var had = new Dictionary<(int, int, bool), (int x, int y)>(); void Grows(int x, int y, int high, bool hangs)
+        {
+            float where = Perlin(x, y, 34, 26, seed * 31 + (hangs ? 97 : 98)); if (!dice.Chance(.2f * Math.Clamp((where - .32f) * 2.6f, .08f, 1)) || altars.Exists(a => Math.Abs(a.x - x) < 7 && Math.Abs(a.y - y) < 9)) return; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (had.TryGetValue((x / GrowthsNear + u, y / GrowthsNear + v, hangs), out var o) && Math.Abs(o.x - x) < GrowthsNear && Math.Abs(o.y - y) < GrowthsNear) return;
+            float deep = 1 - y / (float)Surface; if (y >= top[x] - 2) deep = -.5f; var stone = StoneAt(x, y + (hangs ? 2 : -2)); if (One(dice, Growths, g => g.hangs != hangs || deep < g.from || deep > g.to || high < g.room || g.stone != null && g.stone != stone ? 0 : g.often) is not Growth g) return;
+            had[(x / GrowthsNear, y / GrowthsNear, hangs)] = (x, y); growths.Add((x, y, Array.IndexOf(Growths, g), g.sorts ? stone == Core.Mat.Dirt ? 0 : stone == Core.Mat.Rock ? 1 : 2 : -1, dice.Of(1, 1 << 24)));
+        }
+        foreach (var (x, y, _) in floor) Grows(x, y, Clear(x, y, 1), false); foreach (var (x, y, high) in roof) Grows(x, y, high, true);
+    }
+}
+
+public partial class App
+{
+    const int Herds_ = 2000, Growths_ = 10000; public bool herded = true;      // herded: for the tests that want nobody in the caves
+    // what there is of the two layers in the window, once each
+    internal void Layers()
+    {
+        var m = level.map; var (cx, cy) = Corner; bool Here_(int x, int y, int by) => x * Map.Point - by >= cx && x * Map.Point + by <= cx + W && y * Map.Point - by >= cy && y * Map.Point + by <= cy + H;
+        for (int k = 0; k < m.growths.Count; k++) { var (x, y, kind, look, own) = m.growths[k]; if (level.furnished.Contains(Growths_ + k) || !Here_(x, y, 60)) continue; level.furnished.Add(Growths_ + k); new Furnisher(this, new Map.Site { kind = "capa", seed = own }).Grow(x, y, Map.Growths[kind], look); }
+        if (herded) for (int k = 0; k < m.herds.Count; k++) { var (x, y, kind, own, _) = m.herds[k]; if (level.furnished.Contains(Herds_ + k) || !Here_(x, y, 120)) continue; level.furnished.Add(Herds_ + k); new Furnisher(this, new Map.Site { kind = "capa", seed = own }).Herd(x, y, Map.Kinds[kind]); }
+    }
+}

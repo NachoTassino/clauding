@@ -45,9 +45,9 @@ namespace Core
         readonly Sore sore = new Sore();
 
         // struck by an object: `harm` as Blows.Harm says. It may be told at every step of the contact
-        public void Strike(int harm) { if (harm <= 0 || Dead || (harm = sore.Take(harm, grid.Now)) == 0) return; Pain = 1; Lose(harm); }
+        public void Strike(int harm) { if (harm <= 0 || Dead || (harm = sore.Take(harm, grid.Now)) == 0) return; Pain = 1; Cause = "un golpe"; Lose(harm); }
 
         // he comes down on something solid, `fast` in cells a step
-        void Land(float fast) => Strike(Blows.Fall(fast));
+        void Land(float fast) { int was = Took; Strike(Blows.Fall(fast)); if (Took > was) Cause = "una caída"; }
     }
 }

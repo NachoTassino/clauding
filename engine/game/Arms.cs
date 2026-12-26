@@ -55,7 +55,7 @@ public partial class App
     // what he begins with
     public void Kit()
     {
-        perks.Clear();
+        perks.Clear(); vigor = 0; run = new Run(); carried = null;
         for (int i = 0; i < arms.Length; i++) arms[i] = Weapon.Born(WeaponType.All[i], Dice);
         System.Array.Clear(pack.items, 0, pack.items.Length); System.Array.Clear(pack.bag, 0, pack.bag.Length); held = 0;
         pack.items[0] = Item.Rock; pack.bag[0] = Item.Rock; { int at = 1; foreach (var part in new Part[] { Module.Two, Module.Faster, Module.Homing, Projectile.Trigger, Projectile.Ball, Projectile.Orb, Projectile.Digger, Projectile.Bomb }) pack.bag[at++] = part; }

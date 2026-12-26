@@ -14,6 +14,7 @@ public partial class App
         if (level == null || !furnishes) return; var (cx, cy) = Corner; for (int k = 0; k < level.map.sites.Count; k++) { var s = level.map.sites[k]; if (level.furnished.Contains(k) || s.x0 * Map.Point - 60 < cx && cx > 0 || (s.x1 + 1) * Map.Point + 60 > cx + W && cx + W < Map.Wide || s.y0 * Map.Point - 60 < cy && cy > 0 || (s.y1 + 1) * Map.Point + 60 > cy + H && cy + H < Map.High) continue; level.furnished.Add(k); new Furnisher(this, s).All(); }
         // (and the altars, that are told apart from the structures by a number past all of them)
         for (int k = 0; k < level.map.altars.Count; k++) { var (x, y, large, own) = level.map.altars[k]; int wx = x * Map.Point, wy = y * Map.Point; if (level.furnished.Contains(Altars_ + k) || wx - 60 < cx || wx + 60 > cx + W || wy - 60 < cy || wy + 100 > cy + H) continue; level.furnished.Add(Altars_ + k); new Furnisher(this, new Map.Site { kind = "altar", seed = own }).Altar(x, y, large); }
+        Layers();
     }
 
     sealed class Furnisher
@@ -56,7 +57,7 @@ public partial class App
 
         public void All()
         {
-            switch (s.kind) { case "capsula": Capsule(); break; case "mina": Mine(); break; case "nido": Nest(); break; case "puesto": Post(); break; case "campamento": Camp(); break; case "derrumbe": CaveIn(); break; case "deposito": Store(); break; case "laboratorio": Laboratory(); break; case "portal": Threshold(); break; }
+            switch (s.kind) { case "capsula": Capsule(); break; case "mina": Mine(); break; case "nido": Nest(); break; case "puesto": Post(); break; case "campamento": Camp(); break; case "derrumbe": CaveIn(); break; case "deposito": Store(); break; case "laboratorio": Laboratory(); break; case "portal": Threshold(); break; case "taller": Workshop(); break; }
         }
 
         // of the stone of the portal: a module on the narrow ones, a weapon on the wide
@@ -64,6 +65,19 @@ public partial class App
         {
             int x = X(px), y = Y(py) + 12; if (Set("altar", I(0, 2) + (large ? 3 : 0), x, y) is not Deco o) return; if (!large) { o.holds = Piece(.4f); return; }
             var type = WeaponType.Found(d, a.level.number, Yes(.25f)); var w = Weapon.Born(type, d); for (int k = I(1, 2) + type.level / 2; k > 0; k--) w.slots[d.Next(w.slots.Length)] = Piece(.25f); o.holds = w;
+        }
+
+        // of the last two layers (see Layers.cs): one thing of no use, and a group of creatures, each where it has room to stand or to fly
+        public void Grow(int px, int py, Map.Growth g, int sort)
+        {
+            int x = X(px) + I(-3, 3), y = Y(py) + 6, many = Decor.Many(g.kind); if (many == 0 || Stands(x, y)) return; int n = sort < 0 ? d.Next(many) : sort * (many / 3) + d.Next(many / 3); if (g.hangs) Hang(g.kind, n, x, y); else Set(g.kind, n, x, y);
+        }
+        public void Herd(int px, int py, Map.Herd h)
+        {
+            int x = X(px), y = Y(py) + 12, f = Floor(x, y), k = 0; foreach (var (who, least, most) in h.of) for (int n = I(least, most); n > 0; n--, k++)
+            {
+                int u = x + (k + 1) / 2 * (k % 2 == 0 ? 1 : -1) * I(20, 32), up = h.flies ? I(30, 60) : 0; if (Stands(u, f + 14) || Math.Abs(Floor(u, f + 14) - f) > 40) u = x + I(-4, 4); while (up > 0 && Stands(u, f + up + 14)) up -= 8; Who(who, u, f + Math.Max(14, up), up > 0);
+            }
         }
 
         void Capsule()
@@ -145,10 +159,18 @@ public partial class App
             }
         }
 
+        // a pod that still works, and what is left of who saw to it
+        void Workshop()
+        {
+            int x = X(s.spots[0].x), y = Y(s.spots[0].y) + 20, x0 = s.parts[0].x0 * P - cx, x1 = (s.parts[^1].x1 + 1) * P - cx, f = Floor(x, y); taken.Add((x, 88, f)); Set("caja-herramientas", -1, x + s.side * 60, y); if (Yes(.7f)) Set("mesa", -1, x - s.side * 74, y); if (Yes(.6f)) Set("taquilla", -1, I(x0 + 20, x1 - 20), y); Set("chatarra", -1, I(x0 + 20, x1 - 20), y); if (Yes(.6f)) Set("chatarra", -1, I(x0 + 20, x1 - 20), y); if (Yes(.55f)) Set("ingeniero", -1, x + s.side * I(56, 90), y);
+            for (int k = I(1, 3); k > 0; k--) { int u = I(x0 + 24, x1 - 24); if (Math.Abs(u - x) > 46) Put("cable", -1, u, Roof(u, y) - 22); } for (int k = I(1, 2); k > 0; k--) { int u = I(x0 + 24, x1 - 24); if (Math.Abs(u - x) > 40) Hang("lampara-rota", Any(0, 1, 3), u, y); } if (Yes(.7f)) Lamp("Farol portátil", x + s.side * 48, y); if (Yes(.4f)) Hang("tela", -1, x0 + 20, y); Crates(I(x0 + 30, x1 - 30), y, I(0, 3)); for (int k = 0; k < 2; k++) if (Yes(.6f)) Put("mancha", Any(3, 4, 5), I(x0 + 30, x1 - 30), f - 8); if (Yes(.4f)) Parts(I(x0 + 24, x1 - 24), y, 1, .2f);
+            if (Yes(.35f)) Who(Any("soldador", "torreta", "acechador"), s.side > 0 ? x1 - 40 : x0 + 40, y); else if (Yes(.4f)) for (int k = I(2, 3); k > 0; k--) Who("acaro", (s.side > 0 ? x1 - 30 : x0 + 30) + k * 9, y);
+        }
+
         // nothing lives in it. What was there before anyone, and what those who came to look at it left
         void Threshold()
         {
-            int x0 = X(s.a), x1 = X(s.b), px = X(s.spots[0].x), y = Y(s.spots[0].y), arch = I(0, 2); int Low(int x) => Floor(x, Y(s.floor((x + cx) / (float)P - .5f)) + 24); Put("arco", arch, px, y - 1, false); taken.Add((px, 74, y)); taken.Add((X(s.spots[1].x), Map.PodsWide * P, Low(X(s.spots[1].x)))); foreach (var (vx, vy) in s.veils) { Put("umbral", -1, X(vx), Y(vy), null); taken.Add((X(vx), 60, Low(X(vx)))); }
+            int x0 = X(s.a), x1 = X(s.b), px = X(s.spots[0].x), y = Y(s.spots[0].y), arch = I(0, 2); int Low(int x) => Floor(x, Y(s.floor((x + cx) / (float)P - .5f)) + 24); Put("arco", arch, px, y - 1, false); taken.Add((px, 74, y)); taken.Add((X(s.spots[1].x), Map.PodsWide * P, Low(X(s.spots[1].x)))); { int gx = X(s.spots[2].x), gy = Low(gx); Put("idolo", 0, gx, gy - 3, false); taken.Add((gx, 76, gy)); } foreach (var (vx, vy) in s.veils) { Put("umbral", -1, X(vx), Y(vy), null); taken.Add((X(vx), 60, Low(X(vx)))); }
             int pillars = I(3, 5); for (int i = 0; i < pillars; i++) { int side = i % 2 == 0 ? -1 : 1, x = px + side * I(56, Math.Max(60, (side < 0 ? px - x0 : x1 - px) - 40)); Set("pilar", -1, x, Low(x) + 20); } for (int i = I(1, 2); i > 0; i--) { int side = i == 2 ? -1 : Any(-1, 1), x = px + side * I(52, 120); Set("guardian", -1, x, Low(x) + 20, side > 0); } for (int i = I(1, 3); i > 0; i--) { int x = I(x0 + 40, x1 - 40); Set("losa", -1, x, Low(x) + 20); }
             for (int i = I(6, 10); i > 0; i--) { int x = I(x0 + 20, x1 - 20); Set("cristal", -1, x, Low(x) + 20); } if (Yes(.75f)) { int x = Mathf.Clamp(px + Any(-1, 1) * I(60, 150), x0 + 60, x1 - 60); Set("sensor", -1, x, Low(x) + 20, x > px); if (Yes(.6f)) Set("sensor", -1, x + I(-40, 40), Low(x) + 20, x > px); if (Yes(.5f)) Set("mesa", -1, Mathf.Clamp(x + I(-70, 70), x0 + 50, x1 - 50), Low(x) + 20, false); } for (int i = I(1, 3); i > 0; i--) { int x = px + I(-90, 90); Set("ofrenda", -1, x, Low(x) + 20); }
             for (int i = I(8, 13); i > 0; i--) { int x = I(x0 + 14, x1 - 14); Hang("raiz", -1, x, Low(x) + 40); } for (int i = I(5, 9); i > 0; i--) { int x = px + I(-105, 105); Put("piedra-flotante", -1, x, y + I(Math.Abs(x - px) < 40 ? 92 : 44, 104), null, Deco.How.Floats) .own = d.Next(1000); } if (Yes(.5f)) { int x = px + Any(-1, 1) * I(50, 130); Set("ingeniero", Any(4, 6, 7), x, Low(x) + 20, x > px); if (Yes(.5f)) Set("linterna", -1, x + 20, Low(x) + 20); }

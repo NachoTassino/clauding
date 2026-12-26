@@ -25,7 +25,10 @@ namespace Core
 
         public const int Full = 100;
         public Perks has = new Perks();                   // what he was made better with
-        public int Most => has.Has(Perk.Glass) ? Full / 2 : Full + Full / 2 * has[Perk.Organ];      // the health he has when whole
+        public int Vigor;                                 // the health at most that he has gained in this run, over what he began with: see Pods
+        public int Most => (Full + Vigor + Full / 2 * has[Perk.Organ]) / (has.Has(Perk.Glass) ? 2 : 1);      // the health he has when whole
+        public bool Ends;                                 // once dead he stays so: the run is over (see App.Over)
+        public string By = "", Cause = "";                // who may be striking him now; and what hurt him last
         public bool Safe;                                 // nothing hurts him: in a pod
         public float Stomped;                             // how fast he came down in this step, if his feet bear it
         public int Health { get; private set; } = Full;
@@ -85,8 +88,8 @@ namespace Core
         void Feel()
         {
             Pain = Math.Max(0, Pain - .05f);
-            int sum = 0, worst = 0;
-            void Touch(int x, int y) { int harm = grid.Harm(x, y); if (harm > 0 && has.Any && Bears(x, y)) return; sum += harm; worst = Math.Max(worst, harm); }
+            int sum = 0, worst = 0; var what = Mat.Air;
+            void Touch(int x, int y) { int harm = grid.Harm(x, y); if (harm > 0 && has.Any && Bears(x, y)) return; if (harm > worst) what = grid.OnFire(y * grid.W + x) ? Mat.Fire : grid.charge[y * grid.W + x] != 0 ? Mat.Spark : grid.Get(x, y); sum += harm; worst = Math.Max(worst, harm); }
             var (bx, by, bw, bh) = Self;
             for (int dy = 0; dy < bh; dy++) { Touch(bx - 1, by + dy); Touch(bx + bw, by + dy); }
             for (int dx = 0; dx < bw; dx++) { Touch(bx + dx, by - 1); Touch(bx + dx, by + bh); if (Down) Touch(bx + dx, by); }      // (lying he is out of the grid, and what lies on the ground is where he is)
@@ -109,7 +112,7 @@ namespace Core
                 Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py));
             }
             if (worst > 0 || blow > 0) Pain = 1;
-            if (hurt > 0) Lose(hurt);
+            if (hurt > 0) { if (blow > 0) Cause = "una explosión"; else if (what != Mat.Air) Cause = Material.All[(int)what].name; else Cause = "la radiación"; Lose(hurt); }
         }
 
         // whether what is there does nothing to him, for what he was made better with
@@ -133,7 +136,7 @@ namespace Core
         public void Struck(int harm, float px, float py, bool close = false, bool shot = false)
         {
             if (Safe || close && has.Has(Perk.Armoured)) return; if (shot && has.Any) harm = (int)Math.Ceiling(harm * (1 + .26f * has[Perk.Repulsor] + .25f * has[Perk.Echo])); if (has.Has(Perk.Anchor)) px = py = 0;
-            if (Dead || harm <= 0 || Guarded(-px, -py, harm)) return; Pain = 1; Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py)); flung |= px * px + py * py > 1; Lose(harm);
+            if (Dead || harm <= 0 || Guarded(-px, -py, harm)) return; Pain = 1; Cause = By; Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py)); flung |= px * px + py * py > 1; Lose(harm);
         }
 
         // pushed by what he himself does, and not hurt
@@ -186,7 +189,7 @@ namespace Core
             else if (buried || foul > .4f)
             {
                 Air = Math.Max(0, Air - 1 / Lasts);
-                if (Air == 0 && ++drowning % 6 == 0) { Pain = Math.Max(Pain, .6f); Lose(1); }
+                if (Air == 0 && ++drowning % 6 == 0) { Pain = Math.Max(Pain, .6f); Cause = "la falta de aire"; Lose(1); }
             }
             else Air = Math.Min(1, Air + 1 / Back);
         }
@@ -272,7 +275,7 @@ namespace Core
         public void Step(int walk, bool jump, bool swim, bool dive = false)
         {
             Taken.Clear(); Stomped = 0; float quick = 1 + .4f * has[Perk.Legs], stroke = Stroke * (has.Has(Perk.Gills) ? 1.2f : 1), jumps = Jump * (has.Has(Perk.Lead) ? .8f : 1), climbs = Jump * (1 + .75f * has[Perk.Nozzle]); int tank = Tank << has[Perk.Tank];
-            if (Dead) { if (--waiting == 0) { Health = Most; Pain = 0; MoveTo(homeX, homeY); } return; }
+            if (Dead) { if (Ends && waiting == 2) return; if (--waiting == 0) { Health = Most; Pain = 0; MoveTo(homeX, homeY); } return; }
             if (Immortal) Health = Most; else if (Health > Most) Health = Most;
             Feel();
             if (Dead) return;

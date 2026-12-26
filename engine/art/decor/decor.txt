@@ -275,3 +275,71 @@ altar-2|30|35|-15|-3|Altar|portal
 altar-3|39|34|-19|-3|Altar|portal
 altar-4|37|35|-19|-3|Altar|portal
 altar-5|39|35|-20|-3|Altar|portal
+cabina-sana-0|74|117|-37|-1|Cápsula de curación|portal
+cabina-vieja-0|77|117|-40|-4|Cápsula abandonada|taller
+cabina-vieja-1|80|117|-38|-3|Cápsula abandonada|taller
+cabina-vieja-2|79|117|-40|-4|Cápsula abandonada|taller
+idolo-0|65|94|-32|-4|Dios sin nombre|portal
+piedras-0|19|10|-4|-3|Piedras|cueva
+piedras-1|29|11|-14|-3|Piedras|cueva
+piedras-2|29|22|-19|-4|Piedras|cueva
+piedras-3|23|11|-9|-3|Piedras|cueva
+piedras-4|31|11|-14|-3|Piedras|cueva
+piedras-5|24|23|-14|-5|Piedras|cueva
+piedras-6|20|11|-7|-3|Piedras|cueva
+piedras-7|23|12|-18|-3|Piedras|cueva
+piedras-8|26|21|-10|-5|Piedras|cueva
+liana-0|28|53|-16|2|Raíces|cueva
+liana-1|28|37|-13|3|Raíces|cueva
+liana-2|33|63|-18|3|Raíces|cueva
+liana-3|26|67|-11|11|Raíces|cueva
+liana-4|49|46|-23|0|Raíces|cueva
+musgo-0|24|14|-11|-3|Matas|cueva
+musgo-1|33|12|-16|-3|Matas|cueva
+musgo-2|37|12|-18|-3|Matas|cueva
+musgo-3|44|14|-23|-3|Matas|cueva
+musgo-4|45|14|-23|-3|Matas|cueva
+hongo-0|11|15|-5|-2|Hongos|cueva
+hongo-1|28|14|-15|-2|Hongos|cueva
+hongo-2|20|21|-9|-2|Hongos|cueva
+hongo-3|16|14|-3|-2|Hongos|cueva
+hongo-4|24|16|-14|-2|Hongos|cueva
+hongo-5|22|14|-9|-2|Hongos|cueva
+osamenta-0|72|28|-31|-3|Osamenta|cueva
+osamenta-1|50|34|-25|-3|Osamenta|cueva
+osamenta-2|82|24|-35|-3|Osamenta|cueva
+osamenta-3|52|36|-31|-3|Osamenta|cueva
+basura-0|13|13|-6|-2|Restos de paso|cueva
+basura-1|17|8|-9|-2|Restos de paso|cueva
+basura-2|26|10|-9|-2|Restos de paso|cueva
+basura-3|17|13|-9|-1|Restos de paso|cueva
+basura-4|33|8|-16|-2|Restos de paso|cueva
+basura-5|24|11|-10|-2|Restos de paso|cueva
+estalactita-0|18|38|-8|13|Estalactitas|cueva
+estalactita-1|31|43|-15|7|Estalactitas|cueva
+estalactita-2|35|47|-13|5|Estalactitas|cueva
+estalactita-3|18|37|-8|13|Estalactitas|cueva
+estalactita-4|30|31|-13|18|Estalactitas|cueva
+estalactita-5|34|43|-16|7|Estalactitas|cueva
+estalactita-6|21|38|-10|12|Estalactitas|cueva
+estalactita-7|27|29|-11|20|Estalactitas|cueva
+estalactita-8|40|26|-18|22|Estalactitas|cueva
+estalagmita-0|23|38|-11|-7|Estalagmitas|cueva
+estalagmita-1|25|30|-12|-5|Estalagmitas|cueva
+estalagmita-2|36|36|-17|-6|Estalagmitas|cueva
+estalagmita-3|22|27|-9|-5|Estalagmitas|cueva
+estalagmita-4|27|26|-13|-5|Estalagmitas|cueva
+estalagmita-5|39|37|-20|-6|Estalagmitas|cueva
+estalagmita-6|25|35|-11|-6|Estalagmitas|cueva
+estalagmita-7|21|23|-11|-4|Estalagmitas|cueva
+estalagmita-8|36|24|-18|-5|Estalagmitas|cueva
+geoda-0|24|22|-14|-3|Cristales|cueva
+geoda-1|21|19|-10|-4|Cristales|cueva
+geoda-2|25|23|-14|-4|Cristales|cueva
+geoda-3|22|18|-13|-4|Cristales|cueva
+geoda-4|25|18|-11|-3|Cristales|cueva
+geoda-5|25|23|-11|-4|Cristales|cueva
+estela-0|19|31|-10|-4|Estela|cueva
+estela-1|17|26|-7|-4|Estela|cueva
+estela-2|15|36|-8|-3|Estela|cueva
+estela-3|22|21|-11|-4|Estela|cueva

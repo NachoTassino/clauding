@@ -20,7 +20,7 @@ public partial class App
 
     public void LevelOne()
     {
-        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); chosen = false; level = coming is { IsCompletedSuccessfully: true, Result: Level l } && l.map.seed == seed && l.number == floor ? l : new Level(new Map(seed), floor); coming = null; stayed = 0; level.All(); peoples = Furnish; Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); pods = new Pods(perks, seed, floor); player = new Player(grid, Home.x, Home.y) { has = perks }; player.Whole(999); bodies = new Bodies(grid) { opens = Opens }; var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
+        if (!chosen && !SelfTest.Wanted) seed = (int)(DateTime.Now.Ticks / 10000 % 1000000); chosen = false; level = coming is { IsCompletedSuccessfully: true, Result: Level l } && l.map.seed == seed && l.number == floor ? l : new Level(new Map(seed), floor); coming = null; stayed = 0; level.All(); peoples = Furnish; Fit(); endless = false; sight = null; bodies = null; Bring(level.zx, level.zy, Level.Across, Level.Down); pods = new Pods(perks, seed, floor); player = new Player(grid, Home.x, Home.y) { has = perks }; player.Vigor = vigor; player.Whole(999); if (carried is (int, int) was) { player.Whole(was.health - player.Health); player.Gold = was.gold; carried = null; } bodies = new Bodies(grid) { opens = Opens }; var (px, py) = Portal; signs.Add((px, py + 78, "Portal"));
     }
     // what goes by where the window is: the physics keep the places of the world, and what is behind goes with it, slower the larger the level
     void Fit()
@@ -113,10 +113,11 @@ public partial class App
         Disc(3, new Color(0, 0, 0, .45f)); Disc(2, Color.white);
     }
     // through it: another level, further on, with what he carries
-    internal void Cross() => Enter(level.map.seed + 1, level.number + 1);
+    internal void Cross() { carried = (player.Health, player.Gold); run.level = level.number + 1; Enter(level.map.seed + 1, level.number + 1); }
+    (int health, int gold)? carried;      // what goes with him to the next, besides what he carries
     void Enter(int which, int number) { bool was = endless; (plan, seed, chosen, floor) = (LevelOne, which, true, number); Reset(); (endless, floor, settled) = (was, 1, -1); GC.Collect(2, GCCollectionMode.Forced, false); }
     // from the start of where he is: the same map as it was, or the room to try things in
-    internal void Again() { if (level != null) { if (pods?.taken is Perk p) foreach (var q in pods.given) perks.Drop(q); Enter(level.map.seed, level.number); return; } var was = plan; if (was == LevelOne) plan = Station; Reset(); plan = was; }
+    internal void Again() { if (level != null) { if (pods?.taken is Perk p) foreach (var q in pods.given) perks.Drop(q); if (pods != null) for (int k = Pods.Perks_; k < Pods.Most; k++) if (pods.used[k]) vigor -= k == Pods.Heals ? Pods.Whole : Pods.Better; Enter(level.map.seed, level.number); return; } var was = plan; if (was == LevelOne) plan = Station; Reset(); plan = was; }
 
     // it is no matter, only light: a ring that turns, and what is in it falls inwards
     void Gate(Color32[] _ = null)

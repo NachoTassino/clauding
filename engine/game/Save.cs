@@ -19,7 +19,7 @@ public class Sheaf : MemoryStream
 // and sparks, is not kept. Materials, parts and ready-made objects go by name, so that a later version, with others or in another order, still reads it
 public partial class App
 {
-    const string Mark = "COREFALL"; const int Format = 13; public const string Slot = "partida.sav";
+    const string Mark = "COREFALL"; const int Format = 14; public const string Slot = "partida.sav";
     public static bool Saved => File.Exists(Path.Combine(Game.Folder, Slot)) || File.Exists(Path.Combine(Game.Folder, Slot + ".bak"));
     Task writing;
 
@@ -34,7 +34,7 @@ public partial class App
         w.Write(held); w.Write(armed); w.Write(immortal); w.Write(endless); w.Write(limitless); w.Write(vitals); w.Write(brush.ToString()); w.Write(radius); w.Write(steps);
         w.Write(kept.Count); foreach (var (m, x0, y0, x1, y1) in kept) { w.Write(m.ToString()); w.Write(x0); w.Write(y0); w.Write(x1); w.Write(y1); }
         w.Write(signs.Count); foreach (var (x, y, text) in signs) { w.Write(x); w.Write(y); w.Write(text); }
-        w.Write(dark); Sheaf.Put(w, sight.known, sight.known.Length); w.Write(hunted); actors.Write(w); actors.Bury(w); perks.Write(w); if (level != null) pods.Write(w);
+        w.Write(dark); Sheaf.Put(w, sight.known, sight.known.Length); w.Write(hunted); actors.Write(w); actors.Bury(w); w.Write(vigor); run.Write(w); perks.Write(w); if (level != null) pods.Write(w);
         w.Write(Mark);
     }
 
@@ -57,7 +57,7 @@ public partial class App
         for (int k = r.ReadInt32(); k > 0; k--) signs.Add((r.ReadSingle(), r.ReadSingle(), r.ReadString()));
         // (before there was the dark, nothing was said of what he had seen)
         glow.Out(); sight = new Sight(W, H); if (format > 4) { dark = r.ReadBoolean(); (format < 9 ? Sight.Halved(r.ReadBytes(W * H), W, H) : r.ReadBytes(sight.known.Length)).CopyTo(sight.known, 0); }
-        actors = new Actors(this); peopled = grid; if (format > 5) { hunted = r.ReadBoolean(); actors.Read(r); if (format > 9) actors.Unbury(r); } perks.Clear(); pods = null; if (format > 11) { perks.Read(r); if (level != null) pods = new Pods(r); } player.has = perks;
+        actors = new Actors(this); peopled = grid; if (format > 5) { hunted = r.ReadBoolean(); actors.Read(r); if (format > 9) actors.Unbury(r); } perks.Clear(); pods = null; (vigor, run) = format > 13 ? (r.ReadInt32(), new Run(r)) : (0, new Run()); player.Vigor = vigor; if (format > 11) { perks.Read(r); if (level != null) { if (format < 14) throw new InvalidDataException("pods of another kind"); pods = new Pods(r); } } player.has = perks;
         if (r.ReadString() != Mark) throw new InvalidDataException("cut short");
         if (armed != shoots) Arm(); menu.open = false; firing = false; eye = null; drawn = false;
     }

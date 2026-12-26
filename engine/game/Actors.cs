@@ -71,7 +71,7 @@ public partial class Actors
         foreach (var b in grid.blasts) Noise(new Vector2(b.x, b.y), 2.2f, null);
         for (int i = list.Count - 1; i >= 0; i--)
         {
-            var a = list[i]; a.age++; if (a.flash > 0) a.flash--; a.awake = Mathf.Abs(a.x - here.x) < Awake && Mathf.Abs(a.y - here.y) < Awake && grid.Live((int)a.x, (int)a.y); if (!a.awake) { a.body?.Hold(true); continue; }
+            var a = list[i]; he.By = a.type.name; a.age++; if (a.flash > 0) a.flash--; a.awake = Mathf.Abs(a.x - here.x) < Awake && Mathf.Abs(a.y - here.y) < Awake && grid.Live((int)a.x, (int)a.y); if (!a.awake) { a.body?.Hold(true); continue; }
             if (a.Dead) { if (a.body == null) Falls(a); else { a.body.Step(grid, he, list); var m = a.body.Middle; a.x = m.x; a.y = m.y - a.H * .5f; if (float.IsNaN(a.x + a.y)) a.still = Lies; } if (++a.still > Lies) { a.body?.Gone(); list.RemoveAt(i); } continue; }
             Feels(a); if (a.Dead) continue; Leaves(a); if (a.type.trails && (a.trail.Count == 0 || (a.trail[^1].p - a.Middle).magnitude > 2)) { float r = a.tilt * Mathf.Deg2Rad; a.trail.Add((a.Middle, new Vector2(-Mathf.Sin(r), Mathf.Cos(r)))); if (a.trail.Count > 60) a.trail.RemoveAt(0); } if (a.foe != null && (a.foe.Dead || !list.Contains(a.foe))) a.foe = null; if (a.him && !There) a.him = false;
             if (++a.thinks % 11 == 0) Looks(a); a.since++; Acts(a);
@@ -179,7 +179,7 @@ public partial class Actors
     {
         var t = a.type; bool fresh = a.age - a.struck < 3; var fell = Remains.Of(a, Of(a)?.rows == Tilts + 1, fresh ? a.hit : default, fresh ? a.where : a.Middle, Links(a) == null || a.trail.Count < 2 ? null : back => Lain(a, back), p => Stands(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y))); a.body = fell; a.state = Actor.State.Dead; a.age = 0; a.still = 0; a.foe = null; a.him = false; a.strike = 0; a.vx *= .5f; a.life = 0; if (a.Crawls) { Level(a, 0); a.tilt = 0; for (int up = 0; up < 8 && !Fits(a, a.x, a.y); up++) a.y++; } int cx = Mathf.FloorToInt(a.x), cy = Mathf.FloorToInt(a.y + a.H * .5f); app.Noise("enemigo_muerte", a.Middle); Bleed(a, a.Middle, Vector2.zero, 10 + a.W * a.H / 25);
         if (t.blast > 0) grid.Detonate(cx, cy, t.blast, Mat.Air, 0, Mat.Fire); if (t.amount > 0) { if (Kinds[(int)t.spills] is Kind.Powder or Kind.Static) { var heap = new List<byte>(); for (int k = 0; k < t.amount; k++) heap.Add((byte)Loose(t.spills)); grid.Heap(cx, cy, heap); } else if (Kinds[(int)t.spills] == Kind.Energy) grid.Release(cx, cy, 9, t.spills, 0); else grid.Spill(cx, cy, t.spills, t.amount); }
-        if (t.brings != null && t.broods == 0) for (int k = 0; k < 2; k++) Add(ActorType.Of(t.brings), new Vector2(a.x + k * 8 - 4, a.y + 2)); if (t.crumbles && a.body == null) a.still = Lies - 60; app.Slain(a);
+        if (t.brings != null && t.broods == 0) for (int k = 0; k < 2; k++) Add(ActorType.Of(t.brings), new Vector2(a.x + k * 8 - 4, a.y + 2)); if (t.crumbles && a.body == null) a.still = Lies - 60; app.Slain(a); if (a.wronged) app.run.kills++;
     }
     // of what is long, where on its way a place so far behind its head is, and how it lies there
     static (Vector2, float) Lain(Actor a, float back) { var p = On(a, back).p; var to = On(a, Mathf.Max(0, back - 4)).p - On(a, back + 4).p; return (p, to.sqrMagnitude < .1f ? a.tilt : Mathf.Atan2(to.y * a.facing, to.x * a.facing) * Mathf.Rad2Deg); }
@@ -206,7 +206,7 @@ public partial class Actors
     public Actor At(Vector2 p, float by = 0) { foreach (var a in list) if (!a.Dead && a.Has(p, by)) return a; return null; }
     public bool Struck(Shots.Shot s, Vector2 at, Vector2 way, int harm, out bool stops)
     {
-        stops = false; var by = s.by; var p = s.kind; if (harm <= 0 && p.blast == 0 && p.hole == 0 && p.amount == 0 && !p.pierces) return false;
+        stops = false; var by = s.by; var p = s.kind; if (by != null) he.By = by.type.name; if (harm <= 0 && p.blast == 0 && p.hole == 0 && p.amount == 0 && !p.pierces) return false;
         if (by != null && There && at.x >= he.X - 1 && at.x < he.X + Player.Wide + 1 && at.y >= he.Y && at.y < he.Y + (he.Down ? Player.Wide : Player.Tall)) { if ((s.through ??= new HashSet<object>()).Add(he)) { he.Struck(harm + p.splash, way.x * p.shoves * .03f, Mathf.Max(0, way.y) * p.shoves * .02f, false, true); stops = !p.pierces && p.cuts == 0; return true; } return false; }
         if (p.shoves > 0) foreach (var a in list) if (a.body != null && (s.through == null || !s.through.Contains(a)) && a.body.Struck(at, way, p.shoves)) { (s.through ??= new HashSet<object>()).Add(a); Bleed(a, at, way, 2); }
         foreach (var a in list)
@@ -221,7 +221,7 @@ public partial class Actors
     // what goes off reaches those about it
     public void Splash(Vector2 at, Projectile p, Shots.Shot s)
     {
-        if (p.splash <= 0) return; float r = Mathf.Max(3, p.hole); foreach (var a in list.ToArray()) if (!a.Dead && a.Off(at) < r && (s.through == null || !s.through.Contains(a)) && (s.by == null || ActorType.Foes(s.by.type.side, a.type.side))) Hurt(a, p.splash, s.by, s.by == null);
+        if (p.splash <= 0) return; if (s.by != null) he.By = s.by.type.name; float r = Mathf.Max(3, p.hole); foreach (var a in list.ToArray()) if (!a.Dead && a.Off(at) < r && (s.through == null || !s.through.Contains(a)) && (s.by == null || ActorType.Foes(s.by.type.side, a.type.side))) Hurt(a, p.splash, s.by, s.by == null);
         if (s.by != null && There && (s.through == null || !s.through.Contains(he)) && (Him - at).magnitude < r + 9) he.Struck(p.splash, 0, 0, false, true);
     }
     public void Swallow(Vector2 at, int r, Actor by) { foreach (var a in list.ToArray()) { if (a.Dead) continue; float far = a.Off(at); if (far < r) Hurt(a, Cells.Due(ref a.owed, 60), by, by == null); if (far < 100) { var w = (at - a.Middle).normalized * (1 - far / 100) * .35f * Heft(a); a.vx += w.x; a.vy += w.y; } } }

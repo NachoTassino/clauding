@@ -47,7 +47,7 @@ namespace Core
 
         // what lies on him hurts him little by little: so many points in this step
         float ache;
-        public void Ache(float harm) { if (Dead) return; ache = harm > 0 ? ache + harm : 0; if (ache < 1) return; ache--; Pain = Math.Max(Pain, .5f); Lose(1); }
+        public void Ache(float harm) { if (Dead) return; ache = harm > 0 ? ache + harm : 0; if (ache < 1) return; ache--; Pain = Math.Max(Pain, .5f); Cause = "el peso de lo que te cayó encima"; Lose(1); }
 
         // thrown to the ground, `way` is where he falls to (0: either)
         public void Fell(int way)

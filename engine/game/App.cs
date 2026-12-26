@@ -86,7 +86,7 @@ public partial class App : Script
     // on the way out: what was being played is kept
     // False when it could not be kept, the first time: he is told, and goes if he insists
     bool told;
-    public bool Leave() { if (front != null && front.page != Front.Page.Title && front.page != Front.Page.Sure) { bool kept = Save(true), knew = told; told = !kept; if (!kept && !knew) { front.Refused(); return false; } } writing?.Wait(); return true; }
+    public bool Leave() { if (front != null && front.page is not (Front.Page.Title or Front.Page.Sure or Front.Page.Over)) { bool kept = Save(true), knew = told; told = !kept; if (!kept && !knew) { front.Refused(); return false; } } writing?.Wait(); return true; }
 
     public System.Action plan;                       // what builds the room, for the self-test, which has its own; otherwise Gallery
     // what is as large as the room, made again when it is another size
@@ -245,7 +245,7 @@ public partial class App : Script
     {
         drawn = false;
         if (!SelfTest.Wanted || zoned) { if (Options.now.everywhere && Options.now.debug || eye == null) grid.Everywhere(); else { float w = Mathf.Max(WideView * 1.5f, Screen.width * .5f / View().scale + 128), h = Mathf.Max(HighView * 1.5f, Screen.height * .5f / View().scale + 128); grid.Focus((int)(player.X - w), (int)(player.Y - h), (int)(player.X + w), (int)(player.Y + h)); } }
-        Attend(ref walk, ref swim, ref dive); player.Immortal = immortal; player.Endless = endless; var from = new Vector2(player.X, player.Y);
+        Attend(ref walk, ref swim, ref dive); player.Immortal = immortal; player.Endless = endless; player.Vigor = vigor; player.Ends = level != null; if (level != null && !player.Dead) run.steps++; Over(); var from = new Vector2(player.X, player.Y);
         player.Step(walk, jumped, swim, dive); Went(from);
         jumped = false;
         for (int k = 0; k < Mathf.Min(3, player.Taken.Count); k++) { var (x, y) = player.Taken[Random.Range(0, player.Taken.Count)]; exhaust.Spark(new Vector2(x + .5f, y + .5f), new Color(1, .85f, .3f), new Color(.7f, .4f, .05f)); }
@@ -281,7 +281,7 @@ public partial class App : Script
             // (over a part of the open menu, the number of the weapon in his hands puts it in there)
             for (int k = 0; k < arms.Length + pack.items.Length; k++) if (Input.GetKeyDown(KeyCode.Alpha1 + k) && !(menu.open && k == held && menu.Fit(at))) held = k;
             Turn(-wheel);
-            if (Input.GetKeyDown(KeyCode.E) && !AtPortal && AtPod < 0 && !Inside) Pick();
+            if (Input.GetKeyDown(KeyCode.E) && !AtPortal && AtPod < 0 && !AtIdol && !Inside) Pick();
         }
         else
         {
@@ -290,7 +290,7 @@ public partial class App : Script
             if (Input.GetKeyDown(KeyCode.T)) loose = !loose;
             if (Input.GetKeyDown(KeyCode.R)) Take(tool == Tool.Ruler ? Tool.Draw : Tool.Ruler);
             if (Input.GetKeyDown(KeyCode.H)) Take(tool == Tool.Hand ? Tool.Draw : Tool.Hand);
-            if (Input.GetKeyDown(KeyCode.E) && !AtPortal && AtPod < 0 && !Inside) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
+            if (Input.GetKeyDown(KeyCode.E) && !AtPortal && AtPod < 0 && !AtIdol && !Inside) Take(tool == Tool.Eraser ? Tool.Draw : Tool.Eraser);
             if (!bar.Covers(at)) radius = Mathf.Clamp(radius + wheel * 4, 1, 61);
         }
         target = cell; Click(at, Input.GetMouseButton(0), Input.GetMouseButton(1));
@@ -302,7 +302,7 @@ public partial class App : Script
         if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
         if (Input.GetKeyDown(KeyCode.F)) Behind(1);
         if (Input.GetKeyDown(KeyCode.F9)) { Options.now.panel = !Options.now.panel; Options.Keep(); }
-        if (Input.GetKeyDown(KeyCode.M)) mapped = !mapped; if (Input.GetKeyDown(KeyCode.E) && AtPod >= 0) Climb(AtPod); if (Input.GetKeyDown(KeyCode.E) && AtPortal && !Inside) { Cross(); return; }
+        if (Input.GetKeyDown(KeyCode.M)) mapped = !mapped; if (Input.GetKeyDown(KeyCode.E) && AtPod >= 0) Climb(AtPod); if (Input.GetKeyDown(KeyCode.E) && AtIdol) Offer(); if (Input.GetKeyDown(KeyCode.E) && AtPortal && !Inside) { Cross(); return; }
         if (Input.GetKeyDown(KeyCode.F10)) { Options.now.debug = !Options.now.debug; Options.Keep(); }
         if (Input.GetKeyDown(KeyCode.Z)) far = !far;
         if (Input.GetKeyDown(KeyCode.B) && Free(cell)) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }

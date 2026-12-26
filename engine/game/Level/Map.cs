@@ -10,7 +10,7 @@ using Vector2 = Engine.Vector2;
 // go sideways and now and then fall, hollows of noise, and ConvChain in their walls), and only then what stands in it, each apart from the others and joined to the nearest cave. Then it is
 // gone through as he would, with his size and his jetpack: where he could not get, a way is opened.
 // Where he begins is a picture in art/level, a pixel to a point: black, rock; white, open; grey, whatever is there; red, what nothing breaks; green, a way in; blue, where he begins
-public sealed class Map
+public sealed partial class Map
 {
     public const int Point = 8, Wide = 27 * Core.Cells.Zone, High = 23 * Core.Cells.Zone;      // (whole zones: a little over 16 x 24 windows of 854 x 484)
     public const int W = Wide / Point, H = High / Point; const int Screen_ = 854 / Point, Row = 484 / Point;
@@ -29,7 +29,7 @@ public sealed class Map
 
     public Map(int seed)
     {
-        this.seed = seed; for (tries = 0; tries < 12; tries++) { dice = new Dice(seed + tries * 7919); if (Make()) { Altars(); return; } }      // (what is opened by hand makes it right nearly always at the first)
+        this.seed = seed; for (tries = 0; tries < 12; tries++) { dice = new Dice(seed + tries * 7919); if (Make()) { Altars(); Layers(); return; } }      // (what is opened by hand makes it right nearly always at the first)
         throw new InvalidOperationException("no map out of the seed " + seed);
     }
 
@@ -139,7 +139,7 @@ public sealed class Map
     static readonly Rule[] Rules =
     {
         new Rule("mina", 0, new[] { .60f, .25f }, .06f, .66f, 108, 34), new Rule("nido", 2, new[] { .5f, .4f }, .14f, .95f, 82, 34), new Rule("laboratorio", 0, new[] { .55f }, .45f, .95f, 74, 14), new Rule("deposito", 0, new[] { .65f, .3f }, .25f, .92f, 58, 22),
-        new Rule("puesto", 1, new[] { .5f }, .18f, .9f, 56, 18), new Rule("campamento", 1, new[] { .55f, .35f }, .05f, .8f, 56, 18), new Rule("derrumbe", 1, new[] { .6f, .4f }, .05f, .9f, 50, 18),
+        new Rule("taller", 2, new[] { .22f, .12f }, .08f, .94f, 40, 18), new Rule("puesto", 1, new[] { .5f }, .18f, .9f, 56, 18), new Rule("campamento", 1, new[] { .55f, .35f }, .05f, .8f, 56, 18), new Rule("derrumbe", 1, new[] { .6f, .4f }, .05f, .9f, 50, 18),
     };
     // between any two of them there is this much at the least, along and up: a window, or most of one
     public const int GapX = 100, GapY = 58;
@@ -160,7 +160,7 @@ public sealed class Map
                     int x = dice.Of(Edge + r.w + 6, W - Edge - r.w - 6), y = (int)(Surface * (1 - dice.Of(r.from, r.to))); if (y < Edge + r.h + 6 || !Clear(x - r.w, y - r.h, x + r.w, y + r.h)) continue; bool under = true; for (int k = -r.w; k <= r.w; k += 8) if (y + r.h > top[x + k] - 14) under = false; if (!under) continue; fit++;
                     int open = 0, all = 0; for (int v = -r.h; v <= r.h; v += 3) for (int u = -r.w; u <= r.w; u += 3) { all++; if (at[(y + v) * W + x + u] == 0) open++; } float share = open / (float)all, want = r.kind is "campamento" ? .5f : r.kind is "derrumbe" or "nido" ? .3f : .12f, score = -Math.Abs(share - want) + dice.Of(0f, .12f); if (score > most) (most, best) = (score, (x, y));
                 }
-                if (fit == 0) break; switch (r.kind) { case "mina": Mine(best.x, best.y); break; case "nido": Nest(best.x, best.y); break; case "campamento": Camp(best.x, best.y); break; case "derrumbe": CaveIn(best.x, best.y); break; default: Built(r.kind, best.x, best.y); break; }
+                if (fit == 0) break; switch (r.kind) { case "mina": Mine(best.x, best.y); break; case "nido": Nest(best.x, best.y); break; case "campamento": Camp(best.x, best.y); break; case "derrumbe": CaveIn(best.x, best.y); break; case "taller": Workshop(best.x, best.y); break; default: Built(r.kind, best.x, best.y); break; }
             }
         }
     }
@@ -236,17 +236,26 @@ public sealed class Map
         for (int n = dice.Of(1, 3); n > 0; n--) { var p = s.parts[dice.Of(0, s.parts.Count)]; float qx = dice.Chance(.5f) ? p.x0 + dice.Of(3f, 9f) : p.x1 - dice.Of(3f, 9f), qy = p.y1 + 1, r = Math.Min(dice.Of(3.5f, 6f), (p.y1 - way - 6) * 1.1f); if (r > 1) s.shapes.Add(((u, v) => MathF.Sqrt((u - qx) * (u - qx) / 2 + (v - qy) * (v - qy)) - r * .8f, .5f, true)); }
         foreach (int side in new[] { -1, 1 }) { if (side > 0 && (kind == "laboratorio" || dice.Chance(.35f))) continue; int ex = side < 0 ? s.parts[0].x0 : s.parts[^1].x1, to = ex + side * 7; Hollow(s, Box(Math.Min(ex, to), way, Math.Max(ex, to), way + 6), 0); s.doors.Add((to, way + 3)); s.outs.Add((side, 0)); } s.floor = _ => way; Cut(s, s.parts[0].x0 - 12, cy - 24, s.parts[^1].x1 + 12, cy + 40, Is.Wall, 1.3f);
     }
+    // where somebody saw to the suits, once: one room with the pod at its back, and what was a store beside it, half come down
+    void Workshop(int cx, int cy)
+    {
+        var s = New("taller", 3.4f); s.wall = Core.Mat.Rusted; int f = cy - 7, wide = dice.Of(28, 38), side = s.side = dice.Chance(.5f) ? 1 : -1, x0 = cx - wide / 2, x1 = x0 + wide, high = dice.Of(17, 20), more = dice.Of(9, 16); void Part(int a, int b, int up) { s.parts.Add((a, f, b, f + up)); Hollow(s, Box(a, f, b, f + up), 0); } if (side < 0) Part(x0 - more, x0, dice.Of(8, 11)); Part(x0, x1, high); if (side > 0) Part(x1, x1 + more, dice.Of(8, 11));
+        s.spots.Add((cx - side * dice.Of(0, wide / 2 - 9), f)); float qx = side > 0 ? x1 + more - 3 : x0 - more + 3, qy = f + 11, r = dice.Of(3.5f, 5.5f); s.shapes.Add(((u, v) => MathF.Sqrt((u - qx) * (u - qx) / 2 + (v - qy) * (v - qy)) - r, .5f, true));
+        foreach (int end in new[] { -1, 1 }) { if (end == side && dice.Chance(.6f)) continue; int ex = end < 0 ? s.parts[0].x0 : s.parts[^1].x1, to = ex + end * 7; Hollow(s, Box(Math.Min(ex, to), f, Math.Max(ex, to), f + 6), 0); s.doors.Add((to, f + 3)); s.outs.Add((end, 0)); } s.floor = _ => f; s.says = wide * Point + " de ancho"; Cut(s, s.parts[0].x0 - 12, cy - 24, s.parts[^1].x1 + 12, cy + 40, Is.Wall, 1.3f);
+    }
     // where the way out is: not of this place, and nothing here breaks it. The floor goes up by steps to where the ring stands, a little to one side; and at each way in there is a veil, that lets only him through
-    public const int PodsWide = 34;                                  // points that the three of them take up
+    public const int PodsWide = 45;                                  // points that the three of them take up
     void Threshold(int cx, int cy)
     {
-        var s = New("portal", 6); s.wall = Core.Mat.Sill; int w = dice.Of(112, 135), x0 = cx - w / 2, x1 = x0 + w, side = s.side = dice.Chance(.5f) ? 1 : -1, px = cx - side * (int)(dice.Of(.17f, .23f) * w), l = dice.Of(9, 16), r = dice.Of(9, 16); var cuts = new List<(int x, float y)> { (x0, cy + dice.Of(-1, 2)), (px - l - dice.Of(5, 10), cy + 1), (px - l, cy + 3), (px + r, cy + dice.Of(1, 3)), (px + r + dice.Of(5, 10), cy + dice.Of(-1, 1)) };
+        var s = New("portal", 6); s.wall = Core.Mat.Sill; int w = dice.Of(128, 151), x0 = cx - w / 2, x1 = x0 + w, side = s.side = dice.Chance(.5f) ? 1 : -1, px = cx - side * (int)(dice.Of(.17f, .23f) * w), l = dice.Of(9, 16), r = dice.Of(9, 16); var cuts = new List<(int x, float y)> { (x0, cy + dice.Of(-1, 2)), (px - l - dice.Of(5, 10), cy + 1), (px - l, cy + 3), (px + r, cy + dice.Of(1, 3)), (px + r + dice.Of(5, 10), cy + dice.Of(-1, 1)) };
         var floor = s.floor = Steps(cuts, 3); float peak = dice.Of(8f, 12f), wide = w * dice.Of(.17f, .26f), lean = dice.Of(-3f, 3f); Hollow(s, (x, y) => { float roof = cy + 17 + peak * MathF.Exp(-(x - px - lean) * (x - px - lean) / (wide * wide)) + (Perlin(x, cy + .5f, 15, 15, seed * 31 + 48) - .5f) * 8; return Math.Max(Math.Max(floor(x) - .5f - y, y - roof), Math.Max(x0 - x, x - x1)); }, .10f);
         for (int n = dice.Of(1, 3); n > 0; n--) { bool left = dice.Chance(.5f); float nx = left ? dice.Of(x0 + 6f, px - 15f) : dice.Of(px + 15f, x1 - 6f), ny = cy + dice.Of(17f, 23f); Hollow(s, Tube(nx, floor(nx) + 5, nx + dice.Of(-5f, 5f), ny, dice.Of(2.6f, 4f)), .5f); }      // niches in the roof
         foreach (int end in new[] { -1, 1 }) { int ex = end < 0 ? x0 : x1, fl = (int)MathF.Round(floor(ex)), to = ex + end * 9; Hollow(s, Box(Math.Min(ex, to), fl, Math.Max(ex, to), fl + 5), 0); s.doors.Add((to, fl + 3)); s.outs.Add((end, 0)); s.veils.Add((ex + end * 4, fl)); }
         (s.a, s.b) = (x0, x1); portal = (px, (int)MathF.Round(floor(px))); s.spots.Add((px, floor(px))); s.says = w * Point + " de ancho";
         // (and to the longer side of it, on the level, the three pods: see Pods)
-        int near = (side > 0 ? r : l) + 13 + PodsWide / 2, far = (side > 0 ? x1 - px : px - x0) - 7 - PodsWide / 2, pods = px + side * dice.Of(near, Math.Max(near + 1, far)); s.spots.Add((pods, floor(pods))); Cut(s, x0 - 16, cy - 12, x1 + 16, cy + 50, Is.Hard, 6);
+        int near = (side > 0 ? r : l) + 13 + PodsWide / 2, far = (side > 0 ? x1 - px : px - x0) - 7 - PodsWide / 2, pods = px + side * dice.Of(near, Math.Max(near + 1, far)); s.spots.Add((pods, floor(pods)));
+        // and to the other, who takes the gold
+        int idol = px - side * ((side > 0 ? l : r) + 10 + dice.Of(7, 12)); s.spots.Add((idol, floor(idol))); Cut(s, x0 - 16, cy - 12, x1 + 16, cy + 50, Is.Hard, 6);
     }
 
     const int Begins = (int)(8.5f * Screen_);
@@ -472,7 +481,7 @@ public sealed class Map
 
     // ---- to be looked at
     // what a map of it looks like from outside: the stones, what is hollow with the wall behind it, and the print of each thing in it
-    static readonly Dictionary<string, uint> Prints = new Dictionary<string, uint> { ["inicio"] = 0x5ac8ff, ["portal"] = 0xd24bff, ["capsula"] = 0xff7a2a, ["mina"] = 0xf4d03a, ["nido"] = 0xe0433a, ["puesto"] = 0x3f7dff, ["campamento"] = 0x58d05a, ["derrumbe"] = 0xf5f0e0, ["deposito"] = 0x27d6c4, ["laboratorio"] = 0xb6ff4a };
+    static readonly Dictionary<string, uint> Prints = new Dictionary<string, uint> { ["inicio"] = 0x5ac8ff, ["portal"] = 0xd24bff, ["capsula"] = 0xff7a2a, ["mina"] = 0xf4d03a, ["nido"] = 0xe0433a, ["taller"] = 0xffa040, ["puesto"] = 0x3f7dff, ["campamento"] = 0x58d05a, ["derrumbe"] = 0xf5f0e0, ["deposito"] = 0x27d6c4, ["laboratorio"] = 0xb6ff4a };
     public Texture2D Picture()
     {
         var t = new Texture2D(W, H); static Color Of_(uint c) => new Color((c >> 16) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)

@@ -23,7 +23,7 @@ static class Trial
     static (double after, Action<App> does)[] Way => new (double, Action<App>)[]
     {
         (.6, a => { Options.now.language = "es"; Options.Apply(); Say("the title", a.front.page == Front.Page.Title, a.front.page.ToString()); Shot("titulo"); Click(a.front.Middle("Partida nueva")); }),
-        (1.2, a => { Say("a level, and he where it begins", a.level != null && !a.front.Shows && Math.Abs(a.player.X + a.level.zx * 512 - a.level.map.start.x * 8) < 30, a.level == null ? "none" : "seed " + a.level.map.seed + ", window " + a.level.zx + "," + a.level.zy); Shot("nivel"); Tap(16); }),
+        (1.2, a => { Say("he can die in it", !a.immortal, "immortal " + a.immortal); a.immortal = true; Say("a level, and he where it begins", a.level != null && !a.front.Shows && Math.Abs(a.player.X + a.level.zx * 512 - a.level.map.start.x * 8) < 30, a.level == null ? "none" : "seed " + a.level.map.seed + ", window " + a.level.zx + "," + a.level.zy); Shot("nivel"); Tap(16); }),
         (.4, a => { Say("the map of it", a.mapped, a.mapped + ""); Shot("mapa"); Tap(16); var (px, py) = a.Portal; a.Go(px + a.level.zx * 512, py + a.level.zy * 512); a.player.MoveTo(a.Portal.x - 5, a.Portal.y); }),
         (.6, a => { Say("the portal", a.AtPortal, a.Portal + ""); Shot("portal"); x0 = a.level.map.seed; Tap(8); }),
         (1.4, a => { Say("through it, another level", a.level != null && a.level.map.seed != x0 && a.level.number == 2, a.level?.map.seed + ", number " + a.level?.number); Tap(41); }),

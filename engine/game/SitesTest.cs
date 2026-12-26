@@ -13,7 +13,7 @@ public partial class SelfTest
     void Laid()
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } const int Many = 12; var maps = new Map[Many]; System.Threading.Tasks.Parallel.For(0, Many, s => maps[s] = new Map(500 + s * 41)); int nearest = int.MaxValue; var counts = new Dictionary<string, List<int>>();
-        var limits = new (string kind, int least, int most)[] { ("capsula", 1, 3), ("mina", 0, 2), ("nido", 2, 4), ("puesto", 1, 2), ("campamento", 1, 3), ("derrumbe", 1, 3), ("deposito", 0, 2), ("laboratorio", 0, 1), ("portal", 1, 1), ("inicio", 1, 1) };
+        var limits = new (string kind, int least, int most)[] { ("capsula", 1, 3), ("mina", 0, 2), ("nido", 2, 4), ("puesto", 1, 2), ("campamento", 1, 3), ("derrumbe", 1, 3), ("deposito", 0, 2), ("laboratorio", 0, 1), ("taller", 2, 4), ("portal", 1, 1), ("inicio", 1, 1) };
         foreach (var m in maps)
         {
             string of = "seed " + m.seed + ": "; foreach (var (kind, least, most) in limits) { int n = m.sites.Count(s => s.kind == kind); Is(of + n + " " + kind, n >= least && n <= most); if (!counts.TryGetValue(kind, out var l)) counts[kind] = l = new List<int>(); l.Add(n); }
@@ -33,11 +33,11 @@ public partial class SelfTest
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var (w, h) = (App.W, App.H); var told = new List<string>(); int guns = 0, parts = 0; double most = 0;
         // each kind of them, in one map or another: something in it, nothing in the rock and none upon another
-        foreach (var kind in new[] { "capsula", "mina", "nido", "puesto", "campamento", "derrumbe", "deposito", "laboratorio", "portal" })
+        foreach (var kind in new[] { "capsula", "mina", "nido", "puesto", "campamento", "derrumbe", "deposito", "laboratorio", "taller", "portal" })
         {
             Map.Site s = null; for (int seed = 11; s == null && seed < 15; seed++) s = Before(seed, kind); if (s == null) { Is("no " + kind, false); continue; } most = Math.Max(most, app.moved_); var its = app.decos.Where(d => d.x > s.x0 * Map.Point - 300 && d.x < s.x1 * Map.Point + 300 && d.y > s.y0 * Map.Point - 100 && d.y < s.y1 * Map.Point + 160).ToList(); int buried = its.Count(d => d.how == Deco.How.Rests && app.Ground_(d.x - app.level.zx * Cells.Zone, d.y - app.level.zy * Cells.Zone + 9)); Is(kind + ": " + its.Count + " things", its.Count >= (kind == "derrumbe" ? 4 : 8)); Is(kind + ": " + buried + " in the ground", buried <= 1);
             var rest = its.Where(d => d.how == Deco.How.Rests && d.kind is not ("puntal" or "puntal-acero")).ToList(); int over = 0; for (int a = 0; a < rest.Count; a++) for (int b = a + 1; b < rest.Count; b++) if (Math.Abs(rest[a].x - rest[b].x) < (rest[a].Pic.w + rest[b].Pic.w) * .5f - 3 && Math.Abs(rest[a].y - rest[b].y) < 12) over++; Is(kind + ": " + over + " one upon another", over == 0); guns += its.Count(d => d.holds is Weapon); parts += its.Count(d => d.holds is Part); told.Add(kind + " " + its.Count);
-            if (kind != "portal" && kind != "derrumbe" && kind != "deposito") Is(kind + ": nobody lives there", app.actors.list.Count > 0);
+            if (kind != "portal" && kind != "derrumbe" && kind != "deposito" && kind != "taller") Is(kind + ": nobody lives there", app.actors.list.Count > 0);
         }
         Is("only " + guns + " weapons and " + parts + " parts", guns >= 4 && parts >= 4);
         // taken: with room, and without, when it changes places with the one in his hands
@@ -55,6 +55,26 @@ public partial class SelfTest
         Before(12, "nido"); l = app.level; for (int i = 0; i < 20; i++) app.Step(); var at = ((int)app.player.X + l.zx * Cells.Zone, (int)app.player.Y + l.zy * Cells.Zone); int things = app.decos.Count, done = l.furnished.Count, folk = app.actors.list.Count, objects = app.bodies.list.Count; var (sx, sy) = Level.Cell(l.map.start); var where = (l.zx, l.zy); app.Go(sx, sy); app.Go((where.zx + 4) * Cells.Zone, (where.zy + 3) * Cells.Zone + 200); Is("back there: " + (l.zx, l.zy) + " and not " + where, (l.zx, l.zy) == where);
         Is("creatures " + folk + ", then " + app.actors.list.Count, app.actors.list.Count >= folk && app.actors.list.Count <= folk + 40); int now = app.decos.Count; InFolder(() => { app.Save(true); app.plan = TestRoom; app.Sized(w, h); app.Reset(); Is("read", app.Load()); Is("read with " + app.decos?.Count + " things and not " + now, app.decos?.Count == now && app.level.furnished.Count == l.furnished.Count && app.decos.Count(d => d.holds != null) == l.decos.Count(d => d.holds != null)); });
         Leave_(w, h); Add("what is in the structures stands where it should, can be taken, falls, breaks, hatches and is kept", wrong.Count == 0, wrong.Count == 0 ? string.Join(", ", told) + "; " + guns + " weapons and " + parts + " parts; a move of the window, at the most " + most.ToString("0") + " ms" : "WRONG: " + string.Join("; ", wrong.Take(9)));
+    }
+
+    // the last two layers: who lives in the caves, and what is there for nothing
+    void Layered()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } foreach (var h in Map.Kinds) foreach (var (who, least, most) in h.of) Is(h.id + " is of " + who, ActorType.Of(who) != null && least <= most && most > 0); foreach (var g in Map.Growths) Is("no picture of " + g.kind, Decor.Many(g.kind) >= (g.sorts ? 3 : 1) && (!g.sorts || Decor.Many(g.kind) % 3 == 0));
+        var of = new HashSet<int>(); var things = new HashSet<int>(); int least_ = 9999, most_ = 0, few = 9999, lots = 0; foreach (var m in Enumerable.Range(1, 12).AsParallel().WithDegreeOfParallelism(6).Select(k => new Map(k)).ToList())
+        {
+            string at = "seed " + m.seed + ": "; int n = m.herds.Count; least_ = Math.Min(least_, n); most_ = Math.Max(most_, n); few = Math.Min(few, m.growths.Count); lots = Math.Max(lots, m.growths.Count); var fits = m.Reach(m.start, out _); foreach (var h in m.herds) of.Add(h.kind); foreach (var g in m.growths) things.Add(g.kind); var third = new int[3]; var fourth = new int[4];
+            foreach (var (x, y, kind, _, _) in m.herds) { var k = Map.Kinds[kind]; float deep = 1 - y / (float)Map.Surface; third[Math.Min(2, x * 3 / Map.W)]++; fourth[Math.Min(3, y * 4 / Map.Surface)]++; Is(at + k.id + " out of its depth", deep >= k.from && deep <= k.to); Is(at + "in a structure", !m.sites.Exists(s => s.kind != "inicio" && x > s.x0 - 8 && x < s.x1 + 8 && y > s.y0 - 8 && y < s.y1 + 8)); Is(at + "by the start", Math.Abs(x - m.start.x) + Math.Abs(y - m.start.y) > Map.Calm); Is(at + "in the air or out of reach", m.at[y * Map.W + x] == 0 && m.at[(y - 1) * Map.W + x] != 0 && !float.IsInfinity(fits[y * Map.W + x])); }
+            Is(at + "along " + string.Join(" ", third) + ", down " + string.Join(" ", fourth), third.Min() > n / 9 && fourth.Min() > n / 16); foreach (var (x, y, kind, _, _) in m.growths) Is(at + "one in the air", m.at[y * Map.W + x] == 0 && m.at[(y + (Map.Growths[kind].hangs ? 1 : -1)) * Map.W + x] != 0); if (m.seed < 3) { var again = new Map(m.seed); Is(at + "not the same again", again.herds.SequenceEqual(m.herds) && again.growths.SequenceEqual(m.growths)); }
+        }
+        Is("groups " + least_ + " to " + most_, least_ >= 70 && most_ <= 110); Is("things " + few + " to " + lots, few >= 2000 && lots <= 4600); Is("never seen: " + string.Join(", ", Map.Kinds.Where((_, k) => !of.Contains(k)).Select(k => k.id)) + string.Join(", ", Map.Growths.Where((_, k) => !things.Contains(k)).Select(k => k.kind)), of.Count == Map.Kinds.Length && things.Count == Map.Growths.Length);
+        // and there: each on its feet, in the open, and once only
+        var (w, h_) = (App.W, App.H); app.herded = true; Before(7, "puesto"); var l = app.level; int seen = 0, stuck = 0, loose = 0, grown = 0; double worst = 0, slow = 0; foreach (int pick in new[] { 3, 25, 50, 75 })
+        {
+            var (x, y, _, _, _) = l.map.herds[pick]; app.Go(x * Map.Point, y * Map.Point); for (int k = 0; k < 3; k++) { System.Threading.Thread.Sleep(400); app.Go((l.zx + Level.Across / 2) * Cells.Zone + (k % 2 == 0 ? -1 : 1) * Cells.Zone, y * Map.Point); if (l.zx > 0) worst = Math.Max(worst, app.moved_); } app.Go(x * Map.Point, y * Map.Point); { var pace = System.Diagnostics.Stopwatch.StartNew(); for (int k = 0; k < 60; k++) app.Step(); slow = Math.Max(slow, pace.Elapsed.TotalMilliseconds / 60); } int before = app.actors.list.Count, many = app.decos.Count; app.Layers(); Is("twice", app.actors.list.Count == before && app.decos.Count == many); foreach (var a in app.actors.list) { seen++; if (app.Ground_((int)a.x, (int)(a.y + a.H * .5f)) && a.type.gait != Gait.Crawls) stuck++; }
+            int cx = l.zx * Cells.Zone, cy = l.zy * Cells.Zone; foreach (var d in app.decos.Where(d => Map.Growths.Any(g => g.kind == d.kind) && d.x > cx + 80 && d.x < cx + App.W - 80 && d.y > cy + 80 && d.y < cy + App.H - 80)) { grown++; bool holds = false; int top = d.how == Deco.How.Hangs ? d.Pic.ay + d.Pic.h : 0; for (int u = -12; u <= 12 && !holds; u += 3) for (int v = -8; v <= 12 && !holds; v++) holds = app.Ground_(d.x - cx + u, d.y - cy + top + v); if (!holds) loose++; }
+        }
+        Is(stuck + " of " + seen + " in the rock", seen > 60 && stuck <= seen / 25); Is(loose + " of " + grown + " with nothing to hold them", grown > 200 && loose <= grown / 200); Leave_(w, h_); Add("who lives in the caves, and what is there for nothing, are each where they would be", wrong.Count == 0, wrong.Count == 0 ? least_ + " to " + most_ + " groups and " + few + " to " + lots + " things in each of 12 maps; " + seen + " creatures seen; the window moved in " + worst.ToString("0") + " ms at the worst, a step takes " + slow.ToString("0.0") : "WRONG: " + string.Join("; ", wrong.Take(10)));
     }
 
     // the altars: spread all over, where he gets to, and what they hold can be taken

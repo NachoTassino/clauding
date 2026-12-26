@@ -6,7 +6,7 @@ using Engine;
 // What there is before the game and over it: the title, the pause, the options and the keys. While any of it shows the room stands still
 public class Front
 {
-    public enum Page { None, Title, Pause, Options, Sure }
+    public enum Page { None, Title, Pause, Options, Sure, Over }
     public Page page = Page.Title; Page back; readonly App app; int chosen; KeyCode? asked; string says = ""; bool well, reports; public string reported; Vector2 was; int dragged = -1; bool changed;
     static readonly (KeyCode key, string name)[] Doing = { (KeyCode.A, "Ir a la izquierda"), (KeyCode.D, "Ir a la derecha"), (KeyCode.Space, "Saltar y volar"), (KeyCode.S, "Hundirse"), (KeyCode.LeftControl, "Dibujar o disparar"), (KeyCode.Tab, "Inventario"), (KeyCode.E, "Levantar") };
     static readonly string[] Tabs = { "Juego", "Imagen", "Sonido", "Controles", "Debug" }; int tab;
@@ -29,6 +29,7 @@ public class Front
             case Page.Title:
                 if (App.Saved) Do("Continuar", () => { bool read = app.Load(); if (read) { app.settled = -1; Program.Slim(); } Go(Page.None); if (!read) { Go(Page.Title); says = "No se pudo leer la partida guardada"; } });
                 Do("Partida nueva", () => { if (App.Saved) Ask(Page.Title, Begin); else Begin(); }); Do("Sala de pruebas", () => { if (App.Saved) Ask(Page.Title, Hall); else Hall(); }); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Salir", () => Application.Quit()); break;
+            case Page.Over: Do("Empezar otra partida", Begin); Do("Volver al título", () => { app.Kit(); app.Reset(); Go(Page.Title); }); break;
             case Page.Sure: Do("No, volver", () => Go(back)); Do("Sí, empezar de nuevo", sure); break;
             case Page.Pause: Do("Seguir", () => Go(Page.None)); Do("Opciones", () => Open(Page.Options)); Do("Reportar un problema", () => reports = true); Do("Guardar y volver al título", () => { if (!app.Save(true)) { Refused(); return; } app.Reset(); Go(Page.Title); }); Do("Guardar y salir", () => { if (app.Leave()) Application.Quit(); }); break;
             case Page.Options:
@@ -59,7 +60,7 @@ public class Front
     // what is played is saved over what there was: he is asked first
     void Ask(Page from, Action then) { Go(Page.Sure); back = from; sure = then; } Action sure;
     void Hall() { app.plan = app.Station; app.endless = true; app.Reset(); for (int k = 0; k < 100; k++) app.Settle(); Begin(); app.plan = app.LevelOne; }
-    void Begin() { app.Kit(); if (app.settled < 0) app.Reset(); app.settled = -1; Go(Page.None); Program.Slim(); }
+    void Begin() { app.Kit(); if (app.settled < 0) app.Reset(); if (app.level != null) app.immortal = app.limitless = false; app.settled = -1; Go(Page.None); Program.Slim(); }
 
     // the key for what was asked. One that did something else of these changes places with it
     void Take(int at)
@@ -102,10 +103,11 @@ public class Front
         if (!Shows) return;
         // (before the menu is laid over it: the picture is of the game)
         if (reports) { reports = false; reported = Report.Make(app, ScreenCapture.CaptureScreenshotAsTexture(), null, SelfTest.Tried ? Game.Folder : null); well = reported != null; says = well ? "Reporte guardado en el escritorio: mandá ese archivo y contá qué pasó" : "No se pudo guardar el reporte"; if (well && !SelfTest.Tried) Report.Show(reported); }
-        Box(new Rect(0, 0, Screen.width, Screen.height), new Color(.03f, .03f, .06f, page == Page.Title ? .8f : .7f));
+        Box(new Rect(0, 0, Screen.width, Screen.height), new Color(.03f, .03f, .06f, page == Page.Title ? .8f : page == Page.Over ? .82f : .7f));
         var keep = GUI.matrix; GUI.matrix = Matrix4x4.TRS(new Vector2((Screen.width - 1920 * Scale) / 2, (Screen.height - 1080 * Scale) / 2), Quaternion.identity, new Vector3(Scale, Scale, 1));
         var rows = Rows(); chosen = Mathf.Clamp(chosen, 0, rows.Count - 1); float top = At(0, rows.Count).y;
-        Say(new Rect(0, page == Page.Options ? 70 : top - 170, 1920, 90), page switch { Page.Title => Game.Name.ToUpperInvariant(), Page.Pause => "Pausa", Page.Options => "Opciones", _ => "La partida guardada se va a perder" }, page == Page.Title ? 96 : page == Page.Sure ? 40 : 56, Color.white);
+        Say(new Rect(0, page == Page.Options ? 70 : top - 170, 1920, 90), page switch { Page.Title => Game.Name.ToUpperInvariant(), Page.Pause => "Pausa", Page.Options => "Opciones", Page.Over => "Moriste", _ => "La partida guardada se va a perder" }, page == Page.Title ? 96 : page == Page.Sure ? 40 : 56, Color.white);
+        if (page == Page.Over) { var told = app.run.Told(app.player); for (int i = 0; i < told.Count; i++) Say(new Rect(0, At(rows.Count - 1, rows.Count).yMax + 40 + i * 34, 1920, 32), told[i], i == 0 ? 26 : 22, i == 0 ? new Color(1, .5f, .48f) : new Color(.75f, .77f, .85f)); }
         if (page == Page.Options)
         {
             for (int i = 0; i < Tabs.Length; i++) { var t = Leaf(i); bool on = i == tab; Box(t, on ? new Color(.2f, .19f, .16f) : new Color(.09f, .09f, .13f)); Box(new Rect(t.x, t.yMax - 3, t.width, 3), on ? new Color(1, .78f, .25f) : new Color(.3f, .3f, .38f)); Say(t, Tabs[i], 22, on ? new Color(1, .78f, .25f) : new Color(.75f, .76f, .83f)); }
