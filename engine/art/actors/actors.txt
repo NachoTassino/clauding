@@ -42,7 +42,9 @@ acechador_velo 53 54 27 26 15
 acechador_velo-02 54 55 27 27 13
 acechador_velo-03 49 49 25 24 13
 acechador_velo-04 52 52 26 26 14
-carronero 48 39 32 3
+carronero 34 38 11 4 12
+carronero-02 31 35 10 4 11
+carronero-03 32 36 10 4 11
 ciempies 80 41 37 9 7
 ciempies-02 72 32 35 5 7
 ciempies-03 69 33 33 7 7
@@ -126,7 +128,10 @@ medusa 91 59 40 10 19
 medusa-02 86 56 42 13 16
 medusa-03 77 51 37 11 15
 medusa-04 87 58 40 11 17
-minero 59 52 25 6
+minero 46 43 18 3 13
+minero-02 44 42 17 5 12
+minero-03 43 40 17 4 12
+minero-04 45 42 17 4 13
 ojo 64 78 34 7 42
 ojo-02 62 74 31 7 38
 ojo-03 74 83 35 8 40
@@ -146,7 +151,10 @@ sabueso_alfa 67 61 31 9 59
 sabueso_alfa-02 64 58 29 9 55
 sabueso_alfa-03 62 57 27 10 53
 sabueso_alfa-04 68 64 30 12 57
-saqueador 49 37 32 3
+saqueador 40 33 27 3 21
+saqueador-02 38 32 25 3 19
+saqueador-03 37 31 24 3 19
+saqueador-04 39 32 26 3 20
 segador 66 68 22 5 57
 segador-02 63 67 21 6 52
 segador-03 58 62 19 5 49
@@ -156,8 +164,12 @@ soldado_escopeta 47 39 32 3
 soldado_franco 52 44 32 3
 soldado_llamas 48 40 32 3
 soldado_quimico 47 39 32 3
-soldador 49 41 34 4
-tanque 66 62 33 12
+soldador 34 41 12 4 11
+soldador-02 32 38 11 4 10
+soldador-03 33 40 11 4 10
+tanque 85 75 38 13 20
+tanque-02 81 74 35 14 19
+tanque-03 79 67 37 8 19
 torreta 45 49 17 9 0
 torreta-02 41 43 16 7 0
 torreta-03 42 47 16 9 0
