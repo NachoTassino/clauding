@@ -1,5 +1,22 @@
 # Cambios
 
+## Sin publicar
+
+- Los enemigos te encuentran. Te siguen mucho después de perderte de vista, y llegan: los ácaros y acechadores saltan de una pared a otra, los infectados y desbocados trepan, y los soldados y carroñeros vuelan con su propio jetpack.
+- Una criatura calcula su salto entero antes de darlo: ya no salta contra la roca para caer del otro lado.
+- Tienen más vida (en el primer nivel, un poco más del doble), son más rápidos y hacen un 30 % menos de daño. Los que disparan apuntan adelante de quien se mueve, y se acercan si no aciertan.
+- Cuando te hieren se nota: los bordes de la pantalla se ponen rojos y salta sangre, según cuánto te sacó.
+- El infectado corre, salta y se vuelve a levantar una vez, si su cuerpo no quedó roto ni quemado. El hinchado escupe ácido. Los gólems tiran rocas.
+- El saqueador tira cartuchos desde lejos. Solo cuando le queda un tercio de vida corre a volarse con vos.
+- El sabueso ya no es un perro: ahora es el desbocado.
+- Caer no hace daño. Se fue la mejora Pies de plomo.
+- Las explosiones son un 40 % más grandes, y un aro de chispas marca hasta dónde llegan.
+- Al lado de un arma o un módulo se ve su ficha. Con cuatro armas, E abre una pantalla para elegir cuál reemplazar.
+- La carga sísmica y la semilla de derrumbe hacen caer rocas enteras. El martillo sísmico rompe y empuja. Ya nada vuelve arena el terreno.
+- Se fueron Agregar gatillo final, Rayo desmoronador, Socavón, Rayo secante y Cortador de plasma, que hacía lo mismo que el Taladro luminoso.
+- El desintegrador llega a 180 celdas en vez de 700.
+- Las cápsulas abandonadas suman 25 de vida máxima. Los textos de las mejoras son más cortos.
+
 ## 0.2.5 (2026-12-27)
 
 - La sala del portal es más grande y tiene tres cápsulas de mejora: se elige una por nivel, y las otras dos se cierran.
