@@ -85,7 +85,7 @@ static unsafe class Card
         var commands = SDL_AcquireGPUCommandBuffer(device); if (commands == IntPtr.Zero) throw new InvalidOperationException("the card listens to nothing: " + Sdl.Error); uint at = 0; var pass = SDL_BeginGPUCopyPass(commands);
         foreach (var a in all)
         {
-            var begin = to + at; var (first, w, h, row, even, bytes) = (a.from, a.w, a.h, a.row, Even(a.w, a.bytes), a.bytes); System.Threading.Tasks.Parallel.For(0, (h + 63) / 64, part => { for (int y = part * 64, end = Math.Min(h, y + 64); y < end; y++) Buffer.MemoryCopy((byte*)first + (long)y * row * bytes, begin + (long)y * even * bytes, w * bytes, w * bytes); });
+            var begin = to + at; var (first, w, h, row, even, bytes) = (a.from, a.w, a.h, a.row, Even(a.w, a.bytes), a.bytes); Crew.For(0, (h + 63) / 64, part => { for (int y = part * 64, end = Math.Min(h, y + 64); y < end; y++) Buffer.MemoryCopy((byte*)first + (long)y * row * bytes, begin + (long)y * even * bytes, w * bytes, w * bytes); });
             var from = new From { buffer = carrier, at = at, across = (uint)even, rows = (uint)a.h }; var region = new Region { texture = Of(a.t), w = (uint)a.w, h = (uint)a.h, d = 1 }; SDL_UploadToGPUTexture(pass, ref from, ref region, true); at += (uint)(a.h * even * bytes + 511 & ~511);
         }
         SDL_UnmapGPUTransferBuffer(device, carrier); SDL_EndGPUCopyPass(pass); if (!SDL_SubmitGPUCommandBuffer(commands)) throw new InvalidOperationException("the card does nothing: " + Sdl.Error);

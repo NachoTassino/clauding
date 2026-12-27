@@ -62,12 +62,14 @@ namespace Core
             Detonate(ax, ay, (int)Math.Min(Largest, 4 + 3.4f * Math.Sqrt(grains)), Mat.Air, 0, Mat.Fire);
         }
 
+        const int Together = 8000;               // the squares of the radii of those that go off in one step
         void Detonate()
         {
             gems.Clear();
             // (one may set off another, which goes in the next step)
-            if (due.Count == 0) return; var all = due.ToArray(); due.Clear();
-            foreach (var d in all) Burst(d.x, d.y, d.r, d.holds, d.amount, d.energy);
+            // (nor many large ones in the same: the rest, a sixtieth of a second later each, or the game would stop for a moment)
+            int many = 0, wide = 0; while (many < due.Count && (many == 0 || wide + due[many].r * due[many].r <= Together)) { wide += due[many].r * due[many].r; many++; }
+            if (many == 0) return; var all = due.GetRange(0, many); due.RemoveRange(0, many); foreach (var d in all) Burst(d.x, d.y, d.r, d.holds, d.amount, d.energy);
         }
 
         void Burst(int cx, int cy, int r, Mat holds, int amount, Mat energy)

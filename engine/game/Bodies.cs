@@ -221,7 +221,7 @@ public partial class Bodies
     {
         // (what has lost nothing, nearly all of them, is read at once)
         var sound = new bool[list.Count];
-        Parallel.For(0, list.Count, i =>
+        Crew.For(0, list.Count, i =>
         {
             var b = list[i]; if (b.whole && (b.sound || b.Still) && b.cells.Count > 0 && grid.Calm(b.x0, b.y0, b.x1, b.y1)) { sound[i] = true; return; }
             b.sound = false; if (b.Still) return; var s = b.shape; foreach (var (x, y) in b.cells) { int at = y * grid.W + x; if (!grid.held[at] || Kinds[grid.mat[at]] != Kind.Static || grid.mat[at] == (byte)Mat.Actor) return; }
@@ -379,7 +379,7 @@ public partial class Bodies
                 if (n != sea) on.Add(n);
             }
         }
-        Parallel.For(0, list.Count, i => list[i].joined = Afloat(list[i]));
+        Crew.For(0, list.Count, i => list[i].joined = Afloat(list[i]));
         foreach (var b in list)
         {
             if (b.joined == 0) continue;
@@ -390,7 +390,7 @@ public partial class Bodies
         foreach (var b in list) if (!b.Still) Float(b);
         var bears = new (float net, float turn, float load)[list.Count]; var middles = new float[list.Count];
         for (int i = 0; i < bears.Length; i++) middles[i] = Pose(list[i]).p.x;
-        Parallel.For(0, bears.Length, i => bears[i] = Bears(list[i], middles[i]));
+        Crew.For(0, bears.Length, i => bears[i] = Bears(list[i], middles[i]));
         for (int i = 0; i < bears.Length; i++) if (!list[i].Still) Carry(list[i], bears[i]);
         Blasted();
         foreach (var (x, y, n) in grid.gems) if (n >= 8) Gem(new Vector2(x + .5f, y + .5f), n);
@@ -414,7 +414,7 @@ public partial class Bodies
         var poses = new (Vector2 p, float cos, float sin)[list.Count]; var covers = new List<(int x, int y, int pixel)>[list.Count];
         for (int i = 0; i < poses.Length; i++) poses[i] = Pose(list[i]);
         // (what lies still, all of it in its place, is left as it is)
-        Parallel.For(0, poses.Length, i => { if (!list[i].whole || Moved(list[i], poses[i]) > (list[i].wet > 0 ? .1f : 0)) covers[i] = Cover(list[i].shape, poses[i], list[i].cover); });
+        Crew.For(0, poses.Length, i => { if (!list[i].whole || Moved(list[i], poses[i]) > (list[i].wet > 0 ? .1f : 0)) covers[i] = Cover(list[i].shape, poses[i], list[i].cover); });
         for (int i = 0; i < covers.Length; i++)
             if (covers[i] != null) { Between(list[i], poses[i]); Write(list[i], covers[i]); list[i].placed = poses[i]; list[i].whole = list[i].cells.Count == covers[i].Count; }
         Behind(); grid.spared.Clear();
@@ -879,7 +879,7 @@ public partial class Bodies
         int w = grid.W, across = (w + Cells.Block - 1) / Cells.Block;
         var mat = grid.mat; var held = grid.held;
         bool brought = fresh.Count > 0; var touched = new bool[(grid.H + Cells.Block - 1) / Cells.Block * across];
-        Parallel.For(0, across, strip =>
+        Crew.For(0, across, strip =>
         {
             // (only where something has changed; and what is over that, as a powder is held by what is under it)
             bool under = false;

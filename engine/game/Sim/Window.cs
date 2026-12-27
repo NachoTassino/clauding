@@ -32,8 +32,8 @@ namespace Core
                     Of(life); Of(charge); Of(made); Of(roamed); Of(side); Of(alone); Of(held); Of(calm); Of(vx); Of(vy); Of(warmth); Of(node);
                 }
             }
-            if (zy == 0) Parallel.For(0, bh, y => { if (zx > 0) for (int x = 0; x < bw; x++) One(x, y); else for (int x = bw - 1; x >= 0; x--) One(x, y); });
-            else Parallel.For(0, bw, x => { if (zy > 0) for (int y = 0; y < bh; y++) One(x, y); else for (int y = bh - 1; y >= 0; y--) One(x, y); });
+            if (zy == 0) Crew.For(0, bh, y => { if (zx > 0) for (int x = 0; x < bw; x++) One(x, y); else for (int x = bw - 1; x >= 0; x--) One(x, y); });
+            else Crew.For(0, bw, x => { if (zy > 0) for (int y = 0; y < bh; y++) One(x, y); else for (int y = bh - 1; y >= 0; y--) One(x, y); });
             Parallel.Invoke(() => Slide(mat, by), () => Slide(shade, by));
             // (a block that comes in had what its place had, until it is brought: see Put)
             var left = new int[touched.Length]; for (int b = 0; b < left.Length; b++) { int x = b % bw + bx_, y = b / bw + by_; left[b] = x >= 0 && y >= 0 && x < bw && y < bh ? touched[y * bw + x] : Never; } left.CopyTo(touched, 0);
@@ -52,7 +52,7 @@ namespace Core
         public byte[] Take(int zx, int zy, byte[] into = null)
         {
             var all = into ?? new byte[Complete]; int x0 = zx * Zone, y0 = zy * Zone;
-            Parallel.For(0, Zone, v =>
+            Crew.For(0, Zone, v =>
             {
                 int i = (y0 + v) * W + x0, at = v * Zone; for (int k = 0; k < Zone; k++) { bool mine = Own(i + k); all[at + k] = mine ? mat[i + k] : (byte)0; all[All + at + k] = shade[i + k]; all[2 * All + at + k] = all[3 * All + at + k] = all[4 * All + at + k] = 0; if (!mine) continue; all[2 * All + at + k] = life[i + k]; all[3 * All + at + k] = charge[i + k]; all[4 * All + at + k] = made[i + k]; }
                 Buffer.BlockCopy(roamed, i, all, 5 * All + at, Zone); Buffer.BlockCopy(side, i, all, 6 * All + at, Zone); Buffer.BlockCopy(alone, i, all, 7 * All + at, Zone); Buffer.BlockCopy(calm, i, all, 8 * All + at, Zone);
@@ -65,7 +65,7 @@ namespace Core
         {
             if (mats != null) Translate(all, mats);      // (saved by a version whose materials went in another order)
             int x0 = zx * Zone, y0 = zy * Zone; bool whole = all.Length > Plain;
-            Parallel.For(0, Zone, v =>
+            Crew.For(0, Zone, v =>
             {
                 int i = (y0 + v) * W + x0, at = v * Zone; Buffer.BlockCopy(all, at, mat, i, Zone); Buffer.BlockCopy(all, All + at, shade, i, Zone); Array.Clear(node, i, Zone); if (!whole) return;
                 Buffer.BlockCopy(all, 2 * All + at, life, i, Zone); Buffer.BlockCopy(all, 3 * All + at, charge, i, Zone); Buffer.BlockCopy(all, 4 * All + at, made, i, Zone); Buffer.BlockCopy(all, 5 * All + at, roamed, i, Zone); Buffer.BlockCopy(all, 6 * All + at, side, i, Zone); Buffer.BlockCopy(all, 7 * All + at, alone, i, Zone); Buffer.BlockCopy(all, 8 * All + at, calm, i, Zone);

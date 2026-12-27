@@ -115,8 +115,10 @@ namespace Core
         }
 
         // a flame: it flickers upwards for a moment, sets things alight, and may leave smoke
+        static readonly bool[] Fireproof = Those(m => m == (int)Mat.Air || m == (int)Mat.Fire || m == (int)Mat.Smoke);      // what a flame does nothing to, nor it to a flame
         void Flame(int x, int y, int i)
         {
+            bool alone = x > 0 && y > 0 && x < W - 1 && y < H - 1; for (int k = 0; alone && k < 8; k++) alone = Fireproof[mat[i + Ay[k] * W + Ax[k]]]; if (alone) { Flicker(x, y, i); return; }
             for (int k = 1; k < 8; k++)
                 if (Ay[k] >= 0 && Wet(Get(x + Ax[k], y + Ay[k]))) { if (Chance() < .2f) Boil(x + Ax[k], y + Ay[k]); Set(x, y, Mat.Air); return; }
             for (int k = 0; k < 8; k++)
@@ -126,7 +128,10 @@ namespace Core
                 if (Get(X, Y) == Mat.Oxygen && Chance() < .06f) { Set(X, Y, Mat.Air); Spread(x, y, 3); Spread(x, y, 3); }      // it uses it up, but oxygen alone does not burn
                 Heat(X, Y); Melt(X, Y, 0, .02f);                 // tin, zinc, lead and solder need no more than a flame
             }
-            Spread(x, y, .7f);
+            Spread(x, y, .7f); Flicker(x, y, i);
+        }
+        void Flicker(int x, int y, int i)
+        {
             shade[i] = (byte)Roll();
             if (--life[i] == 0) { Set(x, y, Chance() < .25f ? Mat.Smoke : Mat.Air); return; }
             Wake(x, y);

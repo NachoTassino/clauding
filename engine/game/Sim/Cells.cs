@@ -419,9 +419,8 @@ namespace Core
             stamp[a] = stamp[b] = frame;
             // he is not moved by what comes into his cells: he gives them up, and takes them again when it goes (see Player.Hold)
             if (mat[a] == (byte)Mat.Actor) mat[a] = (byte)Mat.Air; else if (mat[b] == (byte)Mat.Actor) mat[b] = (byte)Mat.Air;
-            Wake(x, y); Wake(X, Y);
-            // the hole left behind may be the drop that liquid far along the row above was waiting for
-            Mark(x - Sight, y, x + Sight, y + 1);
+            // the hole left behind may be the drop that liquid far along the row above was waiting for. (Between gas, fire and air all of it at once: it is half of what they cost)
+            if (Opens[mat[a]] && Opens[mat[b]] && X - x is >= -1 and <= 1 && Y - y is >= -1 and <= 1) Mark(x - Sight, Math.Min(y, Y) - 1, x + Sight, Math.Max(y, Y) + 1); else { Wake(x, y); Wake(X, Y); Mark(x - Sight, y, x + Sight, y + 1); }
             return b;
         }
 

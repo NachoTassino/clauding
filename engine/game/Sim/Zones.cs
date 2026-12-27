@@ -55,7 +55,7 @@ namespace Core
         [ThreadStatic] static uint own;          // the dice of the strip this thread is at, so that it falls the same whoever takes it
         const int Strip = 2, Worth = 3000;       // blocks; and cells from which it is worth calling others
         static readonly bool[] Fused = Those(m => Material.All[m].burns != 0 || m == (int)Mat.Gunpowder || m == (int)Mat.Sodium), Odd = Those(m => m == (int)Mat.Uranium || m == (int)Mat.Diamond); static bool[] Those(Func<int, bool> which) { var l = new bool[Material.All.Length]; for (int m = 0; m < l.Length; m++) l[m] = which(m); return l; }
-        List<int>[] later; readonly List<int> wild = new List<int>(); readonly List<int> strips = new List<int>();
+        List<int>[] later; int[] took_, from_; readonly List<int> wild = new List<int>(); readonly List<int> strips = new List<int>();
         int passed; const byte Gas = (byte)Mat.Heavy;      // (that one parts for what falls in it, far to both sides)
 
         Rect Of(int b)
@@ -66,16 +66,24 @@ namespace Core
 
         void Move(bool leftward)
         {
-            int shift = frame >> 1 & 1, many = (bw + shift + Strip - 1) / Strip; later ??= Array.ConvertAll(new int[bw / Strip + 2], _ => new List<int>()); uint dice = Roll();
+            int shift = frame >> 1 & 1, many = (bw + shift + Strip - 1) / Strip; if (later == null) { later = Array.ConvertAll(new int[bw / Strip + 2], _ => new List<int>()); took_ = new int[later.Length]; from_ = new int[later.Length]; } uint dice = Roll();
             for (int odd = 0; odd < 2; odd++)
             {
                 strips.Clear(); long cells = 0;
                 for (int s = odd; s < many; s += 2) { long n = 0; for (int bx = Math.Max(0, s * Strip - shift), x1 = Math.Min(bw, (s + 1) * Strip - shift); bx < x1; bx++) for (int b = bx; b < now.Length; b += bw) { var r = now[b] = live[b] ? Of(b) : Rect.None; if (!r.Empty) n += (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1); } if (n > 0) { strips.Add(s); cells += n; } }
                 void One(int k) { int s = strips[k]; own = (dice ^ (uint)(s * 2 + 1) * 2654435761u) | 1; try { Move(leftward, Math.Max(0, s * Strip - shift), Math.Min(bw, (s + 1) * Strip - shift), later[s]); } finally { own = 0; } }
-                if (cells > Worth && strips.Count > 1) Parallel.For(0, strips.Count, One); else for (int k = 0; k < strips.Count; k++) One(k);
+                if (cells > Worth && strips.Count > 1) Crew.For(0, strips.Count, One); else for (int k = 0; k < strips.Count; k++) One(k);
             }
             // (in the order they would have come in; and the gas that caught, in the same whoever got to it first)
-            flash.Sort(); wild.Clear(); foreach (var l in later) { wild.AddRange(l); l.Clear(); } if (wild.Count == 0) return; wild.Sort();
+            flash.Sort(); wild.Clear(); int left = 0; foreach (var l in later) left += l.Count; if (left == 0) return;
+            // (each strip has its own in order already: row by row, a piece of each)
+            Array.Clear(took_); for (int s = 0; s < later.Length; s++) if (later[s].Count > 0) from_[s] = later[s][0] / W; else from_[s] = int.MaxValue;
+            while (left > 0)
+            {
+                int row = int.MaxValue; for (int s = 0; s < later.Length; s++) row = Math.Min(row, from_[s]); int end = (row + 1) * W;
+                for (int n = 0; n < later.Length; n++) { int s = leftward ? later.Length - 1 - n : n; if (from_[s] != row) continue; var l = later[s]; int k = took_[s]; while (k < l.Count && l[k] < end) { wild.Add(l[k++]); left--; } took_[s] = k; from_[s] = k < l.Count ? l[k] / W : int.MaxValue; }
+            }
+            foreach (var l in later) l.Clear();
             foreach (int k in wild) { int y = k / W, x = leftward ? W - 1 - k % W : k % W; Attend(x, y, y * W + x); }
         }
 

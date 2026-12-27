@@ -85,7 +85,7 @@ public class Glow
         byte[] mat = grid.mat, charge = grid.charge, life = grid.life;
         if (of != grid) { of = grid; System.Array.Fill(asked, Anew); }
         int bw = (w + Points_ - 1) / Points_, bx0 = a / Points_, by0 = low / Points_, across = (z + Points_ - 1) / Points_ - bx0;
-        Parallel.For(0, across * ((top + Points_ - 1) / Points_ - by0), block =>
+        Crew.For(0, across * ((top + Points_ - 1) / Points_ - by0), block =>
         {
             int bx = bx0 + block % across, by = by0 + block / across, b_ = by * bw + bx; bool stays = !grid.Hot(bx, by), any = false; if (stays && asked[b_] != Anew && grid.Changed(bx, by) < asked[b_]) return;
             for (int y = by * Points_; y < System.Math.Min(h, (by + 1) * Points_); y++) for (int x = bx * Points_; x < System.Math.Min(w, (bx + 1) * Points_); x++)
@@ -123,20 +123,20 @@ public class Glow
         foreach (var (at, _) in lamps) { if (!dark) break; int x = at % w, y = at / w; dark = x < a || x >= z || y < low || y >= top; }
         if (dark) { if (!aside) loaded.Clear(); return; }
         for (int by = low1 / Points_; by * Points_ < top1; by++) for (int bx = a1 / Points_; bx * Points_ < z1; bx++) if (by * Points_ >= low1 && (by + 1) * Points_ <= top1 && bx * Points_ >= a1 && (bx + 1) * Points_ <= z1) bright[by * bw + bx] = false;
-        Parallel.For(low, top, y => System.Array.Copy(gives, y * w + a, light, y * w + a, wide));
+        Crew.For(low, top, y => System.Array.Copy(gives, y * w + a, light, y * w + a, wide));
         if (!aside) Load(a, z, low, top);
         int kept = 0; for (int n = 0; n < lamps.Count; n++) { var (at, c) = lamps[n]; int ax = at % w, ay = at / w; if ((ax < a1 || ax >= z1 || ay < low1 || ay >= top1) && kept < 6000) lamps[kept++] = (at, c); if (ax < a || ax >= z || ay < low || ay >= top) continue; var sum = light[at] + c * .4f; float most = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)); light[at] = most > 1 ? sum / most : sum; }
         lamps.RemoveRange(kept, lamps.Count - kept);      // (those out of it wait for when that part is worked out)
         // it runs along the rows and the columns, both ways, twice: enough to turn round a corner
         for (int round = 0; round < 2; round++)
         {
-            Parallel.For(low, top, y => { Run(y * w + a, 1, wide); Run(y * w + z - 1, -1, wide); });
-            Parallel.For(a, z, x => { Run(x + low * w, w, high); Run(x + (top - 1) * w, -w, high); });
+            Crew.For(low, top, y => { Run(y * w + a, 1, wide); Run(y * w + z - 1, -1, wide); });
+            Crew.For(0, (wide + Band - 1) / Band, n => { int x = a + n * Band, end = Mathf.Min(z, x + Band); for (int y = low + 1; y < top; y++) Pass(y * w + x, -w, end - x); for (int y = top - 2; y >= low; y--) Pass(y * w + x, w, end - x); });
         }
         // rounded off, and eased from the step before so that flames do not make it jump
-        Parallel.For(low, top, y => Soften(light, soft, y * w + a, 1, wide));
-        Parallel.For(a, z, x => Soften(soft, light, x + low * w, w, high));
-        Parallel.For(low1, top1, y =>
+        Crew.For(low, top, y => Soften(light, soft, y * w + a, wide));
+        Crew.For(low, top, y => { int i = y * w + a, p = y > low ? i - w : i, q = y > low + 1 ? p - w : p, n = y < top - 1 ? i + w : i, o = y < top - 2 ? n + w : n; Mean(soft, light, i, p, q, n, o, wide); });
+        Crew.For(low1, top1, y =>
         {
             for (int i = y * w + a1; i < y * w + z1; i++)
             {
@@ -153,9 +153,9 @@ public class Glow
     {
         loaded.Clear();
         var seen = new System.Collections.Generic.HashSet<int>();
-        for (int start = low * w; start < top * w; start++)
+        for (int row = low; row < top; row++) for (int start = row * w + a, end = row * w + z; start < end; start++)
         {
-            if (crystal[start] == 0 || start % w < a || start % w >= z || !seen.Add(start)) continue;
+            int free = System.MemoryExtensions.IndexOfAnyExcept(System.MemoryExtensions.AsSpan(crystal, start, end - start), 0f); if (free < 0) break; start += free; if (!seen.Add(start)) continue;
             var all = new System.Collections.Generic.List<int> { start }; float held = 0, cells = 0;
             for (int n = 0; n < all.Count; n++)
             {
@@ -171,6 +171,12 @@ public class Glow
         }
     }
 
+    // the same down or up the columns, by bands of them and row by row, as they lie in memory: what comes to each point from the row at `back`
+    const int Band = 32;
+    void Pass(int from, int back, int count)
+    {
+        for (int i = from; i < from + count; i++) { var c = light[i + back] * clear[i]; var here = light[i]; if (here.x + here.y + here.z < c.x + c.y + c.z) light[i] = c; }
+    }
     void Run(int from, int step, int count)
     {
         float r = 0, g = 0, b = 0;
@@ -184,14 +190,18 @@ public class Glow
         }
     }
 
-    // the mean of five along a line
-    static void Soften(Vector3[] a, Vector3[] into, int from, int step, int count)
+    // the mean of five along a row
+    static void Soften(Vector3[] a, Vector3[] into, int from, int count)
     {
-        for (int k = 0, i = from; k < count; k++, i += step)
-        {
-            int p = k > 0 ? i - step : i, q = k > 1 ? p - step : p, n = k < count - 1 ? i + step : i, o = k < count - 2 ? n + step : n;
-            into[i] = new Vector3((a[i].x + a[p].x + a[q].x + a[n].x + a[o].x) * .2f, (a[i].y + a[p].y + a[q].y + a[n].y + a[o].y) * .2f, (a[i].z + a[p].z + a[q].z + a[n].z + a[o].z) * .2f);
-        }
+        void One(int k) { int i = from + k, p = k > 0 ? i - 1 : i, q = k > 1 ? p - 1 : p, n = k < count - 1 ? i + 1 : i, o = k < count - 2 ? n + 1 : n; Mean(a, into, i, p, q, n, o, 1); }
+        if (count < 5) { for (int k = 0; k < count; k++) One(k); return; } One(0); One(1); Mean(a, into, from + 2, from + 1, from, from + 3, from + 4, count - 4); One(count - 2); One(count - 1);
+    }
+    // of so many points from each of five places
+    static void Mean(Vector3[] from, Vector3[] into, int i, int p, int q, int n, int o, int count)
+    {
+        System.ReadOnlySpan<float> Of(int at) => System.Runtime.InteropServices.MemoryMarshal.Cast<Vector3, float>(System.MemoryExtensions.AsSpan(from, at, count)); var a = Of(i); var b = Of(p); var c = Of(q); var d = Of(n); var e = Of(o); var to = System.Runtime.InteropServices.MemoryMarshal.Cast<Vector3, float>(System.MemoryExtensions.AsSpan(into, i, count));
+        int k = 0, wide = System.Numerics.Vector<float>.Count; for (; k <= to.Length - wide; k += wide) ((new System.Numerics.Vector<float>(a[k..]) + new System.Numerics.Vector<float>(b[k..]) + new System.Numerics.Vector<float>(c[k..]) + new System.Numerics.Vector<float>(d[k..]) + new System.Numerics.Vector<float>(e[k..])) * .2f).CopyTo(to[k..]);
+        for (; k < to.Length; k++) to[k] = (a[k] + b[k] + c[k] + d[k] + e[k]) * .2f;
     }
 
     // the light that falls along a row, cell by cell, evened out between the points of the map

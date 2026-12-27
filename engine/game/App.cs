@@ -594,6 +594,7 @@ public partial class App : Script
         bool card = Card.on, backed = Backdrop.Shows, layered = H > 484 && Backdrop.Layered, holes = card && backed && layered; int rows = Mathf.Min(H, Card.Across(head - foot)), foot_ = Mathf.Min(foot, H - rows); pixels.Over(foot_, rows, W); if (backed && !holes) (behind ??= new Canvas(new Color32[0])).Over(foot_, rows, W); var air = tones[128];
         var (viewX, viewY, zoom) = View(); int sky = Mathf.FloorToInt(H - (Screen.height - viewY) / zoom), edge = Mathf.FloorToInt(-viewX / zoom); float shows = Screen.width / (float)zoom, step = shows > 900 ? 880 / shows : 1;
         var back = holes ? nothing : backed ? behind : null; bool Buried(int i, int n) { for (int end = i + n; i < end; i++) if (grid.held[i] || !Hides[grid.mat[i]]) return false; return true; }
+        static int Clean(byte[] of, int from, int count) { int n = System.MemoryExtensions.IndexOfAnyExcept(System.MemoryExtensions.AsSpan(of, from, count), (byte)0); return n < 0 ? count : n; } int cornerX = level == null ? 0 : Corner.Item1;
         void Paint(int y, int from, int to)
         {
           // (in layers, only where the ground does not hide it, by stretches of a row)
@@ -603,11 +604,15 @@ public partial class App : Script
               int begins = x; while (x < to && !Buried(y * W + x, Mathf.Min(32, to - x))) x += 32; int ends = Mathf.Min(x, to); x += 32;
               if (ends > begins) Backdrop.Row(behind.all, y * W + begins - behind.from, y, begins, ends - begins, glow, Ground, sky, edge, step);
           }
+          int tile = -1; Mat wall = Mat.Air; bool built = false; for (int x = from; level != null && !built && x < to + Map.Point - 1; x += Map.Point) built = Papered(Mathf.Min(x, to - 1), y) != Mat.Air;
           for (int i = y * W + from, end = y * W + to; i < end; i++)
           {
             byte m = grid.mat[i];
-            // (where somebody built, there is a wall behind)
-            Color32 paper = default; if (level != null && own[i] == 0 && (m == 0 || Core.Material.All[m].kind == Kind.Gas) && Papered(i - y * W, y) is var wall && wall != Mat.Air && Skin.Has((int)wall)) { paper = tones[(int)wall << 8 | Skin.At((int)wall, i - y * W, y)]; paper = new Color32((byte)(paper.r * .33f), (byte)(paper.g * .33f), (byte)(paper.b * .35f), 255); if (m == 0 && grid.charge[i] == 0) { pixels[i] = paper; continue; } }
+            // air with nothing in it, as most of it is, goes by stretches
+            if (m == 0 && holes && !built) { int n = Clean(grid.mat, i, end - i); n = Clean(grid.charge, i, n); n = Clean(own, i, n); if (n > 0) { pixels.Clear(i, n); i += n - 1; continue; } }
+            // (where somebody built, there is a wall behind: the same for a whole point of the map)
+            if (built && (i - y * W + cornerX) / Map.Point != tile) { tile = (i - y * W + cornerX) / Map.Point; wall = Papered(i - y * W, y); if (!Skin.Has((int)wall)) wall = Mat.Air; }
+            Color32 paper = default; if (wall != Mat.Air && own[i] == 0 && (m == 0 || Core.Material.All[m].kind == Kind.Gas)) { paper = tones[(int)wall << 8 | Skin.At((int)wall, i - y * W, y)]; paper = new Color32((byte)(paper.r * .33f), (byte)(paper.g * .33f), (byte)(paper.b * .35f), 255); if (m == 0 && grid.charge[i] == 0) { pixels[i] = paper; continue; } }
             if (m == 0 && own[i] == 0 && grid.charge[i] == 0) { pixels[i] = holes ? default : backed ? back[i] : tones[grid.shade[i]]; continue; }      // air: most of the room, and nothing below is for it
             float flicker = ((uint)i * 2246822519u ^ now) * 3266489917u / 4294967296f;
             pixels[i] = own[i] > 0 ? Prop.Sheet(own[i])[grid.shade[i]] : tones[m << 8 | (!Skin.Has(m) || grid.held[i] || Core.Material.All[m].kind == Kind.Powder ? grid.shade[i] : Core.Material.All[m].kind != Kind.Static ? Skin.Flow(m, i - y * W, y, frames) : Skin.At(m, i - y * W, y))];
@@ -632,8 +637,8 @@ public partial class App : Script
           }
         }
         // (by the card, a block that is as it was when it was last painted, and has nothing in it that changes by itself, is not painted again)
-        if (!holes) Parallel.For(low, top, y => Paint(y, from, to));
-        else { var (cx, cy) = Corner; Parallel.For(0, (bx1 - bx0) * (by1 - by0), n => { int bx = bx0 + n % (bx1 - bx0), by = by0 + n / (bx1 - bx0); painted.Block(grid, pixels, bx, by, bx + cx / B, by + cy / B, Paint); }); }
+        if (!holes) Crew.For(low, top, y => Paint(y, from, to));
+        else { var (cx, cy) = Corner; Crew.For(0, (bx1 - bx0) * (by1 - by0), n => { int bx = bx0 + n % (bx1 - bx0), by = by0 + n / (bx1 - bx0); painted.Block(grid, pixels, bx, by, bx + cx / B, by + cy / B, Paint); }); }
         Decorated(pixels, from, to, low, top); Cabins(from, to, low, top); if (motes.Count > 0) Motes((x, y, c, much) => { if (x >= from && x < to && y >= low && y < top && grid.In(x, y)) pixels[y * W + x] = c; });
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
         bodies.Shine(pixels, glow, from, to);

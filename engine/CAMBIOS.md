@@ -29,6 +29,7 @@
 - Cada proyectil se distingue de los demás en vuelo. El orbe de energía es mucho más grande que la esfera.
 - Iconos nuevos para todos los proyectiles y módulos, con seis veces más puntos.
 - El catálogo tiene páginas.
+- El juego va entre un 15 y un 45 % más rápido según la escena. Ocho explosiones a la vez ya no frenan la imagen, ni una criatura grande que quedó atascada.
 - 36 perks, que se conservan de un nivel al otro y se guardan con la partida.
 - Las partidas guardadas en un nivel con la 0.2.0 no se pueden abrir: la sala del portal cambió de forma.
 

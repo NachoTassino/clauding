@@ -104,7 +104,7 @@ public class Sight
         // (each as far as those about it, that it is evened out with)
         for (int a = 0; a < Rays; a++) { int far = ends[a]; if (cast[a]) for (int k = 1; k <= Blur + 1; k++) far = Math.Max(far, Math.Max(ends[a - k & Rays - 1], ends[a + k & Rays - 1])); runs[a] = far; }
         byte[] mat = grid.mat;
-        Parallel.For(0, 64, [MethodImpl(Now)] (part) =>
+        Crew.For(0, 64, [MethodImpl(Now)] (part) =>
         {
             for (int a = part * Rays / 64; a < (part + 1) * Rays / 64; a++)
             {
@@ -123,14 +123,14 @@ public class Sight
         });
         // (one task for what bends each way)
         int first = 0; while (first < Rays && !(cast[first] && !cast[first - 1 & Rays - 1])) first++;
-        if (first < Rays && full > 0) { int many = 0; while (many < Rays && cast[first + many & Rays - 1]) many++; Parallel.For(0, 2, side => Bend(grid, side, first, many)); }
-        Parallel.For(0, 32, [MethodImpl(Now)] (part) =>
+        if (first < Rays && full > 0) { int many = 0; while (many < Rays && cast[first + many & Rays - 1]) many++; Crew.For(0, 2, side => Bend(grid, side, first, many)); }
+        Crew.For(0, 32, [MethodImpl(Now)] (part) =>
         {
             int wide = Vector<float>.Count;
             for (int a = part * Rays / 32; a < (part + 1) * Rays / 32; a++) if (cast[a] && full > 0) { int i = a * Row, end = i + runs[a] + 1; for (; i + wide <= end; i += wide) Vector.Max(new Vector<float>(raw, i), Vector.Max(new Vector<float>(round[0], i), new Vector<float>(round[1], i))).CopyTo(raw, i); for (; i < end; i++) raw[i] = Mathf.Max(raw[i], Mathf.Max(round[0][i], round[1][i])); }
         });
         // the edges of the shadows: each ray with those about it
-        Parallel.For(0, 32, [MethodImpl(Now)] (part) =>
+        Crew.For(0, 32, [MethodImpl(Now)] (part) =>
         {
             int wide = Vector<float>.Count; var by = new Vector<float>(1f / (2 * Blur + 1)); var faint = new Vector<float>(Faint); var over = new Vector<float>(1 / (1 - Faint));
             for (int a = part * Rays / 32; a < (part + 1) * Rays / 32; a++)
@@ -196,7 +196,7 @@ public class Sight
     public void Learn(Glow glow, int x0, int y0, int x1, int y1, int from, int to, int low, int top, int turn = 0, int turns = 1)
     {
         x0 >>= 1; y0 >>= 1; x1 = Math.Min(w, x1 + 1 >> 1); y1 = Math.Min(h, y1 + 1 >> 1); from >>= 1; low >>= 1; to = to + 1 >> 1; top = top + 1 >> 1; int ex = this.ex >> 1, ey = this.ey >> 1;
-        int fast = 28 * turns; Parallel.For(0, (y1 - y0 + turns - 1) / turns, [MethodImpl(Now)] (line) =>
+        int fast = 28 * turns; Crew.For(0, (y1 - y0 + turns - 1) / turns, [MethodImpl(Now)] (line) =>
         {
             int y = y0 + line * turns + (turn + y0 * (turns - 1)) % turns; if (y >= y1) return; const int Some = 32;
             Span<Vector3> lamps = stackalloc Vector3[Some]; int dy = y - ey, table = (dy + Tall) * (2 * Wide + 1) + Wide - ex; bool level = dy >= -Near && dy <= Near;
@@ -218,7 +218,7 @@ public class Sight
     public void Mask(Glow glow, int from, int to, int low, int top, Color32[] mask, int across)
     {
         int feet = ey - 9, ex_ = ex >> 1, ey_ = ey >> 1; from >>= 1; low >>= 1; to = Math.Min(w, to + 1 >> 1); top = Math.Min(h, top + 1 >> 1);
-        Parallel.For(low, top, [MethodImpl(Now)] (y) =>
+        Crew.For(low, top, [MethodImpl(Now)] (y) =>
         {
             Span<Vector3> lamps = stackalloc Vector3[to - from]; bool lit = glow.Row(lamps, 2 * y, 2 * from, 2); int dy = y - ey_, i = y * w + from, at = (y - low) * across, table = (dy + Tall) * (2 * Wide + 1) + Wide - ex_, off = 2 * y - feet; bool level = dy >= -Tall && dy <= Tall, about = off >= -40 && off <= 40, sun = ground != null && 2 * y > least - Deep;
             for (int x = from; x < to; x++, i++, at++)
@@ -247,7 +247,7 @@ public class Sight
     public void Lay(Canvas pixels, Cells grid, Glow glow, int from, int to, int low, int top, Color32[] mask, int across)
     {
         byte[] mat = grid.mat; float scale = (Fine - 1) / Most; int drift = Time.frameCount >> 4, wide = to - from + 1 >> 1, high = top - low + 1 >> 1;
-        Parallel.For(low, top, [MethodImpl(Now)] (y) =>
+        Crew.For(low, top, [MethodImpl(Now)] (y) =>
         {
             Span<Vector3> lamps = stackalloc Vector3[to - from]; bool lit = glow.Row(lamps, y, from); int i = y * W + from; float up = Mathf.Clamp((y - low + .5f) * .5f - .5f, 0, high - 1); int b = Math.Min((int)up, Math.Max(0, high - 2)); up -= b; b *= across; int over = high > 1 ? across : 0;
             for (int x = from; x < to; x++, i++)

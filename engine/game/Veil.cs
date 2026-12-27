@@ -153,7 +153,7 @@ public class Veil
         // loose grains, column by column from the top: as deep as there is liquid over them to tell, four rows for each of it, so
         // that a film does not dye a whole bank. In strips, to go along the rows
         const int strip = 64;
-        Parallel.For(from / strip, (to + strip - 1) / strip, s =>
+        Crew.For(from / strip, (to + strip - 1) / strip, s =>
         {
             int x0 = s * strip, wide = Mathf.Min(strip, grid.W - x0);
             var liquid = new byte[wide]; var over = new int[wide]; var depth = new int[wide];

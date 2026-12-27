@@ -45,7 +45,7 @@ namespace Engine
     public class Body
     {
         public struct Paint { public Vector3 hue; public bool lit; public float shines; public bool polished; }
-        public class Part { public int bone, paint; public byte id; public Vector3[] v, n; public ushort[] t; internal Vector3[] seen, lit; internal bool shown; }
+        public class Part { public int bone, paint; public byte id; public Vector3[] v, n; public ushort[] t; internal Vector3[] seen, lit; internal bool shown; internal float low, top; }
         public string[] names; public Paint[] paints; public Color32[] near; public Part[] parts; public Transform[] bones; public readonly Dictionary<string, Vector3> joints = new Dictionary<string, Vector3>();
         public Body(string file)
         {
@@ -71,16 +71,16 @@ namespace Engine
             var bones = Array.ConvertAll(body.bones, b => b.localToWorldMatrix); int top = -1, low = h;
             foreach (var part in body.parts)
             {
-                ref var m = ref bones[part.bone]; var p = part.seen; var n = part.lit; part.shown = m.a != Vector3.zero; if (!part.shown) continue;
-                for (int i = 0; i < p.Length; i++) { var v = m.MultiplyPoint3x4(part.v[i]); p[i] = new Vector3((v.x - eye.x) * by + w / 2f, (v.y - eye.y) * by + h / 2f, v.z - eye.z); n[i] = m.MultiplyVector(part.n[i]); low = Math.Min(low, (int)p[i].y); top = Math.Max(top, (int)p[i].y); }
+                ref var m = ref bones[part.bone]; var p = part.seen; var n = part.lit; part.shown = m.a != Vector3.zero; if (!part.shown) continue; part.low = float.MaxValue; part.top = float.MinValue;
+                for (int i = 0; i < p.Length; i++) { var v = m.MultiplyPoint3x4(part.v[i]); p[i] = new Vector3((v.x - eye.x) * by + w / 2f, (v.y - eye.y) * by + h / 2f, v.z - eye.z); n[i] = m.MultiplyVector(part.n[i]); part.low = MathF.Min(part.low, p[i].y); part.top = MathF.Max(part.top, p[i].y); } low = Math.Min(low, (int)part.low); top = Math.Max(top, (int)part.top);
             }
-            low = Math.Max(0, low); top = Math.Min(h - 1, top); const int Bands = 6;
-            Parallel.For(0, Bands, band =>
+            low = Math.Max(0, low); top = Math.Min(h - 1, top); const int Bands = 24;
+            Crew.For(0, Bands, band =>
             {
               int first = low + (top + 1 - low) * band / Bands, last = low + (top + 1 - low) * (band + 1) / Bands - 1;
               for (int q = 0; q < body.parts.Length; q++)
               {
-                var part = body.parts[q]; if (!part.shown) continue; var p = part.seen; var n = part.lit;
+                var part = body.parts[q]; if (!part.shown || part.top < first || part.low > last + 1) continue; var p = part.seen; var n = part.lit;
                 for (int k = 0; k < part.t.Length; k += 3)
                 {
                     int i = part.t[k], j = part.t[k + 1], l = part.t[k + 2]; var a = p[i]; var b = p[j]; var c = p[l]; if (a.y < first && b.y < first && c.y < first || a.y > last + 1 && b.y > last + 1 && c.y > last + 1) continue;
@@ -101,7 +101,7 @@ namespace Engine
               }
             });
             Array.Clear(ids, 0, ids.Length); low /= S; top /= S;
-            int rows = top - low + 1; Parallel.For(0, (rows + 3) / 4, four =>
+            int rows = top - low + 1; Crew.For(0, (rows + 3) / 4, four =>
             {
                 Span<int> votes = stackalloc int[256]; votes.Clear(); for (int y = low + four * 4; y <= Math.Min(top, low + four * 4 + 3); y++) for (int x = 0; x < W; x++)
                 {

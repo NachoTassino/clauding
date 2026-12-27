@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 
 namespace Core
 {
@@ -37,11 +38,12 @@ namespace Core
             var sites = this.sites; if (focused) { going.Clear(); foreach (int b in sites) if (live[b]) going.Add(b); sites = going; }
             for (int pass = 0; pass < Passes; pass++)
             {
-                Parallel.For(0, sites.Count, n =>
+                Crew.For(0, sites.Count, n =>
                 {
                     int b = sites[n]; var found = ripe[b]; found.Clear(); var next = warmer[b] ??= new float[Block * Block];
                     for (int y = b / bw * Block, y1 = Math.Min(y + Block, H); y < y1; y++) for (int x = b % bw * Block, x1 = Math.Min(x + Block, W), i = y * W + x; x < x1; x++, i++)
                     {
+                        if (x + Many <= x1 && Alike(x, y, i, next)) { x += Many - 1; i += Many - 1; continue; }
                         byte m = mat[i]; if (Carries[m] <= 0) { next[(y & Block - 1) * Block + (x & Block - 1)] = 0; continue; }
                         // well inside something of one kind that gives none of its own, as most of the ground is: what the rest comes to there
                         if (Whole_[m] > 0 && x > 0 && y > 0 && x < W - 1 && y < H - 1 && mat[i - 1] == m && mat[i + 1] == m && mat[i - W] == m && mat[i + W] == m)
@@ -52,7 +54,7 @@ namespace Core
                         else Warm(x, y, i, found, next);
                     }
                 });
-                Parallel.For(0, sites.Count, n => { int b = sites[n], x = b % bw * Block; for (int y = b / bw * Block, y1 = Math.Min(y + Block, H); y < y1; y++) Array.Copy(warmer[b], (y & Block - 1) * Block, warmth, y * W + x, Math.Min(Block, W - x)); });
+                Crew.For(0, sites.Count, n => { int b = sites[n], x = b % bw * Block; for (int y = b / bw * Block, y1 = Math.Min(y + Block, H); y < y1; y++) Array.Copy(warmer[b], (y & Block - 1) * Block, warmth, y * W + x, Math.Min(Block, W - x)); });
             }
             foreach (int b in sites)
                 foreach (var (i, melts) in ripe[b])
@@ -66,11 +68,23 @@ namespace Core
                 }
         }
 
+        // Eight cells in a row at once, where all are air, or well inside of something of one kind: most of what is gone through. The same sums as one by one; false when there is more to it than that
+        const int Many = 8; static readonly float[] Minds = Array.ConvertAll(Material.All, m => m.kind != Kind.Static ? 0 : Math.Min(m.melts != Mat.Air ? Points[Math.Min(3, m.melting)] : 999, m.name == Material.All[(int)Mat.Ice].name || m.name == Material.All[(int)Mat.Snow].name ? Thaws : 140));      // from how hot something may happen to it
+        bool Alike(int x, int y, int i, float[] next)
+        {
+            ulong Eight(int at) => Unsafe.ReadUnaligned<ulong>(ref mat[at]); ulong here = Eight(i); byte m = (byte)here; if (here != m * 0x0101010101010101ul) return false; int to = (y & Block - 1) * Block + (x & Block - 1);
+            if (Carries[m] <= 0) { Array.Clear(next, to, Many); return true; }
+            if (Whole_[m] <= 0 || x == 0 || y == 0 || x + Many >= W || y >= H - 1 || Eight(i - 1) != here || Eight(i + 1) != here || Eight(i - W) != here || Eight(i + W) != here) return false;
+            Vector256<float> Of(int at) => Vector256.LoadUnsafe(ref warmth[at]);
+            var now = Of(i); var about = Of(i - 1) + Of(i + 1) + Of(i - W) + Of(i + W); var then = Vector256.Max(Vector256<float>.Zero, now - Vector256.Create(Carries[m] < .2f ? .00035f : .000015f) * now + Vector256.Create(Whole_[m]) * (about - Vector256.Create(4f) * now));
+            if (Vector256.GreaterThanOrEqualAny(then, Vector256.Create(Minds[m]))) return false; then.StoreUnsafe(ref next[to]); return true;
+        }
+
         // where there is anything hot: looked for now and then, as most of a large room has nothing
         void Seek()
         {
             int since = sought; sought = steps;
-            Parallel.For(0, bh, by =>
+            Crew.For(0, bh, by =>
             {
                 for (int bx = 0; bx < bw; bx++)
                 {

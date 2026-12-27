@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Core;
 using Engine;
 using Random = Engine.Random;
@@ -7,6 +8,7 @@ using Vector2 = Engine.Vector2;
 // What each of those who act does with what it knows: where it goes, how it gets there, and when it strikes or fires
 public partial class Actors
 {
+    static readonly List<(int x, int y)> Nowhere = new List<(int x, int y)>();      // there is none: it is not looked for again until its time comes, as it takes the longest of all to find that out
     int paths;                                           // ways looked for in this step: no more than so many, the rest wait for the next
     const int Paths = 4, Blow = 26, Lands = 13;          // and the steps a blow takes, and how many are left when it lands
 
@@ -68,7 +70,7 @@ public partial class Actors
         if (t.gait == Gait.Flies && d.magnitude < 260 && Clear(a.Middle, to) && Clear(a.Middle + new Vector2(0, a.H * .5f), to + new Vector2(0, a.H * .5f)) && Clear(a.Middle - new Vector2(0, a.H * .5f), to - new Vector2(0, a.H * .4f))) { a.way = null; return d.normalized; }
         if ((a.way == null || --a.asked <= 0) && paths < Paths)
         {
-            paths++; a.asked = 45 + a.id % 30 + (a.state == Actor.State.Hunts ? 0 : 60); a.at = 0; a.way = nav.Way(t.gait, a.W, a.H, t.leap, t.digs ? t.drills ? 2 : 1 : 0, Mathf.FloorToInt(a.x), Mathf.FloorToInt(a.y + (a.Crawls ? a.H * .5f : 1)), Mathf.FloorToInt(to.x), Mathf.FloorToInt(to.y - (t.gait == Gait.Walks ? 14 : a.Crawls ? 0 : a.H * .5f)));
+            paths++; a.asked = 45 + a.id % 30 + (a.state == Actor.State.Hunts ? 0 : 60); a.at = 0; a.way = nav.Way(t.gait, a.W, a.H, t.leap, t.digs ? t.drills ? 2 : 1 : 0, Mathf.FloorToInt(a.x), Mathf.FloorToInt(a.y + (a.Crawls ? a.H * .5f : 1)), Mathf.FloorToInt(to.x), Mathf.FloorToInt(to.y - (t.gait == Gait.Walks ? 14 : a.Crawls ? 0 : a.H * .5f))) ?? Nowhere;
         }
         if (a.way == null || a.way.Count < 2) return t.gait == Gait.Walks ? new Vector2(Mathf.Sign(d.x), 0) : d.normalized;
         // the nearest of the places ahead, and the one after the next from there
@@ -111,10 +113,10 @@ public partial class Actors
     {
         float left = Mathf.Abs(by); int dir = Math.Sign(by); while (left > 0) { float hop = Mathf.Min(1, left); left -= hop; float to = a.y + dir * hop; if (Mathf.FloorToInt(to) == Mathf.FloorToInt(a.y) || Fits(a, a.x, to)) a.y = to; else { if (dir < 0) { a.y = Mathf.Floor(a.y); a.grounded = true; } a.vy = 0; return; } }
     }
-    // something has come to stand where it is: out of it, the nearest way; shut in for long, it is crushed
+    // something has come to stand where it is: out of it, the nearest way (looked for now and then: with a large one it takes milliseconds); shut in for long, it is crushed
     void Free(Actor a)
     {
-        for (int d = 1; d <= 14; d++) foreach (var (u, v) in new[] { (0, d), (-d, 0), (d, 0), (0, -d) }) if (Fits(a, a.x + u, a.y + v)) { a.x += u; a.y += v; a.buried = 0; return; }
+        if (a.buried % 8 == 0) for (int d = 1; d <= 14; d++) foreach (var (u, v) in new[] { (0, d), (-d, 0), (d, 0), (0, -d) }) if (Fits(a, a.x + u, a.y + v)) { a.x += u; a.y += v; a.buried = 0; return; }
         if (++a.buried > 60 && a.buried % 12 == 0) Hurt(a, 2, null, false); if (a.type.digs && a.buried % 7 == 0) Dig(a, new Vector2(a.facing, .3f));
     }
 
