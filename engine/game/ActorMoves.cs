@@ -83,7 +83,7 @@ public partial class Actors
         // the nearest of the places ahead, and the one after the next from there
         float least = float.MaxValue, mid = a.Crawls ? a.H * .5f - Nav.N * .5f : 0; int best = a.at; for (int k = a.at; k < Math.Min(a.way.Count, a.at + 7); k++) { float dx = a.way[k].x - a.x, dy = a.way[k].y - a.y - mid, far = dx * dx + dy * dy; if (far <= least) (least, best) = (far, k); }
         a.at = best; if (best >= a.way.Count - 1) return t.gait == Gait.Walks ? new Vector2(Mathf.Abs(d.x) < 5 ? 0 : Mathf.Sign(d.x), 0) : d.normalized;
-        var next = a.way[Math.Min(a.way.Count - 1, best + 2)]; if (a.Crawls && a.grounded && a.held == 0 && Over(a, best)) return default; a.rise = next.y - a.y; a.ahead = Mathf.Max(a.way[best + 1].y, next.y) - a.y; float up = 0; if (t.gait == Gait.Walks) for (int k = best; k < Math.Min(a.way.Count, best + 7); k++) up = Mathf.Max(up, a.way[k].y - a.y);
+        var next = a.way[Math.Min(a.way.Count - 1, best + 2)]; if (a.Crawls && a.grounded && a.held == 0 && (Over(a, best) || a.way == null)) return default; a.rise = next.y - a.y; a.ahead = Mathf.Max(a.way[best + 1].y, next.y) - a.y; float up = 0; if (t.gait == Gait.Walks) for (int k = best; k < Math.Min(a.way.Count, best + 7); k++) up = Mathf.Max(up, a.way[k].y - a.y);
         if (t.gait == Gait.Walks)
         {
             float by = Mathf.Abs(next.x - a.x) < 3 ? 0 : Mathf.Sign(next.x - a.x);
