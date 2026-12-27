@@ -30,7 +30,7 @@ public partial class App
         player.Guard = guarded ? guard : 0; var aim = Aim; (player.GuardX, player.GuardY) = front ? (aim.x, aim.y) : (0, 0);
 
         if (!Worn(Module.Ghost)) { ghost = Vector2.zero; return; }
-        var over = new Vector2(player.X + Player.Wide * .5f - figure.Facing * 9, player.Y + Player.Tall + 9 + Mathf.Sin(Time.frameCount * .05f) * 1.5f);
+        var over = new Vector2(player.X + Player.Wide * .5f - figure.Facing * 9, player.Y + player.High + 9 + Mathf.Sin(Time.frameCount * .05f) * 1.5f);
         ghost = ghost == Vector2.zero ? over : Vector2.Lerp(ghost, over, .12f);
         if (--haunts > 0 || !(Shots.Nearest(bodies, ghost, 200, null, actors) is Vector2 goal) || !Sees(ghost, goal)) return;
         haunts = 25; shots.Launch(grid, ghost, Quaternion.Euler(0, 0, Random.Range(-8f, 8f)) * (goal - ghost).normalized, 0, Projectile.Bolt, .75f);
@@ -54,7 +54,7 @@ public partial class App
         if (Worn(Module.Torch)) Light(new Vector3(1, .62f, .25f)); if (Worn(Module.SparkTorch)) Light(new Vector3(.4f, .7f, 1));
         if (guarded && !player.Dead)
         {
-            var middle = new Vector2(player.X + Player.Wide * .5f, player.Y + Player.Tall * .5f); var aim = new Vector2(player.GuardX, player.GuardY); bool works = guard >= .2f; var hue = aim == Vector2.zero ? new Color(.35f, .8f, 1) : new Color(.4f, .95f, .8f);
+            var middle = new Vector2(player.X + Player.Wide * .5f, player.Y + player.High * .5f); var aim = new Vector2(player.GuardX, player.GuardY); bool works = guard >= .2f; var hue = aim == Vector2.zero ? new Color(.35f, .8f, 1) : new Color(.4f, .95f, .8f);
             for (int v = -22; v <= 22; v++)
                 for (int u = -22; u <= 22; u++)
                 {

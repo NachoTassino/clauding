@@ -13,7 +13,7 @@ public class Menu
     public Spot? dragged;
     internal Deco swap;                                                // the weapon he is to leave one of his for, while he chooses which: see Choosing in Arms.cs
     const float Side = 54, Step = 60, Left = 60, Wide = 440;
-    static float Scale => Screen.width / 1920f;
+    static float Scale => Screen.width / 1920f * small; static float small = 1;      // small: while the card of what lies before him is drawn
     // what goes along the top is laid out in dots (see Hud), so that it is as large as the panel at the other side; the rest keeps clear of it
     internal const int Edge = 3; const int Well = 22, Pace_ = 24, Four = 4 * Pace_ + 6, High = 35, Pack_ = Edge + 2 * Four + 4;
     // (the backpack goes in one row up to his life: in a narrow window its wells are closer and smaller)
@@ -224,11 +224,12 @@ public class Menu
         float dot = Hud.T / Scale, low = (Edge + High + 6) * dot, most = Screen.height / Scale - tall - 12, x = of.xMax + 18, y = Mathf.Max(low, Mathf.Min(of.center.y - tall / 2, most)); if (x + wide <= (Hud.Wide - App.Panel_ - 3 * Edge) * dot) return new Rect(x, y, wide, tall); if (of.x - 18 - wide >= 12) return new Rect(of.x - 18 - wide, y, wide, tall);
         return new Rect(Mathf.Clamp(of.center.x - wide / 2, 12, 1908 - wide), of.yMax + 18 <= most ? of.yMax + 18 : Mathf.Max(low, of.y - 18 - tall), wide, tall);
     }
-    // the card of what lies before him, clear of `of`; both in pixels of the window
+    // the card of what lies before him, a fifth smaller than in the menu, over `of`; both in pixels of the window
+    static Rect Above(Rect of, float wide, float tall) => new Rect(Mathf.Clamp(of.center.x - wide / 2, 12, Screen.width / Scale - 12 - wide), Mathf.Max(12, of.y - 14 - tall), wide, tall);
     internal Rect Lying(object thing, Rect of)
     {
-        var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1)); of = new Rect(of.position / Scale, of.size / Scale); Rect r;
-        if (thing is Weapon w) { var size = Size(w); Detail(w, r = Clear(of, size.x, size.y), Hand); } else r = Name(thing, (w, h) => Clear(of, w, h)); GUI.matrix = keep; return new Rect(r.position * Scale, r.size * Scale);
+        small = .8f; var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1)); of = new Rect(of.position / Scale, of.size / Scale); Rect r;
+        if (thing is Weapon w) { var size = Size(w); Detail(w, r = Above(of, size.x, size.y), Hand); } else r = Name(thing, (w, h) => Above(of, w, h)); GUI.matrix = keep; r = new Rect(r.position * Scale, r.size * Scale); small = 1; return r;
     }
 
     // ---- four weapons, and one more: the new one, and at its side the four, each with its number, to choose which stays
@@ -296,7 +297,7 @@ public class Menu
     void Detail(Weapon w, Rect r, Weapon other)
     {
         Panel(r, false, 4);
-        Name_(w.type.name, r, 18, 14, Hud.Amber); Say(r.x + 18, r.y + 39, About(w), Gold, 16); Say(r.x + 18, r.y + 60, w.type.about, Faint, 16);
+        Name_(w.type.name, r, 18, small < 1 ? 9 : 14, Hud.Amber); Say(r.x + 18, r.y + 39, About(w), Gold, 16); Say(r.x + 18, r.y + 60, w.type.about, Faint, 16);
         float y = r.y + 92; if (w.type.cost != "") { Say(r.x + 18, r.y + 80, "Contra: " + w.type.cost, Bad, 16); y += 20; } if (w.fixed_ != null) { Thing(w.fixed_, new Rect(r.x + 16, y - 6, 24, 24)); Say(r.x + 46, y - 4, "Módulo fijo: " + w.fixed_.name, Gold, 17); y += 24; }
         foreach (var (icon, name, of, says, better) in Numbers)
         {

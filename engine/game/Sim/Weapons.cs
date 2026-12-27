@@ -190,7 +190,7 @@ namespace Core
             if (Has(Trait.Opens))
             {
                 p.splash += b.splash;
-                if (blast > 0) p.blast = Math.Max(7, Math.Min(Cells.Largest, blast + b.wide)); else { p.hole = Math.Max(0, Math.Min(Math.Max(hole, Widest), hole + b.wide)); if (b.wide > 0) p.digs = Math.Max(digs, 8); }
+                if (blast > 0) p.blast = Math.Max(7, Math.Min(Cells.Largest, blast + b.wide)); else { p.hole = Math.Max(0, Math.Min(Math.Max(hole, Widest), hole + b.wide)); if (b.wide > 0) p.digs = Math.Max(digs, p.hole > 5 ? 11 : 8); }
             }
             if (Has(Trait.Steers) && b.homes > 0) (p.homes, p.steady, p.sees, p.turns) = (b.homes, b.steady, b.sees, 0);
             return p;
@@ -216,10 +216,10 @@ namespace Core
                 harm = 10, fades = true, shoves = 14, bounces = 5, keeps = .5f, hole = 2, digs = 8, blow = 7.2f, look = Look.Ball, size = 2, colour = 0x3fc8ff },
             // Energy orb
             Orb = new Projectile { name = "Orbe de energía", about = "Lento y potente: estalla al chocar o al apagarse", energy = 30, delay = 6, spread = 3.6f, slowest = 180 * S, fastest = 240 * S, life = 50, more = 7, drag = 1 * S,
-                harm = 12, splash = 5, hole = 21, digs = 8, blow = 9, shoves = 40, look = Look.Ball, size = 8, colour = 0x6a6aff },
+                harm = 12, splash = 5, hole = 21, digs = 11, blow = 9, shoves = 40, look = Look.Ball, size = 8, colour = 0x6a6aff },
             // Magic bolt
             Heavy = new Projectile { name = "Perno pesado", about = "Pega fuerte y muerde grande", energy = 30, delay = 7, spread = 5, slowest = 600 * S, fastest = 750 * S, life = 30, more = 7, falls = 200 * G, drag = .3f * S,
-                harm = 13, splash = 3, hole = 6, digs = 8, blow = 9, shoves = 30, look = Look.Lance, size = 3, colour = 0xff3f6a },
+                harm = 13, splash = 3, hole = 6, digs = 11, blow = 9, shoves = 30, look = Look.Lance, size = 3, colour = 0xff3f6a },
             // Disc projectile
             Saw = new Projectile { name = "Disco sierra", about = "Corta fuerte y rebota 2 veces", energy = 20, delay = 10, spread = 2, slowest = 350 * S, fastest = 450 * S, life = 750, more = 7, falls = 250 * G, drag = .6f * S,
                 harm = 20, fades = true, shoves = 15, bounces = 2, keeps = .5f, look = Look.Saw, size = 4, colour = 0xc9d6e2 },
@@ -227,15 +227,15 @@ namespace Core
             Pellets = new Projectile { name = "Perdigones", about = "Tres a la vez, abiertos", energy = 25, delay = 8, spread = 14, slowest = 500 * S, fastest = 600 * S, life = 120, more = 7, falls = 100 * G, drag = 1 * S, count = 3,
                 harm = 5, hole = 3, digs = 8, blow = 7.2f, shoves = 12, look = Look.Lance, size = 1, colour = 0xffc860 },
             // Digging bolt
-            Digger = new Projectile { name = "Excavador", about = "Rompe roca, pegado al arma. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 8, hole = 6, digs = 10, blow = 9, shoves = 6, colour = 0xe8c070 },
+            Digger = new Projectile { name = "Excavador", about = "Rompe roca, pegado al arma. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 8, hole = 8, digs = 10, blow = 9, shoves = 6, colour = 0xe8c070 },
             // Digging blast
-            Blaster = new Projectile { name = "Excavador ancho", about = "Como el excavador, pero abre más. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 3, hole = 9, digs = 10, blow = 9, shoves = 10, colour = 0xffa04a },
+            Blaster = new Projectile { name = "Excavador ancho", about = "Como el excavador, pero abre más. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 3, hole = 12, digs = 10, blow = 9, shoves = 10, colour = 0xffa04a },
             // Luminous drill
             Drill = new Projectile { name = "Taladro luminoso", about = "Láser corto: corta en limpio hasta el acero, y atraviesa lo que tiene vida", energy = 10, delay = -35, recharge = -10, slowest = 1400 * S, fastest = 1400 * S, life = 2, harm = 10, cuts = 1.6f, digs = 14,
                 look = Look.Beam, colour = 0xfff08a },
             // Firebolt
             Fire = new Projectile { name = "Bola de fuego", about = "Rebota y estalla en llamas", energy = 50, delay = 30, slowest = 250 * S, fastest = 280 * S, life = 500, more = 7, falls = 300 * G, bounces = 4, keeps = .5f,
-                harm = 32, splash = 20, hole = 10, digs = 8, blow = 9, shoves = 25, frees = Mat.Fire, trails = Mat.Fire, look = Look.Ball, size = 3, colour = 0xff7a1a },
+                harm = 32, splash = 20, hole = 10, digs = 11, blow = 9, shoves = 25, frees = Mat.Fire, trails = Mat.Fire, look = Look.Ball, size = 3, colour = 0xff7a1a },
             // Magic missile
             Rocket = new Projectile { name = "Misil", about = "Arranca lento, acelera y busca al objetivo", energy = 70, delay = 60, slowest = 80 * S, fastest = 80 * S, life = 100, more = 7, drag = -2 * S, sees = 200, turns = .03f,
                 harm = 137, splash = 60, hole = 17, digs = 10, blow = 12, shoves = 60, frees = Mat.Fire, trails = Mat.Smoke, look = Look.Solid, size = 2, colour = 0xd8dde8 },
@@ -261,7 +261,7 @@ namespace Core
             // Explosion
             Explosion = new Projectile { sort = Sort.Static, name = "Explosión", about = "Explota en la punta del arma. A vos también te pega", energy = 80, delay = 3, life = 1, blast = 34, look = Look.None, colour = 0xffb04a },
             // Explosion of brimstone
-            Blaze = new Projectile { sort = Sort.Static, name = "Llamarada", about = "Una bola de llamas en la punta del arma", energy = 10, delay = 3, life = 1, splash = 8, hole = 22, digs = 8, blow = 9, shoves = 20, frees = Mat.Fire, look = Look.None, colour = 0xff7a1a },
+            Blaze = new Projectile { sort = Sort.Static, name = "Llamarada", about = "Una bola de llamas en la punta del arma", energy = 10, delay = 3, life = 1, splash = 8, hole = 22, digs = 11, blow = 9, shoves = 20, frees = Mat.Fire, look = Look.None, colour = 0xff7a1a },
             // Circle of stillness
             FreezeField = new Projectile { sort = Sort.Static, name = "Campo congelante", about = "Durante 10 s congela los líquidos y apaga el fuego a su alrededor", energy = 50, delay = 15, life = 600, field = 40, every = 3, frees = Mat.Frost, look = Look.Field, colour = 0x9fe8ff },
             // Circle of thunder
@@ -319,7 +319,7 @@ namespace Core
             CementGlobe = Globe("Globo de cemento", "Se endurece donde cae: tapa pozos y atrapa", Mat.Cement, 240, 20, 0x7a6e60),
 
             // ---- grenades: they lie there for a second and a half
-            FireGrenade = Canned("Granada incendiaria", "Aceite y fuego alrededor", 45, 0xff7a20, p => { p.frees = Mat.Fire; p.hole = 22; p.digs = 8; p.spills = Mat.Oil; p.amount = 90; p.splash = 20; }),
+            FireGrenade = Canned("Granada incendiaria", "Aceite y fuego alrededor", 45, 0xff7a20, p => { p.frees = Mat.Fire; p.hole = 22; p.digs = 11; p.spills = Mat.Oil; p.amount = 90; p.splash = 20; }),
             CryoGrenade = Canned("Granada criogénica", "Congela todo a su alrededor", 45, 0x30e0ff, p => { p.act = Act.Freezes; p.reach = 34; p.spills = Mat.Freezing; p.amount = 40; p.frees = Mat.Frost; p.hole = 17; p.digs = -1; p.splash = 15; }),
             ToxicGrenade = Canned("Granada tóxica", "Una nube de vapor ácido", 40, 0x9de020, p => { p.spills = Mat.AcidVapour; p.amount = 280; p.splash = 4; }),
             GasGrenade = Canned("Granada asfixiante", "Gas pesado: apaga el fuego y deja sin aire", 30, 0x8a94b8, p => { p.spills = Mat.Heavy; p.amount = 340; p.splash = 2; }),
@@ -337,7 +337,7 @@ namespace Core
             Starburst = new Projectile { name = "Estrella", about = "Al chocar se abre en ocho pernos", energy = 50, delay = 22, slowest = 320 * S, fastest = 340 * S, life = 70, more = 6, harm = 12, hole = 4, digs = 8, blow = 9, shoves = 15, bits = Bolt, parts = 8, open = 180, look = Look.Star, size = 7, colour = 0xffe860 },
             Swarm = new Projectile { name = "Enjambre", about = "Cinco luces que buscan solas al objetivo", energy = 55, delay = 24, spread = 40, slowest = 160 * S, fastest = 220 * S, life = 150, more = 20, count = 5, harm = 7, hole = 2, digs = 8, blow = 7.2f, shoves = 6, sees = 190, turns = .09f, look = Look.Orbit, size = 2, colour = 0xb0ff70 },
             Hoop = new Projectile { name = "Aro que vuelve", about = "Va, atraviesa a quien encuentre y vuelve a la mano", energy = 25, delay = 14, slowest = 520 * S, fastest = 520 * S, life = 95, harm = 14, pierces = true, bounces = 6, keeps = .9f, shoves = 15, back = .19f, look = Look.Ring, size = 6, colour = 0xffb020 },
-            StormSphere = new Projectile { name = "Esfera de tormenta", about = "Lenta: tira rayos a los costados mientras avanza", energy = 95, delay = 45, slowest = 110 * S, fastest = 110 * S, life = 170, more = 8, harm = 20, splash = 10, hole = 8, digs = 8, blow = 12, shoves = 20, hums = 46, frees = Mat.Spark, look = Look.Orbit, size = 7, colour = 0x7aa8ff },
+            StormSphere = new Projectile { name = "Esfera de tormenta", about = "Lenta: tira rayos a los costados mientras avanza", energy = 95, delay = 45, slowest = 110 * S, fastest = 110 * S, life = 170, more = 8, harm = 20, splash = 10, hole = 8, digs = 11, blow = 12, shoves = 20, hums = 46, frees = Mat.Spark, look = Look.Orbit, size = 7, colour = 0x7aa8ff },
             Comet = new Projectile { name = "Cometa", about = "Cae en arco con una cola de fuego y explota", energy = 85, delay = 50, slowest = 330 * S, fastest = 350 * S, life = 260, falls = 190 * G, harm = 30, blast = 42, trails = Mat.Fire, shoves = 20, look = Look.Comet, size = 5, colour = 0xff9a30 },
             IceDarts = new Projectile { name = "Esquirlas de hielo", about = "Tres, y cada una congela donde se clava", energy = 30, delay = 12, spread = 12, slowest = 560 * S, fastest = 620 * S, life = 70, more = 6, falls = 80 * G, count = 3, harm = 6, act = Act.Freezes, reach = 8, frees = Mat.Frost, hole = 1, digs = 6, blow = 7.2f, shoves = 8, look = Look.Shard, size = 2, colour = 0x80d8ff },
             PlasmaDisc = new Projectile { name = "Disco de plasma", about = "Rebota ocho veces y deja plasma al apagarse", energy = 65, delay = 28, slowest = 420 * S, fastest = 440 * S, life = 220, more = 8, bounces = 8, keeps = 1, gnaws = true, harm = 18, hole = 5, digs = 10, frees = Mat.Plasma, blow = 9, shoves = 10, look = Look.Ring, size = 4, colour = 0xff50e0 },
@@ -614,7 +614,7 @@ namespace Core
             {
                 int X = cx + x, Y = cy + y, i = Y * W + X; var kind = KindOf(mat[i]);
                 if (held[i] || mat[i] == (byte)Mat.Actor) continue;
-                if (kind == Kind.Static && Material.All[mat[i]].tough <= p.digs) Set(X, Y, Material.All[mat[i]].loosens != Mat.Air && Chance() < .3f ? Material.All[mat[i]].loosens : Mat.Air);
+                if (kind == Kind.Static && Material.All[mat[i]].tough <= p.digs) Set(X, Y, Chance() < .3f ? Material.Rubble((Mat)mat[i]) : Mat.Air);
                 else if (kind == Kind.Powder || kind == Kind.Liquid) Throw(X, Y, x - 2 * dx, y - 2 * dy, (.5f + .9f * Chance()) * (r > 3 ? 1.6f - (float)Math.Sqrt(x * x + y * y) / r : 1));
             }
         }

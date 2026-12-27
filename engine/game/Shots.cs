@@ -7,7 +7,7 @@ using Engine;
 // table, already changed by the modules of its shot: see Sim/Weapons
 public partial class Shots
 {
-    public class Shot { public Vector2 at, speed, from; public int age, life, bounced; public float gone, began, left; public Projectile kind; public List<Thrown> then; public HashSet<object> through; public List<byte> bag; public List<int> built; public Actor by; }      // by: whose it is; nobody, his
+    public class Shot { public Vector2 at, speed, from; public int age, life, bounced; public float gone, began, left; public Projectile kind; public List<Thrown> then; public HashSet<object> through; public List<byte> bag; public List<int> built; public Actor by; internal bool left_; }      // by: whose it is; nobody, his; left_: his, it has gone out of him, and can hurt him
     struct Hit { public Shot s; public Vector2 at, way; public float fast; public int x, y; public Bodies.Body on; public bool ends; }
     public readonly List<Shot> list = new List<Shot>(); public System.Func<float, float, bool> veiled;      // where any of them ends, though nothing stands there: see App.Veiled
     readonly List<(Vector2 at, int r, int age, Color hue)> rings = new List<(Vector2, int, int, Color)>();      // of those that go off
@@ -75,7 +75,7 @@ public partial class Shots
             if (p.homes > 0 || p.turns > 0) Seek(s, bodies, actors); if (p.back > 0) { var home = s.from - s.at; s.speed += home.normalized * p.back; if (s.age > 20 && home.magnitude < 14) s.life = s.age; }
             if (p.feels > 0 && s.age > 40 && s.speed.magnitude < .6f && Nearest(bodies, s.at, p.feels, null, actors, s.by) != null) s.life = s.age;
             if (p.hums > 0 && s.age % 9 == 4) Arcs(s, p, p.hums, grid, bodies);
-            if (p.eats > 0) { bodies.Swallow(s.at, p.eats); actors?.Swallow(s.at, p.eats, s.by); grid.Devour(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), p.eats); s.at += s.speed * (Under(grid, s) ? Wet : 1); if (++s.age >= s.life || veiled != null && veiled(s.at.x, s.at.y)) { list.RemoveAt(i); rings.Add((s.at, p.eats, 0, Hue(p))); Last(s); } continue; }
+            if (p.eats > 0) { bodies.Swallow(s.at, p.eats); actors?.Swallow(s.at, p.eats, s); grid.Devour(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), p.eats); s.at += s.speed * (Under(grid, s) ? Wet : 1); if (++s.age >= s.life || veiled != null && veiled(s.at.x, s.at.y)) { list.RemoveAt(i); rings.Add((s.at, p.eats, 0, Hue(p))); Last(s); } continue; }
             if (p.cuts > 0) { Beam(s, grid, bodies, hits); list.RemoveAt(i); if (!hits.Exists(h => h.s == s && h.ends)) Last(s); continue; }
             Hit Now(int x, int y, Bodies.Body on, bool last) => new Hit { s = s, at = s.at, way = s.speed.normalized, fast = s.speed.magnitude * (Under(grid, s) ? Wet : 1), x = x, y = y, on = on, ends = last };
 

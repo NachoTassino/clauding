@@ -51,7 +51,7 @@ namespace Core
             {
                 case Mat.Fire: into = Mat.Air; break;
                 case Mat.Steam: into = Mat.Water; break;
-                case Mat.Water: into = Mat.Ice; break;
+                case Mat.Water: case Mat.Blood: into = Mat.Ice; break;
                 case Mat.Lava: into = Mat.Rock; break;
                 case Mat.Plasma: into = Mat.Air; break;
                 default:

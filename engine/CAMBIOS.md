@@ -2,6 +2,18 @@
 
 ## Sin publicar
 
+- Romper el terreno ya no deja arena, tierra ni grava: lo que se rompe desaparece. Solo el oro deja su polvo, y el hielo, agua.
+- El agujero de una explosión es tan grande como la explosión, también en piedra y obsidiana.
+- Sangre, un líquido nuevo.
+- Todas las criaturas sueltan lo que llevan adentro cuando las herís: sangre, ácido, aceite o el polvo del que están hechas. Las de ácido no se dañan con ácido.
+- Los cadáveres se pueden seguir disparando: se cortan en pedazos y siguen sangrando.
+- El infectado tarda un segundo en levantarse, y si le disparás mientras tanto no lo logra.
+- Los ácaros esperan dos segundos en una superficie antes de volver a saltar. Los de un nido no salen de él.
+- Mantener S agacha al jugador. Con F patea lo que tiene adelante: cuanto más liviano, más lejos.
+- Tus propios disparos te lastiman si vuelven hacia vos o estallan al lado.
+- El excavador y el excavador ancho abren un 75 % más.
+- Los módulos del piso proyectan un holograma de su icono y las armas brillan. La ficha es más chica y aparece arriba del jugador.
+- En el modo debug, el fondo se cambia con V en vez de F.
 - Los enemigos te encuentran. Te siguen mucho después de perderte de vista, y llegan: los ácaros y acechadores saltan de una pared a otra, los infectados y desbocados trepan, y los soldados y carroñeros vuelan con su propio jetpack.
 - Una criatura calcula su salto entero antes de darlo: ya no salta contra la roca para caer del otro lado.
 - Tienen más vida (en el primer nivel, un poco más del doble), son más rápidos y hacen un 30 % menos de daño. Los que disparan apuntan adelante de quien se mueve, y se acercan si no aciertan.

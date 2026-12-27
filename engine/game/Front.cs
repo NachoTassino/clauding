@@ -8,7 +8,7 @@ public class Front
 {
     public enum Page { None, Title, Pause, Options, Sure, Over }
     public Page page = Page.Title; Page back; readonly App app; int chosen; KeyCode? asked; string says = ""; bool well, reports; public string reported; Vector2 was; int dragged = -1; bool changed;
-    static readonly (KeyCode key, string name)[] Doing = { (KeyCode.A, "Ir a la izquierda"), (KeyCode.D, "Ir a la derecha"), (KeyCode.Space, "Saltar y volar"), (KeyCode.S, "Hundirse"), (KeyCode.LeftControl, "Dibujar o disparar"), (KeyCode.Tab, "Inventario"), (KeyCode.E, "Levantar"), (KeyCode.M, "Ver el mapa"), (KeyCode.Z, "Ver más lejos") };
+    static readonly (KeyCode key, string name)[] Doing = { (KeyCode.A, "Ir a la izquierda"), (KeyCode.D, "Ir a la derecha"), (KeyCode.Space, "Saltar y volar"), (KeyCode.S, "Agacharse o hundirse"), (KeyCode.F, "Patear"), (KeyCode.LeftControl, "Dibujar o disparar"), (KeyCode.Tab, "Inventario"), (KeyCode.E, "Levantar"), (KeyCode.M, "Ver el mapa"), (KeyCode.Z, "Ver más lejos") };
     static readonly string[] Tabs = { "Juego", "Imagen", "Sonido", "Controles", "Debug" }; int tab;
     sealed class Row { public string name, about; public bool faint; public Func<string> value; public Action does; public Action<int> turns; public Func<float> share; public Action<float> set; }
     readonly Texture2D white = new Texture2D(1, 1); readonly GUIStyle style = new GUIStyle();

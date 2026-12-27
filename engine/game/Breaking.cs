@@ -77,9 +77,9 @@ public partial class Bodies
         if (he.Hit == 0) return;
         // the brittle cells that stopped him, and how thick it is behind each
         int touched = 0; float deep = 0; var at = Vector2.zero; Mat mat = Mat.Air; Body of = null;
-        for (int k = 0; k < (he.HitX != 0 ? Player.Tall : Player.Wide); k++)
+        for (int k = 0; k < (he.HitX != 0 ? he.High : Player.Wide); k++)
         {
-            int x = he.HitX > 0 ? he.Cx + Player.Wide : he.HitX < 0 ? he.Cx - 1 : he.Cx + k, y = he.HitY > 0 ? he.Cy + Player.Tall : he.HitY < 0 ? he.Cy - 1 : he.Cy + k;
+            int x = he.HitX > 0 ? he.Cx + Player.Wide : he.HitX < 0 ? he.Cx - 1 : he.Cx + k, y = he.HitY > 0 ? he.Cy + he.High : he.HitY < 0 ? he.Cy - 1 : he.Cy + k;
             var m = grid.Get(x, y);
             if (!Brittle(m) || mat != Mat.Air && m != mat) continue;
             mat = m; of ??= Holding(x, y); touched++; at += new Vector2(x + .5f, y + .5f);
@@ -244,11 +244,12 @@ public partial class Bodies
 
     void Crumble(Mat m, Vector2 at, Vector2 from, float blow, byte made)
     {
-        // most of it is too fine to see
+        // most of it is too fine to see; and of what is no ice nor gold, all
+        var into = Core.Material.Rubble(m); if (into == Mat.Air) return;
         int x = Mathf.FloorToInt(at.x), y = Mathf.FloorToInt(at.y);
         if (Random.value > .35f || grid.Get(x, y) != Mat.Air) return;
         var v = (from.normalized + new Vector2(Random.Range(-.4f, .4f), Random.Range(0f, .7f))) * Mathf.Min(blow * .06f, 1.8f) * Random.value;
-        grid.Spout(x, y, Core.Material.All[(int)m].loosens, v.x, v.y);
+        grid.Spout(x, y, into, v.x, v.y);
         if (made != 0) grid.Recall(x, y, (Mat)made);
     }
 }

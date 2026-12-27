@@ -52,7 +52,7 @@ namespace Core
         // thrown to the ground, `way` is where he falls to (0: either)
         public void Fell(int way)
         {
-            if (Down || Dead) return;
+            if (Down || Dead) return; if (Ducked) { Duck(false); if (Ducked) return; }      // (where he cannot stand, he cannot fall)
             Down = true; Fallen = Rising = shoved = 0; Pressed = 0; Heaves = false; Bed = -1; if (way != 0) Falls = way;
             Push = 0; Flying = false; holding = 0; HitX = HitY = 0; Hit = 0;
             for (int dy = 0; dy < Tall; dy++) for (int dx = 0; dx < Wide; dx++) if (grid.Get(atX + dx, atY + dy) == Mat.Actor) grid.Set(atX + dx, atY + dy, Mat.Air);

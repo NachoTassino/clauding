@@ -34,6 +34,7 @@ public partial class Actors
                 if (a.Mad) { pace = 1.7f; if (a.age % 3 == 0) app.exhaust.Spark(a.Middle + new Vector2(0, a.H * .3f), new Color(1, .7f, .25f), new Color(.7f, .1f, .02f)); break; } if (!t.Fires) break; if (t.covers && a.left == 0 && a.cool > 12 && a.strike == 0 && a.since < 90) { to = Cover(a, goal); break; } if (!sees || off > t.range * .9f || !Clear(Hand(a), goal)) break; float keeps = t.keeps * Mathf.Max(.35f, 1 - .12f * a.misses);      // (nearer, the more it has missed; and where it has him in line)
                 if (off < keeps * .7f && !t.above) { to = a.Middle + new Vector2(a.x < goal.x ? -90 : 90, t.gait == Gait.Flies ? 50 : 0); pace = .85f; } else if (off < keeps * 1.3f) to = t.above ? goal + new Vector2(Mathf.Sin(a.age * .02f + a.id) * 12, 54) : t.gait == Gait.Flies ? goal + new Vector2(Mathf.Sin(a.age * .011f + a.id) * keeps, 40 + keeps * .45f) : (Vector2?)null; break;
         }
+        if (a.nest > 0 && to is Vector2 out_ && !Keeps(a, out_)) to = Keeps(a, a.Middle) ? null : a.home;
         if (a.state == Actor.State.Hunts)
         {
             if (sees && a.left == 0 && a.strike == 0 && !a.Crawls) a.facing = goal.x >= a.x ? 1 : -1;
@@ -41,7 +42,7 @@ public partial class Actors
             if (t.Fires && !a.Mad) Fires(a, goal, off, sees);
             // near enough, it strikes
             if (t.bite > 0 && a.strike == 0 && a.cool <= 0 && a.left == 0 && sees && gap < (t.keeps > 0 ? Mathf.Min(t.reach, 6) : t.reach)) { a.strike = Blow; a.cool = t.every; app.Noise("enemigo_ataque", a.Middle, .7f); }
-            if (t.pounces && !eyed && sees && a.pounced == 0 && a.strike == 0 && off > 22 && off < 90 + Mathf.Min(50, t.leap) * 1.3f + t.speed * .2f && a.grounded) { if (Arc(a, goal, out var leap, out int long_)) { (a.vx, a.vy) = (leap.x, leap.y); a.held = long_ + 6; a.pounced = 130; a.grounded = false; a.y += 1; } else a.pounced = 14; }
+            if (t.pounces && !eyed && sees && a.pounced == 0 && (!a.Crawls || a.landed >= Actor.Footed) && Keeps(a, goal) && a.strike == 0 && off > 22 && off < 90 + Mathf.Min(50, t.leap) * 1.3f + t.speed * .2f && a.grounded) { if (Arc(a, goal, out var leap, out int long_)) { (a.vx, a.vy) = (leap.x, leap.y); a.held = long_ + 6; a.landed = 0; a.pounced = 130; a.grounded = false; a.y += 1; } else a.pounced = 14; }
             if (t.broods > 0 && --a.brood <= 0) { a.brood = t.broods; int kin = 0; foreach (var b in list) if (!b.Dead && b.type.id == t.brings && (b.Middle - a.Middle).magnitude < 320) kin++; if (kin < 7) for (int k = 0; k < 2; k++) { var c = Add(ActorType.Of(t.brings), new Vector2(a.x - a.facing * a.W * .4f, a.y + a.H * .4f)); if (c != null) { c.heed = goal; c.since = 0; c.patience = 600; c.state = Actor.State.Looks; c.vx = -a.facing * 1.2f; c.vy = 1.4f; c.held = 18; } } }
         }
         if (a.held > 0 && a.pounced > 0 && t.bite > 0 && a.Busy && a.strike == 0 && gap < 3) { a.strike = Lands + 1; a.vx *= .3f; }
@@ -97,8 +98,8 @@ public partial class Actors
     // where its way leaves the wall and goes on along another, it leaps to that one. If it cannot, for a while it looks for ways with no leaps in them
     bool Over(Actor a, int at)
     {
-        if (a.jumpless > 0) return false; int from = at; while (from < a.way.Count && from < at + 4 && nav.Clings(a.way[from].x, a.way[from].y)) from++; if (from >= a.way.Count || from == at + 4) return false; int to = from; while (to < a.way.Count - 1 && !nav.Clings(a.way[to].x, a.way[to].y)) to++; if (to - from < 2) return false;
-        for (int k = to; k < Math.Min(a.way.Count, to + 3); k++) if (Arc(a, new Vector2(a.way[k].x, a.way[k].y + Nav.N * .5f), out var leap, out int long_)) { (a.vx, a.vy) = (leap.x, leap.y); a.held = long_ + 2; a.grounded = false; a.at = to; a.bans = 0; return true; }
+        if (a.jumpless > 0) return false; int from = at; while (from < a.way.Count && from < at + 4 && nav.Clings(a.way[from].x, a.way[from].y)) from++; if (from >= a.way.Count || from == at + 4) return false; int to = from; while (to < a.way.Count - 1 && !nav.Clings(a.way[to].x, a.way[to].y)) to++; if (to - from < 2) return false; if (a.landed < Actor.Footed) return from <= at + 1;      // (it waits at the edge until it can)
+        for (int k = to; k < Math.Min(a.way.Count, to + 3); k++) if (Arc(a, new Vector2(a.way[k].x, a.way[k].y + Nav.N * .5f), out var leap, out int long_)) { (a.vx, a.vy) = (leap.x, leap.y); a.held = long_ + 2; a.landed = 0; a.grounded = false; a.at = to; a.bans = 0; return true; }
         if (from <= at + 1 && ++a.bans > 40) { a.jumpless = 400; a.way = null; } return false;
     }
     // ---- on foot. `way.y`: how high the way goes soon, in cells
@@ -150,7 +151,7 @@ public partial class Actors
         {
             float off = Mathf.Sqrt(u * u + v * v); if (off > far || off < .5f || !Bears(cx + u, cy + v)) continue; near = Mathf.Min(near, off); from -= new Vector2(u, v) / (off * off * off);
         }
-        bool wet = a.swings > .4f, holds = near < high + 5 && from.sqrMagnitude > 1e-9f; a.grounded = holds;
+        bool wet = a.swings > .4f, holds = near < high + 5 && from.sqrMagnitude > 1e-9f; a.grounded = holds; if (holds && a.landed < Actor.Footed) a.landed++;
         if (!holds)
         {
             // through the air it falls, or goes where it leapt; and through a liquid it swims, badly
@@ -202,10 +203,10 @@ public partial class Actors
     // they do not stand one inside another
     void Room(Actor a) { if (a.type.gait == Gait.Stands || (steps + a.id) % 4 != 0) return; foreach (var b in list) { if (b == a || b.Dead || Mathf.Abs(b.x - a.x) > (a.W + b.W) * .4f || Mathf.Abs(b.y - a.y) > (a.H + b.H) * .4f) continue; float way = a.x == b.x ? (a.id < b.id ? 1 : -1) : Mathf.Sign(a.x - b.x); if (Fits(a, a.x + way, a.y)) a.x += way * .6f; return; } }
 
-    // what is in its way comes away: what is not too hard, some of it as rubble
+    // what is in its way comes away: what is not too hard
     void Dig(Actor a, Vector2 way)
     {
-        int x0 = Mathf.FloorToInt(a.X0 + way.x * 5) - 1, y0 = Mathf.FloorToInt(a.y + way.y * 5), n = 0; for (int v = way.y < -.3f ? -3 : 0; v < a.H + 2; v++) for (int u = 0; u < a.W + 2; u++) { int x = x0 + u, y = y0 + v; if (!grid.In(x, y) || !Stands(x, y) && grid.KindAt(x, y) != Kind.Powder || grid.Holds(x, y) || x < 5 || y < 5 || x > grid.W - 6 || y > grid.H - 6) continue; var m = grid.Get(x, y); int hard = Nav.Hard(m); if (hard > (a.type.drills ? 2 : 1) || m is Mat.Granite or Mat.Obsidian && Random.value < .6f) continue; if (++n > 130) return; grid.Set(x, y, Stands(x, y) && Random.value < .12f && Core.Material.All[(int)m].loosens != Mat.Air ? Core.Material.All[(int)m].loosens : Mat.Air); if (Random.value < .06f) app.exhaust.Spark(new Vector2(x, y), new Color(1, .8f, .5f), new Color(.4f, .3f, .2f)); }
+        int x0 = Mathf.FloorToInt(a.X0 + way.x * 5) - 1, y0 = Mathf.FloorToInt(a.y + way.y * 5), n = 0; for (int v = way.y < -.3f ? -3 : 0; v < a.H + 2; v++) for (int u = 0; u < a.W + 2; u++) { int x = x0 + u, y = y0 + v; if (!grid.In(x, y) || !Stands(x, y) && grid.KindAt(x, y) != Kind.Powder || grid.Holds(x, y) || x < 5 || y < 5 || x > grid.W - 6 || y > grid.H - 6) continue; var m = grid.Get(x, y); int hard = Nav.Hard(m); if (hard > (a.type.drills ? 2 : 1) || m is Mat.Granite or Mat.Obsidian && Random.value < .6f) continue; if (++n > 130) return; grid.Set(x, y, Mat.Air); if (Random.value < .06f) app.exhaust.Spark(new Vector2(x, y), new Color(1, .8f, .5f), new Color(.4f, .3f, .2f)); }
         if (n > 0 && a.age % 3 == 0) app.Noise("enemigo_cava", a.Middle, .5f);
     }
 
@@ -214,7 +215,7 @@ public partial class Actors
     {
         var t = a.type; bool wide = t.reach > 30; bool Gets(Vector2 p, float w, float h) => a.Crawls ? Mathf.Max(Mathf.Abs(p.x - a.x) - w - a.W * .5f, Mathf.Abs(p.y - a.y - a.H * .5f) - h - a.H * .5f) < t.reach + 2 : wide ? a.Off(p) < t.reach : p.x + w > (a.facing > 0 ? a.x : a.X0 - t.reach) && p.x - w < (a.facing > 0 ? a.x + a.W * .5f + t.reach : a.x) && p.y + h > a.y - 4 && p.y - h < a.y + a.H + 6;
         if (wide && t.gait != Gait.Stands) app.shots.Ring(a.Middle, (int)t.reach, 0xb48aff); int to = a.Crawls ? a.x < Goal(a).x ? 1 : -1 : a.facing; float push = to * t.shoves;
-        if (There && Gets(new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * .5f), Player.Wide * .5f, Player.Tall * .5f)) he.Struck(t.bite, wide ? Mathf.Sign(Him.x - a.x) * t.shoves * .5f : push * .5f + to * .5f, t.shoves > 0 ? 1.6f : .6f, true);
+        if (There && Gets(new Vector2(he.X + Player.Wide * .5f, he.Y + he.High * .5f), Player.Wide * .5f, he.High * .5f)) he.Struck(t.bite, wide ? Mathf.Sign(Him.x - a.x) * t.shoves * .5f : push * .5f + to * .5f, t.shoves > 0 ? 1.6f : .6f, true);
         foreach (var b in list.ToArray()) if (b != a && !b.Dead && ActorType.Foes(t.side, b.type.side) && (!b.type.wary || b.calm > 0 || a.foe == b) && Gets(b.Middle, b.W * .5f, b.H * .5f)) { b.vx += (push + to) * .6f * Heft(b); b.vy += t.shoves * .25f * Heft(b); Bleed(b, b.Middle, new Vector2(to, .3f), 5); Hurt(b, t.bite, a, false); }
     }
 

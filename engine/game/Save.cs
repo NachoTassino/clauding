@@ -19,7 +19,7 @@ public class Sheaf : MemoryStream
 // and sparks, is not kept. Materials, parts and ready-made objects go by name, so that a later version, with others or in another order, still reads it
 public partial class App
 {
-    const string Mark = "COREFALL"; const int Format = 15; public const string Slot = "partida.sav";
+    const string Mark = "COREFALL"; const int Format = 16; public const string Slot = "partida.sav";
     public static bool Saved => File.Exists(Path.Combine(Game.Folder, Slot)) || File.Exists(Path.Combine(Game.Folder, Slot + ".bak"));
     Task writing;
 
@@ -57,7 +57,7 @@ public partial class App
         for (int k = r.ReadInt32(); k > 0; k--) signs.Add((r.ReadSingle(), r.ReadSingle(), r.ReadString()));
         // (before there was the dark, nothing was said of what he had seen)
         glow.Out(); sight = new Sight(W, H); if (format > 4) { dark = r.ReadBoolean(); (format < 9 ? Sight.Halved(r.ReadBytes(W * H), W, H) : r.ReadBytes(sight.known.Length)).CopyTo(sight.known, 0); }
-        actors = new Actors(this); peopled = grid; if (format > 5) { hunted = r.ReadBoolean(); actors.Read(r); if (format > 9) actors.Unbury(r); } perks.Clear(); pods = null; (vigor, run) = format > 13 ? (r.ReadInt32(), new Run(r)) : (0, new Run()); player.Vigor = vigor; dust.Clear(); motes.Clear(); if (format > 13) { player.stains.Read(r); foreach (byte m in r.ReadBytes(Math.Clamp(r.ReadInt32(), 0, Fullest))) if (Core.Material.All[mats[m]].kind == Kind.Powder) dust.Add(mats[m]); } if (format > 11) { perks.Read(r); if (level != null) { if (format < 14) throw new InvalidDataException("pods of another kind"); pods = new Pods(r); } } player.has = perks;
+        actors = new Actors(this); peopled = grid; if (format > 5) { hunted = r.ReadBoolean(); actors.Read(r); if (format > 9) actors.Unbury(r, format > 15); } perks.Clear(); pods = null; (vigor, run) = format > 13 ? (r.ReadInt32(), new Run(r)) : (0, new Run()); player.Vigor = vigor; dust.Clear(); motes.Clear(); if (format > 13) { player.stains.Read(r); foreach (byte m in r.ReadBytes(Math.Clamp(r.ReadInt32(), 0, Fullest))) if (Core.Material.All[mats[m]].kind == Kind.Powder) dust.Add(mats[m]); } if (format > 11) { perks.Read(r); if (level != null) { if (format < 14) throw new InvalidDataException("pods of another kind"); pods = new Pods(r); } } player.has = perks;
         if (r.ReadString() != Mark) throw new InvalidDataException("cut short");
         Furnish(); if (armed != shoots) Arm(); menu.open = false; menu.swap = null; firing = false; eye = null; drawn = false;
     }

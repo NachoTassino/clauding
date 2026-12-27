@@ -37,6 +37,11 @@ public static partial class Textures
     {
         var (bx, by) = Warp(5, 1441, 4); var fold = Bend(FbmXY(6, 12, 1442, 4), bx, by, 70); var h = Each(fold, v => v * 16 + MathF.Sin(v * 40) * .9f); var t = Shade(h, .5f, .06f, .04f); var s = Sheet.Of(t, 0x1a1304, 0x352807, 0x54420b, 0x755e12, 0x957d25, 0xb7a14c); s.Add(Gleam(h, .5f, 22), 0xd9c87a, .28f); return s.Lay(Each(Pebbles(260, .7f, 2.8f, 1443, 1).high, b => b > .3f ? .5f : 0), 0x2a2006);
     }
+    // thick and dark, with clots in it, and light only where it folds
+    static Sheet Blood()
+    {
+        var s = Still(1481, .22f, new uint[] { 0x140204, 0x260508, 0x3c080c, 0x560c10, 0x721216, 0x8e1c1e }, 0xa8302c, 0x1c0306, 240); return s.Lay(Each(Pebbles(300, .8f, 3.4f, 1486, 1).high, b => b > .3f ? .4f : 0), 0x20040a);
+    }
     static Sheet Freezing()
     {
         var s = Still(1451, .34f, new uint[] { 0x071f28, 0x0d323d, 0x164853, 0x246069, 0x3b7f84, 0x66a3a3 }, 0x9ecac6, 0xc4dcd8, 420); var needle = Scratches(500, 11, .5f, 6.2f, 1456); return s.Add(Both(needle, Step(Fbm(7, 1457), .5f, .68f), (a, b) => a * b), 0xb4d6d2, .5f);
@@ -60,7 +65,7 @@ public static partial class Textures
 
     static readonly (Mat m, Func<Sheet> of)[] Poured =
     {
-        (Mat.Lava, Lava), (Mat.Water, Water), (Mat.Brine, Brine), (Mat.Oil, Oil), (Mat.Acid, Acid), (Mat.Molecular, Molecular), (Mat.Freezing, Freezing), (Mat.Cement, Cement), (Mat.Mercury, Mercury),
+        (Mat.Lava, Lava), (Mat.Water, Water), (Mat.Brine, Brine), (Mat.Oil, Oil), (Mat.Acid, Acid), (Mat.Molecular, Molecular), (Mat.Freezing, Freezing), (Mat.Cement, Cement), (Mat.Mercury, Mercury), (Mat.Blood, Blood),
         (Mat.Molten, Melt(1501, 0xb8501a, 0xe8a052, 0x4e2a1c)), (Mat.MoltenGlass, Melt(1511, 0x9c5530, 0xd09a70, 0x4a3024)), (Mat.MoltenGold, Melt(1521, 0xb8741c, 0xe6b858, 0x54380f)), (Mat.MoltenSilver, Melt(1531, 0x9c7468, 0xd6bcae, 0x4c4042)), (Mat.MoltenCopper, Melt(1541, 0xb03c18, 0xde8858, 0x4a1e14)),
         (Mat.MoltenTin, Melt(1551, 0x8a7f70, 0xc6bcaa, 0x45423a)), (Mat.MoltenZinc, Melt(1561, 0x76858a, 0xb6c0c0, 0x38444a)), (Mat.MoltenLead, Melt(1571, 0x68605e, 0x9e9690, 0x2c2c32)), (Mat.MoltenNickel, Melt(1581, 0xa87a38, 0xd8b474, 0x4a3a20)), (Mat.MoltenBronze, Melt(1591, 0xa65c1e, 0xd49a54, 0x46290f)), (Mat.MoltenBrass, Melt(1601, 0xac842a, 0xd8bc68, 0x4a3a14)),
         (Mat.MoltenRoseGold, Melt(1611, 0xac6450, 0xdaa28a, 0x4e2a22)), (Mat.MoltenSterling, Melt(1621, 0x928688, 0xccc2be, 0x44424a)), (Mat.MoltenElectrum, Melt(1631, 0xa29648, 0xd2c886, 0x464120)), (Mat.MoltenCupronickel, Melt(1641, 0xa06c50, 0xcea78e, 0x442e26)), (Mat.MoltenSolder, Melt(1651, 0x828281, 0xb8b6b1, 0x36383a)), (Mat.MoltenSteel, Melt(1661, 0xb06434, 0xe4b480, 0x3e2a22)), (Mat.Alloy, Melt(1671, 0x945a30, 0xc89664, 0x3a2418)),

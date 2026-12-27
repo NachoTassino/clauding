@@ -14,7 +14,7 @@ namespace Core
             Cold = new Stain(4, "Helado", 0xa8e4ff, "Vas más lento. Si además estás mojado, te congelás") { shakes = 3, dries = .0009f }, Mud = new Stain(5, "Embarrado", 0x8c8a80, "Vas más lento. No te prendés fuego") { wets = true }, Dizzy = new Stain(6, "Mareado", 0xc070d8, "Izquierda y derecha están al revés") { from = .12f, shakes = 2, dries = .0022f };
         public static readonly Stain[] All = { Wet, Blood, Oil, Toxic, Cold, Mud, Dizzy };
         // of which each material is, from 1; 0: of none
-        public static readonly byte[] Of = Make(); static byte[] Make() { var of = new byte[256]; void Are(Stain s, params Mat[] all) { foreach (var m in all) of[(int)m] = (byte)(s.at + 1); } Are(Wet, Mat.Water, Mat.Brine); Are(Oil, Mat.Oil); Are(Toxic, Mat.Acid, Mat.Molecular, Mat.Mercury); Are(Cold, Mat.Freezing); Are(Mud, Mat.Cement); Are(Dizzy, Mat.FungusGas); return of; }
+        public static readonly byte[] Of = Make(); static byte[] Make() { var of = new byte[256]; void Are(Stain s, params Mat[] all) { foreach (var m in all) of[(int)m] = (byte)(s.at + 1); } Are(Wet, Mat.Water, Mat.Brine); Are(Blood, Mat.Blood); Are(Oil, Mat.Oil); Are(Toxic, Mat.Acid, Mat.Molecular, Mat.Mercury); Are(Cold, Mat.Freezing); Are(Mud, Mat.Cement); Are(Dizzy, Mat.FungusGas); return of; }
     }
 
     public sealed class Stains

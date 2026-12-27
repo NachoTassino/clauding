@@ -20,8 +20,8 @@ public partial class App
     public static System.Random Dice = SelfTest.Wanted ? new System.Random(1) : new System.Random();
     const float Muzzle = 13;                         // cells from his shoulder
 
-    public const int Chest = 23;                        // how high what he holds is, over his feet
-    Vector2 Shoulder => player.Down ? new Vector2(player.X + Player.Wide * .5f + player.Falls * 5, player.Y + 6) : new Vector2(player.X + Player.Wide * .5f, player.Y + Chest);
+    public const int Chest = 23, Low = 13;             // how high what he holds is, over his feet; and with his knees bent
+    Vector2 Shoulder => player.Down ? new Vector2(player.X + Player.Wide * .5f + player.Falls * 5, player.Y + 6) : new Vector2(player.X + Player.Wide * .5f, player.Y + (player.Ducked ? Low : Chest));
     Vector2 Aim { get { var way = target - Shoulder; return way.magnitude < 1 ? new Vector2(figure.Facing, 0) : way.normalized; } }
 
     public static readonly string[] Drawings =
@@ -117,7 +117,7 @@ public partial class App
     // the nearest thing he can take, within reach
     public Bodies.Body Near()
     {
-        Bodies.Body found = null; float least = 26; var he = new Vector2(player.X + Player.Wide * .5f, player.Y + Player.Tall * .4f);
+        Bodies.Body found = null; float least = 26; var he = new Vector2(player.X + Player.Wide * .5f, player.Y + player.High * .4f);
         foreach (var b in bodies.list)
         {
             if (b.prop?.item == null) continue;
@@ -147,12 +147,12 @@ public partial class App
         if (leftDown && !left) number = menu.Over(at); never |= rightDown && !right; (left, right) = (leftDown, rightDown); pressed = erasing = firing = false; if (never) menu.swap = null; if (never || number < 0) return true;
         menu.swap = null; (arms[number], d.holds) = (w, arms[number]); if (!d.Altar) d.look = Look(d.holds); Noise("levantar", Shoulder); return true;
     }
-    // over the nearest thing that lies there, or floats over an altar, and over his head, what it is; and at a side of it and of him, its card. Where that is, when there is one
+    // over the nearest thing that lies there, or floats over an altar, and over his head, what it is; and over that, its card. Where that is, when there is one
     internal Rect? Finds()
     {
         if (!armed || menu.swap != null || Near() != null || Found() is not Deco found) return null;
-        var (x, y, scale) = View(); var (ox, oy) = Corner; var he = HeAt(); float at = x + (found.x - ox) * scale, foot = y + (H - found.y + oy) * scale, over = Mathf.Min(foot - (found.Altar ? 54 : 16) * scale, y + (H - he.y - Player.Tall - 7) * scale); var said = bar.Sign(new Vector2(at, over), Room_(found.holds) ? "E  " + Called(found.holds) : Called(found.holds) + ": no hay lugar", true);
-        if (menu.open || player.Dead) return null; float left = Mathf.Min(Mathf.Min(said.x, at - 14 * scale), x + he.x * scale), right = Mathf.Max(Mathf.Max(said.xMax, at + 14 * scale), x + (he.x + Player.Wide) * scale), top = Mathf.Min(said.y, y + (H - he.y - Player.Tall) * scale); return menu.Lying(found.holds, new Rect(left, top, right - left, Mathf.Max(foot, y + (H - he.y) * scale) - top));
+        var (x, y, scale) = View(); var (ox, oy) = Corner; var he = HeAt(); float at = x + (found.x - ox) * scale, foot = y + (H - found.y + oy) * scale, over = Mathf.Min(foot - (found.Altar ? 54 : 16) * scale, y + (H - he.y - player.High - 7) * scale); var said = bar.Sign(new Vector2(at, over), Room_(found.holds) ? "E  " + Called(found.holds) : Called(found.holds) + ": no hay lugar", true);
+        if (menu.open || player.Dead) return null; float left = Mathf.Min(Mathf.Min(said.x, at - 14 * scale), x + he.x * scale), right = Mathf.Max(Mathf.Max(said.xMax, at + 14 * scale), x + (he.x + Player.Wide) * scale), top = Mathf.Min(said.y, y + (H - he.y - player.High) * scale); return menu.Lying(found.holds, new Rect(left, top, right - left, Mathf.Max(foot, y + (H - he.y) * scale) - top));
     }
     public bool Pick() { var b = Near(); if (b == null && Found() is Deco d) return Take(d); if (b == null || player.Dead || !pack.Stow(b.prop.item)) return false; bodies.Remove(b); Noise("levantar", Shoulder); return true; }
 }

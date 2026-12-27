@@ -105,8 +105,8 @@ public partial class Bodies
         else if (length >= 2) { n /= length; deep = t.n / length; }
         else
         {
-            var off = t.at - new Vector2(he.Cx + Player.Wide * .5f, he.Cy + Player.Tall * .5f); bool upwards = Mathf.Abs(off.y) * Player.Wide > Mathf.Abs(off.x) * Player.Tall;
-            n = upwards ? new Vector2(0, Mathf.Sign(off.y)) : new Vector2(Mathf.Sign(off.x), 0); deep = upwards ? off.y > 0 ? Player.Tall - t.low : t.high + 1 : Player.Wide * .5f;
+            var off = t.at - new Vector2(he.Cx + Player.Wide * .5f, he.Cy + he.High * .5f); bool upwards = Mathf.Abs(off.y) * Player.Wide > Mathf.Abs(off.x) * he.High;
+            n = upwards ? new Vector2(0, Mathf.Sign(off.y)) : new Vector2(Mathf.Sign(off.x), 0); deep = upwards ? off.y > 0 ? he.High - t.low : t.high + 1 : Player.Wide * .5f;
         }
         if (stands && n.y < 0 && !held) { n = new Vector2(n.x == 0 ? Mathf.Sign(centre.x - he.Cx - Player.Wide * .5f) : Mathf.Sign(n.x), 0); }        // (never out through the ground)
 
@@ -153,7 +153,7 @@ public partial class Bodies
             if (b.Still || !Near(b, he)) continue;
             var t = Scan(b, Pose(b), he);
             if (t.feet > 0 && t.high <= 3) { if (he.Cy + t.high + 1 > he.Bed) { he.Bed = he.Cy + t.high + 1; under = b; sole = new Vector2(t.feetX / t.feet, he.Cy); } }
-            else if (t.Any) { upon.Add((b, t.n > 0 ? Player.Tall - t.low : 0)); weigh += b.physics.mass; if (t.n > 0 && t.low < Flat) he.Pressed += b.physics.mass; }
+            else if (t.Any) { upon.Add((b, t.n > 0 ? he.High - t.low : 0)); weigh += b.physics.mass; if (t.n > 0 && t.low < Flat) he.Pressed += b.physics.mass; }
         }
         // what he bears on his head he also gets up under: he heaves it off, or anything light would hold him down for good
         he.Heaves = upon.Count > 0 && he.Fallen > Player.Lies && weigh <= Carries;
@@ -186,16 +186,16 @@ public partial class Bodies
     static bool Near(Body b, Player he)
     {
         var p = b.physics.position * Unit; var v = b.physics.linearVelocity / Hop; float reach = Reach(b.shape) + 1;
-        return p.x + reach + Mathf.Max(0, v.x) > he.Cx && p.x - reach + Mathf.Min(0, v.x) < he.Cx + Player.Wide && p.y + reach + Mathf.Max(0, v.y) > he.Cy && p.y - reach + Mathf.Min(0, v.y) < he.Cy + Player.Tall;
+        return p.x + reach + Mathf.Max(0, v.x) > he.Cx && p.x - reach + Mathf.Min(0, v.x) < he.Cx + Player.Wide && p.y + reach + Mathf.Max(0, v.y) > he.Cy && p.y - reach + Mathf.Min(0, v.y) < he.Cy + he.High;
     }
 
     static Touch Scan(Body b, (Vector2 p, float cos, float sin) pose, Player he)
     {
         var t = new Touch { low = int.MaxValue, high = -1 }; var (p, cos, sin) = pose; var s = b.shape; int all = 0;
-        for (int v = -1; v <= Player.Tall; v++)
+        for (int v = -1; v <= he.High; v++)
             for (int u = -1; u <= Player.Wide; u++)
             {
-                bool aside = u < 0 || u == Player.Wide, beyond = v < 0 || v == Player.Tall; if (aside && beyond) continue;
+                bool aside = u < 0 || u == Player.Wide, beyond = v < 0 || v == he.High; if (aside && beyond) continue;
                 float dx = he.Cx + u + .5f - p.x, dy = he.Cy + v + .5f - p.y;
                 if (!s.Has(Mathf.FloorToInt(cos * dx + sin * dy + s.Mx), Mathf.FloorToInt(cos * dy - sin * dx + s.My))) continue;
                 if (u < 0) { t.left++; continue; } if (aside) { t.right++; continue; }

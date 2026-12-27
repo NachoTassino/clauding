@@ -6,7 +6,7 @@ using Engine;
 public partial class App
 {
     public readonly Perks perks = new Perks(); int reaped, repaid;      // steps his weapons go on filling after a death near by; and until he may pay back again
-    const float Nearby = 240; Vector2 Heart => new Vector2(player.X + Player.Wide * .5f, player.Y + Player.Tall * .5f);
+    const float Nearby = 240; Vector2 Heart => new Vector2(player.X + Player.Wide * .5f, player.Y + player.High * .5f);
 
     // all that goes out in one shot, before it does
     void Better(List<Thrown> out_)

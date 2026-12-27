@@ -14,7 +14,7 @@ public partial class App
 
     void Hear()
     {
-        var he = new Vector2(player.X + Player.Wide * .5f, player.Y + Player.Tall * .5f); bool wades = player.Submerged > .3f;
+        var he = new Vector2(player.X + Player.Wide * .5f, player.Y + player.High * .5f); bool wades = player.Submerged > .3f;
         if (player.Dead && !dead) Noise("muerte", he); else if (!player.Dead)
         {
             if (stood && !player.Grounded && player.Vy > 1.5f && !wades) Noise("salto", he, .7f);

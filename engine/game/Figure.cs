@@ -32,6 +32,7 @@ public class Figure
     public Vector2? aim;                                // which way he looks and points what he holds; null: nothing
     public bool gunned, stoned;                         // what that is: a gun, or a rock
     public int falls, rising;                           // thrown to the ground, and which way his head fell (0: on his feet); steps until he stands again
+    public bool ducked; public float kick; float duck;      // with his knees bent; and how much is left of a kick, from 1 to 0
     public bool shoved;                                 // something has pushed him, and his legs do not hold him yet
     public float Lying => lie;                          // 0 on his feet, 1 flat on the ground
     public void Upright() { lie = drop = stagger = 0; falls = 0; }
@@ -85,7 +86,7 @@ public class Figure
             if (grounded && air > .6f && !afloat) land.v -= Mathf.Clamp(fall, 2, 18) * .16f;
             fall = -speed.y;
             air = Mathf.MoveTowards(air, grounded ? 0 : 1, dt * 7);
-            swim = Mathf.MoveTowards(swim, afloat ? 1 : 0, dt * 4);
+            swim = Mathf.MoveTowards(swim, afloat ? 1 : 0, dt * 4); duck = Mathf.MoveTowards(duck, ducked && !lies ? 1 : 0, dt * 8);
             float pace = Mathf.Abs(forward);
             move = Mathf.MoveTowards(move, Mathf.Clamp01(pace / 1.5f) * (1 - air) * (lies ? 0 : 1 - stagger), dt * 6);
             if (move > .01f) phase += dt * Mathf.Clamp(pace * Duty / Stride, .8f, 2.8f);            // a real stride at this speed would be a blur
@@ -242,11 +243,11 @@ public class Figure
     void Body(float dt)
     {
         float s = Mathf.Sin(phase * Mathf.PI * 2), breathe = Mathf.Sin(time * 2.1f), still = 1 - move, up = 1 - lie;
-        hips.localPosition = Hips + V(s * .028f * move, Mathf.Cos(phase * Mathf.PI * 4) * -.035f * move + breathe * .006f * still + land.x * .5f * up);
+        hips.localPosition = Hips + V(s * .028f * move, Mathf.Cos(phase * Mathf.PI * 4) * -.035f * move + breathe * .006f * still + land.x * .5f * up - .5f * duck, -.2f * duck);
         hips.localRotation = Rot(lean.x * .45f * up + swim * 8, s * 10 * move, s * 3.5f * move);
-        spine.localRotation = Rot(1.5f + lean.x * .4f * up - land.x * 30 * up - flinch.x * 14, -s * 9 * move, -s * 2 * move);
-        chest.localRotation = Rot(1.5f + breathe * 1.8f - flinch.x * 10, -s * 9 * move, 0);
-        neck.localRotation = Rot(-1.5f - lean.x * .5f * up - Mathf.Lerp(-8, 26, Prone) * lie, s * 5 * move, 0);
+        spine.localRotation = Rot(1.5f + 34 * duck - 14 * Kicked + lean.x * .4f * up - land.x * 30 * up - flinch.x * 14, -s * 9 * move, -s * 2 * move);
+        chest.localRotation = Rot(1.5f + 14 * duck + breathe * 1.8f - flinch.x * 10, -s * 9 * move, 0);
+        neck.localRotation = Rot(-1.5f - 34 * duck - lean.x * .5f * up - Mathf.Lerp(-8, 26, Prone) * lie, s * 5 * move, 0);
         head.localRotation = Rot(-1.2f - breathe * 1.2f + flinch.x * 18 - swim * 10 - (aim?.y ?? 0) * 28 - 24 * lie * Prone, Mathf.Sin(time * .6f) * 16 * still * (1 - air) * up, 0);
         if (lie > 0 || stagger > 0) Rest(dt);
 
@@ -282,6 +283,7 @@ public class Figure
         foreach (var (pad, shoulder) in new[] { (padL, shoulderL), (padR, shoulderR) }) pad.localRotation = Rot(-Mathf.Clamp(-(shoulder.localRotation * Vector3.up).z, -.6f, 1) * 24);
     }
 
+    float Kicked => Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Clamp01(kick), 1.6f));      // out at once, and back slowly
     void Walk(float dt, Func<int, int, bool> solid)
     {
         foreach (var leg in legs)
@@ -303,7 +305,8 @@ public class Figure
             var tuck = leg.home + V(0, reach * (.14f + leg.offset * .26f), (leg.offset - .3f) * reach * .35f - Mathf.Clamp(forward, -8, 8) * reach * .02f);
             var kick = leg.home + V(0, reach * .12f + Mathf.Abs(Mathf.Sin(time * 4 + leg.offset * 6)) * .05f, Mathf.Sin(time * 4 + leg.offset * Mathf.PI * 2) * .2f - .06f);
             target = Vector3.Lerp(target, Vector3.Lerp(tuck, kick, swim), air);
-            leg.at = leg.at == default ? target : Vector3.Lerp(leg.at, target, 1 - Mathf.Exp(-32 * dt));
+            if (this.kick > 0 && leg.offset > 0) target = Vector3.Lerp(target, V(leg.home.x, duck > .5f ? .4f : .78f, .95f), Kicked);
+            leg.at = leg.at == default ? target : Vector3.Lerp(leg.at, target, 1 - Mathf.Exp((this.kick > 0 && leg.offset > 0 ? -70 : -32) * dt));
             Vector3 to = root.TransformPoint(leg.at), pole = root.forward; var turn = root.rotation * Rot(down ? Mathf.Lerp(-10, 14, p / Duty) * move : Mathf.Lerp(22, -18, swing) * move + air * 22);
             if (lie > 0 || stagger > 0) Plant(leg, dt, ref to, ref pole, ref turn);
             Reach(leg.thigh, leg.shin, Thigh, Shin, to, pole); var bent = leg.shin.localRotation; (leg.offset > 0 ? kneeR : kneeL).localRotation = Quaternion.LookRotation(Vector3.forward + bent * Vector3.forward, Vector3.up + bent * Vector3.up);

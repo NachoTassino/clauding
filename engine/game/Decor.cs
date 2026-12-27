@@ -141,7 +141,7 @@ public partial class App
                 int k = v * p.w + u; var c = p.p[k]; if (c.a < 128 || d.gone != null && d.gone[k]) continue; int X = d.flip ? x0 + p.w - 1 - u : x0 + u, Y = y0 + v; if (X < from || X >= to) continue; int i = Y * W + X; byte m = grid.mat[i]; if (grid.held[i] && m != (byte)Mat.Actor || Holds_[m] && m != (byte)Mat.Actor) continue;
                 if (empty && c.a == 254) c = new Color32(34, 30, 44, 255); c.a = 255; pixels[i] = m == 0 || m == (byte)Mat.Actor || mats[m].kind == Kind.Energy ? c : Color32.Lerp(c, pixels[i], mats[m].hides * .72f);
             }
-            if (d.Altar && !empty) Offered(d, x, y + Upon, pixels, from, to, low, top);
+            if (d.Altar && !empty) Offered(d, x, y + Upon, pixels, from, to, low, top); else if (d.holds is Weapon) Shines(d, p, x0, y0, pixels, from, to, low, top); else if (d.holds is Part) Projected(d, x, y0 + p.h, pixels, from, to, low, top);
         }
     }
 
@@ -153,6 +153,21 @@ public partial class App
         const int N = 20; var rows = drawing.Split('/'); char At(int u, int v) { int x = (u - 1) * 12 / 18, y = (v - 1) * 12 / 18; return u < 1 || v < 1 || x > 11 || y > 11 ? '.' : rows[11 - y][x]; } var p = new Color32[N * N];
         for (int v = 0; v < N; v++) for (int u = 0; u < N; u++) { char c = At(u, v); if (c != '.') { bool lit = At(u, v + 1) == '.'; p[v * N + u] = c == '#' ? lit ? new Color32(226, 232, 232, 255) : new Color32(150, 160, 168, 255) : new Color32(84, 92, 108, 255); } else if (At(u - 1, v) != '.' || At(u + 1, v) != '.' || At(u, v - 1) != '.' || At(u, v + 1) != '.') p[v * N + u] = new Color32(18, 16, 26, 255); }
         return (N, N, p);
+    }
+    // a weapon on the ground: light along its edge that comes and goes, and a gleam that runs over it every two seconds
+    void Shines(Deco d, Decor.Pic p, int x0, int y0, Canvas pixels, int from, int to, int low, int top)
+    {
+        bool rare = d.holds is Weapon { fixed_: not null } or Weapon { type.level: 8 }; var hue = rare ? new Color32(255, 200, 90, 255) : new Color32(170, 220, 255, 255); float beat = .55f + .25f * Mathf.Sin(frames * .06f + d.own), run = (frames + d.own) % 120 / 40f * (p.w + p.h); bool Has(int u, int v) => u >= 0 && v >= 0 && u < p.w && v < p.h && p.p[v * p.w + u].a >= 128;
+        if (grid.In(x0 + p.w / 2, y0 + p.h / 2)) glow.Lamp(x0 + p.w / 2, y0 + p.h / 2, new Vector3(hue.r, hue.g, hue.b) * (beat * 1.1f / 255));
+        for (int v = -1; v <= p.h; v++) for (int u = -1; u <= p.w; u++) { bool on = Has(u, v); if (!on && !(Has(u - 1, v) || Has(u + 1, v) || Has(u, v - 1) || Has(u, v + 1))) continue; int X = d.flip ? x0 + p.w - 1 - u : x0 + u, Y = y0 + v; if (X < from || X >= to || Y < low || Y >= top) continue; int i = Y * W + X; byte m = grid.mat[i]; if (m != (byte)Mat.Actor && (grid.held[i] || Holds_[m])) continue; float much = on ? Mathf.Abs(u + v - run) < 2.2f ? .7f : .1f : beat; pixels[i] = Color32.Lerp(pixels[i], hue, much); }
+    }
+    // a module on the ground throws up its icon, made of light: it trembles, lines go down it, and a beam goes from the one to the other
+    void Projected(Deco d, int x, int y, Canvas pixels, int from, int to, int low, int top)
+    {
+        if (!shown_.TryGetValue(d.holds, out var pic)) { var t = Icons.Of((Part)d.holds, true); pic = shown_[d.holds] = (t.width, t.height, t.GetPixels32()); } int foot = y, step = frames + d.own; y += 9 + Mathf.RoundToInt(1.2f * Mathf.Sin(step * .045f)); float beat = step % 97 < 3 ? .45f : .85f + .1f * Mathf.Sin(step * .31f); var light = new Color32(120, 225, 255, 255); int half = pic.w / 2;
+        if (grid.In(x, y + pic.h / 2)) glow.Lamp(x, y + pic.h / 2, new Vector3(.35f, .75f, .95f) * beat); void Dot(int X, int Y, Color32 c, float much) { if (X < from || X >= to || Y < low || Y >= top) return; int i = Y * W + X; byte m = grid.mat[i]; if (m != (byte)Mat.Actor && (grid.held[i] || Holds_[m])) return; pixels[i] = Color32.Lerp(pixels[i], c, much); }
+        for (int v = foot; v < y + pic.h; v++) { float wide = 1.5f + (half + 1) * Mathf.Clamp01((v - foot) / (float)(y + pic.h / 2 - foot)); for (int u = -(int)wide; u <= wide; u++) Dot(x + u, v, light, (Mathf.Abs(Mathf.Abs(u) - wide) < 1 ? .2f : .09f) * beat * (v < y ? 1 : 1 - (v - y) / (float)pic.h)); }
+        for (int v = 0; v < pic.h; v++) { int slip = step % 97 < 3 && v / 3 % 2 == 0 ? 1 : 0; bool dark = ((v + step / 4) & 3) == 0; for (int u = 0; u < pic.w; u++) { var c = pic.p[v * pic.w + u]; if (c.a < 128) continue; c = Color32.Lerp(c, light, .3f); c = Color32.Lerp(c, new Color32(255, 255, 255, 255), .12f); c.a = 255; Dot(x - half + u + slip, y + v, c, Mathf.Min(1, (dark ? .68f : 1.1f) * beat)); } }
     }
     void Offered(Deco d, int x, int y, Canvas pixels, int from, int to, int low, int top)
     {
@@ -166,6 +181,15 @@ public partial class App
     {
         if (level == null) return Mat.Air; var (cx, cy) = Corner; int gx = (x + cx) / Map.Point, gy = (y + cy) / Map.Point; if ((uint)gx >= Map.W || (uint)gy >= Map.H) return Mat.Air; byte id = level.map.made[gy * Map.W + gx]; if (id == 0) return Mat.Air; var s = level.map.sites[id - 1]; if (s.kind == "portal" && (gx < s.veils[0].x || gx > s.veils[1].x)) return Mat.Air;
         return s.kind switch { "puesto" => Mat.Plating, "taller" => Mat.Rusted, "deposito" => Mat.Concrete, "laboratorio" => Mat.Tile, "mina" => Mat.Hewn, "portal" => Mat.Sill, _ => Mat.Air };
+    }
+
+    // the nest a place is in, of the sites of the level, from 1; 0: in none. `nests`: for the self-test
+    internal System.Func<float, float, byte> nests;
+    internal byte Nest(float x, float y)
+    {
+        if (nests != null) return nests(x, y); if (level == null) return 0; var (cx, cy) = Corner; int gx = Mathf.FloorToInt(x + cx) / Map.Point, gy = Mathf.FloorToInt(y + cy) / Map.Point;
+        for (int v = -3; v <= 3; v += 3) for (int u = -3; u <= 3; u += 3) { if ((uint)(gx + u) >= Map.W || (uint)(gy + v) >= Map.H) continue; byte id = level.map.made[(gy + v) * Map.W + gx + u]; if (id > 0 && (level.map.sites[id - 1] is { kind: "nido" } || level.map.sites[id - 1].meets?.id == "puesta")) return id; }
+        return 0;
     }
 
     // ---- what can be taken

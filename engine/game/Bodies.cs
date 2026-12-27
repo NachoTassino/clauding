@@ -168,7 +168,7 @@ public partial class Bodies
                 }
             if (cut && b.Still) Remove(b); else if (cut) { if (b.Lit && digs == int.MaxValue) b.dead = true; Remake(i, true); }
             // some of it is left as what it comes apart into, as of the terrain: see Cells.Chip
-            foreach (var (x, y, made) in bits) if (Core.Material.All[(int)b.mat].loosens != Mat.Air && grid.Get(x, y) == Mat.Air) { grid.Set(x, y, Core.Material.All[(int)b.mat].loosens); if (made != 0) grid.Recall(x, y, (Mat)made); }
+            foreach (var (x, y, made) in bits) if (Core.Material.Rubble(b.mat) != Mat.Air && grid.Get(x, y) == Mat.Air) { grid.Set(x, y, Core.Material.Rubble(b.mat)); if (made != 0) grid.Recall(x, y, (Mat)made); }
             bits.Clear();
         }
     }
@@ -203,7 +203,7 @@ public partial class Bodies
     // too small to be an object, but no less matter: what it comes apart into, as hot, and of the same metals
     void Grains(Mat mat, Shape part, (Vector2 p, float cos, float sin) pose, Shape whole, int px, int py)
     {
-        var into = Core.Material.All[(int)mat].loosens; if (into == Mat.Air) return;
+        var into = Core.Material.All[(int)mat].loosens; if (into is Mat.Air or Mat.Sand or Mat.Gravel or Mat.Soil) return;      // (stone and earth leave no rubble)
         for (int v = 0; v < part.H; v++)
             for (int u = 0; u < part.W; u++)
             {

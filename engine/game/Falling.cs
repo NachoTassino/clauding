@@ -39,7 +39,7 @@ public partial class Bodies
         if (Prop.Loose(kind) is not Prop prop) return; int w = Decor.Of(kind, look).w, have = 0; foreach (var b in list) if (b.prop is { was: true }) have++;
         // (not what the ground has in it, nor another object)
         var s = prop.Left(look, flip, (i, at) => { if (gone != null && gone[i]) return false; int x = x0 + at % w, y = y0 + at / w; return grid.In(x, y) && (grid.KindAt(x, y) != Kind.Static || grid.Get(x, y) == Mat.Actor); });
-        var parts = s.Parts(); parts.Sort((p, q) => q.part.Count.CompareTo(p.part.Count)); var into = Core.Material.All[(int)prop.mat].loosens; bool first = true; foreach (var (part, px, py) in parts)
+        var parts = s.Parts(); parts.Sort((p, q) => q.part.Count.CompareTo(p.part.Count)); var into = Core.Material.Rubble(prop.mat); bool first = true; foreach (var (part, px, py) in parts)
         {
             if (part.Count >= (first ? Least_ : Bit) && have < Fallen) { var b = Create(part, prop.mat, new Vector2(x0 + px + part.Mx, y0 + py + part.My), PhysicsRotate.identity, new Vector2(Random.Range(-.6f, .6f), 0), Random.Range(-28f, 28f), prop); Write(b); have++; first = false; continue; }
             first = false; if (into != Mat.Air) for (int i = 0; i < part.full.Length; i++) if (part.full[i] && Random.value < .12f) { int x = x0 + px + i % part.W, y = y0 + py + i / part.W; if (grid.Get(x, y) == Mat.Air) grid.Set(x, y, into); }

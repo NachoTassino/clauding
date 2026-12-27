@@ -29,9 +29,6 @@ namespace Core
         public readonly Marks behind;      // the cells of what is fixed to the terrain and he passes before, without touching it: the lamps. See Bodies.Behind
         public bool Behind(int x, int y) => In(x, y) && behind.Contains(y * W + x) && held[y * W + x];
 
-        // the share of the radius up to which it breaks a solid; of the hard ones, the less the weaker it is
-        static float Breaks(byte m, float force) => Material.All[m].stands < 1 ? Material.All[m].stands * Dent(force) : 1;
-        static float Dent(float force) => Math.Max(0, (force - .12f) / .88f);         // the smallest leave no mark in them
         // how much of the push and the harm of the largest one of this force has: they fall off slower than its size
         public static float Punch(float force) => (float)Math.Pow(force, .75);
         const float Hollow = .55f;               // and up to which it empties a liquid
@@ -88,7 +85,7 @@ namespace Core
                     int x = cx + (int)Math.Round(dx * d), y = cy + (int)Math.Round(dy * d);
                     if (!In(x, y)) break;
                     int i = y * W + x, at = (y - cy + r) * side + x - cx + r;
-                    if (Kinds[mat[i]] == Kind.Static && mat[i] != (byte)Mat.Actor && !spared.Contains(i) && d > r * Breaks(mat[i], force) * (held[i] ? Loose : 1)) break;
+                    if (Kinds[mat[i]] == Kind.Static && mat[i] != (byte)Mat.Actor && !spared.Contains(i) && d > r * Material.All[mat[i]].stands * (held[i] ? Loose : 1)) break;
                     if (!hit[at]) { hit[at] = true; rings[d].Add((x, y)); }
                 }
             }

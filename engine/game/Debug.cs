@@ -28,8 +28,8 @@ public partial class App
     {
         new Sign_ { id = "he", name = "Hitbox del jugador", about = "Celeste: su caja. Amarillo: hacia dónde va", draws = (a, p) =>
         {
-            var he = a.player; if (he.Dead) return; if (he.Down) p.Box(he.X + (Player.Wide - Player.Tall) / 2, he.Y, he.X + (Player.Wide + Player.Tall) / 2, he.Y + Player.Wide, His); else p.Box(he.Cx, he.Cy, he.Cx + Player.Wide, he.Cy + Player.Tall, His, .12f);
-            var mid = new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * .5f); p.Line(mid, mid + new Vector2(he.Vx, he.Vy) * 12, Gold);
+            var he = a.player; if (he.Dead) return; if (he.Down) p.Box(he.X + (Player.Wide - he.High) / 2, he.Y, he.X + (Player.Wide + he.High) / 2, he.Y + Player.Wide, His); else p.Box(he.Cx, he.Cy, he.Cx + Player.Wide, he.Cy + he.High, His, .12f);
+            var mid = new Vector2(he.X + Player.Wide * .5f, he.Y + he.High * .5f); p.Line(mid, mid + new Vector2(he.Vx, he.Vy) * 12, Gold);
         } },
         new Sign_ { id = "actors", name = "Hitbox de criaturas", about = "Verde: tranquila. Rojo: te persigue. Violeta: persigue a otra. Azul: congelada por lejos", draws = (a, p) =>
         { foreach (var c in a.actors.list) p.Box(c.X0, c.y, c.X0 + c.W, c.y + c.H, c.Dead ? Idle : !c.awake ? Waits : c.him ? Bad : c.foe != null ? Odd_ : Good, .1f); } },
@@ -38,7 +38,7 @@ public partial class App
             foreach (var c in a.actors.list)
             {
                 if (c.Dead || !c.awake) continue; if (c.way != null) for (int k = Math.Max(1, c.at); k < c.way.Count; k++) p.Line(new Vector2(c.way[k - 1].x, c.way[k - 1].y), new Vector2(c.way[k].x, c.way[k].y), Gold);
-                if (c.him) p.Line(c.Middle, new Vector2(a.player.X + Player.Wide * .5f, a.player.Y + Player.Tall * .5f), Bad); else if (c.foe != null) p.Line(c.Middle, c.foe.Middle, Odd_); else if (c.since < 300) p.Line(c.Middle, c.heed, Idle);
+                if (c.him) p.Line(c.Middle, new Vector2(a.player.X + Player.Wide * .5f, a.player.Y + a.player.High * .5f), Bad); else if (c.foe != null) p.Line(c.Middle, c.foe.Middle, Odd_); else if (c.since < 300) p.Line(c.Middle, c.heed, Idle);
                 p.Say(a.bar, c.x, c.y + c.H + 12, c.type.name + "  " + States[(int)c.state] + "  " + Mathf.CeilToInt(c.life));
             }
         } },

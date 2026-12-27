@@ -81,7 +81,7 @@ public class Bolts
             if (!Through(grid, from, from + Way(angle) * 6)) angle = -angle;
             Run(grid, from, from, angle, reach * Random.Range(.6f, 1f), reach, 0, 0, null);
         }
-        var body = new Vector2(he.Cx + Player.Wide * .5f, he.Cy + Random.Range(4, Player.Tall - 4));
+        var body = new Vector2(he.Cx + Player.Wide * .5f, he.Cy + Random.Range(4, he.High - 4));
         if (!he.Dead && (body - from).magnitude < reach) Run(grid, from, from, 0, reach, reach, 0, 0, body);
         for (int n = 0; n < 24; n++)
         {

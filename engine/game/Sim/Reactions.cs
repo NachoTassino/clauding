@@ -16,7 +16,7 @@ namespace Core
             _ => false
         };
 
-        static bool Wet(Mat m) => m == Mat.Water || m == Mat.Brine;
+        static bool Wet(Mat m) => m == Mat.Water || m == Mat.Brine || m == Mat.Blood;
 
         // loose earth lying in water packs, in a second or two
         bool Soil(int x, int y)
@@ -162,7 +162,7 @@ namespace Core
                     if (seen[j] == tour) continue;
                     seen[j] = tour; piece.Add(j);
                 }
-            foreach (int i in piece) Set(i % W, i / W, Material.All[mat[i]].loosens);
+            foreach (int i in piece) Set(i % W, i / W, Material.All[mat[i]].loosens is var to && to is Mat.Sand or Mat.Gravel ? Mat.Air : to);      // (stone goes, with no rubble)
             return true;
         }
         readonly List<int> piece = new List<int>();

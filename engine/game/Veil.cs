@@ -218,7 +218,7 @@ public class Veil
         for (int row = Figure.H - 1; row >= 0; row--)
         {
             int y = he.Cy + row - Figure.Below, liquid;
-            bool box = y >= he.Cy && y < he.Cy + Player.Tall;
+            bool box = y >= he.Cy && y < he.Cy + he.High;
             if (box)
             {
                 liquid = Beside(he, y);

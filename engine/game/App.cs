@@ -148,7 +148,7 @@ public partial class App : Script
         var pulse = bar.Add(Toolbar.Icon("............/............/############/#++++++++++#/#++++++....#/#++++++....#/#++++++....#/#++++++++++#/############/............/............/............"), "Ver la vida de los objetos y las criaturas  (Q)", () => vitals = !vitals, Broad); pulse.caption = () => "Barras de vida"; pulse.lit = () => vitals;
         var net = bar.Add(Toolbar.Icon("............/..#..#..#.../..#..#..#.../###########./..#..#..#.../..#..#..#.../###########./..#..#..#.../..#..#..#.../###########./..#..#..#.../............"), "Grilla: una línea cada 10 celdas, más marcada cada 50  (X)", () => lines = !lines, Broad); net.caption = () => "Grilla"; net.lit = () => lines;
         var whole = bar.Add(Toolbar.Icon("............/####....####/#..........#/#..........#/#...####...#/....#++#..../....#++#..../#...####...#/#..........#/#..........#/####....####/............"), "Ver el doble de sala, o de cerca  (Z)", () => far = !far, Broad); whole.caption = () => "Ver más lejos"; whole.lit = () => far;
-        var back = bar.Add(Toolbar.Icon("............/############/#..........#/#.+......#.#/#.....+....#/#..#.......#/#...++....+#/#..++++..++#/#.+++++++++#/#++++++++++#/############/............"), "Cambiar el fondo. No afecta el juego  (F, clic derecho: el anterior)", () => Behind(1), Broad); back.caption = () => Backdrop.All[Backdrop.Chosen].name; back.lit = () => Backdrop.Shows; back.right = () => Behind(-1);
+        var back = bar.Add(Toolbar.Icon("............/############/#..........#/#.+......#.#/#.....+....#/#..#.......#/#...++....+#/#..++++..++#/#.+++++++++#/#++++++++++#/############/............"), "Cambiar el fondo. No afecta el juego  (V, clic derecho: el anterior)", () => Behind(1), Broad); back.caption = () => Backdrop.All[Backdrop.Chosen].name; back.lit = () => Backdrop.Shows; back.right = () => Behind(-1);
         bar.Head("Volver a empezar");
         bar.Add(Toolbar.Icon("............/....#####.../...#.....#../..#.......#./..#........./..#......#../..#.....###./..#....#####/...#.....#../....#####.../............/............"), "Reiniciar la sala  (C)", Reset, Broad).caption = () => "Reiniciar la sala";
         bar.Close();
@@ -172,7 +172,7 @@ public partial class App : Script
         var water = Core.Material.All[(int)Mat.Water]; if (m.kind != Kind.Gas) Is("Peso", m.density.ToString("0.#") + (m.kind == Kind.Liquid && mat != Mat.Water || m.kind == Kind.Static ? m.density < water.density ? ", flota en agua" : m.density > water.density ? ", se hunde en agua" : "" : ""));
         if (m.kind == Kind.Static) Is("Dureza", m.tough + (m.tough > 10 ? ", casi nada lo rompe" : m.tough > 7 ? ", lo rompe un disparo fuerte" : ", lo rompe cualquier disparo")); if (m.snaps > 0) Is("Golpes", "es frágil"); if (m.kind == Kind.Liquid) Is("Fluidez", m.viscosity < .1f ? "corre como el agua" : m.viscosity < .4f ? "espeso" : "muy espeso");
         Is("Fuego", m.burns > 0 ? "arde" : "no arde"); if (m.melts != Mat.Air) Is("Se derrite", Heats[Mathf.Clamp(m.melting, 0, 3)] + ": " + Low(m.melts)); if (m.sets != Mat.Air) Is("Al enfriarse", Low(m.sets)); if (m.resists > 0) Is("Electricidad", "la conduce"); if (m.kind == Kind.Static || m.kind == Kind.Powder) Is("Ácido", m.eaten > 0 ? "lo corroe" : "lo resiste");
-        if (m.harm > 0) Is("Daño al tocarlo", m.harm + " por segundo"); if (m.magnetic) Is("Imán", "lo atrae"); if (m.mirror) Is("Láser", "lo refleja"); if (m.shines != 0) Is("Luz", "propia"); if (m.kind == Kind.Static && m.loosens != Mat.Air) Is("Al romperse", Low(m.loosens)); return all;
+        if (m.harm > 0) Is("Daño al tocarlo", m.harm + " por segundo"); if (m.magnetic) Is("Imán", "lo atrae"); if (m.mirror) Is("Láser", "lo refleja"); if (m.shines != 0) Is("Luz", "propia"); if (m.kind == Kind.Static && Core.Material.Rubble(mat) != Mat.Air) Is("Al romperse", Low(m.loosens)); return all;
     }
     static List<(string, string)> Facts(Prop p)
     {
@@ -243,7 +243,7 @@ public partial class App : Script
     public bool zoned;                               // the self-test too goes by zones: it does not, but where it says so
     public void Step(int walk = 0, bool swim = false, bool dive = false)
     {
-        drawn = false;
+        drawn = false; if (kicking > 0) kicking--;
         if (!SelfTest.Wanted || zoned) { if (Options.now.everywhere && Options.now.debug || eye == null) grid.Everywhere(); else { float w = Mathf.Max(WideView * 1.5f, Screen.width * .5f / View().scale + 128), h = Mathf.Max(HighView * 1.5f, Screen.height * .5f / View().scale + 128); grid.Focus((int)(player.X - w), (int)(player.Y - h), (int)(player.X + w), (int)(player.Y + h)); } }
         Attend(ref walk, ref swim, ref dive); player.Immortal = immortal; player.Endless = endless; player.Vigor = vigor; player.Ends = level != null; if (level != null && !player.Dead) run.steps++; Over(); var from = new Vector2(player.X, player.Y);
         player.Step(walk, jumped, swim, dive); Went(from);
@@ -253,7 +253,7 @@ public partial class App : Script
         actors.Step(); Bettered(); Stained(); Shoot();
         bodies.Step(player.Dead ? null : player);
         bodies.Show(exhaust);
-        if (player.Took > 0) { Repay(player.Took); var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + Player.Tall * (1 - .6f * figure.Lying))); he.Took = 0; }
+        if (player.Took > 0) { Repay(player.Took); var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + he.High * (1 - .6f * figure.Lying))); he.Took = 0; }
         bodies.harms.Step();
         grid.Step(); Waves();
         Decorate(); Booms(); bolts.Step(grid, player, glow.loaded);
@@ -305,11 +305,12 @@ public partial class App : Script
             if (Input.GetKeyDown(KeyCode.O)) hunted = !hunted;
             if (Input.GetKeyDown(KeyCode.Y)) dark = !dark;
             if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
-            if (Input.GetKeyDown(KeyCode.F)) Behind(1);
+            if (Input.GetKeyDown(KeyCode.V)) Behind(1);
             if (Input.GetKeyDown(KeyCode.B) && Free(cell)) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
             if (Input.GetKeyDown(KeyCode.C) && !Ended) Again();
             if (Input.GetKeyDown(KeyCode.G) && !Ended) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
         }
+        if (Input.GetKeyDown(KeyCode.F)) Kick();
         if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
         if (Input.GetKeyDown(KeyCode.F9)) { Options.now.panel = !Options.now.panel; Options.Keep(); }
         if (Input.GetKeyDown(KeyCode.M)) mapped = !mapped; if (Input.GetKeyDown(KeyCode.E) && AtPod >= 0) Climb(AtPod); if (Input.GetKeyDown(KeyCode.E) && AtIdol) Offer(); if (Input.GetKeyDown(KeyCode.E) && AtPortal && !Inside) { Cross(); return; }
@@ -473,7 +474,7 @@ public partial class App : Script
     // he is kept in the middle, softly, but the window never looks past the walls
     public void Follow(float dt)
     {
-        var he = HeAt() + new Vector2(Player.Wide * .5f, Player.Tall * .5f);
+        var he = HeAt() + new Vector2(Player.Wide * .5f, player.High * .5f);
         eye = eye == null ? he : Vector2.Lerp(eye.Value, he, 1 - Mathf.Exp(-7 * dt));
     }
 
@@ -708,7 +709,7 @@ public partial class App : Script
     }
 
     // his eyes; lying down, by the ground
-    Vector2Int EyeCell => new Vector2Int(player.Cx + Player.Wide / 2, player.Cy + (player.Down ? 6 : Player.Tall - 5));
+    Vector2Int EyeCell => new Vector2Int(player.Cx + Player.Wide / 2, player.Cy + (player.Down ? 6 : player.High - 5));
     // where an actor stands that he does not see there is what is behind it: the backdrop, or the liquid it is in
     void Hide(Bodies.Body b, Canvas back)
     {
@@ -731,7 +732,7 @@ public partial class App : Script
         // (what lies on him is no ground to him)
         bool Solid(int x, int y) { if (player.Down && (grid.Holds(player.Cx + Player.Wide / 2 + x, player.Cy + y) || player.Sunk >= 2 && y >= 0 && grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y) == Kind.Powder)) return false; var kind = grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y); return (kind == Kind.Static || kind == Kind.Powder) && grid.Get(player.Cx + Player.Wide / 2 + x, player.Cy + y) != Mat.Actor; }
         figure.aim = armed ? Aim : (Vector2?)null; figure.gunned = Gun != null || Handy == Item.Vacuum; figure.stoned = Handy != null && Handy != Item.Vacuum;
-        figure.falls = player.Down ? player.Falls < 0 ? -1 : 1 : 0; figure.rising = player.Rising; figure.shoved = player.Staggers;
+        figure.falls = player.Down ? player.Falls < 0 ? -1 : 1 : 0; figure.rising = player.Rising; figure.shoved = player.Staggers; figure.ducked = player.Ducked; figure.kick = kicking / (float)Kicks;
         sight?.Look(armed ? Aim : new Vector2(figure.Facing, 0), !player.Dead, dt);
         figure.Pose(dt, new Vector2(player.Vx, player.Vy) * 60, player.Grounded, player.Submerged, player.Pain, Solid); Tint();
     }
@@ -749,7 +750,7 @@ public partial class App : Script
             if (!player.Dead && veil != null)
             {
                 figure.outline.SetTexture("_Veil", Veil.rows);
-                if (dark) { float seen = Mathf.Min(1, .75f + glow.Most(player.Cx + 5, player.Cy + 14)); GUI.color = new Color(seen * .97f, seen * .98f, seen); }
+                if (dark) { float seen = Mathf.Min(1, .75f + glow.Most(player.Cx + 5, player.Cy + 10)); GUI.color = new Color(seen * .97f, seen * .98f, seen); }
                 var he = HeAt(); var (fx, fy, _) = Seen(); Graphics.DrawTexture(new Rect(Mathf.Round(fx + (he.x + Player.Wide / 2 - Figure.W / 2) * scale), Mathf.Round((player.Grounded ? y : fy) + (H - he.y + Figure.Below - Figure.H) * scale), Figure.W * scale, Figure.H * scale), figure.picture, figure.outline); if (Inside) Before(x, y, scale); GUI.color = Color.white;
             }
             // the light, over it; what of it falls outside the picture is cut off

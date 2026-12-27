@@ -439,7 +439,7 @@ namespace Core
         bool Still(int i)
         {
             byte m = mat[i];
-            return (m == (byte)Mat.Water || m == (byte)Mat.Oil || m == (byte)Mat.Mercury || m == (byte)Mat.Brine)
+            return (m == (byte)Mat.Water || m == (byte)Mat.Oil || m == (byte)Mat.Mercury || m == (byte)Mat.Brine || m == (byte)Mat.Blood)
                 && mat[i - W] == m && mat[i - 1] == m && mat[i + 1] == m && mat[i - W - 1] == m && mat[i - W + 1] == m
                 && vx[i - W] == 0 && vx[i - 1] == 0 && vx[i + 1] == 0 && (i + W >= mat.Length || mat[i + W] != m || vx[i + W] == 0);
         }

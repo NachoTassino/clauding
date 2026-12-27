@@ -19,7 +19,9 @@ namespace Core
         // what grows in the dark
         Fungus, FungusDust, FungusGas,
         // what the structures are built of and grown over with
-        Resin, Plating, Concrete, Rusted, Tile, Hewn, Glazed, Sill }
+        Resin, Plating, Concrete, Rusted, Tile, Hewn, Glazed, Sill,
+        // what comes out of who is hurt
+        Blood }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
@@ -59,6 +61,8 @@ namespace Core
         public readonly Mat quenched;       // ...and in water
         public readonly bool magnetic;      // magnetism pulls it
         public readonly bool mirror;        // a laser goes off it, and leaves it whole
+        // what is left of a cell of it that is dug, blown up or crushed: nothing, or the terrain would turn to sand. But gold leaves its dust, that is his, and ice its water
+        public static Mat Rubble(Mat m) => m is Mat.Gold or Mat.Ice ? All[(int)m].loosens : Mat.Air;
         public readonly Mat fizzes;         // the gas that comes off when acid eats it
 
         Material(string name, Kind kind, float density, int flow, float viscosity, float cohesion, uint color, int grain, int burns = 0, float catching = 0,
@@ -78,7 +82,7 @@ namespace Core
         {
             //           name     kind          weight flow  visc  cohesion  colour    grain
             new Material("aire",   Kind.Empty,   0,     0,    0,    0,        0x0d0e10, 0),
-            new Material("piedra",  Kind.Static,  10,    0,    0,    0,        0x5a5563, 22, eaten: .006f, stands: .62f, loosens: Mat.Sand, tough: 10, melts: Mat.Lava, melting: 3, ease: .3f),
+            new Material("piedra",  Kind.Static,  10,    0,    0,    0,        0x5a5563, 22, eaten: .006f, loosens: Mat.Sand, tough: 10, melts: Mat.Lava, melting: 3, ease: .3f),
             new Material("arena",  Kind.Powder,  6,     0,    0,    0,        0xc9a86a, 26, eaten: .02f, melts: Mat.MoltenGlass, melting: 2, ease: .5f),
             new Material("agua", Kind.Liquid,  4,     8,    .06f, .15f,     0x2f4f4a, 2, eaten: .06f, resists: 5, hides: .52f),
             new Material("aceite",   Kind.Liquid,  1,     3,    .3f,  .35f,     0x8c7226, 2, 60, .6f, hides: .8f),
@@ -116,10 +120,10 @@ namespace Core
 
             new Material("tierra", Kind.Static,  4.8f,  0,    0,    0,        0x5d4030, 22, eaten: .03f, loosens: Mat.Soil, warms: 0.04f),      // any shot digs it
             new Material("arcilla", Kind.Static, 5.2f,  0,    0,    0,        0x9a5f45, 14, eaten: .002f, loosens: Mat.Soil, tough: 6, warms: 0.06f),      // fire bakes it into stone; acid hardly bites it
-            new Material("granito", Kind.Static, 11,    0,    0,    0,        0x7f7478, 26, eaten: .002f, stands: .3f, loosens: Mat.Gravel, tough: 13, melts: Mat.Lava, melting: 3, ease: .15f, warms: 0.16f),
-            new Material("mármol", Kind.Static,  7,     0,    0,    0,        0xd3d0cc, 14, eaten: .05f, stands: .6f, loosens: Mat.Gravel, snaps: 19, tough: 9, melts: Mat.Lava, melting: 3, ease: .3f, fizzes: Mat.Heavy, warms: 0.16f),      // with acid it froths, and what comes off smothers fire
-            new Material("obsidiana", Kind.Static, 6.5f, 0,   0,    0,        0x1c1826, 12, stands: .4f, loosens: Mat.Gravel, snaps: 9, tough: 14, melts: Mat.Lava, melting: 2, ease: .3f, warms: 0.12f),      // hard to dig, easy to crack; no acid touches it
-            new Material("oro",    Kind.Static,  15,    0,    0,    0,        0xe0a92e, 16, stands: .5f, loosens: Mat.GoldDust, resists: 1, lasts: 138, tough: 8, melts: Mat.MoltenGold, warms: 0.9f),      // soft, and no acid touches it
+            new Material("granito", Kind.Static, 11,    0,    0,    0,        0x7f7478, 26, eaten: .002f, stands: .85f, loosens: Mat.Gravel, tough: 13, melts: Mat.Lava, melting: 3, ease: .15f, warms: 0.16f),
+            new Material("mármol", Kind.Static,  7,     0,    0,    0,        0xd3d0cc, 14, eaten: .05f, loosens: Mat.Gravel, snaps: 19, tough: 9, melts: Mat.Lava, melting: 3, ease: .3f, fizzes: Mat.Heavy, warms: 0.16f),      // with acid it froths, and what comes off smothers fire
+            new Material("obsidiana", Kind.Static, 6.5f, 0,   0,    0,        0x1c1826, 12, loosens: Mat.Gravel, snaps: 9, tough: 11, melts: Mat.Lava, melting: 2, ease: .3f, warms: 0.12f),      // hard to dig, easy to crack; no acid touches it
+            new Material("oro",    Kind.Static,  15,    0,    0,    0,        0xe0a92e, 16, stands: .8f, loosens: Mat.GoldDust, resists: 1, lasts: 138, tough: 8, melts: Mat.MoltenGold, warms: 0.9f),      // soft, and no acid touches it
             new Material("plata",  Kind.Static,  9.5f,  0,    0,    0,        0xc6ccd6, 14, eaten: .015f, stands: .4f, loosens: Mat.SilverDust, resists: 1, lasts: 200, tough: 9, melts: Mat.MoltenSilver, mirror: true, warms: 1),      // a mirror for lasers
             new Material("cobre",  Kind.Static,  8.6f,  0,    0,    0,        0xb8663a, 14, eaten: .04f, stands: .35f, loosens: Mat.CopperDust, resists: 1, lasts: 90, tough: 10, melts: Mat.MoltenCopper, warms: 1),      // electrified, it makes magnetism
             new Material("diamante", Kind.Static, 4.6f, 0,    0,    0,        0xa8e4ee, 14, stands: .15f, loosens: Mat.DiamondDust, tough: 16, melts: Mat.Coal, melting: 3, ease: .1f, warms: 1),      // nothing digs it; radiation makes it shine
@@ -180,7 +184,7 @@ namespace Core
             new Material("acero derretido", Kind.Liquid, 7.61f, 5, .3f, .25f, 0xffd08a, 6, harm: 100, resists: 1, lasts: 138, life: 150, spread: 100, hides: .88f, shines: 0x693f1e, sets: Mat.Steel, quenched: Mat.SteelDust, warms: .6f),
             // any metals together: see Alloy
             new Material("aleación", Kind.Liquid, 9, 5, .3f, .25f,          0xffa860, 6, harm: 100, resists: 2, lasts: 60, hides: .88f, shines: 0x5c391f, sets: Mat.Slag, quenched: Mat.SlagDust, warms: .6f),
-            new Material("escoria", Kind.Static, 7.5f, 0, 0, 0,             0x4a4038, 18, eaten: .1f, stands: .8f, loosens: Mat.SlagDust, snaps: 10, resists: 4, tough: 8, melts: Mat.Alloy, warms: 0.25f),
+            new Material("escoria", Kind.Static, 7.5f, 0, 0, 0,             0x4a4038, 18, eaten: .1f, loosens: Mat.SlagDust, snaps: 10, resists: 4, tough: 8, melts: Mat.Alloy, warms: 0.25f),
             new Material("polvo de escoria", Kind.Powder, 7.2f, 0, 0, 0,    0x453b34, 44, eaten: .1f, resists: 4, melts: Mat.Alloy, warms: .25f),
 
             // for now it is as wood in everything, but for what comes off as it burns (see Burn)
@@ -190,12 +194,13 @@ namespace Core
 
             new Material("costra", Kind.Static, 3.4f, 0, 0, 0,              0x7b4a30, 24, 160, .12f, eaten: .04f, loosens: Mat.FungusDust, tough: 5, warms: 0.03f),      // what the mites cover the rock with: it burns, and any shot goes through it
             new Material("chapa", Kind.Static, 7.8f, 0, 0, 0,               0x4a6078, 14, eaten: .02f, stands: .22f, loosens: Mat.Filings, resists: 1, lasts: 138, tough: 12, melts: Mat.Molten, magnetic: true, warms: 0.5f),      // the Company's: metal, painted
-            new Material("hormigón", Kind.Static, 9, 0, 0, 0,               0x6b716d, 18, eaten: .0006f, stands: .45f, loosens: Mat.Gravel, tough: 12, melts: Mat.Lava, melting: 3, ease: .2f, warms: 0.08f),
+            new Material("hormigón", Kind.Static, 9, 0, 0, 0,               0x6b716d, 18, eaten: .0006f, stands: .7f, loosens: Mat.Gravel, tough: 12, melts: Mat.Lava, melting: 3, ease: .2f, warms: 0.08f),
             new Material("chapa oxidada", Kind.Static, 7.2f, 0, 0, 0,       0x925838, 22, eaten: .06f, stands: .5f, loosens: Mat.Filings, resists: 3, lasts: 60, tough: 9, melts: Mat.Molten, magnetic: true, warms: 0.35f),      // years of damp: it gives sooner than metal
-            new Material("azulejo", Kind.Static, 6.4f, 0, 0, 0,             0x98a8a2, 16, eaten: .001f, stands: .6f, loosens: Mat.Gravel, tough: 9, melts: Mat.Lava, melting: 3, ease: .3f, warms: 0.06f),
-            new Material("roca picada", Kind.Static, 10, 0, 0, 0,           0x535660, 22, eaten: .006f, stands: .62f, loosens: Mat.Gravel, tough: 10, melts: Mat.Lava, melting: 3, ease: .3f),
-            new Material("suelo vidriado", Kind.Static, 6.5f, 0, 0, 0,      0x34303a, 16, stands: .5f, loosens: Mat.Gravel, tough: 11, melts: Mat.Lava, melting: 2, ease: .3f, warms: 0.12f),      // ground that melted under a fall and set again
+            new Material("azulejo", Kind.Static, 6.4f, 0, 0, 0,             0x98a8a2, 16, eaten: .001f, loosens: Mat.Gravel, tough: 9, melts: Mat.Lava, melting: 3, ease: .3f, warms: 0.06f),
+            new Material("roca picada", Kind.Static, 10, 0, 0, 0,           0x535660, 22, eaten: .006f, loosens: Mat.Gravel, tough: 10, melts: Mat.Lava, melting: 3, ease: .3f),
+            new Material("suelo vidriado", Kind.Static, 6.5f, 0, 0, 0,      0x34303a, 16, loosens: Mat.Gravel, tough: 11, melts: Mat.Lava, melting: 2, ease: .3f, warms: 0.12f),      // ground that melted under a fall and set again
             new Material("piedra del umbral", Kind.Static, 14, 0, 0, 0,     0x565063, 20, stands: 0, tough: 1000, warms: 0),      // about the way out: nothing here digs it, breaks it, melts it nor eats it
+            new Material("sangre", Kind.Liquid, 4.1f, 6, .12f, .3f,         0x7a1014, 3, eaten: .06f, resists: 4, hides: .8f),      // water in all it does, but thicker
         };
     }
 }

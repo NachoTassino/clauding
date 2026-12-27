@@ -37,7 +37,7 @@ Agregados después, en tres tandas de cinco (más dos que salen de las reaccione
 
 | Material | Clase | Reacciones |
 |---|---|---|
-| Vidrio | sólido, 6 | el ácido no lo toca y no conduce; la lava y la termita lo derriten; una explosión lo vuelve arena |
+| Vidrio | sólido, 6 | el ácido no lo toca y no conduce; la lava y la termita lo derriten; una explosión lo borra |
 | Vidrio derretido | líquido, 5 | fragua como vidrio; en agua se quiebra en arena |
 | Cristal de energía | sólido, 5 | guarda la electricidad que recibe (brilla según cuánto tiene) y al llenarse la suelta toda de golpe |
 | Mercurio | líquido, 13 | lo más pesado: flotan hasta piedra y metal; conduce como el metal |
@@ -54,6 +54,7 @@ Agregados después, en tres tandas de cinco (más dos que salen de las reaccione
 | Vapor ácido | gas | sale del ácido molecular caliente, **no del ácido común** (pedido del usuario: destrozaba el mapa); come techos (vidrio no) y cae como ácido |
 | Electricidad | energía | suelta: chispas que saltan a lo que conduce. Adentro (`charge`): corre por metal, arena de metal y mercurio, menos por salmuera y ácido, poco por agua; enciende lo que arde; en la arena deja hilos de vidrio |
 | Frío | energía | cae como nieve: congela agua, fragua lo derretido, apaga fuego, condensa vapor; se gasta. Lo que se forma solo (hielo, piedra, metal, vidrio) se suelta si no se sostiene en nada; lo dibujado queda |
+| Sangre | líquido, 4,1 | hace todo lo que el agua, más espesa: hierve, se congela, apaga; mancha a quien la toca |
 | Magnetismo | energía | atrae arena de metal y objetos de metal mientras dura; el terreno de metal no se mueve |
 
 ### Piedras, minerales y sus polvos
@@ -172,7 +173,7 @@ Caminar por el agua no genera ninguna partícula. Los valores de arranque se aju
 
 Vidrio y hielo (`Breaking.cs`; cuánto aguanta cada uno es `snaps` en la ficha: 7 y 17 m/s para algo de peso medio). Cuenta la velocidad del choque y el peso de lo que golpea. Las grietas salen del punto del golpe y llegan más lejos cuanto más fuerte: uno justo saca una esquina, uno fuerte lo destroza. Pedazos chicos cerca y grandes lejos, siempre con bordes quebrados. Un bloque de vidrio se rompe al caer de unas 13 celdas; uno de hielo, de unas 33 o más. Cuánto aguanta todo una caída se cambia en un solo número, `Blows.Higher`.
 
-- Los pedazos son objetos y se vuelven a romper mientras tengan 90 celdas o más. Los de menos de 24, y el ancho de las grietas, se hacen polvo: un tercio queda como arena o agua, el resto se pierde.
+- Los pedazos son objetos y se vuelven a romper mientras tengan 90 celdas o más. Los de menos de 24, y el ancho de las grietas, desaparecen; del hielo un tercio queda como agua, el resto se pierde.
 - También se rompe lo fijo (ventanas, paredes de hielo) cuando lo golpea un objeto. Lo que golpea sigue con buena parte de su velocidad, y lo que queda sin apoyo se cae.
 - El **jugador** rompe lo fino al correr, saltar o caer contra eso: vidrio de menos de 10 celdas (su ancho) y hielo de menos de 5. Cuanto más grueso, más rápido tiene que llegar. Estar parado o apoyarse no rompe nada; no se lastima.
 - El tanque de ácido no se rompe a golpes: tiene su vida, como los otros barriles.
@@ -199,6 +200,9 @@ Control propio, **no** un cuerpo rígido (así es en Noita). Misma gravedad que 
 - **Para un gas casi no está:** el gas lo atraviesa, se nivela a sus dos lados y se cierra detrás; al caminar empuja apenas un poco. Los objetos sí lo frenan.
 - La corriente lo arrastra.
 - Con la tecla abajo se hunde a voluntad mientras la mantenga.
+- **Se agacha** (pedido, 2026-12-27): en el piso, con la tecla abajo apretada mide 20 celdas en vez de 34 y va a menos de la mitad de velocidad. Si no hay lugar para pararse, sigue agachado.
+- **Patea** (pedido, 2026-12-27; `game/Kick.cs`): con F, lo que tiene adelante hasta 15 celdas sale volando hacia arriba y adelante. La fuerza es una sola, dividida por el peso: una caja de madera va a unos 16 m/s, una de piedra a 4. También a criaturas (4 de daño) y cadáveres.
+- **Sus propios disparos lo lastiman** (pedido, 2026-12-27; `Actors.Struck`): si ya salieron de él y vuelven, con todo su daño, y si estallan cerca. No los que trabajan pegados al arma (excavadores, martillo) ni los que espera a que estallen solos. Correr detrás de uno lento no lastima.
 - Teclas: A y D para moverse, espacio para saltar y nadar hacia arriba, S para nadar hacia abajo, G lo lleva al mouse (para probar).
 
 ## Reacciones
@@ -229,7 +233,7 @@ Como en Noita: cada líquido cubre un porcentaje del cuerpo, y todos juntos no p
 | Mancha | De qué viene | Qué hace |
 |---|---|---|
 | Mojado | agua, salmuera | no se prende fuego; la electricidad daña un 50% más |
-| Ensangrentado | herir de cerca | no se prende fuego; 5% de que un disparo pegue x5 |
+| Ensangrentado | herir de cerca, tocar sangre | no se prende fuego; 5% de que un disparo pegue x5 |
 | Aceitado | aceite; herir máquinas de cerca | resbala; arde el triple de tiempo |
 | Intoxicado | ácido, ácido molecular, mercurio | pierde 2% de la vida máxima cada segundo y medio, hasta quedar en 5% |
 | Helado | líquido congelante | más lento; si además está mojado, se congela |
@@ -297,6 +301,10 @@ Un material nuevo entra solo: todos los pares de materiales; cada objeto y el ju
 - **Las que trepan** no chocan con su caja sino con el centro del cuerpo: buscan lo que tienen cerca, se quedan siempre a la misma altura de eso y avanzan por el borde, sea piso, pared o techo. El camino solo dice si van para un lado o para el otro. El minero perfora también granito y obsidiana, pero no acero.
 - **Cómo llegan** (`game/Nav.cs`): buscan camino en un mapa de cuadros de 8 × 8 celdas que se actualiza con el terreno. Las que caminan suben escalones, saltan y se dejan caer; otras van por paredes y techos, vuelan o cavan. El ciempiés abre paso en lo blando; el minero, también en la piedra.
 - **Cuánto insisten** (pedido, 2026-12-27): al perderlo de vista siguen su rastro (`follows`: 15 segundos, 25 los desbocados, 40 los acechadores, un minuto los infectados), y recién después van a donde lo perdieron. Las que tienen garras (`claws`) suben por las paredes; las que tienen `jets`, por el aire; las que trepan cruzan de una pared a otra de un salto. Todo salto se prueba entero antes de darlo (`Arc`), y si no hay ninguno que llegue, siguen a pie. `game/HuntTest.cs` mide cuántas llegan a él en las cuevas: antes, de 2 a 3 de cada 9; ahora, de 6 a 9.
+- **Sangran** (pedido, 2026-12-27; `bleeds`): al herirlas sale de verdad lo que llevan adentro, vivas o muertas. Las orgánicas, sangre; el ácaro corrosivo, el hinchado, el escupidor y la madre, ácido, y ninguna de esas se daña con ácido; las máquinas, aceite; los gólems, su polvo, nieve o lava.
+- **Los cuerpos se cortan** (pedido, 2026-12-27; `Remains.Cut`): los disparos a un cadáver suman; al llegar a su tope, la pieza se suelta por la articulación más cercana o se parte en dos por donde pasó el tiro. Hasta 16 pedazos más que al morir. Se guardan cortados.
+- **El infectado tarda un segundo en levantarse** (`Remains.Lift`): tiembla, y sus piezas vuelven a su lugar. Si mientras tanto le arrancan algo, cae de nuevo.
+- **Ácaros** (pedido, 2026-12-27): no saltan hasta dos segundos después de tocar una superficie (`landed`), y los que están en un nido o al lado de uno no salen de él (`nest`): persiguen solo lo que entra.
 - **Particularidades**: el que espera solo se mueve si no lo mirás; el acechador espera quieto; el del velo casi no se ve; el petardo es una bomba; la madre pare ácaros; el coro y el ojo traen derivas.
 - Viven hasta 1500 celdas del jugador; más lejos quedan dormidas. No más de 160 a la vez. Se guardan con la partida.
 - **Al morir** (`game/Remains.cs`) el cuerpo queda en piezas sólidas, de 4 a 14, unidas por articulaciones con tope; torretas, drones, gólems, prisma y catedral se desarman en pedazos sueltos. Cae como estaba y hacia donde lo empujó lo que lo mató. Choca con el terreno y los objetos, rueda, flota si es de carne y se hunde si es de hierro o piedra; una explosión cerca le arranca partes. **No ocupa lugar**: ni el jugador, ni las criaturas, ni el agua chocan con él; el jugador y las criaturas lo arrastran un poco al pasar y los disparos lo atraviesan y lo empujan. Quieto no cuesta nada; no se mueven más de 14 a la vez. Dura 25 segundos y se guarda con la partida. El jugador muere igual.
@@ -333,14 +341,14 @@ Con **Shift** apretado, el pincel y la goma hacen trazos rectos: horizontales, v
 
 `Sim/Blast.cs`. Un **círculo de 105 celdas de radio**, igual para todos los barriles. Todo lo que hace termina en ese borde, y lo que aguanta en pie protege lo que tiene detrás.
 
-- **Terreno:** cada material se rompe hasta una parte del radio según su resistencia: piedra 62% (65 celdas), metal 25% (26), el resto hasta el borde. **No deja escombros** (pedido, 2026-12-26): lo que rompe desaparece. Solo del oro un tercio vuela como polvo, que es del jugador. 
+- **Terreno:** cada material se rompe hasta una parte del radio según su resistencia: piedra, obsidiana, mármol y casi todo lo del terreno hasta el borde, así el agujero es tan grande como la explosión (pedido, 2026-12-27); granito 85%, hormigón 70%, metal 25%, acero 12%. **No deja escombros** (pedido, 2026-12-26): lo que rompe desaparece. Solo del oro un tercio vuela como polvo, que es del jugador. 
 - **Onda expansiva:** empuja en círculo todo lo suelto, con una curva más suave que la del daño (pega fuerte más lejos). A cada columna de líquido o polvo le saca la parte de arriba, más cuanto más cerca y más liviano, y la amontona más afuera, todavía en movimiento: cerca baja el nivel y alrededor queda una cresta que sigue sola. Al agua le baja más de la mitad del nivel al lado; al mercurio, un cuarto; la arena se corre poco. Los gases se corren derecho hacia afuera. No se pierde nada.
 - En un líquido más hondo que el círculo no hay cresta: se abre una burbuja de hasta 41 celdas y lo que había sale por arriba en gotas. El congelante, al agua, la congela donde está.
 - **Objetos:** se rompen hasta la mitad de lo que se rompería el terreno de su material. Más lejos, los **empuja**: el mismo impulso para todos, proporcional a la cercanía y dividido por su masa; si no alcanza para moverlos a 2,5 m/s, no se mueven.
 - **Daño** (jugador y barriles por igual), aparte del que haga después lo que suelta: 125 × cercanía², o sea que pegado al barril mata o casi, a mitad de camino saca 31 y en el borde 0.
 - **Jugador:** además lo empuja, según la cercanía.
 - **Lo que suelta** son dos datos del barril: la materia que le quedaba adentro y una energía. Otro tipo de barril es otra fila con otro par.
-- **Pólvora:** usa la misma explosión, con un radio de 5,6 + 4,76 × √granos: cuentan los que están **amontonados** alrededor del que estalla, no los conectados. Un grano, 10; 64, 43; desde unos 440, los 105 de un barril (lo que sobra estalla después). La fuerza baja con el tamaño, y las chicas no marcan la piedra. Un reguero fino es una mecha: se quema de a poco, a unas 160 celdas por segundo, y enciende el montón del final. El **sodio** en agua sigue grano por grano, con explosiones de 5 a 8.
+- **Pólvora:** usa la misma explosión, con un radio de 5,6 + 4,76 × √granos: cuentan los que están **amontonados** alrededor del que estalla, no los conectados. Un grano, 10; 64, 43; desde unos 440, los 105 de un barril (lo que sobra estalla después). La fuerza baja con el tamaño, y el agujero es tan grande como cada una. Un reguero fino es una mecha: se quema de a poco, a unas 160 celdas por segundo, y enciende el montón del final. El **sodio** en agua sigue grano por grano, con explosiones de 5 a 8.
 - El jugador lanzado por una explosión conserva el envión hasta tocar el piso.
 - **La onda** (pedido, 2026-12-26; `App.Waves`): sale del centro y llega a dos veces y media lo que rompe, en un quinto de segundo. Tira todo lo que encuentra en el momento en que lo alcanza: al jugador, a las criaturas según lo que pesan, los cadáveres, los objetos, los disparos en el aire, y levanta polvos y líquidos de la superficie. Se debilita con la distancia, una pared la frena, y **no lastima**.
 - **Hasta dónde llega** lo marca un aro de chispas que se frenan juntas en el borde (pedido, 2026-12-27).
@@ -417,6 +425,7 @@ Todo lo que va sobre el juego es del traje: chapas de casco con óxido y remache
 - **Arriba a la izquierda:** cuatro armas y cuatro ítems. Debajo de cada arma, su energía (amarillo, como la batería del panel) o su recarga (rojo); debajo de la aspiradora, cuánto tiene y de qué color.
 - **Arriba a la derecha** (`game/Vitals.cs`): vida, plasma, la batería del arma que hay en la mano, aire solo cuando falta, y oro. Con menos de 30% la vida late. Debajo, las mejoras y las manchas; al apuntarles con el mouse dicen qué hacen.
 - **Sin instrucciones:** no hay textos que expliquen teclas sobre el juego ni en los menús. Están en Opciones, Controles. Solo aparece la tecla E al lado de algo que se puede usar.
+- **Lo que hay en el piso** (pedido, 2026-12-27; `Decor.cs`): un módulo proyecta un holograma de su icono; un arma tiene el borde iluminado y un reflejo que la recorre. La ficha de lo que tiene cerca es un 20 % más chica que en el inventario y va arriba del jugador, nunca encima.
 - **Inventario (TAB):** suma la mochila, en una fila tan alta como las armas, y la ficha de cada arma. Los nombres van en la letra del traje; lo que hay que leer, en la común.
 
 ## Inventario

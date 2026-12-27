@@ -86,7 +86,7 @@ public partial class App
         {
             var w = waves[k]; float reach = w.r * Reaches, from = reach * w.age / Takes, to = reach * (w.age + 1) / Takes, punch = Cells.Punch(w.force); var wide = (w.x, w.y, Mathf.Max(1, (int)reach), w.force); var at = new Vector2(w.x + .5f, w.y + .5f);
             grid.Gust(w.x, w.y, reach, w.force, from, to); actors.Blown(wide, from, to, 5.2f * punch); bodies.Blown(wide, from, to);
-            if (!player.Dead) { var d = Heart - at; float far = d.magnitude; if (far >= from && far < to) { float power = grid.Power(wide, player.Cx, player.Cy, player.Cx + Player.Wide - 1, player.Cy + Player.Tall - 1); if (power > 0) { float much = 3.4f * punch * power; d /= Mathf.Max(1, far); player.Thrust(d.x * much, (Mathf.Max(d.y, -.1f) + .55f) * much, true); } } }
+            if (!player.Dead) { var d = Heart - at; float far = d.magnitude; if (far >= from && far < to) { float power = grid.Power(wide, player.Cx, player.Cy, player.Cx + Player.Wide - 1, player.Cy + player.High - 1); if (power > 0) { float much = 3.4f * punch * power; d /= Mathf.Max(1, far); player.Thrust(d.x * much, (Mathf.Max(d.y, -.1f) + .55f) * much, true); } } }
             foreach (var s in shots.list) { var d = s.at - at; float far = d.magnitude; if (far < from || far >= to || s.age == 0 || s.kind.Stays || s.kind.cuts > 0 || s.kind.eats > 0) continue; int x = Mathf.FloorToInt(s.at.x), y = Mathf.FloorToInt(s.at.y); s.speed += d / Mathf.Max(1, far) * (5 * punch * grid.Power(wide, x, y, x, y)); }
             w.age++; if (w.age >= Takes) waves.RemoveAt(k); else waves[k] = w;
         }
