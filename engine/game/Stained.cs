@@ -25,11 +25,13 @@ public partial class App
     }
     void Learn((string name, string about) what) { if (steps < lesson.until && steps > lesson.until - 9999 || !learnt_.Add(what.name)) return; lesson = (what.name, what.about, steps + 300); }
 
-    // over his life, from that row up; each with how much of him it covers, or of its time is left
-    void Tell(int row)
+    // under how he is, one after another: its name, and how much of him it covers, or of its time is left
+    void Tell(int x, int y)
     {
-        var s = player.stains; if (player.Dead) return; void One(string name, float share, uint hue) { var c = Rgb(hue); bar.Gauge(row++, share, name + "  " + Mathf.Max(1, Mathf.RoundToInt(share * 100)) + "%", Color.Lerp(c, Color.black, .62f), Color.Lerp(c, Color.black, .34f)); }
-        if (s.frozen > 0) One(Frozen_.name, s.frozen / (float)Stains.Ice, 0x8cc8ec); else if (s.stuck > 0) One(Shocked_.name, s.stuck / (float)Stains.Stun, 0x58c8ff); if (s.burning > 0) One(Burning_.name, Mathf.Min(1, s.burning / (float)Stains.Burns), 0xff7a20); foreach (var one in Stain.All) if (s.Has(one)) One(one.name, s.much[one.at], one.hue);
-        if (steps < lesson.until && Event.current.type == EventType.Repaint) { bar.Sign(new Vector2(Screen.width / 2f, 104 * bar.Scale), lesson.name, true); bar.Sign(new Vector2(Screen.width / 2f, 124 * bar.Scale), lesson.about, false); }
+        var s = player.stains; if (player.Dead) return; void One(string name, float share, uint hue) { Hud.Fill(x + 1, y, Panel_ - 2, 14, new Color(.03f, .035f, .05f, .78f)); Hud.Fill(x + 1, y + 12, Panel_ - 2, 2, new Color(0, 0, 0, .6f)); Hud.Fill(x + 1, y + 12, Mathf.Max(1, Mathf.Round((Panel_ - 2) * share)), 2, Hud.Of(hue)); Hud.Lamp(x + 6, y + 5, hue, 1); Hud.Say(name, x + 13, y + 1, Hud.Pale); Hud.Number(Mathf.Max(1, Mathf.RoundToInt(share * 100)), x + Panel_ - 5, y + 4, Hud.Pale, true, true); y += 16; }
+        if (s.frozen > 0) One(Frozen_.name, s.frozen / (float)Stains.Ice, 0x8cc8ec); else if (s.stuck > 0) One(Shocked_.name, s.stuck / (float)Stains.Stun, 0x58c8ff); if (s.burning > 0) One(Burning_.name, Mathf.Min(1, s.burning / (float)Stains.Burns), 0xff7a20); foreach (var one in Stain.All) if (s.Has(one)) One(one.name, s.much[one.at], Bright(one.hue));
+        if (steps < lesson.until) { bar.Sign(new Vector2(Screen.width / 2f, 104 * bar.Scale), lesson.name, true); bar.Sign(new Vector2(Screen.width / 2f, 124 * bar.Scale), lesson.about, false); }
     }
+    // (oil and blood are too dark to be seen as a line)
+    static uint Bright(uint c) { float r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, most = Mathf.Max(r, Mathf.Max(g, b)); if (most >= 190) return c; float by = 190 / most; return (uint)(r * by) << 16 | (uint)(g * by) << 8 | (uint)(b * by); }
 }

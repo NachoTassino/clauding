@@ -91,6 +91,7 @@ public class Toolbar
     Rect Place(Button b) => b.quick >= 0 ? Quick(b.quick) : b.place;
     bool Seen(Button b) => b.tab < 0 || b.tab == open;
     // `at` as the GUI has it: from the top left
+    public float Foot => low ? 0 : Tall * Scale;     // how low what goes along the top comes
     public bool bare;                                // nothing of it is there but the words along the bottom
     public bool Covers(Vector2 at)
     {
@@ -149,20 +150,6 @@ public class Toolbar
     }
 
     void Box(Rect at, Color colour) { GUI.color = colour; GUI.DrawTexture(at, white); GUI.color = Color.white; }
-
-    // the player's health and fuel, at the bottom right, one over the other; from the colour of empty to that of full
-    public void Gauge(int row, float share, string text, Color empty, Color full)
-    {
-        var keep = GUI.matrix;
-        GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
-        var frame = new Rect(Screen.width / Scale - 214, Screen.height / Scale - 46 - row * 27, 200, 22); Styles();
-        Box(new Rect(frame.x - 1, frame.y - 1, frame.width + 2, frame.height + 2), new Color(.75f, .76f, .82f));
-        Box(frame, new Color(.08f, .08f, .1f));
-        Box(new Rect(frame.x, frame.y, frame.width * share, frame.height), Color.Lerp(empty, full, share));
-        big.normal.textColor = Color.white;
-        GUI.Label(frame, text, big);
-        GUI.matrix = keep;
-    }
 
     // a grid over the room, whose bottom left corner is at (x, bottom): a faint line every ten cells and a clear one every fifty
     public void Grid(float x, float bottom, int scale, int w, int h)
@@ -253,7 +240,7 @@ public class Toolbar
     // at the top left, under the tabs, or the weapons: how the game goes (see Meter)
     public void Panel(List<(string what, string is_, int bad)> rows)
     {
-        if (rows.Count == 0) return; var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1)); float y = (low ? Screen.width * (124 / 1920f) / Scale : Tall) + 10; const float High = 17;
+        if (rows.Count == 0) return; var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1)); float y = (low ? 48 * Hud.T / Scale : Tall) + 10; const float High = 17;
         Frame(new Rect(10, y, 176, rows.Count * High + 10), Line, new Color(.03f, .035f, .045f, .82f)); y += 5; foreach (var (what, is_, bad) in rows)
         {
             // (letter by letter: each new number would be another picture to make)

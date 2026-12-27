@@ -406,6 +406,14 @@ El daño y la vida son siempre **números enteros**. Si un modificador, la dista
 
 Sobre lo que recibe daño (muñecos, barriles y el jugador, aunque sea inmortal) flota un **número** (`Harms.cs`). Mientras entre un golpe y el siguiente pase menos de 1,5 s, es el mismo y va sumando; después sube, se apaga, y el próximo empieza de cero. Lo que un barril pierde solo no se cuenta. Es rojo, de 4 × 6 puntos con una sombra negra debajo (dado con una imagen); los dígitos están dibujados en `Toolbar.Figures`.
 
+## Pantalla
+
+Todo lo que va sobre el juego es del traje: chapas de casco con óxido y remaches, huecos con las cosas adentro, tubos de celdas que se encienden y la letra Nullspeed Dot, hecha por el usuario (`moodboard/font`), punto por punto. Las piezas están en `game/Hud.cs`: se pintan solas al tamaño que haga falta, en puntos como las celdas del juego (2 píxeles desde 1350 de ancho, 3 desde 2250). No hay imágenes que mantener.
+
+- **Arriba a la izquierda:** cuatro armas y cuatro ítems. Debajo de cada arma, su energía (celeste) o su recarga (ámbar); debajo de la aspiradora, cuánto tiene y de qué color.
+- **Arriba a la derecha** (`game/Vitals.cs`): vida, plasma, energía de lo que hay en la mano, aire solo cuando falta, oro y nivel. Un golpe deja en blanco lo perdido por un momento; con menos de 30% la vida late. Debajo, las mejoras y las manchas.
+- **Inventario (TAB):** suma la mochila y la ficha de cada arma. Los nombres van en la letra del traje; lo que hay que leer, en la común.
+
 ## Inventario
 
 Con el orden del de Noita (`Sim/Pack.cs` la lógica, `Menu.cs` la pantalla): arriba, **4 armas**, **4 ítems** a mano y la **mochila** de 16 lugares. En la mochila entra todo menos las armas; en las ranuras de un arma, solo proyectiles y módulos. Al soltar algo sobre un lugar ocupado, los dos se intercambian si cada uno puede ir donde estaba el otro.

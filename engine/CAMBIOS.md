@@ -25,6 +25,7 @@
 - Menos tirones: al correr por la superficie, al llegar a la sala del portal, al usar la aspiradora y al avanzar el mapa.
 - En una partida, dibujar, el catálogo de armas y las teclas de prueba (I, N, O, Y, X, F, B, C, G) andan solo con el modo debug (F10). En la sala de pruebas, siempre.
 - En una partida, el clic derecho del inventario deja la cosa en el piso, y se puede volver a levantar. Antes la borraba.
+- Pantalla nueva: chapa gastada, barras de celdas y letra propia. Vida, plasma, energía, aire y oro arriba a la derecha, con las mejoras y las manchas debajo; armas e ítems arriba a la izquierda. La mochila se ve solo en el inventario (TAB). Cada tipo de arma tiene su dibujo.
 - 36 perks, que se conservan de un nivel al otro y se guardan con la partida.
 - Las partidas guardadas en un nivel con la 0.2.0 no se pueden abrir: la sala del portal cambió de forma.
 

@@ -189,14 +189,4 @@ public partial class App
             int rows = p.cost == "" ? 2 : 3; bar.Sign(over - new Vector2(0, Line(rows)), Input.Name(KeyCode.E) + "  " + p.name, true); bar.Sign(over - new Vector2(0, Line(rows - 1)), p.about, true); if (p.cost != "") bar.Sign(over - new Vector2(0, Line(rows - 2)), "Contra: " + p.cost, false);
         }
     }
-    readonly Dictionary<Perk, Texture2D> badges = new Dictionary<Perk, Texture2D>();
-    // those he has, over the bars; and what one does, with the mouse on it
-    void Worn()
-    {
-        float s = bar.Scale; int n = 0; foreach (var p in perks.order)
-        {
-            if (!badges.TryGetValue(p, out var pic)) badges[p] = pic = Toolbar.Icon(p.icon); var at = new Rect(Screen.width - (214 - n % 8 * 25.4f) * s, Screen.height - (46 + 5 * 27 + n / 8 * 26 - 2) * s, 22 * s, 22 * s); n++; GUI.Fill(at, new Color(.05f, .06f, .08f, .85f)); var c = Rgb(p.hue); GUI.color = new Color(c.r / 255f, c.g / 255f, c.b / 255f); GUI.DrawTexture(new Rect(at.x + 2 * s, at.y + 2 * s, 18 * s, 18 * s), pic); GUI.color = Color.white; if (perks[p] > 1) bar.Sign(new Vector2(at.x + 18 * s, at.y + 18 * s), "" + perks[p], false);
-            var m = Pointer; if (m.x < at.x || m.y < at.y || m.x > at.x + at.width || m.y > at.y + at.height) continue; bar.Sign(new Vector2(Screen.width - 330 * s, at.y - 34 * s), p.name, true); bar.Sign(new Vector2(Screen.width - 330 * s, at.y - 17 * s), p.about + (p.cost == "" ? "" : ". Contra: " + p.cost), false);
-        }
-    }
 }
