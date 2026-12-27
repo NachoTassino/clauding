@@ -18,23 +18,25 @@ BEFORE YOU START
 
 CONTROLS
   A and D        walk                    SPACE      jump; held, fly
-  S              sink                    E          eraser; shooting, pick up
-  click          use the tool            wheel      size of the brush
-  right click    erase                   SHIFT      straight stroke
-  CTRL           switch to shooting      TAB        inventory, weapons, catalogue
-  B              drop a crate            G          bring the player to the mouse
-  F              change the backdrop     Z          see further
-  C              restart the room        ESC        pause and options
-  Y              take the dark away, or bring it back
-  F1 to F8       categories            1 to 0     what is at hand (over something in
-  O              they leave you alone              the panel: keep it at hand)
+  S              sink                    E          pick up, take, use a capsule
+  click          fire                    1 to 8     weapons (1 to 4) and items (5 to 8)
+  TAB            inventory               M          see the whole map, for now
+  Z              see further             ESC        pause and options
+
+  With the vacuum in your hands: click sucks up powder, right click blows it out.
+  In the inventory, drag parts to the slots of a weapon. Right click leaves a thing on
+  the ground. Keys are changed in Options > Controls.
+
+  In the sandbox, also, CTRL switches between shooting and drawing with the materials
+  of the tabs above, and TAB brings a catalogue with every weapon, projectile and
+  module. In the level, F10 turns that on (debug mode).
 
 
 THE LEVEL
-  Weapons and parts lying about are picked up with E while shooting (CTRL switches
-  between drawing and shooting). With no room left, a weapon swaps with the one in your
-  hand. The portal is in a sealed room: its doors are veils of light that only you can
-  cross. M shows the whole map, for now.
+  You go down through the caves to the portal: the white dot that goes round you always
+  points at it. Weapons and parts on the ground and on altars are picked up with E. In
+  the room of the portal you choose one of three upgrades, heal once, and for gold the
+  nameless god changes the three. If you die, the run is over and it is erased.
 
 
 REPORTING
@@ -47,7 +49,6 @@ REPORTING
 
 WE KNOW ALREADY
   - A game saved in a level of an earlier version cannot be opened.
-  - Gold is good for nothing yet.
   - There is no sound or music.
   - With a lot moving, or few cores, it slows down.
   - Once in a while an object or the player ends up one cell off.

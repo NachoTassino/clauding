@@ -157,7 +157,7 @@ namespace Engine
         public float x, y, width, height;
         public Rect(float x, float y, float width, float height) { this.x = x; this.y = y; this.width = width; this.height = height; }
         public Rect(Vector2 at, Vector2 size) : this(at.x, at.y, size.x, size.y) { }
-        public float xMin => x; public float yMin => y; public float xMax => x + width; public float yMax => y + height;
+        public float xMax => x + width; public float yMax => y + height;
         public Vector2 center => new Vector2(x + width / 2, y + height / 2); public Vector2 size => new Vector2(width, height); public Vector2 position => new Vector2(x, y);
         public bool Contains(Vector2 p) => p.x >= x && p.x < xMax && p.y >= y && p.y < yMax;
         public bool Overlaps(Rect o) => o.xMax > x && o.x < xMax && o.yMax > y && o.y < yMax;

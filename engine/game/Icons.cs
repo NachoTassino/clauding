@@ -11,18 +11,18 @@ public static class Icons
 {
     public const int Side = 40, Badge = 17;
     static readonly Dictionary<(Part, bool), Texture2D> made = new Dictionary<(Part, bool), Texture2D>();
-    static Texture2D all; static string[] names;
+    static Color32[] all; static int wide, high; static string[] names; static readonly Dictionary<object, string> named = Named();
 
-    static string Named(Part p)
+    static Dictionary<object, string> Named()
     {
-        foreach (var kind in new[] { typeof(Projectile), typeof(Module) }) foreach (var f in kind.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)) if (f.GetValue(null) == p) return p == Module.Heavy ? "Heavy+" : f.Name;
-        return null;
+        var o = new Dictionary<object, string>(); foreach (var kind in new[] { typeof(Projectile), typeof(Module) }) foreach (var f in kind.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)) if (f.GetValue(null) is Part p) o[p] = p == Module.Heavy ? "Heavy+" : f.Name;
+        return o;
     }
     static Color32[] Cut(string name)
     {
-        if (all == null) { string art = Path.Combine(AppContext.BaseDirectory, "art", "icons"); all = Texture2D.Load(art + ".png") ?? throw new FileNotFoundException(art + ".png"); names = File.ReadAllLines(art + ".txt"); }
-        int k = Array.IndexOf(names, name); var o = new Color32[Side * Side]; if (k < 0) throw new KeyNotFoundException("no icon of " + name); int x = k * Side % all.width, y = all.height - Side - k * Side / all.width * Side; var from = all.GetPixels32();
-        for (int v = 0; v < Side; v++) Array.Copy(from, (y + v) * all.width + x, o, v * Side, Side); return o;
+        if (all == null) { string art = Path.Combine(AppContext.BaseDirectory, "art", "icons"); var t = Texture2D.Load(art + ".png") ?? throw new FileNotFoundException(art + ".png"); (all, wide, high) = (t.GetPixels32(), t.width, t.height); names = File.ReadAllLines(art + ".txt"); }
+        int k = Array.IndexOf(names, name); var o = new Color32[Side * Side]; if (k < 0) throw new KeyNotFoundException("no icon of " + name); int x = k * Side % wide, y = high - Side - k * Side / wide * Side;
+        for (int v = 0; v < Side; v++) Array.Copy(all, (y + v) * wide + x, o, v * Side, Side); return o;
     }
     // smaller, each dot the mean of those it covers
     static Color32[] Shrunk(Color32[] from, int to)
@@ -40,7 +40,7 @@ public static class Icons
     public static Texture2D Of(Part p, bool half = false)
     {
         if (made.TryGetValue((p, half), out var ready)) return ready;
-        var plain = p == Projectile.Trigger || p == Projectile.Timed ? Projectile.Bolt : p is Projectile { of: not null } c ? c.of : p; var dots = Cut(Named(plain));
+        var plain = p == Projectile.Trigger || p == Projectile.Timed ? Projectile.Bolt : p is Projectile { of: not null } c ? c.of : p; var dots = Cut(named[plain]);
         // one that carries has a badge in the corner
         if (plain != p) { var badge = Shrunk(Cut(p == Projectile.Timed || p is Projectile { timer: > 0 } ? "badge-timer" : "badge-trigger"), Badge); for (int v = 0; v < Badge; v++) for (int u = 0; u < Badge; u++) { var b = badge[v * Badge + u]; ref var d = ref dots[(Side - Badge + v) * Side + Side - Badge + u]; float a = b.a / 255f; d = new Color32((byte)Mathf.Lerp(d.r, b.r, a), (byte)Mathf.Lerp(d.g, b.g, a), (byte)Mathf.Lerp(d.b, b.b, a), Math.Max(d.a, b.a)); } }
         int side = half ? Side / 2 : Side; var picture = new Texture2D(side, side); picture.SetPixels32(half ? Shrunk(dots, side) : dots); picture.Apply(); return made[(p, half)] = picture;

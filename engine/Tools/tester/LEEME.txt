@@ -17,27 +17,25 @@ ANTES DE EMPEZAR
 
 CONTROLES
   A y D          caminar                 ESPACIO    saltar; mantenido, volar
-  S              hundirse                E          goma; al disparar, levantar
-  clic           usar la herramienta     rueda      tamaño del pincel
-  clic derecho   borrar                  SHIFT      trazo recto
-  CTRL           pasar a disparar        TAB        inventario, armas y catálogo
-  B              soltar una caja         G          llevar al jugador al mouse
-  F              cambiar el fondo        Z          ver más lejos
-  C              reiniciar la sala       ESC        pausa y opciones
-  Y              sacar o poner la oscuridad
-  F1 a F8        categorías            1 a 0      lo que está a mano (sobre algo del
-  O              que no te ataquen                 panel: dejarlo a mano)
+  S              hundirse                E          levantar, tomar, usar una cápsula
+  clic           disparar                1 a 8      armas (1 a 4) e ítems (5 a 8)
+  TAB            inventario              M          ver el mapa entero, por ahora
+  Z              ver más lejos           ESC        pausa y opciones
 
-  Los materiales, los objetos y las criaturas están en las pestañas de arriba.
-  En el inventario, el número del arma en mano sobre una pieza se la pone. Las teclas
-  principales se cambian en Opciones.
+  Con la aspiradora en la mano: clic aspira polvo, clic derecho lo expulsa.
+  En el inventario, arrastrá las piezas a las ranuras de un arma. Clic derecho deja
+  algo en el piso. Las teclas se cambian en Opciones > Controles.
+
+  En la sala de pruebas, además, CTRL cambia entre disparar y dibujar con los
+  materiales de las pestañas de arriba, y TAB trae un catálogo con todas las armas,
+  proyectiles y módulos. En el nivel, eso se prende con F10 (modo debug).
 
 
 EL NIVEL
-  Las armas y los módulos que veas en el piso se levantan con E mientras disparás
-  (CTRL cambia entre dibujar y disparar). Si no te queda lugar, el arma se cambia por
-  la que tenés en la mano. El portal está en una sala sellada: las puertas son velos de
-  luz que solo vos podés cruzar. M muestra el mapa entero, por ahora.
+  Bajás por las cuevas hasta el portal: el punto blanco que gira alrededor tuyo apunta
+  siempre hacia él. Las armas y los módulos del piso y de los altares se levantan con E.
+  En la sala del portal elegís una de tres mejoras, te curás una vez, y por oro el dios
+  sin nombre te cambia las tres. Si morís, la partida termina y se borra.
 
 
 QUÉ NOS SIRVE QUE PRUEBES
@@ -45,7 +43,8 @@ QUÉ NOS SIRVE QUE PRUEBES
   - Si va fluido. Si no, qué estabas haciendo.
   - Mezclar materiales: agua y lava, ácido y metal, fuego, electricidad, pólvora.
   - Romper, apilar y tirar objetos. Hacer flotar cosas.
-  - Armar armas raras en el inventario (TAB) y dispararlas.
+  - Armar armas raras en el inventario (TAB) y dispararlas. Hay 61 proyectiles nuevos:
+    rayos, derrumbes, puentes, líquidos y granadas. Decinos cuáles sobran o rompen todo.
   - Encontrar la cápsula, la mina, los nidos, los puestos: si dan ganas de entrar, y si
     lo que hay adentro vale el riesgo.
   - Guardar (ESC, "Guardar y salir"), volver a abrir y seguir.
@@ -64,7 +63,6 @@ CÓMO REPORTAR
 
 YA LO SABEMOS (no hace falta reportarlo)
   - Una partida guardada en un nivel de una versión anterior no se puede abrir.
-  - El oro todavía no sirve para nada.
   - No hay sonido ni música.
   - Con muchas cosas moviéndose, o con pocos núcleos, baja la velocidad.
   - Muy de vez en cuando un objeto o el jugador queda corrido una celda.

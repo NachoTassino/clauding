@@ -58,6 +58,8 @@ public partial class Actors
     {
         if (a.Crawls && !a.Dead) return Core_(a, x, y + a.H * .5f);
         int x0 = Mathf.FloorToInt(x - a.W * .5f), y0 = Mathf.FloorToInt(y); if (x0 < 0 || y0 < 0 || x0 + a.W >= grid.W || y0 + a.H >= grid.H) return false;
+        // (first one cell in some thirty: of a large one, what is in its way is nearly always found by those)
+        for (int v = a.H - 1; v >= 2; v -= 6) for (int u = v % 5; u < a.W; u += 5) if (Stands(x0 + u, y0 + v)) return false;
         for (int v = 0; v < a.H; v++) for (int u = 0; u < a.W; u++) if (v < 2 ? Bears(x0 + u, y0 + v) : Stands(x0 + u, y0 + v)) return false; return true;
     }
     static int Half(Actor a) => Math.Max(2, a.type.box.h / 2 - 2);

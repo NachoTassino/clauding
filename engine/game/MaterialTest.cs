@@ -378,12 +378,12 @@ namespace Core
                     Run(g, 900);
                     // nothing else may add a single cell
                     if (Heavy(g) > start) grew.Add((Mat)a + "+" + (Mat)b + " " + start + ">" + Heavy(g));
-                    if (a == (int)Mat.Lava || b == (int)Mat.Lava || a == (int)Mat.Uranium || b == (int)Mat.Uranium || g.Count(Mat.Lava) > 0) continue;            // it never cools: what it melts or boils beside it goes on. Nor does uranium stop giving off
+                    if (a == (int)Mat.Lava || b == (int)Mat.Lava || a == (int)Mat.Uranium || b == (int)Mat.Uranium || g.Count(Mat.Lava) > 0 || g.Count(Mat.Phosphorus) > 0) continue;            // (phosphorus with little air catches a grain now and then, for as long as there is any.) It never cools: what it melts or boils beside it goes on. Nor does uranium stop giving off
                     for (int i = 0; i < 120 && g.Awake > 0; i++) Run(g, 400);
                     if (g.Awake > 0) restless.Add((Mat)a + "+" + (Mat)b);
                 }
             add("no two materials make matter out of nothing", grew.Count == 0, tried + " pairs; " + string.Join(", ", grew));
-            add("every two materials come to rest, but for lava and uranium", restless.Count == 0, tried + " pairs; " + string.Join(", ", restless));
+            add("every two materials come to rest, but for lava, uranium and phosphorus", restless.Count == 0, tried + " pairs; " + string.Join(", ", restless));
         }
         // cells of ice in the air, high over the floor, other than the block drawn at 60
         static int Hanging(Cells g) { int n = 0; for (int y = 8; y < 58; y++) for (int x = 1; x < g.W - 1; x++) if (g.Get(x, y) == Mat.Ice) n++; return n; }

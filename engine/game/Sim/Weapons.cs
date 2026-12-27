@@ -730,7 +730,7 @@ namespace Core
                 for (int x = -r; x <= r; x++)
                 {
                     int X = cx + x, Y = cy + y; if (x * x + y * y > r * (r + 1) || !In(X, Y)) continue;
-                    int i = Y * W + X; if (mat[i] != 0 && !held[i] && mat[i] != (byte)Mat.Actor) Set(X, Y, Mat.Air);
+                    int i = Y * W + X; if (mat[i] != 0 && !held[i] && mat[i] != (byte)Mat.Actor && mat[i] != (byte)Mat.Sill) Set(X, Y, Mat.Air);
                 }
         }
     }

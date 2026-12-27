@@ -5,6 +5,10 @@
 
 Sin ellos el juego anda igual, con el de Windows. Lo que se ve en el título sale de `game/Front.cs`; las imágenes de la tienda se suben en Steamworks, no van acá.
 
+## Proyectiles y módulos
+
+- `icons.png`: todos, de 40 x 40, en el orden de `icons.txt`. Los pinta `taller/iconos/iconos.js`; si retocás la imagen a mano, no vuelvas a correrlo o se pierde.
+
 ## Texturas y fondos
 
 - `textures/<Material>.png`: una por material, de 512 x 512, sin transparencia. Los bordes se encuentran: si la retocás, corréla 255 en horizontal y en vertical y mirá que no quede ningún corte.

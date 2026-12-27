@@ -21,7 +21,8 @@ public static class Crew
             }
         }
     }
-    static readonly int hands = Math.Clamp(Environment.ProcessorCount - 1, 0, 7); static readonly long Awake = Stopwatch.Frequency / 6000;      // how long one waits with its eyes open
+    static readonly int hands = Math.Clamp(Environment.ProcessorCount - 1, 0, int.TryParse(Environment.GetEnvironmentVariable("COREFALL_HANDS"), out int few) ? few : 7);      // (told to be few by Tools/test.ps1, that runs dozens of copies at once)
+    static readonly long Awake = Stopwatch.Frequency / 6000;      // how long one waits with its eyes open
     static readonly AutoResetEvent[] bells = new AutoResetEvent[hands]; static readonly int[] asleep = new int[hands * 16];      // (each in a line of its own of the cache)
     static Job job; static int turn, busy;
 

@@ -41,6 +41,17 @@ public partial class SelfTest
         app.shots = new Shots(); Bare(); Add("what works on the ground melts, freezes, crumbles, fills or pours as it says", wrong.Count == 0, wrong.Count == 0 ? string.Join(", ", told) : "WRONG: " + string.Join("; ", wrong));
     }
 
+    // the loops shared out among the cores: each part once and only once, one within another too, and what goes wrong in one is told; and many blasts at once go off by turns, but all of them
+    void Shared()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); }
+        foreach (int many in new[] { 0, 1, 2, 7, 64, 1000 }) for (int again = 0; again < 200; again++) { var done = new int[many + 5]; Crew.For(5, many + 5, i => System.Threading.Interlocked.Increment(ref done[i])); if (done.Take(5).Any(n => n != 0) || done.Skip(5).Any(n => n != 1)) { Is("not each once, of " + many, false); break; } }
+        int sum = 0; Crew.For(0, 20, _ => Crew.For(0, 50, _ => System.Threading.Interlocked.Increment(ref sum))); Is("one within another " + sum, sum == 1000); var others = Enumerable.Range(0, 4).Select(_ => System.Threading.Tasks.Task.Run(() => { for (int k = 0; k < 300; k++) Crew.For(0, 30, _ => System.Threading.Interlocked.Increment(ref sum)); })).ToArray(); System.Threading.Tasks.Task.WaitAll(others); Is("from four threads " + sum, sum == 1000 + 4 * 300 * 30);
+        bool told = false; try { Crew.For(0, 100, i => { if (i == 60) throw new InvalidOperationException("sixty"); }); } catch (InvalidOperationException e) { told = e.Message == "sixty"; } Is("what goes wrong is lost", told); sum = 0; Crew.For(0, 100, _ => System.Threading.Interlocked.Increment(ref sum)); Is("and none after it", sum == 100);
+        Bare(); Fill(app.grid, Mat.Wood, 100, 12, 500, 60); for (int k = 0; k < 8; k++) app.grid.Detonate(130 + k * 48, 50, 60, Mat.Air, 0, Mat.Fire); int went = 0, most = 0, last = 0; for (int i = 1; i <= 12; i++) { app.Step(); int now = app.grid.blasts.Count; went += now; most = Mathf.Max(most, now); if (now > 0) last = i; } Is(went + " of 8 blasts, " + most + " at once, the last on step " + last, went == 8 && most <= 3 && last <= 5);
+        Bare(); Add("loops are shared out whole, and many blasts go off by turns", wrong.Count == 0, wrong.Count == 0 ? "eight blasts in " + last + " steps" : "WRONG: " + string.Join("; ", wrong));
+    }
+
     // no two plain ones look the same in the air
     void Looks()
     {

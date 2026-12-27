@@ -1,6 +1,6 @@
 # Cambios
 
-## Sin publicar
+## 0.2.5 (2026-12-27)
 
 - La sala del portal es más grande y tiene tres cápsulas de mejora: se elige una por nivel, y las otras dos se cierran.
 - Un punto blanco alrededor del jugador apunta siempre al portal.
