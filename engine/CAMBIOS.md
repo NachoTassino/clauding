@@ -15,6 +15,12 @@
 - La carga sísmica y la semilla de derrumbe hacen caer rocas enteras. El martillo sísmico rompe y empuja. Ya nada vuelve arena el terreno.
 - Se fueron Agregar gatillo final, Rayo desmoronador, Socavón, Rayo secante y Cortador de plasma, que hacía lo mismo que el Taladro luminoso.
 - El desintegrador llega a 180 celdas en vez de 700.
+- El mapa es más bajo (20 pantallas en vez de 24) y más denso.
+- 24 lugares nuevos entre el inicio y el portal, unos 50 por mapa: lagos de aceite y de ácido, bolsas de gas, techos vencidos, un reactor enterrado, una caja fuerte, combates ajenos, obeliscos. Algunos premian, otros solo son peligrosos.
+- Luces naturales en las cuevas: cristales, hongos, larvas, musgo, respiraderos y lámparas viejas.
+- Las decoraciones que se desprenden caen de verdad: ruedan, golpean, lastiman y se rompen. Las blandas bajan despacio y quedan en un montón.
+- Lo que cuelga está pegado al techo, y lo que está parado, al piso.
+- Las partidas guardadas en un nivel con la 0.2.5 no se pueden abrir: el mapa cambió de tamaño.
 - Las cápsulas abandonadas suman 25 de vida máxima. Los textos de las mejoras son más cortos.
 
 ## 0.2.5 (2026-12-27)

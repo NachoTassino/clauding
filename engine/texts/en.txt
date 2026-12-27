@@ -955,6 +955,7 @@ una explosión = an explosion
 la radiación = radiation
 la falta de aire = lack of air
 un golpe = a blow
+el obelisco = the obelisk
 el peso de lo que te cayó encima = the weight of what fell on you
 Tiempo = Time
 Vencidos = Defeated

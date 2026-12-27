@@ -186,7 +186,7 @@ public partial class Bodies
     readonly List<int> lit = new List<int>();
     public void Shine(Canvas pixels, Glow glow, int from, int to)
     {
-        foreach (var b in list)
+        Shed(pixels, glow, from, to); foreach (var b in list)
         {
             var p = b.prop; if (p == null || !p.Lamp || b.cells.Count == 0 || b.x1 < from - 200 || b.x0 > to + 200) continue;
             lit.Clear(); float now = b.dead ? 0 : p.Now(b.age, b.id), by = .1f + .9f * now;
