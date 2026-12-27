@@ -94,9 +94,11 @@ public partial class Prop
     static Prop Pictured(string name, Mat mat, string kind)
     {
         // (as many colours as fit in a byte, and of what is over them the nearest)
-        var p = new Prop { name = name, mat = mat, kind = kind, looks = new string[Mathf.Max(1, Decor.Many(kind))], own = new Color32[256], sheet = (byte)sheets.Count }; int n = 0; for (int k = 0; k < Decor.Many(kind); k++) foreach (var c in Decor.Of(kind, k).p) if (c.a >= 128 && n < 256 && System.Array.FindIndex(p.own, 0, n, o => o.r == c.r && o.g == c.g && o.b == c.b) < 0) p.own[n++] = new Color32(c.r, c.g, c.b, 255); sheets.Add(p.own); return p;
+        var p = new Prop { name = name, mat = mat, kind = kind, looks = new string[Mathf.Max(1, Decor.Many(kind))], own = new Color32[256], sheet = (byte)sheets.Count, tones = new Dictionary<int, byte>() }; int n = 0; for (int k = 0; k < Decor.Many(kind); k++) foreach (var c in Decor.Of(kind, k).p) if (c.a >= 128 && n < 256 && p.tones.TryAdd(c.r << 16 | c.g << 8 | c.b, (byte)n)) p.own[n++] = new Color32(c.r, c.g, c.b, 255); sheets.Add(p.own); return p;
     }
-    byte Tone(Color32 c) { int best = 0, least = int.MaxValue; for (int k = 0; k < own.Length && least > 0; k++) { var o = own[k]; int d = (o.r - c.r) * (o.r - c.r) + (o.g - c.g) * (o.g - c.g) + (o.b - c.b) * (o.b - c.b); if (d < least) (least, best) = (d, k); } return (byte)best; }
+    Dictionary<int, byte> tones;                 // the number of each of its colours
+    byte Tone(Color32 c) => tones.TryGetValue(c.r << 16 | c.g << 8 | c.b, out byte t) ? t : tones[c.r << 16 | c.g << 8 | c.b] = Nearest(c);
+    byte Nearest(Color32 c) { int best = 0, least = int.MaxValue; for (int k = 0; k < own.Length && least > 0; k++) { var o = own[k]; int d = (o.r - c.r) * (o.r - c.r) + (o.g - c.g) * (o.g - c.g) + (o.b - c.b) * (o.b - c.b); if (d < least) (least, best) = (d, k); } return (byte)best; }
     Shape Picture(int look, bool turned)
     {
         var pic = Decor.Of(kind, look); if (pic == null) { var plain = new Shape(20, 14); for (int i = 0; i < 280; i++) plain.Add(i % 20, i / 20, 0); plain.Weigh(); return plain; } var shape = new Shape(pic.w, pic.h); for (int i = 0; i < pic.p.Length; i++) if (pic.p[i].a >= 128) shape.Add(turned ? pic.w - 1 - i % pic.w : i % pic.w, i / pic.w, Tone(pic.p[i]));

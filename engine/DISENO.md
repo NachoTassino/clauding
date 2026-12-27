@@ -467,7 +467,7 @@ Luz y vista son dos cosas (`game/Sight.cs`): la luz dice qué está iluminado; l
 
 ## El nivel 1
 
-**Forma, por capas** (`game/Level/Map.cs`). Todo sale de una semilla, en una hoja de 1 punto por cada 8 x 8 celdas: 13.824 x 11.776 celdas, algo más de 16 x 24 pantallas. Primero el terreno entero, y recién después lo que hay en él:
+**Forma, por capas** (`game/Level/Map.cs`). Todo sale de una semilla, en una hoja de 1 punto por cada 8 x 8 celdas: 13.824 x 9.728 celdas, algo más de 16 x 20 pantallas (eran 24 hasta el 2026-12-27: se sentía muy grande). Primero el terreno entero, y recién después lo que hay en él:
 
 1. La superficie: dos pantallas y media de cielo, lomas bajas y, en los costados, cerros distintos uno del otro. En el medio, donde empieza.
 2. Gusanos de Perlin: galerías largas a lo ancho que ondulan, ramas, y cada tanto una caída por escalones. De la superficie bajan de cuatro a seis bocas en diagonal.
@@ -481,7 +481,7 @@ Para ver mapas: `Corefall.exe -batchmode --maps <carpeta> --seed 1 --many 10`. P
 
 **Lo que hay en cada estructura** (`game/Level/Sites.cs`) se pone la primera vez que entra entera en la ventana, con dados propios: cápsula, mina, nido, puesto, campamento, derrumbe, depósito, laboratorio y la sala del portal. Una nueva es una regla, sus formas en `Map` y un método ahí.
 
-**Decorados** (`game/Decor.cs`, `art/decor`, hechos en `taller/estructuras`): dibujos detrás de quien pasa, que no están en la grilla. Se apoyan o cuelgan, se caen si les sacan el piso, las explosiones les arrancan pedazos, se guardan. Armas y módulos se levantan con E (sin lugar, el arma se cambia por la de la mano). Los huevos se abren con un tiro, fuego, una explosión cerca o si los pisa. Las cajas de la Compañía, vagonetas, bolsas y barricadas son objetos de verdad (`Prop.Made`).
+**Decorados** (`game/Decor.cs`, `art/decor`, hechos en `taller/estructuras`): dibujos detrás de quien pasa, que no están en la grilla. Se apoyan o cuelgan por **toda** su base o su raíz (`Furnisher.Feet` y `Tops`: se hunden hasta el punto más bajo del piso o el más alto del techo, y si no hay un lugar bastante parejo, no se ponen). Las explosiones les arrancan pedazos. Se guardan. Armas y módulos se levantan con E (sin lugar, el arma se cambia por la de la mano). Los huevos se abren con un tiro, fuego, una explosión cerca o si los pisa. Las cajas de la Compañía, vagonetas, bolsas y barricadas son objetos de verdad (`Prop.Made`).
 
 **La sala del portal** es de piedra del umbral, que nada rompe. En cada entrada hay un **velo** (`App.Veiled`): él pasa caminando, con lo que lleve o empuje; para las criaturas es una pared, no ven a través, y los disparos terminan ahí de los dos lados. Las criaturas la **evitan sin saber por qué** (`App.Dread`): cerca, todo camino les parece más largo, y ninguna pasea hacia ahí. No cambia lo que hacen al verlo.
 
@@ -507,6 +507,21 @@ M muestra el mapa entero (para probar). El portal lleva a otro mapa.
 ### Las dos últimas capas
 
 `game/Level/Layers.cs`, después de las estructuras y los altares. **Criaturas:** entre 84 y 100 grupos, lejos entre sí y del principio, nunca dentro de una estructura. Cada fila de `Map.Kinds` dice quiénes son, a qué profundidad, cuánto espacio necesitan, en qué piedra hay más y cerca de qué estructura. El 70% de los altares con arma tiene quién lo cuide. **Decoración:** cada fila de `Map.Growths` es algo sin uso que nace del suelo o cuelga del techo, por manchones. Todo aparece una sola vez, cuando su lugar entra en la ventana, fuera de la vista.
+
+**Lo que da luz** (`Map.Glows`): una tercera tabla, con setas, cristales de cuatro colores, hilos de larvas, musgo, sacos, respiraderos abajo del todo y lámparas viejas de la tripulación, según profundidad y piedra. Son islas: nunca dos a menos de media pantalla, y hay zonas enteras sin ninguna.
+
+### Los encuentros
+
+`game/Level/Encounters.cs`. Los lugares chicos entre una estructura y otra, unos 50 por nivel, para que cada una o dos pantallas haya algo. Cada uno es **una fila** de `Map.Encounters`: a qué profundidad, cómo es su terreno (cueva o cuarto, pileta de qué, sellado o no) y qué tiene, pieza por pieza. `Chamber` abre el terreno, `Meet` busca lugar en las cuevas para los que no tienen uno propio y `Furnisher.Meeting` pone lo que dice la fila.
+
+- **Con terreno propio:** lago de aceite, islote en ácido, techo vencido, caja fuerte, las estatuas, cápsula tomada, la veta, fuga de frío, reactor enterrado, obelisco, pozo inundado, jardín, fumarola, bolsa de gas, estante de sodio, la celda.
+- **En las cuevas:** ejecución, tumbas, combate, osario, campamento muerto, chatarreros, puesta, medición.
+
+La bolsa de gas y la celda están selladas con tierra: hay que cavar. Las tablas del techo vencido caen con su carga si cae el puntal. El obelisco lastima una vez a quien lo toca y convierte la piedra de alrededor en otra cosa (oro, hielo, uranio...).
+
+### Lo que se desprende
+
+`game/Falling.cs`. Un decorado que se queda sin piso o sin techo, o que alcanza una explosión, deja de ser decorado. Lo **duro** pasa a ser un objeto como cualquier otro, del material que dice la tabla `Prop.Hard`: rueda, se empuja, lastima a quien le cae encima y se parte si cae fuerte. Lo **blando** (raíces, telas, trapos, musgo) baja despacio y queda en un montón. Lo que tiene algo para llevarse o hace algo (altares, cofres, huevos) cae entero, como antes. Hay 48 a la vez como mucho; lo que pasa de eso o es muy chico es polvo.
 
 ### Curarse, reforzar el traje y el oro
 

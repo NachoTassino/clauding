@@ -98,13 +98,14 @@ public partial class Bodies
     }
 
     // how far from the blow the cracks reach, in cells; 0 when it holds
-    static float Cracks(Mat m, float blow) { float over = blow / Core.Material.All[(int)m].snaps; return over < 1 ? 0 : 9 + 26 * (over - 1); }
+    static float Cracks(Mat m, float blow) => Cracks(Core.Material.All[(int)m].snaps, blow);
+    static float Cracks(float snaps, float blow) { float over = blow / snaps; return over < 1 ? 0 : 9 + 26 * (over - 1); }
 
     bool Snap(Body b, Vector2 at, float blow)
     {
         // (a barrel has its own life, and knocks do not touch it)
-        if (!Brittle(b.mat) || b.barrel != null || b.hung || b.age < Fresh || b.shape.Count < Whole || !list.Contains(b)) return false;
-        float reach = Cracks(b.mat, blow);
+        float snaps = Snaps(b); if (snaps == 0 || b.barrel != null || b.hung || b.age < Fresh || b.shape.Count < Whole || !list.Contains(b)) return false;
+        float reach = Cracks(snaps, blow);
         if (reach == 0) return false;
         var pose = Pose(b); var s = b.shape;
         var local = Local(b, at.x, at.y);

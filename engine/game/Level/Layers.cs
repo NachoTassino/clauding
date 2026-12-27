@@ -34,6 +34,18 @@ public sealed partial class Map
         G_("estalagmita", false, true, .02f, 1, 3, 7), G_("piedras", false, true, -1, 1, 5, 3), G_("musgo", false, false, 0, .7f, 7, 3, Core.Mat.Dirt), G_("hongo", false, false, .04f, 1, 1.6f, 4), G_("geoda", false, false, .3f, 1, 2.6f, 4, Core.Mat.Granite), G_("geoda", false, false, .5f, 1, 3, 4, Core.Mat.Obsidian),
         G_("huesos", false, false, .05f, 1, .5f, 3), G_("osamenta", false, false, .1f, 1, .3f, 8), G_("basura", false, false, -1, .8f, .6f, 3), G_("estela", false, false, .5f, 1, .5f, 8),
     };
+    // ---- what gives light: islands of it, with the dark between, and here and there a stretch with none. looks: which of its pictures; mates: how many more, smaller, beside it, and which; lamp: it is no picture, but one of Prop.Lamps
+    public sealed class Glow_ { public string kind; public bool hangs, lamp; public float from, to, often; public int room; public int[] looks, small; public Core.Mat? stone; }
+    static Glow_ L_(string kind, bool hangs, float from, float to, float often, int room, int[] looks = null, int[] small = null, Core.Mat? stone = null, bool lamp = false) => new Glow_ { kind = kind, hangs = hangs, from = from, to = to, often = often, room = room, looks = looks, small = small, stone = stone, lamp = lamp };
+    public static readonly Glow_[] Glows =
+    {
+        L_("seta", false, .08f, .95f, 3, 11, new[] { 0, 1, 2 }, new[] { 3, 4, 5, 6 }), L_("seta", false, 0, .8f, 3, 4, new[] { 3, 4, 5, 6 }, new[] { 3, 4, 5, 6 }), L_("musgo-luz", true, 0, .75f, 4, 4, stone: Core.Mat.Dirt), L_("musgo-luz", true, .2f, 1, 1.4f, 4), L_("hilos", true, .06f, 1, 3.4f, 10), L_("saco-luz", true, .3f, 1, 1.8f, 9),
+        L_("cristal-vivo", false, .04f, .6f, 2.4f, 8, new[] { 0, 1 }, new[] { 0 }), L_("cristal-vivo", false, .3f, .9f, 2.4f, 8, new[] { 2, 3 }, new[] { 2 }, Core.Mat.Granite), L_("cristal-vivo", false, .55f, 1, 3, 8, new[] { 4, 5 }, new[] { 4 }, Core.Mat.Obsidian), L_("cristal-vivo", false, .2f, 1, 1.8f, 8, new[] { 6, 7 }, new[] { 6 }),
+        L_("cristal-techo", true, .04f, .7f, 2, 9, new[] { 0, 3 }, new[] { 0 }), L_("cristal-techo", true, .5f, 1, 2.6f, 9, new[] { 1, 4 }, new[] { 1 }, Core.Mat.Obsidian), L_("cristal-techo", true, .3f, .9f, 1.8f, 9, new[] { 2, 5 }, new[] { 2 }, Core.Mat.Granite), L_("respiradero", false, .7f, 1, 7, 6, null, new[] { 1, 4 }),
+        L_("Lámpara de mina", true, 0, .75f, 1.6f, 6, lamp: true), L_("Farol portátil", false, 0, .85f, 1.6f, 4, lamp: true), L_("Barra luminosa", false, .08f, 1, 1.2f, 4, lamp: true), L_("Baliza de aterrizaje", false, .2f, .9f, .6f, 5, lamp: true), L_("Celda de plasma", false, .55f, 1, .6f, 5, lamp: true),
+    };
+    public readonly List<(int x, int y, int kind, int seed)> glows = new List<(int, int, int, int)>(); const float GlowsNear = .56f;      // of a window, between any two
+
     public readonly List<(int x, int y, int kind, int look, int seed)> growths = new List<(int, int, int, int, int)>(); public const int GrowthsNear = 5;      // points between two of the same side
 
     internal void Layers()
@@ -44,14 +56,21 @@ public sealed partial class Map
         var floor = new List<(int x, int y, float wide)>(); var roof = new List<(int x, int y, int high)>(); int Clear(int x, int y, int way) { int n = 0; while (n < 40 && y + n * way > 0 && y + n * way < H && at[(y + n * way) * W + x] == 0) n++; return n; }
         for (int y = Edge + 2; y < H - 2; y++) for (int x = Edge + 3; x < W - Edge - 3; x++) { int i = y * W + x; if (at[i] != 0 || Mine(x, y, 18)) continue; if (at[i - W] != 0 && !float.IsInfinity(reach[i])) { float wide = 0; for (int v = 0; v < 12 && at[i + v * W] == 0; v++) wide = Math.Max(wide, room[i + v * W]); floor.Add((x, y, wide)); } if (at[i + W] != 0 && y < top[x]) roof.Add((x, y, Clear(x, y, -1))); }
         // ---- who lives there: first who watches over an altar, and then all over, as far from each other as they can be
-        var caves = floor.FindAll(p => p.y < top[p.x] - 12 && Clear(p.x, p.y, 1) >= 5 && !Mine(p.x, p.y, 9) && MathF.Abs(p.x - start.x) + MathF.Abs(p.y - start.y) > Calm); bool Apart(int x, int y, float by) => !herds.Exists(o => (o.x - x) * (o.x - x) + 2 * (o.y - y) * (o.y - y) < by * by);
+        var caves = floor.FindAll(p => p.y < top[p.x] - 12 && Clear(p.x, p.y, 1) >= 5 && !Mine(p.x, p.y, 9) && MathF.Abs(p.x - start.x) + MathF.Abs(p.y - start.y) > Calm && !meets.Exists(m => Math.Abs(p.x - m.x) < m.wide / 2 + 8 && Math.Abs(p.y - m.y) < 16)); bool Apart(int x, int y, float by) => !herds.Exists(o => (o.x - x) * (o.x - x) + 2 * (o.y - y) * (o.y - y) < by * by);
         void Lives((int x, int y, float wide) p, bool guards) { float deep = 1 - p.y / (float)Surface; var stone = StoneAt(p.x, p.y - 2); var k = One(dice, Kinds, h => deep < h.from || deep > h.to || p.wide < h.room ? 0 : h.often * (h.stone == null ? 1 : h.stone == stone ? 2 : .3f) * (h.near.Any(n => sites.Exists(s => s.kind == n && Away(s, p.x, p.y) < 70)) ? 4 : 1)); if (k != null) herds.Add((p.x, p.y, Array.IndexOf(Kinds, k), dice.Of(1, 1 << 24), guards)); }
         foreach (var a in altars) { if (!dice.Chance(a.large ? .7f : .3f)) continue; var by = caves.FindAll(p => Math.Abs(p.x - a.x) is > 5 and < 18 && Math.Abs(p.y - a.y) < 8 && Apart(p.x, p.y, HerdsNear)); if (by.Count > 0) Lives(by[dice.Of(0, by.Count)], true); }
         int many = dice.Of(84, 101); for (int n = 0; n < 400 && herds.Count < many && caves.Count > 0; n++) { var best = caves[0]; float most = -1; for (int k = 0; k < 8; k++) { var p = caves[dice.Of(0, caves.Count)]; float near = 9999; foreach (var o in herds) near = Math.Min(near, MathF.Sqrt((p.x - o.x) * (p.x - o.x) + 2 * (p.y - o.y) * (p.y - o.y))); if (near > most) (most, best) = (near, p); } if (most >= HerdsNear) Lives(best, false); }
+        // ---- what shines
+        for (int n = 0; n < 5200 && floor.Count + roof.Count > 0; n++)
+        {
+            bool hangs = dice.Chance(.45f); int x, y, high; if (hangs) (x, y, high) = roof[dice.Of(0, roof.Count)]; else { (x, y, _) = floor[dice.Of(0, floor.Count)]; high = Clear(x, y, 1); } if (y > top[x] - 9 || Perlin(x, y, 120, 70, seed * 31 + 99) < .37f) continue;
+            bool near = false; foreach (var o in glows) { float dx = (o.x - x) / 106f, dy = (o.y - y) / 60f; if (dx * dx + dy * dy < GlowsNear * GlowsNear) { near = true; break; } } if (near || altars.Exists(a => Math.Abs(a.x - x) < 14 && Math.Abs(a.y - y) < 14)) continue;
+            float deep = 1 - y / (float)Surface; var stone = StoneAt(x, y + (hangs ? 2 : -2)); if (One(dice, Glows, g => g.hangs != hangs || deep < g.from || deep > g.to || high < g.room ? 0 : g.often * (g.stone == null ? 1 : g.stone == stone ? 2.4f : .15f)) is Glow_ g_) glows.Add((x, y, Array.IndexOf(Glows, g_), dice.Of(1, 1 << 24)));
+        }
         // ---- and what is of no use: in patches, some places with a lot and others bare
         var had = new Dictionary<(int, int, bool), (int x, int y)>(); void Grows(int x, int y, int high, bool hangs)
         {
-            float where = Perlin(x, y, 34, 26, seed * 31 + (hangs ? 97 : 98)); if (!dice.Chance(.2f * Math.Clamp((where - .32f) * 2.6f, .08f, 1)) || altars.Exists(a => Math.Abs(a.x - x) < 7 && Math.Abs(a.y - y) < 9)) return; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (had.TryGetValue((x / GrowthsNear + u, y / GrowthsNear + v, hangs), out var o) && Math.Abs(o.x - x) < GrowthsNear && Math.Abs(o.y - y) < GrowthsNear) return;
+            float where = Perlin(x, y, 34, 26, seed * 31 + (hangs ? 97 : 98)); if (!dice.Chance(.3f * Math.Clamp((where - .32f) * 2.6f, .08f, 1)) || altars.Exists(a => Math.Abs(a.x - x) < 7 && Math.Abs(a.y - y) < 9) || glows.Exists(g => Math.Abs(g.x - x) < 7 && Math.Abs(g.y - y) < 7) || !hangs && meets.Exists(m => Math.Abs(m.x - x) < m.wide / 2 + 2 && Math.Abs(m.y - y) < 9)) return; for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) if (had.TryGetValue((x / GrowthsNear + u, y / GrowthsNear + v, hangs), out var o) && Math.Abs(o.x - x) < GrowthsNear && Math.Abs(o.y - y) < GrowthsNear) return;
             float deep = 1 - y / (float)Surface; if (y >= top[x] - 2) deep = -.5f; var stone = StoneAt(x, y + (hangs ? 2 : -2)); if (One(dice, Growths, g => g.hangs != hangs || deep < g.from || deep > g.to || high < g.room || g.stone != null && g.stone != stone ? 0 : g.often) is not Growth g) return;
             had[(x / GrowthsNear, y / GrowthsNear, hangs)] = (x, y); growths.Add((x, y, Array.IndexOf(Growths, g), g.sorts ? stone == Core.Mat.Dirt ? 0 : stone == Core.Mat.Rock ? 1 : 2 : -1, dice.Of(1, 1 << 24)));
         }
@@ -61,14 +80,16 @@ public sealed partial class Map
 
 public partial class App
 {
-    const int Herds_ = 2000, Growths_ = 10000; public bool herded = true;      // herded: for the tests that want nobody in the caves
+    const int Herds_ = 2000, Growths_ = 10000, Lights_ = 30000; public bool herded = true;      // herded: for the tests that want nobody in the caves
     // what there is in the window of the structures, the altars and the two layers, once each, and no more than so many now; whether there may be some left
     internal bool Layers(int most)
     {
         var m = level.map; var (cx, cy) = Corner; bool Here_(int x, int y, int by) => x * Map.Point - by >= cx && x * Map.Point + by <= cx + W && y * Map.Point - by >= cy && y * Map.Point + by <= cy + H;
         for (int k = 0; k < level.map.sites.Count; k++) { var s = level.map.sites[k]; if (level.furnished.Contains(k) || s.x0 * Map.Point - 60 < cx && cx > 0 || (s.x1 + 1) * Map.Point + 60 > cx + W && cx + W < Map.Wide || s.y0 * Map.Point - 60 < cy && cy > 0 || (s.y1 + 1) * Map.Point + 60 > cy + H && cy + H < Map.High) continue; level.furnished.Add(k); new Furnisher(this, s).All(); if ((most -= 30) <= 0) return true; }
+        for (int k = 0; k < m.meets.Count; k++) { var (x, y, kind, wide, own) = m.meets[k]; if (level.furnished.Contains(Meets_ + k) || !Here_(x, y, wide * Map.Point / 2 + 60)) continue; level.furnished.Add(Meets_ + k); new Furnisher(this, new Map.Site { kind = "capa", seed = own, meets = Map.Encounters[kind], a = x - wide / 2, b = x + wide / 2, mid = y, side = own % 2 == 0 ? 1 : -1 }).All(); if ((most -= 20) <= 0) return true; }
         // (and the altars, that are told apart from the structures by a number past all of them)
         for (int k = 0; k < level.map.altars.Count; k++) { var (x, y, large, own) = level.map.altars[k]; int wx = x * Map.Point, wy = y * Map.Point; if (level.furnished.Contains(Altars_ + k) || wx - 60 < cx || wx + 60 > cx + W || wy - 60 < cy || wy + 100 > cy + H) continue; level.furnished.Add(Altars_ + k); new Furnisher(this, new Map.Site { kind = "altar", seed = own }).Altar(x, y, large); if ((most -= 10) <= 0) return true; }
+        for (int k = 0; k < m.glows.Count; k++) { var (x, y, kind, own) = m.glows[k]; if (level.furnished.Contains(Lights_ + k) || !Here_(x, y, 90)) continue; level.furnished.Add(Lights_ + k); new Furnisher(this, new Map.Site { kind = "capa", seed = own }).Shine(x, y, Map.Glows[kind]); if ((most -= 3) <= 0) return true; }
         for (int k = 0; k < m.growths.Count; k++) { var (x, y, kind, look, own) = m.growths[k]; if (level.furnished.Contains(Growths_ + k) || !Here_(x, y, 60)) continue; level.furnished.Add(Growths_ + k); new Furnisher(this, new Map.Site { kind = "capa", seed = own }).Grow(x, y, Map.Growths[kind], look); if (--most <= 0) return true; }
         if (herded) for (int k = 0; k < m.herds.Count; k++) { var (x, y, kind, own, _) = m.herds[k]; if (level.furnished.Contains(Herds_ + k) || !Here_(x, y, 120)) continue; level.furnished.Add(Herds_ + k); new Furnisher(this, new Map.Site { kind = "capa", seed = own }).Herd(x, y, Map.Kinds[kind]); if ((most -= 10) <= 0) return true; }
         return false;

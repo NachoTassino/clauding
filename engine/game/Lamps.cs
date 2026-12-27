@@ -122,7 +122,7 @@ public partial class Prop
         Grown("Cristales ámbar", Mat.Crystal, Amber, 4, Gems("789", new[] { (-1f, 104f, 4f, 1.5f), (1.2f, 70f, 5.5f, 1.4f) }, new[] { (-3f, 97f, 5f, 1.7f), (0f, 88f, 8f, 1.8f), (2.8f, 78f, 4.5f, 1.5f) }, new[] { (0f, 118f, 10f, 1.8f), (1.6f, 82f, 7f, 1.8f) }, new[] { (-2f, 128f, 7f, 1.6f), (2.4f, 58f, 8f, 1.6f), (-.6f, 101f, 11f, 1.9f), (1.2f, 74f, 9f, 1.5f) })),
         Grown("Hongos luminosos", Mat.Fungus, Teal, 4, Caps(new[] { (0f, 94f, 4f, 2.6f, 2.2f) }, new[] { (-1f, 104f, 6.5f, 3.4f, 2.6f), (1.6f, 66f, 3.4f, 2.2f, 1.8f) }, new[] { (0f, 86f, 9f, 4.2f, 3f), (-1.4f, 126f, 4.5f, 2.2f, 1.8f) }, new[] { (-1.6f, 116f, 6f, 2.8f, 2.2f), (0f, 88f, 9.6f, 3.2f, 2.6f), (1.8f, 56f, 5.4f, 2.6f, 2f) })),
     };
-    public static Prop Any(string name) => Array.Find(All, p => p.name == name) ?? Array.Find(Lamps, p => p.name == name) ?? Array.Find(Made, p => p.name == name);
+    public static Prop Any(string name) => Array.Find(All, p => p.name == name) ?? Array.Find(Lamps, p => p.name == name) ?? Array.Find(Made, p => p.name == name) ?? Loose(name);
 
     // how much of its light it gives now, at the age of so many steps; `own` sets it apart from the others of its kind
     public float Now(int age, int own)

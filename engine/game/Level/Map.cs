@@ -12,7 +12,7 @@ using Vector2 = Engine.Vector2;
 // Where he begins is a picture in art/level, a pixel to a point: black, rock; white, open; grey, whatever is there; red, what nothing breaks; green, a way in; blue, where he begins
 public sealed partial class Map
 {
-    public const int Point = 8, Wide = 27 * Core.Cells.Zone, High = 23 * Core.Cells.Zone;      // (whole zones: a little over 16 x 24 windows of 854 x 484)
+    public const int Point = 8, Wide = 27 * Core.Cells.Zone, High = 19 * Core.Cells.Zone;      // (whole zones: a little over 16 x 20 windows of 854 x 484)
     public const int W = Wide / Point, H = High / Point; const int Screen_ = 854 / Point, Row = 484 / Point;
     const int Edge = 14;                                             // points of rock all round it, but over it
     // he begins on the surface: over it there is only sky, two windows and a half of it. Up to which point there is ground in each column; and the foot of the lowest of it, from where down what is behind is a cave
@@ -29,7 +29,7 @@ public sealed partial class Map
 
     public Map(int seed)
     {
-        this.seed = seed; for (tries = 0; tries < 12; tries++) { dice = new Dice(seed + tries * 7919); if (Make()) { Altars(); Layers(); return; } }      // (what is opened by hand makes it right nearly always at the first)
+        this.seed = seed; for (tries = 0; tries < 12; tries++) { dice = new Dice(seed + tries * 7919); if (Make()) { Altars(); Meet(); Layers(); return; } }      // (what is opened by hand makes it right nearly always at the first)
         throw new InvalidOperationException("no map out of the seed " + seed);
     }
 
@@ -38,15 +38,15 @@ public sealed partial class Map
     // ---- by layers: first the ground, whole, and only then what somebody built or a creature made in it
     public sealed class Site
     {
-        public string kind, says = ""; public int x0, y0, x1, y1, seed, side = 1; public bool large; public float rind = 3, a, b, mid, full = -1; public Core.Mat wall, liquid;      // what it takes up; of what its walls are, and up to where there is something in it; from where to where it goes
-        public Func<float, float> floor; public readonly List<(Func<float, float, float> of, float rough, bool fill)> shapes = new List<(Func<float, float, float>, float, bool)>(); public List<(int x, int y)> doors = new List<(int x, int y)>(); public readonly List<(int x, int y)> outs = new List<(int, int)>(), veils = new List<(int, int)>(); public readonly List<(int x0, int y0, int x1, int y1)> parts = new List<(int, int, int, int)>(); public readonly List<(float x, float y)> spots = new List<(float, float)>(), pits = new List<(float, float)>();
+        public string kind, says = ""; public int x0, y0, x1, y1, seed, side = 1; public bool large; public float rind = 3, a, b, mid, full = -1, pool0, pool1; public Core.Mat wall, liquid; public Encounter meets;      // what it takes up; of what its walls are, and up to where there is something in it; from where to where it goes; and what is solid in what is hollow of it, and of what (Air: of the stone there)
+        public Func<float, float> floor; public readonly List<(Func<float, float, float> of, float rough, bool fill)> shapes = new List<(Func<float, float, float>, float, bool)>(); public readonly List<(Func<float, float, float> of, Core.Mat mat)> stuff = new List<(Func<float, float, float>, Core.Mat)>(); public List<(int x, int y)> doors = new List<(int x, int y)>(); public readonly List<(int x, int y)> outs = new List<(int, int)>(), veils = new List<(int, int)>(); public readonly List<(int x0, int y0, int x1, int y1)> parts = new List<(int, int, int, int)>(); public readonly List<(float x, float y)> spots = new List<(float, float)>(), pits = new List<(float, float)>();
     }
     public readonly List<Site> sites = new List<Site>(); public readonly byte[] made = new byte[W * H];      // of which of them each point is, from 1
     bool Make()
     {
-        Land(); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) at[y * W + x] = (byte)(y > top[x] ? Is.Open : Is.Rock); Array.Clear(kept); Array.Clear(made); mouths.Clear(); plugs.Clear(); rooms.Clear(); ways.Clear(); sites.Clear(); start = portal = default;
+        Land(); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) at[y * W + x] = (byte)(y > top[x] ? Is.Open : Is.Rock); Array.Clear(kept); Array.Clear(made); mouths.Clear(); plugs.Clear(); mines = null; rooms.Clear(); ways.Clear(); sites.Clear(); start = portal = default;
         Galleries(); Caverns(); Porous(); Sides(); Weather(); Joined();
-        Place("inicio", Begins, Surface + 4, true); Structures(); foreach (var s in sites) Doors(s); Joined(); Rest(); bool good = Open_(); return good;
+        Place("inicio", Begins, Surface + 4, true); Structures(); Places(); foreach (var s in sites) Doors(s); Joined(); Rest(); bool good = Open_(); for (int x = 0; x < W; x++) for (int y = top[x] + 1; y < H; y++) if (!kept[y * W + x]) at[y * W + x] = 0; return good;      // (over the ground there is nothing, whatever filled up)
     }
     // the ground shuts again towards the ends of the level, along a ragged line
     void Sides() => Each(0, H, y => { float l = Edge + 5 + 30 * Perlin(3, y, 9, 37, seed * 31 + 50) * Perlin(9, y, 9, 11, seed * 31 + 51), r = W - Edge - 5 - 30 * Perlin(700, y, 9, 37, seed * 31 + 52) * Perlin(900, y, 9, 11, seed * 31 + 53); for (int x = 0; x < W; x++) if (y <= top[x] && (x < l || x > r || y < Edge + 4 + 22 * Perlin(x, 5, 41, 9, seed * 31 + 54) * Perlin(x, 9, 12, 9, seed * 31 + 55))) at[y * W + x] = (byte)Is.Rock; });
@@ -138,12 +138,12 @@ public sealed partial class Map
     readonly struct Rule { public readonly string kind; public readonly int least; public readonly float[] more; public readonly float from, to; public readonly int w, h; public Rule(string kind, int least, float[] more, float from, float to, int w, int h) { this.kind = kind; this.least = least; this.more = more; this.from = from; this.to = to; this.w = w; this.h = h; } }
     static readonly Rule[] Rules =
     {
-        new Rule("mina", 0, new[] { .60f, .25f }, .06f, .66f, 108, 34), new Rule("nido", 2, new[] { .5f, .4f }, .14f, .95f, 82, 34), new Rule("laboratorio", 0, new[] { .55f }, .45f, .95f, 74, 14), new Rule("deposito", 0, new[] { .65f, .3f }, .25f, .92f, 58, 22),
-        new Rule("taller", 2, new[] { .22f, .12f }, .08f, .94f, 40, 18), new Rule("puesto", 1, new[] { .5f }, .18f, .9f, 56, 18), new Rule("campamento", 1, new[] { .55f, .35f }, .05f, .8f, 56, 18), new Rule("derrumbe", 1, new[] { .6f, .4f }, .05f, .9f, 50, 18),
+        new Rule("mina", 0, new[] { .75f, .35f }, .06f, .66f, 108, 34), new Rule("nido", 2, new[] { .6f, .4f }, .14f, .95f, 82, 34), new Rule("laboratorio", 0, new[] { .65f }, .45f, .95f, 74, 14), new Rule("deposito", 0, new[] { .75f, .35f }, .25f, .92f, 58, 22),
+        new Rule("taller", 2, new[] { .3f, .12f }, .08f, .94f, 40, 18), new Rule("puesto", 1, new[] { .6f }, .18f, .9f, 56, 18), new Rule("campamento", 1, new[] { .65f, .4f }, .05f, .8f, 56, 18), new Rule("derrumbe", 1, new[] { .7f, .5f }, .05f, .9f, 50, 18),
     };
-    // between any two of them there is this much at the least, along and up: a window, or most of one
-    public const int GapX = 100, GapY = 58;
-    bool Clear(int x0, int y0, int x1, int y1) { foreach (var s in sites) if (x0 - GapX < s.x1 && x1 + GapX > s.x0 && y0 - GapY < s.y1 && y1 + GapY > s.y0) return false; return true; }
+    // between any two of them there is this much at the least, along and up: most of a window
+    public const int GapX = 88, GapY = 44;
+    bool Clear(int x0, int y0, int x1, int y1, int gx = GapX, int gy = GapY) { foreach (var s in sites) if (x0 - gx < s.x1 && x1 + gx > s.x0 && y0 - gy < s.y1 && y1 + gy > s.y0) return false; return true; }
     void Structures()
     {
         Threshold(dice.Of((int)(W * .14f), (int)(W * .86f)), dice.Of(38, 66));
@@ -170,7 +170,7 @@ public sealed partial class Map
     static Func<float, float, float> Box(float x0, float y0, float x1, float y1) => (x, y) => Math.Max(Math.Max(x0 - .5f - x, x - x1 - .5f), Math.Max(y0 - .5f - y, y - y1 - .5f));
     float Worn(float x, float y) => (Perlin(x, y, 13, 13, seed * 31 + 40) - .5f) * 6 + (Perlin(x, y, 4.7f, 4.7f, seed * 31 + 41) - .5f) * 2.6f + (Perlin(x, y, 1.1f, 1.1f, seed * 31 + 42) - .5f) * .9f;
     // how far a place is from what is hollow of it, in points; and whether something fills it there
-    float Deep(Site s, float x, float y, out bool full) { float worn = Worn(x, y), d = 99; full = false; foreach (var (of, rough, fill) in s.shapes) { float at_ = of(x, y) + worn * rough; if (fill) full |= at_ < 0; else d = Math.Min(d, at_); } return d; }
+    float Deep(Site s, float x, float y, out bool full) { float worn = Worn(x, y), d = 99; full = false; foreach (var (of, rough, fill) in s.shapes) { float at_ = of(x, y) + worn * rough; if (fill) full |= at_ < 0; else d = Math.Min(d, at_); } foreach (var (of, _) in s.stuff) full |= of(x, y) + worn * .2f < 0; return d; }
     // a way out of it: through the rind, and on from there to the nearest cave (see Doors)
     void Door(Site s, float x, float y, int ux, int uy, float r = 3.5f, float rough = .35f) { Hollow(s, Tube(x - ux * 2, y - uy * 2, x + ux * (s.rind + 3), y + uy * (s.rind + 3), r), rough); s.doors.Add(((int)(x + ux * (s.rind + 3)), (int)(y + uy * (s.rind + 3)))); s.outs.Add((ux, uy)); }
     // the points of it, with a rind that shuts what was open there: nothing that comes later touches them
@@ -381,7 +381,7 @@ public sealed partial class Map
             }
             if (put == 0) return;
         }
-        void Ledge(int x0, int x1, int y) { for (int v = 0; v < 2; v++) for (int x = x0; x <= x1; x++) { int i = (y - v) * W + x; if (!kept[i]) at[i] = (byte)Is.Rock; } }
+        void Ledge(int x0, int x1, int y) { for (int v = 0; v < 2; v++) for (int x = x0; x <= x1; x++) { int i = (y - v) * W + x; if (!kept[i] && y <= top[x]) at[i] = (byte)Is.Rock; } }
     }
 
     public float share; public int points;                           // how much of what is open he can get to, both ways; and how much there is
@@ -457,7 +457,7 @@ public sealed partial class Map
     }
 
     // the stone of the place, or a vein of ore by a mine
-    Core.Mat Native(int x, int y, int kx, int ky) { foreach (var s in sites) if (s.kind == "mina" && x / Point > s.x0 - 5 && x / Point < s.x1 + 5 && y / Point > s.y0 - 4 && y / Point < s.y1 + 4 && Perlin(x, y, 47, 25, s.seed & 0xffff) > .74f) return Ore(s, x); return StoneAt(kx / Point, ky / Point); }
+    List<Site> mines; Core.Mat Native(int x, int y, int kx, int ky) { foreach (var s in mines ??= sites.FindAll(o => o.kind == "mina")) if (x / Point > s.x0 - 5 && x / Point < s.x1 + 5 && y / Point > s.y0 - 4 && y / Point < s.y1 + 4 && Perlin(x, y, 47, 25, s.seed & 0xffff) > .74f) return Ore(s, x); return StoneAt(kx / Point, ky / Point); }
     public static Core.Mat Ore(Site s, int x) => ((s.seed >> 4) % 3, Perlin(x, .5f, 300, 9, s.seed & 0xfff) > .62f) switch { (0, false) or (1, true) => Core.Mat.Gold, (1, false) or (2, true) => Core.Mat.Copper, _ => Core.Mat.Silver };
     // a point of one of the structures, by its shapes
     const byte Late = 255;      // (a cell so far out in its rind that it is as the ground about it is)
@@ -466,12 +466,13 @@ public sealed partial class Map
         const int N = Core.Cells.Zone; bool late = false; for (int v = v0; v < v0 + Point; v++) for (int u = u0; u < u0 + Point; u++)
         {
             int x = X0 + u, y = Y0 + v; float X = (x + .5f) / Point - .5f, Y = (y + .5f) / Point - .5f, d = Deep(s, X, Y, out bool full); Core.Mat m;
-            if (!full && (d < 0 || d < 1.3f && Clear_(x, y))) { if (Y >= s.full) continue; m = s.liquid; } else if (d > s.rind - 1.1f && !full) { all[v * N + u] = Late; late = true; continue; }
-            else if (full && s.kind == "derrumbe") m = Heap(s, x, y); else if (s.wall == Core.Mat.Sill) m = s.wall; else if (s.wall != 0 && !full && d < 1.25f) m = s.wall; else if (s.kind == "nido" && d < .5f + 3.6f * Perlin(x, y, 34, 27, s.seed & 0xffff)) m = Core.Mat.Resin;
+            if (!full && (d < 0 || d < 1.3f && Clear_(x, y))) { if (Y >= s.full || s.meets != null && (X < s.pool0 - 1 || X > s.pool1 + 1)) continue; m = s.liquid; } else if (d > s.rind - 1.1f && !full) { all[v * N + u] = Late; late = true; continue; }
+            else if (full && s.stuff.Count > 0 && Of(s, X, Y) is Core.Mat stuff && stuff != 0) m = stuff; else if (full && s.kind == "derrumbe") m = Heap(s, x, y); else if (s.wall == Core.Mat.Sill) m = s.wall; else if (s.wall != 0 && !full && d < 1.25f) m = s.wall; else if (s.kind == "nido" && d < .5f + 3.6f * Perlin(x, y, 34, 27, s.seed & 0xffff)) m = Core.Mat.Resin;
             else { int kx = x + (int)((Noise(x, y, 40, 14) - .5f) * 40), ky = y + (int)((Noise(x, y, 40, 15) - .5f) * 40); m = Native(x, y, kx, ky); if (full && Perlin(x, y, 11, 8, 77) > .5f) m = Core.Mat.Rock; } all[v * N + u] = (byte)m;
         }
         return late;
     }
+    Core.Mat Of(Site s, float x, float y) { float worn = Worn(x, y) * .2f; foreach (var (of, mat) in s.stuff) if (of(x, y) + worn < 0) return mat; return 0; }
     // what fell: stones of all sizes and, between them, what is loose
     static Core.Mat Heap(Site s, int x, int y)
     {
@@ -487,9 +488,9 @@ public sealed partial class Map
         var t = new Texture2D(W, H); static Color Of_(uint c) => new Color((c >> 16) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
         {
             int i = y * W + x; float n = Skin.Value(x, y, 3, 3, 5) - .5f; Color c; if (y > top[x] && at[i] == 0) c = Color.Lerp(new Color(.30f, .36f, .62f), new Color(.05f, .06f, .16f), (y - Surface) / (float)(H - Surface)); else { c = Of_(StoneAt(x, y) switch { Core.Mat.Dirt => 0x7a5a42u, Core.Mat.Granite => 0x8f6f78u, Core.Mat.Obsidian => 0x40384fu, _ => 0x71767eu }); if (at[i] == 0) c = new Color(c.r * .30f, c.g * .30f, c.b * .32f); else { c = new Color(c.r * (1 + n * .22f), c.g * (1 + n * .22f), c.b * (1 + n * .22f)); if (at[i + W] == 0) c = Color.Lerp(c, new Color(.95f, .95f, .9f), .18f); } }
-            if (made[i] > 0) { var s = sites[made[i] - 1]; var p = Of_(Prints[s.kind]); bool open = at[i] == 0; c = s.kind == "capsula" ? p : Color.Lerp(c, p, open ? .86f : .34f); } t.SetPixel(x, y, c);
+            if (made[i] > 0) { var s = sites[made[i] - 1]; var p = Of_(Prints.TryGetValue(s.kind, out uint print) ? print : 0xd8dce0); bool open = at[i] == 0; c = s.kind == "capsula" ? p : Color.Lerp(c, p, open ? .86f : .34f); } t.SetPixel(x, y, c);
         }
-        return t;
+        foreach (var (x, y, _, wide, _) in meets) for (int u = -wide / 2; u <= wide / 2; u++) for (int v = 0; v < 2; v++) t.SetPixel(x + u, y - v, new Color(.94f, .5f, .75f)); return t;
     }
 
     // with --maps: so many of them, from that seed on, as pictures, and what each is like in the log
@@ -501,7 +502,7 @@ public sealed partial class Map
             // how far one goes along and how far up, in what is open; the steps of the way; and how near two things are
             var fits = m.Fits(); long runX = 0, runY = 0; int nx = 0, ny = 0, open = 0, under = 0; for (int y = 0; y < H; y++) for (int x = 0, l = 0; x < W; x++) { if (y <= m.top[x]) { under++; if (m.at[y * W + x] == 0) open++; } if (fits[y * W + x] && y < m.top[x] - 6) l++; else if (l > 0) { runX += l * l; nx += l; l = 0; } } for (int x = 0; x < W; x++) for (int y = 0, l = 0; y < H; y++) { if (fits[y * W + x] && y < m.top[x] - 6) l++; else if (l > 0) { runY += l * l; ny += l; l = 0; } }
             int along = 0, up = 0; for (int k = 1; k < m.ways[^1].Count; k++) if (m.ways[^1][k].x != m.ways[^1][k - 1].x) along++; else up++; int nearest = 9999; string who = ""; for (int a = 0; a < m.sites.Count; a++) for (int b = a + 1; b < m.sites.Count; b++) { var p = m.sites[a]; var q = m.sites[b]; int gx = Math.Max(0, Math.Max(p.x0 - q.x1, q.x0 - p.x1)), gy = Math.Max(0, Math.Max(p.y0 - q.y1, q.y0 - p.y1)), g = (int)MathF.Sqrt(gx * gx + gy * gy); if (g < nearest) { nearest = g; who = p.kind + "-" + q.kind; } }
-            Program.Log("MAPA " + s + ": " + took.ToString("0") + " ms, tried " + (m.tries + 1) + ", open " + (100f * open / under).ToString("0") + "%, he gets to " + (100 * m.share).ToString("0.0") + "%, run along " + (runX / (float)nx).ToString("0") + " up " + (runY / (float)ny).ToString("0") + ", way " + along + " along " + up + " up, nearest " + nearest + " " + who); foreach (var p in m.sites) Program.Log("SITIO " + s + "|" + p.kind + "|" + p.x0 + "|" + (H - 1 - p.y1) + "|" + p.x1 + "|" + (H - 1 - p.y0) + "|" + p.says);
+            Program.Log("MAPA " + s + ": " + took.ToString("0") + " ms, tried " + (m.tries + 1) + ", open " + (100f * open / under).ToString("0") + "%, he gets to " + (100 * m.share).ToString("0.0") + "%, run along " + (runX / (float)nx).ToString("0") + " up " + (runY / (float)ny).ToString("0") + ", way " + along + " along " + up + " up, nearest " + nearest + " " + who + ", " + m.meets.Count + " in the caves, " + m.altars.Count + " altars"); foreach (var p in m.sites) Program.Log("SITIO " + s + "|" + p.kind + "|" + p.x0 + "|" + (H - 1 - p.y1) + "|" + p.x1 + "|" + (H - 1 - p.y0) + "|" + p.says);
         }
         return 0;
     }
