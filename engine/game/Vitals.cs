@@ -6,7 +6,7 @@ using Engine;
 // Of the same plates as his weapons and items, at the top left (see Menu); the pieces are in Hud
 public partial class App
 {
-    const string Cross_ = "..###../..#+#../####+##/#+++++#/##+####/..#+#../..###..", Flame_ = "...#.../..##.../..###../.####../.##+##./.#+++#./..#+#..", Battery_ = "..###../#######/#######/#######/#######/#######/#######/#######/#######", Bolt_ = "......./......./...##../..##.../.#####./...##../..##.../......./.......", Bubble_ = "..###../.#...#./#..#..#/#.#...#/#.....#/.#...#./..###..", Coin_ = "..###../.#####./##+++##/##+#+##/##+++##/.#####./..###..", Endless_ = "..##...##../.#..#.#..#./.#...#...#./.#..#.#..#./..##...##..";
+    const string Cross_ = "..###../..#+#../####+##/#+++++#/##+####/..#+#../..###..", Flame_ = "...#.../..##.../..###../.####../.##+##./.#+++#./..#+#..", Battery_ = "..###../.#####./.##+##./.#++##./.##++#./.##+##./.#####.", Bubble_ = "..###../.#...#./#..#..#/#.#...#/#.....#/.#...#./..###..", Coin_ = "..###../.#####./##+++##/##+#+##/##+++##/.#####./..###..", Endless_ = "..##...##../.#..#.#..#./.#...#...#./.#..#.#..#./..##...##..";
     internal const int Panel_ = 132; internal const uint Charge = 0xe0c83a; float rich; int coins;      // the colour of what the weapons go on; and how lately he found gold
     // under what goes along the top when he draws
     int Under_ => Mathf.CeilToInt(bar.Foot / Hud.T) + Menu.Edge;
@@ -19,7 +19,7 @@ public partial class App
         Row(Cross_, 0xe2432f, life, 11, beat); if (immortal) Hud.Figure(Endless_, x + Panel_ - 20, row + 3, Hud.Pale); else Hud.Say(player.Dead ? "0" : player.Health.ToString(), x + Panel_ - 8, row + 1, life < .3f ? Color.Lerp(Hud.Bad, Hud.Pale, 1 - beat) : Hud.Pale, true); row += 15;
         Row(Flame_, 0x9a6cf0, player.Fuel, 5, player.Flying ? .85f + .15f * Mathf.Sin(Time.frameCount * .9f) : 1); if (endless) Hud.Figure(Endless_, x + Panel_ - 20, row, Hud.Dim); row += 9;
         // the battery of the weapon in his hands; with something else there, it is off
-        bool gun = armed && Gun != null; Hud.Figure(Battery_, x + 8, row - 2, gun ? Hud.Of(Charge) : Hud.Dim); Hud.Figure(Bolt_, x + 8, row - 2, gun ? Color.white : Hud.Of(0x3a3e44), false); Hud.Tube(x + 19, row, 82, 5, gun ? Gun.energy / Gun.most : 0, Charge, 3); if (gun) Hud.Number(Mathf.FloorToInt(Gun.energy), x + Panel_ - 9, row, Hud.Pale, true); row += 9; if (air) { Row(Bubble_, player.Air < .3f ? 0xe2432fu : 0x86d8d0, player.Air, 5, player.Air < .3f ? .6f + .4f * Mathf.Sin(Time.frameCount * .3f) : 1); row += 9; }
+        bool gun = armed && Gun != null; Row(Battery_, Charge, gun ? Gun.energy / Gun.most : 0, 5, 1, !gun); if (gun) Hud.Number(Mathf.FloorToInt(Gun.energy), x + Panel_ - 9, row, Hud.Pale, true); row += 9; if (air) { Row(Bubble_, player.Air < .3f ? 0xe2432fu : 0x86d8d0, player.Air, 5, player.Air < .3f ? .6f + .4f * Mathf.Sin(Time.frameCount * .3f) : 1); row += 9; }
         Hud.Figure(Coin_, x + 8, row + 1, Color.Lerp(Hud.Of(0xe0b040), Color.white, rich)); Hud.Say(player.Gold.ToString(), x + 20, row, Color.Lerp(Hud.Of(0xf0cc70), Color.white, rich));
         int low = Worn(x, y + 57 + (air ? 9 : 0)); Tell(x, low);
     }
