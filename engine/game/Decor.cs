@@ -112,7 +112,7 @@ public partial class App
     }
     void Offered(Deco d, int x, int y, Canvas pixels, int from, int to, int low, int top)
     {
-        object key = d.holds is Weapon g ? g.type.family : d.holds; if (!shown_.TryGetValue(key, out var pic)) { pic = d.holds is Weapon w ? Arm_(Drawings[(int)w.type.family]) : Icons.Of((Part)d.holds) is var t ? (t.width, t.height, t.GetPixels32()) : default; shown_[key] = pic; }
+        object key = d.holds is Weapon g ? g.type.family : d.holds; if (!shown_.TryGetValue(key, out var pic)) { pic = d.holds is Weapon w ? Arm_(Drawings[(int)w.type.family]) : Icons.Of((Part)d.holds, true) is var t ? (t.width, t.height, t.GetPixels32()) : default; shown_[key] = pic; }
         y += Mathf.RoundToInt(1.6f * Mathf.Sin(frames * .045f + d.own)); int x0 = x - pic.w / 2; bool rare = d.holds is Weapon { fixed_: not null } || d.holds is Weapon { type: { level: 8 } }; if (grid.In(x, y + pic.h / 2)) glow.Lamp(x, y + pic.h / 2, (rare ? new Vector3(1, .78f, .3f) : new Vector3(.82f, .76f, 1)) * (.85f + .15f * Mathf.Sin(frames * .06f + d.own)));
         for (int v = 0; v < pic.h; v++) for (int u = 0; u < pic.w; u++) { var c = pic.p[v * pic.w + u]; int X = x0 + u, Y = y + v; if (c.a < 128 || X < from || X >= to || Y < low || Y >= top) continue; int i = Y * W + X; byte m = grid.mat[i]; if (m != (byte)Mat.Actor && (grid.held[i] || Holds_[m])) continue; c.a = 255; pixels[i] = c; }
     }

@@ -40,7 +40,7 @@ public class Menu
         for (int i = 0; i < app.pack.arms.Length; i++) yield return (new Spot(Place.Arm, i), Dots(Edge + 4 + i * Pace_, Edge + 4, Well, Well));
         for (int i = 0; i < app.pack.items.Length; i++) yield return (new Spot(Place.Item, i), Dots(Edge + Four + 6 + i * Pace_, Edge + 4, Well, Well));
         if (!open) yield break;
-        for (int i = 0; app.Tools && i < shelf.Count; i++) yield return (new Spot(Place.Shelf, i), Low(shelf[i].at));
+        for (int i = 0; app.Tools && i < shelf.Count; i++) if (shelf[i].page == page) yield return (new Spot(Place.Shelf, i), Low(shelf[i].at));
         for (int i = 0; i < app.pack.bag.Length; i++) yield return (new Spot(Place.Bag, i), Dots(Pack_ + 4 + i * Close, Edge + (High - Close + 3) / 2, Close - 2, Close - 2));
         for (int k = 0; k < app.pack.arms.Length; k++)
         {
@@ -50,36 +50,42 @@ public class Menu
     }
 
     // ---- the catalogue
-    readonly List<(object thing, Rect at)> shelf = new List<(object, Rect)>();
-    readonly List<(string text, string about, Rect at, uint ground)> heads = new List<(string, string, Rect, uint)>();
+    // in pages, or there would be no room
+    readonly List<(object thing, Rect at, int page)> shelf = new List<(object, Rect, int)>(); internal int page; internal static readonly string[] Pages = { "Disparos", "Con gatillo", "Con temporizador", "Campos y materia", "Módulos", "Armas" };
+    readonly List<(string text, string about, Rect at, uint ground, int page)> heads = new List<(string, string, Rect, uint, int)>();
     readonly List<(string text, Rect at, Action does, Func<bool> lit)> buttons = new List<(string, Rect, Action, Func<bool>)>();
-    const float Aisle = 1180, Broad = 732, Small = 36, Pace = 41;
+    const float Aisle = 1180, Broad = 732, Small = 46, Pace = 50; const int Across = 14;
     float foot;                                                        // where it ends
     string says = "";                                                  // what the last click could not do
 
     void Stock()
     {
-        float y = 196; var dice = new System.Random(3);
+        const float Near = Aisle + 18; float y = 0, low = 0; int leaf = 0; var dice = new System.Random(3);
         // one kind along the whole width, or two side by side
         void Row(float x, int across, string head, string about, uint ground, object[] things)
         {
-            int rows = (things.Length + across - 1) / across; heads.Add((head, about, new Rect(x - 4, y, across * Pace + 2, 26 + rows * Pace), ground));
-            for (int n = 0; n < things.Length; n++) shelf.Add((things[n], new Rect(x + n % across * Pace, y + 24 + n / across * Pace, Small, Small)));
+            int rows = (things.Length + across - 1) / across; heads.Add((head, about, new Rect(x - 4, y, across * Pace + 4, 26 + rows * Pace), ground, leaf));
+            for (int n = 0; n < things.Length; n++) shelf.Add((things[n], new Rect(x + n % across * Pace, y + 24 + n / across * Pace, Small, Small), leaf)); y += 34 + rows * Pace; low = Mathf.Max(low, y);
         }
-        void Kind(float x, int across, Sort sort) { var (name, about, ground) = Part.Sorts[(int)sort]; Row(x, across, name, about, ground, Array.FindAll(Part.All, p => p.sort == sort)); }
-        const float Near = Aisle + 14, Far = Near + 9 * Pace;
-        int shots = Array.FindAll(Part.All, p => p.sort == Sort.Projectile).Length, still = Array.FindAll(Part.All, p => p.sort == Sort.Static).Length; Kind(Near, 17, Sort.Projectile); y += (shots + 16) / 17 * Pace + 34; Kind(Near, 8, Sort.Static); Kind(Far, 8, Sort.Matter); y += (still + 7) / 8 * Pace + 34;
-        Kind(Near, 17, Sort.Modifier); y += Pace + 34; Kind(Near, 7, Sort.Multiple); Kind(Far, 7, Sort.Utility); y += Pace + 34; Kind(Near, 7, Sort.Other); Kind(Far, 7, Sort.Passive); y += Pace + 34;
-        var byLevel = new List<WeaponType>(WeaponType.All); byLevel.Sort((a, b) => a.level != b.level ? a.level - b.level : a.family - b.family); Row(Near, 17, "ARMAS", "por nivel, del 1 al 8", 0x22222a, byLevel.ConvertAll(t => (object)new Weapon(t, dice)).ToArray()); y += 3 * Pace + 34; Row(Near, 17, "ÍTEMS", "", 0x22222a, Array.ConvertAll(Item.All, i => (object)i)); y += Pace + 34;
-        float x = Aisle + 12; y += 6;
+        void Page(int which) { leaf = which; y = 240; }
+        void Kind(Sort sort, Predicate<Part> which = null) { var (name, about, ground) = Part.Sorts[(int)sort]; Row(Near, Across, name, about, ground, Array.FindAll(Part.All, p => p.sort == sort && (which == null || which(p)))); }
+        
+        bool Plain(Part p) => p is not Projectile { of: not null }; bool Trigger(Part p) => p is Projectile { of: not null, timer: 0 }; bool Timer(Part p) => p is Projectile { of: not null, timer: > 0 };
+        Page(0); Kind(Sort.Projectile, Plain); for (int k = 1; k < 3; k++) { Page(k); foreach (var sort in new[] { Sort.Projectile, Sort.Static, Sort.Matter }) if (Array.Exists(Part.All, p => p.sort == sort && (k == 1 ? Trigger(p) : Timer(p)))) Kind(sort, k == 1 ? Trigger : Timer); }
+        Page(3); Kind(Sort.Static, Plain); Kind(Sort.Matter, Plain); Page(4); foreach (var sort in new[] { Sort.Modifier, Sort.Multiple, Sort.Utility, Sort.Other, Sort.Passive }) Kind(sort);
+        Page(5); var byLevel = new List<WeaponType>(WeaponType.All); byLevel.Sort((a, b) => a.level != b.level ? a.level - b.level : a.family - b.family); Row(Near, Across, "ARMAS", "por nivel, del 1 al 8", 0x22222a, byLevel.ConvertAll(t => (object)new Weapon(t, dice)).ToArray()); Row(Near, Across, "ÍTEMS", "", 0x22222a, Array.ConvertAll(Item.All, i => (object)i));
+        float x = Aisle + 12; y = 196;
         void Button(string text, float wide, Action does, Func<bool> lit = null) { buttons.Add((text, new Rect(x, y, wide, 34), does, lit)); x += wide + 12; }
+        for (int k = 0; k < Pages.Length; k++) { int to = k; Button(Pages[k], new[] { 92, 112, 154, 158, 88, 70 }[k], () => page = to, () => page == to); x -= 6; }
+        x = Aisle + 12; y = low + 6;
         Button("Energía infinita", 170, () => app.limitless = !app.limitless, () => app.limitless);
         Button("Vaciar mochila", 160, () => Array.Clear(app.pack.bag, 0, app.pack.bag.Length));
         Button("Vaciar arma en mano", 200, () => { if (app.held < app.pack.arms.Length && app.pack.arms[app.held] != null) { var w = app.pack.arms[app.held]; Array.Clear(w.slots, 0, w.slots.Length); w.Changed(); } });
         foot = y + 46;
     }
     public Vector2 Middle(string button) => Low(buttons.Find(b => b.text == button).at).center * Scale;      // for the self-test
-    public Spot On(object thing) => new Spot(Place.Shelf, shelf.FindIndex(e => e.thing == thing || thing is WeaponType t && e.thing is Weapon w && w.type == t));
+    // (and turns to its page)
+    public Spot On(object thing) { int k = shelf.FindIndex(e => e.thing == thing || thing is WeaponType t && e.thing is Weapon w && w.type == t); if (k >= 0) page = shelf[k].page; return new Spot(Place.Shelf, k); }
 
     object At(Spot s) => s.place == Place.Shelf ? shelf[s.index].thing : app.pack[s];
     // off the shelf there is always another: of a weapon, one with numbers of its own
@@ -143,7 +149,7 @@ public class Menu
     Texture2D Picture(object thing)
     {
         if (thing is Item item) return pictures.TryGetValue(item.name, out var p) ? p : pictures[item.name] = item == Item.Vacuum ? Drawn("aspiradora", 0) : Lit(Prop.Of(item).Icon());
-        var part = (Part)thing; return pictures.TryGetValue(part.name, out var q) ? q : pictures[part.name] = Icons.Of(part);
+        return Icons.Of((Part)thing);
     }
     // as it is seen on the ground, a little lighter: it is over the dark of a well
     static Texture2D Drawn(string kind, int look)
@@ -158,7 +164,9 @@ public class Menu
     {
         // (guns and the vacuum are of dots: whole ones, and as large for one as for another)
         if (thing is Weapon && !pictures.ContainsKey("arma " + (int)((Weapon)thing).type.family)) pictures["arma " + (int)((Weapon)thing).type.family] = Drawn("icono-arma", (int)((Weapon)thing).type.family);
-        var p = thing is Weapon gun ? pictures["arma " + (int)gun.type.family] : Picture(thing); bool dotted = thing is Weapon || thing == (object)Item.Vacuum || at.width * Scale >= 2 * (p.width + 2); float s = dotted ? Mathf.Max(1, Mathf.Floor(at.width * Scale / (thing is Weapon || thing == (object)Item.Vacuum ? 21 : Mathf.Max(p.width, p.height) + 2))) / Scale : (at.width - (at.width < 50 ? 6 : 8)) / Mathf.Max(p.width, p.height), w = p.width * s, h = p.height * s; if (dotted) at = new Rect(Mathf.Round((at.center.x - w / 2) * Scale) / Scale, Mathf.Round((at.center.y - h / 2) * Scale) / Scale, w, h);
+        var p = thing is Weapon gun ? pictures["arma " + (int)gun.type.family] : thing is Part part ? Icons.Of(part, at.width * Scale < 30) : Picture(thing); bool dotted = thing is Weapon || thing == (object)Item.Vacuum || at.width * Scale >= 2 * (p.width + 2); float s = dotted ? Mathf.Max(1, Mathf.Floor(at.width * Scale / (thing is Weapon || thing == (object)Item.Vacuum ? 21 : Mathf.Max(p.width, p.height) + 2))) / Scale : (at.width - (at.width < 50 ? 6 : 8)) / Mathf.Max(p.width, p.height), w = p.width * s, h = p.height * s; if (dotted) at = new Rect(Mathf.Round((at.center.x - w / 2) * Scale) / Scale, Mathf.Round((at.center.y - h / 2) * Scale) / Scale, w, h);
+        // (an icon is painted for one size: near it, or twice it, it is shown dot by dot)
+        if (thing is Part) { float room = at.width * Scale - 2; int whole = Mathf.Max(1, (int)(room / p.width)); s = room - whole * p.width < 12 ? whole / Scale : room / p.width / Scale; w = h = p.width * s; at = new Rect(Mathf.Round((at.center.x - w / 2) * Scale) / Scale, Mathf.Round((at.center.y - h / 2) * Scale) / Scale, w, h); }
         GUI.color = new Color(1, 1, 1, faded); GUI.DrawTexture(new Rect(at.center.x - w / 2, at.center.y - h / 2, w, h), p); GUI.color = Color.white;
     }
 
@@ -176,7 +184,7 @@ public class Menu
         {
             var all = Low(new Rect(Aisle, 156, Broad, foot - 156)); Panel(all, false, 4); float d = Down;
             Name_("Catálogo", all, 12, 10, Hud.Pale); Say(Aisle + 26 + Hud.Width("Catálogo") * Hud.T / Scale, 169 + d, says, Bad, 15);
-            foreach (var (head, about, at_, ground) in heads) { var c = Of(ground); var r = Low(at_); Box(r, new Color(c.r, c.g, c.b, .3f)); Say(r.x + 5, r.y + 3, head, Color.white, 14); Say(r.x + 15 + Width(head, 14), r.y + 4, about, Faint, 13); }
+            foreach (var (head, about, at_, ground, on) in heads) if (on == page) { var c = Of(ground); var r = Low(at_); Box(r, new Color(c.r, c.g, c.b, .3f)); Say(r.x + 5, r.y + 3, head, Color.white, 14); Say(r.x + 15 + Width(head, 14), r.y + 4, about, Faint, 13); }
             foreach (var (label, at_, _, lit) in buttons) { bool on = lit != null && lit(); var r = Low(at_); Pit(r, null, on ? 1 : r.Contains(at) ? 2 : 0); Say(r.x + (r.width - Width(label, 17)) / 2, r.y + 7, label, on ? Gold : Color.white, 17); }
         }
         if (open)

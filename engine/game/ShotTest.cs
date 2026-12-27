@@ -6,7 +6,7 @@ using Engine;
 // The checks of the dummy, the numbers of harm, every projectile, every module, and the catalogue
 public partial class SelfTest
 {
-    void Projectiles() { Dummied(); Numbered(); Each(); Lasers(); EachModule(); Chains(); Together(); Catalogue(); app.limitless = false; if (app.armed) app.Arm(); app.firing = false; app.radius = 12; }
+    void Projectiles() { Dummied(); Numbered(); Lasers(); EachModule(); Chains(); Catalogue(); app.limitless = false; if (app.armed) app.Arm(); app.firing = false; app.radius = 12; }
 
     Bodies.Body Dummy(float x, float y = 25.5f) { var b = app.bodies.Drop(new Vector2(x, y), Prop.Dummy); app.Step(); return b; }
     float Told(object who) { float sum = 0; foreach (var o in app.bodies.harms.all) if (o.who == who) sum += o.sum; return sum; }
@@ -51,23 +51,28 @@ public partial class SelfTest
             "3, then " + both + " in the same number, then " + last + " in a new one; a barrel " + barrel + ", he in acid " + his.ToString("0"));
     }
 
+    // (several copies share out what goes through all of them)
+    static IEnumerable<Projectile> Mine(IEnumerable<Projectile> all) { int n = 0; foreach (var p in all) if (n++ % MaterialTest.share.of == MaterialTest.share.part) yield return p; }
+
     void Each()
     {
         var wrong = new List<string>(); var told = new List<string>();
-        foreach (var p in Projectile.All)
+        foreach (var p in Mine(Projectile.All))
         {
             int near = p.slowest == 0 || p.cuts > 0 ? 116 : p.waits ? 150 : p == Projectile.Void ? 170 : p == Projectile.Acid ? 200 : 180;      // each from where it gets to
             // at a dummy: it is hurt, and the projectile spent
             Bare(); app.player.MoveTo(100, 12); app.immortal = true; var d = Dummy(near + 10); Load(p); int steps = 0; Once(new Vector2(near + 10, p.waits ? 40 : 30)); int out_ = app.shots.Count;
             while (app.shots.Count > 0 && steps < 900) { app.Step(); steps++; } int spent = steps; float most = 0; for (int i = 0; i < 8; i++) { app.Step(); most = Mathf.Max(most, Told(d)); }
+            var plain = p.of ?? p; bool grounds = p.act != Act.None || p.sprays || p.feels > 0 || p.back > 0 || p.rains == Mat.Acid || p.spills is Mat.Molecular or Mat.AcidVapour || plain == Projectile.LavaGlobe || plain == Projectile.PlasmaDisc;      // (these are looked at by Grounds)
             float expected = p.eats > 0 || p.blast > 0 ? 10 : p.every > 0 ? 0 : p.count * (p.harm + p.splash);
-            if (most < expected * .5f || p.eats == 0 && p.blast == 0 && p != Projectile.Acid && p != Projectile.Fire && p.every == 0 && most > expected * 1.7f + 2) wrong.Add(p.name + " hurts " + most + " not " + expected);
+            if (!grounds && (most < expected * .5f || p.eats == 0 && p.blast == 0 && p != Projectile.Acid && p != Projectile.Fire && p.every == 0 && most > expected * 1.7f + 2)) wrong.Add(p.name + " hurts " + most + " not " + expected);
             if (spent > (p.life + p.more) * 1.05f + 3) wrong.Add(p.name + " lasts " + spent); if (p.slowest < 20 && p.life > 1 && out_ != p.count) wrong.Add(p.name + " leaves " + out_);
             // at a wall of wood, and at one of rock
             int Lost(Mat m)
             {
                 Bare(); app.player.MoveTo(100, 40); Fill(app.grid, m, near + 4, 12, near + 60, 110); Fill(app.grid, m, 6, 12, near + 3, 18); app.player.MoveTo(100, 19); int was = app.grid.Count(m); Load(p); Once(new Vector2(near + 10, 40)); Until(900); for (int i = 0; i < (p == Projectile.Acid ? 400 : 20); i++) app.Step(); return was - app.grid.Count(m);
             }
+            if (grounds) { told.Add(p.name + " " + most.ToString("0")); continue; }
             int wood = Lost(Mat.Wood), rock = Lost(Mat.Rock); bool digsWood = p.hole > 0 && p.digs >= 8 || p.blast > 0 || p.eats > 0 || p == Projectile.Acid || p.cuts > 0, digsRock = p.cuts > 0 || p.hole > 0 && p.digs >= 10 || p.blast >= 28 || p.eats > 0;
             if (p.every == 0 && digsWood != wood > (p.name == "Chorro de ácido" ? 20 : 8)) wrong.Add(p.name + " takes " + wood + " of wood"); if (digsRock ? rock < 8 : p.amount == 0 && p.blast == 0 && rock > 0) wrong.Add(p.name + " takes " + rock + " of rock");
             told.Add(p.name + " " + most.ToString("0") + "/" + wood + "/" + rock);
@@ -158,14 +163,14 @@ public partial class SelfTest
     {
         var wrong = new List<string>(); int tried = 0; double worst = 0; string slow = "";
         app.limitless = true;
-        foreach (var p in Projectile.All)
+        foreach (var p in Mine(Projectile.All))
         {
             Bare(); app.player.MoveTo(100, 12); app.immortal = true; Dummy(200); Dummy(170, 90); Fill(app.grid, Mat.Wood, 260, 12, 275, 140); Fill(app.grid, Mat.Rock, 60, 12, 66, 140); app.bodies.Drop(new Vector2(230, 22), Prop.Crate);
             foreach (var m in Module.All)
             {
                 if (m.sort == Sort.Passive) continue;
                 if (p.look == Projectile.Look.Drop) for (int i = 0; i < app.grid.mat.Length; i++) if (app.grid.mat[i] == (byte)p.spills) app.grid.Set(i % App.W, i / App.W, Mat.Air);      // what the ones before have poured would stand in his way
-                Load(m, p, p, p, p); app.target = new Vector2(180, 40); app.shots = new Shots(); app.firing = true; int most = 0;
+                Load(m, p, p, p, p); app.target = new Vector2(180, 40); if (p.act == Act.Fills) for (int y = 12; y < 200; y++) for (int x = 67; x < 259; x++) if (app.grid.Get(x, y) == p.fills) app.grid.Set(x, y, Mat.Air); app.shots = new Shots(); app.firing = true; int most = 0;
                 for (int i = 0; i < 10; i++) { app.Step(); most = Mathf.Max(most, app.shots.Count); if (i == 5 || i == 9) app.Draw(); }
                 app.firing = false; tried++; if (most == 0 && p.look != Projectile.Look.Beam && p.life > 3 && !m.again) wrong.Add(m.name + " + " + p.name);
             }
@@ -189,7 +194,7 @@ public partial class SelfTest
         app.held = 1; Click(menu.Middle("Vaciar arma en mano")); Is("the weapon emptied", Array.TrueForAll(second.slots, s => s == null)); Click(menu.Middle("Vaciar mochila")); Is("the backpack emptied", Array.TrueForAll(pack.bag, s => s == null));
         Click(menu.Middle("Energía infinita")); Is("without end", app.limitless); app.held = 0; pack.arms[0] = new Weapon(WeaponType.Starter, new System.Random(1)); pack.arms[0].slots[0] = Module.Pierce; app.target = new Vector2(500, 200); app.player.MoveTo(100, 12); app.menu.open = false; Once(app.target); Is("fires what costs more than it holds", app.shots.Count == 1 && pack.arms[0].energy <= pack.arms[0].most); app.limitless = false;
         // nothing of it lies over anything else, nor outside the window
-        menu.open = true; var all = new List<Rect>(); foreach (var (_, r) in menu.Spots()) { foreach (var q in all) if (q.Overlaps(r)) { wrong.Add("one over another at " + r); break; } all.Add(r); if (r.xMax > 1920) wrong.Add("outside at " + r); } menu.open = false;
+        menu.open = true; for (menu.page = Menu.Pages.Length - 1; menu.page >= 0; menu.page--) { var all = new List<Rect>(); foreach (var (_, r) in menu.Spots()) { foreach (var q in all) if (q.Overlaps(r)) { wrong.Add("one over another at " + r); break; } all.Add(r); if (r.xMax > 1920) wrong.Add("outside at " + r); } } menu.page = 0; menu.open = false;
         for (int i = 0; i < 4; i++) pack.arms[i] = new Weapon(WeaponType.All[i], new System.Random(i)); Array.Clear(pack.items, 0, 4); app.held = 0;
         Add("the catalogue gives all there is", wrong.Count == 0, wrong.Count == 0 ? Part.All.Length + " parts, " + WeaponType.All.Length + " weapons and the rock, by click and by dragging" : "WRONG: " + string.Join(", ", wrong));
     }

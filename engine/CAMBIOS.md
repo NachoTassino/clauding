@@ -8,7 +8,6 @@
 - Las criaturas caminan, trepan y respiran a un ritmo acorde a su tamaño y velocidad: antes los ácaros movían las patas 16 veces por segundo.
 - 30 armas nuevas: 36 en seis tipos, de nivel 1 a 7, y tres legendarias de nivel 8. Lo que aparece en el suelo depende del nivel.
 - Algunas armas traen un módulo fijo que no ocupa ranura: casi nunca las básicas, hasta un 6% las de nivel 7.
-- 36 proyectiles nuevos: los que ya había, con gatillo o con temporizador.
 - Altares de la piedra del portal, repartidos por las cuevas, con un módulo o un arma en cada uno.
 - Explosiones nuevas: miles de chispas y fuego de vida corta, un destello que ilumina la cueva, y una onda que tira todo lo que alcanza. Ya no dejan escombros.
 - Morir termina la partida: se borra lo guardado y hay que empezar otra. Una pantalla dice qué te mató, hasta qué nivel llegaste, cuánto duraste y a cuántos venciste.
@@ -26,6 +25,10 @@
 - En una partida, dibujar, el catálogo de armas y las teclas de prueba (I, N, O, Y, X, F, B, C, G) andan solo con el modo debug (F10). En la sala de pruebas, siempre.
 - En una partida, el clic derecho del inventario deja la cosa en el piso, y se puede volver a levantar. Antes la borraba.
 - Pantalla nueva: chapa gastada, barras de celdas y letra propia. Vida, plasma, energía, aire y oro arriba a la derecha, con las mejoras y las manchas debajo; armas e ítems arriba a la izquierda. La mochila se ve solo en el inventario (TAB). Cada tipo de arma tiene su dibujo. Ya no hay textos con los controles sobre el juego.
+- 61 proyectiles nuevos, casi todos para jugar con el terreno: rayos de calor, lava, frío, ácido, electricidad y más; martillo y carga sísmicos, semillas de derrumbe, topo, puentes y columnas; globos, chorros y nubes de líquidos peligrosos; granadas de ocho clases, minas y racimos. La mayoría viene también con gatillo y con temporizador.
+- Cada proyectil se distingue de los demás en vuelo. El orbe de energía es mucho más grande que la esfera.
+- Iconos nuevos para todos los proyectiles y módulos, con seis veces más puntos.
+- El catálogo tiene páginas.
 - 36 perks, que se conservan de un nivel al otro y se guardan con la partida.
 - Las partidas guardadas en un nivel con la 0.2.0 no se pueden abrir: la sala del portal cambió de forma.
 

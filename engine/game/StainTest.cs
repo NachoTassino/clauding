@@ -54,12 +54,12 @@ public partial class SelfTest
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right && wrong.Count < 12) wrong.Add(what); } int names = 0;
         foreach (var language in Lang.All) { Lang.Choose(language); void Can(string s) { names++; foreach (char c in Lang.Of(s)) Is("no letter " + c + " for " + s + " in " + language, Hud.Has(c)); } foreach (var w in WeaponType.All) Can(w.name); foreach (var p in Part.All) Can(p.name); foreach (var i in Item.All) Can(i.name); foreach (var s in Stain.All) Can(s.name); foreach (var s in new[] { "Armas", "Ítems", "Mochila", "Catálogo", "Nivel 12", "En llamas", "Electrocutado", "Congelado" }) Can(s); foreach (var s in Stain.All) Is(s.name + " does not go in the panel in " + language, 13 + Hud.Width(s.name) < App.Panel_ - 20); } Lang.Choose("es");
-        var (was, high) = (Screen.width, Screen.height); var menu = app.menu; menu.open = true; foreach (int wide in new[] { 860, 1024, 1280, 1349, 1350, 1366, 1440, 1600, 1708, 1920, 2560, 3440, 3840 })
+        var (was, high) = (Screen.width, Screen.height); var menu = app.menu; menu.open = true; foreach (int wide in new[] { 860, 1024, 1280, 1349, 1350, 1366, 1440, 1600, 1708, 1920, 2560, 3440, 3840 }) for (menu.page = 0; menu.page < Menu.Pages.Length; menu.page++)
         {
             (Screen.width, Screen.height) = (wide, wide * 9 / 16); var all = menu.Spots().Where(s => s.spot.place != Place.Slot).ToList(); float s_ = wide / 1920f; Is(wide + ": the backpack reaches the panel", all.Where(s => s.spot.place == Place.Bag).Max(s => s.at.xMax) * s_ + 5 * Hud.T <= wide - (App.Panel_ + Menu.Edge) * Hud.T); Is(wide + ": not all of the same size", all.Where(s => s.spot.place is Place.Arm or Place.Item).All(s => Mathf.Abs(s.at.width * s_ - 22 * Hud.T) < .1f) && all.Where(s => s.spot.place == Place.Bag).All(s => s.at.width * s_ >= 14 * Hud.T - .1f)); Is(wide + ": something under the bottom", all.Max(s => s.at.yMax) * s_ < Screen.height);
             for (int a = 0; a < all.Count; a++) for (int b = a + 1; b < all.Count; b++) { var (p, q) = (all[a].at, all[b].at); if (p.x < q.xMax - .5f && q.x < p.xMax - .5f && p.y < q.yMax - .5f && q.y < p.yMax - .5f) Is(wide + ": one place over another", false); }
         }
-        menu.open = false; (Screen.width, Screen.height) = (was, high); Add("what is along the top keeps apart in any window, and every name can be written", wrong.Count == 0, wrong.Count == 0 ? names + " names, 13 widths" : "WRONG: " + string.Join("; ", wrong));
+        menu.page = 0; menu.open = false; (Screen.width, Screen.height) = (was, high); Add("what is along the top keeps apart in any window, and every name can be written", wrong.Count == 0, wrong.Count == 0 ? names + " names, 13 widths" : "WRONG: " + string.Join("; ", wrong));
     }
 
     void Vacuumed()
