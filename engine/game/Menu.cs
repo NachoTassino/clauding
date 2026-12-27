@@ -113,9 +113,9 @@ public class Menu
         var s = Under(mouse); if (s == null || dragged != null || At(s.Value) is not Part || app.held >= app.pack.arms.Length || app.pack.arms[app.held] is not Weapon w) return false; if (s.Value.place == Place.Slot && s.Value.of == app.held) return true;
         int at = Array.IndexOf(w.slots, null); if (at < 0) { says = "No quedan ranuras libres en esa arma"; return true; } says = ""; var to = new Spot(Place.Slot, at, app.held); if (s.Value.place == Place.Shelf) app.pack.Put(At(s.Value), to); else app.pack.Move(s.Value, to); return true;
     }
-    // the other button takes out what is there, for good: it is a sandbox, and there is more on the shelf. While he drags
+    // the other button takes out what is there: in a level it is left on the ground; in the sandbox it is gone, as there is more on the shelf. While he drags
     // something it only lets go of it
-    public void Empty(Vector2 mouse) { if (dragged != null) { dragged = null; return; } var s = Under(mouse); if (open && s != null && s.Value.place != Place.Shelf && At(s.Value) != Item.Vacuum) app.pack.Put(null, s.Value); }
+    public void Empty(Vector2 mouse) { if (dragged != null) { dragged = null; return; } var s = Under(mouse); if (open && s != null && s.Value.place != Place.Shelf && At(s.Value) != Item.Vacuum && (app.level == null || app.Lay(At(s.Value)))) app.pack.Put(null, s.Value); }
 
     // ---- how it looks
     static readonly Color Line = new Color(.36f, .36f, .45f), Ground = new Color(.07f, .07f, .1f, .9f), Gold = new Color(1, .78f, .25f), Faint = new Color(.66f, .67f, .74f), Good = new Color(.5f, .95f, .55f), Bad = new Color(1, .5f, .48f);
@@ -152,7 +152,7 @@ public class Menu
         var at = mouse / Scale; var pack = app.pack; var over = Under(mouse); object seen = over != null ? At(over.Value) : null;
         Say(Left, 24, "ARMAS", Color.white, 22); Say(Left + 260, 24, "ÍTEMS", Color.white, 22);
         Frame(new Rect(Left - 6, Top - 6, Step * 4 + 6, Step + 6), Line, Ground); Frame(new Rect(Left + 254, Top - 6, Step * 4 + 6, Step + 6), Line, Ground);
-        if (open) { Say(Left + 512, 24, "MOCHILA", Color.white, 22); Frame(new Rect(Left + 506, Top - 6, Step * 16 + 6, Step + 6), Line, Ground); }
+        if (open) { Say(Left + 512, 24, "MOCHILA", Color.white, 22); if (app.level != null) Say(Left + 660, 30, "clic derecho sobre algo: dejarlo en el piso", Faint, 15); Frame(new Rect(Left + 506, Top - 6, Step * 16 + 6, Step + 6), Line, Ground); }
 
         if (open && app.Tools)
         {

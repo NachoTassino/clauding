@@ -1023,3 +1023,4 @@ el veneno = poison
 Aspiradora = Vacuum
 Clic: aspira el polvo que tengas adelante. Clic derecho: lo suelta a presión = Click: sucks up the powder before you. Right click: blows it out
 Vacía = Empty
+clic derecho sobre algo: dejarlo en el piso = right click on something: leave it on the ground

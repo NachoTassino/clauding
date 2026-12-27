@@ -38,6 +38,17 @@ public partial class SelfTest
         app.actors = new Actors(app); app.hunted = true; app.immortal = true; Bare(); Add("he and the others are stained with what touches them, and it does what it says", wrong.Count == 0, wrong.Count == 0 ? "burns " + a + " steps, oiled " + b : "WRONG: " + string.Join("; ", wrong.Take(12)));
     }
 
+    // taken out of what he carries, in a level: it is on the ground, and can be taken again
+    void LetGo()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var (w, h) = (App.W, App.H); app.Kit(); Before(21, "portal"); app.actors.Forget(_ => true); app.hunted = false; if (!app.armed) app.Arm(); var menu = app.menu; menu.open = true; var pack = app.pack; app.player.MoveTo(app.Portal.x - 90, app.Portal.y + 4); app.Step();
+        void Out(Spot s, string what) { object had = pack[s]; int all = app.decos.Count, things = app.bodies.list.Count; menu.Empty(menu.Middle(s)); Is(what + " is still there", had != null && pack[s] == null); for (int i = 0; i < 40; i++) app.Step(); if (had is Item) { Is(what + " is nowhere", app.bodies.list.Count == things + 1); Is(what + " cannot be taken", app.Pick() && pack.items.Contains(had)); return; } var d = app.decos.Find(o => o.holds == had); Is(what + " is not on the ground", d != null && app.decos.Count == all + 1 && !d.loose && Math.Abs(d.y - app.level.zy * Cells.Zone - app.player.Y) < 9); app.Pick(); Is(what + " cannot be taken", pack.arms.Contains(had) || pack.bag.Contains(had)); }
+        pack.arms[2].slots[0] = Module.Two; Out(new Spot(Place.Slot, 0, 2), "a module of a weapon"); Out(new Spot(Place.Arm, 1), "a weapon"); Out(new Spot(Place.Bag, 1), "a part"); Out(new Spot(Place.Item, 1), "the rock"); menu.Empty(menu.Middle(new Spot(Place.Item, 0))); Is("the vacuum", pack.items[0] == Item.Vacuum);
+        app.immortal = app.player.Immortal = false; app.player.Struck(9999, 0, 0); menu.Empty(menu.Middle(new Spot(Place.Arm, 0))); Is("dead, he leaves it", pack.arms[0] != null);
+        menu.open = false; app.immortal = true; app.Kit(); Leave_(w, h); pack.bag[3] = Module.Two; menu.open = true; menu.Empty(menu.Middle(new Spot(Place.Bag, 3))); Is("in the sandbox it stays", pack.bag[3] == null && app.level == null); menu.open = false; app.Kit(); if (app.armed) app.Arm(); app.hunted = true;
+        Add("what he takes out of the inventory in a level is on the ground, and can be taken again", wrong.Count == 0, wrong.Count == 0 ? "a weapon, a module, a part and the rock" : "WRONG: " + string.Join("; ", wrong.Take(9)));
+    }
+
     void Vacuumed()
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); }

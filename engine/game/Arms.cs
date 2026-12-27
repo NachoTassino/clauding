@@ -126,10 +126,18 @@ public partial class App
         }
         return found;
     }
+    // left at his feet, to be taken again: what is lost for good is lost by him. False when he cannot now
+    internal static int Look(object thing) => thing is Weapon w ? Mathf.Max(0, (int)w.type.family - 1) : thing is Projectile p ? p.energy > 60 ? 3 : 2 : ((Part)thing).sort == Sort.Passive ? 1 : 0;
+    public bool Lay(object thing)
+    {
+        if (player.Dead || Inside || thing == null || thing == Item.Vacuum) return false; var at = new Vector2(player.X + Player.Wide * .5f + Random.Range(-7f, 7f), player.Y + 3);
+        if (thing is Item item) bodies.Drop(at + new Vector2(0, 6), Prop.Of(item)); else { var (cx, cy) = Corner; decos.Add(new Deco { kind = thing is Weapon ? "arma" : "modulo", look = Look(thing), x = (int)at.x + cx, y = (int)at.y + cy, how = Deco.How.Rests, loose = true, holds = thing }); }
+        Noise("tirar", Shoulder); return true;
+    }
     // what lies about in the level: a part to the backpack; a weapon with the others, or, with no room for it, in place of the one in his hands, that stays there
     bool Take(Deco d)
     {
-        if (player.Dead || !Room_(d.holds)) return false; if (d.holds is Weapon w && System.Array.IndexOf(arms, null) < 0) { var was = arms[held]; arms[held] = w; d.holds = was; if (!d.Altar) d.look = Mathf.Max(0, (int)was.type.family - 1); } else { if (!pack.Stow(d.holds)) return false; if (d.Altar) d.holds = null; else decos.Remove(d); } Noise("levantar", Shoulder); return true;
+        if (player.Dead || !Room_(d.holds)) return false; if (d.holds is Weapon w && System.Array.IndexOf(arms, null) < 0) { var was = arms[held]; arms[held] = w; d.holds = was; if (!d.Altar) d.look = Look(was); } else { if (!pack.Stow(d.holds)) return false; if (d.Altar) d.holds = null; else decos.Remove(d); } Noise("levantar", Shoulder); return true;
     }
     public bool Pick() { var b = Near(); if (b == null && Found() is Deco d) return Take(d); if (b == null || player.Dead || !pack.Stow(b.prop.item)) return false; bodies.Remove(b); Noise("levantar", Shoulder); return true; }
 }
