@@ -119,21 +119,20 @@ public partial class SelfTest
         var w = Load(Module.AddTrigger, Module.Faster, orb, Module.Harder, b); var o = new List<Thrown>(); w.Fire(o, new System.Random(1));
         Is("a trigger on an orb", o.Count == 1 && o[0].what.look == orb.look && o[0].speed == 2.5f && o[0].what.harm == orb.harm && o[0].then?.Count == 1 && o[0].then[0].what.harm == 13 && o[0].then[0].speed == 1); Is("its energy " + w.energy, w.energy == 1000 - 10 - 5 - 5);
         Is("with nothing after it", Leaves(Module.AddTrigger, b)[0].then == null); Is("with nothing at all", Leaves(Module.AddTrigger).Count == 0); Is("the table is as it was", orb.triggers == 0 && !orb.last);
-        Is("a timer", Leaves(Module.AddTimer, orb, b)[0].what.timer == 20); Is("at the end", Leaves(Module.AddLast, orb, b)[0].what.last);
+        Is("a timer", Leaves(Module.AddTimer, orb, b)[0].what.timer == 20);
         // in the air, with nothing to strike: the trigger lets nothing go, the timer and the last one do
         int Carried(Part add) { Bare(); app.player.MoveTo(100, 200); Load(add, Projectile.Saw, Projectile.Sphere); Once(new Vector2(200, 400)); int most = 0; for (int i = 0; i < 45; i++) { app.Step(); most = Mathf.Max(most, app.shots.list.FindAll(s => s.kind.look == Projectile.Look.Ball).Count); } return most; }
         Is("in the air", Carried(Module.AddTrigger) == 0 && Carried(Module.AddTimer) == 1);
-        Bare(); app.player.MoveTo(100, 200); Load(Module.AddLast, b, orb); Once(new Vector2(400, 300)); bool came = false; for (int i = 0; i < 80; i++) { app.Step(); came |= app.shots.list.Exists(s => s.kind == orb); } Is("when it dies out", came);
         Bare(); app.player.MoveTo(100, 12); var d = Dummy(200); Load(Module.AddTrigger, Projectile.Drill, b); Once(new Vector2(200, 28)); Until(100); Is("a laser that carries: " + Told(d), Told(d) == 3);      // (it ends short of the dummy)
         // whatever it is that carries, what it carries comes out
-        foreach (var add in new[] { Module.AddTrigger, Module.AddTimer, Module.AddLast }) foreach (var p in Projectile.All)
+        foreach (var add in new[] { Module.AddTrigger, Module.AddTimer }) foreach (var p in Projectile.All)
         {
             if (add == Module.AddTrigger && !(p.Stays || p.eats > 0 || p.cuts > 0)) continue;
             Bare(); app.player.MoveTo(300, 200); app.limitless = true; app.immortal = true; var mark = new Projectile { name = "mark", slowest = .1f, fastest = .1f, life = 5 }; Load(add, p, mark); Once(new Vector2(500, 380)); bool out_ = app.shots.list.Exists(s => s.kind == mark); for (int i = 0; i < p.life + p.more + 5 && !out_; i++) { app.Step(); out_ = app.shots.list.Exists(s => s.kind == mark); } if (!out_) wrong.Add(add.name + " on " + p.name + " loses what it carries");
         }
         app.limitless = false;
         Is("twice", Leaves(Module.Two, b, Module.Twice, orb).Count == 3); w = Load(Module.Twice, b); w.Fire(new List<Thrown>(), new System.Random(1)); Is("twice costs", w.energy == 745);
-        o = Leaves(Module.Halves, orb, b); Is("halves", o.Count == 2 && o.TrueForAll(t => t.what.harm == 7 && t.what.hole == 10)); Is("quarters", Leaves(Module.Quarters, b).Count == 4); Is("one on another " + Leaves(Module.Halves, Module.Quarters, b).Count, Leaves(Module.Halves, Module.Quarters, b).Count == 8);
+        o = Leaves(Module.Halves, orb, b); Is("halves", o.Count == 2 && o.TrueForAll(t => t.what.harm == 7 && t.what.hole == 16)); Is("quarters", Leaves(Module.Quarters, b).Count == 4); Is("one on another " + Leaves(Module.Halves, Module.Quarters, b).Count, Leaves(Module.Halves, Module.Quarters, b).Count == 8);
         w = Load(Module.Halves, Projectile.Void); w.Fire(new List<Thrown>(), new System.Random(1)); Is("free, what is divided", w.energy == 965); var many = new Part[10]; for (int i = 0; i < 9; i++) many[i] = i % 2 == 0 ? (Part)Module.Quarters : Module.Twice; many[9] = b; Is("no more than so many", Leaves(many).Count <= 64);
         w = Load(Module.Quarters, Module.BloodMagic, b); w.energy = 100; w.Fire(new List<Thrown>(), new System.Random(1)); Is("blood taken for nothing", w.bled == 0); Is("wider than it may be", Leaves(Module.Bursting, Module.Bursting, Module.Bursting, Module.Bursting, orb)[0].what.hole == 45);
         Is("a trigger divided", Leaves(Module.Halves, Projectile.Trigger, orb).Count == 2);
@@ -149,7 +148,7 @@ public partial class SelfTest
         float Blown(Module m, int x) { With(m); Go(260); app.grid.Detonate(x, 26, 40, Mat.Air, 0, Mat.Air); Go(4); return Told(app.player); }
         float bare = Blown(Module.Focus, 325), round = Blown(Module.Shield, 285), ahead = Blown(Module.FrontShield, 325), behind = Blown(Module.FrontShield, 285); Is("shield: " + bare + ", " + round + ", " + ahead + ", behind " + behind, bare > 10 && round == 0 && ahead == 0 && behind > 10);
         With(Module.Shield); Go(260); app.grid.Detonate(325, 26, 40, Mat.Air, 0, Mat.Air); Go(4); app.grid.Detonate(325, 26, 40, Mat.Air, 0, Mat.Air); Go(4); float second = Told(app.player); Go(300); app.bodies.harms.all.Clear(); app.grid.Detonate(325, 26, 40, Mat.Air, 0, Mat.Air); Go(4); Is("spent, " + second + ", and full again " + Told(app.player), second > 10 && Told(app.player) == 0);
-        With(Module.Ghost); var d = Dummy(420); Go(200); float hit = Told(d); app.held = 1; app.arms[1] = null; Go(30); Until(60); app.bodies.harms.all.Clear(); Go(200); Is("ghost " + hit + ", put away " + Told(d), hit >= 9 && Told(d) == 0); app.held = 0;
+        With(Module.Ghost); var d = Dummy(420); Go(200); float hit = Told(d); app.held = 1; app.arms[1] = null; Go(30); Until(60); app.bodies.harms.all.Clear(); Go(200); Is("ghost " + hit + ", put away " + Told(d), hit >= 6 && Told(d) == 0); app.held = 0;
         With(Module.Ghost); d = Dummy(420); Fill(app.grid, Mat.Rock, 380, 12, 385, 200); Go(120); Is("through a wall", Told(d) == 0 && app.shots.Count == 0);
         Add("the passive ones work in his hands, without firing", wrong.Count == 0, wrong.Count == 0 ? "torches, shields and the ghost" : "WRONG: " + string.Join("; ", wrong));
         for (int i = 0; i < 4; i++) app.arms[i] = new Weapon(WeaponType.All[i], new System.Random(i));

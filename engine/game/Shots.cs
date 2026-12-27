@@ -132,7 +132,7 @@ public partial class Shots
             if (p.frees != Mat.Air) grid.Release(cx, cy, Mathf.Max(3, p.hole), p.frees, p.digs);
             if (p.heaps) { var heap = new List<byte>(); for (int k = 0; k < p.amount; k++) heap.Add((byte)p.spills); grid.Heap(cx, cy, heap); }
             else if (p.amount > 0) grid.Spill(cx, cy, p.spills, p.amount);
-            if (p.act != Act.None) grid.Alter(cx, cy, p.reach, p.act, p.tough, p.fills, p.much);
+            if (p.act == Act.Quakes) bodies.Quake(cx, cy, p.reach, p.tough); else if (p.act != Act.None) grid.Alter(cx, cy, p.reach, p.act, p.tough, p.fills, p.much);
             if (p.bits != null) { var some = new List<Thrown>(); for (int k = 0; k < p.parts; k++) some.Add(new Thrown { what = p.bits, turn = (k + .5f) / p.parts * 2 * p.open - p.open, speed = Random.Range(.8f, 1.1f) }); carried.Add((h.at - h.way * 2, -h.way, some, h.s.by)); }
             if (h.s.then != null) { carried.Add((h.at, h.way, h.s.then, h.s.by)); h.s.then = null; }
         }

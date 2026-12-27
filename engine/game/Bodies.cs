@@ -806,6 +806,21 @@ public partial class Bodies
         }
     }
 
+    // The roofs about there come down: whole rocks, each wider at its foot so that it comes free, and no more than so many. Of one material each, as every object is; what belongs to objects or is too tough stays
+    const int Rocks = 14;
+    public void Quake(int cx, int cy, int r, int tough)
+    {
+        int many = 0; for (int x = cx - r; x <= cx + r && many < Rocks;)
+        {
+            int half = Random.Range(7, 14), tall = Random.Range(9, 20), mid = x + half; x += 2 * half + Random.Range(2, 9); int far = (int)Mathf.Sqrt(Mathf.Max(0, r * r - (mid - cx) * (mid - cx))), foot = -1; bool hollow = false;
+            for (int y = cy - far; y <= cy + far && foot < 0; y++) { var kind = grid.KindAt(mid, y); if (kind is Kind.Empty or Kind.Gas) hollow = true; else if (hollow && kind == Kind.Static && !grid.Holds(mid, y) && grid.Get(mid, y) != Mat.Actor) foot = y; else hollow = false; }
+            if (foot < 0) continue; var mat = grid.Get(mid, foot); if (Core.Material.All[(int)mat].tough > tough || mat == Mat.Sill) continue;
+            // (from as low as the roof hangs beside it)
+            int low = foot - 6; var s = new Shape(2 * half + 1, tall + 6); for (int v = 0; v < s.H; v++) for (int u = -half; u <= half; u++) { int X = mid + u, Y = low + v; float up = (v - 6) / (float)tall, wide = half * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Max(0, up))) * (.86f + .28f * Mathf.PerlinNoise(mid * .7f + 5, Y * .23f)); if (Mathf.Abs(u) <= wide && grid.In(X, Y) && grid.Get(X, Y) == mat && !grid.Holds(X, Y)) { s.Add(u + half, v, Skin.At((int)mat, X, Y)); int i = Y * grid.W + X, k = v * s.W + u + half; s.made[k] = grid.made[i]; s.warmth[k] = grid.warmth[i]; } }
+            foreach (var (part, px, py) in s.Parts()) { if (part.Count < 60) continue; for (int v = 0; v < part.H; v++) for (int u = 0; u < part.W; u++) if (part.Has(u, v)) grid.Set(mid - half + px + u, low + py + v, Mat.Air); for (int v = -1; v <= part.H; v++) for (int u = -1; u <= part.W; u++) { int X = mid - half + px + u, Y = low + py + v; if (!part.Has(u, v) && (part.Has(u - 1, v) || part.Has(u + 1, v) || part.Has(u, v - 1) || part.Has(u, v + 1)) && grid.In(X, Y) && !grid.Holds(X, Y) && grid.Get(X, Y) == mat) grid.Set(X, Y, Mat.Air); } part.Weigh(); Create(part, mat, new Vector2(mid - half + px + part.Mx, low + py + part.My), PhysicsRotate.identity, new Vector2(Random.Range(-.6f, .6f), -2), Random.Range(-20f, 20f)); many++; }      // (with a crack round it, or it would hold)
+        }
+    }
+
     // a diamond of about so many cells, cut: a flat table, the widest a little under it, and a point below
     void Gem(Vector2 centre, int n)
     {

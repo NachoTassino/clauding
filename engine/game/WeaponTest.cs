@@ -175,7 +175,7 @@ public partial class SelfTest
         // by itself in the air, near two barrels, one of them behind a wall; and a crate
         Bare(); var near = Stand(352); var far = Stand(400); Fill(app.grid, Mat.Rock, 380, 12, 384, 60); app.shots.Launch(app.grid, new Vector2(300, 39), new Vector2(1, 0), 0, new Projectile { slowest = 3, fastest = 3, life = 15, hole = 15, digs = 8, splash = 5, harm = 11, shoves = 40 }, 1); for (int i = 0; i < 25; i++) app.Step(); bool splash = near.barrel.hurt && !far.barrel.hurt;
         Bare(); app.immortal = false; float health = app.player.Health; app.bodies.Drop(new Vector2(300, 22), Prop.Crate); for (int i = 0; i < 30; i++) app.Step(); int whole = app.bodies.list[0].cells.Count; app.shots.Launch(app.grid, new Vector2(240, 26), Vector2.right, 0, Projectile.Orb, 1); for (int i = 0; i < 80; i++) app.Step(); int left = 0; foreach (var b in app.bodies.list) left += b.cells.Count; app.immortal = true;
-        Add("the orb goes off, and does nothing behind a wall", bite > 150 && bite < 500 && behind && splash && left < whole - 60 && app.player.Health == health, "wood loses " + bite + " cells, behind rock none " + behind + "; barrels in its reach only " + splash + "; crate " + whole + " to " + left);
+        Add("the orb goes off, and does nothing behind a wall", bite > 300 && bite < 900 && behind && splash && left < whole - 60 && app.player.Health == health, "wood loses " + bite + " cells, behind rock none " + behind + "; barrels in its reach only " + splash + "; crate " + whole + " to " + left);
     }
 
     // what goes where, and the menu worked as with the mouse

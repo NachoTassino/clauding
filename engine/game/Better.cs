@@ -18,7 +18,7 @@ public partial class App
         {
             // (what carries no harm of its own, as a jet, is given none)
             var p = o.what.harm > 0 || b.bounces > 0 ? o.what.With(o.what.harm > 0 ? b : Soft) : o.what.With(Plain); int times = by * (lucky > 0 && Dice.NextDouble() < lucky ? 5 : 1); p.harm *= times; p.splash *= times;
-            if (perks.Has(Perk.Glass)) { if (p.hole > 0) p.hole = Mathf.Max(p.hole, Mathf.Min(24, p.hole * 2)); if (p.blast > 0) p.blast = Mathf.Min(Cells.Largest, p.blast * 3 / 2); }
+            if (perks.Has(Perk.Glass)) { if (p.hole > 0) p.hole = Mathf.Max(p.hole, Mathf.Min(34, p.hole * 2)); if (p.blast > 0) p.blast = Mathf.Min(Cells.Largest, p.blast * 3 / 2); }
             if (perks.Has(Perk.Guided) && p.homes == 0 && p.turns == 0 && (p.Traits & Trait.Steers) != 0) { p.turns = .045f; p.sees = 170; }
             if (perks.Has(Perk.Conductor) && p.frees == Mat.Air && (p.Traits & Trait.Strikes) != 0 && p.look != Projectile.Look.Drop) p.frees = Mat.Spark;
             return new Thrown { what = p, turn = Mathf.Sign(o.turn) * Mathf.Max(0, Mathf.Abs(o.turn) - 12.5f * aim), speed = o.speed * (perks.Has(Perk.Rail) ? 1.75f : 1), then = o.then?.ConvertAll(One) };
@@ -46,7 +46,6 @@ public partial class App
         if (perks.Has(Perk.Frost)) for (int k = 0; k < 220; k++) { var at = he + Random.insideUnitCircle * 36; grid.Chill(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.y)); }
         if (perks.Has(Perk.Solvent)) for (int k = 0; k < 90; k++) { var at = he + Random.insideUnitCircle * 34; int x = Mathf.FloorToInt(at.x), y = Mathf.FloorToInt(at.y); if (grid.KindAt(x, y) == Kind.Powder && grid.Get(x, y) != Mat.GoldDust) grid.Set(x, y, Mat.Air); }
         if (perks.Has(Perk.Crown) && steps % 6 == 0) { int harm = Mathf.RoundToInt(6 + 17 * (1 - player.Health / (float)player.Most)); foreach (var a in actors.list.ToArray()) if (!a.Dead && a.Off(he) < 20) { actors.Hurt(a, harm, null, true); exhaust.Spark(a.Middle, new Color(1, .6f, .2f), new Color(.6f, .1f, 0)); } }
-        if (player.Stomped > 3) { foreach (var a in actors.list.ToArray()) if (!a.Dead && a.Off(new Vector2(he.x, player.Y)) < 18) actors.Hurt(a, Mathf.RoundToInt(player.Stomped * 12), null, true); shots.Ring(new Vector2(he.x, player.Y + 2), 18, 0xd8d0c0); }
     }
 
     // he has been hurt
@@ -59,7 +58,7 @@ public partial class App
     // one of those who live here has died
     internal void Slain(Actor a)
     {
-        if (!perks.Any) return; if (perks.Has(Perk.Corpses)) grid.Detonate(Mathf.FloorToInt(a.x), Mathf.FloorToInt(a.y + a.H * .5f), 24, Mat.Air, 0, Mat.Fire); if (player.Dead || (a.Middle - Heart).magnitude > Nearby) return;
+        if (!perks.Any) return; if (perks.Has(Perk.Corpses)) grid.Detonate(Mathf.FloorToInt(a.x), Mathf.FloorToInt(a.y + a.H * .5f), 34, Mat.Air, 0, Mat.Fire); if (player.Dead || (a.Middle - Heart).magnitude > Nearby) return;
         if (perks.Has(Perk.Souls)) player.Refuel(.4f / (1 << perks[Perk.Tank])); if (perks.Has(Perk.Harvest)) reaped = 60;
     }
 }

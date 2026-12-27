@@ -1,6 +1,7 @@
 using System;
 using Core;
 using Engine;
+using Random = Engine.Random;
 
 // How he is, at the top right: his life, the plasma of the jet, the energy of what he holds or what is in the vacuum, his air when it goes down, and his gold. Under it, what he is better with and what he is stained with.
 // Of the same plates as his weapons and items, at the top left (see Menu); the pieces are in Hud
@@ -10,6 +11,16 @@ public partial class App
     internal const int Panel_ = 132; internal const uint Charge = 0xe0c83a; float rich; int coins;      // the colour of what the weapons go on; and how lately he found gold
     // under what goes along the top when he draws
     int Under_ => Mathf.CeilToInt(bar.Foot / Hud.T) + Menu.Edge;
+
+    // how badly he has just been hurt: the edges of the window redden, and he bleeds, as much as it took from him
+    static Texture2D edges_; float wound; int whole_;
+    void Wounded()
+    {
+        int lost = whole_ - player.Health; whole_ = player.Health; if (lost > 1 && !player.Dead) { wound = Mathf.Min(1, Mathf.Max(wound, .3f) + lost / 30f); for (int k = 0; k < Mathf.Min(24, lost * 2); k++) exhaust.Drop(Heart, new Vector2(Random.Range(-1.8f, 1.8f), Random.Range(-.2f, 2f)), new Color(.55f, .05f, .05f)); }
+        wound = Mathf.Max(0, wound - Time.deltaTime * 1.5f); if (wound <= 0) return;
+        if (edges_ == null) { const int N = 64; edges_ = new Texture2D(N, N); for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { float u = Mathf.Abs(x - N / 2 + .5f) / (N / 2), v = Mathf.Abs(y - N / 2 + .5f) / (N / 2), far = Mathf.Max(u, v) * .7f + Mathf.Sqrt(u * u + v * v) * .3f; edges_.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01((far - .72f) / .35f))); } edges_.Apply(); }
+        GUI.color = new Color(.75f, .03f, .02f, .8f * wound); GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), edges_); GUI.color = Color.white;
+    }
 
     void Vitals()
     {
@@ -40,6 +51,6 @@ public partial class App
         {
             int u = x + 1 + n % 9 * 14 + 2, v = y + n / 9 * 15; n++; var m = Pointer / Hud.T; bool on = m.x >= u && m.y >= v && m.x < u + 14 && m.y < v + 14; if (on) told = p; Hud.Well(u, v, 14, 14, 0, on ? 2 : 0); Hud.Figure(p.icon, u + 2, v + 2, Hud.Of(p.hue)); if (perks[p] > 1) Hud.Number(perks[p], u + 13, v + 8, Hud.Pale, true);
         }
-        int low = n == 0 ? y : y + ((n - 1) / 9 + 1) * 15 + 2; if (told != null) Beside(x, y, told.name, told.about + (told.cost == "" ? "" : ". Contra: " + told.cost)); return low;
+        int low = n == 0 ? y : y + ((n - 1) / 9 + 1) * 15 + 2; if (told != null) Beside(x, y, told.name, told.about); return low;
     }
 }

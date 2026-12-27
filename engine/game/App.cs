@@ -790,7 +790,7 @@ public partial class App : Script
         if (unsaved_ && Event.current.type == EventType.Repaint) bar.Sign(new Vector2(Screen.width / 2f, 74 * bar.Scale), "No se pudo guardar la partida: revisá el espacio en el disco", true);
         if (Options.now.panel && !(armed && menu.open) && Event.current.type == EventType.Repaint) bar.Panel(Meter.rows);
         bar.Draw(Pointer, Pointed(), armed ? null : tool == Tool.Place ? summon?.name ?? placing.name : tool == Tool.Eraser ? "Goma  ·  " + radius : tool == Tool.Draw ? NameOf(brush) + "  ·  " + radius : null);
-        if (Event.current.type == EventType.Repaint) Vitals();
+        if (Event.current.type == EventType.Repaint) { Wounded(); Vitals(); }
         if (armed) menu.Draw(Pointer);
     }
 }

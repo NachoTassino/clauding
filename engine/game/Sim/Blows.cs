@@ -18,10 +18,8 @@ namespace Core
         // points a second under what lies on him: 1.5 for a wooden crate of 32 x 32, 4 for a ball of rock of radius 33. The blow is what costs, and not the two seconds of crawling out
         public static float Press(float mass) => mass < 5 ? 0 : Math.Min(5, .45f * (float)Math.Pow(mass, .38));
 
-        // how much higher than at first all may fall before it is harmed, him and things alike; and the same as speed, which goes as the root of the height
+        // how much higher than at first all may fall before it is harmed (he never is, by a fall); and the same as speed, which goes as the root of the height
         const float Higher = 1.3f; public static readonly float Falls = (float)Math.Sqrt(Higher);
-        // a fall of his, by the speed he comes down at in cells a step: 4.4 is some 100 cells, and he falls no faster than 8
-        public static int Fall(float fast) { float least = 4.4f * Falls; return fast <= least ? 0 : (int)Math.Ceiling(Math.Min(1, (fast - least) / (8 - least)) * 35); }
     }
 
     // One blow counts once, though the contact be told of again and again, and a shower of splinters or a pile is not the sum of all:
@@ -46,8 +44,5 @@ namespace Core
 
         // struck by an object: `harm` as Blows.Harm says. It may be told at every step of the contact
         public void Strike(int harm) { if (harm <= 0 || Dead || (harm = sore.Take(harm, grid.Now)) == 0) return; Pain = 1; Cause = "un golpe"; Lose(harm); }
-
-        // he comes down on something solid, `fast` in cells a step
-        void Land(float fast) { int was = Took; Strike(Blows.Fall(fast)); if (Took > was) Cause = "una caída"; }
     }
 }

@@ -22,7 +22,7 @@ namespace Core
         public readonly List<(int x, int y, int r, float force)> blasts = new List<(int x, int y, int r, float force)>(); public readonly List<Mat> kinds = new List<Mat>();      // (kinds: the energy of each)
         // where coal has been pressed into diamond in the last step, and how many cells of it: whoever has the objects makes one of each
         public readonly List<(int x, int y, int n)> gems = new List<(int x, int y, int n)>(); int pressed;
-        public const int Largest = 75;           // the radius of a barrel's, and of all the gunpowder that goes off at once
+        public const int Largest = 105;          // the radius of a barrel's, and of all the gunpowder that goes off at once
         readonly List<(int x, int y, int r, Mat holds, int amount, Mat energy)> due = new List<(int, int, int, Mat, int, Mat)>();
         // the cells of the barrels, by index: no explosion breaks them, as they have a life of their own, and he does not step over them
         public readonly Marks spared;
@@ -44,7 +44,7 @@ namespace Core
         // is a crack, a heap a bomb, and along a thin trail it goes little by little. Sodium goes grain by grain, as the water gets to it
         void SetOff(int x, int y)
         {
-            if (mat[y * W + x] == (byte)Mat.Sodium) { Set(x, y, Mat.Air); Detonate(x, y, 5 + (int)(Roll() % 4), Mat.Air, 0, Mat.Fire); return; }
+            if (mat[y * W + x] == (byte)Mat.Sodium) { Set(x, y, Mat.Air); Detonate(x, y, 7 + (int)(Roll() % 6), Mat.Air, 0, Mat.Fire); return; }
             int cx = x, cy = y, ax = x, ay = y, wide = 0;
             for (int size = 4; size <= 17; size++)
             {
@@ -59,7 +59,7 @@ namespace Core
             for (int dy = -wide; dy <= wide; dy++)
                 for (int dx = -wide; dx <= wide; dx++)
                     if (dx * dx + dy * dy <= wide * wide && Get(ax + dx, ay + dy) == Mat.Gunpowder) { grains++; Set(ax + dx, ay + dy, Mat.Air); }
-            Detonate(ax, ay, (int)Math.Min(Largest, 4 + 3.4f * Math.Sqrt(grains)), Mat.Air, 0, Mat.Fire);
+            Detonate(ax, ay, (int)Math.Min(Largest, 5.6f + 4.76f * Math.Sqrt(grains)), Mat.Air, 0, Mat.Fire);
         }
 
         const int Together = 8000;               // the squares of the radii of those that go off in one step

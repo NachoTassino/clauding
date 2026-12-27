@@ -17,7 +17,7 @@ public class Blaze
     public void Burst(Cells grid, int cx, int cy, int r, Mat energy)
     {
         byte look = energy == Mat.Frost ? (byte)1 : energy == Mat.Radiation ? (byte)2 : (byte)0; float force = r / (float)Cells.Largest; var middle = new Vector2(cx + .5f, cy + .5f); flashes.Add((middle, r, 0, look));
-        // (it goes further to some sides than to others, never as a disc)
+        // (what fills it goes further to some sides than to others; its edge is told by the rim, below)
         float a1 = Roll() * 6.28f, a2 = Roll() * 6.28f, a3 = Roll() * 6.28f; float Lobe(float a) => 1 + .14f * Mathf.Sin(a * 3 + a1) + .12f * Mathf.Sin(a * 5 + a2) + .12f * Mathf.Sin(a * 9 + a3);
         int sparks = 14 + (int)(1.45f * r * r); for (int n = 0; n < sparks; n++)
         {
@@ -26,6 +26,8 @@ public class Blaze
             bool ember = n % 15 == 0; float fast = r * (ember ? Any(.05f, .13f) : Any(.012f, .1f) * lobe) + Any(.2f, .9f); angle += Any(-.35f, .35f); way = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
             Add(at, way * fast, (int)((ember ? Any(24, 52) : Any(6, 30)) * (.55f + .45f * force)), 0, ember ? .955f : .89f, look);
         }
+        // the rim: sparks all round, that stop together at the edge of what it reaches and stay there a moment, so that the whole circle is seen. What stands stops them
+        const float Rim = .8f; int round_ = (int)(6.2832f * r * 1.5f); for (int n = 0; n < round_; n++) { float angle = (n + Roll()) / round_ * 6.2832f; var way = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)); Add(middle, way * ((r - 1 + Any(-1.2f, .6f)) * (1 - Rim) / Rim), 16 + (int)(12 * force) + (int)Any(0, 9), 0, Rim, look); }
         for (int n = r < 14 ? 0 : 3 + (int)(15 * force); n > 0; n--) { float angle = Any(-.35f, 3.5f), fast = Any(1.1f, 2.2f) + 2.6f * force * Roll(); Add(middle, new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * fast, (int)Any(22, 52), Any(1.2f, 2f) + 1.8f * force * Roll(), .975f, look); }
     }
 

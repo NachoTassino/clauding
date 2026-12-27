@@ -13,7 +13,7 @@ public sealed class Pods
 {
     public const int Shuts = 26, Works = 66, Gives = 212, Opens = 246, Ends = 284;      // steps since he got in: the door begins to shut, the arm to work, he has it, the door opens, he goes
     public const int Perks_ = 3, Heals = 3, Olds = 4, Most = Olds + 4;      // the first three, of perks; the next one heals; and from there on, the old ones
-    public const int Whole = 25, Better = 15;            // what each kind adds to his health at most
+    public const int Whole = 25, Better = 25;            // what each kind adds to his health at most
     public readonly Perk[] offers = new Perk[3]; public Perk taken; public readonly List<Perk> given = new List<Perk>();      // given: what he got of it: that one or, by the dice, two others
     public int chosen = -1, inside = -1, since, told; public readonly bool[] awake = new bool[Most], used = new bool[Most]; public readonly float[] open = new float[Most];      // chosen: of the perks; inside: which he is in, since when; told: steps since the last one gave him something, and which it was
     public int last = -1, asked, shuffles; public int[] foot = new int[Most]; public int Price => 200 << Math.Min(asked, 12);      // asked: how many times others have been asked for; shuffles: steps until those have come; foot: the ground under each, in the world, once it has been looked at
@@ -178,7 +178,7 @@ public partial class App
         if (AtIdol) { var (ix, iy) = IdolAt; var over = new Vector2(x + ix * scale, y + (H - iy - 100) * scale); bool may = Offering; string price = pods.Price + " de oro"; bar.Sign(over - new Vector2(0, Line(1)), pods.shuffles > 0 ? "Algo mira" : pods.chosen >= 0 ? "Ya no escucha" : may ? Input.Name(KeyCode.E) + "  Ofrendar " + price : "Pide " + price, true); if (pods.chosen < 0 && pods.shuffles == 0) bar.Sign(over, "A cambio, otras tres mejoras", false); }
         if (pods.last >= 0 && pods.told < 420 && Near_(pods.last, 330))
         {
-            var over = Over_(pods.last); if (pods.last >= Pods.Perks_) { bar.Sign(over - new Vector2(0, Line(1)), pods.last == Pods.Heals ? "Como nuevo" : "Traje reforzado", true); bar.Sign(over, "Vida máxima +" + (pods.last == Pods.Heals ? Pods.Whole : Pods.Better) + (pods.last == Pods.Heals ? ", y la vida completa" : ". No cura"), false); }
+            var over = Over_(pods.last); if (pods.last >= Pods.Perks_) { bar.Sign(over, "Vida máxima +" + (pods.last == Pods.Heals ? Pods.Whole + ", y la vida completa" : Pods.Better.ToString()), true); }
             else for (int n = 0; n < pods.given.Count; n++) { var g = pods.given[n]; bar.Sign(over - new Vector2(0, Line(2 * (pods.given.Count - n) - 1)), g.name, true); bar.Sign(over - new Vector2(0, Line(2 * (pods.given.Count - n) - 2)), g.about, false); }
         }
         if (Inside) return; int at = AtPod; for (int k = 0; k < Podding; k++)
@@ -186,7 +186,7 @@ public partial class App
             if (!Near_(k, 330) || k == pods.last && pods.told < 420) continue; var over = Over_(k);
             if (k >= Pods.Perks_) { if (pods.used[k]) continue; string name = k == Pods.Heals ? "Cápsula de curación" : "Cápsula abandonada"; if (at != k) { if (at < 0) bar.Sign(over, name, false); continue; } bar.Sign(over - new Vector2(0, Line(1)), Input.Name(KeyCode.E) + "  " + name, true); bar.Sign(over, k == Pods.Heals ? "Cura todo y suma " + Pods.Whole + " de vida máxima" : "Suma " + Pods.Better + " de vida máxima. No cura", true); continue; }
             if (pods.chosen >= 0 || pods.shuffles > 0 || pods.offers[k] is not Perk p) continue; if (at < 0) { bar.Sign(over, p.name, false); continue; } if (k != at) continue;
-            int rows = p.cost == "" ? 2 : 3; bar.Sign(over - new Vector2(0, Line(rows)), Input.Name(KeyCode.E) + "  " + p.name, true); bar.Sign(over - new Vector2(0, Line(rows - 1)), p.about, true); if (p.cost != "") bar.Sign(over - new Vector2(0, Line(rows - 2)), "Contra: " + p.cost, false);
+            bar.Sign(over - new Vector2(0, Line(2)), Input.Name(KeyCode.E) + "  " + p.name, true); bar.Sign(over - new Vector2(0, Line(1)), p.about, true);
         }
     }
 }

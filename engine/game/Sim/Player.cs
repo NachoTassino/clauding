@@ -31,7 +31,6 @@ namespace Core
         public bool Ends;                                 // once dead he stays so: the run is over (see App.Over)
         public string By = "", Cause = "";                // who may be striking him now; and what hurt him last
         public bool Safe;                                 // nothing hurts him: in a pod
-        public float Stomped;                             // how fast he came down in this step, if his feet bear it
         public int Health { get; private set; } = Full;
         public void Whole(int more) { if (!Dead) Health = Math.Max(1, Math.Min(Most, Health + more)); }
         public void Refuel(float much) { if (!Dead) Fuel = Math.Min(1, Fuel + much); }
@@ -278,7 +277,7 @@ namespace Core
         // one step of 1/60 s. walk: -1, 0 or 1. jump: pressed just now. swim: the same key held. dive: the down key held
         public void Step(int walk, bool jump, bool swim, bool dive = false)
         {
-            Taken.Clear(); Stomped = 0; if (stains.Any) { if (stains.stuck > 0) { walk = 0; jump = swim = dive = false; } if (stains.Has(Stain.Dizzy)) walk = -walk; } float quick = (1 + .4f * has[Perk.Legs]) * stains.Slows * (stains.burning > 0 ? 1.15f : 1), stroke = Stroke * (has.Has(Perk.Gills) ? 1.2f : 1), jumps = Jump * (has.Has(Perk.Lead) ? .8f : 1) * (.5f + .5f * stains.Slows), climbs = Jump * (1 + .75f * has[Perk.Nozzle]); int tank = Tank << has[Perk.Tank];
+            Taken.Clear(); if (stains.Any) { if (stains.stuck > 0) { walk = 0; jump = swim = dive = false; } if (stains.Has(Stain.Dizzy)) walk = -walk; } float quick = (1 + .4f * has[Perk.Legs]) * stains.Slows * (stains.burning > 0 ? 1.15f : 1), stroke = Stroke * (has.Has(Perk.Gills) ? 1.2f : 1), jumps = Jump * (.5f + .5f * stains.Slows), climbs = Jump * (1 + .75f * has[Perk.Nozzle]); int tank = Tank << has[Perk.Tank];
             if (Dead) { if (Ends && waiting == 2) return; if (--waiting == 0) { Health = Most; Pain = 0; MoveTo(homeX, homeY); } return; }
             if (Immortal) Health = Most; else if (Health > Most) Health = Most;
             Feel();

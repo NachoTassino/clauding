@@ -47,6 +47,9 @@ public class Exhaust
                 });
     }
 
+    // the jets of whoever else flies on them, one nozzle
+    public void Thrust(Vector2 at, float vx, float vy) { for (int k = 0; k < 2; k++) ions.Add(new Ion { at = at - new Vector2(0, k * 2), speed = new Vector2(vx * .65f + Random.Range(-.15f, .15f), vy * .5f - 3.4f - Random.Range(0, .6f)), life = Random.Range(5, 9), hot = true, hue = new Color(1, .62f, .25f), dying = new Color(.5f, .12f, .02f) }); }
+
     public void Jet(Vector2 at, Vector2 speed, Mat of)
     {
         for (int k = 0; k < 3; k++)

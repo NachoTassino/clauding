@@ -22,11 +22,8 @@ ColdRay
 AcidRay
 ArcRay
 StoneRay
-DryRay
-CrumbleRay
 CrystalRay
 EarthRay
-PlasmaCutter
 Disintegrator
 Mole
 Hammer
@@ -90,7 +87,6 @@ SparkField
 DustVacuum
 LiquidVacuum
 HeatField
-Sinkhole
 FarCast
 LeapCast
 Wall
@@ -120,7 +116,6 @@ BloodMagic
 Again
 AddTrigger
 AddTimer
-AddLast
 Twice
 Halves
 Quarters

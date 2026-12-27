@@ -88,9 +88,7 @@ public partial class SelfTest
 
     void Falling()
     {
-        var falls = new List<string>(); int At(int h, Action before = null) { Bare(); before?.Invoke(); app.immortal = true; app.player.MoveTo(300, 12 + h); app.player.Took = 0; int sum = 0; for (int i = 0; i < 160; i++) { app.player.Took = 0; app.player.Step(0, false, false); sum += app.player.Took; app.grid.Step(); } return sum; }
-        var got = new Dictionary<int, int>(); foreach (int h in new[] { 30, 90, 120, 145, 195, 260, 420 }) { got[h] = At(h); falls.Add(h + ": " + got[h]); }
-        int water = At(400, () => { Fill(app.grid, Mat.Rock, 240, 12, 244, 80); Fill(app.grid, Mat.Rock, 366, 12, 370, 80); Fill(app.grid, Mat.Water, 245, 12, 365, 75); });
-        Add("a fall from very high hurts him, not into water", got[120] == 0 && got[145] > 0 && got[195] > 4 && got[195] < 15 && got[420] >= 33 && got[420] <= 35 && water == 0, string.Join(", ", falls) + "; into water " + water);
+        var falls = new List<string>(); int worst = 0; foreach (int h in new[] { 120, 260, 420 }) { Bare(); app.immortal = true; app.player.MoveTo(300, 12 + h); int sum = 0; for (int i = 0; i < 160; i++) { app.player.Took = 0; app.player.Step(0, false, false); sum += app.player.Took; app.grid.Step(); } falls.Add(h + ": " + sum + ", at " + app.player.Y); worst = Mathf.Max(worst, sum); if (app.player.Y > 13) worst = 99; }
+        Add("no fall hurts him, from however high", worst == 0, string.Join("; ", falls));
     }
 }

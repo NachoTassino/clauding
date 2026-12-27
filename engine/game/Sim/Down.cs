@@ -40,10 +40,10 @@ namespace Core
             if (Down) atX = x; else Write(x, atY, 0);
         }
 
-        // he comes down on something. An object may be falling too: only what he has over it is a blow, and that is for whoever moves the objects to say
+        // he comes down on something, and no fall hurts him. An object may be falling too, and he goes down with it: that is for whoever moves the objects to say
         float alit;
-        void Alight(float fast, int x, int y) { if (has.Has(Perk.Lead)) { Stomped = fast; return; } for (int dx = 0; dx < Wide; dx++) if (grid.Holds(x + dx, y - 1)) { alit = fast; return; } Land(fast); }
-        public void Alights(float sinks) { if (alit == 0) return; Vy = Math.Min(Vy, -Math.Min(alit, sinks)); if (alit > sinks) Land(alit - sinks); alit = 0; }
+        void Alight(float fast, int x, int y) { for (int dx = 0; dx < Wide; dx++) if (grid.Holds(x + dx, y - 1)) { alit = fast; return; } }
+        public void Alights(float sinks) { if (alit == 0) return; Vy = Math.Min(Vy, -Math.Min(alit, sinks)); alit = 0; }
 
         // what lies on him hurts him little by little: so many points in this step
         float ache;

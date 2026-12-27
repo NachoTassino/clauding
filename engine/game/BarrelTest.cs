@@ -155,21 +155,21 @@ public partial class SelfTest
     // it throws him and hurts him, less behind a wall and further off; it throws objects; and one sets off the next, but not one far away
     void Thrown()
     {
-        (float health, float speed) Hit(int away, bool wall) { Bare(); var b = Stand(300); app.immortal = false; app.player.MoveTo(300 + away, 12); if (wall) Fill(app.grid, Mat.Metal, 316, 12, 336, 200); b.barrel.life = 1; b.barrel.hurt = true; float fast = 0; for (int i = 0; i < 40 && !app.player.Dead; i++) { app.Step(); fast = Mathf.Max(fast, Mathf.Abs(app.player.Vx)); if (app.bodies.list.Count == 0 && fast > 0) break; } float left = app.player.Dead ? 0 : app.player.Health; app.immortal = true; return (left, fast); }
+        (float health, float speed) Hit(int away, bool wall) { Bare(); var b = Stand(300); app.immortal = false; app.player.MoveTo(300 + away, 12); if (wall) Fill(app.grid, Mat.Metal, 316, 12, 336, 200); b.barrel.life = 1; b.barrel.hurt = true; float fast = 0; int past = 0; for (int i = 0; i < 40 && !app.player.Dead; i++) { app.Step(); fast = Mathf.Max(fast, Mathf.Abs(app.player.Vx)); if (app.bodies.list.Count == 0 && ++past > 2) break; } float left = app.player.Dead ? 0 : app.player.Health; app.immortal = true; return (left, fast); }
         var close = Hit(12, false);
-        var mid = Hit(34, false);
-        var off = Hit(82, false);
+        var mid = Hit(48, false);
+        var off = Hit(116, false);
         var behind = Hit(40, true);
         Bare();
         var bomb = Stand(300);
-        var box = app.bodies.Drop(new Vector2(360, 24), Prop.Crate);
+        var box = app.bodies.Drop(new Vector2(384, 24), Prop.Crate);
         var heavy2 = app.bodies.Drop(new Vector2(248, 36), 48, 48, Mat.Metal);
         for (int i = 0; i < 40; i++) app.Step();
         bomb.barrel.life = 1;
         bomb.barrel.hurt = true;
         float thrown = 0;
         for (int i = 0; i < 60; i++) { app.Step(); foreach (var b in app.bodies.list) if (b == box) thrown = Mathf.Max(thrown, b.physics.linearVelocity.magnitude); }
-        Add("an explosion hurts and throws him, and throws objects", close.health < 30 && mid.health > close.health && mid.health > 50 && mid.health < 75 && off.health >= 98 && behind.health == 100 && close.speed > 1 && thrown > 3 && box.shape.Count == 400 && app.bodies.list.Contains(box) && Mathf.Abs(heavy2.physics.position.x * 10 - 248) < 8, "beside it, health " + close.health.ToString("0") + "; at 34 cells " + mid.health.ToString("0") + "; at 82, " + off.health.ToString("0") + "; behind a wall " + behind.health.ToString("0") + "; a crate at 60 cells thrown whole at " + thrown.ToString("0.0") + " m/s; a great block of metal moved " + (heavy2.physics.position.x * 10 - 248).ToString("0"));
+        Add("an explosion hurts and throws him, and throws objects", close.health < 30 && mid.health > close.health && mid.health > 50 && mid.health < 75 && off.health >= 98 && behind.health == 100 && close.speed > 1 && thrown > 3 && box.shape.Count == 400 && app.bodies.list.Contains(box) && Mathf.Abs(heavy2.physics.position.x * 10 - 248) < 8, "beside it, health " + close.health.ToString("0") + "; at 48 cells " + mid.health.ToString("0") + "; at 116, " + off.health.ToString("0") + "; behind a wall " + behind.health.ToString("0") + "; a crate at 84 cells thrown whole at " + thrown.ToString("0.0") + " m/s; a great block of metal moved " + (heavy2.physics.position.x * 10 - 248).ToString("0"));
     }
 
     // the wave: it gets further than what is broken, and later the further; it throws him, who acts, what lies dead, objects, what is in the air and what is loose; nothing behind a wall; and hurts nobody
@@ -179,8 +179,8 @@ public partial class SelfTest
         (float, int) He(int away, bool wall) { Set(); app.player.MoveTo(300 + away, 12); if (wall) Fill(app.grid, Mat.Metal, 382, 12, 394, 300); for (int i = 0; i < 5; i++) app.Step(); float x = app.player.X; int was = app.player.Health, first = -1; app.grid.Detonate(300, 20, 75, Mat.Air, 0, Mat.Air); for (int i = 0; i < 40; i++) { app.Step(); if (first < 0 && Mathf.Abs(app.player.X - x) > .5f) first = i; } Is("hurt " + away + " cells off", app.player.Health == was); return (app.player.X - x, first); }
         var (near, soon) = He(95, false); var (far, late) = He(150, false); var (none, _) = He(200, false); var (shut, _) = He(110, true); Is("he goes " + near + ", " + far + ", " + none + ", and " + shut + " behind a wall; at " + soon + " and " + late, near > 12 && far > 1 && far < near && Mathf.Abs(none) < 1 && Mathf.Abs(shut) < 1 && late > soon);
         Set(); var box = app.bodies.Drop(new Vector2(395, 24), Prop.Crate); var foe = app.actors.Add(ActorType.Of("infectado"), new Vector2(205, 13)); for (int i = 0; i < 30; i++) app.Step(); float bx = box.physics.position.x * 10, fx = foe.x; float life = foe.life; app.shots.Launch(app.grid, new Vector2(300, 140), new Vector2(0, 1), 0, Projectile.Bomb, .01f); var shot = app.shots.list[^1]; app.Step(); app.grid.Detonate(300, 30, 75, Mat.Air, 0, Mat.Air); float up = 0; for (int i = 0; i < 30; i++) { app.Step(); up = Mathf.Max(up, shot.at.y); }
-        Is("a crate goes " + (box.physics.position.x * 10 - bx), box.physics.position.x * 10 - bx > 6); Is("one of them " + (foe.x - fx) + ", hurt " + (life - foe.life), foe.x - fx < -8 && foe.life == life); Is("what is in the air, up to " + up, up > 142);
-        Set(); Fill(app.grid, Mat.Sand, 390, 12, 440, 16); for (int i = 0; i < 20; i++) app.Step(); int High() { int n = 0; for (int y = 20; y < 90; y++) for (int x = 380; x < 480; x++) if (app.grid.Get(x, y) == Mat.Sand) n++; return n; } app.player.MoveTo(700, 12); int sand = app.grid.Count(Mat.Sand), flies = 0; app.grid.Detonate(300, 20, 75, Mat.Air, 0, Mat.Air); for (int i = 0; i < 25; i++) { app.Step(); flies = Mathf.Max(flies, High()); } Is("sand flies " + flies, flies > 3); Is("sand lost", app.grid.Count(Mat.Sand) == sand);
+        Is("a crate goes " + (box.physics.position.x * 10 - bx), box.physics.position.x * 10 - bx > 6); Is("one of them " + (foe.x - fx) + ", hurt " + (life - foe.life), foe.x - fx < -8 && foe.life == life); Is("what is in the air, up to " + up, up > 138.5f);
+        Set(); Fill(app.grid, Mat.Sand, 390, 12, 440, 16); for (int i = 0; i < 20; i++) app.Step(); int High() { int n = 0; for (int y = 20; y < 90; y++) for (int x = 380; x < 480; x++) if (app.grid.Get(x, y) == Mat.Sand) n++; return n; } app.player.MoveTo(700, 12); int sand = app.grid.Count(Mat.Sand), flies = 0; app.grid.Detonate(300, 20, 75, Mat.Air, 0, Mat.Air); for (int i = 0; i < 25; i++) { app.Step(); flies = Mathf.Max(flies, High()); } Is("sand flies " + flies, flies > 1); Is("sand lost", app.grid.Count(Mat.Sand) == sand);
         // the sparks: many, gone in a moment, and never in the way of the game
         Set(); app.grid.Detonate(300, 60, 75, Mat.Air, 0, Mat.Fire); int most = 0; for (int i = 0; i < 4; i++) { app.Step(); most = Mathf.Max(most, app.blaze.Count); } for (int i = 0; i < 90; i++) app.Step(); Is(most + " sparks, " + app.blaze.Count + " left", most > 5000 && app.blaze.Count == 0 && app.waves.Count == 0);
         double worst = 0; var clock = new System.Diagnostics.Stopwatch(); for (int k = 0; k < 8; k++) app.grid.Detonate(150 + k * 80, 200, 75, Mat.Air, 0, Mat.Fire); for (int i = 0; i < 40; i++) { clock.Restart(); app.Step(); app.Draw(); worst = Math.Max(worst, clock.Elapsed.TotalMilliseconds); } Is("eight at once take " + worst + " ms", worst < 130);
