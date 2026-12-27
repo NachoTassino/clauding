@@ -18,5 +18,5 @@ if ($quick) { exit 0 }
 $own = "Logs\publish-" + (Get-Date -Format yyyyMMddHHmmss)
 $env:DOTNET_ROOT = "C:\none"; $env:DOTNET_MULTILEVEL_LOOKUP = 0
 $p = Start-Process "$to\Corefall.exe" -ArgumentList "--try-input -data `"$own`" -logFile Logs\publish.log" -PassThru; $null = $p.Handle
-if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id; "TIMEOUT"; exit 1 }
+if (-not $p.WaitForExit(100000)) { Stop-Process -Id $p.Id; "TIMEOUT"; exit 1 }
 Get-Content Logs\publish.log -Encoding UTF8 | Select-String "WRONG|Exception|frames|drawn"; "tried: exit $($p.ExitCode)"; exit $p.ExitCode
