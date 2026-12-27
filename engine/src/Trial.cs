@@ -9,7 +9,7 @@ using Engine;
 // with the window hidden; and what the game made of them, in the log. It wants a -data folder of its own
 static class Trial
 {
-    public static readonly List<double> took = new List<double>(); static double began = -1, next; static int stage, water, bodies, shots; static float x0; static bool good = true, open;
+    public static readonly List<double> took = new List<double>(); static double began = -1, next; static int stage, water, bodies, shots; static float x0; static Deco ground; static Weapon fifth; static bool good = true, open;
     static void Key(uint code, bool down) { var e = new Sdl.Event { type = down ? Sdl.KeyDown : Sdl.KeyUp, scancode = code }; Sdl.SDL_PushEvent(ref e); }
     static void Tap(uint code) { Key(code, true); Key(code, false); }
     static void Mouse(uint type, Vector2 at, byte button = 0) { var e = new Sdl.Event { type = type, x = at.x, y = at.y }; if (type != Sdl.Motion) e.button = button; Sdl.SDL_PushEvent(ref e); }
@@ -26,7 +26,15 @@ static class Trial
         (1.2, a => { Say("he can die in it", !a.immortal, "immortal " + a.immortal); a.immortal = true; Say("a level, and he where it begins", a.level != null && !a.front.Shows && Math.Abs(a.player.X + a.level.zx * 512 - a.level.map.start.x * 8) < 30, a.level == null ? "none" : "seed " + a.level.map.seed + ", window " + a.level.zx + "," + a.level.zy); Shot("nivel"); Tap(16); }),
         (.4, a => { Say("the map of it", a.mapped, a.mapped + ""); Shot("mapa"); Tap(16); var (px, py) = a.Portal; a.Go(px + a.level.zx * 512, py + a.level.zy * 512); a.player.MoveTo(a.Portal.x - 5, a.Portal.y); }),
         (.6, a => { Say("the portal", a.AtPortal, a.Portal + ""); Shot("portal"); x0 = a.level.map.seed; Tap(8); }),
-        (1.4, a => { Say("through it, another level", a.level != null && a.level.map.seed != x0 && a.level.number == 2, a.level?.map.seed + ", number " + a.level?.number); Tap(41); }),
+        (1.4, a => { Say("through it, another level", a.level != null && a.level.map.seed != x0 && a.level.number == 2, a.level?.map.seed + ", number " + a.level?.number); }),
+        // a fifth weapon: E asks which stays, all stands still, and the keys and the mouse do nothing else
+        (.1, a => { a.held = 0; ground = new Deco { kind = "arma", x = (int)a.player.X + a.level.zx * 512 + 12, y = (int)a.player.Y + a.level.zy * 512, how = Deco.How.Rests, holds = fifth = new Weapon(WeaponType.All[7], new System.Random(1)) }; a.decos.Add(ground); }),
+        (.4, a => { Shot("carta"); Say("its card", a.Finds() != null, a.Finds() + ""); Tap(8); }),
+        (.4, a => { Say("E asks which stays", a.menu.swap == ground, "asked " + (a.menu.swap != null)); x0 = a.run.steps; Key(7, true); }),
+        (.4, a => { Key(7, false); Mouse(Sdl.Motion, a.menu.Middle(3)); Say("all stands still", a.run.steps == x0, a.run.steps - x0 + " steps"); }), (.1, a => { Shot("cambio"); Tap(41); }),
+        (.4, a => { Say("escape only closes it", a.menu.swap == null && !a.front.Shows && a.run.steps > x0 && ground.holds == fifth, a.front.page + ""); Tap(8); }), (.4, a => { Tap(8); }), (.4, a => { Say("and so does E", a.menu.swap == null && ground.holds == fifth, "asked " + (a.menu.swap != null)); Tap(8); }), (.4, a => Tap(31)),
+        (.4, a => { Say("the number leaves that one, and does nothing else", a.menu.swap == null && a.arms[1] == fifth && ground.holds is Weapon && a.held == 0, "held " + a.held); Tap(8); }), (.4, a => { shots = 0; Click(a.menu.Middle(1)); }),
+        (.4, a => { Say("and a click", a.menu.swap == null && ground.holds == fifth && shots == 0, shots + " shots"); a.decos.Remove(ground); Tap(41); }),
         (.3, a => { Click(a.front.Middle("Guardar y volver al título")); }),
         (1.6, a => { Say("saved, and at the title", a.front.page == Front.Page.Title && App.Saved, a.front.page + ""); Click(a.front.Middle("Continuar")); }),
         (1.2, a => { Say("the level goes on", a.level != null && a.level.number == 2 && !a.front.Shows, a.level?.map.seed + ""); Say("in it he shoots, and does not draw", a.armed && !a.Tools, "armed " + a.armed); a.immortal = a.player.Immortal = false; Tap(224); Tap(12); }),

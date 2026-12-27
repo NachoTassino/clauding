@@ -159,14 +159,14 @@ public class Toolbar
     }
 
     // a name over something in the room; in the small view, shorter ones would not be read either: only the first words
-    public void Sign(Vector2 at, string text, bool large)
+    public Rect Sign(Vector2 at, string text, bool large)
     {
         Styles();
         var style = large ? big : small; var size = style.CalcSize(new GUIContent(text));
-        if (at.x + size.x < 0 || at.x - size.x > Screen.width) return;
+        if (at.x + size.x < 0 || at.x - size.x > Screen.width) return new Rect(at.x, at.y, 0, 0);
         var tag = new Rect(Mathf.Round(at.x - size.x / 2), Mathf.Round(at.y - size.y / 2), size.x + 2, size.y);
         style.normal.textColor = new Color(0, 0, 0, .8f); GUI.Label(new Rect(tag.x + 1, tag.y + 1, tag.width, tag.height), text, style);
-        style.normal.textColor = new Color(.78f, .8f, .88f); GUI.Label(tag, text, style);
+        style.normal.textColor = new Color(.78f, .8f, .88f); GUI.Label(tag, text, style); return tag;
     }
 
     // what the ruler measures: a thin frame round it, and its size beside `at`, inside the window

@@ -59,7 +59,7 @@ public partial class App
         glow.Out(); sight = new Sight(W, H); if (format > 4) { dark = r.ReadBoolean(); (format < 9 ? Sight.Halved(r.ReadBytes(W * H), W, H) : r.ReadBytes(sight.known.Length)).CopyTo(sight.known, 0); }
         actors = new Actors(this); peopled = grid; if (format > 5) { hunted = r.ReadBoolean(); actors.Read(r); if (format > 9) actors.Unbury(r); } perks.Clear(); pods = null; (vigor, run) = format > 13 ? (r.ReadInt32(), new Run(r)) : (0, new Run()); player.Vigor = vigor; dust.Clear(); motes.Clear(); if (format > 13) { player.stains.Read(r); foreach (byte m in r.ReadBytes(Math.Clamp(r.ReadInt32(), 0, Fullest))) if (Core.Material.All[mats[m]].kind == Kind.Powder) dust.Add(mats[m]); } if (format > 11) { perks.Read(r); if (level != null) { if (format < 14) throw new InvalidDataException("pods of another kind"); pods = new Pods(r); } } player.has = perks;
         if (r.ReadString() != Mark) throw new InvalidDataException("cut short");
-        Furnish(); if (armed != shoots) Arm(); menu.open = false; firing = false; eye = null; drawn = false;
+        Furnish(); if (armed != shoots) Arm(); menu.open = false; menu.swap = null; firing = false; eye = null; drawn = false;
     }
 
     // the copy is made at once (but for what he has seen, that only grows and is read as it is written), and packed and written while the game goes on; with `wait`, before anything else

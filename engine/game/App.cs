@@ -270,6 +270,8 @@ public partial class App : Script
         var at = Pointer;
         if (front.page == Front.Page.None) Report.Frame(Time.deltaTime);
         if (!armed && bar.open >= 0 && front.page == Front.Page.None && Input.GetKeyDown(KeyCode.Escape)) { bar.open = -1; return; }      // (first the panel closes)
+        int which = -1; for (int k = 0; k < arms.Length; k++) if (Input.GetKeyDown(KeyCode.Alpha1 + k)) which = k;
+        if (front.page == Front.Page.None && Choosing(at, which, Input.GetMouseButton(0), Input.GetMouseButton(1), Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.E))) return;
         if (front.Update(at)) { pressed = erasing = firing = false; left = right = true; return; }      // (a button still down when it closes does nothing in the room)
         settled = -1;
         if ((unsaved += Time.deltaTime) > 120) { unsaved = 0; Save(false); }
@@ -777,10 +779,7 @@ public partial class App : Script
                 bar.Measure(new Rect(x + low.x * scale, y + (H - high.y) * scale, (high.x - low.x) * scale, (high.y - low.y) * scale), new Vector2(x + (b.x + .5f) * scale, y + (H - b.y - .5f) * scale), Measure());
             }
         }
-        if (armed && Near() == null && Found() is Deco found)
-        {
-            var (ox, oy) = Corner; bar.Sign(new Vector2(x + (found.x - ox) * scale, y + (H - found.y + oy - (found.Altar ? 54 : 16)) * scale), Room_(found.holds) ? "E  " + Called(found.holds) + (found.holds is Weapon && System.Array.IndexOf(pack.arms, null) < 0 ? " (cambia la que tenés en la mano)" : "") : Called(found.holds) + ": no hay lugar", true);
-        }
+        Finds();
         if (armed && Near() is Bodies.Body near)
         {
             var on = near.physics.position * CellsPerMetre; bool room = System.Array.IndexOf(pack.items, null) >= 0 || System.Array.IndexOf(pack.bag, null) >= 0;
@@ -788,7 +787,7 @@ public partial class App : Script
         }
         if (Event.current.type == EventType.Repaint) Chart();
         if (unsaved_ && Event.current.type == EventType.Repaint) bar.Sign(new Vector2(Screen.width / 2f, 74 * bar.Scale), "No se pudo guardar la partida: revisá el espacio en el disco", true);
-        if (Options.now.panel && !(armed && menu.open) && Event.current.type == EventType.Repaint) bar.Panel(Meter.rows);
+        if (Options.now.panel && !(armed && (menu.open || menu.swap != null)) && Event.current.type == EventType.Repaint) bar.Panel(Meter.rows);
         bar.Draw(Pointer, Pointed(), armed ? null : tool == Tool.Place ? summon?.name ?? placing.name : tool == Tool.Eraser ? "Goma  ·  " + radius : tool == Tool.Draw ? NameOf(brush) + "  ·  " + radius : null);
         if (Event.current.type == EventType.Repaint) { Wounded(); Vitals(); }
         if (armed) menu.Draw(Pointer);
