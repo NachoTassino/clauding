@@ -352,3 +352,66 @@ icono-arma-3|17|9|-5|-2|Armas|comun
 icono-arma-4|19|9|-8|-2|Armas|comun
 icono-arma-5|19|11|-8|-2|Armas|comun
 aspiradora-0|19|15|-8|-1|Aspiradora|comun
+seta-0|51|66|-28|-4|Setas que alumbran|luz
+seta-1|47|77|-21|-4|Setas que alumbran|luz
+seta-2|60|60|-29|-4|Setas que alumbran|luz
+seta-3|40|31|-22|-4|Setas que alumbran|luz
+seta-4|36|29|-16|-4|Setas que alumbran|luz
+seta-5|29|26|-13|-4|Setas que alumbran|luz
+seta-6|29|23|-13|-4|Setas que alumbran|luz
+hilos-0|33|48|-18|1|Hilos de larvas|luz
+hilos-1|49|59|-24|4|Hilos de larvas|luz
+hilos-2|62|43|-32|2|Hilos de larvas|luz
+hilos-3|42|72|-22|3|Hilos de larvas|luz
+hilos-4|52|57|-27|0|Hilos de larvas|luz
+hilos-5|28|56|-14|11|Hilos de larvas|luz
+musgo-luz-0|39|23|-19|4|Musgo que alumbra|luz
+musgo-luz-1|50|26|-25|1|Musgo que alumbra|luz
+musgo-luz-2|64|26|-31|2|Musgo que alumbra|luz
+musgo-luz-3|44|21|-23|6|Musgo que alumbra|luz
+musgo-luz-4|55|27|-28|1|Musgo que alumbra|luz
+musgo-luz-5|70|26|-35|1|Musgo que alumbra|luz
+saco-luz-0|30|42|-16|3|Sacos que alumbran|luz
+saco-luz-1|44|48|-21|9|Sacos que alumbran|luz
+saco-luz-2|46|38|-25|1|Sacos que alumbran|luz
+saco-luz-3|22|47|-9|4|Sacos que alumbran|luz
+cofre-0|30|22|-15|-2|Cofre de seguridad|encuentro
+cofre-1|30|22|-15|-2|Cofre de seguridad|encuentro
+cofre-2|30|22|-15|-2|Cofre de seguridad|encuentro
+reactor-0|58|59|-29|-2|Reactor partido|encuentro
+reactor-1|69|59|-29|-2|Reactor partido|encuentro
+tumba-0|35|30|-17|-4|Tumbas|encuentro
+tumba-1|29|35|-14|-5|Tumbas|encuentro
+tumba-2|33|28|-16|-4|Tumbas|encuentro
+tumba-3|32|32|-16|-4|Tumbas|encuentro
+tumba-4|30|26|-15|-5|Tumbas|encuentro
+atado-0|23|47|-11|-3|Atados a un poste|encuentro
+atado-1|22|48|-11|-4|Atados a un poste|encuentro
+atado-2|22|47|-11|-3|Atados a un poste|encuentro
+atado-3|22|47|-11|-3|Atados a un poste|encuentro
+tanque-frio-0|48|57|-28|-4|Tanque de frío partido|encuentro
+tanque-frio-1|57|58|-28|-5|Tanque de frío partido|encuentro
+cristal-vivo-0|36|34|-20|-4|Cristales que alumbran|luz
+cristal-vivo-1|68|56|-28|-6|Cristales que alumbran|luz
+cristal-vivo-2|35|35|-17|-5|Cristales que alumbran|luz
+cristal-vivo-3|60|56|-34|-6|Cristales que alumbran|luz
+cristal-vivo-4|37|35|-17|-5|Cristales que alumbran|luz
+cristal-vivo-5|56|55|-26|-5|Cristales que alumbran|luz
+cristal-vivo-6|38|35|-21|-5|Cristales que alumbran|luz
+cristal-vivo-7|67|56|-37|-6|Cristales que alumbran|luz
+cristal-techo-0|26|30|-13|21|Cristales del techo|luz
+cristal-techo-1|30|30|-17|21|Cristales del techo|luz
+cristal-techo-2|27|29|-14|21|Cristales del techo|luz
+cristal-techo-3|40|47|-17|4|Cristales del techo|luz
+cristal-techo-4|58|47|-30|4|Cristales del techo|luz
+cristal-techo-5|48|47|-20|4|Cristales del techo|luz
+obelisco-0|47|99|-23|-6|Obelisco|encuentro
+obelisco-1|50|89|-25|-7|Obelisco|encuentro
+obelisco-2|48|111|-25|-6|Obelisco|encuentro
+perforadora-0|70|42|-28|-1|Perforadora|encuentro
+perforadora-1|84|43|-42|-2|Perforadora|encuentro
+respiradero-0|35|30|-18|-5|Respiraderos|luz
+respiradero-1|41|25|-21|-5|Respiraderos|luz
+respiradero-2|27|39|-14|-6|Respiraderos|luz
+respiradero-3|39|33|-19|-6|Respiraderos|luz
+respiradero-4|52|24|-25|-6|Respiraderos|luz
