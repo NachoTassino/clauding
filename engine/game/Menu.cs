@@ -14,9 +14,11 @@ public class Menu
     const float Side = 54, Step = 60, Left = 60, Wide = 440;
     static float Scale => Screen.width / 1920f;
     // what goes along the top is laid out in dots (see Hud), so that it is as large as the panel at the other side; the rest keeps clear of it
-    const int Edge = 6, Well = 28, Pace_ = 30, Four = 4 * Pace_ + 6, High = 42, Eight = 8 * Pace_ + 6, Deep = 84;
+    internal const int Edge = 3; const int Well = 22, Pace_ = 24, Four = 4 * Pace_ + 6, High = 35, Pack_ = Edge + 2 * Four + 4;
+    // (the backpack goes in one row up to his life: in a narrow window its wells are closer and smaller)
+    static int Close => Mathf.Clamp((Hud.Wide - App.Panel_ - 2 * Edge - Pack_ - 6) / 16, 16, Pace_);
     static Rect Dots(float x, float y, float w, float h) => new Rect(x * Hud.T / Scale, y * Hud.T / Scale, w * Hud.T / Scale, h * Hud.T / Scale);
-    static float Down => Mathf.Max(0, (Edge + Deep) * Hud.T / Scale + 14 - 156); static Rect Low(Rect r) => new Rect(r.x, r.y + Down, r.width, r.height);
+    static float Down => Mathf.Max(0, (Edge + High + 14) * Hud.T / Scale + 14 - 156); static Rect Low(Rect r) => new Rect(r.x, r.y + Down, r.width, r.height);
     readonly Texture2D white;
     readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
     GUIStyle text;
@@ -36,10 +38,10 @@ public class Menu
     public IEnumerable<(Spot spot, Rect at)> Spots()
     {
         for (int i = 0; i < app.pack.arms.Length; i++) yield return (new Spot(Place.Arm, i), Dots(Edge + 4 + i * Pace_, Edge + 4, Well, Well));
-        for (int i = 0; i < app.pack.items.Length; i++) yield return (new Spot(Place.Item, i), Dots(Edge + Four + 7 + i * Pace_, Edge + 4, Well, Well));
+        for (int i = 0; i < app.pack.items.Length; i++) yield return (new Spot(Place.Item, i), Dots(Edge + Four + 6 + i * Pace_, Edge + 4, Well, Well));
         if (!open) yield break;
         for (int i = 0; app.Tools && i < shelf.Count; i++) yield return (new Spot(Place.Shelf, i), Low(shelf[i].at));
-        for (int i = 0; i < app.pack.bag.Length; i++) yield return (new Spot(Place.Bag, i), Dots(Edge + 2 * Four + 10 + i % 8 * Pace_, Edge + 18 + i / 8 * Pace_, Well, Well));
+        for (int i = 0; i < app.pack.bag.Length; i++) yield return (new Spot(Place.Bag, i), Dots(Pack_ + 4 + i * Close, Edge + (High - Close + 3) / 2, Close - 2, Close - 2));
         for (int k = 0; k < app.pack.arms.Length; k++)
         {
             var card = Card(k);
@@ -155,8 +157,8 @@ public class Menu
     void Thing(object thing, Rect at, float faded = 1)
     {
         // (guns and the vacuum are of dots: whole ones, and as large for one as for another)
-        if (thing is Weapon && !pictures.ContainsKey("arma " + (int)((Weapon)thing).type.family)) pictures["arma " + (int)((Weapon)thing).type.family] = Drawn("arma", (int)((Weapon)thing).type.family);
-        var p = thing is Weapon gun ? pictures["arma " + (int)gun.type.family] : Picture(thing); bool dotted = thing is Weapon || thing == (object)Item.Vacuum; float s = dotted ? Mathf.Max(1, Mathf.Floor(at.width * Scale / 27)) / Scale : (at.width - (at.width < 50 ? 6 : 8)) / Mathf.Max(p.width, p.height), w = p.width * s, h = p.height * s; if (dotted) at = new Rect(Mathf.Round((at.center.x - w / 2) * Scale) / Scale, Mathf.Round((at.center.y - h / 2) * Scale) / Scale, w, h);
+        if (thing is Weapon && !pictures.ContainsKey("arma " + (int)((Weapon)thing).type.family)) pictures["arma " + (int)((Weapon)thing).type.family] = Drawn("icono-arma", (int)((Weapon)thing).type.family);
+        var p = thing is Weapon gun ? pictures["arma " + (int)gun.type.family] : Picture(thing); bool dotted = thing is Weapon || thing == (object)Item.Vacuum || at.width * Scale >= 2 * (p.width + 2); float s = dotted ? Mathf.Max(1, Mathf.Floor(at.width * Scale / (thing is Weapon || thing == (object)Item.Vacuum ? 21 : Mathf.Max(p.width, p.height) + 2))) / Scale : (at.width - (at.width < 50 ? 6 : 8)) / Mathf.Max(p.width, p.height), w = p.width * s, h = p.height * s; if (dotted) at = new Rect(Mathf.Round((at.center.x - w / 2) * Scale) / Scale, Mathf.Round((at.center.y - h / 2) * Scale) / Scale, w, h);
         GUI.color = new Color(1, 1, 1, faded); GUI.DrawTexture(new Rect(at.center.x - w / 2, at.center.y - h / 2, w, h), p); GUI.color = Color.white;
     }
 
@@ -164,17 +166,16 @@ public class Menu
     {
         var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
         var at = mouse / Scale; var pack = app.pack; var over = Under(mouse); object seen = over != null ? At(over.Value) : null;
-        Hud.Plate(Edge, Edge, Four, High, 1); Hud.Plate(Edge + Four + 3, Edge, Four, High, 2);
+        Hud.Plate(Edge, Edge, Four, High, 1); Hud.Plate(Edge + Four + 2, Edge, Four, High, 2);
         if (open)
         {
-            Hud.Say("Armas", Edge + 5, Edge + High + 5, Hud.Pale); Hud.Say("Ítems", Edge + Four + 8, Edge + High + 5, Hud.Pale); int x = Edge + 2 * Four + 6; Hud.Plate(x, Edge, Eight, Deep, 3); Hud.Say("Mochila", x + 6, Edge + 6, Hud.Pale);
-            var hint = Dots(x + 58, Edge + 7, 0, 0); Say(hint.x, hint.y, app.level != null ? "clic derecho sobre algo: dejarlo en el piso" : "clic derecho sobre algo: borrarlo", Faint, 15);
+            const int Low_ = Edge + High + 5; Hud.Say("Armas", Edge + 4, Low_, Hud.Pale); Hud.Say("Ítems", Edge + Four + 6, Low_, Hud.Pale); Hud.Plate(Pack_, Edge, 16 * Close + 6, High, 3); Hud.Say("Mochila", Pack_ + 4, Low_, Hud.Pale);
         }
 
         if (open && app.Tools)
         {
             var all = Low(new Rect(Aisle, 156, Broad, foot - 156)); Panel(all, false, 4); float d = Down;
-            Name_("Catálogo", all, 12, 10, Hud.Pale); Say(Aisle + 26 + Hud.Width("Catálogo") * Hud.T / Scale, 169 + d, says != "" ? says : "clic: a la mochila     número del arma en mano: a esa arma     arrastrar: a su lugar", says != "" ? Bad : Faint, 15);
+            Name_("Catálogo", all, 12, 10, Hud.Pale); Say(Aisle + 26 + Hud.Width("Catálogo") * Hud.T / Scale, 169 + d, says, Bad, 15);
             foreach (var (head, about, at_, ground) in heads) { var c = Of(ground); var r = Low(at_); Box(r, new Color(c.r, c.g, c.b, .3f)); Say(r.x + 5, r.y + 3, head, Color.white, 14); Say(r.x + 15 + Width(head, 14), r.y + 4, about, Faint, 13); }
             foreach (var (label, at_, _, lit) in buttons) { bool on = lit != null && lit(); var r = Low(at_); Pit(r, null, on ? 1 : r.Contains(at) ? 2 : 0); Say(r.x + (r.width - Width(label, 17)) / 2, r.y + 7, label, on ? Gold : Color.white, 17); }
         }
@@ -196,10 +197,10 @@ public class Menu
             bool takes = dragged != null && spot.place != Place.Shelf && (dragged.Value.place == Place.Shelf ? Pack.Fits(At(dragged.Value), spot.place) && (spot.place != Place.Slot || pack.arms[spot.of] != null) : pack.May(dragged.Value, spot));
             Pit(r, thing, takes ? 3 : mine ? 1 : over != null && over.Value.Is(spot) ? 2 : 0); bool hand = spot.place is Place.Arm or Place.Item;
             if (thing != null) Thing(thing, r, dragged != null && dragged.Value.Is(spot) && spot.place != Place.Shelf || dragged == null && Strangers(seen, thing) ? .22f : 1);
-            var (dx, dy, dw, _) = In(r); if (hand) Hud.Number(spot.index + 1 + (spot.place == Place.Item ? pack.arms.Length : 0), dx + 3, dy + 3, mine ? Hud.Amber : Hud.Dim);
+            var (dx, dy, dw, _) = In(r); if (hand) Hud.Number(spot.index + 1 + (spot.place == Place.Item ? pack.arms.Length : 0), dx + 2, dy + 2, mine ? Hud.Amber : Hud.Dim);
             if (thing is Weapon one && (spot.place == Place.Shelf || open)) Hud.Number(one.type.level, dx + dw - 2, dy + 2, one.type.level == 8 ? Hud.Amber : Hud.Dim, true);
             // under each, what it has left: of a weapon its energy, or how its recharge goes; of the vacuum, how full it is
-            if (hand) { var (share, hue) = thing is Weapon w ? w.reload > 0 ? (Mathf.Clamp01(1 - w.reload / (float)w.recharge), 0xffb03au) : (w.energy / w.most, 0x4fb6e8u) : thing == (object)Item.Vacuum ? app.Vacuumed : (0f, 0u); Hud.Tube(dx, dy + Well + 2, Well, 5, share, hue, 3); }
+            if (hand) { var (share, hue) = thing is Weapon w ? w.reload > 0 ? (Mathf.Clamp01(1 - w.reload / (float)w.recharge), 0xe8602cu) : (w.energy / w.most, App.Charge) : thing == (object)Item.Vacuum ? app.Vacuumed : (0f, 0u); Hud.Tube(dx, dy + Well + 1, Well, 5, share, hue, 3); }
         }
 
         if (dragged != null) Thing(At(dragged.Value), new Rect(at.x - Side / 2, at.y - Side / 2, Side, Side));

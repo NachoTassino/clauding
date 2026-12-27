@@ -8,7 +8,7 @@ public class Front
 {
     public enum Page { None, Title, Pause, Options, Sure, Over }
     public Page page = Page.Title; Page back; readonly App app; int chosen; KeyCode? asked; string says = ""; bool well, reports; public string reported; Vector2 was; int dragged = -1; bool changed;
-    static readonly (KeyCode key, string name)[] Doing = { (KeyCode.A, "Ir a la izquierda"), (KeyCode.D, "Ir a la derecha"), (KeyCode.Space, "Saltar y volar"), (KeyCode.S, "Hundirse"), (KeyCode.LeftControl, "Dibujar o disparar"), (KeyCode.Tab, "Inventario"), (KeyCode.E, "Levantar") };
+    static readonly (KeyCode key, string name)[] Doing = { (KeyCode.A, "Ir a la izquierda"), (KeyCode.D, "Ir a la derecha"), (KeyCode.Space, "Saltar y volar"), (KeyCode.S, "Hundirse"), (KeyCode.LeftControl, "Dibujar o disparar"), (KeyCode.Tab, "Inventario"), (KeyCode.E, "Levantar"), (KeyCode.M, "Ver el mapa"), (KeyCode.Z, "Ver más lejos") };
     static readonly string[] Tabs = { "Juego", "Imagen", "Sonido", "Controles", "Debug" }; int tab;
     sealed class Row { public string name, about; public bool faint; public Func<string> value; public Action does; public Action<int> turns; public Func<float> share; public Action<float> set; }
     readonly Texture2D white = new Texture2D(1, 1); readonly GUIStyle style = new GUIStyle();
@@ -111,7 +111,7 @@ public class Front
         if (page == Page.Options)
         {
             for (int i = 0; i < Tabs.Length; i++) { var t = Leaf(i); bool on = i == tab; Box(t, on ? new Color(.2f, .19f, .16f) : new Color(.09f, .09f, .13f)); Box(new Rect(t.x, t.yMax - 3, t.width, 3), on ? new Color(1, .78f, .25f) : new Color(.3f, .3f, .38f)); Say(t, Tabs[i], 22, on ? new Color(1, .78f, .25f) : new Color(.75f, .76f, .83f)); }
-            Say(new Rect(0, 990, 1920, 34), rows[chosen].about ?? "", 22, new Color(.75f, .77f, .85f)); Say(new Rect(0, 1034, 1920, 26), "TAB pasa de solapa", 17, new Color(.5f, .51f, .58f));
+            Say(new Rect(0, 990, 1920, 34), rows[chosen].about ?? "", 22, new Color(.75f, .77f, .85f));
         }
         for (int i = 0; i < rows.Count; i++)
         {

@@ -240,7 +240,7 @@ public class Toolbar
     // at the top left, under the tabs, or the weapons: how the game goes (see Meter)
     public void Panel(List<(string what, string is_, int bad)> rows)
     {
-        if (rows.Count == 0) return; var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1)); float y = (low ? 48 * Hud.T / Scale : Tall) + 10; const float High = 17;
+        if (rows.Count == 0) return; var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1)); float y = (low ? 40 * Hud.T / Scale : Tall) + 10; const float High = 17;
         Frame(new Rect(10, y, 176, rows.Count * High + 10), Line, new Color(.03f, .035f, .045f, .82f)); y += 5; foreach (var (what, is_, bad) in rows)
         {
             // (letter by letter: each new number would be another picture to make)
@@ -249,14 +249,12 @@ public class Toolbar
         GUI.matrix = keep;
     }
 
-    public void Draw(Vector2 mouse, string status, string under, string chosen = null)
+    public void Draw(Vector2 mouse, string under, string chosen = null)
     {
         Styles(); var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1)); float wide = Screen.width / Scale, tall = Screen.height / Scale;
-        // the hints go along the bottom, over the floor
-        small.normal.textColor = new Color(.85f, .85f, .9f); GUI.Label(new Rect(14, tall - 18, wide, 14), status, small);
         if (under != null)
         {
-            var name = big.CalcSize(new GUIContent(under)); var label = new Rect(14, tall - 46, name.x + 16, name.y + 8); Frame(label, Line, Ground); big.normal.textColor = Color.white; GUI.Label(label, under, big);
+            var name = big.CalcSize(new GUIContent(under)); var label = new Rect(14, tall - 34, name.x + 16, name.y + 8); Frame(label, Line, Ground); big.normal.textColor = Color.white; GUI.Label(label, under, big);
         }
         if (bare) { GUI.matrix = keep; return; }
         GUI.matrix = Matrix4x4.TRS(Origin, Quaternion.identity, new Vector3(Scale, Scale, 1)); var over = Under(mouse); var at = (mouse - Origin) / Scale;
@@ -287,9 +285,9 @@ public class Toolbar
     // all there is to know of what is under the pointer
     void Card(Button b, float x, float y, bool up)
     {
-        var facts = b.facts(); float wide = Mathf.Max(300, b.about == null ? 0 : Width(b.about, 13) + 28); foreach (var (what, is_) in facts) wide = Mathf.Max(wide, 150 + Width(is_, 14)); float tall = 74 + facts.Count * 21 + (b.about != null ? 22 : 0) + (up ? -16 : 4); if (up) y -= tall; var r = new Rect(x, y, wide, tall); Frame(r, Line, new Color(.045f, .045f, .065f, .97f));
+        var facts = b.facts(); float wide = Mathf.Max(300, b.about == null ? 0 : Width(b.about, 13) + 28); foreach (var (what, is_) in facts) wide = Mathf.Max(wide, 150 + Width(is_, 14)); float tall = 58 + facts.Count * 21 + (b.about != null ? 22 : 0); if (up) y -= tall; var r = new Rect(x, y, wide, tall); Frame(r, Line, new Color(.045f, .045f, .065f, .97f));
         if (b.icon != null) { float s = b.mat != Mat.Air ? 44f / b.icon.width : Mathf.Min(44f / b.icon.width, 44f / b.icon.height); Frame(new Rect(r.x + 12, r.y + 12, 46, 46), Line, Cell); GUI.DrawTexture(new Rect(r.x + 35 - b.icon.width * s / 2, r.y + 35 - b.icon.height * s / 2, b.icon.width * s, b.icon.height * s), b.icon); }
         Say(r.x + 70, r.y + 14, b.title ?? b.tip, Color.white, 18); if (facts.Count > 0) Say(r.x + 70, r.y + 38, facts[0].is_, Gold, 14); float at = r.y + 68; if (b.about != null) { Say(r.x + 14, at, b.about, Light, 13); at += 22; }
-        for (int i = 1; i < facts.Count; i++) { Say(r.x + 14, at, facts[i].what, Faint, 14); Say(r.x + 136, at, facts[i].is_, Color.white, 14); at += 21; } if (b.quick < 0 && !up) Say(r.x + 14, at + 2, "Del 1 al 0: dejarlo a mano", Faint, 12);
+        for (int i = 1; i < facts.Count; i++) { Say(r.x + 14, at, facts[i].what, Faint, 14); Say(r.x + 136, at, facts[i].is_, Color.white, 14); at += 21; }
     }
 }

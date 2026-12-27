@@ -43,12 +43,12 @@ public static class Hud
         float deep = v / (float)h; var c = bed == 0 ? Mix(0x08090d, 0x171b22, deep) : Color.Lerp(Color.Lerp(Color.black, Of(bed), .55f), Of(bed), deep); if (how == 1) c = Color.Lerp(c, Of(0x7a4a14), .34f * deep); if (v % 3 == 2) c = Color.Lerp(c, Color.black, .14f); if (v == 1) c = Color.Lerp(c, Color.black, .5f); return c;
     }), x, y, w, h, Color.white);
 
-    // a tube of cells: those that are lit, the one that is half gone, and in white what has just been lost. `cell`: how wide each is, with the dark between them
-    public static void Tube(float x, float y, int w, int h, float share, uint hue, int cell = 4, float lost = 0, float glow = 1)
+    // a tube of cells, as many of them lit as there is left. `cell`: how wide each is, with the dark between them
+    public static void Tube(float x, float y, int w, int h, float share, uint hue, int cell = 4, float glow = 1)
     {
         Lay(Made("tube", w, h, 0, 0, (u, v) => { bool edge = u == 0 || v == 0 || u == w - 1 || v == h - 1; if (edge) return (u == 0 || u == w - 1) && (v == 0 || v == h - 1) ? Color.clear : v == h - 1 ? Of(0x4a525b) : Of(0x07080b); return (u - 1) % cell == cell - 1 ? Of(0x07080b) : Mix(0x10131a, 0x1a1e27, v / (float)h); }), x, y, w, h, Color.white);
-        int full = w - 2, on = Mathf.Clamp(Mathf.CeilToInt(full * Mathf.Clamp01(share) - .001f), share > 0 ? 1 : 0, full), was = Mathf.Clamp(Mathf.CeilToInt(full * Mathf.Clamp01(lost)), 0, full); Color Lit(int u, int v, uint c) { if (u % cell == cell - 1) return Color.clear; float t = (v + .5f) / (h - 2); return Color.Lerp(Color.Lerp(Of(c), Color.white, t < .34f ? .42f : 0), Color.black, t > .67f ? .34f : 0); }
-        if (was > on) { var t = Made("cells", full, h - 2, 0xf4e6d0, cell, (u, v) => Lit(u, v, 0xf4e6d0)); Part(t, x + 1 + on, y + 1, on, was - on, h - 2, new Color(1, 1, 1, .75f)); } if (on > 0) Part(Made("cells", full, h - 2, hue, cell, (u, v) => Lit(u, v, hue)), x + 1, y + 1, 0, on, h - 2, new Color(glow, glow, glow));
+        int full = w - 2, on = Mathf.Clamp(Mathf.CeilToInt(full * Mathf.Clamp01(share) - .001f), share > 0 ? 1 : 0, full); Color Lit(int u, int v, uint c) { if (u % cell == cell - 1) return Color.clear; float t = (v + .5f) / (h - 2); return Color.Lerp(Color.Lerp(Of(c), Color.white, t < .34f ? .42f : 0), Color.black, t > .67f ? .34f : 0); }
+        if (on > 0) Part(Made("cells", full, h - 2, hue, cell, (u, v) => Lit(u, v, hue)), x + 1, y + 1, 0, on, h - 2, new Color(glow, glow, glow));
     }
     static void Part(Texture2D t, float x, float y, int from, int w, int h, Color c) { var keep = GUI.matrix; GUI.matrix = Matrix4x4.identity; GUI.color = c; GUI.DrawPart(new Rect(Mathf.Round(x) * T, Mathf.Round(y) * T, w * T, h * T), t, from, 0, w, h); GUI.color = Color.white; GUI.matrix = keep; }
     public static void Fill(float x, float y, float w, float h, Color c) => Lay(Made("dot", 1, 1, 0, 0, (_, _) => Color.white), x, y, w, h, c);
@@ -56,7 +56,7 @@ public static class Hud
     // a lamp of two dots by two, and its halo; and a figure drawn in dots, as those of Toolbar.Icon
     public static void Lamp(float x, float y, uint hue, float lit) { Fill(x - 1, y - 1, 4, 4, new Color(0, 0, 0, .7f)); var c = Of(hue); Fill(x, y, 2, 2, Color.Lerp(Color.Lerp(c, Color.black, .75f), Color.Lerp(c, Color.white, .3f), lit)); }
     static readonly Dictionary<string, Texture2D> figures = new Dictionary<string, Texture2D>();
-    public static void Figure(string drawing, float x, float y, Color c) { if (!figures.TryGetValue(drawing, out var t)) figures[drawing] = t = Toolbar.Icon(drawing); Lay(t, x + 1, y + 1, t.width, t.height, new Color(0, 0, 0, .75f)); Lay(t, x, y, t.width, t.height, c); }
+    public static void Figure(string drawing, float x, float y, Color c, bool shade = true) { if (!figures.TryGetValue(drawing, out var t)) figures[drawing] = t = Toolbar.Icon(drawing); if (shade) Lay(t, x + 1, y + 1, t.width, t.height, new Color(0, 0, 0, .75f)); Lay(t, x, y, t.width, t.height, c); }
     // any picture, a dot of it to a dot, its middle there
     public static void Picture(Texture2D t, float x, float y, float shown = 1) => Lay(t, x - t.width / 2, y - t.height / 2, t.width, t.height, new Color(1, 1, 1, shown));
 

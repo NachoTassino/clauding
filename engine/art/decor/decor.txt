@@ -345,4 +345,10 @@ arma-2|16|10|-7|-2|Armas en el suelo|comun
 arma-3|19|9|-6|-2|Armas en el suelo|comun
 arma-4|22|11|-9|-2|Armas en el suelo|comun
 arma-5|23|13|-10|-2|Armas en el suelo|comun
-aspiradora-0|27|20|-11|-1|Aspiradora|comun
+icono-arma-0|18|10|-7|-2|Armas|comun
+icono-arma-1|20|7|-9|-1|Armas|comun
+icono-arma-2|17|10|-7|-2|Armas|comun
+icono-arma-3|17|9|-5|-2|Armas|comun
+icono-arma-4|19|9|-8|-2|Armas|comun
+icono-arma-5|19|11|-8|-2|Armas|comun
+aspiradora-0|19|15|-8|-1|Aspiradora|comun
