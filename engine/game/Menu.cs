@@ -11,6 +11,7 @@ public class Menu
     readonly App app;
     public bool open;
     public Spot? dragged;
+    internal Deco swap;                                                // the weapon he is to leave one of his for, while he chooses which: see Choosing in Arms.cs
     const float Side = 54, Step = 60, Left = 60, Wide = 440;
     static float Scale => Screen.width / 1920f;
     // what goes along the top is laid out in dots (see Hud), so that it is as large as the panel at the other side; the rest keeps clear of it
@@ -138,12 +139,9 @@ public class Menu
     static void Pit(Rect r, object thing, int how = 0) { var (x, y, w, h) = In(r); Hud.Well(x, y, w, h, thing is Part p ? Part.Sorts[(int)p.sort].colour : 0, how); }
     // the letters of the suit, for names; what is to be read is in the others
     static void Name_(string what, Rect r, float x, float y, Color c) { var (u, v, _, _) = In(new Rect(r.x + x, r.y + y, 0, 0)); Hud.Say(what, u, v, c); }
-    void Say(float x, float y, string what, Color colour, int size = 18)
-    {
-        text ??= new GUIStyle(GUI.skin.label) { padding = new RectOffset(), wordWrap = false, alignment = TextAnchor.UpperLeft };
-        text.fontSize = size; text.normal.textColor = colour; GUI.Label(new Rect(x, y, 900, 40), what, text);
-    }
-    float Width(string what, int size) { text.fontSize = size; return text.CalcSize(new GUIContent(what)).x; }
+    GUIStyle Letters(int size) { text ??= new GUIStyle(GUI.skin.label) { padding = new RectOffset(), wordWrap = false, alignment = TextAnchor.UpperLeft }; text.fontSize = size; return text; }
+    void Say(float x, float y, string what, Color colour, int size = 18) { Letters(size).normal.textColor = colour; GUI.Label(new Rect(x, y, 900, 40), what, text); }
+    float Width(string what, int size) { return Letters(size).CalcSize(new GUIContent(what)).x; }
 
     Texture2D Picture(string drawing) => pictures.TryGetValue(drawing, out var p) ? p : pictures[drawing] = Toolbar.Icon(drawing);
     Texture2D Picture(object thing)
@@ -166,14 +164,14 @@ public class Menu
         if (thing is Weapon && !pictures.ContainsKey("arma " + (int)((Weapon)thing).type.family)) pictures["arma " + (int)((Weapon)thing).type.family] = Drawn("icono-arma", (int)((Weapon)thing).type.family);
         var p = thing is Weapon gun ? pictures["arma " + (int)gun.type.family] : thing is Part part ? Icons.Of(part, at.width * Scale < 30) : Picture(thing); bool dotted = thing is Weapon || thing == (object)Item.Vacuum || at.width * Scale >= 2 * (p.width + 2); float s = dotted ? Mathf.Max(1, Mathf.Floor(at.width * Scale / (thing is Weapon || thing == (object)Item.Vacuum ? 21 : Mathf.Max(p.width, p.height) + 2))) / Scale : (at.width - (at.width < 50 ? 6 : 8)) / Mathf.Max(p.width, p.height), w = p.width * s, h = p.height * s; if (dotted) at = new Rect(Mathf.Round((at.center.x - w / 2) * Scale) / Scale, Mathf.Round((at.center.y - h / 2) * Scale) / Scale, w, h);
         // (an icon is painted for one size: near it, or twice it, it is shown dot by dot)
-        if (thing is Part) { float room = at.width * Scale - 2; int whole = Mathf.Max(1, (int)(room / p.width)); s = room - whole * p.width < 12 ? whole / Scale : room / p.width / Scale; w = h = p.width * s; at = new Rect(Mathf.Round((at.center.x - w / 2) * Scale) / Scale, Mathf.Round((at.center.y - h / 2) * Scale) / Scale, w, h); }
+        if (thing is Part) { float room = at.width * Scale - 2; int whole = Mathf.Max(1, (int)(room / p.width)); s = room > p.width * .7f && room - whole * p.width < 12 ? whole / Scale : room / p.width / Scale; w = h = p.width * s; at = new Rect(Mathf.Round((at.center.x - w / 2) * Scale) / Scale, Mathf.Round((at.center.y - h / 2) * Scale) / Scale, w, h); }
         GUI.color = new Color(1, 1, 1, faded); GUI.DrawTexture(new Rect(at.center.x - w / 2, at.center.y - h / 2, w, h), p); GUI.color = Color.white;
     }
 
     public void Draw(Vector2 mouse)
     {
         var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
-        var at = mouse / Scale; var pack = app.pack; var over = Under(mouse); object seen = over != null ? At(over.Value) : null;
+        var at = mouse / Scale; var pack = app.pack; var over = swap == null ? Under(mouse) : null; object seen = over != null ? At(over.Value) : null;
         Hud.Plate(Edge, Edge, Four, High, 1); Hud.Plate(Edge + Four + 2, Edge, Four, High, 2);
         if (open)
         {
@@ -211,13 +209,51 @@ public class Menu
             if (hand) { var (share, hue) = thing is Weapon w ? w.reload > 0 ? (Mathf.Clamp01(1 - w.reload / (float)w.recharge), 0xe8602cu) : (w.energy / w.most, App.Charge) : thing == (object)Item.Vacuum ? app.Vacuumed : (0f, 0u); Hud.Tube(dx, dy + Well + 1, Well, 5, share, hue, 3); }
         }
 
-        if (dragged != null) Thing(At(dragged.Value), new Rect(at.x - Side / 2, at.y - Side / 2, Side, Side));
-        else if (seen is Weapon about) Detail(about, at);
-        else if (seen != null) Name(seen, at);
+        if (swap != null) Choice(at);
+        else if (dragged != null) Thing(At(dragged.Value), new Rect(at.x - Side / 2, at.y - Side / 2, Side, Side));
+        else if (seen is Weapon about) { var size = Size(about); Detail(about, By(at, size.x, size.y), Hand); }
+        else if (seen != null) Name(seen, (w, h) => By(at, w, h));
         GUI.matrix = keep;
     }
 
-    void Name(object thing, Vector2 at)
+    // ---- where the card of a thing goes: by the pointer
+    static Rect By(Vector2 at, float wide, float tall) => new Rect(Mathf.Min(at.x + 20, 1912 - wide), Mathf.Min(at.y + 24, Screen.height / Scale - tall - 8), wide, tall);
+    // or at a side of what is not to be covered, between what goes along the top and his life; and if neither side has room, under it or over it
+    static Rect Clear(Rect of, float wide, float tall)
+    {
+        float dot = Hud.T / Scale, low = (Edge + High + 6) * dot, most = Screen.height / Scale - tall - 12, x = of.xMax + 18, y = Mathf.Max(low, Mathf.Min(of.center.y - tall / 2, most)); if (x + wide <= (Hud.Wide - App.Panel_ - 3 * Edge) * dot) return new Rect(x, y, wide, tall); if (of.x - 18 - wide >= 12) return new Rect(of.x - 18 - wide, y, wide, tall);
+        return new Rect(Mathf.Clamp(of.center.x - wide / 2, 12, 1908 - wide), of.yMax + 18 <= most ? of.yMax + 18 : Mathf.Max(low, of.y - 18 - tall), wide, tall);
+    }
+    // the card of what lies before him, clear of `of`; both in pixels of the window
+    internal Rect Lying(object thing, Rect of)
+    {
+        var keep = GUI.matrix; GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1)); of = new Rect(of.position / Scale, of.size / Scale); Rect r;
+        if (thing is Weapon w) { var size = Size(w); Detail(w, r = Clear(of, size.x, size.y), Hand); } else r = Name(thing, (w, h) => Clear(of, w, h)); GUI.matrix = keep; return new Rect(r.position * Scale, r.size * Scale);
+    }
+
+    // ---- four weapons, and one more: the new one, and at its side the four, each with its number, to choose which stays
+    const float Held_ = 540; static float Tall(Weapon w) => 124 + (w.slots.Length + 11) / 12 * 42 + 8;
+    internal (Rect fresh, Rect[] held) Chosen()
+    {
+        var a = app.pack.arms; var size = Size((Weapon)swap.holds); float up = Mathf.Max(Tall(a[0]), Tall(a[1])), down = Mathf.Max(Tall(a[2]), Tall(a[3])), all = Mathf.Max(size.y, up + 24 + down), x = (1920 - size.x - 2 * Held_ - 64) / 2, y = (Screen.height / Scale - all) / 2 + 24; var held = new Rect[4];
+        for (int k = 0; k < 4; k++) held[k] = new Rect(x + size.x + 40 + k % 2 * (Held_ + 24), k < 2 ? y : y + up + 24, Held_, k < 2 ? up : down); return (new Rect(x, y, size.x, size.y), held);
+    }
+    // which of the four the pointer is on; and for the self-test, where each is
+    public int Over(Vector2 mouse) => Array.FindIndex(Chosen().held, r => r.Contains(mouse / Scale)); public Vector2 Middle(int k) => Chosen().held[k].center * Scale;
+    void Choice(Vector2 at)
+    {
+        var (fresh, held) = Chosen(); var w = (Weapon)swap.holds; int on = Over(at * Scale); var other = on >= 0 ? app.pack.arms[on] : Hand; Hud.Fill(0, 0, Hud.Wide + 1, Hud.High + 1, new Color(.02f, .02f, .035f, .78f));
+        const string Title = "Reemplazar un arma"; var (x, y, _, _) = In(fresh); int wide = Hud.Width(Title); Hud.Plate(x - 4, y - 26, wide + 16, 17, 6); Hud.Say(Title, x + 4, y - 22, Hud.Pale); Detail(w, fresh, other);
+        for (int k = 0; k < 4; k++)
+        {
+            var one = app.pack.arms[k]; var r = held[k]; Panel(r, k == on, 5 + k); var number = new Rect(r.x + 12, r.y + 12, 40, 40); Pit(number, null, k == on ? 1 : 0); var (u, v, wide_, high) = In(number); Hud.Say((k + 1).ToString(), u + (wide_ - 5) / 2, v + (high - 9) / 2, k == on ? Hud.Amber : Hud.Pale);
+            Name_(one.type.name, r, 66, 14, one == Hand ? Hud.Amber : Hud.Pale); Say(r.x + 66, r.y + 38, About(one), Gold, 16); Thing(one, new Rect(r.xMax - 92, r.y + 6, 84, 52)); if (one.fixed_ != null) { var own = new Rect(r.xMax - 136, r.y + 14, 36, 36); Pit(own, one.fixed_, 1); Thing(one.fixed_, own); }
+            for (int n = 0; n < Numbers.Length; n++) { var (icon, _, of, says, better) = Numbers[n]; float left = r.x + 16 + n % 4 * 130, top = r.y + 66 + n / 4 * 26; GUI.DrawTexture(new Rect(left, top + 1, 18, 18), Picture(icon)); Say(left + 28, top, says(one), one == other ? Against(of, one, w, better) : Color.white); }
+            for (int i = 0; i < one.slots.Length; i++) { var s = new Rect(r.x + 16 + i % 12 * 43, r.y + 124 + i / 12 * 42, 36, 36); Pit(s, one.slots[i]); if (one.slots[i] != null) Thing(one.slots[i], s); }
+        }
+    }
+
+    Rect Name(object thing, Func<float, float, Rect> place)
     {
         var lines = new List<string>(); string name;
         if (thing is Part part)
@@ -237,12 +273,12 @@ public class Menu
         }
         else { var item = (Item)thing; name = item.name; lines.Add(item.about); }
         float wide = Hud.Width(name) * Hud.T / Scale; foreach (var line in lines) wide = Mathf.Max(wide, Width(line, 18)); wide += 32;
-        var r = new Rect(Mathf.Min(at.x + 18, 1912 - wide), Mathf.Min(at.y + 22, Screen.height / Scale - 54 - lines.Count * 23), wide, 46 + lines.Count * 23);
+        var r = place(wide, 46 + lines.Count * 23);
         Panel(r, false, 3); Name_(name, r, 16, 12, Hud.Amber);
-        for (int i = 0; i < lines.Count; i++) Say(r.x + 16, r.y + 36 + i * 23, lines[i], i == 0 ? Faint : Color.white);
+        for (int i = 0; i < lines.Count; i++) Say(r.x + 16, r.y + 36 + i * 23, lines[i], i == 0 ? Faint : Color.white); return r;
     }
 
-    // all of its numbers. In green what is better than in the weapon in his hands, in red what is worse
+    // all of its numbers. In green what is better than in the other weapon, mostly the one in his hands, in red what is worse
     static readonly (string icon, string name, Func<Weapon, float> of, Func<Weapon, string> says, int better)[] Numbers =
     {
         ("....#####/....#...#/#####...#/#...#...#/#...#####/#...#..../#...#..../#####..../.........", "Por disparo", w => w.shots, w => w.shots.ToString(), 1),
@@ -254,18 +290,18 @@ public class Menu
         (".......##/.....##../...##..../.##....../#......../.##....../...##..../.....##../.......##", "Dispersión", w => w.spread, w => w.spread.ToString("0.0") + "°", -1),
     };
 
-    void Detail(Weapon w, Vector2 at)
+    static Color Against(Func<Weapon, float> of, Weapon w, Weapon other, int better) { float more = other == null ? 0 : (float)Math.Round(of(w) - of(other), 2) * better; return more > 0 ? Good : more < 0 ? Bad : Color.white; }
+    static string About(Weapon w) => "Nivel " + w.type.level + "  ·  " + WeaponType.Families[(int)w.type.family]; Weapon Hand => app.held < app.pack.arms.Length ? app.pack.arms[app.held] : null;
+    Vector2 Size(Weapon w) => new Vector2(Mathf.Max(400, 36 + Mathf.Max(Width(w.type.about, 16), w.type.cost == "" ? 0 : Width("Contra: " + w.type.cost, 16))), 104 + (w.type.cost == "" ? 0 : 20) + (w.fixed_ == null ? 0 : 24) + Numbers.Length * 25 + (w.slots.Length + 7) / 8 * 44 + 10);
+    void Detail(Weapon w, Rect r, Weapon other)
     {
-        int rows = (w.slots.Length + 7) / 8; text.fontSize = 16; float wide = Mathf.Max(400, 36 + Mathf.Max(Width(w.type.about, 16), w.type.cost == "" ? 0 : Width("Contra: " + w.type.cost, 16))), tall = 104 + (w.type.cost == "" ? 0 : 20) + (w.fixed_ == null ? 0 : 24) + Numbers.Length * 25 + rows * 44 + 10; var hand = app.held < app.pack.arms.Length ? app.pack.arms[app.held] : null;
-        var r = new Rect(Mathf.Min(at.x + 20, 1912 - wide), Mathf.Min(at.y + 24, Screen.height / Scale - tall - 8), wide, tall);
         Panel(r, false, 4);
-        Name_(w.type.name, r, 18, 14, Hud.Amber); Say(r.x + 18, r.y + 39, "Nivel " + w.type.level + "  ·  " + WeaponType.Families[(int)w.type.family], Gold, 16); Say(r.x + 18, r.y + 60, w.type.about, Faint, 16);
+        Name_(w.type.name, r, 18, 14, Hud.Amber); Say(r.x + 18, r.y + 39, About(w), Gold, 16); Say(r.x + 18, r.y + 60, w.type.about, Faint, 16);
         float y = r.y + 92; if (w.type.cost != "") { Say(r.x + 18, r.y + 80, "Contra: " + w.type.cost, Bad, 16); y += 20; } if (w.fixed_ != null) { Thing(w.fixed_, new Rect(r.x + 16, y - 6, 24, 24)); Say(r.x + 46, y - 4, "Módulo fijo: " + w.fixed_.name, Gold, 17); y += 24; }
         foreach (var (icon, name, of, says, better) in Numbers)
         {
             GUI.DrawTexture(new Rect(r.x + 18, y + 1, 18, 18), Picture(icon)); Say(r.x + 48, y, name, Faint);
-            float more = hand == null ? 0 : (float)Math.Round(of(w) - of(hand), 2) * better;
-            Say(r.x + 230, y, says(w), more > 0 ? Good : more < 0 ? Bad : Color.white); y += 25;
+            Say(r.x + 230, y, says(w), Against(of, w, other, better)); y += 25;
         }
         Thing(w, new Rect(r.x + 306, y - 90, 84, 84));
         for (int i = 0; i < w.slots.Length; i++)

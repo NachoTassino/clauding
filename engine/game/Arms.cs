@@ -55,7 +55,7 @@ public partial class App
     // what he begins with
     public void Kit()
     {
-        perks.Clear(); vigor = 0; run = new Run(); player?.stains.Clear(); carried = null;
+        menu.swap = null; perks.Clear(); vigor = 0; run = new Run(); player?.stains.Clear(); carried = null;
         for (int i = 0; i < arms.Length; i++) arms[i] = Weapon.Born(WeaponType.All[i], Dice);
         System.Array.Clear(pack.items, 0, pack.items.Length); System.Array.Clear(pack.bag, 0, pack.bag.Length); held = 0;
         dust.Clear(); motes.Clear(); pack.items[0] = Item.Vacuum; pack.items[1] = Item.Rock; pack.bag[0] = Item.Rock; { int at = 1; foreach (var part in new Part[] { Module.Two, Module.Faster, Module.Homing, Projectile.Trigger, Projectile.Ball, Projectile.Orb, Projectile.Digger, Projectile.Bomb }) pack.bag[at++] = part; }
@@ -134,10 +134,25 @@ public partial class App
         if (thing is Item item) bodies.Drop(at + new Vector2(0, 6), Prop.Of(item)); else { var (cx, cy) = Corner; decos.Add(new Deco { kind = thing is Weapon ? "arma" : "modulo", look = Look(thing), x = (int)at.x + cx, y = (int)at.y + cy, how = Deco.How.Rests, loose = true, holds = thing }); }
         Noise("tirar", Shoulder); return true;
     }
-    // what lies about in the level: a part to the backpack; a weapon with the others, or, with no room for it, in place of the one in his hands, that stays there
+    // what lies about in the level: a part to the backpack; a weapon with the others, or, with no room for it, in place of the one of his he chooses, that stays there
     bool Take(Deco d)
     {
-        if (player.Dead || !Room_(d.holds)) return false; if (d.holds is Weapon w && System.Array.IndexOf(arms, null) < 0) { var was = arms[held]; arms[held] = w; d.holds = was; if (!d.Altar) d.look = Look(was); } else { if (!pack.Stow(d.holds)) return false; if (d.Altar) d.holds = null; else decos.Remove(d); } Noise("levantar", Shoulder); return true;
+        if (player.Dead || !Room_(d.holds)) return false; if (d.holds is Weapon && System.Array.IndexOf(arms, null) < 0) { menu.swap = d; menu.open = false; menu.dragged = null; return true; }
+        if (!pack.Stow(d.holds)) return false; if (d.Altar) d.holds = null; else decos.Remove(d); Noise("levantar", Shoulder); return true;
+    }
+    // while he chooses which of the four to leave, all stands still and the keys and the mouse are for that. True until it is over. `number`: the one he presses, from 0, or less than that
+    public bool Choosing(Vector2 at, int number, bool leftDown, bool rightDown, bool never)
+    {
+        if (menu.swap == null) return false; var d = menu.swap; if (player.Dead || decos?.Contains(d) != true || d.holds is not Weapon w) { menu.swap = null; return false; }
+        if (leftDown && !left) number = menu.Over(at); never |= rightDown && !right; (left, right) = (leftDown, rightDown); pressed = erasing = firing = false; if (never) menu.swap = null; if (never || number < 0) return true;
+        menu.swap = null; (arms[number], d.holds) = (w, arms[number]); if (!d.Altar) d.look = Look(d.holds); Noise("levantar", Shoulder); return true;
+    }
+    // over the nearest thing that lies there, or floats over an altar, and over his head, what it is; and at a side of it and of him, its card. Where that is, when there is one
+    internal Rect? Finds()
+    {
+        if (!armed || menu.swap != null || Near() != null || Found() is not Deco found) return null;
+        var (x, y, scale) = View(); var (ox, oy) = Corner; var he = HeAt(); float at = x + (found.x - ox) * scale, foot = y + (H - found.y + oy) * scale, over = Mathf.Min(foot - (found.Altar ? 54 : 16) * scale, y + (H - he.y - Player.Tall - 7) * scale); var said = bar.Sign(new Vector2(at, over), Room_(found.holds) ? "E  " + Called(found.holds) : Called(found.holds) + ": no hay lugar", true);
+        if (menu.open || player.Dead) return null; float left = Mathf.Min(Mathf.Min(said.x, at - 14 * scale), x + he.x * scale), right = Mathf.Max(Mathf.Max(said.xMax, at + 14 * scale), x + (he.x + Player.Wide) * scale), top = Mathf.Min(said.y, y + (H - he.y - Player.Tall) * scale); return menu.Lying(found.holds, new Rect(left, top, right - left, Mathf.Max(foot, y + (H - he.y) * scale) - top));
     }
     public bool Pick() { var b = Near(); if (b == null && Found() is Deco d) return Take(d); if (b == null || player.Dead || !pack.Stow(b.prop.item)) return false; bodies.Remove(b); Noise("levantar", Shoulder); return true; }
 }

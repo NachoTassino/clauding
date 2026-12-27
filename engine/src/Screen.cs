@@ -117,7 +117,7 @@ namespace Engine
         public static unsafe void DrawPart(Rect at, Texture t, int x, int y, int w, int h) { var part = new Sdl.FRect { x = x, y = y, w = w, h = h }; Lay(On(at), t, color, (IntPtr)(&part)); }
         static void Lay(Sdl.FRect to, Texture t, Color c, IntPtr part = default)
         {
-            if (to.w == 0 || to.h == 0) return; var made = t.Ready();
+            if (to.w == 0 || to.h == 0 || Window.renderer == IntPtr.Zero) return; var made = t.Ready();
             Sdl.SDL_SetTextureColorModFloat(made, c.r, c.g, c.b); Sdl.SDL_SetTextureAlphaModFloat(made, c.a); Sdl.SDL_RenderTextureRotated(Window.renderer, made, part, ref to, 0, IntPtr.Zero, 2);
         }
 

@@ -237,6 +237,37 @@ public partial class SelfTest
 
     // the two ways of the mouse, and the pace of firing from his hands
     // the buttons of the mouse as the game reads them: on the bar, on the menu, in the room
+    // the card of what lies before him, clear of him and of what is along the top; and with four weapons, one more: he chooses which stays, or none
+    void Replaced()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right && wrong.Count < 12) wrong.Add(what); } var (across, down) = (App.W, App.H); Before(21, "portal"); app.Kit(); app.actors.Forget(_ => true); app.hunted = false; if (!app.armed) app.Arm(); app.held = 0; var l = app.level; var menu = app.menu; var (wide, high) = (Screen.width, Screen.height);
+        int x = App.W / 2, y = App.H / 2; for (int v = -20; v < 90; v++) for (int u = -90; u < 160; u++) app.grid.Set(x + u, y + v, v < 0 ? Mat.Metal : Mat.Air); void Stand(int by) => app.player.MoveTo(x + by, y); Stand(0); app.decos.Clear(); var dice = new System.Random(5); int cards = 0;
+        bool Key(int number, bool never = false) => app.Choosing(new Vector2(3, 3), number, false, false, never); Vector2 off = new Vector2(3, 3);
+        foreach (string kind in new[] { "arma", "altar" })
+        {
+            var d = new Deco { kind = kind, x = x + 8 + l.zx * Cells.Zone, y = y + l.zy * Cells.Zone, how = Deco.How.Rests }; app.decos.Clear(); app.decos.Add(d); Weapon Fresh() { var w = new Weapon(WeaponType.All[dice.Next(WeaponType.All.Length)], dice); d.holds = w; return w; } bool Same(Weapon[] four) => four.SequenceEqual(app.arms);
+            Fresh(); Is(kind + ": no card by it", app.Finds() != null); Stand(100); Is(kind + ": a card from far", app.Finds() == null && !app.Pick()); Stand(0); menu.open = true; Is(kind + ": a card over the menu", app.Finds() == null); menu.open = false;
+            for (int k = 0; k < 4; k++) foreach (bool click in new[] { false, true })
+            {
+                var its = Fresh(); var had = (Weapon[])app.arms.Clone(); Is(kind + ": no screen", app.Pick() && menu.swap == d && Same(had) && d.holds == its && app.Finds() == null); Is(kind + ": it goes by itself", app.Choosing(off, -1, false, false, false) && app.Choosing(off, -1, true, false, false) && app.Choosing(off, -1, false, false, false) && menu.swap == d && Same(had));
+                if (click) { var at = menu.Middle(k); Is("the pointer on " + menu.Over(at), menu.Over(at) == k); app.Choosing(at, -1, true, false, false); } else Key(k); Is(kind + ": not left " + k, menu.swap == null && app.arms[k] == its && d.holds == had[k] && app.held == 0 && app.decos.Contains(d)); for (int i = 0; i < 4; i++) Is("another changed", i == k || app.arms[i] == had[i]);
+                if (click) { app.Click(new Vector2(wide * .5f, high * .75f), true, false); Is("the click shoots too", !app.firing); app.Click(off, false, false); }
+            }
+            { var its = Fresh(); var had = (Weapon[])app.arms.Clone(); app.Pick(); Key(-1, true); Is(kind + ": changed all the same", menu.swap == null && Same(had) && d.holds == its); app.Pick(); int things = app.bodies.list.Count; app.held = 5; app.Choosing(off, -1, false, true, false); Is(kind + ": the other button does not close it", menu.swap == null && Same(had)); app.Click(off, false, true); Is("it throws too", app.bodies.list.Count == things); app.Click(off, false, false); app.held = 0; }
+            // what lay there goes, or he dies: it closes. And with room, it is taken at once
+            app.Pick(); app.decos.Clear(); Is(kind + ": it is gone, and the screen not", !Key(0) && menu.swap == null); app.decos.Add(d); app.arms[2] = null; var last = (Weapon)d.holds; Is(kind + ": not taken at once", app.Pick() && menu.swap == null && app.arms[2] == last && app.decos.Contains(d) == (kind == "altar"));
+        }
+        // of all there is, in windows of every shape: the card covers neither him nor it, and all goes in the window
+        foreach (var (w, h) in new[] { (860, 490), (1024, 768), (1349, 760), (1366, 768), (1708, 968), (1920, 1080), (3440, 1440), (3840, 2160) })
+        {
+            (Screen.width, Screen.height) = (w, h); app.Follow(10); bool In(Rect r) => r.x >= 0 && r.y >= 0 && r.xMax <= w && r.yMax <= h; var (vx, vy, s) = app.View(); var he = new Rect(vx + app.player.X * s, vy + (App.H - app.player.Y - Player.Tall) * s, Player.Wide * s, Player.Tall * s);
+            foreach (var thing in WeaponType.All.Select(t => (object)new Weapon(t, dice)).Concat(Part.All)) { app.decos[0].holds = thing; string of = w + ", " + Deco_(thing) + ": "; if (app.Finds() is not Rect r) { Is(of + "no card", false); continue; } cards++; Is(of + "out of the window " + r, In(r)); Is(of + "over him " + r + he, !r.Overlaps(he)); Is(of + "over his life or his weapons " + r, r.y >= 38 * Hud.T && (r.xMax <= w - 135 * Hud.T || r.y >= 60 * Hud.T)); }
+            app.arms[1] = new Weapon(WeaponType.All.First(t => t.name == "Diluvio"), dice); app.arms[2] = new Weapon(WeaponType.All.First(t => t.name == "Muralla"), dice); foreach (var t in WeaponType.All) { app.decos[0].holds = new Weapon(t, dice); menu.swap = app.decos[0]; var (fresh, held) = menu.Chosen(); float one = w / 1920f; var all = held.Append(fresh).Select(r => new Rect(r.position * one, r.size * one)).ToList(); Is(w + ", " + t.name + ": the screen does not go in", all.All(In)); for (int a = 0; a < 5; a++) for (int b = a + 1; b < 5; b++) Is(w + ": one over another", !all[a].Overlaps(all[b])); menu.swap = null; }
+        }
+        (Screen.width, Screen.height) = (wide, high); app.Kit(); Leave_(across, down); Add("a weapon on the ground shows its card, and with four he chooses which stays", wrong.Count == 0, wrong.Count == 0 ? cards + " cards in 8 windows; by number and by click, on the ground and on an altar" : "WRONG: " + string.Join("; ", wrong));
+    }
+    static string Deco_(object thing) => thing is Weapon w ? w.type.name : ((Part)thing).name;
+
     void Clicks()
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); }

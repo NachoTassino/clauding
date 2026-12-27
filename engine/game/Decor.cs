@@ -130,5 +130,5 @@ public partial class App
         var all = decos; if (all == null) return null; Deco best = null; float least = 26; var (cx, cy) = Corner; foreach (var d in all) { if (d.holds == null) continue; float far = new Vector2(d.x - cx - player.X - Player.Wide * .5f, d.y + (d.Altar ? 14 : 4) - cy - player.Y - Player.Tall * .3f).magnitude; if (far < least) (best, least) = (d, far); } return best;
     }
     internal static string Called(object thing) => thing is Weapon w ? w.type.name + (w.fixed_ == null ? "" : "  +  " + w.fixed_.name) : thing is Part p ? p.name : "";
-    internal bool Room_(object thing) => thing is Weapon ? Array.IndexOf(pack.arms, null) >= 0 || held < arms.Length : Array.IndexOf(pack.bag, null) >= 0;
+    internal bool Room_(object thing) => thing is Weapon || Array.IndexOf(pack.bag, null) >= 0;
 }
