@@ -288,7 +288,7 @@ Un material nuevo entra solo: todos los pares de materiales; cada objeto y el ju
 - **Cada una hace lo que dice su descripción** (pedido, 2026-12-26; `game/MannersTest.cs` lo comprueba):
   - Las **piedras** no hacen nada hasta que las lastiman; van solo contra quien lo hizo y a los 15 segundos lo dejan.
   - Los **acechadores** suben al techo y esperan quietos. Mientras los mirás no se mueven (si insistís, retroceden); cuando no, se acercan, y saltan de cerca o por la espalda.
-  - El **soldado** se cubre para recargar; el **recluta** huye al perder el 40 % de la vida; los **sabuesos** corren más que el jugador; los **infectados** te buscan mucho más tiempo.
+  - El **soldado** se cubre para recargar; el **recluta** huye al perder el 40 % de la vida; los **desbocados** (`sabueso`) corren más que el jugador; los **infectados** te buscan mucho más tiempo.
   - La **larva** es ciega: va a lo que oye o lo que toca. El **vigía** ilumina a quien ve. El **dron incendiario** quema desde arriba. El **ciempiés** va por debajo de la tierra blanda y sale bajo tus pies; no cava piedra.
   - El **gólem de cristal** junta carga y la suelta de golpe; el de **hielo** deja frío; el **infectado ardiente**, fuego; el de **magma** pone al rojo lo que pisa.
   - El **espectro espejo** devuelve lo que le tiran a la cara; el **leviatán** atrae al jugador y los objetos; la **catedral** no se mueve y golpea a 70 celdas.
