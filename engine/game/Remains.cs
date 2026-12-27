@@ -14,6 +14,7 @@ public class Remains
     const float Unit = App.CellsPerMetre, Down = 350 / Unit / 60, Slow = 6 / 60f;      // Down: what falling adds in a step, in metres a second. Slow: from metres a second to cells a step
     // of each piece, its picture, where the middle of it is from the feet of the whole, which one holds it, where, and how far it may turn there
     class Part { public int w, h, up; public Vector2 at, joint, reach; public float lo, hi, size; public Color32[] px; public Vector2[] corners; public int of; public bool[] kept; public Part Mine() => (Part)MemberwiseClone(); }      // of, kept: of one cut out of another, which that was and what of it is left
+    public static void Ready() => _ = Made;      // (read as the game starts: at the first death it was felt)
     static Dictionary<string, List<Part[]>> all;
     static Dictionary<string, List<Part[]>> Made
     {
