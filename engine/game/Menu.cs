@@ -34,7 +34,7 @@ public class Menu
         for (int i = 0; i < app.pack.arms.Length; i++) yield return (new Spot(Place.Arm, i), new Rect(Left + i * Step, Top, Side, Side));
         for (int i = 0; i < app.pack.items.Length; i++) yield return (new Spot(Place.Item, i), new Rect(Left + 260 + i * Step, Top, Side, Side));
         if (!open) yield break;
-        for (int i = 0; i < shelf.Count; i++) yield return (new Spot(Place.Shelf, i), shelf[i].at);
+        for (int i = 0; app.Tools && i < shelf.Count; i++) yield return (new Spot(Place.Shelf, i), shelf[i].at);
         for (int i = 0; i < app.pack.bag.Length; i++) yield return (new Spot(Place.Bag, i), new Rect(Left + 512 + i * Step, Top, Side, Side));
         for (int k = 0; k < app.pack.arms.Length; k++)
         {
@@ -88,7 +88,7 @@ public class Menu
     public void Press(Vector2 mouse)
     {
         says = "";
-        foreach (var (_, at, does, _) in buttons) if (open && at.Contains(mouse / Scale)) { does(); return; }
+        foreach (var (_, at, does, _) in buttons) if (open && app.Tools && at.Contains(mouse / Scale)) { does(); return; }
         var s = Under(mouse); dragged = s != null && At(s.Value) != null ? s : null;
     }
     public void Release(Vector2 mouse)
@@ -115,7 +115,7 @@ public class Menu
     }
     // the other button takes out what is there, for good: it is a sandbox, and there is more on the shelf. While he drags
     // something it only lets go of it
-    public void Empty(Vector2 mouse) { if (dragged != null) { dragged = null; return; } var s = Under(mouse); if (open && s != null && s.Value.place != Place.Shelf) app.pack.Put(null, s.Value); }
+    public void Empty(Vector2 mouse) { if (dragged != null) { dragged = null; return; } var s = Under(mouse); if (open && s != null && s.Value.place != Place.Shelf && At(s.Value) != Item.Vacuum) app.pack.Put(null, s.Value); }
 
     // ---- how it looks
     static readonly Color Line = new Color(.36f, .36f, .45f), Ground = new Color(.07f, .07f, .1f, .9f), Gold = new Color(1, .78f, .25f), Faint = new Color(.66f, .67f, .74f), Good = new Color(.5f, .95f, .55f), Bad = new Color(1, .5f, .48f);
@@ -154,7 +154,7 @@ public class Menu
         Frame(new Rect(Left - 6, Top - 6, Step * 4 + 6, Step + 6), Line, Ground); Frame(new Rect(Left + 254, Top - 6, Step * 4 + 6, Step + 6), Line, Ground);
         if (open) { Say(Left + 512, 24, "MOCHILA", Color.white, 22); Frame(new Rect(Left + 506, Top - 6, Step * 16 + 6, Step + 6), Line, Ground); }
 
-        if (open)
+        if (open && app.Tools)
         {
             Frame(new Rect(Aisle, 156, Broad, foot - 156), Line, Ground);
             Say(Aisle + 12, 166, "CATÁLOGO", Color.white, 20); Say(Aisle + 130, 169, says != "" ? says : "clic: a la mochila     número del arma en mano: a esa arma     arrastrar: a su lugar     clic derecho sobre lo tuyo: sacarlo", says != "" ? Bad : Faint, 15);

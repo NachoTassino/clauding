@@ -56,8 +56,6 @@ public sealed class Level
         }
         if (ready.Count > 44) foreach (int k in new List<int>(ready.Keys)) { int x = k % ZonesWide, y = k / ZonesWide; if (x < zx - 2 || y < zy - 2 || x > zx + Across + 1 || y > zy + Down + 1) ready.Remove(k); }
     }
-    // he will come back there: what the window will hold, a few at a time
-    public void Expect(int cx, int cy) { Settle(); var (tx, ty) = About(cx, cy); int begun = 0; for (int y = ty; y < ty + Down; y++) for (int x = tx; x < tx + Across; x++) if (begun < 3 && !(x >= zx && x < zx + Across && y >= zy && y < zy + Down) && !ready.ContainsKey(Key(x, y))) { begun++; Ask(x, y); } }
     public byte[] Bring(int x, int y) { var b = Ask(x, y).Result; ready.Remove(Key(x, y)); return b; }
     public void All() { for (int y = zy; y < zy + Down; y++) for (int x = zx; x < zx + Across; x++) Ask(x, y); }
 

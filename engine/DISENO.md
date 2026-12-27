@@ -220,7 +220,7 @@ Manteniendo la tecla de saltar (un toque corto solo salta). Sube a 150 celdas/s,
 
 En la sala empieza **inmortal** (botón o tecla I): el daño se ve y las explosiones lo empujan, pero no pierde vida.
 
-La partida termina cuando muere (`game/Run.cs`): a los dos segundos y medio se borra lo guardado, con su copia, y sale la pantalla "Moriste". En la sala de pruebas, que no es un nivel, vuelve a levantarse.
+La partida termina cuando muere (`game/Run.cs`): en ese instante se borra lo guardado, con su copia, y no se vuelve a guardar; a los dos segundos y medio sale la pantalla "Moriste". Ninguna tecla lo revive. Lo que sirve para probar (dibujar, el catálogo, las teclas que cambian las reglas) anda en un nivel solo con el modo debug. En la sala de pruebas, que no es un nivel, vuelve a levantarse.
 
 ## Manchas y estados
 

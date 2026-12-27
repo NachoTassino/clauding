@@ -82,6 +82,5 @@ namespace Core
     public sealed partial class Player
     {
         public void Slide(int dx, int dy) { X -= dx; Y -= dy; atX -= dx; atY -= dy; homeX -= dx; homeY -= dy; PushX -= dx; PushY -= dy; if (Bed >= 0) Bed -= dy; for (int k = 0; k < Taken.Count; k++) Taken[k] = (Taken[k].x - dx, Taken[k].y - dy); }
-        public bool Returns => waiting == 1; public (int x, int y) Home => (homeX, homeY);
     }
 }

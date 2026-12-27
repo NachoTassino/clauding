@@ -18,9 +18,10 @@ public partial class App
 {
     internal Run run = new Run(); internal int vigor; int fallen;      // vigor: the health at most that he has gained in it
     const int Lies_ = 150;                           // steps he is left lying there before he is told
+    internal bool Ended => level != null && player != null && player.Dead;      // nothing of it is saved any more, nor does he get up
     void Over()
     {
-        if (level == null || !player.Dead) { fallen = 0; return; } if (++fallen != Lies_ || front == null) return; Unsave(); front.Go(Front.Page.Over);
+        if (!Ended) { fallen = 0; return; } fallen++; if (front == null) return; if (fallen == 1) Unsave(); if (fallen == Lies_) front.Go(Front.Page.Over);
     }
     // there is no going back to it
     internal void Unsave()

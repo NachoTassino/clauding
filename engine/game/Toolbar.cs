@@ -91,13 +91,15 @@ public class Toolbar
     Rect Place(Button b) => b.quick >= 0 ? Quick(b.quick) : b.place;
     bool Seen(Button b) => b.tab < 0 || b.tab == open;
     // `at` as the GUI has it: from the top left
+    public bool bare;                                // nothing of it is there but the words along the bottom
     public bool Covers(Vector2 at)
     {
+        if (bare) return false;
         if (low) return new Rect(Origin, new Vector2(end, Tall) * Scale).Contains(at); at /= Scale; return at.y < Tall || open >= 0 && tabs[open].panel.Contains(at) || buttons.Exists(b => b.quick >= 0) && at.x >= Quick(0).x - 4 && at.x < Quick(9).xMax + 4 && at.y >= Quick(0).y - 4 && at.y < Quick(0).yMax + 4;
     }
     public Vector2 Middle(Button b) => Origin + Place(b).center * Scale;      // for the self-test
     public void Show(Button b) { if (b.tab >= 0) open = b.tab; }
-    public Button Under(Vector2 at) { at = (at - Origin) / Scale; Button on = null; foreach (var b in buttons) if (Seen(b) && Place(b).Contains(at)) on = b; return on; }
+    public Button Under(Vector2 at) { if (bare) return null; at = (at - Origin) / Scale; Button on = null; foreach (var b in buttons) if (Seen(b) && Place(b).Contains(at)) on = b; return on; }
 
     // a piece of the material as it looks in the room: gases and flames with air between
     static Texture2D Swatch(int mat)
@@ -269,6 +271,7 @@ public class Toolbar
         {
             var name = big.CalcSize(new GUIContent(under)); var label = new Rect(14, tall - 46, name.x + 16, name.y + 8); Frame(label, Line, Ground); big.normal.textColor = Color.white; GUI.Label(label, under, big);
         }
+        if (bare) { GUI.matrix = keep; return; }
         GUI.matrix = Matrix4x4.TRS(Origin, Quaternion.identity, new Vector3(Scale, Scale, 1)); var over = Under(mouse); var at = (mouse - Origin) / Scale;
         if (low)
         {

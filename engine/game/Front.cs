@@ -59,8 +59,8 @@ public class Front
     void Open(Page to) { var from = page; Go(to); back = from; }
     // what is played is saved over what there was: he is asked first
     void Ask(Page from, Action then) { Go(Page.Sure); back = from; sure = then; } Action sure;
-    void Hall() { app.plan = app.Station; app.endless = true; app.Reset(); for (int k = 0; k < 100; k++) app.Settle(); Begin(); app.plan = app.LevelOne; }
-    void Begin() { app.Kit(); if (app.settled < 0) app.Reset(); if (app.level != null) app.immortal = app.limitless = false; app.settled = -1; Go(Page.None); Program.Slim(); }
+    void Hall() { app.plan = app.Station; app.endless = app.immortal = true; app.Reset(); for (int k = 0; k < 100; k++) app.Settle(); Begin(); app.plan = app.LevelOne; }
+    void Begin() { app.Kit(); if (app.settled < 0) app.Reset(); if (app.level != null) app.immortal = app.limitless = false; if (app.armed != (app.level != null)) app.Arm(); app.settled = -1; Go(Page.None); Program.Slim(); }
 
     // the key for what was asked. One that did something else of these changes places with it
     void Take(int at)

@@ -262,6 +262,8 @@ public partial class App : Script
         if (!SelfTest.Wanted) Hear();
     }
 
+    // what the game is tried with (to draw, the keys that change the rules, the catalogue): in the room for that, and in a level only with the debug mode on
+    internal bool Tools => level == null || Options.now.debug;
     void Update()
     {
         if (SelfTest.Wanted) return;
@@ -272,7 +274,7 @@ public partial class App : Script
         settled = -1;
         if ((unsaved += Time.deltaTime) > 120) { unsaved = 0; Save(false); }
         var cell = MouseCell();
-        if (Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl)) Arm();
+        bar.bare = !Tools; if (!Tools ? !armed : Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.RightControl)) Arm(); bar.bare = !Tools;
         if (Input.GetKeyDown(KeyCode.Tab)) { if (!armed) Arm(); menu.open = !menu.open; menu.dragged = null; }
         // the numbers and the wheel choose what he holds when he shoots, and a material or the size of the brush when it draws
         int wheel = Input.mouseScrollDelta.y == 0 ? 0 : (int)Mathf.Sign(Input.mouseScrollDelta.y);
@@ -294,20 +296,23 @@ public partial class App : Script
             if (!bar.Covers(at)) radius = Mathf.Clamp(radius + wheel * 4, 1, 61);
         }
         target = cell; Click(at, Input.GetMouseButton(0), Input.GetMouseButton(1));
-        if (Input.GetKeyDown(KeyCode.I)) immortal = !immortal;
-        if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
-        if (Input.GetKeyDown(KeyCode.O)) hunted = !hunted;
+        if (Tools)
+        {
+            if (Input.GetKeyDown(KeyCode.I)) immortal = !immortal;
+            if (Input.GetKeyDown(KeyCode.N)) endless = !endless;
+            if (Input.GetKeyDown(KeyCode.O)) hunted = !hunted;
+            if (Input.GetKeyDown(KeyCode.Y)) dark = !dark;
+            if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
+            if (Input.GetKeyDown(KeyCode.F)) Behind(1);
+            if (Input.GetKeyDown(KeyCode.B) && Free(cell)) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
+            if (Input.GetKeyDown(KeyCode.C) && !Ended) Again();
+            if (Input.GetKeyDown(KeyCode.G) && !Ended) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
+        }
         if (Input.GetKeyDown(KeyCode.Q)) vitals = !vitals;
-        if (Input.GetKeyDown(KeyCode.Y)) dark = !dark;
-        if (Input.GetKeyDown(KeyCode.X)) lines = !lines;
-        if (Input.GetKeyDown(KeyCode.F)) Behind(1);
         if (Input.GetKeyDown(KeyCode.F9)) { Options.now.panel = !Options.now.panel; Options.Keep(); }
         if (Input.GetKeyDown(KeyCode.M)) mapped = !mapped; if (Input.GetKeyDown(KeyCode.E) && AtPod >= 0) Climb(AtPod); if (Input.GetKeyDown(KeyCode.E) && AtIdol) Offer(); if (Input.GetKeyDown(KeyCode.E) && AtPortal && !Inside) { Cross(); return; }
         if (Input.GetKeyDown(KeyCode.F10)) { Options.now.debug = !Options.now.debug; Options.Keep(); }
         if (Input.GetKeyDown(KeyCode.Z)) far = !far;
-        if (Input.GetKeyDown(KeyCode.B) && Free(cell)) { if (Solid(brush) && brush != Mat.Wood) DropBox(cell, brush); else bodies.Drop(cell, Prop.Crate); }
-        if (Input.GetKeyDown(KeyCode.C)) Again();
-        if (Input.GetKeyDown(KeyCode.G)) player.MoveTo(Mathf.Clamp((int)cell.x - Player.Wide / 2, 4, W - 4 - Player.Wide), Mathf.Clamp((int)cell.y, 12, H - Player.Tall));
         int walk = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1 : 0) - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1 : 0);
         jumped |= Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
         bool swim = Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
@@ -779,7 +784,7 @@ public partial class App : Script
         if (Event.current.type == EventType.Repaint) Chart();
         if (unsaved_ && Event.current.type == EventType.Repaint) bar.Sign(new Vector2(Screen.width / 2f, 74 * bar.Scale), "No se pudo guardar la partida: revisá el espacio en el disco", true);
         if (Options.now.panel && !(armed && menu.open) && Event.current.type == EventType.Repaint) bar.Panel(Meter.rows);
-        bar.Draw(Pointer, armed ? "Clic disparar   Clic derecho tirar el ítem   1 a 8 o rueda elegir   " + Input.Name(KeyCode.E) + " levantar   " + Input.Name(KeyCode.Tab) + " inventario   " + Input.Name(KeyCode.LeftControl) + " dibujar     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse" + (level != null ? "   " + Input.Name(KeyCode.M) + " mapa" : "") + "   Z ver más lejos   G jugador al mouse   C reiniciar   ESC pausa" : "" + Input.Name(KeyCode.LeftControl) + " disparar   " + Input.Name(KeyCode.Tab) + " inventario   1 a 0 lo que está a mano   F1 a F8 categorías   Rueda pincel   SHIFT trazo recto" + (level != null ? "   " + Input.Name(KeyCode.M) + " mapa" : "") + "   Z ver más lejos     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse   G jugador al mouse   B caja   ESC pausa", Pointed(), armed ? null : tool == Tool.Place ? summon?.name ?? placing.name : tool == Tool.Eraser ? "Goma  ·  " + radius : tool == Tool.Draw ? NameOf(brush) + "  ·  " + radius : null);
+        bar.Draw(Pointer, armed ? "Clic disparar   Clic derecho tirar el ítem   1 a 8 o rueda elegir   " + Input.Name(KeyCode.E) + " levantar   " + Input.Name(KeyCode.Tab) + " inventario" + (Tools ? "   " + Input.Name(KeyCode.LeftControl) + " dibujar" : "") + "     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse" + (level != null ? "   " + Input.Name(KeyCode.M) + " mapa" : "") + "   Z ver más lejos" + (Tools ? "   G jugador al mouse   C reiniciar" : "") + "   ESC pausa" : "" + Input.Name(KeyCode.LeftControl) + " disparar   " + Input.Name(KeyCode.Tab) + " inventario   1 a 0 lo que está a mano   F1 a F8 categorías   Rueda pincel   SHIFT trazo recto" + (level != null ? "   " + Input.Name(KeyCode.M) + " mapa" : "") + "   Z ver más lejos     " + Input.Name(KeyCode.A) + " " + Input.Name(KeyCode.D) + " caminar   " + Input.Name(KeyCode.Space) + " saltar, y mantenido volar   " + Input.Name(KeyCode.S) + " hundirse   G jugador al mouse   B caja   ESC pausa", Pointed(), armed ? null : tool == Tool.Place ? summon?.name ?? placing.name : tool == Tool.Eraser ? "Goma  ·  " + radius : tool == Tool.Draw ? NameOf(brush) + "  ·  " + radius : null);
         if (armed && Gun != null) bar.Gauge(2, Gun.energy / Gun.most, "Energía " + Mathf.FloorToInt(Gun.energy) + " / " + Gun.most, new Color(.2f, .25f, .45f), new Color(.2f, .5f, .8f));
         if (Sucks) Dusty(2); if (player.Air < 1 && !player.Dead) bar.Gauge(armed && (Gun != null || Sucks) ? 3 : 2, player.Air, "Aire " + Mathf.CeilToInt(player.Air * 100) + "%", new Color(.6f, .2f, .2f), new Color(.2f, .6f, .75f));
         if (player.Gold > 0) bar.Gauge(2 + (armed && (Gun != null || Sucks) ? 1 : 0) + (player.Air < 1 && !player.Dead ? 1 : 0), 1, "Oro " + player.Gold, new Color(.5f, .35f, .08f), new Color(.62f, .43f, .1f));

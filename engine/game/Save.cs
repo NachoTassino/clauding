@@ -67,7 +67,7 @@ public partial class App
     public bool unsaved_;
     public bool Save(bool wait)
     {
-        writing?.Wait(); Finish(); var copy = new Sheaf(); var w = new BinaryWriter(copy); Write(w); w.Flush();
+        if (Ended) return true; writing?.Wait(); Finish(); var copy = new Sheaf(); var w = new BinaryWriter(copy); Write(w); w.Flush();
         writing = Task.Run(() => { try { Game.Write(Slot, s => { using var z = new GZipStream(s, CompressionLevel.Fastest, true); copy.Into(z); }); unsaved_ = false; } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { unsaved_ = true; Program.Log("game not saved: " + e.Message); } });
         if (wait) writing.Wait(); return !unsaved_;
     }

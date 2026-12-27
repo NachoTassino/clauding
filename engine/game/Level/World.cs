@@ -36,15 +36,16 @@ public partial class App
 
     // ---- the window goes along
     const int Keeps = 1536, Holds = 1280;                              // cells there always are on each side of him, along and up, where there is level
+    // (what furnishes the new part begins some steps after the window went, that has enough of its own to do)
     void Along()
     {
-        if (level == null) return; if (++stayed == 120 && !SelfTest.Wanted) coming = Level.Ready(level.map.seed + 1, level.number + 1); if (player.Returns) { var (hx, hy) = player.Home; Go(hx + Corner.x, hy + Corner.y); }
+        if (level == null) return; if (growing && steps - shifted > 8) growing = Layers(30); if (++stayed == 120 && !SelfTest.Wanted) coming = Level.Ready(level.map.seed + 1, level.number + 1);
         int dx = player.X > W - Keeps && level.zx < Level.ZonesWide - Level.Across ? 1 : player.X < Keeps && level.zx > 0 ? -1 : 0, dy = player.Y > H - Holds && level.zy < Level.ZonesHigh - Level.Down ? 1 : player.Y < Holds && level.zy > 0 ? -1 : 0;
-        if (dx != 0) Move(dx, 0); else if (dy != 0) Move(0, dy); if (player.Dead) { var (hx, hy) = player.Home; level.Expect(hx + Corner.x, hy + Corner.y); } else if (steps % 4 == 0) level.Ahead(player.X > W / 2 ? 1 : -1, player.Y > H / 2 ? 1 : -1); if (steps % 30 == 0) Mend(); if (growing) growing = Layers(30);
+        if (dx != 0) Move(dx, 0); else if (dy != 0) Move(0, dy); if (steps % 4 == 0) level.Ahead(player.X > W / 2 ? 1 : -1, player.Y > H / 2 ? 1 : -1); if (steps % 30 == 0) Mend();
     }
     // the window to where that cell of the world is in the middle of it, however far
     public void Go(int x, int y) { var (zx, zy) = Level.About(x, y); if (zx != level.zx) Move(zx - level.zx, 0); if (zy != level.zy) Move(0, zy - level.zy); if (growing) growing = Layers(int.MaxValue); }
-    bool growing;                                                     // there are things of the caves still to put in the window: a few in each step, far out of his sight
+    int shifted; bool growing;                                                     // there are things of the caves still to put in the window: a few in each step, far out of his sight
 
     public double moved_;                                             // ms that the last one took, for whoever measures it
     void Move(int dx, int dy)
@@ -56,7 +57,7 @@ public partial class App
         Parallel.Invoke(() => grid.Slide(dx, dy), () => sight.Slide(cx, cy), () => glow.Slide(cx, cy)); bodies.Slide(cx, cy); bodies.opens = Opens; actors.Slide(cx, cy); player.Slide(cx, cy); shots.Slide(by); exhaust.Slide(by); blaze.Slide(by); for (int k = 0; k < waves.Count; k++) { var w = waves[k]; waves[k] = (w.x - cx, w.y - cy, w.r, w.force, w.age); } bolts.Slide(cx, cy);
         if (eye != null) eye -= by; before -= by; after -= by; target -= by; ghost -= by; last = null; anchor = null; measured = null; for (int k = 0; k < signs.Count; k++) signs[k] = (signs[k].x - cx, signs[k].y - cy, signs[k].text); for (int k = 0; k < booms.Count; k++) booms[k] = (booms[k].x - cx, booms[k].y - cy, booms[k].r, booms[k].age);
         if (sketch.Count > 0) { var all = new List<KeyValuePair<(int x, int y), byte>>(sketch); sketch.Clear(); foreach (var s in all) sketch[(s.Key.x - cx, s.Key.y - cy)] = s.Value; }
-        if (dx != 0) Bring(dx > 0 ? level.zx + Level.Across - ax : level.zx, level.zy, ax, Level.Down); else Bring(level.zx, dy > 0 ? level.zy + Level.Down - ay : level.zy, Level.Across, ay); drawn = false; Furnish(); moved_ = clock.Elapsed.TotalMilliseconds;
+        if (dx != 0) Bring(dx > 0 ? level.zx + Level.Across - ax : level.zx, level.zy, ax, Level.Down); else Bring(level.zx, dy > 0 ? level.zy + Level.Down - ay : level.zy, Level.Across, ay); drawn = false; Furnish(); shifted = steps; moved_ = clock.Elapsed.TotalMilliseconds;
     }
 
     // a zone, by its place in the window: what is not as the map has it is kept, with the objects and the creatures that have their middle in it
