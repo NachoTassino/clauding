@@ -7,10 +7,11 @@ public class Nav
 {
     public const int N = 8; const int Stale = 40, Most = 7000;
     readonly Cells g; readonly int w, h; readonly byte[] full; readonly int[] seen; int now = 1000;
-    readonly float[] cost; readonly int[] from, mark; readonly byte[] air; int tour; readonly PriorityQueue<int, float> open = new PriorityQueue<int, float>();
-    public Nav(Cells g) { this.g = g; w = g.W / N; h = g.H / N; int n = w * h; full = new byte[n]; seen = new int[n]; cost = new float[n]; from = new int[n]; mark = new int[n]; air = new byte[n]; }
+    readonly float[] cost; readonly int[] from, mark, known; readonly byte[] air; int tour; readonly PriorityQueue<int, float> open = new PriorityQueue<int, float>();
+    public Nav(Cells g) { this.g = g; w = g.W / N; h = g.H / N; int n = w * h; full = new byte[n]; seen = new int[n]; cost = new float[n]; from = new int[n]; mark = new int[n]; known = new int[n]; air = new byte[n]; }
     public Func<float, float, bool> barred; public Func<float, float, float> dread;      // where nobody goes; and where all would rather not, from 0 to 1
-    public void Tick() => now++;
+    public void Tick() { now++; spent = 0; }
+    public int spent;                                 // squares gone through in this step, by all that have asked for a way: the rest wait when there are many
     // whether there is something to hold on to beside that cell, for what crawls
     public bool Clings(int x, int y) { x /= N; y /= N; for (int k = 0; k < 9; k++) if (k != 4 && Full(x + k % 3 - 1, y + k / 3 - 1) != 0) return true; return false; }
     public void Forget() => now += Stale;             // all of it is looked at again
@@ -32,7 +33,10 @@ public class Nav
     {
         bool crawls = gait == Gait.Crawls; int nw = crawls ? 1 : Math.Max(1, wide / N), nh = crawls ? 1 : Math.Max(1, (tall - 2) / N),      // (what crawls is no wider than its middle)
             up = (int)(leap / N), side = (nw - 1) / 2; tour++; open.Clear();
-        bool Fits(int x, int y) { for (int v = 0; v < nh; v++) for (int u = 0; u < nw; u++) { int f = Full(x - side + u, y + v); if (f > digs) return false; } return true; }
+        bool Fits(int x, int y)      // (asked for from every side: worked out once in each search)
+        {
+            if (x < 0 || y < 0 || x >= w || y >= h) return false; int i = y * w + x; if (known[i] >> 1 == tour) return (known[i] & 1) != 0; bool so = true; for (int v = 0; v < nh && so; v++) for (int u = 0; u < nw && so; u++) so = Full(x - side + u, y + v) <= digs; known[i] = tour * 2 + (so ? 1 : 0); return so;
+        }
         bool Digs(int x, int y) { if (digs == 0) return false; for (int v = 0; v < nh; v++) for (int u = 0; u < nw; u++) if (Full(x - side + u, y + v) != 0) return true; return false; }
         bool Stands(int x, int y) { for (int u = 0; u < nw; u++) if (Full(x - side + u, y - 1) != 0) return true; return false; }
         bool Clings(int x, int y) { for (int u = -1; u <= nw; u++) if (Full(x - side + u, y - 1) != 0 || Full(x - side + u, y + nh) != 0) return true; for (int v = 0; v < nh; v++) if (Full(x - side - 1, y + v) != 0 || Full(x - side + nw, y + v) != 0) return true; return false; }
@@ -45,7 +49,7 @@ public class Nav
         if (!crawls && !Free(ref sx, ref sy) || !Fits(sx, sy)) return null; if (!crawls) Free(ref gx, ref gy);
         float Far(int x, int y) { int a = Math.Abs(x - gx), b = Math.Abs(y - gy); return Math.Max(a, b) + .4f * Math.Min(a, b); }
         int start = sy * w + sx, best = start; float least = Far(sx, sy); cost[start] = 0; from[start] = -1; mark[start] = tour; air[start] = 0; open.Enqueue(start, least);
-        for (int n = 0; open.Count > 0 && n < Most; n++)
+        int looked = 0; for (; open.Count > 0 && looked < Most; looked++)
         {
             int i = open.Dequeue(), x = i % w, y = i / w; float so = cost[i], far = Far(x, y); if (far < least) (best, least) = (i, far); if (far < 1) break; bool stands = gait == Gait.Crawls ? Clings(x, y) : gait != Gait.Walks || Stands(x, y) || climbs == Jets || climbs == Claws && Walled(x, y); int rose = stands ? 0 : air[i];
             for (int k = 0; k < 8; k++)
@@ -61,6 +65,6 @@ public class Nav
                 int j = Y * w + X; float c = so + (dx != 0 && dy != 0 ? 1.4f : 1) + (Digs(X, Y) ? crawls ? 0 : 7 : crawls && digs > 0 ? 2 : 0) + (gait == Gait.Walks && dy > 0 ? .8f : 0) + (gait == Gait.Flies && Stands(X, Y) ? .5f : 0) + (open_ && dy >= 0 ? 1.2f : 0) + (climbs == Jets && !crawls && !Stands(X, Y) ? .7f : 0) + (dread != null ? 9 * dread(X * N, Y * N) : 0); if (mark[j] == tour && cost[j] <= c) continue; mark[j] = tour; cost[j] = c; from[j] = i; air[j] = (byte)Math.Min(250, then); open.Enqueue(j, c + Far(X, Y) * 1.15f);
             }
         }
-        var way = new List<(int x, int y)>(); for (int i = best; i >= 0; i = from[i]) way.Add((i % w * N + N / 2, i / w * N)); way.Reverse(); return way;
+        spent += looked; var way = new List<(int x, int y)>(); for (int i = best; i >= 0; i = from[i]) way.Add((i % w * N + N / 2, i / w * N)); way.Reverse(); return way;
     }
 }

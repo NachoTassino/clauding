@@ -9,12 +9,10 @@ using Vector2 = Engine.Vector2;
 public partial class Actors
 {
     static readonly List<(int x, int y)> Nowhere = new List<(int x, int y)>();      // there is none: it is not looked for again until its time comes, as it takes the longest of all to find that out
-    int paths;                                           // ways looked for in this step: no more than so many, the rest wait for the next
-    const int Paths = 4, Blow = 26, Lands = 13;          // and the steps a blow takes, and how many are left when it lands
+    const int Paths = 2500, Blow = 26, Lands = 13;       // when so many squares have been gone through in a step, the rest wait for the next to look for their way; the steps a blow takes, and how many are left when it lands
 
     void Acts(Actor a)
     {
-        if (steps != counted) { counted = steps; paths = 0; }
         var t = a.type; if (a.cool > 0) a.cool--; if (a.pounced > 0) a.pounced--; if (a.held > 0) a.held--; if (a.jumpless > 0) a.jumpless--; if (a.calm > 0) a.calm--;
         if (t.waits && app.Watched(a)) { a.vx = 0; a.vy = Mathf.Min(a.vy, 0); a.strike = 0; Fall(a); return; }      // (as still as a post while he looks)
         var goal = Goal(a); float off = a.Off(goal), gap = Gap(a); bool sees = a.Busy && a.since < 26; Vector2? to = null; float pace = 1; a.patience = Mathf.Max(a.patience, 1); bool eyed = false;
@@ -52,7 +50,6 @@ public partial class Actors
         if (t.swims) Swim(a, way, speed); else if (t.gait == Gait.Flies) Fly(a, way, speed); else if (t.gait == Gait.Crawls) Crawl(a, way, speed); else Walk(a, way, speed);
         Room(a);
     }
-    int counted;
     // The leap that takes it to a place: tried along all of its way, as it goes through the air, and only made if nothing stops it before it is there. Where there is none it goes on by its own feet
     bool Arc(Actor a, Vector2 goal, out Vector2 leap, out int steps_)
     {
@@ -78,9 +75,9 @@ public partial class Actors
         // (one that digs and goes up and down the same wall for three seconds goes straight there for one and a half)
         if (t.digs && a.Crawls) { if (d.magnitude < a.nearest - 4 || a.state != Actor.State.Hunts) (a.nearest, a.lost) = (d.magnitude, 0); else if (++a.lost > 270) (a.nearest, a.lost) = (d.magnitude, 0); if (a.lost > 180) return d.normalized; }
         if (t.gait == Gait.Flies && d.magnitude < 260 && Clear(a.Middle, to) && Clear(a.Middle + new Vector2(0, a.H * .5f), to + new Vector2(0, a.H * .5f)) && Clear(a.Middle - new Vector2(0, a.H * .5f), to - new Vector2(0, a.H * .4f))) { a.way = null; return d.normalized; }
-        if ((a.way == null || --a.asked <= 0) && paths < Paths)
+        if ((a.way == null || --a.asked <= 0) && nav.spent < Paths)
         {
-            paths++; a.asked = 45 + a.id % 30 + (a.state == Actor.State.Hunts ? 0 : 60); a.at = 0; a.way = nav.Way(t.gait, a.W, a.H, t.leap, t.digs ? t.drills ? 2 : 1 : 0, Mathf.FloorToInt(a.x), Mathf.FloorToInt(a.y + (a.Crawls ? a.H * .5f : 1)), Mathf.FloorToInt(to.x), Mathf.FloorToInt(to.y - (t.gait == Gait.Walks ? 14 : a.Crawls ? 0 : a.H * .5f)), a.jumpless > 0 ? 0 : t.Climbs) ?? Nowhere; a.bans = 0;
+            a.asked = 45 + a.id % 30 + (a.state == Actor.State.Hunts ? 0 : 60); a.at = 0; a.way = nav.Way(t.gait, a.W, a.H, t.leap, t.digs ? t.drills ? 2 : 1 : 0, Mathf.FloorToInt(a.x), Mathf.FloorToInt(a.y + (a.Crawls ? a.H * .5f : 1)), Mathf.FloorToInt(to.x), Mathf.FloorToInt(to.y - (t.gait == Gait.Walks ? 14 : a.Crawls ? 0 : a.H * .5f)), a.jumpless > 0 ? 0 : t.Climbs) ?? Nowhere; a.bans = 0;
         }
         a.rise = a.ahead = 0; if (a.way == null || a.way.Count < 2) return t.gait == Gait.Walks ? new Vector2(Mathf.Sign(d.x), 0) : d.normalized;
         // the nearest of the places ahead, and the one after the next from there
