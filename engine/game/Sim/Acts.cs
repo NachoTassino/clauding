@@ -13,7 +13,7 @@ namespace Core
         {
             for (int y = -r; y <= r; y++) for (int x = -r; x <= r; x++)
             {
-                int X = cx + x, Y = cy + y; if (x * x + y * y > r * (r + 1) || !In(X, Y) || much < 1 && Chance() > much) continue; int i = Y * W + X; byte m = mat[i]; if (held[i] || m == (byte)Mat.Actor || m == (byte)Mat.Sill) continue; ref readonly var one = ref Material.All[m]; bool stands = one.kind is Kind.Static or Kind.Powder;
+                int X = cx + x, Y = cy + y; if (x * x + y * y > r * (r + 1) || !In(X, Y) || much < 1 && Chance() > much) continue; int i = Y * W + X; byte m = mat[i]; if (held[i] || m == (byte)Mat.Actor || m is (byte)Mat.Sill or (byte)Mat.Barrier) continue; ref readonly var one = ref Material.All[m]; bool stands = one.kind is Kind.Static or Kind.Powder;
                 switch (act)
                 {
                     case Act.Melts:

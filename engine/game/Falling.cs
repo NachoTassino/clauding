@@ -6,16 +6,17 @@ using Random = Engine.Random;
 using Vector2 = Engine.Vector2;
 
 // What was decoration and came loose. What is hard is from then on an object like any other: it tumbles, is pushed, falls on who is under it, and breaks if it lands hard, is shot or blown up. What is
-// soft (roots, webs, rags) comes down slowly and lies there in a heap. What holds something, or does something, stays what it was. All of it told by kind, in one table
+// soft (roots, creepers, cables) comes down as fast and lies there in a heap; what is lighter yet (webs, rags, moss) comes apart in the air. What holds something, or does something, stays what it was. All of it told by kind, in one table
 public partial class Prop
 {
     // of what each is, and the blow that breaks it, in m/s (0: what its material says). What is not in it is of metal
     static readonly (string kinds, Mat mat, float snaps)[] Hard =
     {
-        ("estalactita|estalagmita|piedras|estela|pilar|guardian|losa|derrumbe|pila-mineral|respiradero|tumba|piedra-flotante", Mat.Rock, 13), ("geoda|cristal|cristal-vivo|cristal-techo|ofrenda|tubo", Mat.Glass, 7), ("huesos|osamenta", Mat.Marble, 10), ("hongo|seta|ingeniero|capullo|columna", Mat.Fungus, 15),
+        ("estalactita|estalagmita|piedras|estela|pilar|obelisco|guardian|losa|derrumbe|pila-mineral|respiradero|tumba|piedra-flotante", Mat.Rock, 13), ("geoda|cristal|cristal-vivo|cristal-techo|ofrenda|tubo", Mat.Glass, 7), ("huesos|osamenta", Mat.Marble, 10), ("hongo|seta|ingeniero|capullo|columna", Mat.Fungus, 15),
         ("puntal|tablas|totem|cartel-mina|carpa|mesa|fogata|atado|escalera", Mat.Wood, 24), ("chatarra|resto|tobera|conducto|canio|riel|lampara-rota", Mat.Rusted, 34),
     };
     static readonly HashSet<string> Soft = new HashSet<string>("liana|raiz|tela|trapos|cable|musgo|musgo-luz|hilos|saco|saco-luz|bandera|muda|mochila".Split('|')), Stays = new HashSet<string>("altar|cofre|obelisco|huevos|reactor".Split('|'));
+    static readonly HashSet<string> Light = new HashSet<string>("tela|trapos|musgo|musgo-luz|hilos|bandera".Split('|')); public static bool Airy(string kind) => Light.Contains(kind);
     public static bool Softly(string kind) => Soft.Contains(kind); public static bool Remains(string kind) => Stays.Contains(kind);
 
     public bool was; public float snaps; bool[] glows;                // it was decoration; the blow that breaks it; and which of its colours shine

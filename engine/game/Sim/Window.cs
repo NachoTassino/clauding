@@ -54,7 +54,7 @@ namespace Core
             var all = into ?? new byte[Complete]; int x0 = zx * Zone, y0 = zy * Zone;
             Crew.For(0, Zone, v =>
             {
-                int i = (y0 + v) * W + x0, at = v * Zone; for (int k = 0; k < Zone; k++) { bool mine = Own(i + k); all[at + k] = mine ? mat[i + k] : (byte)0; all[All + at + k] = shade[i + k]; all[2 * All + at + k] = all[3 * All + at + k] = all[4 * All + at + k] = 0; if (!mine) continue; all[2 * All + at + k] = life[i + k]; all[3 * All + at + k] = charge[i + k]; all[4 * All + at + k] = made[i + k]; }
+                int i = (y0 + v) * W + x0, at = v * Zone; for (int k = 0; k < Zone; k++) { bool mine = Own(i + k) && mat[i + k] != (byte)Mat.Barrier; all[at + k] = mine ? mat[i + k] : (byte)0; all[All + at + k] = shade[i + k]; all[2 * All + at + k] = all[3 * All + at + k] = all[4 * All + at + k] = 0; if (!mine) continue; all[2 * All + at + k] = life[i + k]; all[3 * All + at + k] = charge[i + k]; all[4 * All + at + k] = made[i + k]; }
                 Buffer.BlockCopy(roamed, i, all, 5 * All + at, Zone); Buffer.BlockCopy(side, i, all, 6 * All + at, Zone); Buffer.BlockCopy(alone, i, all, 7 * All + at, Zone); Buffer.BlockCopy(calm, i, all, 8 * All + at, Zone);
                 Buffer.BlockCopy(vx, i * 4, all, 9 * All + at * 4, Zone * 4); Buffer.BlockCopy(vy, i * 4, all, 13 * All + at * 4, Zone * 4); Buffer.BlockCopy(warmth, i * 4, all, 17 * All + at * 4, Zone * 4);
             });

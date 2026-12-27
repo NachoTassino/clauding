@@ -165,7 +165,7 @@ public class Remains
     void Drop(Cells grid, int k) { var p = At(k); var v = Speed(k); grid.Spout(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.y), type.bleeds, v.x * .5f + Random.Range(-.3f, .3f), v.y * .5f + Random.Range(0f, .5f)); }
     // what goes off near it
     public void Splashed(Vector2 at, float r, float harm) { if (!Near(at.x - r, at.y - r, 2 * r, 2 * r)) return; for (int k = parts.Length - 1; k >= 0; k--) { var d = At(k) - at; float far = d.magnitude; if (far >= r + 2) continue; var b = bodies[k]; b.linearVelocity += d / Mathf.Max(1, far) * 2; b.awake = true; Wears(k, At(k), far < .5f ? Vector2.up : d / far, harm); } }
-    public bool Kicked(Rect r, int way) { bool any = false; for (int k = 0; k < parts.Length; k++) { var p = At(k); if (p.x < r.x - 3 || p.x > r.xMax + 3 || p.y < r.y - 3 || p.y > r.yMax + 3) continue; any = true; var b = bodies[k]; b.linearVelocity += new Vector2(way, .55f) * (22 * Mathf.Clamp(70 / parts[k].size, .3f, 1)); b.angularVelocity += -way * Random.Range(30f, 160f); b.awake = true; } return any; }
+    public bool Kicked(Rect r, int way) { bool any = false; for (int k = 0; k < parts.Length; k++) { var p = At(k); if (p.x < r.x - 3 || p.x > r.xMax + 3 || p.y < r.y - 3 || p.y > r.yMax + 3) continue; any = true; var b = bodies[k]; b.linearVelocity += new Vector2(way, .55f) * (27 * Mathf.Clamp(70 / parts[k].size, .35f, 1)); b.angularVelocity += -way * Random.Range(30f, 160f); b.awake = true; } return any; }
 
     // getting up: from how it lies, `t` from 0 to 1, to how it stood with its feet at `foot`. First it trembles; then what is over goes up before what is under it
     Vector3[] lay; public void Lift(float t, Vector2 foot)

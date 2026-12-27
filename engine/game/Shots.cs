@@ -15,10 +15,11 @@ public partial class Shots
     readonly List<Flash> bolts = new List<Flash>();      // of those that are there at once
     void Lit(Vector2 from, Vector2 to, Projectile p, int age = 0) => bolts.Add(new Flash { from = from, to = to, age = age, hue = Hue(p), of = p.look == Projectile.Look.Beam ? p : null, bent = p.look != Projectile.Look.Beam || p.ray == Projectile.Ray.Arc });
     public readonly List<(Vector2 at, int wide)> struck = new List<(Vector2 at, int wide)>();      // in the last step, for whoever makes it heard
+    public readonly List<(Vector2 a, Vector2 b, Shot s)> paths = new List<(Vector2, Vector2, Shot)>();      // where each went in this step: for what stands behind (see Volatile)
     public int Count => list.Count;
-    public void Slide(Vector2 by)
+    public void Slide(Vector2 by, int W, int H)
     {
-        foreach (var s in list) { s.at -= by; s.from -= by; } for (int k = 0; k < rings.Count; k++) rings[k] = (rings[k].at - by, rings[k].r, rings[k].age, rings[k].hue); for (int k = 0; k < bolts.Count; k++) { var b = bolts[k]; b.from -= by; b.to -= by; bolts[k] = b; } for (int k = 0; k < struck.Count; k++) struck[k] = (struck[k].at - by, struck[k].wide);
+        foreach (var s in list) { s.at -= by; s.from -= by; if (s.built != null) { var on = new List<int>(); foreach (int i in s.built) { int X = i % W - (int)by.x, Y = i / W - (int)by.y; if (X >= 0 && Y >= 0 && X < W && Y < H) on.Add(Y * W + X); } s.built = on; } } for (int k = 0; k < rings.Count; k++) rings[k] = (rings[k].at - by, rings[k].r, rings[k].age, rings[k].hue); for (int k = 0; k < bolts.Count; k++) { var b = bolts[k]; b.from -= by; b.to -= by; bolts[k] = b; } for (int k = 0; k < struck.Count; k++) struck[k] = (struck[k].at - by, struck[k].wide);
     }
     public float Reached { get { float x = 0; foreach (var s in list) x = Mathf.Max(x, s.at.x); return x; } }      // the furthest to the right: for the self-test
     public float Height => list.Count == 0 ? 0 : list[0].at.y;
@@ -66,9 +67,9 @@ public partial class Shots
         // all of them move before any of them breaks something, so that those that come together strike the same thing
         var hits = new List<Hit>(); var carried = new List<(Vector2 at, Vector2 way, List<Thrown> what, Actor by)>();
         void Last(Shot s) { if (s.kind.last && s.then != null) { carried.Add((s.at, s.speed.normalized, s.then, s.by)); s.then = null; } }      // it ends by itself
-        for (int i = list.Count - 1; i >= 0; i--)
+        paths.Clear(); for (int i = list.Count - 1; i >= 0; i--)
         {
-            var s = list[i]; var p = s.kind;
+            var s = list[i]; var p = s.kind; var was = s.at;
             s.speed *= 1 - p.drag; s.speed.y -= p.falls;
             if (p.timer > 0 && s.age == p.timer && s.then != null) { carried.Add((s.at, s.speed.normalized, s.then, s.by)); s.then = null; Burst(exhaust, s.at, 3, Hue(p)); }
             if (p.Stays) { if (!Stay(s, grid, bodies, exhaust)) { list.RemoveAt(i); Last(s); } continue; }
@@ -76,7 +77,7 @@ public partial class Shots
             if (p.feels > 0 && s.age > 40 && s.speed.magnitude < .6f && Nearest(bodies, s.at, p.feels, null, actors, s.by) != null) s.life = s.age;
             if (p.hums > 0 && s.age % 9 == 4) Arcs(s, p, p.hums, grid, bodies);
             if (p.eats > 0) { bodies.Swallow(s.at, p.eats); actors?.Swallow(s.at, p.eats, s); grid.Devour(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), p.eats); s.at += s.speed * (Under(grid, s) ? Wet : 1); if (++s.age >= s.life || veiled != null && veiled(s.at.x, s.at.y)) { list.RemoveAt(i); rings.Add((s.at, p.eats, 0, Hue(p))); Last(s); } continue; }
-            if (p.cuts > 0) { Beam(s, grid, bodies, hits); list.RemoveAt(i); if (!hits.Exists(h => h.s == s && h.ends)) Last(s); continue; }
+            if (p.cuts > 0) { Beam(s, grid, bodies, hits); paths.Add((was, s.at, s)); list.RemoveAt(i); if (!hits.Exists(h => h.s == s && h.ends)) Last(s); continue; }
             Hit Now(int x, int y, Bodies.Body on, bool last) => new Hit { s = s, at = s.at, way = s.speed.normalized, fast = s.speed.magnitude * (Under(grid, s) ? Wet : 1), x = x, y = y, on = on, ends = last };
 
             int hops = Mathf.Max(1, Mathf.CeilToInt(s.speed.magnitude)); bool ends = false; float hop = s.speed.magnitude / hops;
@@ -110,7 +111,7 @@ public partial class Shots
                 if (p.look != Projectile.Look.Drop && s.speed.magnitude > .5f) grid.Plough(x, y, p.size, s.speed.x, s.speed.y);
                 if (p.trails != Mat.Air && !under && s.left >= 3 && grid.Get(x, y) == Mat.Air && s.gone > 6) { s.left = 0; grid.Set(x, y, p.trails); }
             }
-            bool still = s.speed.magnitude < .08f && s.life > 2 && !p.waits && p.back == 0;
+            if (p.look != Projectile.Look.Drop && s.age > 0) paths.Add((was, s.at, s)); bool still = s.speed.magnitude < .08f && s.life > 2 && !p.waits && p.back == 0;
             if (!ends && ++s.age < s.life && !still) continue;
             list.RemoveAt(i);
             if (p.look == Projectile.Look.Bolt) Lit(s.from, s.at, p);
@@ -153,9 +154,10 @@ public partial class Shots
             // out of his way first: aimed down, a platform comes under his feet
             bool Him() { for (int y = 0; y < p.wall.tall; y++) for (int x = 0; x < p.wall.wide; x++) if (grid.Get(cx + x - p.wall.wide / 2, cy + y - p.wall.tall / 2) == Mat.Actor) return true; return false; }
             if (first) { var way = s.speed.normalized; for (int k = 0; k < 40 && Him(); k++) { s.at += way; cx = Mathf.FloorToInt(s.at.x); cy = Mathf.FloorToInt(s.at.y); } }
-            // it is only written where there is nothing, and only what is still there of it goes
-            if (first) for (int y = 0; y < p.wall.tall; y++) for (int x = 0; x < p.wall.wide; x++) { int X = cx + x - p.wall.wide / 2, Y = cy + y - p.wall.tall / 2; if (grid.In(X, Y) && (grid.KindAt(X, Y) == Kind.Empty || grid.KindAt(X, Y) == Kind.Gas)) { grid.Set(X, Y, Mat.Rock); (s.built ??= new List<int>()).Add(Y * grid.W + X); } }
-            if (over && s.built != null) foreach (int i in s.built) if (grid.mat[i] == (byte)Mat.Rock && !grid.held[i]) { grid.Set(i % grid.W, i / grid.W, Mat.Air); if (Random.value < .1f) Burst(exhaust, new Vector2(i % grid.W, i / grid.W), 1, Hue(p)); }
+            // it comes out from its middle, grain by grain, and goes the same way. Only what is still there of it goes
+            const int Comes = 34; int hw = p.wall.wide / 2, hh = p.wall.tall / 2; float When(int x, int y) => (.45f * Mathf.Max(Mathf.Abs(x - hw) / (float)hw, Mathf.Abs(y - hh) / (float)hh) + .55f * Skin.Hash(x, y, 71)) * Comes;
+            for (int y = 0; y < p.wall.tall && s.age <= Comes + 1; y++) for (int x = 0; x < p.wall.wide; x++) { float at = When(x, y); if (at < s.age - 1 || at >= s.age) continue; int X = cx + x - hw, Y = cy + y - hh; if (grid.In(X, Y) && grid.KindAt(X, Y) is Kind.Empty or Kind.Gas or Kind.Energy or Kind.Liquid) { grid.Set(X, Y, Mat.Barrier); (s.built ??= new List<int>()).Add(Y * grid.W + X); } }
+            int ends = s.life - s.age; if (ends < Comes && s.built != null) for (int k = s.built.Count - 1; k >= 0; k--) { int i = s.built[k], X = i % grid.W, Y = i / grid.W; if (!over && When(X - cx + hw, Y - cy + hh) < ends) continue; s.built.RemoveAt(k); if (grid.mat[i] != (byte)Mat.Barrier) continue; grid.Set(X, Y, Mat.Air); if (Random.value < .08f) Burst(exhaust, new Vector2(X, Y), 1, Hue(p)); }
         }
         if (p.rains != Mat.Air && first) for (int k = 0; k < 40 && !Stops(grid, s.at.x, s.at.y + 8); k++) s.at.y++;      // up to where it hangs, under what there is
         if (p.sucks != Kind.Empty)
@@ -264,6 +266,11 @@ public partial class Shots
         {
             var p = s.kind; var hue = Hue(p); int size = p.size, cx = Mathf.FloorToInt(s.at.x), cy = Mathf.FloorToInt(s.at.y); var look = p.look;
             shines = look is not (Projectile.Look.Solid or Projectile.Look.Saw or Projectile.Look.Drop or Projectile.Look.Cloud or Projectile.Look.Canister or Projectile.Look.Bore) && !(look == Projectile.Look.Blob && !Glows(p));
+            if (p.wall.wide > 0 && s.built != null)
+            {
+                // currents that go through it, and white where two of them meet
+                for (int n = 0; n < s.built.Count; n++) { int X = s.built[n] % grid.W, Y = s.built[n] / grid.W; if (grid.Get(X, Y) != Mat.Barrier) continue; float a = Mathf.Sin(X * .55f + Y * .21f + s.age * .16f), b = Mathf.Sin(Y * .47f - X * .3f - s.age * .11f), t = .5f + .25f * (a + b) + .28f * (Skin.Hash(X, Y, s.age / 4) - .5f); Dot(X, Y, t > .86f ? Color.white : t > .5f ? Color.Lerp(hue, White, (t - .5f) * 1.7f) : Color.Lerp(hue * .7f, hue, t * 2), 1, true); if (n % 9 == 0) Lamp(new Vector2(X, Y), hue, .8f); } continue;
+            }
             if (look == Projectile.Look.Bolt || look == Projectile.Look.Beam || look == Projectile.Look.None) continue;                  // seen once they are there
             if (look == Projectile.Look.Field)
             {

@@ -38,7 +38,7 @@ public sealed partial class Map
     // ---- by layers: first the ground, whole, and only then what somebody built or a creature made in it
     public sealed class Site
     {
-        public string kind, says = ""; public int x0, y0, x1, y1, seed, side = 1; public bool large; public float rind = 3, a, b, mid, full = -1, pool0, pool1; public Core.Mat wall, liquid; public Encounter meets;      // what it takes up; of what its walls are, and up to where there is something in it; from where to where it goes; and what is solid in what is hollow of it, and of what (Air: of the stone there)
+        public string kind, says = ""; public int mega; public int x0, y0, x1, y1, seed, side = 1; public bool large; public float rind = 3, a, b, mid, full = -1, pool0, pool1; public Core.Mat wall, liquid; public Encounter meets;      // mega: of which of the large ones it is a part, from 1. What it takes up; of what its walls are, and up to where there is something in it; from where to where it goes; and what is solid in what is hollow of it, and of what (Air: of the stone there)
         public Func<float, float> floor; public readonly List<(Func<float, float, float> of, float rough, bool fill)> shapes = new List<(Func<float, float, float>, float, bool)>(); public readonly List<(Func<float, float, float> of, Core.Mat mat)> stuff = new List<(Func<float, float, float>, Core.Mat)>(); public List<(int x, int y)> doors = new List<(int x, int y)>(); public readonly List<(int x, int y)> outs = new List<(int, int)>(), veils = new List<(int, int)>(); public readonly List<(int x0, int y0, int x1, int y1)> parts = new List<(int, int, int, int)>(); public readonly List<(float x, float y)> spots = new List<(float, float)>(), pits = new List<(float, float)>();
     }
     public readonly List<Site> sites = new List<Site>(); public readonly byte[] made = new byte[W * H];      // of which of them each point is, from 1
@@ -46,7 +46,7 @@ public sealed partial class Map
     {
         Land(); for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) at[y * W + x] = (byte)(y > top[x] ? Is.Open : Is.Rock); Array.Clear(kept); Array.Clear(made); mouths.Clear(); plugs.Clear(); mines = null; rooms.Clear(); ways.Clear(); sites.Clear(); start = portal = default;
         Galleries(); Caverns(); Porous(); Sides(); Weather(); Joined();
-        Place("inicio", Begins, Surface + 4, true); Structures(); Places(); foreach (var s in sites) Doors(s); Joined(); Rest(); bool good = Open_(); for (int x = 0; x < W; x++) for (int y = top[x] + 1; y < H; y++) if (!kept[y * W + x]) at[y * W + x] = 0; return good;      // (over the ground there is nothing, whatever filled up)
+        Place("inicio", Begins, Surface + 4, true); Threshold(dice.Of((int)(W * .14f), (int)(W * .86f)), dice.Of(38, 66)); if (!Megas()) return false; Structures(); Places(); foreach (var s in sites) Doors(s); Joined(); Rest(); bool good = Open_(); for (int x = 0; x < W; x++) for (int y = top[x] + 1; y < H; y++) if (!kept[y * W + x]) at[y * W + x] = 0; return good;      // (over the ground there is nothing, whatever filled up)
     }
     // the ground shuts again towards the ends of the level, along a ragged line
     void Sides() => Each(0, H, y => { float l = Edge + 5 + 30 * Perlin(3, y, 9, 37, seed * 31 + 50) * Perlin(9, y, 9, 11, seed * 31 + 51), r = W - Edge - 5 - 30 * Perlin(700, y, 9, 37, seed * 31 + 52) * Perlin(900, y, 9, 11, seed * 31 + 53); for (int x = 0; x < W; x++) if (y <= top[x] && (x < l || x > r || y < Edge + 4 + 22 * Perlin(x, 5, 41, 9, seed * 31 + 54) * Perlin(x, 9, 12, 9, seed * 31 + 55))) at[y * W + x] = (byte)Is.Rock; });
@@ -144,9 +144,34 @@ public sealed partial class Map
     // between any two of them there is this much at the least, along and up: most of a window
     public const int GapX = 88, GapY = 44;
     bool Clear(int x0, int y0, int x1, int y1, int gx = GapX, int gy = GapY) { foreach (var s in sites) if (x0 - gx < s.x1 && x1 + gx > s.x0 && y0 - gy < s.y1 && y1 + gy > s.y0) return false; return true; }
+    // ---- the large ones: where people, or what lives here, went on building. Of the same rooms as the others, but many: in two rows, one over the other, each joined to the next, over some 2700 cells along
+    static readonly (string kind, int half, int high, int along, float from, float to)[] Large = { ("mina", 95, 40, 2, .12f, .7f), ("nido", 86, 34, 2, .2f, .92f), ("laboratorio", 64, 26, 3, .45f, .92f), ("deposito", 54, 30, 3, .25f, .9f), ("puesto", 48, 30, 4, .18f, .88f), ("campamento", 56, 26, 4, .1f, .8f) };
+    public const int MegasLeast = 2, MegaWide = 340; bool whole; int megas, starts;      // how many there are at the least; how wide each, in points; and that what is being made is a part of one, with a way out at both ends, and where it begins
+    public int Mega => megas;
+    // a layer by itself: what the dice say of each kind, and then the count; where there are not enough, more
+    bool Megas()
+    {
+        megas = 0; foreach (var l in Large) if (megas < 3 && dice.Chance(.2f)) Mega_(l); for (int n = 0; n < 24 && megas < MegasLeast; n++) { var l = Large[dice.Of(0, Large.Length)]; if (!sites.Exists(s => s.mega > 0 && s.kind == l.kind) || n > 12) Mega_(l); } return megas >= MegasLeast;
+    }
+    bool Mega_((string kind, int half, int high, int along, float from, float to) l)
+    {
+        int w = l.kind == "nido" ? MegaWide / 2 + 45 : 225, h = 2 * l.high + 4; (int x, int y) best = default; float most = float.MinValue; for (int n = 0, fit = 0; n < 1500 && fit < 16; n++)
+        {
+            int x = dice.Of(Edge + w + 6, W - Edge - w - 6), y = (int)(Surface * (1 - dice.Of(l.from, l.to))); if (y < Edge + h + 8 || !Clear(x - w, y - h, x + w, y + h, 40, 26)) continue; bool under = true; for (int k = -w; k <= w; k += 8) if (y + h > top[x + k] - 14) under = false; if (!under) continue; fit++; float score = dice.Of(0f, 1f); foreach (var s in sites) if (s.mega > 0) score += Math.Min(1, (Math.Abs(s.x0 - x) + 2 * Math.Abs(s.y0 - y)) / 900f); if (score > most) (most, best) = (score, (x, y));
+        }
+        if (most == float.MinValue) return false; megas++; whole = true; var rows = new List<Site>[2]; for (int row = 0; row < 2; row++)
+        {
+            rows[row] = new List<Site>(); int y = best.y + (row == 0 ? -1 : 1) * (l.high + 2); starts = best.x - w + 14 + row * 16; int far = starts + MegaWide - 14; for (int k = 0; l.kind == "nido" ? k < l.along : starts < far - 20; k++)
+            {
+                // (each begins where the way out of the one before it ends, so that it is all one; the nests, as near as it comes)
+                int x = best.x + (int)((2 * k + 1 - l.along) * l.half) + (row == 0 ? -1 : 1) * l.half / 4, at_ = sites.Count; switch (l.kind) { case "mina": Mine(x, y); break; case "nido": Nest(x, y); break; case "campamento": Camp(x, y); break; default: Built(l.kind, x, y); break; } var one = sites[at_]; one.mega = megas; rows[row].Add(one); if (l.kind == "mina") { starts = (int)one.b + 12; y = (int)MathF.Round(one.floor(one.b)); } else if (l.kind == "campamento") starts = (int)one.b + 3 + 5 + 12; else if (l.kind != "nido") starts = one.parts[^1].x1 + 15;
+            }
+        }
+        whole = false; (int x, int y) Out(Site s, int side) { int n = s.outs.FindIndex(o => o.x == side); if (n < 0) n = 0; return (s.doors[n].x + side * 3, s.doors[n].y); } void Joins(Site a, int sa, Site b, int sb) { var p = Out(a, sa); var q = Out(b, sb); Link(p.x, p.y, q.x, q.y, 4.6f); }
+        if (l.kind == "nido") foreach (var row in rows) for (int k = 1; k < row.Count; k++) Joins(row[k - 1], 1, row[k], -1); Joins(rows[0][0], -1, rows[1][0], -1); Joins(rows[0][^1], 1, rows[1][^1], 1); return true;
+    }
     void Structures()
     {
-        Threshold(dice.Of((int)(W * .14f), (int)(W * .86f)), dice.Of(38, 66));
         // the pods: where the ground is whole and even, away from him and from the ways in
         int pods = 1 + (dice.Chance(.25f) ? dice.Chance(.2f) ? 2 : 1 : 0); for (int n = 0; n < 900 && pods > 0; n++) { int x = dice.Of(90, W - 90), l = dice.Of(15, 36), lo = H, hi = 0; for (int k = -l; k <= l; k++) { lo = Math.Min(lo, top[x + k]); hi = Math.Max(hi, top[x + k]); } if (hi - lo > 5 + n / 150 || Math.Abs(x - Begins) < 150 || mouths.Exists(m => Math.Abs(m - x) < l + 34) || !Clear(x - l, lo, x + l, hi + 6)) continue; Pod(x, l); pods--; }
         // the others, the largest first, each in the best of some places
@@ -196,18 +221,19 @@ public sealed partial class Map
     // long and nearly straight, but it steps up or down with the vein; shafts that fall into it or out of it
     void Mine(int cx, int cy)
     {
-        var s = New("mina"); int len = dice.Of(108, 178), x0 = cx - len / 2, x1 = x0 + len, steps = dice.Of(1, 4); var cuts = new List<(int x, float y)> { (x0, cy) }; int y = cy; for (int k = 1; k <= steps; k++) { y += (dice.Chance(.5f) ? 1 : -1) * dice.Of(2, 5); cuts.Add((x0 + (int)(len * (k + dice.Of(-.3f, .3f)) / (steps + 1f)), y)); }
+        var s = New("mina"); int len = whole ? dice.Of(150, 174) : dice.Of(108, 178), x0 = whole ? starts : cx - len / 2, x1 = x0 + len, steps = dice.Of(1, 4); var cuts = new List<(int x, float y)> { (x0, cy) }; int y = cy; for (int k = 1; k <= steps; k++) { y += (dice.Chance(.5f) ? 1 : -1) * dice.Of(2, 5); cuts.Add((x0 + (int)(len * (k + dice.Of(-.3f, .3f)) / (steps + 1f)), y)); }
         s.floor = Steps(cuts, 12); int shafts = dice.Of(3, 6); for (int k = 0; k < shafts; k++)
         {
             float sx = x0 + 12 + (len - 24) * (k + dice.Of(.15f, .85f)) / shafts, lean = dice.Of(-13f, 13f), far = dice.Of(13f, 24f); bool up = dice.Chance(.7f); float b = s.floor(sx), ey = up ? b + 8 + far : b - far; Hollow(s, Tube(sx, b + 4, sx + lean, ey, dice.Of(2.4f, 3.2f)), .4f); s.spots.Add((sx, up ? 1 : -1));
             if (dice.Chance(.45f)) Hollow(s, Tube(sx + lean, ey, sx + lean + (dice.Chance(.5f) ? 1 : -1) * dice.Of(6f, 13f), ey + dice.Of(-3f, 3f), dice.Of(3f, 4.6f)), .8f); else Door(s, sx + lean, ey, 0, up ? 1 : -1, 2.8f);
         }
-        var floor = s.floor; Hollow(s, (x, v) => Math.Max(Math.Max(floor(x) - .5f - v, v - floor(x) - 7.1f), Math.Max(x0 - x, x - x1)), .09f); s.side = dice.Chance(.5f) ? 1 : -1; float ex = s.side > 0 ? x1 : x0; Door(s, ex, floor(ex) + 3.4f, s.side, 0); (s.a, s.b) = (x0, x1); s.says = len * Point + " de largo, " + shafts + " pozos"; Cut(s, x0 - 26, cy - 46, x1 + 26, cy + 52, Is.Rock, 0);
+        if (whole) { s.side = 1; Door(s, x0, s.floor(x0) + 3.4f, -1, 0); }
+        var floor = s.floor; Hollow(s, (x, v) => Math.Max(Math.Max(floor(x) - .5f - v, v - floor(x) - 7.1f), Math.Max(x0 - x, x - x1)), .09f); if (!whole) s.side = dice.Chance(.5f) ? 1 : -1; float ex = s.side > 0 ? x1 : x0; Door(s, ex, floor(ex) + 3.4f, s.side, 0); (s.a, s.b) = (x0, x1); s.says = len * Point + " de largo, " + shafts + " pozos"; Cut(s, x0 - 26, cy - 46, x1 + 26, cy + 52, Is.Rock, 0);
     }
     // chambers that run into each other, wide and low, none like another; galleries that leave it, and pits over it
     void Nest(int cx, int cy)
     {
-        bool large = !sites.Exists(o => o.kind == "nido") || dice.Chance(.4f); var s = New("nido", 4.5f); s.large = large; float w = large ? dice.Of(60f, 84f) : dice.Of(36f, 48f), h = large ? dice.Of(15f, 21f) : dice.Of(10.5f, 13.5f); int bellies = large ? dice.Of(4, 6) : 3; var b = new List<(float x, float y, float rx, float ry)>(); for (int k = 0; k < bellies; k++) b.Add((cx - w / 2 + w * (k + dice.Of(.25f, .75f)) / bellies, cy + dice.Of(-.22f, .22f) * h, w / bellies * dice.Of(.7f, 1.15f), h * dice.Of(.34f, .56f)));
+        bool large = !sites.Exists(o => o.kind == "nido") || dice.Chance(whole ? .25f : .4f); var s = New("nido", 4.5f); s.large = large; float w = large ? dice.Of(60f, 84f) : dice.Of(36f, 48f), h = large ? dice.Of(15f, 21f) : dice.Of(10.5f, 13.5f); int bellies = large ? dice.Of(4, 6) : 3; var b = new List<(float x, float y, float rx, float ry)>(); for (int k = 0; k < bellies; k++) b.Add((cx - w / 2 + w * (k + dice.Of(.25f, .75f)) / bellies, cy + dice.Of(-.22f, .22f) * h, w / bellies * dice.Of(.7f, 1.15f), h * dice.Of(.34f, .56f)));
         Hollow(s, (x, y) => { float d = 99; foreach (var (bx, by, rx, ry) in b) d = Math.Min(d, (MathF.Sqrt((x - bx) * (x - bx) / (rx * rx) + (y - by) * (y - by) / (ry * ry)) - 1) * ry); return d; }, .9f); for (int k = 1; k < b.Count; k++) Hollow(s, Tube(b[k - 1].x, b[k - 1].y, b[k].x, b[k].y, 3.6f), .5f);      // (so that none is shut off from the next)
         int arms = large ? dice.Of(3, 5) : 2; for (int k = 0; k < arms; k++) { int side = k % 2 == 0 ? 1 : -1; var from = side > 0 ? b[^1] : b[0]; float ex = from.x + side * dice.Of(24f, 44f), ey = from.y + dice.Of(-9f, 9f), mx = (from.x + ex) / 2, my = (from.y + ey) / 2 + dice.Of(-4f, 4f), r = dice.Of(3.4f, 4.2f); Hollow(s, Tube(from.x, from.y, mx, my, r), .6f); Hollow(s, Tube(mx, my, ex, ey, r), .6f); s.spots.Add((ex, ey)); Door(s, ex, ey, side, 0); }
         int pits = large ? dice.Of(2, 5) : dice.Of(1, 3); for (int k = 0; k < pits; k++) { var from = b[dice.Of(0, b.Count)]; float lean = dice.Of(-8f, 8f), far = dice.Of(10f, 20f); Hollow(s, Tube(from.x, from.y, from.x + lean, from.y + from.ry + far, dice.Of(2.2f, 2.9f)), .5f); s.pits.Add((from.x + lean, from.y + from.ry + far - 1)); }
@@ -216,8 +242,8 @@ public sealed partial class Map
     // a cave with an even floor and a roof that is not
     void Camp(int cx, int cy)
     {
-        var s = New("campamento"); float w = dice.Of(42f, 76f), low = cy - 6, peak = dice.Of(-.3f, .3f) * w, h = dice.Of(12f, 18f), y0 = cy; Hollow(s, (x, y) => { float t = (x - cx) / (w / 2), roof = h * MathF.Pow(Math.Max(0, 1 - Math.Abs(t)), .42f) * (.72f + .4f * MathF.Exp(-(x - cx - peak) * (x - cx - peak) / (w * w * .06f))), f = low + (Perlin(x, y0 + .5f, 21, 21, seed * 31 + 45) - .5f) * 5; return Math.Max(f - y, y - f - roof); }, .4f);
-        foreach (int side in new[] { -1, 1 }) if (side < 0 || dice.Chance(.7f)) { float ex = cx + side * (w / 2 + 5); Hollow(s, Tube(cx + side * w * .36f, low + 3.8f, ex, low + 3.8f, 3.6f), .4f); Door(s, ex, low + 3.8f, side, 0); } (s.a, s.b, s.mid) = (cx - w / 2 + 3, cx + w / 2 - 3, low + 3); s.says = (int)w * Point + " de ancho"; Cut(s, (int)(cx - w / 2 - 24), cy - 18, (int)(cx + w / 2 + 24), cy + 26, Is.Rock, 0);
+        var s = New("campamento"); float w = dice.Of(whole ? 58f : 42f, 76f); if (whole) cx = starts + (int)(w / 2) + 5; float low = cy - 6, peak = dice.Of(-.3f, .3f) * w, h = dice.Of(12f, 18f), y0 = cy; Hollow(s, (x, y) => { float t = (x - cx) / (w / 2), roof = h * MathF.Pow(Math.Max(0, 1 - Math.Abs(t)), .42f) * (.72f + .4f * MathF.Exp(-(x - cx - peak) * (x - cx - peak) / (w * w * .06f))), f = low + (Perlin(x, y0 + .5f, 21, 21, seed * 31 + 45) - .5f) * 5; return Math.Max(f - y, y - f - roof); }, .4f);
+        foreach (int side in new[] { -1, 1 }) if (side < 0 || whole || dice.Chance(.7f)) { float ex = cx + side * (w / 2 + 5); Hollow(s, Tube(cx + side * w * .36f, low + 3.8f, ex, low + 3.8f, 3.6f), .4f); Door(s, ex, low + 3.8f, side, 0); } (s.a, s.b, s.mid) = (cx - w / 2 + 3, cx + w / 2 - 3, low + 3); s.says = (int)w * Point + " de ancho"; Cut(s, (int)(cx - w / 2 - 24), cy - 18, (int)(cx + w / 2 + 24), cy + 26, Is.Rock, 0);
     }
     void CaveIn(int cx, int cy)
     {
@@ -229,12 +255,12 @@ public sealed partial class Map
     void Built(string kind, int cx, int cy)
     {
         var s = New(kind, 3.4f); int f = cy - 6, x, way; void Part(int x0, int y0, int x1, int y1) { s.parts.Add((x0, y0, x1, y1)); Hollow(s, Box(x0, y0, x1, y1), 0); }
-        if (kind == "puesto") { int a = dice.Of(26, 44), c = dice.Of(18, 36); x = cx - (a + c) / 2; bool first = dice.Chance(.5f); int ha = dice.Of(11, 14), hc = dice.Of(9, 11); Part(x, f, x + a, f + (first ? ha + 10 : ha)); Part(x + a, f, x + a + c, f + (first ? hc : hc + 10)); way = f; s.wall = Core.Mat.Plating; s.says = "dos pisos en una parte"; }
-        else if (kind == "deposito") { int a = dice.Of(30, 50), c = dice.Of(22, 40); x = cx - (a + c) / 2; int low = dice.Of(5, 9); f = cy; bool first = dice.Chance(.5f); Part(x, first ? f - low - 5 : f - 4, x + a, f + dice.Of(11, 14)); Part(x + a, first ? f - 4 : f - low - 5, x + a + c, f + dice.Of(8, 13)); way = f; int which = dice.Of(0, 3); s.liquid = which == 0 ? Core.Mat.Acid : which == 1 ? Core.Mat.Oil : Core.Mat.Water; s.full = f - dice.Of(2, 5) - .5f; s.wall = which == 0 || dice.Chance(.5f) ? Core.Mat.Concrete : Core.Mat.Rusted; s.says = (a + c) * Point + " de ancho, " + Core.Material.All[(int)s.liquid].name; }
-        else { int n = dice.Of(2, 5); var wide = new int[n]; int all = 0; for (int k = 0; k < n; k++) all += wide[k] = dice.Of(17, 33); x = cx - all / 2; for (int k = 0; k < n; k++) { Part(x, f, x + wide[k], f + dice.Of(8, 13)); x += wide[k]; } way = f; s.wall = Core.Mat.Tile; s.says = n + " salas"; }
+        if (kind == "puesto") { int a = dice.Of(26, 44), c = dice.Of(18, 36); x = whole ? starts : cx - (a + c) / 2; bool first = dice.Chance(.5f); int ha = dice.Of(11, 14), hc = dice.Of(9, 11); Part(x, f, x + a, f + (first ? ha + 10 : ha)); Part(x + a, f, x + a + c, f + (first ? hc : hc + 10)); way = f; s.wall = Core.Mat.Plating; s.says = "dos pisos en una parte"; }
+        else if (kind == "deposito") { int a = dice.Of(30, 50), c = dice.Of(22, 40); x = whole ? starts : cx - (a + c) / 2; int low = dice.Of(5, 9); f = cy; bool first = dice.Chance(.5f); Part(x, first ? f - low - 5 : f - 4, x + a, f + dice.Of(11, 14)); Part(x + a, first ? f - 4 : f - low - 5, x + a + c, f + dice.Of(8, 13)); way = f; int which = dice.Of(0, 3); s.liquid = which == 0 ? Core.Mat.Acid : which == 1 ? Core.Mat.Oil : Core.Mat.Water; s.full = f - dice.Of(2, 5) - .5f; s.wall = which == 0 || dice.Chance(.5f) ? Core.Mat.Concrete : Core.Mat.Rusted; s.says = (a + c) * Point + " de ancho, " + Core.Material.All[(int)s.liquid].name; }
+        else { int n = dice.Of(2, whole ? 4 : 5); var wide = new int[n]; int all = 0; for (int k = 0; k < n; k++) all += wide[k] = dice.Of(17, 33); x = whole ? starts : cx - all / 2; for (int k = 0; k < n; k++) { Part(x, f, x + wide[k], f + dice.Of(8, 13)); x += wide[k]; } way = f; s.wall = Core.Mat.Tile; s.says = n + " salas"; }
         // (what fell in)
         for (int n = dice.Of(1, 3); n > 0; n--) { var p = s.parts[dice.Of(0, s.parts.Count)]; float qx = dice.Chance(.5f) ? p.x0 + dice.Of(3f, 9f) : p.x1 - dice.Of(3f, 9f), qy = p.y1 + 1, r = Math.Min(dice.Of(3.5f, 6f), (p.y1 - way - 6) * 1.1f); if (r > 1) s.shapes.Add(((u, v) => MathF.Sqrt((u - qx) * (u - qx) / 2 + (v - qy) * (v - qy)) - r * .8f, .5f, true)); }
-        foreach (int side in new[] { -1, 1 }) { if (side > 0 && (kind == "laboratorio" || dice.Chance(.35f))) continue; int ex = side < 0 ? s.parts[0].x0 : s.parts[^1].x1, to = ex + side * 7; Hollow(s, Box(Math.Min(ex, to), way, Math.Max(ex, to), way + 6), 0); s.doors.Add((to, way + 3)); s.outs.Add((side, 0)); } s.floor = _ => way; Cut(s, s.parts[0].x0 - 12, cy - 24, s.parts[^1].x1 + 12, cy + 40, Is.Wall, 1.3f);
+        foreach (int side in new[] { -1, 1 }) { if (side > 0 && !whole && (kind == "laboratorio" || dice.Chance(.35f))) continue; int ex = side < 0 ? s.parts[0].x0 : s.parts[^1].x1, to = ex + side * 7; Hollow(s, Box(Math.Min(ex, to), way, Math.Max(ex, to), way + 6), 0); s.doors.Add((to, way + 3)); s.outs.Add((side, 0)); } s.floor = _ => way; Cut(s, s.parts[0].x0 - 12, cy - 24, s.parts[^1].x1 + 12, cy + 40, Is.Wall, 1.3f);
     }
     // where somebody saw to the suits, once: one room with the pod at its back, and what was a store beside it, half come down
     void Workshop(int cx, int cy)
@@ -376,12 +402,12 @@ public sealed partial class Map
             // where he comes to the end of his tank with more shaft over him
             for (int y = H - Edge - 8; y > Edge && put < 60; y--) for (int x = Edge + 4; x < W - Edge - 4; x++)
             {
-                int i = y * W + x; if (y > top[x] - 2 || float.IsInfinity(spent[i]) || spent[i] < Tank - Up * 6 || !fits[i + W] || !float.IsInfinity(spent[i + W * 4])) continue; int l = x, r = x; while (at[y * W + l] == 0) l--; while (at[y * W + r] == 0) r++; int wide = r - l - 1; if (wide > 70) { int a = x - 7; Ledge(a, a + 13, y - 3); put++; x = r + 40; continue; }
-                int long_ = Math.Clamp(wide / 2, 3, 12); side = -side; if (side > 0) Ledge(l + 1, l + long_, y - 3); else Ledge(r - long_, r - 1, y - 3); put++; x = r + 30;
+                int i = y * W + x; if (y > top[x] - 2 || float.IsInfinity(spent[i]) || spent[i] < Tank - Up * 6 || !fits[i + W] || !float.IsInfinity(spent[i + W * 4])) continue; int l = x, r = x; while (at[y * W + l] == 0) l--; while (at[y * W + r] == 0) r++; int wide = r - l - 1; if (wide > 70) { int a = x - 7; if (Ledge(a, a + 13, y - 3)) put++; x = r + 40; continue; }
+                int long_ = Math.Clamp(wide / 2, 3, 12); side = -side; if (side > 0 ? Ledge(l + 1, l + long_, y - 3) : Ledge(r - long_, r - 1, y - 3)) put++; x = r + 30;
             }
             if (put == 0) return;
         }
-        void Ledge(int x0, int x1, int y) { for (int v = 0; v < 2; v++) for (int x = x0; x <= x1; x++) { int i = (y - v) * W + x; if (!kept[i] && y <= top[x]) at[i] = (byte)Is.Rock; } }
+        bool Ledge(int x0, int x1, int y) { bool any = false; for (int v = 0; v < 2; v++) for (int x = x0; x <= x1; x++) { int i = (y - v) * W + x; if (!kept[i] && y <= top[x] && at[i] == 0) { at[i] = (byte)Is.Rock; any = true; } } return any; }      // (in what was built there is no putting any)
     }
 
     public float share; public int points;                           // how much of what is open he can get to, both ways; and how much there is
@@ -502,7 +528,7 @@ public sealed partial class Map
             // how far one goes along and how far up, in what is open; the steps of the way; and how near two things are
             var fits = m.Fits(); long runX = 0, runY = 0; int nx = 0, ny = 0, open = 0, under = 0; for (int y = 0; y < H; y++) for (int x = 0, l = 0; x < W; x++) { if (y <= m.top[x]) { under++; if (m.at[y * W + x] == 0) open++; } if (fits[y * W + x] && y < m.top[x] - 6) l++; else if (l > 0) { runX += l * l; nx += l; l = 0; } } for (int x = 0; x < W; x++) for (int y = 0, l = 0; y < H; y++) { if (fits[y * W + x] && y < m.top[x] - 6) l++; else if (l > 0) { runY += l * l; ny += l; l = 0; } }
             int along = 0, up = 0; for (int k = 1; k < m.ways[^1].Count; k++) if (m.ways[^1][k].x != m.ways[^1][k - 1].x) along++; else up++; int nearest = 9999; string who = ""; for (int a = 0; a < m.sites.Count; a++) for (int b = a + 1; b < m.sites.Count; b++) { var p = m.sites[a]; var q = m.sites[b]; int gx = Math.Max(0, Math.Max(p.x0 - q.x1, q.x0 - p.x1)), gy = Math.Max(0, Math.Max(p.y0 - q.y1, q.y0 - p.y1)), g = (int)MathF.Sqrt(gx * gx + gy * gy); if (g < nearest) { nearest = g; who = p.kind + "-" + q.kind; } }
-            Program.Log("MAPA " + s + ": " + took.ToString("0") + " ms, tried " + (m.tries + 1) + ", open " + (100f * open / under).ToString("0") + "%, he gets to " + (100 * m.share).ToString("0.0") + "%, run along " + (runX / (float)nx).ToString("0") + " up " + (runY / (float)ny).ToString("0") + ", way " + along + " along " + up + " up, nearest " + nearest + " " + who + ", " + m.meets.Count + " in the caves, " + m.altars.Count + " altars"); foreach (var p in m.sites) Program.Log("SITIO " + s + "|" + p.kind + "|" + p.x0 + "|" + (H - 1 - p.y1) + "|" + p.x1 + "|" + (H - 1 - p.y0) + "|" + p.says);
+            Program.Log("MAPA " + s + ": " + took.ToString("0") + " ms, tried " + (m.tries + 1) + ", open " + (100f * open / under).ToString("0") + "%, he gets to " + (100 * m.share).ToString("0.0") + "%, run along " + (runX / (float)nx).ToString("0") + " up " + (runY / (float)ny).ToString("0") + ", way " + along + " along " + up + " up, nearest " + nearest + " " + who + ", " + m.megas + " large ones, " + m.meets.Count + " in the caves, " + m.altars.Count + " altars"); foreach (var p in m.sites) Program.Log("SITIO " + s + "|" + p.kind + "|" + p.x0 + "|" + (H - 1 - p.y1) + "|" + p.x1 + "|" + (H - 1 - p.y0) + "|" + p.says);
         }
         return 0;
     }

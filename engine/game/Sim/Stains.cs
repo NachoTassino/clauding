@@ -32,7 +32,8 @@ namespace Core
         // a step, once `near`, `hot` and `live` say what touches him, out of `all` cells. How wet he is, 0 to 1; and what does nothing to him
         public void Step(int all, float speed, float deep, bool noFire, bool noShock, bool noCold, bool noToxic)
         {
-            all = Math.Max(1, all); for (int k = 0; k < near.Length; k++) if (near[k] > 0) { var s = Stain.All[k]; if (!(s == Stain.Cold && noCold || s == Stain.Toxic && noToxic)) Add(s, near[k] * .1f / all); near[k] = 0; }
+            // (no more of him than what is in it: his feet, little; all of him, all)
+            all = Math.Max(1, all); for (int k = 0; k < near.Length; k++) if (near[k] > 0) { var s = Stain.All[k]; float share = near[k] / (float)all, room = share - much[k]; if (room > 0 && !(s == Stain.Cold && noCold || s == Stain.Toxic && noToxic)) Add(s, Math.Min(room, share * .04f)); near[k] = 0; }
             float moves = Math.Min(1, speed / 3); foreach (var s in Stain.All) if (much[s.at] > 0) { much[s.at] -= .00012f + s.dries + .0014f * s.shakes * moves; if (much[s.at] < .002f) much[s.at] = 0; }
             // fire: what wets him it dries first, and only then it takes
             if (hot > 0) { if (Wets) Less(.012f); else if (!noFire) burning = Math.Max(burning, Has(Stain.Oil) ? Oily : Burns); } if (burning > 0) { burning--; Less(.0033f); if (deep > .33f || Wets || noFire) burning = 0; }

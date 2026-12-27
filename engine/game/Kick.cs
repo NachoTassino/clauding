@@ -5,7 +5,7 @@ using Engine;
 // His kick: whatever is before him goes flying, each thing as fast as its weight lets it. An object, one that lives, what is left of one that did
 public partial class App
 {
-    const int Kicks = 26, Foot = 15; const float Kick_ = 420, Fastest_ = 30;      // steps from one to the next, cells it reaches; its force, against a crate of wood of 26; and m/s
+    const int Kicks = 26, Foot = 15; const float Kick_ = 900, Fastest_ = 42;      // steps from one to the next, cells it reaches; its force, against a crate of wood of 26; and m/s
     int kicking;
     public bool Kick()
     {

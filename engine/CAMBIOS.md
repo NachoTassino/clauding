@@ -14,6 +14,22 @@
 - El excavador y el excavador ancho abren un 75 % más.
 - Los módulos del piso proyectan un holograma de su icono y las armas brillan. La ficha es más chica y aparece arriba del jugador.
 - En el modo debug, el fondo se cambia con V en vez de F.
+- El fuego se ve como energía: brillante, borroso, de naranja a blanco, sin grano ni colores oscuros.
+- Obeliscos nuevos: un salón de una pantalla, una tableta con cinco luces en espiral, cinco oleadas del abismo cada vez peores y una recompensa que crece y llega por un portal. Despierto no se rompe y va convirtiendo el terreno en uranio; dormido se puede romper, y alguien viene.
+- Mega-estructuras: minas, nidos, laboratorios, depósitos, puestos y campamentos de unas 2700 celdas de ancho en dos niveles. Hay al menos dos por mapa.
+- Cosas del lugar que explotan o revientan: tachos encendidos, generadores, tanques, tubos de laboratorio, huevos con ácido, sacos, hongos, reactores.
+- Ocho lugares peligrosos nuevos, respiraderos que escupen fuego y estalactitas que caen cuando pasás por abajo.
+- Los hongos, telarañas y raíces decorativos se queman; los hongos sueltan su gas.
+- Lo que cuelga cae rápido. Lo muy liviano (telarañas, trapos, musgo) se deshace en el aire.
+- El muro, la plataforma y la columna son barreras de energía: aparecen de a poco, solo dejan pasar gases y reflejan los láseres.
+- El fantasma ayudante es ahora un dron ayudante.
+- Descripciones de proyectiles y módulos más cortas y directas. Las armas ya no llevan texto debajo del nivel.
+- Los disparos empujan para atrás. La patada es más fuerte.
+- Te manchás según cuánto te metés en el líquido.
+- Los excavadores también sacan arena y otros polvos.
+- La cápsula vieja te sostiene aunque no haya piso debajo.
+- El uranio en cadena tiene un tope: unas pocas explosiones y se detiene.
+- Las partidas guardadas en un nivel de versiones anteriores no abren.
 - Los enemigos te encuentran. Te siguen mucho después de perderte de vista, y llegan: los ácaros y acechadores saltan de una pared a otra, los infectados y desbocados trepan, y los soldados y carroñeros vuelan con su propio jetpack.
 - Una criatura calcula su salto entero antes de darlo: ya no salta contra la roca para caer del otro lado.
 - Tienen más vida (en el primer nivel, un poco más del doble), son más rápidos y hacen un 30 % menos de daño. Los que disparan apuntan adelante de quien se mueve, y se acercan si no aciertan.

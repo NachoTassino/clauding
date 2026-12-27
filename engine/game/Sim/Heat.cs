@@ -158,12 +158,19 @@ namespace Core
                 if (In(X, y + Ay[k]) && Get(X, y + Ay[k]) == Mat.Air) Swap(x, y, X, y + Ay[k]);
                 return;
             }
-            if (Chance() < .25f) return;
+            if (Chance() < .25f || Sieved(x, y)) return;
             bool Rises(int X, int Y) => In(X, Y) && (mat[Y * W + X] == (byte)Mat.Air || mat[Y * W + X] == (byte)Mat.Heavy || KindOf(mat[Y * W + X]) == Kind.Liquid);
             int way = (Roll() & 1) == 0 ? 1 : -1;
             if (Chance() < .7f && Rises(x, y + 1)) Swap(x, y, x, y + 1);
             else if (Rises(x + way, y + 1)) Swap(x, y, x + way, y + 1);
             else if (Rises(Past(x, y, way), y)) Swap(x, y, Past(x, y, way), y);
+        }
+
+        // a barrier of energy is nothing to a gas: it comes out at the other side
+        bool Sieved(int x, int y)
+        {
+            if (Get(x, y + 1) != Mat.Barrier && Get(x + 1, y) != Mat.Barrier && Get(x - 1, y) != Mat.Barrier) return false; int k = (int)(Roll() & 3), dx = k == 1 ? 1 : k == 2 ? -1 : 0, dy = dx == 0 ? 1 : 0; if (Get(x + dx, y + dy) != Mat.Barrier) return false;
+            int n = 1; while (n < 90 && Get(x + dx * n, y + dy * n) == Mat.Barrier) n++; if (Get(x + dx * n, y + dy * n) != Mat.Air) return false; Swap(x, y, x + dx * n, y + dy * n); return true;
         }
 
         // the next cell to that side, as a gas or a liquid goes: through the player, who is no wall to them

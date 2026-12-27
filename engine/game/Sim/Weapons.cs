@@ -83,44 +83,44 @@ namespace Core
         public bool Helps(Projectile p) => Needs == 0 || (Needs & p.Traits) != 0;
 
         public static readonly Module
-            Faster = new Module { name = "Acelerador", about = "Más rápido y más lejos", energy = 3, speed = 2.5f, colour = 0x6fe08a },                                             // Speed Up
-            Slower = new Module { name = "Freno", about = "Más lento y más cerca", energy = 3, speed = .4f, delay = -4, colour = 0xe07fd0 },                                         // ours: just the opposite
-            Homing = new Module { name = "Teledirigido", about = "Persigue al objetivo más cercano, hasta 150 celdas", energy = 70, homes = 130, steady = .86f, sees = 150, colour = 0xf4f6ff },      // Homing
-            Magnet = new Module { name = "Teledirigido corto", about = "Se tuerce de golpe hacia el objetivo, a menos de 60 celdas", energy = 40, homes = 480, steady = .83f, sees = 60, colour = 0xb8c4e8 },      // Short-range Homing
-            Pierce = new Module { name = "Perforante", about = "Atraviesa lo que tiene vida en vez de gastarse", energy = 140, harm = -15, pierces = true, colour = 0xff5d5d },      // Piercing Shot
-            Bounce = new Module { name = "Rebotador", about = "Rebota 10 veces más", energy = 0, bounces = 10, colour = 0xffd23c },                                                  // Bounce
-            Harder = new Module { name = "Más daño", about = "Cada proyectil pega más", energy = 5, harm = 10, delay = 5, colour = 0xff9a4a },                                       // Damage Plus
-            Heavy = new Module { name = "Disparo pesado", about = "Mucho más daño, mucho más lento", energy = 7, harm = 44, speed = .3f, delay = 10, colour = 0xc9a27a },        // Heavy Shot
-            Quick = new Module { name = "Recarga rápida", about = "Dispara y recarga antes", energy = 12, delay = -10, recharge = -20, colour = 0x7fd8ff },                          // Reduce recharge time
-            Focus = new Module { name = "Puntería", about = "Cierra la dispersión", energy = 1, spread = -60, colour = 0x9fe8c8 },                                                   // Reduce spread
-            Longer = new Module { name = "Más duración", about = "Vuela 1,25 s más", energy = 40, life = 75, delay = 13, colour = 0xd6c6ff },                                        // Increase lifetime
-            Bursting = new Module { name = "Carga explosiva", about = "Estalla con 21 celdas más de radio", energy = 30, wide = 21, splash = 5, speed = .75f, delay = 40, colour = 0xff7a3c },      // Explosive projectile
-            Giver = new Module { name = "Batería extra", about = "Devuelve energía al arma en vez de gastarla", energy = -30, delay = 10, colour = 0x4ea0ff },                       // Add mana
-            Burning = new Module { name = "Estela de fuego", about = "Deja fuego por donde pasa", energy = 5, trails = Mat.Fire, colour = 0xff8a2a },                                // Fire trail
-            Dripping = new Module { name = "Estela de ácido", about = "Deja ácido por donde pasa", energy = 15, trails = Mat.Acid, colour = 0x9dff2a },                              // Acid trail
-            Two = new Module { sort = Sort.Multiple, name = "Doble", about = "Dispara juntas las 2 ranuras que siguen", energy = 0, draws = 2, colour = 0xffffff },                                        // Double spell
-            Three = new Module { sort = Sort.Multiple, name = "Triple", about = "Dispara juntas las 3 ranuras que siguen", energy = 2, draws = 3, colour = 0xffffff },                                     // Triple spell
-            Four = new Module { sort = Sort.Multiple, name = "Cuádruple", about = "Dispara juntas las 4 ranuras que siguen", energy = 5, draws = 4, colour = 0xffffff },      // Quadruple spell
-            Eight = new Module { sort = Sort.Multiple, name = "Ráfaga de ocho", about = "Dispara juntas las 8 ranuras que siguen", energy = 30, draws = 8, colour = 0xffffff },      // Octuple spell
-            Both = new Module { sort = Sort.Multiple, name = "Adelante y atrás", about = "Las 2 ranuras que siguen: una adelante y otra atrás", energy = 0, draws = 2, fan = 180, spread = -5, colour = 0xffffff },      // Formation: behind your back
-            Trident = new Module { sort = Sort.Multiple, name = "Tridente", about = "Las 3 ranuras que siguen, en tridente", energy = 3, draws = 3, fan = 20, spread = -5, colour = 0xffffff },      // Formation: trifurcated
-            Hexagon = new Module { sort = Sort.Multiple, name = "Hexágono", about = "Las 6 ranuras que siguen, una para cada lado", energy = 6, draws = 6, fan = 180, spread = -15, colour = 0xffffff },      // Formation: hexagon
+            Faster = new Module { name = "Acelerador", about = "Aumenta la velocidad del proyectil", energy = 3, speed = 2.5f, colour = 0x6fe08a },                                             // Speed Up
+            Slower = new Module { name = "Freno", about = "Reduce la velocidad del proyectil", energy = 3, speed = .4f, delay = -4, colour = 0xe07fd0 },                                         // ours: just the opposite
+            Homing = new Module { name = "Teledirigido", about = "El proyectil acelera hacia los enemigos", energy = 70, homes = 130, steady = .86f, sees = 150, colour = 0xf4f6ff },      // Homing
+            Magnet = new Module { name = "Teledirigido corto", about = "El proyectil gira hacia los enemigos cercanos", energy = 40, homes = 480, steady = .83f, sees = 60, colour = 0xb8c4e8 },      // Short-range Homing
+            Pierce = new Module { name = "Perforante", about = "El proyectil atraviesa a las criaturas", energy = 140, harm = -15, pierces = true, colour = 0xff5d5d },      // Piercing Shot
+            Bounce = new Module { name = "Rebotador", about = "El proyectil rebota", energy = 0, bounces = 10, colour = 0xffd23c },                                                  // Bounce
+            Harder = new Module { name = "Más daño", about = "Suma daño al siguiente disparo", energy = 5, harm = 10, delay = 5, colour = 0xff9a4a },                                       // Damage Plus
+            Heavy = new Module { name = "Disparo pesado", about = "Suma mucho daño al siguiente disparo y lo frena", energy = 7, harm = 44, speed = .3f, delay = 10, colour = 0xc9a27a },        // Heavy Shot
+            Quick = new Module { name = "Recarga rápida", about = "Reduce el tiempo de recarga", energy = 12, delay = -10, recharge = -20, colour = 0x7fd8ff },                          // Reduce recharge time
+            Focus = new Module { name = "Puntería", about = "Reduce la dispersión", energy = 1, spread = -60, colour = 0x9fe8c8 },                                                   // Reduce spread
+            Longer = new Module { name = "Más duración", about = "Aumenta la duración del proyectil", energy = 40, life = 75, delay = 13, colour = 0xd6c6ff },                                        // Increase lifetime
+            Bursting = new Module { name = "Carga explosiva", about = "El proyectil explota", energy = 30, wide = 21, splash = 5, speed = .75f, delay = 40, colour = 0xff7a3c },      // Explosive projectile
+            Giver = new Module { name = "Batería extra", about = "Suma energía al arma", energy = -30, delay = 10, colour = 0x4ea0ff },                       // Add mana
+            Burning = new Module { name = "Estela de fuego", about = "Deja un rastro de fuego", energy = 5, trails = Mat.Fire, colour = 0xff8a2a },                                // Fire trail
+            Dripping = new Module { name = "Estela de ácido", about = "Deja un rastro de ácido", energy = 15, trails = Mat.Acid, colour = 0x9dff2a },                              // Acid trail
+            Two = new Module { sort = Sort.Multiple, name = "Doble", about = "Dispara 2 ranuras a la vez", energy = 0, draws = 2, colour = 0xffffff },                                        // Double spell
+            Three = new Module { sort = Sort.Multiple, name = "Triple", about = "Dispara 3 ranuras a la vez", energy = 2, draws = 3, colour = 0xffffff },                                     // Triple spell
+            Four = new Module { sort = Sort.Multiple, name = "Cuádruple", about = "Dispara 4 ranuras a la vez", energy = 5, draws = 4, colour = 0xffffff },      // Quadruple spell
+            Eight = new Module { sort = Sort.Multiple, name = "Ráfaga de ocho", about = "Dispara 8 ranuras a la vez", energy = 30, draws = 8, colour = 0xffffff },      // Octuple spell
+            Both = new Module { sort = Sort.Multiple, name = "Adelante y atrás", about = "Dispara 2 ranuras: adelante y atrás", energy = 0, draws = 2, fan = 180, spread = -5, colour = 0xffffff },      // Formation: behind your back
+            Trident = new Module { sort = Sort.Multiple, name = "Tridente", about = "Dispara 3 ranuras en tridente", energy = 3, draws = 3, fan = 20, spread = -5, colour = 0xffffff },      // Formation: trifurcated
+            Hexagon = new Module { sort = Sort.Multiple, name = "Hexágono", about = "Dispara 6 ranuras en hexágono", energy = 6, draws = 6, fan = 180, spread = -15, colour = 0xffffff },      // Formation: hexagon
 
-            BloodMagic = new Module { sort = Sort.Utility, name = "Magia de sangre", about = "Devuelve mucha energía a cambio de 4 de vida. Nunca mata", energy = -100, delay = -20, recharge = -20, blood = 4, colour = 0xe0304a },      // Blood magic
-            Again = new Module { sort = Sort.Utility, name = "Reinicio", about = "Vuelve a la primera ranura sin recargar", energy = 20, recharge = -25, draws = 0, again = true, colour = 0x7fd8ff },      // Wand refresh
+            BloodMagic = new Module { sort = Sort.Utility, name = "Magia de sangre", about = "Suma energía a cambio de vida", energy = -100, delay = -20, recharge = -20, blood = 4, colour = 0xe0304a },      // Blood magic
+            Again = new Module { sort = Sort.Utility, name = "Reinicio", about = "Vuelve a la primera ranura", energy = 20, recharge = -25, draws = 0, again = true, colour = 0x7fd8ff },      // Wand refresh
 
-            AddTrigger = new Module { sort = Sort.Other, name = "Agregar gatillo", about = "El proyectil que sigue dispara lo que viene después donde pega. Si no pega, se pierde", energy = 10, adds = Adds.Trigger, colour = 0xff4f8a },      // Add trigger
-            AddTimer = new Module { sort = Sort.Other, name = "Agregar temporizador", about = "El proyectil que sigue dispara, al tercio de segundo, lo que viene después", energy = 20, adds = Adds.Timer, colour = 0xffffff },      // Add timer
-            Twice = new Module { sort = Sort.Other, name = "Duplicar", about = "Repite gratis todo lo que ya salió en este disparo", energy = 250, delay = 20, recharge = 20, twice = true, colour = 0xffd23c },      // Spell duplication
-            Halves = new Module { sort = Sort.Other, name = "Dividir en dos", about = "Dispara 2 veces la ranura que sigue, más débil", energy = 35, delay = 20, harm = -5, wide = -5, fan = 5, copies = 2, colour = 0x9fe8c8 },      // Divide by 2
-            Quarters = new Module { sort = Sort.Other, name = "Dividir en cuatro", about = "Dispara 4 veces la ranura que sigue, mucho más débil", energy = 70, delay = 50, harm = -15, wide = -20, fan = 5, copies = 4, colour = 0x9fe8c8 },      // Divide by 4
+            AddTrigger = new Module { sort = Sort.Other, name = "Agregar gatillo", about = "El siguiente proyectil dispara otra ranura al chocar", energy = 10, adds = Adds.Trigger, colour = 0xff4f8a },      // Add trigger
+            AddTimer = new Module { sort = Sort.Other, name = "Agregar temporizador", about = "El siguiente proyectil dispara otra ranura después de un momento", energy = 20, adds = Adds.Timer, colour = 0xffffff },      // Add timer
+            Twice = new Module { sort = Sort.Other, name = "Duplicar", about = "Repite el disparo", energy = 250, delay = 20, recharge = 20, twice = true, colour = 0xffd23c },      // Spell duplication
+            Halves = new Module { sort = Sort.Other, name = "Dividir en dos", about = "Dispara 2 copias más débiles de la siguiente ranura", energy = 35, delay = 20, harm = -5, wide = -5, fan = 5, copies = 2, colour = 0x9fe8c8 },      // Divide by 2
+            Quarters = new Module { sort = Sort.Other, name = "Dividir en cuatro", about = "Dispara 4 copias mucho más débiles de la siguiente ranura", energy = 70, delay = 50, harm = -15, wide = -20, fan = 5, copies = 4, colour = 0x9fe8c8 },      // Divide by 4
 
             // They do what they do while the weapon is in his hands, from any slot: see Passives
-            Torch = new Module { sort = Sort.Passive, name = "Antorcha", about = "Ilumina, y prende lo que toca la punta del arma", colour = 0xffa526 },      // Torch
-            SparkTorch = new Module { sort = Sort.Passive, name = "Antorcha eléctrica", about = "Ilumina, y electrifica lo que toca la punta del arma", colour = 0x9fd8ff },      // Electric torch
-            Shield = new Module { sort = Sort.Passive, name = "Escudo de energía", about = "Frena explosiones y se recarga solo", energy = 10, colour = 0x4ec8ff },      // Projectile energy shield
-            FrontShield = new Module { sort = Sort.Passive, name = "Escudo frontal", about = "Sólo del lado al que apuntás, pero se recarga el doble de rápido", energy = 10, colour = 0x6af0d0 },      // Projectile energy sector
-            Ghost = new Module { sort = Sort.Passive, name = "Fantasma ayudante", about = "Flota sobre vos y dispara solo al objetivo más cercano, hasta 200 celdas", colour = 0xd8dcff };      // Summon tiny ghost
+            Torch = new Module { sort = Sort.Passive, name = "Antorcha", about = "Ilumina el entorno y enciende lo que toca", colour = 0xffa526 },      // Torch
+            SparkTorch = new Module { sort = Sort.Passive, name = "Antorcha eléctrica", about = "Ilumina el entorno y electrifica lo que toca", colour = 0x9fd8ff },      // Electric torch
+            Shield = new Module { sort = Sort.Passive, name = "Escudo de energía", about = "Un escudo que absorbe explosiones", energy = 10, colour = 0x4ec8ff },      // Projectile energy shield
+            FrontShield = new Module { sort = Sort.Passive, name = "Escudo frontal", about = "Un escudo que absorbe explosiones de frente", energy = 10, colour = 0x6af0d0 },      // Projectile energy sector
+            Ghost = new Module { sort = Sort.Passive, name = "Dron ayudante", about = "Un dron que dispara a los enemigos", colour = 0xd8dcff };      // Summon tiny ghost
 
         public new static readonly Module[] All = { Faster, Slower, Homing, Magnet, Pierce, Bounce, Harder, Heavy, Quick, Focus, Longer, Bursting, Giver, Burning, Dripping, Two, Three, Four, Eight, Both, Trident, Hexagon,
             BloodMagic, Again, AddTrigger, AddTimer, Twice, Halves, Quarters, Torch, SparkTorch, Shield, FrontShield, Ghost };
@@ -154,7 +154,7 @@ namespace Core
         public int field, every;            // it stays there and reaches so far, and does its own every so many steps: frees its energy, sucks or rains
         public Kind sucks;                  // it takes all of that kind of matter in, and lets it go when it ends
         public Mat rains;
-        public (int wide, int tall) wall;   // it is a wall of rock, there until it ends
+        public (int wide, int tall) wall;   // it is a barrier of energy, there until it ends
         public bool heaps;                  // what it spills only fills what is empty
 
         public Act act; public int reach, tough = 10; public float much = 1; public Mat fills;      // what it does to the ground where it goes off, how far, to how tough, with what chance for each cell, and what it fills with: see Acts
@@ -166,6 +166,8 @@ namespace Core
         public bool sprays;                 // a ray that goes on for as long as the trigger is down
         public enum Ray { Clean, Heat, Liquid, Frost, Arc, Dust } public Ray ray; public int thick = 1;      // of what is there at once: of what it looks made, and how wide
 
+        // how hard it pushes back who fires it, in cells a step
+        public float Recoil => fastest == 0 || ghost ? 0 : look == Look.Drop || sprays ? .05f : Math.Min(2.2f, .18f + .016f * harm + .012f * shoves + .012f * blast + (waits ? .1f : 0));
         bool Body => !ghost && leaps == 0 && field == 0 && wall.wide == 0 && !heaps;
         public bool Stays => ghost || leaps > 0 || field > 0 || wall.wide > 0;
         public Trait Traits => (fastest > 0 ? Trait.Flies | (Body ? (cuts == 0 && look != Look.Bolt ? Trait.Steers : 0) | (eats == 0 ? Trait.Stops : 0) : 0) : 0)
@@ -205,149 +207,149 @@ namespace Core
             { name = name, about = about, energy = energy, delay = 3, slowest = 750 * S, fastest = 850 * S, life = 40, more = 7, falls = 200 * G, drag = 1.7f * S, harm = 3, hole = 2, digs = 8, blow = 7.2f, shoves = 9, colour = 0xff6a3c };
 
         public static readonly Projectile
-            Bolt = Named(Spark("Perno de energía", "Rápido y barato", 5), p => p.spread = -1),                                                       // Spark bolt
-            Trigger = Named(Spark("Perno con gatillo", "Donde pega, dispara la ranura que sigue", 10), p => { p.triggers = 1; p.colour = 0xff4f8a; }),      // Spark bolt with trigger
-            Timed = Named(Spark("Perno con temporizador", "Dispara la ranura que sigue en pleno vuelo", 10), p => { p.triggers = 1; p.timer = 10; p.colour = 0xff9ad0; }),      // Spark bolt with timer
+            Bolt = Named(Spark("Perno de energía", "Dispara un perno de energía", 5), p => p.spread = -1),                                                       // Spark bolt
+            Trigger = Named(Spark("Perno con gatillo", "Dispara un perno que dispara otra ranura al chocar", 10), p => { p.triggers = 1; p.colour = 0xff4f8a; }),      // Spark bolt with trigger
+            Timed = Named(Spark("Perno con temporizador", "Dispara un perno que dispara otra ranura después de un momento", 10), p => { p.triggers = 1; p.timer = 10; p.colour = 0xff9ad0; }),      // Spark bolt with timer
             // Bouncing burst
-            Ball = new Projectile { name = "Rebote", about = "Rebota hasta 10 veces. No rompe nada", energy = 5, delay = -2, spread = -1, slowest = 650 * S, fastest = 750 * S, life = 750, more = 7, falls = 250 * G, drag = .6f * S,
+            Ball = new Projectile { name = "Rebote", about = "Dispara una esfera que rebota", energy = 5, delay = -2, spread = -1, slowest = 650 * S, fastest = 750 * S, life = 750, more = 7, falls = 250 * G, drag = .6f * S,
                 harm = 3, fades = true, shoves = 4, bounces = 10, keeps = .9f, look = Look.Ball, size = 3, colour = 0xffd23c },
             // Energy sphere
-            Sphere = new Projectile { name = "Esfera de energía", about = "En arco; rebota 5 veces y al final muerde", energy = 20, delay = 10, slowest = 400 * S, fastest = 500 * S, life = 750, more = 7, falls = 250 * G, drag = .6f * S,
+            Sphere = new Projectile { name = "Esfera de energía", about = "Dispara una esfera de energía en arco", energy = 20, delay = 10, slowest = 400 * S, fastest = 500 * S, life = 750, more = 7, falls = 250 * G, drag = .6f * S,
                 harm = 10, fades = true, shoves = 14, bounces = 5, keeps = .5f, hole = 2, digs = 8, blow = 7.2f, look = Look.Ball, size = 2, colour = 0x3fc8ff },
             // Energy orb
-            Orb = new Projectile { name = "Orbe de energía", about = "Lento y potente: estalla al chocar o al apagarse", energy = 30, delay = 6, spread = 3.6f, slowest = 180 * S, fastest = 240 * S, life = 50, more = 7, drag = 1 * S,
+            Orb = new Projectile { name = "Orbe de energía", about = "Dispara un orbe lento que explota", energy = 30, delay = 6, spread = 3.6f, slowest = 180 * S, fastest = 240 * S, life = 50, more = 7, drag = 1 * S,
                 harm = 12, splash = 5, hole = 21, digs = 11, blow = 9, shoves = 40, look = Look.Ball, size = 8, colour = 0x6a6aff },
             // Magic bolt
-            Heavy = new Projectile { name = "Perno pesado", about = "Pega fuerte y muerde grande", energy = 30, delay = 7, spread = 5, slowest = 600 * S, fastest = 750 * S, life = 30, more = 7, falls = 200 * G, drag = .3f * S,
+            Heavy = new Projectile { name = "Perno pesado", about = "Dispara un perno potente", energy = 30, delay = 7, spread = 5, slowest = 600 * S, fastest = 750 * S, life = 30, more = 7, falls = 200 * G, drag = .3f * S,
                 harm = 13, splash = 3, hole = 6, digs = 11, blow = 9, shoves = 30, look = Look.Lance, size = 3, colour = 0xff3f6a },
             // Disc projectile
-            Saw = new Projectile { name = "Disco sierra", about = "Corta fuerte y rebota 2 veces", energy = 20, delay = 10, spread = 2, slowest = 350 * S, fastest = 450 * S, life = 750, more = 7, falls = 250 * G, drag = .6f * S,
+            Saw = new Projectile { name = "Disco sierra", about = "Dispara un disco cortante", energy = 20, delay = 10, spread = 2, slowest = 350 * S, fastest = 450 * S, life = 750, more = 7, falls = 250 * G, drag = .6f * S,
                 harm = 20, fades = true, shoves = 15, bounces = 2, keeps = .5f, look = Look.Saw, size = 4, colour = 0xc9d6e2 },
             // Buckshot
-            Pellets = new Projectile { name = "Perdigones", about = "Tres a la vez, abiertos", energy = 25, delay = 8, spread = 14, slowest = 500 * S, fastest = 600 * S, life = 120, more = 7, falls = 100 * G, drag = 1 * S, count = 3,
+            Pellets = new Projectile { name = "Perdigones", about = "Dispara 3 perdigones", energy = 25, delay = 8, spread = 14, slowest = 500 * S, fastest = 600 * S, life = 120, more = 7, falls = 100 * G, drag = 1 * S, count = 3,
                 harm = 5, hole = 3, digs = 8, blow = 7.2f, shoves = 12, look = Look.Lance, size = 1, colour = 0xffc860 },
             // Digging bolt
-            Digger = new Projectile { name = "Excavador", about = "Rompe roca, pegado al arma. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 8, hole = 8, digs = 10, blow = 9, shoves = 6, colour = 0xe8c070 },
+            Digger = new Projectile { name = "Excavador", about = "Cava el terreno", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 8, hole = 8, digs = 10, blow = 9, shoves = 6, colour = 0xe8c070 },
             // Digging blast
-            Blaster = new Projectile { name = "Excavador ancho", about = "Como el excavador, pero abre más. No gasta energía", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 3, hole = 12, digs = 10, blow = 9, shoves = 10, colour = 0xffa04a },
+            Blaster = new Projectile { name = "Excavador ancho", about = "Cava el terreno en un área mayor", energy = 0, delay = 1, recharge = -10, life = 2, harm = 0, splash = 3, hole = 12, digs = 10, blow = 9, shoves = 10, colour = 0xffa04a },
             // Luminous drill
-            Drill = new Projectile { name = "Taladro luminoso", about = "Láser corto: corta en limpio hasta el acero, y atraviesa lo que tiene vida", energy = 10, delay = -35, recharge = -10, slowest = 1400 * S, fastest = 1400 * S, life = 2, harm = 10, cuts = 1.6f, digs = 14,
+            Drill = new Projectile { name = "Taladro luminoso", about = "Dispara un láser corto que corta el terreno", energy = 10, delay = -35, recharge = -10, slowest = 1400 * S, fastest = 1400 * S, life = 2, harm = 10, cuts = 1.6f, digs = 14,
                 look = Look.Beam, colour = 0xfff08a },
             // Firebolt
-            Fire = new Projectile { name = "Bola de fuego", about = "Rebota y estalla en llamas", energy = 50, delay = 30, slowest = 250 * S, fastest = 280 * S, life = 500, more = 7, falls = 300 * G, bounces = 4, keeps = .5f,
+            Fire = new Projectile { name = "Bola de fuego", about = "Dispara una bola que estalla en llamas", energy = 50, delay = 30, slowest = 250 * S, fastest = 280 * S, life = 500, more = 7, falls = 300 * G, bounces = 4, keeps = .5f,
                 harm = 32, splash = 20, hole = 10, digs = 11, blow = 9, shoves = 25, frees = Mat.Fire, trails = Mat.Fire, look = Look.Ball, size = 3, colour = 0xff7a1a },
             // Magic missile
-            Rocket = new Projectile { name = "Misil", about = "Arranca lento, acelera y busca al objetivo", energy = 70, delay = 60, slowest = 80 * S, fastest = 80 * S, life = 100, more = 7, drag = -2 * S, sees = 200, turns = .03f,
+            Rocket = new Projectile { name = "Misil", about = "Dispara un misil que busca enemigos", energy = 70, delay = 60, slowest = 80 * S, fastest = 80 * S, life = 100, more = 7, drag = -2 * S, sees = 200, turns = .03f,
                 harm = 137, splash = 60, hole = 17, digs = 10, blow = 12, shoves = 60, frees = Mat.Fire, trails = Mat.Smoke, look = Look.Solid, size = 2, colour = 0xd8dde8 },
             // Dynamite
-            Dynamite = new Projectile { name = "Dinamita", about = "Explota en menos de un segundo", energy = 50, delay = 50, spread = 6, slowest = 230 * S, fastest = 250 * S, life = 50, falls = 350 * G, bounces = 99, keeps = .4f, blast = 39, waits = true,
+            Dynamite = new Projectile { name = "Dinamita", about = "Lanza un cartucho que explota", energy = 50, delay = 50, spread = 6, slowest = 230 * S, fastest = 250 * S, life = 50, falls = 350 * G, bounces = 99, keeps = .4f, blast = 39, waits = true,
                 shoves = 5, look = Look.Solid, size = 2, colour = 0xd8402c },
             // Bomb
-            Bomb = new Projectile { name = "Bomba", about = "Espera 3 segundos y destroza todo. A vos también", energy = 25, delay = 100, slowest = 150 * S, fastest = 160 * S, life = 180, falls = 350 * G, bounces = 99, keeps = .35f, blast = 84, waits = true,
+            Bomb = new Projectile { name = "Bomba", about = "Lanza una bomba que explota en un área grande", energy = 25, delay = 100, slowest = 150 * S, fastest = 160 * S, life = 180, falls = 350 * G, bounces = 99, keeps = .35f, blast = 84, waits = true,
                 shoves = 10, look = Look.Solid, size = 4, colour = 0x4a4e5c },
             // Acid ball
-            Acid = new Projectile { name = "Bola de ácido", about = "Revienta en un charco que se come el terreno", energy = 20, delay = 10, slowest = 90 * S, fastest = 108 * S, life = 330, falls = 10 * G,
+            Acid = new Projectile { name = "Bola de ácido", about = "Dispara una bola de ácido", energy = 20, delay = 10, slowest = 90 * S, fastest = 108 * S, life = 330, falls = 10 * G,
                 harm = 6, splash = 3, hole = 4, digs = 8, shoves = 10, spills = Mat.Acid, amount = 90, look = Look.Blob, size = 4, colour = 0x8fee0a },
             // Iceball
-            Ice = new Projectile { name = "Bola de hielo", about = "Congela líquidos donde estalla", energy = 90, delay = 80, spread = 8, slowest = 160 * S, fastest = 170 * S, life = 80, falls = 100 * G,
+            Ice = new Projectile { name = "Bola de hielo", about = "Dispara una bola que congela", energy = 90, delay = 80, spread = 8, slowest = 160 * S, fastest = 170 * S, life = 80, falls = 100 * G,
                 harm = 12, splash = 25, hole = 11, digs = -1, blow = 9, shoves = 15, frees = Mat.Frost, look = Look.Shard, size = 5, colour = 0xa8f0ff },
             // Lightning bolt
-            Lightning = new Projectile { name = "Rayo", about = "Instantáneo; electrifica donde cae", energy = 70, delay = 50, slowest = 90, fastest = 90, life = 3, harm = 25, splash = 25, hole = 5, digs = 8, blow = 12, shoves = 20, frees = Mat.Spark,
+            Lightning = new Projectile { name = "Rayo", about = "Dispara un relámpago", energy = 70, delay = 50, slowest = 90, fastest = 90, life = 3, harm = 25, splash = 25, hole = 5, digs = 8, blow = 12, shoves = 20, frees = Mat.Spark,
                 look = Look.Bolt, colour = 0x9fd8ff },
             // Black hole
-            Void = new Projectile { name = "Agujero negro", about = "Se traga todo a su paso y arrastra los objetos", energy = 180, delay = 80, slowest = 40 * S, fastest = 40 * S, life = 120, more = 7, drag = -.2f * S, eats = 12, look = Look.Hole, size = 12, colour = 0x8a4cff },
+            Void = new Projectile { name = "Agujero negro", about = "Dispara un orbe lento que absorbe todo", energy = 180, delay = 80, slowest = 40 * S, fastest = 40 * S, life = 120, more = 7, drag = -.2f * S, eats = 12, look = Look.Hole, size = 12, colour = 0x8a4cff },
 
             // ---- they do not fly
             // Explosion
-            Explosion = new Projectile { sort = Sort.Static, name = "Explosión", about = "Explota en la punta del arma. A vos también te pega", energy = 80, delay = 3, life = 1, blast = 34, look = Look.None, colour = 0xffb04a },
+            Explosion = new Projectile { sort = Sort.Static, name = "Explosión", about = "Una explosión a corta distancia", energy = 80, delay = 3, life = 1, blast = 34, look = Look.None, colour = 0xffb04a },
             // Explosion of brimstone
-            Blaze = new Projectile { sort = Sort.Static, name = "Llamarada", about = "Una bola de llamas en la punta del arma", energy = 10, delay = 3, life = 1, splash = 8, hole = 22, digs = 11, blow = 9, shoves = 20, frees = Mat.Fire, look = Look.None, colour = 0xff7a1a },
+            Blaze = new Projectile { sort = Sort.Static, name = "Llamarada", about = "Una explosión de fuego a corta distancia", energy = 10, delay = 3, life = 1, splash = 8, hole = 22, digs = 11, blow = 9, shoves = 20, frees = Mat.Fire, look = Look.None, colour = 0xff7a1a },
             // Circle of stillness
-            FreezeField = new Projectile { sort = Sort.Static, name = "Campo congelante", about = "Durante 10 s congela los líquidos y apaga el fuego a su alrededor", energy = 50, delay = 15, life = 600, field = 40, every = 3, frees = Mat.Frost, look = Look.Field, colour = 0x9fe8ff },
+            FreezeField = new Projectile { sort = Sort.Static, name = "Campo congelante", about = "Un campo de frío", energy = 50, delay = 15, life = 600, field = 40, every = 3, frees = Mat.Frost, look = Look.Field, colour = 0x9fe8ff },
             // Circle of thunder
-            SparkField = new Projectile { sort = Sort.Static, name = "Campo eléctrico", about = "Durante 10 s tira rayos a su alrededor", energy = 60, delay = 15, life = 600, field = 28, every = 10, splash = 6, digs = 8, frees = Mat.Spark, look = Look.Field, colour = 0x7fc4ff },
+            SparkField = new Projectile { sort = Sort.Static, name = "Campo eléctrico", about = "Un campo de electricidad", energy = 60, delay = 15, life = 600, field = 28, every = 10, splash = 6, digs = 8, frees = Mat.Spark, look = Look.Field, colour = 0x7fc4ff },
             // Powder vacuum field
-            DustVacuum = new Projectile { sort = Sort.Static, name = "Aspiradora de polvos", about = "Junta los polvos de alrededor durante 5 s y después los suelta", energy = 40, delay = 10, life = 300, field = 64, every = 1, sucks = Kind.Powder, look = Look.Field, colour = 0xd8b878 },
+            DustVacuum = new Projectile { sort = Sort.Static, name = "Aspiradora de polvos", about = "Un campo que atrae polvos", energy = 40, delay = 10, life = 300, field = 64, every = 1, sucks = Kind.Powder, look = Look.Field, colour = 0xd8b878 },
             // Liquid vacuum field
-            LiquidVacuum = new Projectile { sort = Sort.Static, name = "Aspiradora de líquidos", about = "Junta los líquidos de alrededor durante 5 s y después los suelta", energy = 40, delay = 10, life = 300, field = 64, every = 1, sucks = Kind.Liquid, look = Look.Field, colour = 0x4e9ad8 },
+            LiquidVacuum = new Projectile { sort = Sort.Static, name = "Aspiradora de líquidos", about = "Un campo que atrae líquidos", energy = 40, delay = 10, life = 300, field = 64, every = 1, sucks = Kind.Liquid, look = Look.Field, colour = 0x4e9ad8 },
             // Rain cloud
-            Cloud = new Projectile { sort = Sort.Static, name = "Nube de lluvia", about = "Sube y llueve agua durante 10 s", energy = 30, delay = 15, life = 600, field = 33, every = 3, rains = Mat.Water, look = Look.Cloud, colour = 0x8a94a8 },
+            Cloud = new Projectile { sort = Sort.Static, name = "Nube de lluvia", about = "Crea una lluvia de agua", energy = 30, delay = 15, life = 600, field = 33, every = 3, rains = Mat.Water, look = Look.Cloud, colour = 0x8a94a8 },
 
             // ---- matter: drops one after another, as long as the trigger is down (our recharge: Noita's -10 leaves a trickle). (Water, oil, blood...; the heap, Chunk of soil)
-            WaterJet = Drops("Chorro de agua", "Un chorro de agua que no gasta energía", Mat.Water, 0x5fa8c8), OilJet = Drops("Chorro de aceite", "Un chorro de aceite que no gasta energía", Mat.Oil, 0xb8942e),
-            AcidJet = Drops("Chorro de ácido", "Un chorro de ácido que no gasta energía", Mat.Acid, 0x8fee0a), CementJet = Drops("Chorro de cemento", "Un chorro de cemento, que se endurece solo", Mat.Cement, 0xa8a59c),
-            LavaJet = Drops("Chorro de lava", "Un chorro de lava. Quema", Mat.Lava, 0xf2681c), PowderJet = Drops("Chorro de pólvora", "Un chorro de pólvora", Mat.Gunpowder, 0x8f8880),
-            SandHeap = new Projectile { sort = Sort.Matter, name = "Montón de arena", about = "Llena de arena la punta del arma", energy = 5, life = 1, spills = Mat.Sand, amount = 500, heaps = true, look = Look.None, colour = 0xc9a86a },
+            WaterJet = Drops("Chorro de agua", "Un chorro de agua", Mat.Water, 0x5fa8c8), OilJet = Drops("Chorro de aceite", "Un chorro de aceite", Mat.Oil, 0xb8942e),
+            AcidJet = Drops("Chorro de ácido", "Un chorro de ácido", Mat.Acid, 0x8fee0a), CementJet = Drops("Chorro de cemento", "Un chorro de cemento", Mat.Cement, 0xa8a59c),
+            LavaJet = Drops("Chorro de lava", "Un chorro de lava", Mat.Lava, 0xf2681c), PowderJet = Drops("Chorro de pólvora", "Un chorro de pólvora", Mat.Gunpowder, 0x8f8880),
+            SandHeap = new Projectile { sort = Sort.Matter, name = "Montón de arena", about = "Crea un montón de arena", energy = 5, life = 1, spills = Mat.Sand, amount = 500, heaps = true, look = Look.None, colour = 0xc9a86a },
 
             // ---- to fire from somewhere else, and to stand on
             // Long-distance cast
-            FarCast = new Projectile { sort = Sort.Utility, name = "Disparo lejano", about = "La ranura que sigue sale 120 celdas más adelante, aunque haya pared", energy = 0, delay = -5, slowest = 30, fastest = 30, life = 4, triggers = 1, last = true, ghost = true, look = Look.None, colour = 0xd8a0ff },
+            FarCast = new Projectile { sort = Sort.Utility, name = "Disparo lejano", about = "La siguiente ranura se dispara a distancia", energy = 0, delay = -5, slowest = 30, fastest = 30, life = 4, triggers = 1, last = true, ghost = true, look = Look.None, colour = 0xd8a0ff },
             // Teleporting cast
-            LeapCast = new Projectile { sort = Sort.Utility, name = "Disparo en el objetivo", about = "La ranura que sigue sale desde un objetivo a menos de 96 celdas", energy = 100, delay = 20, spread = 24, life = 2, triggers = 1, last = true, leaps = 96, look = Look.None, colour = 0xd8a0ff },
+            LeapCast = new Projectile { sort = Sort.Utility, name = "Disparo en el objetivo", about = "La siguiente ranura se dispara desde un enemigo cercano", energy = 100, delay = 20, spread = 24, life = 2, triggers = 1, last = true, leaps = 96, look = Look.None, colour = 0xd8a0ff },
             // Summon wall, Summon platform
-            Wall = new Projectile { sort = Sort.Utility, name = "Muro temporal", about = "Un muro de piedra que dura 5 s", energy = 40, delay = 40, life = 300, wall = (8, 32), look = Look.None, colour = 0x9a94a8 },
-            Platform = new Projectile { sort = Sort.Utility, name = "Plataforma temporal", about = "Una plataforma de piedra que dura 5 s", energy = 30, delay = 40, life = 300, wall = (32, 8), look = Look.None, colour = 0x9a94a8 },
+            Wall = new Projectile { sort = Sort.Utility, name = "Muro de energía", about = "Crea una barrera de energía vertical", energy = 40, delay = 40, life = 300, wall = (8, 32), look = Look.None, colour = 0xc060ff },
+            Platform = new Projectile { sort = Sort.Utility, name = "Plataforma de energía", about = "Crea una barrera de energía horizontal", energy = 30, delay = 40, life = 300, wall = (32, 8), look = Look.None, colour = 0xc060ff },
 
             // ---- rays, for as long as the trigger is down: they stop at the first thing that stands, and work on it
-            HeatRay = Beam("Rayo de calor", "Derrite lo que toca: la roca se vuelve lava, el hielo agua", 0xff8a30, Ray.Heat, 1, p => { p.act = Act.Melts; p.reach = 5; p.much = .3f; p.tough = 13; p.harm = 1; }),
-            LavaRay = Beam("Rayo de lava", "Un caño de lava a distancia", 0xff5a10, Ray.Liquid, 3, p => { p.spills = Mat.Lava; p.amount = 6; p.life = 8; p.harm = 1; }),
-            ColdRay = Beam("Rayo congelante", "Congela líquidos y lava, y cubre el terreno de hielo", 0x8fe8ff, Ray.Frost, 2, p => { p.act = Act.Freezes; p.reach = 7; p.band = 3; p.harm = 1; }),
-            AcidRay = Beam("Rayo de ácido", "Un hilo de ácido a presión que se come el terreno", 0x9dff1a, Ray.Liquid, 2, p => { p.spills = Mat.Acid; p.amount = 5; p.harm = 1; }),
-            ArcRay = Beam("Arco voltaico", "Electricidad continua: corre por el agua y los metales", 0x6ac8ff, Ray.Arc, 1, p => { p.frees = Mat.Spark; p.life = 6; p.harm = 2; }),
-            StoneRay = Beam("Rayo petrificador", "Convierte en piedra los líquidos, la lava y los polvos", 0xb8b4c4, Ray.Dust, 3, p => { p.act = Act.Petrifies; p.reach = 6; p.band = 3; }),
-            CrystalRay = Beam("Rayo cristalizador", "Vuelve cristal el terreno y los líquidos: el cristal refleja los láseres", 0xff7af0, Ray.Frost, 1, p => { p.act = Act.Crystals; p.reach = 4; p.much = .4f; p.tough = 13; }),
-            EarthRay = Beam("Rayo constructor", "Pone tierra donde pega: para hacer paredes, rampas y puentes", 0x8a5a34, Ray.Liquid, 2, p => { p.act = Act.Fills; p.fills = Mat.Dirt; p.reach = 4; p.life = 7; }),
-            Disintegrator = new Projectile { name = "Desintegrador", about = "Un solo disparo ancho y corto: borra todo hasta 180 celdas", energy = 120, delay = 70, recharge = 40, slowest = 1400 * S, fastest = 1400 * S, life = 8, harm = 60, cuts = 5, digs = 16, look = Look.Beam, ray = Ray.Clean, thick = 6, colour = 0xd8b0ff },
+            HeatRay = Beam("Rayo de calor", "Un rayo que derrite el terreno", 0xff8a30, Ray.Heat, 1, p => { p.act = Act.Melts; p.reach = 5; p.much = .3f; p.tough = 13; p.harm = 1; }),
+            LavaRay = Beam("Rayo de lava", "Un rayo de lava", 0xff5a10, Ray.Liquid, 3, p => { p.spills = Mat.Lava; p.amount = 6; p.life = 8; p.harm = 1; }),
+            ColdRay = Beam("Rayo congelante", "Un rayo que congela", 0x8fe8ff, Ray.Frost, 2, p => { p.act = Act.Freezes; p.reach = 7; p.band = 3; p.harm = 1; }),
+            AcidRay = Beam("Rayo de ácido", "Un rayo de ácido", 0x9dff1a, Ray.Liquid, 2, p => { p.spills = Mat.Acid; p.amount = 5; p.harm = 1; }),
+            ArcRay = Beam("Arco voltaico", "Un rayo de electricidad", 0x6ac8ff, Ray.Arc, 1, p => { p.frees = Mat.Spark; p.life = 6; p.harm = 2; }),
+            StoneRay = Beam("Rayo petrificador", "Un rayo que convierte líquidos y polvos en roca", 0xb8b4c4, Ray.Dust, 3, p => { p.act = Act.Petrifies; p.reach = 6; p.band = 3; }),
+            CrystalRay = Beam("Rayo cristalizador", "Un rayo que convierte el terreno en cristal", 0xff7af0, Ray.Frost, 1, p => { p.act = Act.Crystals; p.reach = 4; p.much = .4f; p.tough = 13; }),
+            EarthRay = Beam("Rayo constructor", "Un rayo que crea tierra", 0x8a5a34, Ray.Liquid, 2, p => { p.act = Act.Fills; p.fills = Mat.Dirt; p.reach = 4; p.life = 7; }),
+            Disintegrator = new Projectile { name = "Desintegrador", about = "Dispara un láser que borra el terreno", energy = 120, delay = 70, recharge = 40, slowest = 1400 * S, fastest = 1400 * S, life = 8, harm = 60, cuts = 5, digs = 16, look = Look.Beam, ray = Ray.Clean, thick = 6, colour = 0xd8b0ff },
 
             // ---- to work the ground: tunnels, falls of rock, and to build
-            Mole = new Projectile { name = "Topo mecánico", about = "Avanza derecho y abre un túnel en cualquier cosa", energy = 60, delay = 25, slowest = 100 * S, fastest = 110 * S, life = 120, more = 7, eats = 6, look = Look.Bore, size = 7, colour = 0xe0b040 },
-            Hammer = new Projectile { name = "Martillo sísmico", about = "Un golpe que rompe el terreno que tenés adelante y tira lo demás para atrás", energy = 25, delay = 15, life = 2, hole = 18, digs = 12, blow = 25, splash = 18, shoves = 160, look = Look.None, colour = 0xb08050 },
-            QuakeCharge = Canned("Carga sísmica", "A los 2 segundos sacude todo: caen rocas enteras de los techos", 60, 0xd89030, p => { p.act = Act.Quakes; p.reach = 95; p.tough = 13; p.splash = 5; p.size = 5; p.life = 120; }),
-            Landslide = new Projectile { name = "Semilla de derrumbe", about = "Donde pega, arranca rocas del techo más cercano", energy = 45, delay = 25, slowest = 260 * S, fastest = 280 * S, life = 300, falls = 250 * G, act = Act.Quakes, reach = 48, tough = 13, hole = 6, digs = 10, harm = 8, shoves = 10, look = Look.Star, size = 5, colour = 0xc08040 },
-            WreckingBall = new Projectile { name = "Bola de demolición", about = "Pesada: rebota, rompe y empuja todo", energy = 70, delay = 45, slowest = 300 * S, fastest = 320 * S, life = 260, falls = 420 * G, harm = 45, hole = 8, digs = 12, blow = 25, shoves = 160, bounces = 4, keeps = .62f, gnaws = true, look = Look.Solid, size = 8, colour = 0x7a828e },
-            Crescent = new Projectile { name = "Media luna", about = "Un filo ancho que atraviesa a los vivos y abre surcos", energy = 35, delay = 14, slowest = 480 * S, fastest = 500 * S, life = 45, more = 4, harm = 16, hole = 9, digs = 10, blow = 9, shoves = 20, pierces = true, look = Look.Crescent, size = 9, colour = 0x7affc8 },
-            StoneSeed = new Projectile { name = "Semilla de roca", about = "Crece una bola de roca donde pega", energy = 30, delay = 18, slowest = 280 * S, fastest = 300 * S, life = 120, falls = 180 * G, act = Act.Fills, fills = Mat.Rock, reach = 13, harm = 5, shoves = 10, look = Look.Blob, spills = Mat.Rock, size = 4, colour = 0x8a8494 },
-            EarthBall = new Projectile { name = "Bola de tierra", about = "Tapa un agujero con tierra", energy = 25, delay = 18, slowest = 220 * S, fastest = 240 * S, life = 150, falls = 220 * G, act = Act.Fills, fills = Mat.Dirt, reach = 20, shoves = 8, look = Look.Blob, spills = Mat.Dirt, size = 6, colour = 0x8a5a34 },
-            StoneBridge = new Projectile { name = "Puente de piedra", about = "Vuela derecho y deja un puente que se queda", energy = 45, delay = 30, slowest = 240 * S, fastest = 240 * S, life = 60, act = Act.Fills, fills = Mat.Rock, reach = 2, band = 2, look = Look.Lance, size = 5, colour = 0xc8c0b0 },
-            IceBridge = new Projectile { name = "Puente de hielo", about = "Un puente de hielo más largo, que se derrite con calor", energy = 30, delay = 25, slowest = 300 * S, fastest = 300 * S, life = 80, act = Act.Fills, fills = Mat.Ice, reach = 2, band = 2, look = Look.Shard, size = 4, colour = 0xd0f4ff },
-            PickRain = new Projectile { name = "Lluvia de picos", about = "Seis picos en abanico que muerden la roca", energy = 40, delay = 16, spread = 30, slowest = 420 * S, fastest = 520 * S, life = 60, more = 8, falls = 260 * G, count = 6, harm = 5, hole = 5, digs = 10, blow = 9, shoves = 8, look = Look.Shard, size = 3, colour = 0xd0a060 },
-            Solvent = new Projectile { name = "Disolvente", about = "Vuelve ácido el terreno donde pega", energy = 60, delay = 35, slowest = 200 * S, fastest = 220 * S, life = 260, falls = 160 * G, act = Act.Corrodes, reach = 15, tough = 10, harm = 6, shoves = 6, look = Look.Blob, spills = Mat.Molecular, size = 5, colour = 0xc8ff3a },
+            Mole = new Projectile { name = "Topo mecánico", about = "Dispara una máquina que abre un túnel", energy = 60, delay = 25, slowest = 100 * S, fastest = 110 * S, life = 120, more = 7, eats = 6, look = Look.Bore, size = 7, colour = 0xe0b040 },
+            Hammer = new Projectile { name = "Martillo sísmico", about = "Un golpe que rompe el terreno a corta distancia", energy = 25, delay = 15, life = 2, hole = 18, digs = 12, blow = 25, splash = 18, shoves = 160, look = Look.None, colour = 0xb08050 },
+            QuakeCharge = Canned("Carga sísmica", "Lanza una carga que derrumba los techos", 60, 0xd89030, p => { p.act = Act.Quakes; p.reach = 95; p.tough = 13; p.splash = 5; p.size = 5; p.life = 120; }),
+            Landslide = new Projectile { name = "Semilla de derrumbe", about = "Dispara una semilla que derrumba el techo", energy = 45, delay = 25, slowest = 260 * S, fastest = 280 * S, life = 300, falls = 250 * G, act = Act.Quakes, reach = 48, tough = 13, hole = 6, digs = 10, harm = 8, shoves = 10, look = Look.Star, size = 5, colour = 0xc08040 },
+            WreckingBall = new Projectile { name = "Bola de demolición", about = "Dispara una bola pesada que rompe el terreno", energy = 70, delay = 45, slowest = 300 * S, fastest = 320 * S, life = 260, falls = 420 * G, harm = 45, hole = 8, digs = 12, blow = 25, shoves = 160, bounces = 4, keeps = .62f, gnaws = true, look = Look.Solid, size = 8, colour = 0x7a828e },
+            Crescent = new Projectile { name = "Media luna", about = "Dispara un filo que atraviesa criaturas", energy = 35, delay = 14, slowest = 480 * S, fastest = 500 * S, life = 45, more = 4, harm = 16, hole = 9, digs = 10, blow = 9, shoves = 20, pierces = true, look = Look.Crescent, size = 9, colour = 0x7affc8 },
+            StoneSeed = new Projectile { name = "Semilla de roca", about = "Dispara una semilla que crea roca", energy = 30, delay = 18, slowest = 280 * S, fastest = 300 * S, life = 120, falls = 180 * G, act = Act.Fills, fills = Mat.Rock, reach = 13, harm = 5, shoves = 10, look = Look.Blob, spills = Mat.Rock, size = 4, colour = 0x8a8494 },
+            EarthBall = new Projectile { name = "Bola de tierra", about = "Dispara una bola que crea tierra", energy = 25, delay = 18, slowest = 220 * S, fastest = 240 * S, life = 150, falls = 220 * G, act = Act.Fills, fills = Mat.Dirt, reach = 20, shoves = 8, look = Look.Blob, spills = Mat.Dirt, size = 6, colour = 0x8a5a34 },
+            StoneBridge = new Projectile { name = "Puente de piedra", about = "Dispara un proyectil que deja un puente de roca", energy = 45, delay = 30, slowest = 240 * S, fastest = 240 * S, life = 60, act = Act.Fills, fills = Mat.Rock, reach = 2, band = 2, look = Look.Lance, size = 5, colour = 0xc8c0b0 },
+            IceBridge = new Projectile { name = "Puente de hielo", about = "Dispara un proyectil que deja un puente de hielo", energy = 30, delay = 25, slowest = 300 * S, fastest = 300 * S, life = 80, act = Act.Fills, fills = Mat.Ice, reach = 2, band = 2, look = Look.Shard, size = 4, colour = 0xd0f4ff },
+            PickRain = new Projectile { name = "Lluvia de picos", about = "Dispara 6 picos que cavan", energy = 40, delay = 16, spread = 30, slowest = 420 * S, fastest = 520 * S, life = 60, more = 8, falls = 260 * G, count = 6, harm = 5, hole = 5, digs = 10, blow = 9, shoves = 8, look = Look.Shard, size = 3, colour = 0xd0a060 },
+            Solvent = new Projectile { name = "Disolvente", about = "Dispara una bola que convierte el terreno en ácido", energy = 60, delay = 35, slowest = 200 * S, fastest = 220 * S, life = 260, falls = 160 * G, act = Act.Corrodes, reach = 15, tough = 10, harm = 6, shoves = 6, look = Look.Blob, spills = Mat.Molecular, size = 5, colour = 0xc8ff3a },
 
             // ---- dangerous liquids: a globe that bursts into a pool
-            LavaGlobe = Globe("Globo de lava", "Revienta en un charco de lava", Mat.Lava, 170, 55, 0xff6a1a), OilGlobe = Globe("Globo de aceite", "Mucho aceite: resbala y arde", Mat.Oil, 260, 15, 0x241a08), WaterGlobe = Globe("Globo de agua", "Mucha agua de una vez", Mat.Water, 320, 10, 0x3f8cff),
-            MercuryGlobe = Globe("Globo de mercurio", "Pesado y venenoso; todo flota en él", Mat.Mercury, 170, 40, 0xc4ccd8), MolecularGlobe = Globe("Globo de ácido molecular", "Se come hasta la roca. Lejos, por favor", Mat.Molecular, 90, 70, 0xe8ff50), CryoGlobe = Globe("Globo criogénico", "Un líquido que congela lo que toca", Mat.Freezing, 170, 40, 0x70e0ff),
-            CementGlobe = Globe("Globo de cemento", "Se endurece donde cae: tapa pozos y atrapa", Mat.Cement, 240, 20, 0x7a6e60),
+            LavaGlobe = Globe("Globo de lava", "Lanza un globo de lava", Mat.Lava, 170, 55, 0xff6a1a), OilGlobe = Globe("Globo de aceite", "Lanza un globo de aceite", Mat.Oil, 260, 15, 0x241a08), WaterGlobe = Globe("Globo de agua", "Lanza un globo de agua", Mat.Water, 320, 10, 0x3f8cff),
+            MercuryGlobe = Globe("Globo de mercurio", "Lanza un globo de mercurio", Mat.Mercury, 170, 40, 0xc4ccd8), MolecularGlobe = Globe("Globo de ácido molecular", "Lanza un globo de ácido molecular", Mat.Molecular, 90, 70, 0xe8ff50), CryoGlobe = Globe("Globo criogénico", "Lanza un globo de líquido criogénico", Mat.Freezing, 170, 40, 0x70e0ff),
+            CementGlobe = Globe("Globo de cemento", "Lanza un globo de cemento", Mat.Cement, 240, 20, 0x7a6e60),
 
             // ---- grenades: they lie there for a second and a half
-            FireGrenade = Canned("Granada incendiaria", "Aceite y fuego alrededor", 45, 0xff7a20, p => { p.frees = Mat.Fire; p.hole = 22; p.digs = 11; p.spills = Mat.Oil; p.amount = 90; p.splash = 20; }),
-            CryoGrenade = Canned("Granada criogénica", "Congela todo a su alrededor", 45, 0x30e0ff, p => { p.act = Act.Freezes; p.reach = 34; p.spills = Mat.Freezing; p.amount = 40; p.frees = Mat.Frost; p.hole = 17; p.digs = -1; p.splash = 15; }),
-            ToxicGrenade = Canned("Granada tóxica", "Una nube de vapor ácido", 40, 0x9de020, p => { p.spills = Mat.AcidVapour; p.amount = 280; p.splash = 4; }),
-            GasGrenade = Canned("Granada asfixiante", "Gas pesado: apaga el fuego y deja sin aire", 30, 0x8a94b8, p => { p.spills = Mat.Heavy; p.amount = 340; p.splash = 2; }),
-            SparkGrenade = Canned("Granada eléctrica", "Una descarga en todas direcciones", 45, 0x2f6cff, p => { p.frees = Mat.Spark; p.hole = 34; p.digs = -1; p.splash = 30; }),
-            ThermiteGrenade = Canned("Granada de termita", "Arde hasta fundir metal y roca hacia abajo", 60, 0xf4f0d0, p => { p.spills = Mat.Thermite; p.amount = 130; p.frees = Mat.Fire; p.hole = 7; p.digs = -1; p.splash = 10; }),
-            RadGrenade = Canned("Granada radiactiva", "Deja un rato el lugar envenenado de radiación", 50, 0x60ff60, p => { p.frees = Mat.Radiation; p.hole = 25; p.digs = -1; p.splash = 10; }),
-            MagnetGrenade = Canned("Granada magnética", "Atrae el hierro de los alrededores", 35, 0xff4a5a, p => { p.frees = Mat.Magnet; p.hole = 28; p.digs = -1; p.splash = 5; }),
-            Bomblet = new Projectile { name = "Petardo", about = "Una explosión chica y barata", energy = 12, delay = 8, slowest = 210 * S, fastest = 260 * S, life = 45, more = 10, falls = 350 * G, bounces = 99, keeps = .45f, blast = 18, waits = true, shoves = 3, look = Look.Solid, size = 1, colour = 0xff5030 },
-            Cluster = Canned("Granada de racimo", "Estalla y suelta siete petardos", 90, 0xe03030, p => { p.blast = 22; p.bits = Bomblet; p.parts = 7; p.open = 180; p.size = 6; }),
-            Mine = new Projectile { name = "Mina de proximidad", about = "Se queda donde cae, y estalla cuando algo vivo se acerca", energy = 45, delay = 35, slowest = 150 * S, fastest = 160 * S, life = 3600, falls = 350 * G, bounces = 99, keeps = .2f, blast = 48, waits = true, feels = 34, look = Look.Ring, size = 4, colour = 0xff3030 },
+            FireGrenade = Canned("Granada incendiaria", "Lanza una granada de fuego", 45, 0xff7a20, p => { p.frees = Mat.Fire; p.hole = 22; p.digs = 11; p.spills = Mat.Oil; p.amount = 90; p.splash = 20; }),
+            CryoGrenade = Canned("Granada criogénica", "Lanza una granada que congela", 45, 0x30e0ff, p => { p.act = Act.Freezes; p.reach = 34; p.spills = Mat.Freezing; p.amount = 40; p.frees = Mat.Frost; p.hole = 17; p.digs = -1; p.splash = 15; }),
+            ToxicGrenade = Canned("Granada tóxica", "Lanza una granada de vapor ácido", 40, 0x9de020, p => { p.spills = Mat.AcidVapour; p.amount = 280; p.splash = 4; }),
+            GasGrenade = Canned("Granada asfixiante", "Lanza una granada de gas pesado", 30, 0x8a94b8, p => { p.spills = Mat.Heavy; p.amount = 340; p.splash = 2; }),
+            SparkGrenade = Canned("Granada eléctrica", "Lanza una granada de electricidad", 45, 0x2f6cff, p => { p.frees = Mat.Spark; p.hole = 34; p.digs = -1; p.splash = 30; }),
+            ThermiteGrenade = Canned("Granada de termita", "Lanza una granada de termita", 60, 0xf4f0d0, p => { p.spills = Mat.Thermite; p.amount = 130; p.frees = Mat.Fire; p.hole = 7; p.digs = -1; p.splash = 10; }),
+            RadGrenade = Canned("Granada radiactiva", "Lanza una granada de radiación", 50, 0x60ff60, p => { p.frees = Mat.Radiation; p.hole = 25; p.digs = -1; p.splash = 10; }),
+            MagnetGrenade = Canned("Granada magnética", "Lanza una granada que atrae metales", 35, 0xff4a5a, p => { p.frees = Mat.Magnet; p.hole = 28; p.digs = -1; p.splash = 5; }),
+            Bomblet = new Projectile { name = "Petardo", about = "Lanza un explosivo chico", energy = 12, delay = 8, slowest = 210 * S, fastest = 260 * S, life = 45, more = 10, falls = 350 * G, bounces = 99, keeps = .45f, blast = 18, waits = true, shoves = 3, look = Look.Solid, size = 1, colour = 0xff5030 },
+            Cluster = Canned("Granada de racimo", "Lanza una granada que se divide en explosivos", 90, 0xe03030, p => { p.blast = 22; p.bits = Bomblet; p.parts = 7; p.open = 180; p.size = 6; }),
+            Mine = new Projectile { name = "Mina de proximidad", about = "Lanza una mina que detecta criaturas", energy = 45, delay = 35, slowest = 150 * S, fastest = 160 * S, life = 3600, falls = 350 * G, bounces = 99, keeps = .2f, blast = 48, waits = true, feels = 34, look = Look.Ring, size = 4, colour = 0xff3030 },
 
             // ---- of light and of force
-            LightLance = new Projectile { name = "Lanza de luz", about = "Rapidísima: atraviesa a todos los que estén en línea", energy = 40, delay = 16, slowest = 1100 * S, fastest = 1150 * S, life = 40, harm = 22, hole = 2, digs = 8, blow = 9, shoves = 20, pierces = true, look = Look.Lance, size = 7, colour = 0xfff6c0 },
-            Needles = new Projectile { name = "Agujas", about = "Dos por disparo, casi sin espera", energy = 3, delay = -4, spread = 4, slowest = 850 * S, fastest = 950 * S, life = 32, more = 4, count = 2, harm = 2, hole = 1, digs = 6, blow = 5, shoves = 3, look = Look.Lance, size = 1, colour = 0x60ffd8 },
-            Starburst = new Projectile { name = "Estrella", about = "Al chocar se abre en ocho pernos", energy = 50, delay = 22, slowest = 320 * S, fastest = 340 * S, life = 70, more = 6, harm = 12, hole = 4, digs = 8, blow = 9, shoves = 15, bits = Bolt, parts = 8, open = 180, look = Look.Star, size = 7, colour = 0xffe860 },
-            Swarm = new Projectile { name = "Enjambre", about = "Cinco luces que buscan solas al objetivo", energy = 55, delay = 24, spread = 40, slowest = 160 * S, fastest = 220 * S, life = 150, more = 20, count = 5, harm = 7, hole = 2, digs = 8, blow = 7.2f, shoves = 6, sees = 190, turns = .09f, look = Look.Orbit, size = 2, colour = 0xb0ff70 },
-            Hoop = new Projectile { name = "Aro que vuelve", about = "Va, atraviesa a quien encuentre y vuelve a la mano", energy = 25, delay = 14, slowest = 520 * S, fastest = 520 * S, life = 95, harm = 14, pierces = true, bounces = 6, keeps = .9f, shoves = 15, back = .19f, look = Look.Ring, size = 6, colour = 0xffb020 },
-            StormSphere = new Projectile { name = "Esfera de tormenta", about = "Lenta: tira rayos a los costados mientras avanza", energy = 95, delay = 45, slowest = 110 * S, fastest = 110 * S, life = 170, more = 8, harm = 20, splash = 10, hole = 8, digs = 11, blow = 12, shoves = 20, hums = 46, frees = Mat.Spark, look = Look.Orbit, size = 7, colour = 0x7aa8ff },
-            Comet = new Projectile { name = "Cometa", about = "Cae en arco con una cola de fuego y explota", energy = 85, delay = 50, slowest = 330 * S, fastest = 350 * S, life = 260, falls = 190 * G, harm = 30, blast = 42, trails = Mat.Fire, shoves = 20, look = Look.Comet, size = 5, colour = 0xff9a30 },
-            IceDarts = new Projectile { name = "Esquirlas de hielo", about = "Tres, y cada una congela donde se clava", energy = 30, delay = 12, spread = 12, slowest = 560 * S, fastest = 620 * S, life = 70, more = 6, falls = 80 * G, count = 3, harm = 6, act = Act.Freezes, reach = 8, frees = Mat.Frost, hole = 1, digs = 6, blow = 7.2f, shoves = 8, look = Look.Shard, size = 2, colour = 0x80d8ff },
-            PlasmaDisc = new Projectile { name = "Disco de plasma", about = "Rebota ocho veces y deja plasma al apagarse", energy = 65, delay = 28, slowest = 420 * S, fastest = 440 * S, life = 220, more = 8, bounces = 8, keeps = 1, gnaws = true, harm = 18, hole = 5, digs = 10, frees = Mat.Plasma, blow = 9, shoves = 10, look = Look.Ring, size = 4, colour = 0xff50e0 },
-            GreatSaw = new Projectile { name = "Sierra gigante", about = "Corta madera, tierra y roca, y rebota", energy = 60, delay = 35, slowest = 330 * S, fastest = 350 * S, life = 300, falls = 220 * G, harm = 40, shoves = 30, bounces = 5, keeps = .75f, gnaws = true, hole = 7, digs = 10, blow = 12, look = Look.Saw, size = 10, colour = 0xd8a860 },
+            LightLance = new Projectile { name = "Lanza de luz", about = "Dispara una lanza veloz que atraviesa criaturas", energy = 40, delay = 16, slowest = 1100 * S, fastest = 1150 * S, life = 40, harm = 22, hole = 2, digs = 8, blow = 9, shoves = 20, pierces = true, look = Look.Lance, size = 7, colour = 0xfff6c0 },
+            Needles = new Projectile { name = "Agujas", about = "Dispara 2 agujas", energy = 3, delay = -4, spread = 4, slowest = 850 * S, fastest = 950 * S, life = 32, more = 4, count = 2, harm = 2, hole = 1, digs = 6, blow = 5, shoves = 3, look = Look.Lance, size = 1, colour = 0x60ffd8 },
+            Starburst = new Projectile { name = "Estrella", about = "Dispara una estrella que se divide en pernos", energy = 50, delay = 22, slowest = 320 * S, fastest = 340 * S, life = 70, more = 6, harm = 12, hole = 4, digs = 8, blow = 9, shoves = 15, bits = Bolt, parts = 8, open = 180, look = Look.Star, size = 7, colour = 0xffe860 },
+            Swarm = new Projectile { name = "Enjambre", about = "Dispara 5 luces que buscan enemigos", energy = 55, delay = 24, spread = 40, slowest = 160 * S, fastest = 220 * S, life = 150, more = 20, count = 5, harm = 7, hole = 2, digs = 8, blow = 7.2f, shoves = 6, sees = 190, turns = .09f, look = Look.Orbit, size = 2, colour = 0xb0ff70 },
+            Hoop = new Projectile { name = "Aro que vuelve", about = "Dispara un aro que vuelve", energy = 25, delay = 14, slowest = 520 * S, fastest = 520 * S, life = 95, harm = 14, pierces = true, bounces = 6, keeps = .9f, shoves = 15, back = .19f, look = Look.Ring, size = 6, colour = 0xffb020 },
+            StormSphere = new Projectile { name = "Esfera de tormenta", about = "Dispara una esfera lenta que lanza rayos", energy = 95, delay = 45, slowest = 110 * S, fastest = 110 * S, life = 170, more = 8, harm = 20, splash = 10, hole = 8, digs = 11, blow = 12, shoves = 20, hums = 46, frees = Mat.Spark, look = Look.Orbit, size = 7, colour = 0x7aa8ff },
+            Comet = new Projectile { name = "Cometa", about = "Dispara un cometa que explota", energy = 85, delay = 50, slowest = 330 * S, fastest = 350 * S, life = 260, falls = 190 * G, harm = 30, blast = 42, trails = Mat.Fire, shoves = 20, look = Look.Comet, size = 5, colour = 0xff9a30 },
+            IceDarts = new Projectile { name = "Esquirlas de hielo", about = "Dispara 3 esquirlas que congelan", energy = 30, delay = 12, spread = 12, slowest = 560 * S, fastest = 620 * S, life = 70, more = 6, falls = 80 * G, count = 3, harm = 6, act = Act.Freezes, reach = 8, frees = Mat.Frost, hole = 1, digs = 6, blow = 7.2f, shoves = 8, look = Look.Shard, size = 2, colour = 0x80d8ff },
+            PlasmaDisc = new Projectile { name = "Disco de plasma", about = "Dispara un disco de plasma que rebota", energy = 65, delay = 28, slowest = 420 * S, fastest = 440 * S, life = 220, more = 8, bounces = 8, keeps = 1, gnaws = true, harm = 18, hole = 5, digs = 10, frees = Mat.Plasma, blow = 9, shoves = 10, look = Look.Ring, size = 4, colour = 0xff50e0 },
+            GreatSaw = new Projectile { name = "Sierra gigante", about = "Dispara una sierra que corta el terreno", energy = 60, delay = 35, slowest = 330 * S, fastest = 350 * S, life = 300, falls = 220 * G, harm = 40, shoves = 30, bounces = 5, keeps = .75f, gnaws = true, hole = 7, digs = 10, blow = 12, look = Look.Saw, size = 10, colour = 0xd8a860 },
 
             // ---- they stay where they are born
-            HeatField = new Projectile { sort = Sort.Static, name = "Campo de calor", about = "Durante 8 s derrite el terreno a su alrededor", energy = 90, delay = 25, life = 480, field = 38, every = 2, act = Act.Melts, reach = 5, much = .3f, tough = 13, look = Look.Field, colour = 0xff8a30 },
-            AcidCloud = Rainy("Nube de ácido", "Sube y llueve ácido durante 10 s", Mat.Acid, 70, 0x9ad020), OilCloud = Rainy("Nube de aceite", "Sube y llueve aceite durante 10 s", Mat.Oil, 30, 0x6a5430), LavaCloud = Rainy("Nube volcánica", "Sube y llueve lava durante 10 s", Mat.Lava, 120, 0xb83a18),
-            CryoJet = Drops("Chorro criogénico", "Un chorro que congela lo que toca", Mat.Freezing, 0x70e0ff), MolecularJet = Drops("Chorro de ácido molecular", "Un chorro que se come hasta la roca", Mat.Molecular, 0xe8ff50), MercuryJet = Drops("Chorro de mercurio", "Un chorro pesado y venenoso", Mat.Mercury, 0xc4ccd8),
-            Pillar = new Projectile { sort = Sort.Utility, name = "Columna", about = "Una columna de piedra alta que dura 10 s: sostiene un techo o tapa un pasillo", energy = 50, delay = 40, life = 600, wall = (10, 72), look = Look.None, colour = 0xb0a898 };
+            HeatField = new Projectile { sort = Sort.Static, name = "Campo de calor", about = "Un campo que derrite el terreno", energy = 90, delay = 25, life = 480, field = 38, every = 2, act = Act.Melts, reach = 5, much = .3f, tough = 13, look = Look.Field, colour = 0xff8a30 },
+            AcidCloud = Rainy("Nube de ácido", "Crea una lluvia de ácido", Mat.Acid, 70, 0x9ad020), OilCloud = Rainy("Nube de aceite", "Crea una lluvia de aceite", Mat.Oil, 30, 0x6a5430), LavaCloud = Rainy("Nube volcánica", "Crea una lluvia de lava", Mat.Lava, 120, 0xb83a18),
+            CryoJet = Drops("Chorro criogénico", "Un chorro de líquido criogénico", Mat.Freezing, 0x70e0ff), MolecularJet = Drops("Chorro de ácido molecular", "Un chorro de ácido molecular", Mat.Molecular, 0xe8ff50), MercuryJet = Drops("Chorro de mercurio", "Un chorro de mercurio", Mat.Mercury, 0xc4ccd8),
+            Pillar = new Projectile { sort = Sort.Utility, name = "Columna de energía", about = "Crea una barrera de energía alta", energy = 50, delay = 40, life = 600, wall = (10, 72), look = Look.None, colour = 0xc060ff };
 
         static Projectile Drops(string name, string about, Mat m, uint colour) => new Projectile
             { sort = Sort.Matter, name = name, about = about, energy = 0, delay = -15, recharge = -30, slowest = 123 * S, fastest = 135 * S, life = 360, more = 7, falls = 400 * G, spills = m, amount = 6, look = Look.Drop, colour = colour };
@@ -366,7 +368,7 @@ namespace Core
         static Projectile Carrier(Projectile p, Adds how)
         {
             bool timed = how == Adds.Timer; var c = p.With(how); c.of = p; c.name = p.name + (timed ? " con temporizador" : " con gatillo"); c.energy = p.energy + (timed ? 20 : 10);
-            c.about = p.about + (timed ? ". Al tercio de segundo, dispara la ranura que sigue" : p.blast > 0 || p.fastest == 0 ? ". Al estallar, dispara la ranura que sigue" : ". Donde pega, dispara la ranura que sigue"); return c;
+            c.about = p.about + (timed ? ". Después de un momento dispara otra ranura" : p.blast > 0 || p.fastest == 0 ? ". Al explotar dispara otra ranura" : ". Al chocar dispara otra ranura"); return c;
         }
         static Projectile[] Every()
         {
@@ -388,7 +390,7 @@ namespace Core
     public enum Family { Even, Rapid, Scatter, Precise, Battery, Loaded }
     public sealed class WeaponType
     {
-        public string name, about, cost = ""; public Family family; public int level = 1;      // cost: what it has against it; level: from 1, the plain ones, to 7, works of art; and 8, of which there is one of each
+        public string name; public Family family; public int level = 1;      // level: from 1, the plain ones, to 7, works of art; and 8, of which there is one of each
         // what a kind does by itself: modules that change every shot, for nothing; a share of what its slots cost; one of his life every so many shots; how hard it throws him back, in cells a step; it begins slow, and quickens as long as he goes on; it gains energy only when it is not in his hands
         public Module[] always = { }; public float thirst = 1, kick; public int blood; public bool winds, sleeps;
         public static readonly string[] Families = { "Equilibradas", "Automáticas", "Dispersoras", "De precisión", "Baterías", "Cargadoras" };
@@ -398,47 +400,47 @@ namespace Core
         public int shots = 1;                                      // slots it fires at once
         public (float least, float most) spread;                   // degrees of its cone; less than nothing, it makes up for what its slots add
 
-        public static readonly WeaponType Starter = new WeaponType { name = "Reglamentaria", family = Family.Even, about = "la inicial: simple y pareja", energy = (100, 100), charge = (32, 32), delay = (12, 12), recharge = (24, 24), slots = (3, 3) };
+        public static readonly WeaponType Starter = new WeaponType { name = "Reglamentaria", family = Family.Even, energy = (100, 100), charge = (32, 32), delay = (12, 12), recharge = (24, 24), slots = (3, 3) };
         public static readonly WeaponType[] All =
         {
             Starter,
-            new WeaponType { name = "Ráfaga", family = Family.Rapid, about = "muy rápida, pero abre el tiro", energy = (90, 130), charge = (35, 50), delay = (2, 4), recharge = (32, 44), slots = (5, 7), spread = (6, 10) },
-            new WeaponType { name = "Dispersora", family = Family.Scatter, about = "tres a la vez, en abanico", energy = (110, 150), charge = (28, 40), delay = (18, 26), recharge = (40, 55), slots = (6, 6), shots = 3, spread = (16, 24) },
-            new WeaponType { name = "Tirador", family = Family.Precise, about = "lenta y certera: corrige la dispersión", energy = (130, 180), charge = (28, 40), delay = (16, 24), recharge = (26, 38), slots = (3, 4), spread = (-7, -4) },
-            new WeaponType { name = "Batería", family = Family.Battery, about = "mucha energía, que tarda en volver", energy = (260, 340), charge = (10, 16), delay = (8, 12), recharge = (22, 32), slots = (4, 5), spread = (1, 4) },
-            new WeaponType { name = "Cargador", family = Family.Loaded, about = "muchas ranuras, recarga larga", energy = (90, 130), charge = (28, 38), delay = (9, 14), recharge = (62, 85), slots = (8, 10), spread = (2, 5) },
+            new WeaponType { name = "Ráfaga", family = Family.Rapid, energy = (90, 130), charge = (35, 50), delay = (2, 4), recharge = (32, 44), slots = (5, 7), spread = (6, 10) },
+            new WeaponType { name = "Dispersora", family = Family.Scatter, energy = (110, 150), charge = (28, 40), delay = (18, 26), recharge = (40, 55), slots = (6, 6), shots = 3, spread = (16, 24) },
+            new WeaponType { name = "Tirador", family = Family.Precise, energy = (130, 180), charge = (28, 40), delay = (16, 24), recharge = (26, 38), slots = (3, 4), spread = (-7, -4) },
+            new WeaponType { name = "Batería", family = Family.Battery, energy = (260, 340), charge = (10, 16), delay = (8, 12), recharge = (22, 32), slots = (4, 5), spread = (1, 4) },
+            new WeaponType { name = "Cargador", family = Family.Loaded, energy = (90, 130), charge = (28, 38), delay = (9, 14), recharge = (62, 85), slots = (8, 10), spread = (2, 5) },
 
             // ---- the better ones, from level 2 to 7; and those there is only one like, of level 8: high in all, and with something against them
-            new WeaponType { name = "Escolta", family = Family.Even, level = 2, about = "la inicial, mejor en todo", energy = (150, 190), charge = (45, 58), delay = (10, 12), recharge = (20, 26), slots = (4, 5) },
-            new WeaponType { name = "Veterana", family = Family.Even, level = 3, about = "nunca abre el tiro", energy = (230, 290), charge = (70, 90), delay = (9, 11), recharge = (18, 24), slots = (5, 6), spread = (-6, -4) },
-            new WeaponType { name = "Contrato", family = Family.Even, level = 4, about = "dos por vez", energy = (340, 420), charge = (110, 130), delay = (9, 12), recharge = (18, 24), slots = (6, 8), spread = (0, 2), shots = 2 },
-            new WeaponType { name = "Decana", family = Family.Even, level = 6, about = "gasta un cuarto menos", energy = (700, 820), charge = (210, 250), delay = (6, 8), recharge = (12, 18), slots = (10, 12), thirst = .75f },
-            new WeaponType { name = "Medida justa", family = Family.Even, level = 7, about = "rápida, certera y con lugar para todo", energy = (1000, 1150), charge = (320, 370), delay = (4, 6), recharge = (8, 12), slots = (12, 15), spread = (-6, -3) },
-            new WeaponType { name = "Zumbido", family = Family.Rapid, level = 2, about = "más ranuras y más carga que la Ráfaga", energy = (150, 190), charge = (60, 75), delay = (2, 3), recharge = (30, 40), slots = (6, 8), spread = (8, 12) },
-            new WeaponType { name = "Cosedora", family = Family.Rapid, level = 3, about = "todo lo que dispara rebota 3 veces", energy = (240, 300), charge = (85, 105), delay = (2, 3), recharge = (28, 36), slots = (7, 9), spread = (5, 8), always = new[] { new Module { bounces = 3 } } },
-            new WeaponType { name = "Torno", family = Family.Rapid, level = 5, about = "se acelera mientras no soltás el gatillo", cost = "Arranca muy lenta", energy = (520, 600), charge = (200, 240), delay = (1, 2), recharge = (20, 28), slots = (10, 12), spread = (6, 9), winds = true },
-            new WeaponType { name = "Enjambre", family = Family.Rapid, level = 6, about = "todo lo que dispara busca al enemigo", cost = "Abre mucho el tiro", energy = (720, 820), charge = (260, 300), delay = (2, 3), recharge = (18, 24), slots = (11, 14), spread = (24, 30), always = new[] { new Module { homes = 130, steady = .86f, sees = 150 } } },
-            new WeaponType { name = "Rito de sangre", family = Family.Rapid, level = 8, about = "no para nunca, y pega 12 más", cost = "Cada 10 disparos te saca 1 de vida", energy = (1500, 1500), charge = (600, 600), delay = (3, 3), recharge = (4, 4), slots = (18, 18), spread = (2, 2), always = new[] { new Module { harm = 12 } }, blood = 10 },
-            new WeaponType { name = "Abanico", family = Family.Scatter, level = 2, about = "cuatro a la vez", energy = (180, 220), charge = (45, 58), delay = (18, 24), recharge = (36, 48), slots = (8, 8), spread = (18, 26), shots = 4 },
-            new WeaponType { name = "Rompepuertas", family = Family.Scatter, level = 4, about = "cinco a la vez, bien juntos", cost = "Patea", energy = (380, 460), charge = (110, 135), delay = (20, 26), recharge = (34, 44), slots = (10, 10), spread = (12, 18), shots = 5, kick = 1.6f },
-            new WeaponType { name = "Corona", family = Family.Scatter, level = 5, about = "ocho a la vez, uno para cada lado", cost = "No se puede apuntar", energy = (560, 660), charge = (160, 190), delay = (20, 28), recharge = (30, 40), slots = (16, 16), shots = 8, always = new[] { new Module { fan = 180 } } },
-            new WeaponType { name = "Muralla", family = Family.Scatter, level = 7, about = "diez a la vez", cost = "Patea", energy = (1100, 1300), charge = (320, 380), delay = (14, 18), recharge = (20, 28), slots = (20, 20), spread = (24, 32), shots = 10, kick = 1.8f },
-            new WeaponType { name = "Diluvio", family = Family.Scatter, level = 8, about = "treinta a la vez, con todo lo demás altísimo", cost = "Los 30 salen siempre juntos, y te tiran para atrás", energy = (2400, 2400), charge = (700, 700), delay = (10, 10), recharge = (20, 20), slots = (30, 30), spread = (50, 50), shots = 30, kick = 5 },
-            new WeaponType { name = "Aguja", family = Family.Precise, level = 2, about = "más certera que el Tirador", energy = (170, 210), charge = (45, 55), delay = (15, 20), recharge = (24, 32), slots = (4, 4), spread = (-10, -7) },
-            new WeaponType { name = "Mirilla", family = Family.Precise, level = 3, about = "lo que dispara va el doble de rápido", energy = (250, 310), charge = (70, 90), delay = (14, 18), recharge = (22, 30), slots = (4, 5), spread = (-12, -8), always = new[] { new Module { speed = 2 } } },
-            new WeaponType { name = "Clavo", family = Family.Precise, level = 5, about = "atraviesa lo que tiene vida", energy = (560, 660), charge = (150, 180), delay = (18, 24), recharge = (20, 26), slots = (6, 7), spread = (-20, -14), always = new[] { new Module { pierces = true } } },
-            new WeaponType { name = "Sentencia", family = Family.Precise, level = 6, about = "cada disparo pega 30 más", cost = "Muy lenta, y patea", energy = (780, 900), charge = (220, 260), delay = (26, 34), recharge = (24, 30), slots = (7, 9), spread = (-25, -20), always = new[] { new Module { harm = 30 } }, kick = 1 },
-            new WeaponType { name = "Último argumento", family = Family.Precise, level = 7, about = "atraviesa, y cada disparo pega 20 más", energy = (1100, 1300), charge = (330, 380), delay = (10, 14), recharge = (12, 16), slots = (9, 11), spread = (-30, -25), always = new[] { new Module { harm = 20 }, new Module { pierces = true } } },
-            new WeaponType { name = "Acumulador", family = Family.Battery, level = 3, about = "mucha energía, que vuelve de a poco", energy = (600, 750), charge = (25, 35), delay = (8, 12), recharge = (20, 28), slots = (5, 6), spread = (1, 3) },
-            new WeaponType { name = "Dínamo", family = Family.Battery, level = 4, about = "gasta poco más de la mitad", energy = (700, 850), charge = (60, 80), delay = (8, 12), recharge = (20, 28), slots = (6, 8), spread = (1, 3), thirst = .6f },
-            new WeaponType { name = "Represa", family = Family.Battery, level = 5, about = "energía para los disparos más caros", energy = (1500, 1800), charge = (70, 90), delay = (8, 11), recharge = (18, 24), slots = (8, 10), spread = (0, 3) },
-            new WeaponType { name = "Central", family = Family.Battery, level = 7, about = "casi no se vacía", energy = (2600, 3000), charge = (160, 200), delay = (6, 9), recharge = (12, 18), slots = (12, 15), spread = (0, 2) },
-            new WeaponType { name = "Sol muerto", family = Family.Battery, level = 8, about = "la mayor reserva que hay", cost = "Solo carga guardada: en la mano no recupera nada", energy = (6000, 6000), charge = (900, 900), delay = (3, 3), recharge = (6, 6), slots = (20, 20), spread = (-5, -5), sleeps = true },
-            new WeaponType { name = "Cinta", family = Family.Loaded, level = 2, about = "más ranuras que el Cargador", energy = (150, 190), charge = (45, 58), delay = (8, 12), recharge = (58, 76), slots = (11, 13), spread = (2, 5) },
-            new WeaponType { name = "Rosario", family = Family.Loaded, level = 3, about = "una fila larga de disparos", energy = (240, 300), charge = (72, 92), delay = (7, 10), recharge = (54, 70), slots = (13, 15), spread = (2, 5) },
-            new WeaponType { name = "Biblioteca", family = Family.Loaded, level = 4, about = "lugar para probar de todo", energy = (360, 440), charge = (110, 135), delay = (6, 9), recharge = (50, 64), slots = (16, 18), spread = (2, 4) },
-            new WeaponType { name = "Letanía", family = Family.Loaded, level = 6, about = "dispara mucho antes de recargar", energy = (740, 860), charge = (230, 270), delay = (4, 6), recharge = (44, 56), slots = (21, 24), spread = (1, 4) },
-            new WeaponType { name = "Archivo total", family = Family.Loaded, level = 7, about = "más ranuras que ninguna de su nivel", cost = "Sigue tardando en recargar", energy = (1000, 1200), charge = (330, 380), delay = (3, 5), recharge = (40, 50), slots = (26, 28), spread = (0, 3) },
+            new WeaponType { name = "Escolta", family = Family.Even, level = 2, energy = (150, 190), charge = (45, 58), delay = (10, 12), recharge = (20, 26), slots = (4, 5) },
+            new WeaponType { name = "Veterana", family = Family.Even, level = 3, energy = (230, 290), charge = (70, 90), delay = (9, 11), recharge = (18, 24), slots = (5, 6), spread = (-6, -4) },
+            new WeaponType { name = "Contrato", family = Family.Even, level = 4, energy = (340, 420), charge = (110, 130), delay = (9, 12), recharge = (18, 24), slots = (6, 8), spread = (0, 2), shots = 2 },
+            new WeaponType { name = "Decana", family = Family.Even, level = 6, energy = (700, 820), charge = (210, 250), delay = (6, 8), recharge = (12, 18), slots = (10, 12), thirst = .75f },
+            new WeaponType { name = "Medida justa", family = Family.Even, level = 7, energy = (1000, 1150), charge = (320, 370), delay = (4, 6), recharge = (8, 12), slots = (12, 15), spread = (-6, -3) },
+            new WeaponType { name = "Zumbido", family = Family.Rapid, level = 2, energy = (150, 190), charge = (60, 75), delay = (2, 3), recharge = (30, 40), slots = (6, 8), spread = (8, 12) },
+            new WeaponType { name = "Cosedora", family = Family.Rapid, level = 3, energy = (240, 300), charge = (85, 105), delay = (2, 3), recharge = (28, 36), slots = (7, 9), spread = (5, 8), always = new[] { new Module { bounces = 3 } } },
+            new WeaponType { name = "Torno", family = Family.Rapid, level = 5, energy = (520, 600), charge = (200, 240), delay = (1, 2), recharge = (20, 28), slots = (10, 12), spread = (6, 9), winds = true },
+            new WeaponType { name = "Enjambre", family = Family.Rapid, level = 6, energy = (720, 820), charge = (260, 300), delay = (2, 3), recharge = (18, 24), slots = (11, 14), spread = (24, 30), always = new[] { new Module { homes = 130, steady = .86f, sees = 150 } } },
+            new WeaponType { name = "Rito de sangre", family = Family.Rapid, level = 8, energy = (1500, 1500), charge = (600, 600), delay = (3, 3), recharge = (4, 4), slots = (18, 18), spread = (2, 2), always = new[] { new Module { harm = 12 } }, blood = 10 },
+            new WeaponType { name = "Abanico", family = Family.Scatter, level = 2, energy = (180, 220), charge = (45, 58), delay = (18, 24), recharge = (36, 48), slots = (8, 8), spread = (18, 26), shots = 4 },
+            new WeaponType { name = "Rompepuertas", family = Family.Scatter, level = 4, energy = (380, 460), charge = (110, 135), delay = (20, 26), recharge = (34, 44), slots = (10, 10), spread = (12, 18), shots = 5, kick = 1.6f },
+            new WeaponType { name = "Corona", family = Family.Scatter, level = 5, energy = (560, 660), charge = (160, 190), delay = (20, 28), recharge = (30, 40), slots = (16, 16), shots = 8, always = new[] { new Module { fan = 180 } } },
+            new WeaponType { name = "Muralla", family = Family.Scatter, level = 7, energy = (1100, 1300), charge = (320, 380), delay = (14, 18), recharge = (20, 28), slots = (20, 20), spread = (24, 32), shots = 10, kick = 1.8f },
+            new WeaponType { name = "Diluvio", family = Family.Scatter, level = 8, energy = (2400, 2400), charge = (700, 700), delay = (10, 10), recharge = (20, 20), slots = (30, 30), spread = (50, 50), shots = 30, kick = 5 },
+            new WeaponType { name = "Aguja", family = Family.Precise, level = 2, energy = (170, 210), charge = (45, 55), delay = (15, 20), recharge = (24, 32), slots = (4, 4), spread = (-10, -7) },
+            new WeaponType { name = "Mirilla", family = Family.Precise, level = 3, energy = (250, 310), charge = (70, 90), delay = (14, 18), recharge = (22, 30), slots = (4, 5), spread = (-12, -8), always = new[] { new Module { speed = 2 } } },
+            new WeaponType { name = "Clavo", family = Family.Precise, level = 5, energy = (560, 660), charge = (150, 180), delay = (18, 24), recharge = (20, 26), slots = (6, 7), spread = (-20, -14), always = new[] { new Module { pierces = true } } },
+            new WeaponType { name = "Sentencia", family = Family.Precise, level = 6, energy = (780, 900), charge = (220, 260), delay = (26, 34), recharge = (24, 30), slots = (7, 9), spread = (-25, -20), always = new[] { new Module { harm = 30 } }, kick = 1 },
+            new WeaponType { name = "Último argumento", family = Family.Precise, level = 7, energy = (1100, 1300), charge = (330, 380), delay = (10, 14), recharge = (12, 16), slots = (9, 11), spread = (-30, -25), always = new[] { new Module { harm = 20 }, new Module { pierces = true } } },
+            new WeaponType { name = "Acumulador", family = Family.Battery, level = 3, energy = (600, 750), charge = (25, 35), delay = (8, 12), recharge = (20, 28), slots = (5, 6), spread = (1, 3) },
+            new WeaponType { name = "Dínamo", family = Family.Battery, level = 4, energy = (700, 850), charge = (60, 80), delay = (8, 12), recharge = (20, 28), slots = (6, 8), spread = (1, 3), thirst = .6f },
+            new WeaponType { name = "Represa", family = Family.Battery, level = 5, energy = (1500, 1800), charge = (70, 90), delay = (8, 11), recharge = (18, 24), slots = (8, 10), spread = (0, 3) },
+            new WeaponType { name = "Central", family = Family.Battery, level = 7, energy = (2600, 3000), charge = (160, 200), delay = (6, 9), recharge = (12, 18), slots = (12, 15), spread = (0, 2) },
+            new WeaponType { name = "Sol muerto", family = Family.Battery, level = 8, energy = (6000, 6000), charge = (900, 900), delay = (3, 3), recharge = (6, 6), slots = (20, 20), spread = (-5, -5), sleeps = true },
+            new WeaponType { name = "Cinta", family = Family.Loaded, level = 2, energy = (150, 190), charge = (45, 58), delay = (8, 12), recharge = (58, 76), slots = (11, 13), spread = (2, 5) },
+            new WeaponType { name = "Rosario", family = Family.Loaded, level = 3, energy = (240, 300), charge = (72, 92), delay = (7, 10), recharge = (54, 70), slots = (13, 15), spread = (2, 5) },
+            new WeaponType { name = "Biblioteca", family = Family.Loaded, level = 4, energy = (360, 440), charge = (110, 135), delay = (6, 9), recharge = (50, 64), slots = (16, 18), spread = (2, 4) },
+            new WeaponType { name = "Letanía", family = Family.Loaded, level = 6, energy = (740, 860), charge = (230, 270), delay = (4, 6), recharge = (44, 56), slots = (21, 24), spread = (1, 4) },
+            new WeaponType { name = "Archivo total", family = Family.Loaded, level = 7, energy = (1000, 1200), charge = (330, 380), delay = (3, 5), recharge = (40, 50), slots = (26, 28), spread = (0, 3) },
         };
 
         public static List<WeaponType> Of(Family f) { var l = new List<WeaponType>(Array.FindAll(All, t => t.family == f)); l.Sort((a, b) => a.level - b.level); return l; }
@@ -613,7 +615,7 @@ namespace Core
             foreach (var (x, y) in reached)
             {
                 int X = cx + x, Y = cy + y, i = Y * W + X; var kind = KindOf(mat[i]);
-                if (held[i] || mat[i] == (byte)Mat.Actor) continue;
+                if (held[i] || mat[i] == (byte)Mat.Actor) continue; if (kind == Kind.Powder && p.fastest == 0 && p.digs >= 10 && mat[i] != (byte)Mat.GoldDust) { Set(X, Y, Mat.Air); continue; }      // (what digs takes what is loose too; gold is for him)
                 if (kind == Kind.Static && Material.All[mat[i]].tough <= p.digs) Set(X, Y, Chance() < .3f ? Material.Rubble((Mat)mat[i]) : Mat.Air);
                 else if (kind == Kind.Powder || kind == Kind.Liquid) Throw(X, Y, x - 2 * dx, y - 2 * dy, (.5f + .9f * Chance()) * (r > 3 ? 1.6f - (float)Math.Sqrt(x * x + y * y) / r : 1));
             }
@@ -725,7 +727,7 @@ namespace Core
                 for (int x = -r; x <= r; x++)
                 {
                     int X = cx + x, Y = cy + y; if (x * x + y * y > r * (r + 1) || !In(X, Y)) continue;
-                    int i = Y * W + X; if (mat[i] != 0 && !held[i] && mat[i] != (byte)Mat.Actor && mat[i] != (byte)Mat.Sill) Set(X, Y, Mat.Air);
+                    int i = Y * W + X; if (mat[i] != 0 && !held[i] && mat[i] != (byte)Mat.Actor && mat[i] != (byte)Mat.Sill && mat[i] != (byte)Mat.Barrier) Set(X, Y, Mat.Air);
                 }
         }
     }

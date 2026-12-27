@@ -11,7 +11,7 @@ public sealed class Deco
 {
     public enum How : byte { Rests, Hangs, Fixed, Floats }
     public string kind; public int look, x, y; public bool flip; public How how; public object holds; public bool spent;      // where in the world its foot is; what one gets by taking it; and, of eggs, that nothing is left in them
-    public bool[] gone; public int less; internal float vy; internal int own = Random.Range(0, 1000), fell, grows; internal bool loose; public bool heap;      // which of its cells it has lost, and how many; and that it came down, soft as it was, and lies there
+    public bool[] gone; public int less; internal float vy; internal int own = Random.Range(0, 1000), fell, grows, hurt, fuse; internal float lit; internal int litU, litV; internal bool loose; public bool heap;      // which of its cells it has lost, and how many; and that it came down, soft as it was, and lies there
     public bool Altar => kind is "altar" or "cofre";       // what it holds floats over it, and it stays when that is taken
     public Decor.Pic Pic => heap ? Decor.Heap(kind, look) : Decor.Of(kind, look);
 }
@@ -71,21 +71,22 @@ public partial class App
     // it comes loose when what it was on is gone, or an explosion takes it off, and loses what explosions reach: what becomes of it then is in Falling.cs. Only those near him, as the rest of what goes on
     void Decorate()
     {
-        var all = decos; if (all == null || all.Count == 0) return; var (cx, cy) = Corner;
+        Flecks(); Rifts(); var all = decos; if (all == null || all.Count == 0) return; var (cx, cy) = Corner;
         for (int k = all.Count - 1; k >= 0; k--)
         {
             var d = all[k]; int x = d.x - cx, y = d.y - cy; if (Mathf.Abs(x - player.X) > 1300 || Mathf.Abs(y - player.Y) > 800 || !grid.In(x, y)) continue; var p = d.Pic; if (p == null) { all.RemoveAt(k); continue; }
-            int had = d.less; foreach (var b in grid.blasts) Torn(d, p, b.x - x, b.y - y, b.r * .8f); bool hit = d.less > had; if (d.less > p.full * .7f && d.holds == null) { all.RemoveAt(k); continue; }
-            if (d.kind == "obelisco") Stirs(d, x, y);
+            int had = d.less; if (d.kind != "tableta" && !(d.kind == "obelisco" && Rite_(d.x, d.y) is { Awake: true })) foreach (var b in grid.blasts) Torn(d, p, b.x - x, b.y - y, b.r * .8f); bool hit = d.less > had; if (d.less > p.full * .7f && d.holds == null && d.kind != "obelisco") { all.RemoveAt(k); continue; }
+            if (d.kind == "obelisco") { if (Stirs(d, p, x, y)) all.RemoveAt(k); continue; } if (d.kind == "tableta") continue;
+            if (Volatile(d, p, x, y)) { all.RemoveAt(k); continue; }
             if (d.kind == "huevos" && !d.spent) Wake(d, p, x, y, (steps + d.own) % 6 == 0);
             if (d.how >= Deco.How.Fixed) continue; if (!hit && !d.loose && (steps + d.own) % 14 != 0) continue;
-            if (!grid.Live(x, y)) continue; if (d.how == Deco.How.Hangs) { int up = y + p.ay + p.h, on = 0; for (int u = -2; u <= 2; u++) for (int v = -8; v < 5; v++) if (Ground_(x + u * Math.Max(1, p.w / 8), up + v)) { on++; break; } if (on > 0 && !(hit && Rootless(d, p))) continue; d.how = Deco.How.Rests; hit = true; }
+            if (!grid.Live(x, y)) continue; if (d.how == Deco.How.Hangs) { int up = y + p.ay + p.h, on = 0; for (int u = -2; u <= 2; u++) for (int v = -8; v < 5; v++) if (Ground_(x + u * Math.Max(1, p.w / 8), up + v)) { on++; break; } if (on > 0 && !(hit && Rootless(d, p))) continue; d.how = Deco.How.Rests; hit = true; if (Prop.Airy(d.kind)) { Crumble(d, p, x, y); all.RemoveAt(k); continue; } }
             // on something at two places of its foot at the least, or where its middle is
             bool Stands(int deep) { int on = 0; for (int u = -2; u <= 2; u++) for (int v = 1; v <= deep; v++) if (Ground_(x + u * p.w / 6, y - v)) { on += u == 0 ? 2 : 1; break; } return on >= 2; }
             bool stands = Stands(d.loose ? 1 : 6), soft = Prop.Softly(d.kind), stays = d.holds != null || Prop.Remains(d.kind); if (stands && !(hit && !soft && !stays)) { Lands(d); continue; }
             // (what only settles a little is as it was; the rest is an object from now on)
             if (!soft && !stays && !d.loose) { bool near = !hit; for (int v = 1; v <= 9 && near; v++) if (Stands(v)) break; else if (v == 9) near = false; if (!near) { all.RemoveAt(k); bodies.Fall(d.kind, d.look, d.flip, d.gone, x + (d.flip ? -(p.ax + p.w) : p.ax), y + p.ay); if (d.kind == "puntal") Unheld(x, y + p.ay + p.h); continue; } }
-            d.loose = true; d.vy = Mathf.Min(soft ? .7f : 6, d.vy + (soft ? .02f : Cells.Pull)); if (soft && Random.value < .3f && !Ground_(x + (d.own % 2 == 0 ? 1 : -1) * p.w / 3, y + p.h / 2)) { int sway = (int)Mathf.Sign(Mathf.Sin(steps * .05f + d.own)); d.x += sway; x += sway; } if (soft && Random.value > d.vy) continue; for (int n = Mathf.CeilToInt(d.vy); n > 0; n--) { d.y--; y--; d.fell++; if (y < 8) { all.RemoveAt(k); break; } if (Stands(1)) { Lands(d); break; } }
+            d.loose = true; d.vy = Mathf.Min(6, d.vy + Cells.Pull); for (int n = Mathf.CeilToInt(d.vy); n > 0; n--) { d.y--; y--; d.fell++; if (y < 8) { all.RemoveAt(k); break; } if (Stands(1)) { Lands(d); break; } }
         }
     }
     // the boards over a prop that is gone come down with it, and whatever was on them
@@ -99,21 +100,6 @@ public partial class App
     // most of its root is gone, whatever is left of the rock
     static bool Rootless(Deco d, Decor.Pic p) { if (d.gone == null) return false; int left = 0; foreach (var (u, v) in p.tops) for (int k = 0; k < 6 && v - k >= 0; k++) if (!d.gone[(v - k) * p.w + u] && p.p[(v - k) * p.w + u].a >= 128) { left++; break; } return left * 4 < p.tops.Count; }
 
-    // the obelisk: who touches it is hurt, once, and the ground about it is something else from then on. What, is in its place
-    static readonly Mat[] Turns_ = { Mat.Gold, Mat.Ice, Mat.Crystal, Mat.Uranium, Mat.Obsidian, Mat.Resin, Mat.Silver }; const int Reaches_ = 96;
-    void Stirs(Deco d, int x, int y)
-    {
-        if (!d.spent)
-        {
-            if (player.Dead || !hunted || Mathf.Abs(player.X + Player.Wide * .5f - x) > 13 || Mathf.Abs(player.Y - y) > 60) return; d.spent = true; d.grows = 1; player.By = "el obelisco"; player.Struck(18, Mathf.Sign(player.X + Player.Wide * .5f - x) * 3.4f, 2); Noise("explosion", new Vector2(x, y + 40)); waves.Add((x, y + 40, Reaches_, .6f, 0));
-            for (int s = -1; s <= 1; s += 2) actors.Add(ActorType.Of("deriva"), new Vector2(x + s * 46, y + 50));
-        }
-        // shortcut: saved while it spreads, it stops there; keep `grows` if it ever lasts more than a second
-        if (d.grows == 0 || d.grows > Reaches_) return; var with = Turns_[(uint)(d.x * 31 + d.y * 7) % Turns_.Length]; int r0 = d.grows, r1 = d.grows += 3; for (int v = -r1; v <= r1; v++) for (int u = -r1; u <= r1; u++)
-        {
-            int far = u * u + v * v; if (far < r0 * r0 || far >= r1 * r1 || !grid.In(x + u, y + 30 + v)) continue; var m = grid.Get(x + u, y + 30 + v); if (grid.Holds(x + u, y + 30 + v) || m is not (Mat.Rock or Mat.Dirt or Mat.Granite or Mat.Obsidian or Mat.Hewn)) continue; if (Skin.Hash(u + d.x, v + d.y, 3) < 1.25f - r1 / (float)Reaches_) grid.Set(x + u, y + 30 + v, with);
-        }
-    }
     static void Torn(Deco d, Decor.Pic p, int bx, int by, float r)
     {
         int x0 = d.flip ? -(p.ax + p.w) : p.ax; if (bx + r < x0 || bx - r > x0 + p.w || by + r < p.ay || by - r > p.ay + p.h) return;
@@ -122,7 +108,8 @@ public partial class App
     // what is in the eggs comes out: at a shot or fire among them, an explosion near by, or him treading too close
     void Wake(Deco d, Decor.Pic p, int x, int y, bool all)
     {
-        bool now = all && !player.Dead && hunted && Mathf.Abs(player.X + Player.Wide / 2 - x) < p.w / 2 + 7 && Mathf.Abs(player.Y - y) < 14 && Random.value < .05f; foreach (var b in grid.blasts) now |= (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < (b.r + 60) * (b.r + 60);
+        bool now = all && !player.Dead && hunted && Mathf.Abs(player.X + Player.Wide / 2 - x) < p.w / 2 + 7 && Mathf.Abs(player.Y - y) < 14 && Random.value < .05f; if (!now && Charged(d)) return;      // (those go off: see Volatile)
+        foreach (var b in grid.blasts) now |= (b.x - x) * (b.x - x) + (b.y - y) * (b.y - y) < (b.r + 60) * (b.r + 60);
         foreach (var s in shots.list) now |= s.by == null && Mathf.Abs(s.at.x - x) < p.w / 2 + 3 + Mathf.Abs(s.speed.x) * .5f && s.at.y > y - 4 && s.at.y < y + p.h + 3; for (int u = -p.w / 2; u <= p.w / 2 && !now && all; u += 5) for (int v = 1; v < p.h; v += 5) if (grid.In(x + u, y + v) && (grid.Get(x + u, y + v) is Mat.Fire or Mat.Lava)) now = true;
         if (!now) return; d.spent = true; d.look = 4 + d.own % 3; d.gone = null; d.less = 0; int many = Mathf.Clamp(p.w / 14, 1, 3); for (int n = 0; n < many; n++) { var a = actors.Add(ActorType.Of("larva"), new Vector2(x + (n - (many - 1) * .5f) * 12, y + 4)); if (a != null) { a.vy = 1.3f; a.held = 14; } } Noise("impacto", new Vector2(x, y + 5), .6f);
     }
@@ -130,7 +117,7 @@ public partial class App
     // after what is in the room, and before the liquid over it and the light
     void Decorated(Canvas pixels, int from, int to, int low, int top)
     {
-        var all = decos; if (all == null || all.Count == 0) return; var (cx, cy) = Corner; var (ax0, ay0, ax1, ay1) = About(); var mats = Core.Material.All;
+        Flecked(pixels, from, to, low, top); var all = decos; if (all == null || all.Count == 0) return; var (cx, cy) = Corner; var (ax0, ay0, ax1, ay1) = About(); var mats = Core.Material.All;
         foreach (var d in all)
         {
             var p = d.Pic; if (p == null) continue; int x = d.x - cx, y = d.y - cy, x0 = x + (d.flip ? -(p.ax + p.w) : p.ax); if (d.how == Deco.How.Floats) y += Mathf.RoundToInt(2.4f * Mathf.Sin(frames * .021f + d.own)); int y0 = y + p.ay; if (x0 >= ax1 || x0 + p.w <= ax0 || y0 >= ay1 || y0 + p.h <= ay0) continue;
@@ -143,6 +130,7 @@ public partial class App
             }
             if (d.Altar && !empty) Offered(d, x, y + Upon, pixels, from, to, low, top); else if (d.holds is Weapon) Shines(d, p, x0, y0, pixels, from, to, low, top); else if (d.holds is Part) Projected(d, x, y0 + p.h, pixels, from, to, low, top);
         }
+        Rites(pixels, from, to, low, top);
     }
 
     // what an altar holds, over it: it goes up and down a little, in a light of its own

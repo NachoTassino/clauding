@@ -25,11 +25,12 @@ public static class Skin
         Parallel.For(1, pictures.Length, m => { string file = System.IO.Path.Combine(Folder, (Mat)m + ".png"); if (Texture2D.Load(file) is Texture2D t && t.width == W && t.height == H) Take(m, t.GetPixels32()); else if (System.IO.File.Exists(file)) Program.Log("not a picture of 512 x 512: " + file); });
         for (int m = 1; m < pictures.Length; m++) if (Core.Material.All[m].kind == Kind.Powder) Cells.Looks[m] = pictures[m];
         // the energies: no longer one bright colour, but from their heart to their edge
-        Grain(Mat.Fire, .06f, 0x4a1007, 0x8f2b0b, 0xc65517, 0xe08a36, 0xf4cb84);
+        Grain(Mat.Fire, .06f, 0xff7a1e, 0xffa030, 0xffc850, 0xffe890, 0xffffff);
         Grain(Mat.Spark, .1f, 0x1f4a66, 0x3d7a99, 0x72abc0, 0xaed0d6, 0xeaf6f4);
         Grain(Mat.Magnet, .06f, 0x2a0f35, 0x4b1d5b, 0x713287, 0x9553a8, 0xc896d4);
         Grain(Mat.Frost, .08f, 0x4a6d78, 0x6d919a, 0x93b3b8, 0xb8cfd0, 0xe2eeec);
         Grain(Mat.Plasma, .1f, 0x3d1658, 0x6b2f90, 0x9a55bd, 0xc48cd9, 0xf0dcf4);
+        Grain(Mat.Barrier, .14f, 0x8a34d8, 0xb052f0, 0xd884ff, 0xf0bcff, 0xffffff);
         Grain(Mat.Radiation, .06f, 0x24380f, 0x42631c, 0x67912c, 0x91b84c, 0xd0e69a);
     }
     static void Take(int m, Color32[] p)

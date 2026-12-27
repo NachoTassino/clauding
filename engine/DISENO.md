@@ -529,7 +529,7 @@ M muestra el mapa entero (para probar). El portal lleva a otro mapa.
 - **Con terreno propio:** lago de aceite, islote en ácido, techo vencido, caja fuerte, las estatuas, cápsula tomada, la veta, fuga de frío, reactor enterrado, obelisco, pozo inundado, jardín, fumarola, bolsa de gas, estante de sodio, la celda.
 - **En las cuevas:** ejecución, tumbas, combate, osario, campamento muerto, chatarreros, puesta, medición.
 
-La bolsa de gas y la celda están selladas con tierra: hay que cavar. Las tablas del techo vencido caen con su carga si cae el puntal. El obelisco lastima una vez a quien lo toca y convierte la piedra de alrededor en otra cosa (oro, hielo, uranio...).
+La bolsa de gas y la celda están selladas con tierra: hay que cavar. Las tablas del techo vencido caen con su carga si cae el puntal. El obelisco (`Obelisk.cs`) ocupa una pantalla: despierta a 30 celdas, junta luz 3 segundos y suelta una oleada del abismo, cinco veces; cada una apaga una luz de la espiral de su tableta y mejora la recompensa, que llega por un portal al terminar o al irse. Despierto es irrompible y convierte en uranio una celda más de radio por segundo, hasta 500; dormido se rompe y vienen tres guardianes de nivel 3 o más. Las mega-estructuras (`Map.Megas`) son una capa aparte: las sortea, las cuenta y agrega hasta que hay dos. Lo que explota, se quema o cae entre la decoración está en `Volatile.cs`, una fila cada uno.
 
 ### Lo que se desprende
 

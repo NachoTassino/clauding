@@ -33,7 +33,7 @@ public partial class Actors
 {
     public readonly List<Actor> list = new List<Actor>(); readonly App app; Cells grid => app.grid; readonly Nav nav; readonly Cells of;
     public Actors(App app) { this.app = app; of = app.grid; nav = new Nav(of) { barred = app.Veiled, dread = app.Dread }; Remains.Clear(); }
-    const int Awake = 1500, Lies = 1500, Crowd = 160;     // cells from him at which they go on living; steps a body stays; and no more of them than so many
+    const int Awake = 1500, Lies = 1500, Crowd = 220;     // cells from him at which they go on living; steps a body stays; and no more of them than so many
     int steps;
 
     public Actor Add(ActorType type, Vector2 feet)
@@ -123,7 +123,7 @@ public partial class Actors
     // his foot gets to those before him, alive or not
     public bool Kicked(Rect r, int way)
     {
-        bool any = false; foreach (var a in list.ToArray()) { if (a.body != null) { any |= a.body.Kicked(r, way); continue; } if (a.Dead || a.X0 > r.xMax || a.X0 + a.W < r.x || a.y > r.yMax || a.y + a.H < r.y) continue; any = true; a.vx += way * 4 * Heft(a); a.vy += 2 * Heft(a); a.held = Mathf.Max(a.held, 12); Bleed(a, a.Middle, new Vector2(way, .3f), Drops(4)); Hurt(a, 4, null, true); }
+        bool any = false; foreach (var a in list.ToArray()) { if (a.body != null) { any |= a.body.Kicked(r, way); continue; } if (a.Dead || a.X0 > r.xMax || a.X0 + a.W < r.x || a.y > r.yMax || a.y + a.H < r.y) continue; any = true; a.vx += way * 7 * Heft(a); a.vy += 3 * Heft(a); a.held = Mathf.Max(a.held, 12); Bleed(a, a.Middle, new Vector2(way, .3f), Drops(4)); Hurt(a, 4, null, true); }
         return any;
     }
     void Calls(Actor a) { foreach (var b in list) if (b != a && !b.Dead && !b.Busy && !ActorType.Foes(a.type.side, b.type.side) && (b.Middle - a.Middle).magnitude < 300) { b.heed = a.heed; b.since = 0; b.patience = 600; b.state = Actor.State.Looks; b.way = null; } }

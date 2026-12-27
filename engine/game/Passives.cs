@@ -44,7 +44,7 @@ public partial class App
         return true;
     }
 
-    static readonly string[] Spook = { "..ooo..", ".owwwo.", "owkwkwo", "owkwkwo", "owwwwwo", "owwwwwo", "owowowo", ".o.o.o." };
+    static readonly string[] Spook = { "wwo...oww", "..o...o..", ".ooooooo.", "oowwwwwoo", "owkkrkkwo", ".owwwwwo.", "..ooooo..", "....w...." };
     void Companions()
     {
         void Dot(int x, int y, Color c, float much) { if (grid.In(x, y) && !Shots.Stops(grid, x, y)) { int i = y * W + x; pixels[i] = Color32.Lerp(pixels[i], c, much); } }
@@ -64,9 +64,9 @@ public partial class App
         }
         if (ghost != Vector2.zero)
         {
-            int gx = Mathf.FloorToInt(ghost.x) - 3, gy = Mathf.FloorToInt(ghost.y) + 4;
-            for (int r = 0; r < Spook.Length; r++) for (int c = 0; c < 7; c++) { char k = Spook[r][c]; if (k != '.') Dot(gx + c, gy - r, k == 'w' ? new Color(.86f, .9f, 1) : k == 'k' ? new Color(.1f, .08f, .2f) : new Color(.45f, .5f, .8f), k == 'k' ? 1 : .8f); }
-            Lamp(ghost, new Vector3(.35f, .4f, .7f));
+            int gx = Mathf.FloorToInt(ghost.x) - 4, gy = Mathf.FloorToInt(ghost.y) + 4;
+            for (int r = 0; r < Spook.Length; r++) for (int c = 0; c < 9; c++) { char k = Spook[r][c]; if (r == 0 && (Time.frameCount / 2 + c) % 3 == 0) k = '.'; if (k != '.') Dot(gx + c, gy - r, k == 'w' ? new Color(.74f, .79f, .82f) : k == 'k' ? new Color(.07f, .09f, .12f) : k == 'r' ? new Color(.4f, .95f, 1) : new Color(.36f, .41f, .46f), 1); }
+            Lamp(ghost, new Vector3(.25f, .6f, .7f));
         }
     }
 }

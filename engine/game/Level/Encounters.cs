@@ -19,8 +19,8 @@ public sealed partial class Map
     static Bit Beam(Mat mat, float from, float to, int low, int thick, float chance = 1) => new Bit { does = Does.Beam, mat = mat, from = from, to = to, low = low, high = thick, chance = chance };
 
     // often: against the others. wide, high, deep: of its hollow, and of its pool, in points. wall: built, of that; none, a cave. doors: how likely each of its two ways in. shut: behind soft earth that somebody has to dig.
-    // open: it is in a cave there already is, and has no ground of its own. islet: a rock in the middle of its pool. vein: a lump of that, in granite, in its wall
-    public sealed class Encounter { public string id; public float from, to = 1, often = 1, doors = .8f, islet; public (float lo, float hi) wide, high, deep, pool = (.3f, .7f); public Mat liquid, wall, vein; public bool open, shut; public Bit[] bits; }
+    // open: it is in a cave there already is, and has no ground of its own. islet: a rock in the middle of its pool. plinth: of the stone of the portal, in the middle of it, half as wide. vein: a lump of that, in granite, in its wall
+    public sealed class Encounter { public string id; public float from, to = 1, often = 1, doors = .8f, islet, plinth; public (float lo, float hi) wide, high, deep, pool = (.3f, .7f); public Mat liquid, wall, vein; public bool open, shut; public Bit[] bits; }
     const Does Rests = Does.Rests, Hangs = Does.Hangs, Lamp = Does.Lamp, Thing = Does.Thing, Walks = Does.Walks, Flies = Does.Flies;
     static Bit Gun(float from, float to, float good, float chance = 1, bool pool = false) => B(Does.Arm, "", from, to, 1, 1, chance, null, good, pool); static Bit Loot(float from, float to, int least, int most, float rare, float chance = 1, bool pool = false) => B(Does.Parts, "", from, to, least, most, chance, null, rare, pool);
 
@@ -53,9 +53,9 @@ public sealed partial class Map
         // buried on purpose. Not deep enough
         new Encounter { id = "reactor enterrado", from = .4f, wide = (38, 48), high = (12, 14), wall = Mat.Concrete, doors = .35f, bits = new[] {
             B(Rests, "reactor", .1f, .3f), Fill(Mat.Uranium, .02f, .4f, 0, 4), B(Does.Chest, "cofre", .72f, .85f, rare: 1), Loot(.55f, .65f, 1, 2, .6f), B(Rests, "ingeniero", -.7f, -.2f, 1, 2), B(Lamp, "Luz de emergencia", -.98f, -.9f, low: 48), B(Walks, "infectado_blindado|hinchado", -.3f, .7f, 1, 2), B(Rests, "generador|tablero", -.6f, -.3f, chance: .6f) } },
-        // nobody has touched it since
-        new Encounter { id = "obelisco", from = .3f, often = .9f, wide = (38, 52), high = (18, 22), bits = new[] {
-            B(Rests, "obelisco", -.06f, .06f), B(Rests, "losa", -.8f, -.4f, chance: .7f), B(Rests, "ofrenda", -.4f, -.2f), B(Rests, "ofrenda", .2f, .4f), B(Rests, "ingeniero", .35f, .6f, looks: new[] { 4, 6, 7 }), B(Rests, "estela", .6f, .85f), B(Rests, "huesos", -.9f, .9f, 1, 2) } },
+        // nobody has touched it since. A window wide, to fight in: see Obelisk.cs
+        new Encounter { id = "obelisco", from = .3f, often = .12f, wide = (108, 120), high = (40, 47), plinth = 11, doors = 1, bits = new[] {
+            B(Rests, "obelisco", 0, 0), B(Rests, "tableta", .14f, .15f), B(Rests, "losa", -.8f, -.4f, 1, 2), B(Rests, "ofrenda", -.3f, -.2f), B(Rests, "ofrenda", .25f, .35f), B(Rests, "ingeniero", .45f, .7f, looks: new[] { 4, 6, 7 }), B(Rests, "estela", .6f, .85f), B(Rests, "pilar", -.9f, -.65f), B(Rests, "huesos", -.9f, .9f, 1, 2) } },
         // a shaft with water up to its neck
         new Encounter { id = "pozo inundado", from = .12f, wide = (30, 38), high = (11, 14), deep = (24, 34), pool = (.24f, .76f), liquid = Mat.Water, bits = new[] {
             B(Rests, "ingeniero", .3f, .7f, looks: new[] { 1, 2, 6 }, pool: true), Gun(.4f, .6f, .5f, .7f, true), Loot(.3f, .7f, 1, 2, .5f, pool: true), B(Rests, "cristal-vivo", .2f, .8f, looks: new[] { 0, 6 }, pool: true), B(Flies, "medusa", 0, .4f, chance: .8f), B(Rests, "escalera", -.7f, -.6f, chance: .4f) } },
@@ -69,11 +69,29 @@ public sealed partial class Map
         // a shelf of glass, sodium on it, and water under it
         new Encounter { id = "estante de sodio", from = .2f, to = .95f, often = .9f, wide = (32, 42), high = (12, 14), deep = (3, 4), pool = (.25f, .75f), liquid = Mat.Water, wall = Mat.Tile, doors = .6f, bits = new[] {
             Beam(Mat.Sodium, -1.1f, 1.1f, 62, 6), B(Rests, "consola|taquilla", -.9f, -.65f), B(Rests, "tubo", .6f, .7f, looks: new[] { 3, 4 }, chance: .7f), Loot(.78f, .88f, 1, 2, .5f), B(Lamp, "Panel de techo", -.9f, -.7f, low: 40, chance: .8f), B(Walks, "infectado", -.9f, .9f, 1, 2) } },
+        // ---- places that are nothing but harm, or nearly
+        new Encounter { id = "charca de ácido", from = .08f, often = 1.2f, wide = (34, 50), high = (10, 14), deep = (3, 5), pool = (.22f, .78f), liquid = Mat.Acid, doors = .95f, bits = new[] {
+            B(Hangs, "saco", -.5f, .5f, 1, 3), B(Rests, "huesos", -.9f, .9f), B(Rests, "huevos", .72f, .92f, looks: new[] { 0, 1, 2 }), Loot(.8f, .92f, 1, 1, .3f, .5f), B(Hangs, "estalactita", -.8f, .8f, 1, 3) } },
+        new Encounter { id = "grieta de lava", from = .35f, often = 1.2f, wide = (32, 46), high = (12, 16), deep = (14, 20), pool = (.32f, .68f), liquid = Mat.Lava, doors = .95f, bits = new[] {
+            B(Rests, "respiradero", -.92f, -.6f), B(Rests, "respiradero", .6f, .92f), B(Hangs, "estalactita", -.7f, .7f, 2, 4), B(Flies, "dron_fuego|deriva", -.3f, .3f, chance: .4f) } },
+        new Encounter { id = "polvorín", from = .1f, often = 1.1f, wide = (34, 46), high = (10, 13), wall = Mat.Rusted, doors = .8f, bits = new[] {
+            B(Thing, "Barril explosivo", -.8f, .8f, 3, 5), Fill(Mat.Gunpowder, -.6f, .5f, 0, 2), B(Does.Crates, "", .5f, .7f, 2, 4), B(Rests, "generador", -.9f, -.7f), B(Lamp, "Luz de emergencia", -.98f, -.9f, low: 48), B(Walks, "torreta|petardo|infectado", .3f, .8f), Loot(.75f, .9f, 1, 2, .5f) } },
+        new Encounter { id = "sala inundada", from = .15f, often = 1, wide = (40, 54), high = (11, 14), deep = (3, 4), pool = (.15f, .85f), liquid = Mat.Water, wall = Mat.Tile, doors = .8f, bits = new[] {
+            B(Rests, "generador", .3f, .6f, pool: true), B(Flies, "medusa", -.3f, .3f, chance: .6f), B(Walks, "acaro_chispa", -.95f, -.8f, 1, 2), B(Lamp, "Tubo de techo", -.9f, .9f, 1, 2, low: 40), Loot(.86f, .95f, 1, 2, .4f) } },
+        new Encounter { id = "criadero de esporas", from = .08f, often = 1.2f, wide = (40, 58), high = (14, 19), bits = new[] {
+            B(Rests, "seta", -.8f, .8f, 3, 5, looks: new[] { 0, 1, 2 }), B(Hangs, "saco-luz", -.7f, .7f, 2, 4), B(Rests, "hongo", -.9f, .9f, 3, 6), Fill(Mat.FungusGas, -.6f, .6f, 2, 26), B(Walks, "hinchado|larva", -.6f, .6f, 1, 2), Loot(-.3f, .3f, 1, 1, .4f) } },
         // walled in, from outside
         new Encounter { id = "la celda", from = .35f, wide = (28, 36), high = (11, 13), wall = Mat.Concrete, shut = true, bits = new[] {
             B(Rests, "ingeniero", -.6f, -.3f, looks: new[] { 4, 6, 7 }), B(Rests, "huesos", -.2f, .8f, 2, 3), B(Walks, "segador|acechador|acechador_velo", .5f, .8f), Loot(-.1f, .2f, 1, 2, .7f), B(Rests, "camilla", .1f, .3f, chance: .6f), B(Rests, "ofrenda", -.8f, -.6f, looks: new[] { 1, 4 }) } },
 
         // ---- in the caves as they are
+        // the roof is waiting for somebody
+        new Encounter { id = "techo de agujas", from = .04f, open = true, often = 1.6f, wide = (30, 46), high = (9, 99), bits = new[] {
+            B(Hangs, "estalactita", -.9f, .9f, 6, 10), B(Rests, "huesos", -.6f, .6f, 1, 2), B(Rests, "ingeniero", -.4f, .4f, chance: .4f) } },
+        new Encounter { id = "respiraderos", from = .3f, open = true, often = 1.5f, wide = (30, 44), high = (8, 99), bits = new[] {
+            B(Rests, "respiradero", -.9f, .9f, 3, 4), B(Rests, "huesos", -.5f, .5f, chance: .6f) } },
+        new Encounter { id = "paso cerrado", from = .08f, open = true, often = 1.2f, wide = (32, 44), high = (7, 99), bits = new[] {
+            B(Thing, "Barricada", -.6f, -.4f), B(Thing, "Barril explosivo", -.2f, .6f, 2, 3), B(Rests, "generador", .6f, .85f), B(Walks, "torreta", .85f, .95f), B(Rests, "cartel-mina", -.95f, -.8f, looks: new[] { 0, 3 }) } },
         // the Company does not take people back
         new Encounter { id = "ejecución", from = .05f, open = true, wide = (34, 46), high = (8, 99), bits = new[] {
             B(Rests, "atado", -.7f, .3f, 2, 4), B(Rests, "bandera", .7f, .85f), B(Thing, "Bolsas de arena", .45f, .65f, chance: .7f), B(Rests, "ingeniero", -.8f, .2f, 0, 2, looks: new[] { 1, 2 }), B(Lamp, "Reflector de obra", .85f, .98f, chance: .8f), B(Rests, "linterna", -.2f, .5f, chance: .5f) } },
@@ -100,8 +118,8 @@ public sealed partial class Map
     public const int NearX = 20, NearY = 12;                         // from any of them to whatever else is built, in points
     void Places()
     {
-        var own = new List<Encounter>(); foreach (var e in Encounters) if (!e.open) own.Add(e); for (int k = own.Count - 1; k > 0; k--) { int j = dice.Of(0, k + 1); (own[k], own[j]) = (own[j], own[k]); }
-        int want = dice.Of(27, 34); for (int n = 0, put = 0; put < want && n < want * 2; n++)
+        var own = new List<Encounter>(); foreach (var e in Encounters) if (!e.open) own.Add(e); for (int k = own.Count - 1; k > 0; k--) { int j = dice.Of(0, k + 1); (own[k], own[j]) = (own[j], own[k]); } { int k = own.FindIndex(e => e.plinth > 0); (own[0], own[k]) = (own[k], own[0]); }      // (the largest first, while there is room)
+        int want = dice.Of(36, 44); for (int n = 0, put = 0; put < want && n < want * 2; n++)
         {
             var e = n < own.Count ? own[n] : Often(own); int w = (int)(e.wide.hi / 2) + 13, h = (int)((e.high.hi + e.deep.hi) / 2) + 6; (int x, int y) best = default; float most = float.MinValue;
             for (int t = 0, fit = 0; t < 500 && fit < 12; t++)
@@ -125,6 +143,7 @@ public sealed partial class Map
             Hollow(s, (x, y) => Math.Max(y - f - 1, built ? Math.Max(Math.Abs(x - mid) - half, f - d - y) : Math.Max(Math.Abs(x - mid) - half, f - .5f - d * MathF.Pow(Math.Max(0, 1 - MathF.Pow(Math.Abs(x - mid) / half, steep)), .7f) - y)), built ? 0 : .25f);
             if (e.islet > 0) s.stuff.Add(((x, y) => Math.Max(Math.Abs(x - mid) - e.islet / 2 - Math.Max(0, f - y) * .32f, y - f - .3f), 0));
         }
+        if (e.plinth > 0) { float mid = (x0 + x1) / 2f, half = e.plinth; s.stuff.Add(((x, y) => Math.Min(Math.Max(Math.Abs(x - mid) - half, y - f - .4f), Math.Max(Math.Abs(x - mid) - half - 4, y - f + .6f)) + (y < f - 2.6f ? 9 : 0) - Worn(x, y) * .2f, Core.Mat.Sill)); }      // (cut straight: the wear that is added to all of them is taken from it)
         foreach (int side in new[] { -1, 1 })
         {
             if (e.shut ? side != s.side : side != -s.side && !dice.Chance(e.doors)) continue; float ex = side < 0 ? x0 : x1;
@@ -141,7 +160,7 @@ public sealed partial class Map
     void Meet()
     {
         var reach = Reach(start, out _); var all = new List<(int x, int y)>(); for (int y = Edge + 3; y < Surface; y++) for (int x = Edge + 6; x < W - Edge - 6; x += 2) { int i = y * W + x; if (at[i] == 0 && at[i - W] != 0 && !float.IsInfinity(reach[i]) && y < top[x] - 14) all.Add((x, y)); }
-        var own = new List<Encounter>(); foreach (var e in Encounters) if (e.open) own.Add(e); int want = dice.Of(20, 27);
+        var own = new List<Encounter>(); foreach (var e in Encounters) if (e.open) own.Add(e); int want = dice.Of(28, 36);
         for (int n = 0; n < 400 && meets.Count < want && all.Count > 0; n++)
         {
             var e = meets.Count < own.Count && n < 200 ? own[(n + (seed & 7)) % own.Count] : Often(own); int kind = Array.IndexOf(Encounters, e); if (meets.Count < own.Count && n < 200 && meets.Exists(m => m.kind == kind)) continue; int half = (int)(dice.Of(e.wide.lo, e.wide.hi) / 2); (int x, int y) best = default; float most = -1;

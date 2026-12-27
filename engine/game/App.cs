@@ -576,7 +576,7 @@ public partial class App : Script
     }
     static readonly bool[] Hides = System.Array.ConvertAll(Core.Material.All, m => m.kind == Kind.Static || m.kind == Kind.Powder); static App() { Hides[(int)Mat.Actor] = false; }
     int rounds; const int Turns = 8;
-    int frames;                                       // frames drawn, for the threads that paint
+    readonly Flames flames = new Flames(); int frames;                                       // frames drawn, for the threads that paint
 
     public void Draw()
     {
@@ -610,7 +610,7 @@ public partial class App : Script
           int tile = -1; Mat wall = Mat.Air; bool built = false; for (int x = from; level != null && !built && x < to + Map.Point - 1; x += Map.Point) built = Papered(Mathf.Min(x, to - 1), y) != Mat.Air;
           for (int i = y * W + from, end = y * W + to; i < end; i++)
           {
-            byte m = grid.mat[i];
+            byte m = grid.mat[i]; if (m == (byte)Mat.Fire) m = 0;      // (seen as a whole, after the rest: see Flames)
             // air with nothing in it, as most of it is, goes by stretches
             if (m == 0 && holes && !built) { int n = Clean(grid.mat, i, end - i); n = Clean(grid.charge, i, n); n = Clean(own, i, n); if (n > 0) { pixels.Clear(i, n); i += n - 1; continue; } }
             // (where somebody built, there is a wall behind: the same for a whole point of the map)
@@ -662,7 +662,7 @@ public partial class App : Script
         var last_ = pixels; if (card) { over.Over(foot_, rows, W); for (int y = low; y < top; y++) System.Array.Clear(over.all, y * W + from - over.from, to - from); pixels = over; }
         actors.Draw(pixels, dark ? sight : null, glow, from, to, low, top, true);
         shots.Draw(pixels, grid, glow, dark ? sight : null);
-        blaze.Draw(pixels, grid, glow, dark ? sight : null); Gate(); Veils(); Companions();
+        flames.Draw(pixels, grid, dark ? sight : null, from, to, low, top, frames); blaze.Draw(pixels, grid, glow, dark ? sight : null); Gate(); Veils(); Companions();
         foreach (var c in sketch) pixels[c.Key.y * W + c.Key.x] = tones[(int)sketched << 8 | c.Value];
         if (measured != null)
         {

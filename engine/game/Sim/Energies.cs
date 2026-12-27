@@ -297,10 +297,13 @@ namespace Core
         }
 
         // more at once than it can bear, and all there is together goes off
+        const int Chain = 5; int chain, fission = -9999;
         void Excite(int x, int y, int much)
         {
             int i = y * W + x; Wake(x, y);
             if (life[i] + much < 250) { life[i] += (byte)much; return; }
+            // (one sets off the next, but not without end: a few, and then the rest only gets warm)
+            if (steps - fission > 300) chain = 0; if (chain >= Chain) { life[i] = 0; return; } chain++; fission = steps;
             int n = 0; long sx = 0, sy = 0; const int r = 20;
             for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r && Get(x + dx, y + dy) == Mat.Uranium) { n++; sx += x + dx; sy += y + dy; Set(x + dx, y + dy, Mat.Air); }
             Detonate((int)(sx / n), (int)(sy / n), (int)Math.Min(Largest, 11 + 3.1f * Math.Sqrt(n)), Mat.Radiation, n / 6, Mat.Fire);

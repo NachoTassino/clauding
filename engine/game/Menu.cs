@@ -293,18 +293,18 @@ public class Menu
 
     static Color Against(Func<Weapon, float> of, Weapon w, Weapon other, int better) { float more = other == null ? 0 : (float)Math.Round(of(w) - of(other), 2) * better; return more > 0 ? Good : more < 0 ? Bad : Color.white; }
     static string About(Weapon w) => "Nivel " + w.type.level + "  ·  " + WeaponType.Families[(int)w.type.family]; Weapon Hand => app.held < app.pack.arms.Length ? app.pack.arms[app.held] : null;
-    Vector2 Size(Weapon w) => new Vector2(Mathf.Max(400, 36 + Mathf.Max(Width(w.type.about, 16), w.type.cost == "" ? 0 : Width("Contra: " + w.type.cost, 16))), 104 + (w.type.cost == "" ? 0 : 20) + (w.fixed_ == null ? 0 : 24) + Numbers.Length * 25 + (w.slots.Length + 7) / 8 * 44 + 10);
+    Vector2 Size(Weapon w) => new Vector2(400, 82 + (w.fixed_ == null ? 0 : 24) + Numbers.Length * 25 + (w.slots.Length + 7) / 8 * 44 + 10);
     void Detail(Weapon w, Rect r, Weapon other)
     {
         Panel(r, false, 4);
-        Name_(w.type.name, r, 18, small < 1 ? 9 : 14, Hud.Amber); Say(r.x + 18, r.y + 39, About(w), Gold, 16); Say(r.x + 18, r.y + 60, w.type.about, Faint, 16);
-        float y = r.y + 92; if (w.type.cost != "") { Say(r.x + 18, r.y + 80, "Contra: " + w.type.cost, Bad, 16); y += 20; } if (w.fixed_ != null) { Thing(w.fixed_, new Rect(r.x + 16, y - 6, 24, 24)); Say(r.x + 46, y - 4, "Módulo fijo: " + w.fixed_.name, Gold, 17); y += 24; }
+        Name_(w.type.name, r, 18, small < 1 ? 9 : 14, Hud.Amber); Say(r.x + 18, r.y + 39, About(w), Gold, 16);
+        float y = r.y + 70; if (w.fixed_ != null) { Thing(w.fixed_, new Rect(r.x + 16, y - 6, 24, 24)); Say(r.x + 46, y - 4, "Módulo fijo: " + w.fixed_.name, Gold, 17); y += 24; }
         foreach (var (icon, name, of, says, better) in Numbers)
         {
             GUI.DrawTexture(new Rect(r.x + 18, y + 1, 18, 18), Picture(icon)); Say(r.x + 48, y, name, Faint);
             Say(r.x + 230, y, says(w), Against(of, w, other, better)); y += 25;
         }
-        Thing(w, new Rect(r.x + 306, y - 90, 84, 84));
+        Thing(w, new Rect(r.x + 306, r.y + 6, 84, 84));
         for (int i = 0; i < w.slots.Length; i++)
         {
             var s = new Rect(r.x + 20 + i % 8 * 45, y + 10 + i / 8 * 44, 36, 36);

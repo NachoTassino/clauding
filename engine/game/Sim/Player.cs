@@ -33,6 +33,7 @@ namespace Core
         public int Most => (Full + Vigor + Full / 2 * has[Perk.Organ]) / (has.Has(Perk.Glass) ? 2 : 1);      // the health he has when whole
         public bool Ends;                                 // once dead he stays so: the run is over (see App.Over)
         public string By = "", Cause = "";                // who may be striking him now; and what hurt him last
+        public int Held;                                  // the height a pod holds him at
         public bool Safe;                                 // nothing hurts him: in a pod
         public int Health { get; private set; } = Full;
         public void Whole(int more) { if (!Dead) Health = Math.Max(1, Math.Min(Most, Health + more)); }
@@ -146,6 +147,8 @@ namespace Core
         }
 
         // pushed by what he himself does, and not hurt
+        // what he fires pushes him back: for a moment his feet hold him less
+        int pushed; public void Recoil(float px, float py) { if (Dead || Safe || has.Has(Perk.Anchor)) return; if (px * px + py * py > .06f) pushed = 7; Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py * .7f)); }
         public void Thrust(float px, float py, bool lifts = false) { if (Dead || Safe || has.Has(Perk.Anchor)) return; Vx = Math.Max(-Thrown, Math.Min(Thrown, Vx + px)); Vy = Math.Max(-Thrown, Math.Min(Thrown, Vy + py)); flung |= px * px + py * py > (lifts ? .2f : 9); }
 
         // life taken from him for something: it shows, but the last of it is his
@@ -327,8 +330,8 @@ namespace Core
                 if (Fits(cx + d, cy) && Fits(cx + 3 * d, cy - steep)) { slip = d; Grounded = false; }
             // thrown by an explosion he goes on until he comes down, whatever he does with his legs
             if (Grounded && Vy <= 0 || s > .5f) flung = false;
-            float want = walk * Run * quick * (1 - .5f * s), grip = flung ? .02f : shoved > 0 ? Footing : Grounded ? stains.Has(Stain.Oil) ? .05f : .7f : .35f;
-            if (shoved > 0) shoved--;
+            float want = walk * Run * quick * (1 - .5f * s), grip = flung ? .02f : pushed > 0 ? .22f : shoved > 0 ? Footing : Grounded ? stains.Has(Stain.Oil) ? .05f : .7f : .35f;
+            if (shoved > 0) shoved--; if (pushed > 0) pushed--;
             Vx += Math.Max(-grip, Math.Min(grip, want - Vx));
 
             Vy -= Cells.Pull; if (s == 0 && Vy < 0 && has.Has(Perk.Nozzle)) Vy -= .4f * Cells.Pull;
@@ -354,7 +357,7 @@ namespace Core
             aloft = Grounded || s >= .5f ? 0 : aloft + 1;
             if (aloft == 0) Fuel = Math.Min(1, Fuel + 6f / tank);
             else if (!swim && aloft > Pause) Fuel = Math.Min(1, Fuel + .4f / tank);
-            Vy = Math.Max(-8, Vy);
+            Vy = Math.Max(-8, Vy); if (Safe) Vy = Math.Max(-1.5f, Math.Min(1.5f, Held - atY));      // (a pod holds him, whatever there is under it)
             if (wading)
             {
                 // up with the jump key held, as slowly as what is on him lets him; no blow throws him out of it either

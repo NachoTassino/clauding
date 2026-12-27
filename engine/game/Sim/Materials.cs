@@ -21,7 +21,9 @@ namespace Core
         // what the structures are built of and grown over with
         Resin, Plating, Concrete, Rusted, Tile, Hewn, Glazed, Sill,
         // what comes out of who is hurt
-        Blood }
+        Blood,
+        // force that stands: only gases go through it
+        Barrier }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
@@ -89,7 +91,7 @@ namespace Core
             new Material("jugador",Kind.Static,  3,     0,    0,    0,        0xf2efe6, 0),     // the cells the player stands on: see Player
             new Material("madera",  Kind.Static,  2.5f,  0,    0,    0,        0xa26b35, 30, 200, .25f, eaten: .03f, warms: 0.02f),    // lighter than water, like ice: as an object it floats
             new Material("lava",  Kind.Liquid,  6,     7,    .6f,  .05f,      0xf2681c, 70, harm: 100, hides: .88f, shines: 0xb8400f),
-            new Material("fuego",  Kind.Energy,    0,     0,    0,    0,        0xffa526, 120, harm: 25, life: 12, spread: 24, shines: 0xd9742a),
+            new Material("fuego",  Kind.Energy,    0,     0,    0,    0,        0xffa526, 120, harm: 25, life: 12, spread: 24, shines: 0xffb450),
             new Material("humo", Kind.Gas,     0,     0,    0,    0,        0x2c2b2b, 12, life: 50, spread: 70),
             new Material("vapor", Kind.Gas,     0,     0,    0,    0,        0x7f8a8d, 14, life: 110, spread: 100),
             new Material("ácido",  Kind.Liquid,  2.9f,  6,    .1f,  .1f,      0x8fee0a, 4, harm: 35, resists: 3, lasts: 18, hides: .36f),
@@ -201,6 +203,7 @@ namespace Core
             new Material("suelo vidriado", Kind.Static, 6.5f, 0, 0, 0,      0x34303a, 16, loosens: Mat.Gravel, tough: 11, melts: Mat.Lava, melting: 2, ease: .3f, warms: 0.12f),      // ground that melted under a fall and set again
             new Material("piedra del umbral", Kind.Static, 14, 0, 0, 0,     0x565063, 20, stands: 0, tough: 1000, warms: 0),      // about the way out: nothing here digs it, breaks it, melts it nor eats it
             new Material("sangre", Kind.Liquid, 4.1f, 6, .12f, .3f,         0x7a1014, 3, eaten: .06f, resists: 4, hides: .8f),      // water in all it does, but thicker
+            new Material("barrera de energía", Kind.Static, 14, 0, 0, 0,    0xd070ff, 34, stands: 0, tough: 1000, mirror: true, shines: 0xa050f0, warms: 0),      // of a projectile, for as long as it lasts: lasers come back off it
         };
     }
 }

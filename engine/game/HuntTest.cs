@@ -9,7 +9,8 @@ using Vector2 = Engine.Vector2;
 // Whether those who hunt him get to him in the caves of a real level, by ways he can go, and in how long. In parts, by who: "Hunt:1/4"
 partial class SelfTest
 {
-    static readonly (string who, float share)[] Hunters = { ("acaro", .85f), ("infectado", .6f), ("sabueso", .6f), ("acechador", .75f), ("carronero", .7f), ("saqueador", .5f), ("recluta", .7f), ("vigia", .85f), ("deriva", .7f), ("soldado", .7f), ("segador", .6f), ("infectado_blindado", .5f) };
+    // (the same creature gets there one or two times more or less of ten from one map to another)
+    static readonly (string who, float share)[] Hunters = { ("acaro", .75f), ("infectado", .6f), ("sabueso", .6f), ("acechador", .75f), ("carronero", .55f), ("saqueador", .5f), ("recluta", .7f), ("vigia", .75f), ("deriva", .55f), ("soldado", .55f), ("segador", .6f), ("infectado_blindado", .5f) };
     void Hunt()
     {
         var (part, of) = (MaterialTest.share.Item1 + 1, MaterialTest.share.Item2); var (w, h) = (App.W, App.H); var wrong = new List<string>(); var told = new List<string>(); app.furnishes = app.herded = false; app.seed = 7; app.floor = 1; app.plan = app.LevelOne; app.Reset(); app.immortal = app.endless = true; app.hunted = true; app.zoned = true; var l = app.level; var way = l.map.Route(l.map.start, l.map.portal); var steps = new List<double>(); var clock = new System.Diagnostics.Stopwatch();

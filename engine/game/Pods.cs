@@ -59,7 +59,7 @@ public partial class App
         if (pods == null || level == null) return; if (pods.told < 9999) pods.told++; if (pods.shuffles > 0 && --pods.shuffles == Pods.Shuffle / 3) { var other = perks.Offer(3, new System.Random(level.map.seed * 31 + level.number + pods.asked * 977)); for (int k = 0; k < 3; k++) pods.offers[k] = k < other.Count ? other[k] : null; }
         if (Inside)
         {
-            int k = pods.inside; var (x, y) = PodAt(k); player.Safe = true; walk = 0; swim = dive = jumped = firing = false; player.Vx = 0; player.Drawn = Mathf.Clamp(x - Player.Wide * .5f - player.X, -1.6f, 1.6f); pods.since++;
+            int k = pods.inside; var (x, y) = PodAt(k); player.Safe = true; player.Held = pods.foot[k] == int.MinValue ? player.Cy : y; walk = 0; swim = dive = jumped = firing = false; player.Vx = 0; player.Drawn = Mathf.Clamp(x - Player.Wide * .5f - player.X, -1.6f, 1.6f); pods.since++;
             if (pods.since == Pods.Works) Noise("capsula_brazo", Heart); if (pods.since == Pods.Gives) Give_(k); if (pods.since >= Pods.Ends) pods.inside = -1;
         }
         for (int k = 0; k < Podding; k++)

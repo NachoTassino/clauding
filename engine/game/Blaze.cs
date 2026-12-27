@@ -46,7 +46,7 @@ public class Blaze
 
     static readonly Color32[][] Ramps =
     {
-        Ramp(0xfffbe8, 0xffe9a0, 0xffbf4a, 0xff8420, 0xd8430e, 0x7a1c08), Ramp(0xffffff, 0xdff8ff, 0x9fe4ff, 0x58b4f0, 0x2f6cc0, 0x1a3468), Ramp(0xfaffd8, 0xe4ff8a, 0xa8f040, 0x5cc820, 0x2c7a14, 0x143c0c),
+        Ramp(0xfffbe8, 0xffe9a0, 0xffbf4a, 0xff9a2e, 0xff7a1c, 0xff5c10), Ramp(0xffffff, 0xdff8ff, 0x9fe4ff, 0x58b4f0, 0x2f6cc0, 0x1a3468), Ramp(0xfaffd8, 0xe4ff8a, 0xa8f040, 0x5cc820, 0x2c7a14, 0x143c0c),
     };
     static Color32[] Ramp(params uint[] c) { var all = new Color32[64]; for (int k = 0; k < 64; k++) { float t = k / 63f * (c.Length - 1); int a = Mathf.Min(c.Length - 2, (int)t); Color32 Of(uint v) => new Color32((byte)(v >> 16), (byte)(v >> 8), (byte)v, 255); all[k] = Color32.Lerp(Of(c[a]), Of(c[a + 1]), t - a); } return all; }
 
