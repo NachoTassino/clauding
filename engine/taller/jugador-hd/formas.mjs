@@ -1,11 +1,11 @@
 // The shapes the player in high definition is carved from: each is the distance to a surface, in points of the reference (its front, side and back share one scale).
 // x: outwards from the middle of the body; y: down; z: forwards. In the drawings x = 412 - (its x), z = (its x of the side one) - 400
 export const rmax = (a, b, r) => { if (r <= 0) return Math.max(a, b); const u = Math.max(r + a, 0), v = Math.max(r + b, 0); return Math.min(-r, Math.max(a, b)) + Math.hypot(u, v); };
-export const chamfer = (a, b, r) => Math.max(a, b, (a + b + r) * Math.SQRT1_2);
+export const chamfer = (a, b, r) => rmax(Math.max(a, b), (a + b + r) * Math.SQRT1_2, r * .5);
 export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k / 4; };
 export const both = (r, ...f) => (x, y, z) => { let d = f[0](x, y, z); for (let i = 1; i < f.length; i++) d = rmax(d, f[i](x, y, z), r); return d; }, bevel = (r, ...f) => (x, y, z) => { let d = f[0](x, y, z); for (let i = 1; i < f.length; i++) d = chamfer(d, f[i](x, y, z), r); return d; };
 export const any = (...f) => (x, y, z) => { let d = 1e9; for (const g of f) d = Math.min(d, g(x, y, z)); return d; }, melt = (k, ...f) => (x, y, z) => { let d = f[0](x, y, z); for (let i = 1; i < f.length; i++) d = smin(d, f[i](x, y, z), k); return d; };
-export const less = (f, g, r = 1) => { const o = (x, y, z) => rmax(f(x, y, z), -g(x, y, z), r); o.box = f.box; o.dark = f.dark; return o; }, grow = (f, t) => (x, y, z) => f(x, y, z) - t, mid = f => (x, y, z) => f(Math.abs(x), y, z);
+export const less = (f, g, r = 1) => { const o = (x, y, z) => rmax(f(x, y, z), -g(x, y, z), r); o.box = f.box; o.lines = f.lines; return o; }, grow = (f, t) => (x, y, z) => f(x, y, z) - t, mid = f => (x, y, z) => f(Math.abs(x), y, z);
 export const half = (f, side) => (x, y, z) => Math.max(f(x, y, z), side * z), beyond = (axis, at, sign = 1) => (x, y, z) => sign * (at - (axis === 'x' ? x : axis === 'y' ? y : z));
 
 // `facet`: with flat faces, and one more across each corner, the nearer to it the larger the number (2: none)
@@ -46,7 +46,7 @@ const norm = v => { const l = Math.hypot(...v); return v.map(t => t / l); };
 // a round thing: where its face is, which way it looks, its radius and how deep it goes. rim: a ring about a sunken face; steps: rings cut in it
 export function disc([cx, cy, cz], axis, R, deep, { rim = 0, sunk = 0, r = 2.2, rings = [], oval = 1 } = {}) {
   const [ax, ay, az] = norm(axis);
-  const f = (x, y, z) => { const dx = x - cx, dy = y - cy, dz = z - cz, h = dx * ax + dy * ay + dz * az, q = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - h * h)); let d = rmax(q - R, Math.max(h, -h - deep), r); if (rim) d = rmax(d, -rmax(q - (R - rim), -h - sunk, .8), 1); for (const [a, w, k] of rings) { const m = Math.abs(q - a) / (w * 2.2); if (m < 1 && h > -k - 2) d += k * .55 * (1 - m * m) ** 2; } return d; }; if (rings.length) f.dark = (x, y, z) => { const dx = x - cx, dy = y - cy, dz = z - cz, h = dx * ax + dy * ay + dz * az, q = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - h * h)); let k_ = 0; for (const [a, w, k] of rings) if (h > -k - 2) k_ = Math.max(k_, 1 - Math.abs(q - a) / (w * 2)); return k_ * .9; };
+  const f = (x, y, z) => { const dx = x - cx, dy = y - cy, dz = z - cz, h = dx * ax + dy * ay + dz * az, q = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - h * h)); let s = 0; if (rim) { s = Math.max(0, Math.min(1, (R - rim + 1.4 - q) / 2.8)); s = s * s * (3 - 2 * s) * sunk; } let d = rmax(q - R, Math.max((h + s) * (rim && Math.abs(q - R + rim) < 1.6 ? .7 : 1), -h - deep), r); return d; }; if (rings.length) f.lines = rings.map(([a, w, k]) => ({ view: 'o', at: [cx, cy, cz], axis: [ax, ay, az], R: a, w: Math.max(.6, w * 1.25), k: k + 2 }));
   const e = R + deep; f.box = [cx - e, cy - e, cz - e, cx + e, cy + e, cz + e]; return f;
 }
 export function rod(a, b, ra, rb = ra) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = u[0] ** 2 + u[1] ** 2 + u[2] ** 2, f = (x, y, z) => { const px = x - a[0], py = y - a[1], pz = z - a[2], t = Math.max(0, Math.min(1, (px * u[0] + py * u[1] + pz * u[2]) / l)); return Math.hypot(px - u[0] * t, py - u[1] * t, pz - u[2] * t) - ra - (rb - ra) * t; }; const m = Math.max(ra, rb); f.box = [0, 1, 2].map(k => Math.min(a[k], b[k]) - m).concat([0, 1, 2].map(k => Math.max(a[k], b[k]) + m)); return f; }
@@ -56,9 +56,9 @@ export function beam(a, b, wide, thick, { side = [0, 0, 1], r = 3, end = 1, cut 
   const f = (x, y, z) => { const p = [x - a[0], y - a[1], z - a[2]], h = p[0] * u[0] + p[1] * u[1] + p[2] * u[2], m = 1 + (end - 1) * Math.max(0, Math.min(1, h / l)), A = Math.abs(p[0] * s[0] + p[1] * s[1] + p[2] * s[2]) - wide / 2 * m, B = Math.abs(p[0] * t[0] + p[1] * t[1] + p[2] * t[2]) - thick / 2 * m, C = Math.max(-h, h - l); let d = rmax(A, B, r); if (cut) d = chamfer(A, B, cut); return rmax(d, C, r); };
   const e = Math.max(wide, thick); f.box = [0, 1, 2].map(k => Math.min(a[k], b[k]) - e).concat([0, 1, 2].map(k => Math.max(a[k], b[k]) + e)); return f;
 }
-// lines cut in a piece, as drawn over a view: only on the face that looks that way
-export function lined(f, view, lines, w = .7, deep = 2.2, centre = null) {
-  const L = lines.map(l => l.map(([a, y]) => [view === 's' ? a - 400 : 412 - a, y])), b = f.box, c = centre ?? (view === 's' ? (b[0] + b[3]) / 2 : (b[2] + b[5]) / 2);
-  const g = (x, y, z) => { const d = f(x, y, z); if (Math.abs(d) > deep + 3 || (view === 's' ? x < c : view === 'f' ? z < c : z > c)) return d; const p = view === 's' ? z : x; let m = 1e9; for (const l of L) for (let i = 0; i < l.length - 1; i++) { const [ax, ay] = l[i], [bx, by] = l[i + 1], ex = bx - ax, ey = by - ay, wx = p - ax, wy = y - ay, t = Math.max(0, Math.min(1, (wx * ex + wy * ey) / (ex * ex + ey * ey))); m = Math.min(m, Math.hypot(wx - ex * t, wy - ey * t)); } m /= w * 1.55; return m < 1 ? d + deep * .8 * (1 - m * m) ** 2 : d; }; g.box = b; const was = f.dark; g.dark = (x, y, z) => { const a = was ? was(x, y, z) : 0, k = Math.max(0, Math.min(1, (g(x, y, z) - f(x, y, z)) / (deep * .55))); return Math.max(a, k); }; return g;
+// lines cut in a piece, as drawn over a view: only on the face that looks that way. The page draws them, dot by dot, so that they are as fine from any distance; the shape only carries them
+export function lined(f, view, lines, w = .7, deep = 2, centre = null) {
+  const b = f.box, c = centre ?? (view === 's' ? (b[0] + b[3]) / 2 : (b[2] + b[5]) / 2), segs = lines.flatMap(l => l.slice(1).map((q, i) => [l[i], q].flatMap(([a, y]) => [view === 's' ? a - 400 : 412 - a, y])));
+  const g = (x, y, z) => f(x, y, z); g.box = b; g.lines = [...(f.lines ?? []), { view, c, w: Math.max(.6, w * 1.25), segs }]; return g;
 }
 export const boxed = (f, ...b) => { const g = (x, y, z) => f(x, y, z); g.box = b; return g; };
