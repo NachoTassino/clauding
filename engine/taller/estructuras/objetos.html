@@ -1,4 +1,4 @@
-<!DOCTYPE html><meta charset="utf-8"><body><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="comun.js"></script><script src="objetos.js"></script><script>
+<!DOCTYPE html><meta charset="utf-8"><body><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="comun.js"></script><script src="objetos.js"></script><script src="clases.js"></script><script>
 // to cells: drawn four times as large, each cell of the part that is most of it, lighter where a part ends above and dark where it passes over another, and in few colours
 const S=4,gl=new THREE.WebGLRenderer({antialias:false,alpha:true,preserveDrawingBuffer:true}),scene=new THREE.Scene(),ids=new Map(),flatId=(id,lit)=>{const k=id+(lit?1000:0);if(!ids.has(k))ids.set(k,new THREE.ShaderMaterial({side:2,uniforms:{i:{value:id/255},l:{value:lit?1:0}},vertexShader:'varying float z;void main(){vec4 m=modelViewMatrix*vec4(position,1.);z=-m.z;gl_Position=projectionMatrix*m;}',fragmentShader:'varying float z;uniform float i,l;void main(){gl_FragColor=vec4(i,clamp(z/200.,0.,1.),l,1.);}'}));return ids.get(k)};
 function make(k,n){
