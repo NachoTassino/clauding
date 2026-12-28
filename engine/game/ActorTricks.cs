@@ -14,13 +14,11 @@ public partial class Actors
     public static Proof Kind_(Projectile p) =>
         p.frees == Mat.Fire || p.trails == Mat.Fire || p.ray == Projectile.Ray.Heat ? Proof.Heat : p.frees == Mat.Frost || p.ray == Projectile.Ray.Frost || p.spills == Mat.Freezing ? Proof.Cold : p.frees == Mat.Spark || p.ray == Projectile.Ray.Arc || p.hums > 0 || p.look == Projectile.Look.Bolt ? Proof.Shock
         : p.spills is Mat.Acid or Mat.AcidVapour or Mat.Molecular ? Proof.Acid : p.frees == Mat.Plasma || p.cuts > 0 ? Proof.Plasma : p.eats > 0 ? Proof.None : p.blast > 0 ? Proof.Blast : Proof.Shots;
-    static float Takes(Actor a, Proof of, bool all = true) => of == Proof.None ? 1 : (((all ? a.type.proof : a.type.proof & ~Touched) | a.ward) & of) != 0 ? 0 : ((a.type.tough & of) != 0 ? .5f : 1) * ((a.type.weak & of) != 0 ? a.type.bane : 1);
-    // (those of before that bear fire, acid, electricity or cold bear to touch it, not to be shot with it)
-    const Proof Touched = Proof.Heat | Proof.Acid | Proof.Shock | Proof.Cold;
+    static float Takes(Actor a, Proof of) => of == Proof.None ? 1 : ((a.type.proof | a.ward) & of) != 0 ? 0 : ((a.type.tough & of) != 0 ? .5f : 1) * ((a.type.weak & of) != 0 ? a.type.bane : 1);
     int Bears(Actor a, int much, Proof of, Actor by, bool his)
     {
         var t = a.type; if (a.melting > 0) return 0; if (a.guarded > 0 && ((of | a.felt) & (Proof.Shock | Proof.Plasma)) == 0) { if (a.age % 4 == 0) app.shots.Ring(a.Middle, Math.Max(a.W, a.H) / 2 + 4, 0x7fd8ff); Told(a, his); return 0; }
-        float takes = Takes(a, of, t.pure); if (takes == 0) { if (a.flash == 0) for (int k = 0; k < 5; k++) app.exhaust.Spark(a.Middle + new Vector2(Random.Range(-.5f, .5f) * a.W, Random.Range(-.4f, .4f) * a.H), new Color(.7f, .72f, .8f), new Color(.2f, .2f, .3f)); Told(a, his); return 0; }
+        float takes = Takes(a, of); if (takes == 0) { if (a.flash == 0) for (int k = 0; k < 5; k++) app.exhaust.Spark(a.Middle + new Vector2(Random.Range(-.5f, .5f) * a.W, Random.Range(-.4f, .4f) * a.H), new Color(.7f, .72f, .8f), new Color(.2f, .2f, .3f)); Told(a, his); return 0; }
         much = Mathf.CeilToInt(much * takes * (a.open > 0 ? 2 : 1)); if (t.adapts && of != Proof.None && a.ward != of) { a.ward = of; app.shots.Ring(a.Middle, a.H / 2 + 6, Hues(of)); }
         if (a.armour > 0 && ((of | a.felt) & (Proof.Shock | Proof.Plasma)) == 0) { int kept = Math.Min(much, Mathf.CeilToInt(a.armour)); a.armour = Mathf.Max(0, a.armour - kept); much -= kept; if (kept > 0) { if (a.flash == 0) a.flash = 4; app.exhaust.Spark(a.Middle, new Color(1, .8f, .4f), new Color(.5f, .3f, .1f)); Told(a, his); } }
         return much;

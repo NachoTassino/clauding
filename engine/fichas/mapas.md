@@ -87,7 +87,7 @@
 - **reclutas** of (recluta 1 3), from 0.1, to 0.7, often 1.3, room 4, near puesto deposito
 - **vigias** of (vigia 1 2), from 0.05, to 0.9, often 1, room 4, flies, near puesto deposito mina
 - **derivas** of (deriva 1 3), from 0.15, to 1, often 1.4, room 5, flies, near portal laboratorio
-- **patrulla** of (soldado 1 2) (recluta 0 2) (soldado_escopeta 0 1), from 0.38, to 1, often 1.4, room 5, near puesto laboratorio
+- **patrulla** of (soldado 1 2) (recluta 0 2) (soldado_escopeta 0 1) (cabo 0 1), from 0.38, to 1, often 1.4, room 5, near puesto laboratorio
 - **quimicos** of (soldado_quimico 1 2), from 0.5, to 1, often 0.5, room 5, near laboratorio
 - **petardos** of (petardo 1 3), from 0.3, to 1, often 0.9, room 4, flies, near deposito
 - **torreta** of (torreta 1 1), from 0.25, to 1, often 0.8, room 4, near puesto deposito

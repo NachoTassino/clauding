@@ -45,7 +45,7 @@ Lo que las tablas no dicen, a mano. Un tema por título; cada `archivo.cs#palabr
 - Disparan con `game/ActorMoves.cs#void Fires(`; sus proyectiles están arriba de la tabla, en el mismo archivo.
 - Facciones: Carroñeros, Compañía, Máquinas, Plaga, Abismo, Piedras. Todas pelean con todas, salvo Plaga y Abismo entre sí; las Piedras no molestan a quien no las lastime.
 - Lo que hace una sola o dos (escudo, atravesar roca, prenderse, levantar muertos...) es un campo de su fila y un método en `game/ActorTricks.cs#bool Tricks(Actor a)`, `game/ActorTricks.cs#bool Does(Actor a)` o `game/ActorTricks.cs#void Wants(`. Plan y lista: `CRIATURAS.md`.
-- De qué es un golpe: `game/ActorTricks.cs#public static Proof Kind_(`. `proof` nada, `tough` la mitad, `weak` por `bane`. Solo con `pure` lo que resiste vale también para disparos de fuego, ácido, electricidad y frío.
+- De qué es un golpe: `game/ActorTricks.cs#public static Proof Kind_(`. `proof` nada, `tough` la mitad, `weak` por `bane`; vale igual para disparos, explosiones y lo que toca. Todas las máquinas aguantan disparos y explosiones, son débiles a electricidad y plasma, y estallan.
 - Quién pelea con quién, una por una: `game/ActorTricks.cs#public static bool Foes(`; `wild` es contra todos.
 - Morir deja un cuerpo con física, que se puede seguir cortando: `game/Remains.cs`.
 - Dónde aparecen: los grupos de `mapas.md`, las estructuras (`game/Level/Sites.cs`) y el obelisco (`game/Obelisk.cs`).

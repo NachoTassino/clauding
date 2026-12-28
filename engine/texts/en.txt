@@ -602,7 +602,6 @@ Explota = Explodes
 Descarga = Discharge
 Al morir suelta = Leaves when it dies
 lo cava = digs through it
-Resiste = Resists
 fuego = fire
 frío = cold
 Pelea con = Fights

@@ -8,6 +8,7 @@
   - Plaga: enjambre, garrapata, esporado, vector, sembrador, señuelo, heredero, fabulador y el cónclave.
   - Máquinas: rodador, reparadores, cangrejo de chatarra, bobina, ponedora, compactador, nodo y reactor andante.
 - Cada golpe es de una clase (disparo, explosión, fuego, ácido, electricidad, frío, plasma o láser), y hay criaturas inmunes, resistentes o débiles a cada una.
+- Las criaturas de antes siguen las mismas reglas: las máquinas aguantan disparos y explosiones, son débiles a la electricidad y al plasma, y estallan al morir; casi todo el abismo es inmune a algo; los infectados contagian a los humanos que matan, y varias de la plaga envenenan; el verdugo manda a los suyos.
 - El jugador tiene un modelo nuevo, calcado de las referencias: cintura más angosta, pecho en relieve, hombreras y placas con su forma. Se mueve igual que antes.
 - 52 módulos modificadores nuevos: 20 efectos distintos, cada uno con su contraparte, y la contraparte que les faltaba a los que ya había.
   - Trayectoria: más gravedad y antigravedad, propulsión y resistencia, ondulante y línea recta, giro antihorario y horario, guía manual y errático, evasivo.

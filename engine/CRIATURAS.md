@@ -68,5 +68,5 @@ Las ocho máquinas resisten disparos y explosiones, son débiles a electricidad 
 
 ## 4. Decisiones
 
-- **Las 10 máquinas de antes quedan como estaban**: el usuario no contestó si pasan a la regla nueva. Es una línea en `ActorTypes.cs`.
+- **Las de antes siguen las mismas reglas** (pedido, 2026-12-28). Máquinas: aguantan disparos y explosiones, son débiles a electricidad y plasma, estallan. A lo que cada una es inmune, lo es también como disparo. Abismo: casi todas inmunes a algo (coro, explosiones; espejo y ojo, plasma y láser; leviatán, ácido; el que espera, frío; catedral, fuego y ácido). Plaga: los infectados, la madre y el cónclave contagian a los humanos que matan; ácaros, acechadores, ciempiés, escupidor y madre envenenan. Compañía: el verdugo manda como el cabo, y las patrullas pueden traer uno.
 - **Aparecen en el nivel 1** las de nivel 1 a 3, con la misma cantidad de grupos que antes. Las de nivel 4 y 5 quedan para los próximos mapas, como ya pasaba, salvo las del abismo, que también salen en las oleadas del obelisco.
