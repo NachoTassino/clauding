@@ -217,7 +217,7 @@ public partial class Actors
     void Rising(Actor a, int at)
     {
         if (!a.body.Entire) { a.rising = 0; return; } if (a.rising < Actor.Gets) { a.body.Lift(a.rising++ / (float)Actor.Gets, a.stands); a.still = 0; return; }
-        a.body.Gone(); list.RemoveAt(at); var b = Add(a.into ?? a.type, a.stands); if (b == null) return; b.look = a.look; b.facing = a.facing; b.risen = true; b.wronged = a.wronged; b.life = b.type.life * .5f; b.cool = 30; if (There) { b.him = true; b.heed = Him; b.since = 0; b.state = Actor.State.Hunts; } app.Noise("enemigo_alerta", b.Middle);
+        a.body.Gone(); list.RemoveAt(at); var b = Add(a.into ?? a.type, a.stands); if (b == null) return; b.look = a.look; b.facing = a.facing; b.risen = true; b.wronged = a.wronged; b.life = b.type.life * .5f; b.cool = 30; if (There && (a.into == null && a.type.rises || Clear(b.Middle, Him))) { b.him = true; b.heed = Him; b.since = 0; b.state = Actor.State.Hunts; } app.Noise("enemigo_alerta", b.Middle);
     }
     // of what is long, where on its way a place so far behind its head is, and how it lies there
     static (Vector2, float) Lain(Actor a, float back) { var p = On(a, back).p; var to = On(a, Mathf.Max(0, back - 4)).p - On(a, back + 4).p; return (p, to.sqrMagnitude < .1f ? a.tilt : Mathf.Atan2(to.y * a.facing, to.x * a.facing) * Mathf.Rad2Deg); }
