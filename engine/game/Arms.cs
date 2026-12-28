@@ -21,7 +21,7 @@ public partial class App
     const float Muzzle = 13;                         // cells from his shoulder
 
     public const int Chest = 23, Low = 13;             // how high what he holds is, over his feet; and with his knees bent
-    Vector2 Shoulder => player.Down ? new Vector2(player.X + Player.Wide * .5f + player.Falls * 5, player.Y + 6) : new Vector2(player.X + Player.Wide * .5f, player.Y + (player.Ducked ? Low : Chest));
+    Vector2 Shoulder => player.Down ? new Vector2(player.X + Player.Wide * .5f + player.Falls * 5, player.Y + 6) : new Vector2(player.X + Player.Wide * .5f, player.Y + (player.Over ? player.High - (player.Ducked ? Low : Chest) : player.Ducked ? Low : Chest));
     internal Vector2 Aim { get { var way = target - Shoulder; return way.magnitude < 1 ? new Vector2(figure.Facing, 0) : way.normalized; } }
 
     public static readonly string[] Drawings =

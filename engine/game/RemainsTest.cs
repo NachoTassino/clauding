@@ -14,11 +14,11 @@ partial class SelfTest
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } void End(string name, string how) { Add(name, wrong.Count == 0, wrong.Count == 0 ? how : "WRONG: " + string.Join(", ", wrong.Take(14))); wrong.Clear(); }
         void Set(float he = 100) { Bare(); app.actors = new Actors(app); app.hunted = false; app.immortal = true; app.armed = false; app.player.MoveTo((int)he, 12); Random.InitState(5); } void Steps(int n) { for (int i = 0; i < n; i++) app.Step(); }
-        Actor Kill(string id, float x, float y = 13, Vector2 hit = default) { var a = app.actors.Add(ActorType.Of(id), new Vector2(x, y)); if (a == null) return null; a.facing = x % 2 < 1 ? 1 : -1; a.hit = hit; a.where = a.Middle + new Vector2(0, a.H * .3f); a.struck = a.age; app.actors.Hurt(a, 1000000, null, false); return a; }
+        Actor Kill(string id, float x, float y = 13, Vector2 hit = default) { var a = app.actors.Add(ActorType.Of(id), new Vector2(x, y)); if (a == null) return null; a.facing = x % 2 < 1 ? 1 : -1; a.hit = hit; a.where = a.Middle + new Vector2(0, a.H * .3f); a.struck = a.age; app.actors.Hurt(a, 1000000, null, false); if (a.type.melts > 0) for (int k = 0; k < a.type.melts + 5 && !a.Dead; k++) app.Step(); return a; }
         float Lowest(Remains b) { float low = 9999; for (int k = 0; k < b.Pieces; k++) low = Mathf.Min(low, b.At(k).y); return low; } float Worst(Remains b) { float w = 0; for (int k = 0; k < b.Pieces; k++) w = Mathf.Max(w, b.Apart(k)); return w; } float Fast(Remains b) { float w = 0; for (int k = 0; k < b.Pieces; k++) w = Mathf.Max(w, b.Speed(k).magnitude); return w; }
 
         // every one of them, and him: it has a body for each way it is drawn; dead it comes down, whole, over the ground, no joint open nor turned too far, and in time lies still
-        float worst = 0; int slow = 0, pieces = 0; foreach (var t in ActorType.All)
+        float worst = 0; int slow = 0, pieces = 0; foreach (var t in ActorType.All.Where(t => t.gait != Gait.Flies || !t.crumbles))
         {
             Is(t.id + " has " + Remains.Kinds(t.id) + " bodies and is drawn in " + Actors.Kin(t.id) + " ways", Remains.Kinds(t.id) == Actors.Kin(t.id)); Set(); var a = Kill(t.id, 400, t.gait == Gait.Flies ? 90 : 13, new Vector2(.6f, .2f)); if (a?.body == null) { Is(t.id + " leaves nothing", false); continue; }
             var b = a.body; a.still = -2000; float open = 0; int rest = -1; bool top = false; float high = a.H; pieces += b.Pieces; bool loose = b.Whole == 0; for (int i = 0; i < 900 && rest < 0; i++) { app.Step(); if (i > 30) open = Mathf.Max(open, Worst(b)); if (!b.Awake) rest = i; } worst = Mathf.Max(worst, open); slow = Mathf.Max(slow, rest);

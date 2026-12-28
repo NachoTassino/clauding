@@ -100,15 +100,40 @@
 - **caidos** of (infectado_blindado 1 2) (infectado 0 1), from 0.5, to 1, often 0.9, room 4, near derrumbe puesto
 - **ardiente** of (infectado_ardiente 1 2), from 0.55, to 1, often 0.6, room 4
 - **medusas** of (medusa 1 2), from 0.4, to 1, often 0.7, room 6, flies
-- **golem frio** of (golem_hielo 1 1), from 0.5, to 1, often 0.4, room 7, stone Granite
-- **golem** of (golem 1 1), from 0.62, to 1, often 0.6, room 7, stone Granite
-- **golem claro** of (golem_cristal 1 1), from 0.7, to 1, often 0.4, room 7, stone Obsidian
+- **golem frio** of (golem_hielo 1 1), from 0.5, to 1, often 0.6, room 7, stone Granite
+- **golem** of (golem 1 1), from 0.62, to 1, often 0.9, room 7, stone Granite
+- **golem claro** of (golem_cristal 1 1), from 0.7, to 1, often 0.6, room 7, stone Obsidian
 - **ciempies** of (ciempies 1 1), from 0.55, to 1, often 0.6, room 3, stone Dirt
 - **escupidores** of (escupidor 1 1) (larva 0 3), from 0.7, to 1, often 0.6, room 5, near nido
 - **segador** of (segador 1 1), from 0.78, to 1, often 0.6, room 5
 - **jauria grande** of (sabueso_alfa 1 1) (sabueso 2 3), from 0.75, to 1, often 0.6, room 6
 - **minero** of (minero 1 1), from 0.45, to 1, often 0.3, room 6, near mina
 - **coro** of (coro 1 1), from 0.8, to 1, often 0.6, room 7, flies, near portal
+- **enjambre** of (enjambre 1 2), from 0.03, to 0.9, often 0.9, room 4, flies, near nido
+- **garrapatas** of (garrapata 2 4), from 0.05, to 1, often 1.1, near nido
+- **esporados** of (esporado 1 2), from 0.06, to 0.9, often 0.9, room 4
+- **rodadores** of (rodador 1 2), from 0.06, to 0.95, often 0.9, room 4, near taller deposito
+- **escuadra** of (cabo 1 1) (soldado 1 2) (escudero 0 1) (medico 0 1) (recluta 0 1), from 0.4, to 1, often 0.9, room 6, near puesto laboratorio
+- **avanzada** of (escudero 1 1) (soldado 1 2), from 0.45, to 1, often 0.6, room 5, near puesto
+- **zapadores** of (zapador 1 1) (recluta 0 1), from 0.4, to 1, often 0.5, room 5, near mina derrumbe
+- **vectores** of (vector 1 2), from 0.4, to 1, often 0.7, room 4, near laboratorio
+- **sembrador** of (sembrador 1 1), from 0.35, to 1, often 0.6, room 4, near nido
+- **cangrejos** of (cangrejo 1 1) (reparador 0 2), from 0.35, to 1, often 0.7, room 5, near taller deposito
+- **bobinas** of (bobina 2 2), from 0.4, to 1, often 0.6, room 6, near laboratorio taller
+- **ponedoras** of (ponedora 1 1), from 0.35, to 1, often 0.5, room 5, near mina
+- **asalto** of (asalto 3 3), from 0.7, to 1, often 0.5, room 8, flies, near puesto
+- **adiestrador** of (adiestrador 1 1), from 0.65, to 1, often 0.5, room 5, near puesto
+- **portador** of (portador 1 1) (soldado 0 2), from 0.72, to 1, often 0.4, room 5, near portal laboratorio
+- **fusilero** of (fusilero_grieta 1 1), from 0.75, to 1, often 0.4, room 5, near portal laboratorio
+- **gravitador** of (gravitador 1 1) (soldado 0 1), from 0.7, to 1, often 0.4, room 6, near laboratorio
+- **ausente** of (ausente 1 1), from 0.7, to 1, often 0.5, room 5, near portal
+- **geometria** of (geometria 1 1), from 0.78, to 1, often 0.5, room 8, flies, stone Obsidian
+- **nudo** of (nudo 1 1), from 0.75, to 1, often 0.5, room 7, flies, near portal
+- **senuelo** of (senuelo 1 1), from 0.6, to 1, often 0.7, room 3, near derrumbe mina
+- **heredero** of (heredero 1 1) (infectado 0 2), from 0.65, to 1, often 0.6, room 4
+- **fabulador** of (fabulador 1 1), from 0.7, to 1, often 0.5, room 5
+- **compactador** of (compactador 1 1), from 0.65, to 1, often 0.3, room 7, near mina deposito
+- **nodo** of (nodo 1 1) (vigia 1 2) (dron_hielo 0 1), from 0.65, to 1, often 0.5, room 6, flies, near deposito
 - **prisma** of (prisma 1 1), from 0.8, to 1, often 0.6, room 8, flies, stone Obsidian
 
 ## Decoración: `Map.Growths`

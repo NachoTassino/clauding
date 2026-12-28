@@ -1,7 +1,7 @@
 // Pictures of a creature, without opening any window, and the sheets the game reads. Needs Chrome.
 //   node foto.mjs <file> <form> <out.png>                 its character sheet: views, what it does, and how it looks in the game
 //   node foto.mjs <file> <form> <out.png> '<rows json>'   other rows (see lamina.js)
-//   node foto.mjs export <file> <folder>                  every form and variant of it into <folder> (art/actors), and its lines of actors.txt
+//   node foto.mjs export <file> <folder> [forms]          every form (or only those, with commas between) and variant of it into <folder> (art/actors), and its lines of actors.txt
 //   node foto.mjs body jugador <out.bin>                 the player's body, part by part, for the game to move (art/actors/jugador.bin)
 //   node foto.mjs pieces <file> <folder>                  the pieces that the body of each comes to when it dies, and their lines of bodies.txt
 //   node foto.mjs video <file> <form> <out.png> <act>     twelve moments of what it does, big and as in the game
@@ -19,7 +19,7 @@ try {
   const piece = (k, d) => { const c = Buffer.concat([Buffer.from(k), d]), b = Buffer.alloc(8 + c.length); b.writeUInt32BE(d.length); c.copy(b, 4); b.writeUInt32BE(zlib.crc32(c), 4 + c.length); return b; }, png = (px, W, H) => { const raw = Buffer.alloc((W * 4 + 1) * H); for (let y = 0; y < H; y++) px.copy(raw, y * (W * 4 + 1) + 1, y * W * 4, (y + 1) * W * 4); const head = Buffer.alloc(13); head.writeUInt32BE(W); head.writeUInt32BE(H, 4); head[8] = 8; head[9] = 6; return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), piece('IHDR', head), piece('IDAT', zlib.deflateSync(raw, { level: 9 })), piece('IEND', Buffer.alloc(0))]); };
   if (mode === 'export') {
     const out = args[1], txt = path.join(out, 'actors.txt'); let lines = fs.existsSync(txt) ? fs.readFileSync(txt, 'utf8').split(/\r?\n/).filter(Boolean) : [];
-    for (const form of await run('return taller.LIST.map(l=>l.form)')) {
+    for (const form of (await run('return taller.LIST.map(l=>l.form)')).filter(f => !args[2] || args[2].split(',').includes(f))) {
       const many = await run(`taller.open('${form}');await new Promise(r=>setTimeout(r,900));return taller.variants().length`); const its = n => [form, form + '_links'].includes(n.split('-')[0]); lines = lines.filter(l => !its(l.split(' ')[0])); for (const f of fs.readdirSync(out)) if (f.endsWith('.png') && its(f.slice(0, -4))) fs.unlinkSync(path.join(out, f));
       const save = async (what, i, name) => { const s = await run(`const{px,...m}=taller.${what}(taller.variants()[${i}]);let s='';for(let k=0;k<px.length;k+=32768)s+=String.fromCharCode(...px.subarray(k,k+32768));return{...m,px:btoa(s)}`), px = Buffer.from(s.px, 'base64'); fs.writeFileSync(path.join(out, name + '.png'), png(px, s.W, s.H)); lines.push([name, s.w, s.h, s.ax, s.ay, s.step, ...(s.at || [])].join(' ')); return s; };
       for (let i = 0; i < many; i++) { const end = i ? '-' + String(i + 1).padStart(2, '0') : '', s = await save('sheet', i, form + end); if (await run('return !!taller.mite.links')) await save('links', i, form + '_links' + end); if (!i) console.log(form, s.w + 'x' + s.h, 'x', many, 'step', s.step); } }
@@ -27,7 +27,7 @@ try {
   } else if (mode === 'pieces') {
     // (as Remains.cs reads it) <name>-NN.png, the pieces side by side on their feet; and its line: the name, how many, and of each its size, where it is from the feet of the whole, which one holds it (-1: none), where, and how far it turns, in degrees
     const out = args[1], txt = path.join(out, 'bodies.txt'); fs.mkdirSync(out, { recursive: true }); let lines = fs.existsSync(txt) ? fs.readFileSync(txt, 'utf8').split(/\r?\n/).filter(Boolean) : [];
-    for (const form of await run('return taller.LIST.map(l=>l.form)')) {
+    for (const form of (await run('return taller.LIST.map(l=>l.form)')).filter(f => !args[2] || args[2].split(',').includes(f))) {
       const many = await run(`taller.open('${form}');await new Promise(r=>setTimeout(r,600));return taller.variants().length`); const its = n => n.split('-')[0] === form; lines = lines.filter(l => !its(l.split(' ')[0])); for (const f of fs.readdirSync(out)) if (f.endsWith('.png') && its(f.slice(0, -4))) fs.unlinkSync(path.join(out, f));
       for (let i = 0; i < many; i++) { const all = await run(`return taller.pieces(taller.variants()[${i}])`), W = all.reduce((a, p) => a + p.w, 0), H = Math.max(...all.map(p => p.h)), px = Buffer.alloc(W * H * 4); let x0 = 0; for (const p of all) { for (let y = 0; y < p.h; y++) Buffer.from(p.px.slice(y * p.w * 4, (y + 1) * p.w * 4)).copy(px, ((H - p.h + y) * W + x0) * 4); x0 += p.w; }
         const name = form + (i ? '-' + String(i + 1).padStart(2, '0') : ''); fs.writeFileSync(path.join(out, name + '.png'), png(px, W, H)); const deg = a => Math.round(a * 180 / Math.PI), one = v => Math.round(v * 10) / 10; lines.push([name, all.length, ...all.flatMap(p => [p.w, p.h, p.dx, p.dy, p.up, one(p.jx), one(p.jy), deg(p.lo), deg(p.hi)])].join(' ')); if (!i) console.log(form, all.length, all.map(p => p.w + 'x' + p.h).join(' ')); } }

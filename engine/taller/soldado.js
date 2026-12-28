@@ -113,6 +113,7 @@ function Trooper(form) {
     }
     if (what === 'atacar') { const every = G.every; k = t % every; S.raise = smooth(-.10, G.shots[0] * .9, k) * (1 - smooth(every - .22, every, k)); if (free && !o.still) aim = .5 * Math.sin(t * .9); for (const s of G.shots) if (k >= s) kick = Math.max(kick, Math.exp(-(k - s) * (G.fade || 13))); if (G.pours) { const last = G.shots[1]; blaze = smooth(G.shots[0], G.shots[0] + .05, k) * (1 - smooth(last, last + .16, k)); kick = blaze * (.35 + .12 * Math.sin(k * 60)); } spin = k; S.y -= .12 * S.raise + kick * .05; S.lean += -.05 * S.raise + kick * .05 * G.kick; S.curl += kick * .10 * G.kick; S.x -= kick * .14 * G.kick; }
     if (dies) { const end = DIES[DIES.length - 1][0]; k = Math.min(t % (end + 2.2), end + .8); let i = 0; while (i < DIES.length - 2 && k > DIES[i + 1][0]) i++; const [a, A] = DIES[i], [b, Z, ease] = DIES[i + 1], u = clamp((k - a) / (b - a)); S = mix(A, Z, ease === 'falls' ? u * u : ease === 'flies' ? 1 - (1 - u) * (1 - u) : u * u * (3 - 2 * u)); aim = S.aim_ || 0; if (F.flicker && k > .3) S.lit *= Math.sin(k * 39) + Math.sin(k * 23) > -.3 ? 1 : .15; }
+    F.fix?.(S, what, t, k);      // (for those that do not stand as the rest)
     const dead = dies ? smooth(DIES[1][0], DIES[DIES.length - 1][0], k) : 0;
 
     for (const m of meshes) { const u = m.userData; if (u.lost !== undefined || u.minor) m.visible = !(small && u.minor) && !(u.lost === Math.round(o.kit || 0)); }

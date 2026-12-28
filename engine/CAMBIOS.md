@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+- 32 criaturas nuevas.
+  - Compañía: cabo, escudero, médico de campaña, zapador, asalto aéreo, adiestrador, portador, fusilero de grieta, técnico de gravedad y coronel.
+  - Abismo: el que falta, geometría, el nudo, eco y luna interior.
+  - Plaga: enjambre, garrapata, esporado, vector, sembrador, señuelo, heredero, fabulador y el cónclave.
+  - Máquinas: rodador, reparadores, cangrejo de chatarra, bobina, ponedora, compactador, nodo y reactor andante.
+- Cada golpe es de una clase (disparo, explosión, fuego, ácido, electricidad, frío, plasma o láser), y hay criaturas inmunes, resistentes o débiles a cada una.
 - El jugador tiene un modelo nuevo, calcado de las referencias: cintura más angosta, pecho en relieve, hombreras y placas con su forma. Se mueve igual que antes.
 - 52 módulos modificadores nuevos: 20 efectos distintos, cada uno con su contraparte, y la contraparte que les faltaba a los que ya había.
   - Trayectoria: más gravedad y antigravedad, propulsión y resistencia, ondulante y línea recta, giro antihorario y horario, guía manual y errático, evasivo.

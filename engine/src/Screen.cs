@@ -137,14 +137,14 @@ namespace Engine
     {
         static Texture2D made;
         // the model over the room: hard pixels, a dark line one cell wide round it, and over both the liquid it is in
-        public static void DrawTexture(Rect at, RenderTexture model, Material with)
+        public static void DrawTexture(Rect at, RenderTexture model, Material with, bool over = false)      // over: head down
         {
-            int w = model.width, h = model.height; made ??= new Texture2D(w, h) { filterMode = FilterMode.Point }; bool other = false; var line = new Color(.03f, .025f, .045f); bool There(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && model.pixels[y * w + x].a > 127;
+            int w = model.width, h = model.height; made ??= new Texture2D(w, h) { filterMode = FilterMode.Point }; bool other = false; var line = new Color(.03f, .025f, .045f); int Row(int y) => over ? h - 1 - y : y; bool There(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && model.pixels[Row(y) * w + x].a > 127;
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                 {
                     int i = y * w + x; bool on = There(x, y); if (!on && !There(x + 1, y) && !There(x - 1, y) && !There(x, y + 1) && !There(x, y - 1)) { other |= made.pixels[i].a != 0; made.pixels[i] = default; continue; }
-                    Color veil = with.veil.pixels[i], c = Color.Lerp(on ? model.pixels[i] : line, veil, veil.a); c.a = 1; Color32 now = c; if (!now.Equals(made.pixels[i])) { made.pixels[i] = now; other = true; }
+                    Color veil = with.veil.pixels[i], c = Color.Lerp(on ? model.pixels[Row(y) * w + x] : line, veil, veil.a); c.a = 1; Color32 now = c; if (!now.Equals(made.pixels[i])) { made.pixels[i] = now; other = true; }
                 }
             if (other) made.Apply(); GUI.DrawTexture(at, made);
         }

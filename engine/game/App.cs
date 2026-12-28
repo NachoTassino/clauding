@@ -731,7 +731,7 @@ public partial class App : Script
         if (player.Dead) { figure.Upright(); sight?.Look(new Vector2(figure.Facing, 0), false, dt); return; }
         // (what lies on him is no ground to him)
         bool Solid(int x, int y) { if (player.Down && (grid.Holds(player.Cx + Player.Wide / 2 + x, player.Cy + y) || player.Sunk >= 2 && y >= 0 && grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y) == Kind.Powder)) return false; var kind = grid.KindAt(player.Cx + Player.Wide / 2 + x, player.Cy + y); return (kind == Kind.Static || kind == Kind.Powder) && grid.Get(player.Cx + Player.Wide / 2 + x, player.Cy + y) != Mat.Actor; }
-        figure.aim = armed ? Aim : (Vector2?)null; figure.gunned = Gun != null || Handy == Item.Vacuum; figure.stoned = Handy != null && Handy != Item.Vacuum;
+        figure.aim = armed ? player.Over ? new Vector2(Aim.x, -Aim.y) : Aim : (Vector2?)null; figure.gunned = Gun != null || Handy == Item.Vacuum; figure.stoned = Handy != null && Handy != Item.Vacuum;
         figure.falls = player.Down ? player.Falls < 0 ? -1 : 1 : 0; figure.rising = player.Rising; figure.shoved = player.Staggers; figure.ducked = player.Ducked; figure.kick = kicking / (float)Kicks;
         sight?.Look(armed ? Aim : new Vector2(figure.Facing, 0), !player.Dead, dt);
         figure.Pose(dt, new Vector2(player.Vx, player.Vy) * 60, player.Grounded, player.Submerged, player.Pain, Solid); Tint();
@@ -751,7 +751,7 @@ public partial class App : Script
             {
                 figure.outline.SetTexture("_Veil", Veil.rows);
                 if (dark) { float seen = Mathf.Min(1, .75f + glow.Most(player.Cx + 5, player.Cy + 10)); GUI.color = new Color(seen * .97f, seen * .98f, seen); }
-                var he = HeAt(); var (fx, fy, _) = Seen(); Graphics.DrawTexture(new Rect(Mathf.Round(fx + (he.x + Player.Wide / 2 - Figure.W / 2) * scale), Mathf.Round((player.Grounded ? y : fy) + (H - he.y + Figure.Below - Figure.H) * scale), Figure.W * scale, Figure.H * scale), figure.picture, figure.outline); if (Inside) Before(x, y, scale); GUI.color = Color.white;
+                var he = HeAt(); var (fx, fy, _) = Seen(); Graphics.DrawTexture(new Rect(Mathf.Round(fx + (he.x + Player.Wide / 2 - Figure.W / 2) * scale), Mathf.Round((player.Grounded ? y : fy) + (player.Over ? H - he.y - player.High - Figure.Below : H - he.y + Figure.Below - Figure.H) * scale), Figure.W * scale, Figure.H * scale), figure.picture, figure.outline, player.Over); if (Inside) Before(x, y, scale); GUI.color = Color.white;
             }
             // the light, over it; what of it falls outside the picture is cut off
             GUI.BeginClip(new Rect(x, y, W * scale, H * scale));

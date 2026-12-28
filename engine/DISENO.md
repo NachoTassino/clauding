@@ -281,6 +281,8 @@ Un material nuevo entra solo: todos los pares de materiales; cada objeto y el ju
 
 ## Criaturas
 
+**Segundo lote** (2026-12-28, 32 y las que salen de ellas): qué hace cada una y qué se decidió, en `CRIATURAS.md`.
+
 51, en 5 niveles. Una fila en `game/ActorTypes.cs` (qué aguanta, cómo anda, qué hace) y un modelo en `taller/` cada una.
 
 - **Cómo se ven** (2026-12-26): modeladas en 3D con Three.js en `taller/` y pasadas a pixel art en `art/actors/<id>.png` (`node taller/foto.mjs export <archivo> art/actors`). Hay varias variantes de cada una, ya dibujadas (`golem.png`, `golem-02.png`…: 12 de los ácaros, 3 o 4 de las demás); cada criatura toma una al azar al nacer y la conserva al guardar. Lo de transparencia 250 brilla en la oscuridad. En `actors.txt`: tamaño de cada cuadro, dónde se apoya y cuántas celdas avanza en un ciclo de pasos. Las que trepan tienen 16 inclinaciones; las que apuntan, 5 ángulos.

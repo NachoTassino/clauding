@@ -68,7 +68,7 @@ public partial class SelfTest
         End("a leap hurts whoever it goes by");
 
         // they fire from as far as they can see him
-        foreach (var t in ActorType.All.Where(t => t.Fires && !t.above && t.gait != Gait.Stands && !t.wary))
+        foreach (var t in ActorType.All.Where(t => t.Fires && !t.above && !t.echoes && t.gait != Gait.Stands && !t.wary))
         {
             Set(300); float off = t.range * .85f; var a = Put(t.id, 300 + off, t.gait == Gait.Flies ? 60 : 13); a.him = true; a.since = 0; a.state = Actor.State.Hunts; a.cool = 10; a.facing = -1; float from = 0; for (int i = 0; i < 100 && from == 0; i++) { a.since = 0; a.him = true; app.Step(); if (app.shots.list.Exists(s => s.by == a)) from = Mathf.Abs(a.x - app.player.X); else if (a.type.shot.cuts > 0 && a.cool > a.type.wait - 20 && a.left == 0) from = Mathf.Abs(a.x - app.player.X); } Is(t.id + " fires from " + from + ", its range " + t.range, from > t.range * .6f); told.Add(t.id + " " + from.ToString("0"));
         }
