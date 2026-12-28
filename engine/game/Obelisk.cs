@@ -21,7 +21,7 @@ public sealed class Rite
         new[] { ("deriva", 4) }, new[] { ("deriva", 3), ("medusa", 2) }, new[] { ("deriva", 2), ("medusa", 3), ("*3", 1) }, new[] { ("medusa", 3), ("*3", 2), ("*4", 1) }, new[] { ("medusa", 3), ("*3", 4), ("*4", 1), ("catedral", 1) },
     };
     // "*3": any of the abyss of that level
-    public static string Who(string id) { if (id[0] != '*') return id; int level = id[1] - '0'; var all = Array.FindAll(ActorType.All, t => t.side == Faction.Abyss && t.level == level); return all[Random.Range(0, all.Length)].id; }
+    public static string Who(string id) { if (id[0] != '*') return id; int level = id[1] - '0'; var all = Array.FindAll(ActorType.All, t => t.side == Faction.Abyss && t.level == level && !ActorType.Of_another(t.id)); return all[Random.Range(0, all.Length)].id; }
     public void Write(BinaryWriter w, List<Actor> all) { w.Write((byte)state); foreach (int v in new[] { x, y, wave, since, won }) w.Write(v); w.Write(turned); var alive = all.FindAll(a => !a.Dead); var at = foes.ConvertAll(f => alive.IndexOf(f)).FindAll(k => k >= 0); w.Write(at.Count); foreach (int k in at) w.Write(k); }
     public static Rite Read(BinaryReader r, List<Actor> all)
     {

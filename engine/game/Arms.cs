@@ -22,7 +22,7 @@ public partial class App
 
     public const int Chest = 23, Low = 13;             // how high what he holds is, over his feet; and with his knees bent
     Vector2 Shoulder => player.Down ? new Vector2(player.X + Player.Wide * .5f + player.Falls * 5, player.Y + 6) : new Vector2(player.X + Player.Wide * .5f, player.Y + (player.Ducked ? Low : Chest));
-    Vector2 Aim { get { var way = target - Shoulder; return way.magnitude < 1 ? new Vector2(figure.Facing, 0) : way.normalized; } }
+    internal Vector2 Aim { get { var way = target - Shoulder; return way.magnitude < 1 ? new Vector2(figure.Facing, 0) : way.normalized; } }
 
     public static readonly string[] Drawings =
     {
@@ -82,7 +82,7 @@ public partial class App
             if (limitless) Gun.energy = Gun.most;
             if (Gun.bled > 0) { player.Bleed(Gun.bled); Gun.bled = 0; }
             float angle = Mathf.Atan2(Aim.y, Aim.x);
-            float back = 0; foreach (var o in out_) { shots.Launch(grid, Shoulder, angle, Muzzle, o); back += o.what.Recoil * Mathf.Cos(o.turn * Mathf.Deg2Rad); } if (back > 0) player.Recoil(-Aim.x * Mathf.Min(4, back), -Aim.y * Mathf.Min(4, back)); if (out_.Count > 0 && Gun.type.kick > 0) player.Thrust(-Aim.x * Gun.type.kick, -Aim.y * Gun.type.kick + (Gun.type.kick > 3 ? 1.5f : 0));
+            float back = 0; foreach (var o in out_) { shots.Launch(grid, Shoulder, angle, Muzzle, o); actors.Heard(Shoulder, angle, o); back += o.what.Recoil * Mathf.Cos(o.turn * Mathf.Deg2Rad); } if (back > 0) player.Recoil(-Aim.x * Mathf.Min(4, back), -Aim.y * Mathf.Min(4, back)); if (out_.Count > 0 && Gun.type.kick > 0) player.Thrust(-Aim.x * Gun.type.kick, -Aim.y * Gun.type.kick + (Gun.type.kick > 3 ? 1.5f : 0));
             bool hush = out_.TrueForAll(o => o.what.twist.hush); if (!hush) actors.Noise(Shoulder, 1, null); if (out_.Count > 0) Noise(out_[0].what.look == Projectile.Look.Beam ? "laser" : out_[0].what.look == Projectile.Look.Drop ? "chorro" : "disparo", Shoulder, hush ? .2f : .8f);
         }
         Vacuums(); Accompany(); shots.actors = actors; shots.veiled = level == null ? null : Veiled;

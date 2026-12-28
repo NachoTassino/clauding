@@ -16,6 +16,7 @@ namespace Core
         const int Lift = 4;                              // cells it rises in one step of time while walking up: a stair takes a moment
         const float Stroke = 100f / 60;                   // speed of a swimming stroke, up or down
 
+        public bool Upside, Over;                        // (for this step) what is about him falls upwards: the roof holds him, and his jump and his jets take him down off it
         public float Drawn;                              // how much something pulls him to a side in this step, whatever he does with his legs
         // with the down key held he bends his knees, and goes slowly: he fits under what is low, and stays so for as long as there is no room to stand
         public bool Ducked { get; private set; } public int High => Ducked ? Low : Tall; int wrote = Tall;      // wrote: how high he is in the grid
@@ -334,7 +335,7 @@ namespace Core
             if (shoved > 0) shoved--; if (pushed > 0) pushed--;
             Vx += Math.Max(-grip, Math.Min(grip, want - Vx));
 
-            Vy -= Cells.Pull; if (s == 0 && Vy < 0 && has.Has(Perk.Nozzle)) Vy -= .4f * Cells.Pull;
+            Over = Upside && s < .5f; Upside = false; if (Over) { Grounded = !Fits(cx, cy + 1); slip = 0; touches = false; } Vy -= Over ? -Cells.Pull : Cells.Pull; if (!Over && s == 0 && Vy < 0 && has.Has(Perk.Nozzle)) Vy -= .4f * Cells.Pull;
             if (s > 0)
             {
                 Vy += Cells.Pull * weight / Weight * s;          // lifted by the weight of the liquid it has pushed aside
@@ -344,20 +345,20 @@ namespace Core
                 else if (Math.Abs(Vy) < .15f && Math.Abs(rows - High * Weight / weight) <= 1) Vy = 0;     // afloat: at rest, not bobbing for ever
             }
             asked = jump ? Early : asked - 1;
-            if (jump && s > 0 && s < 1 || asked > 0 && (Grounded || aloft < Late && Vy <= 0 && !flung)) { Vy = jumps; asked = aloft = 0; }
+            if (jump && s > 0 && s < 1 || asked > 0 && (Grounded || aloft < Late && Vy <= 0 && !flung)) { Vy = Over ? -jumps : jumps; asked = aloft = 0; }
             // (deep in a liquid the same key swims)
             holding = swim ? holding + 1 : 0;
             if (Endless) Fuel = 1;
             Flying = swim && s < .5f && Fuel > 0 && (holding > Tap || !Grounded && !jump && aloft > Tap);
             if (Flying)
             {
-                Vy = Math.Max(Vy, Math.Min(climbs, Vy + Cells.Pull * 75 / 35));
+                Vy = Over ? Math.Min(Vy, Math.Max(-climbs, Vy - Cells.Pull * 75 / 35)) : Math.Max(Vy, Math.Min(climbs, Vy + Cells.Pull * 75 / 35));
                 if (!Endless) Fuel = Math.Max(0, Fuel - 1f / tank);
             }
             aloft = Grounded || s >= .5f ? 0 : aloft + 1;
             if (aloft == 0) Fuel = Math.Min(1, Fuel + 6f / tank);
             else if (!swim && aloft > Pause) Fuel = Math.Min(1, Fuel + .4f / tank);
-            Vy = Math.Max(-8, Vy); if (Safe) Vy = Math.Max(-1.5f, Math.Min(1.5f, Held - atY));      // (a pod holds him, whatever there is under it)
+            Vy = Math.Max(-8, Over ? Math.Min(8, Vy) : Vy); if (Safe) Vy = Math.Max(-1.5f, Math.Min(1.5f, Held - atY));      // (a pod holds him, whatever there is under it)
             if (wading)
             {
                 // up with the jump key held, as slowly as what is on him lets him; no blow throws him out of it either
@@ -397,6 +398,7 @@ namespace Core
             while (cx != to)
             {
                 if (Fits(cx + dir, cy)) { cx += dir; continue; }
+                if (Over) { int off = 1; while (off <= Stair && !Fits(cx + dir, cy - off)) off++; if (off <= Stair && Fits(cx, cy - off)) { cy -= off; Y -= off; cx += dir; Vy = Math.Min(Vy, 0); continue; } }      // (along the roof, under what hangs from it)
                 int up = Climb(cx, cy, dir), rise = Math.Min(up, lift);
                 cy += rise; Y += rise; lift -= rise;
                 if (rise > 0) Vy = Math.Max(Vy, 0);                   // the foot is on the step: it does not drop back

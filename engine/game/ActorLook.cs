@@ -25,7 +25,7 @@ public partial class Actors
     {
         var at = a.Middle; float r = a.tilt * Mathf.Deg2Rad; var up = new Vector2(-Mathf.Sin(r), Mathf.Cos(r)); var way = new Vector2(up.y, -up.x) * -a.facing; for (int k = a.trail.Count - 1; k >= 0; k--) { var (p, u) = a.trail[k]; float l = (p - at).magnitude; if (l > back) return (at + (p - at) * (back / l), u); if (l > .01f) way = (p - at) / l; back -= l; at = p; up = u; } return (at + way * back, up);
     }
-    static Sheet Of(Actor a) => Of(a.type.id) == null ? null : sheets[a.type.id][a.look % sheets[a.type.id].Count];
+    static Sheet Of(Actor a) { string id = a.type.id; if (Of(id) == null) return null; if (a.type.plates && a.armour > 30 && sheets.ContainsKey(id + "_chapas")) id += "_chapas"; return sheets[id][a.look % sheets[id].Count]; }
     public static Sheet Of(string id)
     {
         if (sheets == null)
@@ -48,7 +48,7 @@ public partial class Actors
 
     (int column, int row) Frame(Actor a, Sheet s)
     {
-        var t = a.type; if (a.Dead) return (Math.Min(7, a.age / (s.step > 0 ? 14 : 4)), s.rows - 1);      // (those of the workshop die as slowly as on its page)
+        var t = a.type; if (a.open > 0 && !a.Dead) return (12 + Mathf.Clamp(Mathf.Min((Opens - a.open) / 5, a.open / 5), 0, 3), 0); if (a.Dead) return (Math.Min(7, a.age / (s.step > 0 ? 14 : 4)), s.rows - 1);      // (those of the workshop die as slowly as on its page)
         int row = s.rows == Tilts + 1 ? Slant(a) : s.rows > 2 ? Mathf.Clamp(Mathf.RoundToInt((60 - a.aim) / 30), 0, 4) : 0;
         if (a.strike > 0) return (12 + Mathf.Clamp((Blow - a.strike) * 5 / Blow, 0, 4), row); if (t.Fires && a.left < t.salvo && a.cool > t.wait - 14) return (12 + Mathf.Clamp((t.wait + 14 - a.cool) / 5, 0, 1), row);
         bool goes = t.gait == Gait.Flies || Mathf.Abs(a.vx) + (t.gait == Gait.Crawls ? Mathf.Abs(a.vy) : 0) > .12f; if (t.waits && app.Watched(a)) goes = false; if (goes) return (4 + (int)(a.stride / Turn(t, s) * 8) % 8 * 1, row); return (a.age / Breath % 4, row);
@@ -73,16 +73,16 @@ public partial class Actors
                     var c = s[start + v * across + u]; if (c.a == 0) continue; bool own = c.a == 250; if (shines && !own) continue; int dx = (u - s.ax) * facing, dy = v - s.ay, x, y;
                     // turned with what it holds on to: its feet to the wall or the ceiling
                     (x, y) = turn switch { 1 => (px + sole - dy, py + mid + dx), 2 => (px - dx, py + a.H - 1 - dy), 3 => (px - sole + dy, py + mid - dx), _ => (px + dx, py + dy) };
-                    if (x < from || x >= to || y < low || y >= top) continue; int i = y * W + x; byte m = grid.mat[i]; if (hides && dy >= 3 && Kinds[m] is Kind.Static or Kind.Powder && m != (byte)Mat.Actor && hides && dy >= 3) continue;
-                    float much = sight == null ? 1 : sight.Seen(x, y, own && !a.Dead); if (sight != null && !sight.Shown(x, y, much)) continue; float over = faint; if (Kinds[m] == Kind.Liquid) over *= 1 - Core.Material.All[m].hides * .75f; if (own_ != 1 && !own) c = new Color32((byte)Mathf.Min(255, c.r * own_), (byte)Mathf.Min(255, c.g * own_), (byte)Mathf.Min(255, c.b * own_), c.a); if (!own && a.stains.Any) App.Over_(a.stains, u, v, ref c); if (a.flash > 4) c = Color32.Lerp(c, new Color32(255, 236, 214, 255), .35f); if (shines) { if (a.Dead) over *= Mathf.Clamp01(1 - a.age / 90f); over *= Mathf.Clamp01(much * 1.3f); } c.a = 255; pixels[i] = over >= 1 ? c : Color32.Lerp(pixels[i], c, over);
+                    if (x < from || x >= to || y < low || y >= top) continue; int i = y * W + x; byte m = grid.mat[i]; if (hides && dy >= 3 && Kinds[m] is Kind.Static or Kind.Powder && m != (byte)Mat.Actor && !a.type.phases && a.on == 0) continue;
+                    float much = sight == null ? 1 : sight.Seen(x, y, own && !a.Dead); if (sight != null && !sight.Shown(x, y, much)) continue; float over = faint; if (Kinds[m] == Kind.Liquid) over *= 1 - Core.Material.All[m].hides * .75f; else if (a.type.phases && Kinds[m] == Kind.Static) over *= .22f; if (own_ != 1 && !own) c = new Color32((byte)Mathf.Min(255, c.r * own_), (byte)Mathf.Min(255, c.g * own_), (byte)Mathf.Min(255, c.b * own_), c.a); if (!own && a.stains.Any) App.Over_(a.stains, u, v, ref c); if (a.flash > 4) c = Color32.Lerp(c, new Color32(255, 236, 214, 255), .35f); if (shines) { if (a.Dead) over *= Mathf.Clamp01(1 - a.age / 90f); over *= Mathf.Clamp01(much * 1.3f); } c.a = 255; pixels[i] = over >= 1 ? c : Color32.Lerp(pixels[i], c, over);
                 }
             }
-            if (!shines || a.Dead) continue; var light = a.type.light; if (light.x + light.y + light.z > 0) glow.Lamp(Mathf.Clamp(px, 0, W - 1), Mathf.Clamp(py + mid, 0, grid.H - 1), light * (.55f + .1f * Mathf.Sin(a.age * .13f))); if (a.type.spots && a.him && a.since < 26) glow.Lamp(Mathf.Clamp(Mathf.FloorToInt(Him.x), 0, W - 1), Mathf.Clamp(Mathf.FloorToInt(Him.y), 0, grid.H - 1), new Vector3(1, .86f, .7f) * .9f); if (a.burning > 0) glow.Lamp(px, Mathf.Clamp(py + mid, 0, grid.H - 1), new Vector3(1, .5f, .15f));
+            if (!shines || a.Dead) continue; Traces(a, pixels, glow, from, to, low, top); var light = a.type.light * Bright(a); if (light.x + light.y + light.z > 0) glow.Lamp(Mathf.Clamp(px, 0, W - 1), Mathf.Clamp(py + mid, 0, grid.H - 1), light * (.55f + .1f * Mathf.Sin(a.age * .13f))); if (a.type.spots && a.him && a.since < 26) glow.Lamp(Mathf.Clamp(Mathf.FloorToInt(Him.x), 0, W - 1), Mathf.Clamp(Mathf.FloorToInt(Him.y), 0, grid.H - 1), new Vector3(1, .86f, .7f) * .9f); if (a.burning > 0) glow.Lamp(px, Mathf.Clamp(py + mid, 0, grid.H - 1), new Vector3(1, .5f, .15f));
             // where a ray is about to go: thin at first, and it closes in and whitens as its time comes
             if (Locked(a) && a.type.locks > 0)
             {
                 float t = 1 - a.next / (float)a.type.locks; uint c = a.type.shot.colour; var hue = Color32.Lerp(new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255), new Color32(255, 255, 255, 255), t * .6f); float way = a.aim * Mathf.Deg2Rad;
-                void Line(Vector2 h, Vector2 w, float much) { for (float d = 4; d < 460; d++) { int x = Mathf.FloorToInt(h.x + w.x * d), y = Mathf.FloorToInt(h.y + w.y * d); if (Stands(x, y)) break; if (x < from || x >= to || y < low || y >= top || (int)(d + a.age) % 6 > 1 + t * 5) continue; pixels[y * W + x] = Color32.Lerp(pixels[y * W + x], hue, much); } }
+                void Line(Vector2 h, Vector2 w, float much) { for (float d = 4; d < 460; d++) { int x = Mathf.FloorToInt(h.x + w.x * d), y = Mathf.FloorToInt(h.y + w.y * d); if (Stands(x, y) && !a.type.pierces) break; if (x < from || x >= to || y < low || y >= top || (int)(d + a.age) % 6 > 1 + t * 5) continue; pixels[y * W + x] = Color32.Lerp(pixels[y * W + x], hue, much); } }
                 Line(Hand(a), new Vector2(Mathf.Cos(way) * a.facing, Mathf.Sin(way)), .4f + .5f * t); for (int k = 0; k < a.type.rays; k++) { Line(Tip(a, k), new Vector2(Mathf.Cos(a.rays[k]), Mathf.Sin(a.rays[k])), .25f + .4f * t); glow.Lamp(Mathf.Clamp(Mathf.FloorToInt(Tip(a, k).x), 0, W - 1), Mathf.Clamp(Mathf.FloorToInt(Tip(a, k).y), 0, grid.H - 1), a.type.light * t); }
             }
             // a red line, a moment before a long shot

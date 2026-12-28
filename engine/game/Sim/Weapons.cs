@@ -304,6 +304,7 @@ namespace Core
         // a ray: all of it there at once
         public bool Rays => cuts > 0 || look is Look.Beam or Look.Bolt;
         public Projectile Arc() => new Projectile { name = name, slowest = 90, fastest = 90, life = 3, harm = splash, frees = frees, look = Look.Bolt, colour = colour };      // one of the sparks it throws, by itself
+        public Projectile Weaker() { var p = (Projectile)MemberwiseClone(); p.harm = (harm + 1) / 2; p.splash = (splash + 1) / 2; p.blast = blast * 3 / 5; p.eats = Math.Min(eats, 6); p.sprays = false; return p; }
         public Projectile Stronger() { var p = (Projectile)MemberwiseClone(); p.harm = harm * 3 / 2 + 4; p.slowest *= 1.3f; p.fastest *= 1.3f; p.life = life * 3 / 2; p.cuts *= 1.3f; p.triggers = 0; p.timer = 0; p.last = false; p.sprays = false; return p; }
         public Projectile With(Adds one) { var p = (Projectile)MemberwiseClone(); p.triggers = 1; p.timer = one == Adds.Timer ? 20 : 0; p.last = one != Adds.Trigger || Stays || eats > 0 || cuts > 0; return p; }
 
