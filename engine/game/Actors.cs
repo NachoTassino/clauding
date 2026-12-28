@@ -252,7 +252,7 @@ public partial class Actors
         }
         if (harm <= 0 && p.blast == 0 && p.hole == 0 && p.amount == 0 && !p.pierces) return false;
         if (by != null && There && at.x >= he.X - 1 && at.x < he.X + Player.Wide + 1 && at.y >= he.Y && at.y < he.Y + (he.Down ? Player.Wide : he.High)) { if ((s.through ??= new HashSet<object>()).Add(he)) { by.misses = 0; he.Struck(harm + p.splash, way.x * p.shoves * .03f, Mathf.Max(0, way.y) * p.shoves * .02f, false, true); stops = !p.pierces && p.cuts == 0; return true; } return false; }
-        if (p.shoves > 0 || harm > 0) foreach (var a in list) if (a.body != null && (s.through == null || !s.through.Contains(a)) && a.body.Struck(at, way, p.shoves, harm + p.splash)) { (s.through ??= new HashSet<object>()).Add(a); Bleed(a, at, way, 1 + Drops(harm)); }
+        if (p.shoves != 0 || harm > 0) foreach (var a in list) if (a.body != null && (s.through == null || !s.through.Contains(a)) && a.body.Struck(at, way, p.shoves, harm + p.splash)) { (s.through ??= new HashSet<object>()).Add(a); Bleed(a, at, way, 1 + Drops(harm)); }
         foreach (var a in list)
         {
             if (a.Dead || a == by || by != null && !ActorType.Foes(by.type.side, a.type.side) || !a.Has(at, p.size > 2 ? 2 : 0) || s.through != null && s.through.Contains(a)) continue;
@@ -273,6 +273,8 @@ public partial class Actors
         foreach (var a in list) a.body?.Splashed(at, r, p.splash); if (s.by == null && !he.Dead && s.left_ && p.life > 2 && !(s.through != null && s.through.Contains(he)) && Off(at) < r) { he.By = Own; he.Struck(p.splash, 0, 0, false, true); }
         if (s.by != null && There && (s.through == null || !s.through.Contains(he)) && (Him - at).magnitude < r + 9) he.Struck(p.splash, 0, 0, false, true);
     }
+    // those within it are drawn to a place, once
+    public void Pull(Vector2 at, float r) { foreach (var a in list) { var d = at - a.Middle; float far = d.magnitude; if (a.Dead || far >= r || far < 2) continue; var by = d / far * (6 * (1 - .6f * far / r) * Heft(a)); a.vx += by.x; a.vy += by.y + 1; } }
     int owed; public void Swallow(Vector2 at, int r, Shots.Shot s)
     {
         var by = s.by; if (!he.Dead) { float off = Off(at); if (!s.left_ && by == null) s.left_ = off >= r; else if (off < r && (r > 10 || Vector2.Dot(s.speed, Him - at) > 0)) { he.By = by == null ? Own : by.type.name; he.Struck(Cells.Due(ref owed, 60), 0, 0); } }

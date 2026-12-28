@@ -49,6 +49,23 @@ namespace Core
         }
     }
 
+    // What a module gives to a projectile that none has of its own. They add up, so that one undoes its opposite
+    public record struct Twist
+    {
+        public float waves, spins, strays, leash;       // how much it turns as it goes: from side to side, all the time one way (radians a cell), at random, and after what he aims at
+        public bool straight;                           // nothing turns it, brings it down or slows it
+        public int far, swift, needy;                   // its harm goes with how far it has gone, how fast it goes and how little life he has left; less than nothing, the other way round
+        public int phases; public bool skims, sticks;   // the cells of ground it goes through; it strikes liquids too; it stays on what it strikes, and goes off later
+        public int holds, leads;                        // the steps it waits before it goes, and the cells it is ahead when it leaves
+        public float kicks; public bool hush, lures;    // how much more it pushes back who fires it; nobody hears it go; those about come to where it strikes
+        public int shine, implodes;                     // it gives more light, or none; all that is loose within so far comes to where it goes off
+        public static Twist operator +(Twist a, Twist b) => new Twist
+        {
+            waves = a.waves + b.waves, spins = a.spins + b.spins, strays = a.strays + b.strays, leash = a.leash + b.leash, straight = a.straight || b.straight, far = a.far + b.far, swift = a.swift + b.swift, needy = a.needy + b.needy,
+            phases = a.phases + b.phases, skims = a.skims || b.skims, sticks = a.sticks || b.sticks, holds = a.holds + b.holds, leads = a.leads + b.leads, kicks = a.kicks + b.kicks, hush = a.hush || b.hush, lures = a.lures || b.lures, shine = a.shine + b.shine, implodes = Math.Max(a.implodes, b.implodes),
+        };
+    }
+
     // What the modules of a shot come to, together: what is said here is done to every projectile in it
     public class Boost : Part
     {
@@ -58,11 +75,16 @@ namespace Core
         public bool pierces;                // they go through what lives
         public float homes, steady = 1, sees;    // they turn towards what lives and is no nearer to them than `sees`: see Shots
         public Mat trails;                  // they leave this behind
+        public float falls, drags, lasts = 1, springs = 1; public int shoves, bores, parts;      // what it adds to what they gain downwards, to the speed they lose, to how hard they push, to how tough what they dig and to the pieces they come apart into; and what it multiplies their time and the speed they keep on bouncing by
+        public Mat frees; public Act act; public int reach;       // what they let go where they go off, and what they do to the ground there, how far
+        public bool blunt, fuses;           // they stop at the first that lives; all that go out together are one
+        public Twist twist;
 
         public void Add(Boost b)
         {
             speed = Math.Min(20, speed * b.speed); harm += b.harm; splash += b.splash; bounces += b.bounces; life += b.life; wide += b.wide;
-            pierces |= b.pierces; if (b.homes > homes) (homes, steady) = (b.homes, b.steady); sees = Math.Max(sees, b.sees); if (b.trails != Mat.Air) trails = b.trails;
+            pierces |= b.pierces; if (Math.Abs(b.homes) > Math.Abs(homes)) (homes, steady) = (b.homes, b.steady); sees = Math.Max(sees, b.sees); if (b.trails != Mat.Air) trails = b.trails;
+            falls += b.falls; drags += b.drags; lasts *= b.lasts; springs *= b.springs; shoves += b.shoves; bores += b.bores; parts += b.parts; if (b.frees != Mat.Air) frees = b.frees; if (b.act != Act.None) (act, reach) = (b.act, b.reach); blunt |= b.blunt; fuses |= b.fuses; twist += b.twist;
         }
     }
 
@@ -79,8 +101,15 @@ namespace Core
         public bool twice, again;           // all that has gone out in this shot goes out once more; it goes back to the first slot, with no recharge
 
         // what a projectile must be like for this to do something to it. A module that does nothing to one does it no harm either
-        public Trait Needs => pierces ? Trait.Spent : (speed != 1 || life != 0 || trails != Mat.Air ? Trait.Flies : 0) | (homes > 0 ? Trait.Steers : 0) | (bounces != 0 ? Trait.Stops : 0) | (harm != 0 ? Trait.Strikes : 0) | (wide != 0 ? Trait.Opens : 0);
-        public bool Helps(Projectile p) => Needs == 0 || (Needs & p.Traits) != 0;
+        public Trait Needs => pierces ? Trait.Spent : (speed != 1 || life != 0 || lasts != 1 || trails != Mat.Air || twist.kicks != 0 || twist.hush || twist.lures || twist.holds + twist.leads > 0 ? Trait.Flies : 0)
+            | (homes != 0 || falls != 0 || drags != 0 || twist.waves + twist.strays + twist.leash > 0 || twist.spins != 0 || twist.straight || twist.shine != 0 ? Trait.Steers : 0) | (bounces != 0 || twist.phases > 0 || twist.skims || twist.sticks ? Trait.Stops : 0)
+            | (harm != 0 || shoves != 0 || bores != 0 || twist.far != 0 || twist.swift != 0 || twist.needy != 0 ? Trait.Strikes : 0) | (wide != 0 || frees != Mat.Air || act != Act.None || parts > 0 || twist.implodes > 0 ? Trait.Opens : 0);
+        // (what goes out sixty times a second neither comes apart, nor stays, nor draws all to it: there would be no room in the air. And what is there at once has nothing to stay with)
+        public bool Helps(Projectile p) => (Needs == 0 || (Needs & p.Traits) != 0) && !((parts > 0 || twist.sticks || twist.implodes > 0) && (p.sprays || p.look == Projectile.Look.Drop) || twist.sticks && p.Rays);
+
+        // one of those that are found: first of what kind, so that there being more of one makes the others no rarer
+        static readonly (Sort sort, int often)[] Often = { (Sort.Modifier, 15), (Sort.Multiple, 7), (Sort.Utility, 2), (Sort.Other, 5), (Sort.Passive, 5) };
+        public static Module Found(Random dice) { int n = dice.Next(Often.Sum(o => o.often)), k = 0; while (n >= Often[k].often) n -= Often[k++].often; var some = Array.FindAll(All, m => m.sort == Often[k].sort); return some[dice.Next(some.Length)]; }
 
         public static readonly Module
             Faster = new Module { name = "Acelerador", about = "Aumenta la velocidad del proyectil", energy = 3, speed = 2.5f, colour = 0x6fe08a },                                             // Speed Up
@@ -98,6 +127,62 @@ namespace Core
             Giver = new Module { name = "Batería extra", about = "Suma energía al arma", energy = -30, delay = 10, colour = 0x4ea0ff },                       // Add mana
             Burning = new Module { name = "Estela de fuego", about = "Deja un rastro de fuego", energy = 5, trails = Mat.Fire, colour = 0xff8a2a },                                // Fire trail
             Dripping = new Module { name = "Estela de ácido", about = "Deja un rastro de ácido", energy = 15, trails = Mat.Acid, colour = 0x9dff2a },                              // Acid trail
+            // the opposites of those above
+            Away = new Module { name = "Evasivo", about = "El proyectil se aleja de los enemigos", energy = 10, homes = -320, steady = .86f, sees = 90, colour = 0x8a94b8 },
+            Blunt = new Module { name = "Contundente", about = "El proyectil golpea más y se frena en la primera criatura", energy = 20, harm = 12, shoves = 20, delay = 4, blunt = true, colour = 0xc86a4a },
+            Sticky = new Module { name = "Pegajoso", about = "El proyectil se pega a lo que toca y estalla después", energy = 10, twist = new Twist { sticks = true }, colour = 0xa0e060 },
+            Softer = new Module { name = "Menos daño", about = "Resta daño al siguiente disparo", energy = 1, harm = -10, delay = -8, recharge = -5, colour = 0x8ab4d8 },
+            Light = new Module { name = "Disparo liviano", about = "Resta daño al siguiente disparo y lo acelera", energy = 3, harm = -14, speed = 2, delay = -10, colour = 0xd8ecff },
+            SlowCharge = new Module { name = "Recarga lenta", about = "Aumenta el tiempo de recarga y suma energía al arma", energy = -25, recharge = 25, colour = 0xe0a050 },
+            Wider = new Module { name = "Más dispersión", about = "Aumenta la dispersión", energy = 0, spread = 40, delay = -8, colour = 0xff9ac0 },
+            Shorter = new Module { name = "Menos duración", about = "Reduce la duración del proyectil", energy = 5, lasts = .4f, delay = -13, colour = 0xffb0a0 },
+            Implode = new Module { name = "Implosión", about = "El impacto atrae todo lo que hay alrededor", energy = 30, delay = 15, twist = new Twist { implodes = 48 }, colour = 0xa070ff },
+            Drain = new Module { name = "Consumo extra", about = "Gasta más energía y golpea más", energy = 60, harm = 22, colour = 0xff6a5a },
+            FrostTrail = new Module { name = "Estela de escarcha", about = "Deja un rastro de frío", energy = 8, trails = Mat.Frost, colour = 0xa8f0ff },
+            CementTrail = new Module { name = "Estela de cemento", about = "Deja un rastro de cemento", energy = 15, trails = Mat.Cement, colour = 0xa8a59c },
+
+            // twenty more, each with its opposite after it
+            Weighty = new Module { name = "Más gravedad", about = "El proyectil cae más rápido", energy = 2, falls = .16f, delay = -3, colour = 0xb08a60 },
+            Rising = new Module { name = "Antigravedad", about = "El proyectil cae hacia arriba", energy = 4, falls = -.16f, colour = 0xa0d0ff },
+            Thrust = new Module { name = "Propulsión", about = "El proyectil acelera en vuelo", energy = 12, drags = -.05f, colour = 0xff9040 },
+            Fading = new Module { name = "Resistencia", about = "El proyectil pierde velocidad en vuelo", energy = 2, drags = .05f, delay = -5, colour = 0x9aa8b8 },
+            Pusher = new Module { name = "Empuje", about = "El impacto empuja con fuerza", energy = 8, shoves = 70, colour = 0xffc050 },
+            Puller = new Module { name = "Atracción", about = "El impacto atrae hacia el disparo", energy = 8, shoves = -70, colour = 0x70b0ff },
+            Wavy = new Module { name = "Ondulante", about = "El proyectil avanza en ondas", energy = 2, delay = -3, twist = new Twist { waves = .4f }, colour = 0x60e0c0 },
+            Straight = new Module { name = "Línea recta", about = "El proyectil vuela derecho, sin caer ni frenarse", energy = 6, twist = new Twist { straight = true }, colour = 0xf0f0ff },
+            SpinLeft = new Module { name = "Giro antihorario", about = "El proyectil gira en sentido antihorario", energy = 3, twist = new Twist { spins = 1 / 70f }, colour = 0x70e080 },
+            SpinRight = new Module { name = "Giro horario", about = "El proyectil gira en sentido horario", energy = 3, twist = new Twist { spins = -1 / 70f }, colour = 0xe08070 },
+            Kick = new Module { name = "Más retroceso", about = "El disparo empuja hacia atrás", energy = 3, twist = new Twist { kicks = 1 }, colour = 0xffa060 },
+            NoKick = new Module { name = "Sin retroceso", about = "El disparo no empuja hacia atrás", energy = 3, twist = new Twist { kicks = -3 }, colour = 0x80c0b0 },
+            Distant = new Module { name = "Daño a distancia", about = "Más daño cuanto más lejos llega", energy = 15, twist = new Twist { far = 1 }, colour = 0xff7080 },
+            Near = new Module { name = "Daño de cerca", about = "Más daño cuanto más cerca golpea", energy = 15, twist = new Twist { far = -1 }, colour = 0xffd070 },
+            Phasing = new Module { name = "Intangible", about = "El proyectil atraviesa el terreno", energy = 45, delay = 5, twist = new Twist { phases = 90 }, colour = 0xb0a0ff },
+            Tangible = new Module { name = "Tangible", about = "El proyectil choca también con los líquidos", energy = 3, twist = new Twist { skims = true }, colour = 0x4e9ad8 },
+            FireHit = new Module { name = "Impacto de fuego", about = "El impacto suelta fuego", energy = 15, delay = 3, frees = Mat.Fire, colour = 0xff7a2a },
+            FrostHit = new Module { name = "Impacto helado", about = "El impacto congela", energy = 15, delay = 3, frees = Mat.Frost, colour = 0x90e8ff },
+            MeltHit = new Module { name = "Impacto fundente", about = "El impacto derrite el terreno", energy = 60, delay = 12, act = Act.Melts, reach = 7, colour = 0xff5a10 },
+            StoneHit = new Module { name = "Impacto petrificante", about = "El impacto convierte líquidos y polvos en piedra", energy = 25, delay = 8, act = Act.Petrifies, reach = 12, colour = 0x9a98a8 },
+            HardTip = new Module { name = "Punta dura", about = "El proyectil rompe materiales más duros", energy = 20, delay = 3, bores = 4, colour = 0xd8e4f0 },
+            SoftTip = new Module { name = "Punta blanda", about = "El proyectil golpea más y no rompe el terreno", energy = 2, harm = 5, bores = -20, colour = 0xffb0d0 },
+            LavaTrail = new Module { name = "Estela de lava", about = "Deja un rastro de lava", energy = 35, trails = Mat.Lava, colour = 0xff5510 },
+            WaterTrail = new Module { name = "Estela de agua", about = "Deja un rastro de agua", energy = 5, trails = Mat.Water, colour = 0x3f96ff },
+            Splinter = new Module { name = "Fragmentación", about = "El impacto lanza esquirlas", energy = 25, delay = 8, parts = 6, colour = 0xffd890 },
+            Fuse = new Module { name = "Fusión", about = "Une todos los proyectiles del disparo en uno", energy = 15, fuses = true, colour = 0xff80f0 },
+            Delayed = new Module { name = "Lanzamiento retardado", about = "El proyectil espera un momento antes de salir", energy = 3, delay = -5, twist = new Twist { holds = 45 }, colour = 0xd0d8e4 },
+            Ahead = new Module { name = "Lanzamiento adelantado", about = "El proyectil aparece más adelante", energy = 10, twist = new Twist { leads = 70 }, colour = 0x80f0ff },
+            Desperate = new Module { name = "Último recurso", about = "Más daño con poca vida", energy = 10, twist = new Twist { needy = 1 }, colour = 0xff3040 },
+            Healthy = new Module { name = "Plena forma", about = "Más daño con mucha vida", energy = 20, twist = new Twist { needy = -1 }, colour = 0x50e070 },
+            Swift = new Module { name = "Daño por velocidad", about = "Más daño cuanto más rápido va", energy = 15, twist = new Twist { swift = 1 }, colour = 0xffe050 },
+            Slowly = new Module { name = "Daño por lentitud", about = "Más daño cuanto más lento va", energy = 15, twist = new Twist { swift = -1 }, colour = 0xb090d0 },
+            Lure = new Module { name = "Señuelo", about = "El impacto atrae a los enemigos", energy = 5, twist = new Twist { lures = true }, colour = 0xffb040 },
+            Silent = new Module { name = "Silenciador", about = "Los enemigos no oyen el disparo", energy = 5, twist = new Twist { hush = true }, colour = 0x708090 },
+            Shiny = new Module { name = "Luminoso", about = "El proyectil ilumina mucho", energy = 2, twist = new Twist { shine = 1 }, colour = 0xfff0a0 },
+            Dark = new Module { name = "Oscuro", about = "El proyectil no da luz", energy = 0, delay = -4, twist = new Twist { shine = -1 }, colour = 0x50486a },
+            Steered = new Module { name = "Guía manual", about = "El proyectil sigue la mira", energy = 25, twist = new Twist { leash = .14f }, colour = 0x60ffa0 },
+            Stray = new Module { name = "Errático", about = "El proyectil cambia de rumbo al azar", energy = 1, delay = -6, twist = new Twist { strays = .35f }, colour = 0xff60b0 },
+            Springy = new Module { name = "Rebote elástico", about = "El proyectil rebota y gana velocidad", energy = 10, bounces = 4, springs = 1.4f, colour = 0xc0ff50 },
+            Damped = new Module { name = "Rebote amortiguado", about = "El proyectil rebota y pierde velocidad", energy = 1, bounces = 4, springs = .5f, delay = -3, colour = 0xa09080 },
+
             Two = new Module { sort = Sort.Multiple, name = "Doble", about = "Dispara 2 ranuras a la vez", energy = 0, draws = 2, colour = 0xffffff },                                        // Double spell
             Three = new Module { sort = Sort.Multiple, name = "Triple", about = "Dispara 3 ranuras a la vez", energy = 2, draws = 3, colour = 0xffffff },                                     // Triple spell
             Four = new Module { sort = Sort.Multiple, name = "Cuádruple", about = "Dispara 4 ranuras a la vez", energy = 5, draws = 4, colour = 0xffffff },      // Quadruple spell
@@ -122,7 +207,10 @@ namespace Core
             FrontShield = new Module { sort = Sort.Passive, name = "Escudo frontal", about = "Un escudo que absorbe explosiones de frente", energy = 10, colour = 0x6af0d0 },      // Projectile energy sector
             Ghost = new Module { sort = Sort.Passive, name = "Dron ayudante", about = "Un dron que dispara a los enemigos", colour = 0xd8dcff };      // Summon tiny ghost
 
-        public new static readonly Module[] All = { Faster, Slower, Homing, Magnet, Pierce, Bounce, Harder, Heavy, Quick, Focus, Longer, Bursting, Giver, Burning, Dripping, Two, Three, Four, Eight, Both, Trident, Hexagon,
+        public new static readonly Module[] All = { Faster, Slower, Homing, Magnet, Pierce, Bounce, Harder, Heavy, Quick, Focus, Longer, Bursting, Giver, Burning, Dripping,
+            Away, Blunt, Sticky, Softer, Light, SlowCharge, Wider, Shorter, Implode, Drain, FrostTrail, CementTrail,
+            Weighty, Rising, Thrust, Fading, Pusher, Puller, Wavy, Straight, SpinLeft, SpinRight, Kick, NoKick, Distant, Near, Phasing, Tangible, FireHit, FrostHit, MeltHit, StoneHit, HardTip, SoftTip, LavaTrail, WaterTrail,
+            Splinter, Fuse, Delayed, Ahead, Desperate, Healthy, Swift, Slowly, Lure, Silent, Shiny, Dark, Steered, Stray, Springy, Damped, Two, Three, Four, Eight, Both, Trident, Hexagon,
             BloodMagic, Again, AddTrigger, AddTimer, Twice, Halves, Quarters, Torch, SparkTorch, Shield, FrontShield, Ghost };
     }
 
@@ -147,6 +235,7 @@ namespace Core
         public Mat frees;                   // the energy it lets go where it goes off...
         public Mat spills; public int amount;    // ...and the matter
         public bool pierces; public float homes, steady = 1, sees, turns; public Mat trails;      // as in Boost; `turns`: only so many radians a step, at the speed it has
+        public Twist twist;                 // what only a module gives it
 
         public bool last;                   // what it carries goes when it ends, however it ends
         public bool ghost;                  // it is not seen and goes through everything: only to carry
@@ -167,7 +256,7 @@ namespace Core
         public enum Ray { Clean, Heat, Liquid, Frost, Arc, Dust } public Ray ray; public int thick = 1;      // of what is there at once: of what it looks made, and how wide
 
         // how hard it pushes back who fires it, in cells a step
-        public float Recoil => fastest == 0 || ghost ? 0 : look == Look.Drop || sprays ? .05f : Math.Min(2.2f, .18f + .016f * harm + .012f * shoves + .012f * blast + (waits ? .1f : 0));
+        public float Recoil => fastest == 0 || ghost ? 0 : look == Look.Drop || sprays ? Math.Max(0, .05f + .03f * twist.kicks) : Math.Max(0, Math.Min(2.2f, .18f + .016f * harm + .012f * shoves + .012f * blast + (waits ? .1f : 0)) + 1.6f * twist.kicks);
         bool Body => !ghost && leaps == 0 && field == 0 && wall.wide == 0 && !heaps;
         public bool Stays => ghost || leaps > 0 || field > 0 || wall.wide > 0;
         public Trait Traits => (fastest > 0 ? Trait.Flies | (Body ? (cuts == 0 && look != Look.Bolt ? Trait.Steers : 0) | (eats == 0 ? Trait.Stops : 0) : 0) : 0)
@@ -186,15 +275,21 @@ namespace Core
             var p = (Projectile)MemberwiseClone();
             // (one that does not fly strikes nothing: its harm is all round it)
             if (Has(Trait.Strikes) && b.harm != 0) if (fastest == 0) p.splash = Math.Max(1, splash + b.harm); else p.harm = harm > 0 ? Math.Max(1, harm + b.harm) : Math.Max(0, b.harm);
-            if (Has(Trait.Flies)) { p.life += b.life; if (b.trails != Mat.Air) p.trails = b.trails; }
-            if (Has(Trait.Spent)) p.pierces |= b.pierces;
-            if (Has(Trait.Stops) && b.bounces > 0) { p.bounces += b.bounces; if (p.keeps == 0) p.keeps = .8f; }
+            if (Has(Trait.Flies)) { p.life = p.life + b.life; if (b.lasts != 1) p.life = Math.Max(1, (int)(p.life * b.lasts)); if (b.trails != Mat.Air) p.trails = b.trails; }
+            if (Has(Trait.Spent)) p.pierces |= b.pierces; if (b.blunt) p.pierces = false;
+            if (Has(Trait.Strikes)) { p.shoves += b.shoves; }
+            if (Has(Trait.Stops) && b.bounces > 0) { p.bounces += b.bounces; if (p.keeps == 0) p.keeps = .8f; p.keeps *= b.springs; }
             if (Has(Trait.Opens))
             {
                 p.splash += b.splash;
-                if (blast > 0) p.blast = Math.Max(7, Math.Min(Cells.Largest, blast + b.wide)); else { p.hole = Math.Max(0, Math.Min(Math.Max(hole, Widest), hole + b.wide)); if (b.wide > 0) p.digs = Math.Max(digs, p.hole > 5 ? 11 : 8); }
+                if (blast > 0) p.blast = Math.Max(7, Math.Min(Cells.Largest, blast + b.wide)); else { p.hole = Math.Max(0, Math.Min(Math.Max(hole, Widest), hole + b.wide)); if (b.wide > 0) p.digs = Math.Max(p.digs, p.hole > 5 ? 11 : 8); }
+                if (b.frees != Mat.Air) p.frees = b.frees; if (b.act != Act.None) (p.act, p.reach, p.tough) = (b.act, Math.Max(reach, b.reach), Math.Max(tough, 12)); if (b.parts > 0) { p.bits ??= Splint; p.parts += b.parts; p.open = 170; }
             }
-            if (Has(Trait.Steers) && b.homes > 0) (p.homes, p.steady, p.sees, p.turns) = (b.homes, b.steady, b.sees, 0);
+            if (Has(Trait.Steers) && b.homes != 0) (p.homes, p.steady, p.sees, p.turns) = (b.homes, b.steady, b.sees, 0);
+            if (Has(Trait.Steers)) { p.falls += b.falls; p.drag += b.drags; }
+            if (b.bores != 0 && Has(Trait.Strikes)) p.digs = b.bores < 0 ? Math.Max(-1, p.digs + b.bores) : Math.Max(p.digs, Math.Min(15, p.digs + b.bores));      // (diamond, nothing digs)
+            // (each module of the shot has been asked already whether it has to do with this one)
+            p.twist += b.twist; if (p.twist.straight) { p.falls = p.drag = p.homes = p.turns = 0; p.twist.waves = p.twist.spins = p.twist.strays = 0; }
             return p;
         }
 
@@ -206,6 +301,7 @@ namespace Core
         public Projectile With(Adds one) { var p = (Projectile)MemberwiseClone(); p.triggers = 1; p.timer = one == Adds.Timer ? 20 : 0; p.last = one != Adds.Trigger || Stays || eats > 0 || cuts > 0; return p; }
 
         const float S = 1 / 60f, G = 1 / 3600f;      // from Noita's units, which are by the second
+        static readonly Projectile Splint = new Projectile { name = "esquirla", slowest = 420 * S, fastest = 560 * S, life = 22, more = 6, falls = 250 * G, harm = 5, hole = 1, digs = 8, blow = 7.2f, shoves = 6, look = Look.Lance, colour = 0xffd890 };      // what one that splinters comes apart into
         // Of our own, in all: they dig wood but not rock unless it is said (there both stand the same), and thin glass cracks
         static Projectile Spark(string name, string about, float energy) => new Projectile
             { name = name, about = about, energy = energy, delay = 3, slowest = 750 * S, fastest = 850 * S, life = 40, more = 7, falls = 200 * G, drag = 1.7f * S, harm = 3, hole = 2, digs = 8, blow = 7.2f, shoves = 9, colour = 0xff6a3c };
@@ -569,7 +665,7 @@ namespace Core
             }
             void Leave(Shot shot, List<Thrown> to)
             {
-                int all = 0, at = 0; foreach (var (what, _) in shot.list) all += what.count;
+                int all = 0, at = 0, was = to.Count; foreach (var (what, _) in shot.list) all += what.count;
                 float cone = Math.Max(all > 1 && shot.fan == 0 ? 1 + all : 0, shot.spread);      // (several together always open a little, or they would look like one)
                 // (of several that leave at once only the first carries: three times as many at each link of a chain would be more than the air holds)
                 foreach (var (what, then) in shot.list)
@@ -582,6 +678,14 @@ namespace Core
                         to.Add(new Thrown { what = changed, then = k == 0 ? then : null, speed = b.speed, turn = fan + cone * ((float)dice.NextDouble() - .5f) });
                     }
                 }
+                if (shot.modules.Exists(m => m.fuses)) Join(to, was, shot.spread * ((float)dice.NextDouble() - .5f));
+            }
+            // those that fly are only one, the first, with what all of them do and carry
+            void Join(List<Thrown> to, int from, float turn)
+            {
+                var all = to.GetRange(from, to.Count - from).FindAll(t => !t.what.Stays && t.what.fastest > 0); if (all.Count < 2) return;
+                to.RemoveAll(all.Contains); int more = all.Count - 1; var b = new Boost { harm = all.Skip(1).Sum(t => t.what.harm), splash = all.Skip(1).Sum(t => t.what.splash), wide = more }; var then = all.Where(t => t.then != null).SelectMany(t => t.then).ToList();
+                var one = all[0].what.With(b); one.size = Math.Max(one.size, Math.Min(8, one.size + more)); to.Add(new Thrown { what = one, then = then.Count > 0 ? then : null, speed = all[0].speed, turn = turn });
             }
 
             var main = new Shot { spread = spread, after = delay }; int before = into.Count; foreach (var m in type.always) { main.modules.Add(m); main.spread += m.spread; if (m.fan > 0) main.fan = m.fan; } if (fixed_ != null) { main.modules.Add(fixed_); main.spread += fixed_.spread; main.after += fixed_.delay; }

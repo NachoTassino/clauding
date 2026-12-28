@@ -159,10 +159,10 @@ public partial class SelfTest
         Add("triggers let go what they carry, one after another", wrong.Count == 0, wrong.Count == 0 ? "on striking, by time, three in a row, each with its own modules" : "WRONG: " + string.Join(", ", wrong));
     }
 
-    // every module with every projectile: something goes out, and it ends; and all at once, without holding up the game
+    // every module with every projectile: something goes out, and it ends
     void Together()
     {
-        var wrong = new List<string>(); int tried = 0; double worst = 0; string slow = "";
+        var wrong = new List<string>(); int tried = 0;
         app.limitless = true;
         foreach (var p in Mine(Projectile.All))
         {
@@ -171,15 +171,27 @@ public partial class SelfTest
             {
                 if (m.sort == Sort.Passive) continue;
                 if (p.look == Projectile.Look.Drop) for (int i = 0; i < app.grid.mat.Length; i++) if (app.grid.mat[i] == (byte)p.spills) app.grid.Set(i % App.W, i / App.W, Mat.Air);      // what the ones before have poured would stand in his way
-                Load(m, p, p, p, p); app.target = new Vector2(180, 40); if (p.act == Act.Fills) for (int y = 12; y < 200; y++) for (int x = 67; x < 259; x++) if (app.grid.Get(x, y) == p.fills) app.grid.Set(x, y, Mat.Air); app.shots = new Shots(); app.firing = true; int most = 0;
+                Load(m, p, p, p, p); app.target = new Vector2(180, 40); if (p.act == Act.Fills) for (int y = 12; y < 200; y++) for (int x = 67; x < 259; x++) if (app.grid.Get(x, y) == p.fills) app.grid.Set(x, y, Mat.Air); app.shots = new Shots(); app.player.stains.Clear(); app.firing = true; int most = 0;
                 for (int i = 0; i < 10; i++) { app.Step(); most = Mathf.Max(most, app.shots.Count); if (i == 5 || i == 9) app.Draw(); }
                 app.firing = false; tried++; if (most == 0 && p.look != Projectile.Look.Beam && p.life > 3 && !m.again) wrong.Add(m.name + " + " + p.name);
             }
-            app.shots = new Shots(); Load(Module.Four, Module.Homing, Module.Bounce, Module.Longer, Module.Burning, p, p, p, p); app.firing = true; var clock = System.Diagnostics.Stopwatch.StartNew(); int n = 0;
-            for (int i = 0; i < 60; i++) { clock.Restart(); app.Step(); double ms = clock.Elapsed.TotalMilliseconds; if (ms > 34) n++; if (ms > worst) { worst = ms; slow = p.name; } } app.firing = false; if (n > 6) wrong.Add(p.name + " slow in " + n + " steps");
         }
-        app.limitless = false;
-        Add("every module goes with every projectile", wrong.Count == 0, tried + " pairs, and all of it at once: the slowest step " + worst.ToString("0") + " ms, with " + slow + (wrong.Count > 0 ? ". WRONG: " + string.Join(", ", wrong) : ""));
+        app.limitless = false; app.shots = new Shots();
+        Add("every module goes with every projectile", wrong.Count == 0, tried + " pairs" + (wrong.Count > 0 ? ". WRONG: " + string.Join(", ", wrong) : ""));
+    }
+
+    // many at once, without holding up the game: what turns, bounces and burns, and then what comes apart, draws all to it and melts. By itself, as it is timed
+    void Crowd()
+    {
+        var wrong = new List<string>(); double worst = 0; string slow = ""; app.limitless = true;
+        foreach (var p in Mine(Projectile.All)) foreach (bool late in new[] { false, true })
+        {
+            Bare(); app.player.MoveTo(100, 12); app.immortal = true; Dummy(200); Dummy(170, 90); Fill(app.grid, Mat.Wood, 260, 12, 275, 140); Fill(app.grid, Mat.Rock, 60, 12, 66, 140); app.bodies.Drop(new Vector2(230, 22), Prop.Crate); app.target = new Vector2(180, 40);
+            app.shots = new Shots(); if (late) Load(Module.Four, Module.Splinter, Module.Implode, Module.MeltHit, Module.Longer, p, p, p, p); else Load(Module.Four, Module.Homing, Module.Bounce, Module.Longer, Module.Burning, p, p, p, p); app.firing = true; var clock = System.Diagnostics.Stopwatch.StartNew(); int n = 0;
+            for (int i = 0; i < 60; i++) { clock.Restart(); app.Step(); double ms = clock.Elapsed.TotalMilliseconds; if (ms > 34) n++; if (ms > worst) { worst = ms; slow = p.name; } } app.firing = false; if (n > 6) wrong.Add(p.name + (late ? " in pieces" : "") + " slow in " + n + " steps");
+        }
+        app.limitless = false; app.shots = new Shots();
+        Add("many at once do not hold up the game", wrong.Count == 0, "the slowest step " + worst.ToString("0") + " ms, with " + slow + (wrong.Count > 0 ? ". WRONG: " + string.Join(", ", wrong) : ""));
     }
 
     void Catalogue()

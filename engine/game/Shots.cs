@@ -7,7 +7,7 @@ using Engine;
 // table, already changed by the modules of its shot: see Sim/Weapons
 public partial class Shots
 {
-    public class Shot { public Vector2 at, speed, from; public int age, life, bounced; public float gone, began, left; public Projectile kind; public List<Thrown> then; public HashSet<object> through; public List<byte> bag; public List<int> built; public Actor by; internal bool left_; }      // by: whose it is; nobody, his; left_: his, it has gone out of him, and can hurt him
+    public class Shot { public Vector2 at, speed, from; public int age, life, bounced; public float gone, began, left; public Projectile kind; public List<Thrown> then; public HashSet<object> through; public List<byte> bag; public List<int> built; public Actor by; internal bool left_, stuck; internal int held; internal float phased; }      // by: whose it is; nobody, his; held, stuck, phased: see Twist; left_: his, it has gone out of him, and can hurt him
     struct Hit { public Shot s; public Vector2 at, way; public float fast; public int x, y; public Bodies.Body on; public bool ends; }
     public readonly List<Shot> list = new List<Shot>(); public System.Func<float, float, bool> veiled;      // where any of them ends, though nothing stands there: see App.Veiled
     readonly List<(Vector2 at, int r, int age, Color hue)> rings = new List<(Vector2, int, int, Color)>();      // of those that go off
@@ -44,15 +44,44 @@ public partial class Shots
         return n >= 5;
     }
 
+    public Vector2 aim; public float fit = 1;      // where he aims, and the share of his life he has left: for the shots of his that go by it
+
+    // its harm where it is now, at that speed
+    int Harm(Shot s, float fast)
+    {
+        var p = s.kind; var t = p.twist; float much = p.fades ? p.harm * fast / s.began : p.harm, far = (s.at - s.from).magnitude; if (t.far == 0 && t.swift == 0 && t.needy == 0) return p.fades ? Mathf.CeilToInt(much - .001f) : p.harm;
+        if (t.far > 0) much *= Mathf.Lerp(.6f, 3, far / 350); else if (t.far < 0) much *= Mathf.Lerp(3, .5f, far / 150);
+        if (t.swift > 0) much *= Mathf.Clamp(fast / 9, .5f, 4); else if (t.swift < 0) much *= Mathf.Clamp(8 / Mathf.Max(.5f, fast), .5f, 4);
+        if (s.by == null) much *= t.needy > 0 ? 3 - 2.2f * fit : t.needy < 0 ? .5f + 1.5f * fit : 1; return Mathf.CeilToInt(much - .001f);
+    }
+
+    // the turns its modules give it as it goes
+    void Veer(Shot s)
+    {
+        var t = s.kind.twist; float fast = s.speed.magnitude; if (fast < .01f) return; float turn = t.waves * Mathf.Cos(s.age * .6f) + Mathf.Clamp(t.spins * fast, -.5f, .5f); if (t.strays > 0) turn += Random.Range(-t.strays, t.strays);
+        if (t.leash > 0 && s.by == null) { var to = aim - s.at; if (to.magnitude > 3) turn += Mathf.Clamp(Mathf.DeltaAngle(Mathf.Atan2(s.speed.y, s.speed.x) * Mathf.Rad2Deg, Mathf.Atan2(to.y, to.x) * Mathf.Rad2Deg) * Mathf.Deg2Rad, -t.leash, t.leash); }
+        if (turn != 0) { float now = Mathf.Atan2(s.speed.y, s.speed.x) + turn; s.speed = new Vector2(Mathf.Cos(now), Mathf.Sin(now)) * fast; }
+    }
+
+    // all that is loose comes to the middle, and so do those about it
+    void Implode(Vector2 at, int r, Cells grid, Bodies bodies)
+    {
+        actors?.Pull(at, r); bodies.Pull(at, r); int cx = Mathf.FloorToInt(at.x), cy = Mathf.FloorToInt(at.y); Ring(at, r, 0xa070ff);
+        var bag = new List<byte>(); for (int y = cy - r; y <= cy + r; y++) for (int x = cx - r; x <= cx + r; x++)
+            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r && grid.In(x, y) && (grid.KindAt(x, y) is Kind.Powder or Kind.Liquid) && !grid.held[y * grid.W + x] && grid.Reaches(cx, cy, x, y, -1)) { bag.Add((byte)grid.Get(x, y)); grid.Set(x, y, Mat.Air); }
+        grid.Heap(cx, cy, bag);
+    }
+
     // from his shoulder to the muzzle first: with a wall in between, it strikes that
     public void Launch(Cells grid, Vector2 shoulder, Vector2 way, float muzzle, Projectile kind, float faster, List<Thrown> then = null, Actor by = null)
     {
         float far = 0; while (far < muzzle && (!Stops(grid, shoulder.x + way.x * (far + 1), shoulder.y + way.y * (far + 1)) || grid.Behind(Mathf.FloorToInt(shoulder.x + way.x * (far + 1)), Mathf.FloorToInt(shoulder.y + way.y * (far + 1))))) far++;
+        for (int k = 0; k < kind.twist.leads; k++) { var to = shoulder + way * (far + 1); if (Stops(grid, to.x, to.y) || veiled != null && veiled(to.x, to.y)) break; far++; }
         float fast = Random.Range(kind.slowest, kind.fastest) * faster; var at = shoulder + way * far;
         // so many fields at once and no more, as each works and is drawn all the time: the oldest ends, as it would by itself
         if (kind.field > 0) { var there = list.FindAll(s => s.kind.field > 0 && s.age < s.life - 1); if (there.Count >= Fields) there[0].life = there[0].age + 1; }
         // (one with no speed of its own still faces somewhere)
-        list.Add(new Shot { at = at, from = at, speed = way * Mathf.Max(fast, .001f), began = Mathf.Max(fast, .001f), life = Mathf.Max(1, kind.life + Random.Range(-kind.more, kind.more + 1)), kind = kind, then = then, by = by });
+        list.Add(new Shot { at = at, from = at, speed = way * Mathf.Max(fast, .001f), began = Mathf.Max(fast, .001f), life = Mathf.Max(1, kind.life + Random.Range(-kind.more, kind.more + 1)), kind = kind, then = then, by = by, held = kind.twist.holds });
     }
 
     // the same, turned as the shot says
@@ -70,15 +99,23 @@ public partial class Shots
         paths.Clear(); for (int i = list.Count - 1; i >= 0; i--)
         {
             var s = list[i]; var p = s.kind; var was = s.at;
-            s.speed *= 1 - p.drag; s.speed.y -= p.falls;
+            if (s.held > 0) { if (--s.held % 5 == 0) Burst(exhaust, s.at, 1, Hue(p)); continue; }
+            if (!s.stuck) { s.speed *= 1 - p.drag; s.speed.y -= p.falls; if (p.drag < 0 && s.speed.magnitude > 40) s.speed = s.speed.normalized * 40; }
             if (p.timer > 0 && s.age == p.timer && s.then != null) { carried.Add((s.at, s.speed.normalized, s.then, s.by)); s.then = null; Burst(exhaust, s.at, 3, Hue(p)); }
             if (p.Stays) { if (!Stay(s, grid, bodies, exhaust)) { list.RemoveAt(i); Last(s); } continue; }
-            if (p.homes > 0 || p.turns > 0) Seek(s, bodies, actors); if (p.back > 0) { var home = s.from - s.at; s.speed += home.normalized * p.back; if (s.age > 20 && home.magnitude < 14) s.life = s.age; }
-            if (p.feels > 0 && s.age > 40 && s.speed.magnitude < .6f && Nearest(bodies, s.at, p.feels, null, actors, s.by) != null) s.life = s.age;
+            if (!s.stuck) { if (p.homes != 0 || p.turns > 0) Seek(s, bodies, actors); if (p.twist != default) Veer(s); } if (p.back > 0) { var home = s.from - s.at; s.speed += home.normalized * p.back; if (s.age > 20 && home.magnitude < 14) s.life = s.age; }
+            if (p.feels > 0 && s.age > 40 && (s.stuck || s.speed.magnitude < .6f) && Nearest(bodies, s.at, p.feels, null, actors, s.by) != null) s.life = s.age;
             if (p.hums > 0 && s.age % 9 == 4) Arcs(s, p, p.hums, grid, bodies);
             if (p.eats > 0) { bodies.Swallow(s.at, p.eats); actors?.Swallow(s.at, p.eats, s); grid.Devour(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y), p.eats); s.at += s.speed * (Under(grid, s) ? Wet : 1); if (++s.age >= s.life || veiled != null && veiled(s.at.x, s.at.y)) { list.RemoveAt(i); rings.Add((s.at, p.eats, 0, Hue(p))); Last(s); } continue; }
             if (p.cuts > 0) { Beam(s, grid, bodies, hits); paths.Add((was, s.at, s)); list.RemoveAt(i); if (!hits.Exists(h => h.s == s && h.ends)) Last(s); continue; }
             Hit Now(int x, int y, Bodies.Body on, bool last) => new Hit { s = s, at = s.at, way = s.speed.normalized, fast = s.speed.magnitude * (Under(grid, s) ? Wet : 1), x = x, y = y, on = on, ends = last };
+
+            // on what it struck: until its time comes, or someone goes by
+            if (s.stuck)
+            {
+                bool met = false; actors?.Struck(s, s.at, s.speed.normalized, Harm(s, s.speed.magnitude), out met); if (!met && ++s.age < s.life) continue;
+                var past = s.at + s.speed.normalized * 1.5f; list.RemoveAt(i); hits.Add(Now(Mathf.FloorToInt(past.x), Mathf.FloorToInt(past.y), bodies.Holding(Mathf.FloorToInt(past.x), Mathf.FloorToInt(past.y)), true)); continue;
+            }
 
             int hops = Mathf.Max(1, Mathf.CeilToInt(s.speed.magnitude)); bool ends = false; float hop = s.speed.magnitude / hops;
             for (int k = 0; k < hops && !ends; k++)
@@ -88,9 +125,12 @@ public partial class Shots
                 if (p.look == Projectile.Look.Drop && s.gone > 2 && Pool(grid, x, y)) { ends = true; hits.Add(Now(x, y, null, true)); break; }
                 // (what he stands before is behind the muzzle too)
                 if (veiled != null && veiled(to.x, to.y)) { ends = true; Ring(to, 6, 0xc890ff); break; }
-                if (Stops(grid, to.x, to.y) && !(grid.Behind(x, y) && (to - s.from).sqrMagnitude < 144))
+                bool wall = Stops(grid, to.x, to.y) && !(grid.Behind(x, y) && (to - s.from).sqrMagnitude < 144), wet = p.twist.skims && !wall && grid.KindAt(x, y) == Kind.Liquid && grid.KindAt(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y)) != Kind.Liquid;
+                if (wall && s.phased < p.twist.phases && grid.Get(x, y) != Mat.Sill && bodies.Holding(x, y) is not { Lives: true }) { s.phased += hop * part; wall = false; }
+                if (wall || wet)
                 {
                     var on = bodies.Holding(x, y);
+                    if (p.twist.sticks && !(on != null && on.Lives)) { s.stuck = true; s.gone = 0; if (!p.waits) s.life = s.age + 60; break; }
                     if (on != null && on.Lives && p.pierces)
                     {
                         // through it, and it hurts it once
@@ -103,15 +143,15 @@ public partial class Shots
                         // (what waits for its time bounces until then, and once it lies there it no longer strikes what is under it)
                         ends = !p.waits && s.bounced >= p.bounces || on != null && on.Still; if (ends || !p.waits || s.speed.magnitude > .5f) hits.Add(Now(x, y, on, ends));
                         if (ends) break;
-                        s.bounced++; s.speed = Off(grid, s.at, s.speed) * p.keeps; s.gone = 0; continue;
+                        s.bounced++; s.speed = Off(grid, s.at, s.speed, wet) * p.keeps; s.gone = 0; continue;
                     }
                 }
                 s.at = to; s.gone += hop * part; s.left += hop * part; if (p.band > 0 && s.gone > 12 && (int)s.gone % 2 == 0) { var past = s.at - s.speed.normalized * (p.band + 4) - new Vector2(0, p.act == Act.Fills ? 3 : 0); grid.Alter(Mathf.FloorToInt(past.x), Mathf.FloorToInt(past.y), p.band, p.act, p.tough, p.fills, p.much); }
-                if (actors != null && actors.Struck(s, to, s.speed.normalized, p.fades ? Mathf.CeilToInt(p.harm * s.speed.magnitude / s.began - .001f) : p.harm, out bool stops) && stops) { ends = true; hits.Add(Now(x, y, null, true)); break; }
+                if (actors != null && actors.Struck(s, to, s.speed.normalized, Harm(s, s.speed.magnitude), out bool stops) && stops) { ends = true; hits.Add(Now(x, y, null, true)); break; }
                 if (p.look != Projectile.Look.Drop && s.speed.magnitude > .5f) grid.Plough(x, y, p.size, s.speed.x, s.speed.y);
                 if (p.trails != Mat.Air && !under && s.left >= 3 && grid.Get(x, y) == Mat.Air && s.gone > 6) { s.left = 0; grid.Set(x, y, p.trails); }
             }
-            if (p.look != Projectile.Look.Drop && s.age > 0) paths.Add((was, s.at, s)); bool still = s.speed.magnitude < .08f && s.life > 2 && !p.waits && p.back == 0;
+            if (p.look != Projectile.Look.Drop && s.age > 0) paths.Add((was, s.at, s)); if (s.stuck) continue; bool still = s.speed.magnitude < .08f && s.life > 2 && !p.waits && p.back == 0;
             if (!ends && ++s.age < s.life && !still) continue;
             list.RemoveAt(i);
             if (p.look == Projectile.Look.Bolt) Lit(s.from, s.at, p);
@@ -126,7 +166,7 @@ public partial class Shots
             if (p.blast == 0) Burst(exhaust, h.at, drop ? 0 : p.sprays ? 1 : bites ? 4 : 2, Hue(p));
             if (!drop && (!p.sprays || Random.value < .3f) && grid.In(h.x, h.y) && Stops(grid, h.x, h.y)) Burst(exhaust, h.at, 2, App.Colour((byte)grid.Get(h.x, h.y), 128));         // and of what it strikes
             if (bites && p.hole > 3) { rings.Add((h.at, p.hole, 0, Hue(p))); Burst(exhaust, h.at, 10, Hue(p)); }
-            if (bites) actors?.Splash(h.at, p, h.s); bodies.Shot(h.at, h.x, h.y, h.way, p, p.fades ? Mathf.CeilToInt(p.harm * h.fast / h.s.began - .001f) : p.harm, h.on, bites);
+            if (bites) actors?.Splash(h.at, p, h.s); bodies.Shot(h.at, h.x, h.y, h.way, p, Harm(h.s, h.fast), h.on, bites);
             if (!h.ends) continue;
             int cx = Mathf.FloorToInt(h.at.x), cy = Mathf.FloorToInt(h.at.y);
             if (p.blast > 0) grid.Detonate(cx, cy, p.blast, Mat.Air, 0, Mat.Fire);
@@ -134,6 +174,7 @@ public partial class Shots
             if (p.heaps) { var heap = new List<byte>(); for (int k = 0; k < p.amount; k++) heap.Add((byte)p.spills); grid.Heap(cx, cy, heap); }
             else if (p.amount > 0) grid.Spill(cx, cy, p.spills, p.amount);
             if (p.act == Act.Quakes) bodies.Quake(cx, cy, p.reach, p.tough); else if (p.act != Act.None) grid.Alter(cx, cy, p.reach, p.act, p.tough, p.fills, p.much);
+            if (p.twist.implodes > 0) Implode(h.at - h.way * 2, p.twist.implodes, grid, bodies); if (p.twist.lures) actors?.Noise(h.at, 3, null);
             if (p.bits != null) { var some = new List<Thrown>(); for (int k = 0; k < p.parts; k++) some.Add(new Thrown { what = p.bits, turn = (k + .5f) / p.parts * 2 * p.open - p.open, speed = Random.Range(.8f, 1.1f) }); carried.Add((h.at - h.way * 2, -h.way, some, h.s.by)); }
             if (h.s.then != null) { carried.Add((h.at, h.way, h.s.then, h.s.by)); h.s.then = null; }
         }
@@ -196,14 +237,15 @@ public partial class Shots
             {
                 var to = from + way * d; x = Mathf.FloorToInt(to.x); y = Mathf.FloorToInt(to.y);
                 if (veiled != null && veiled(to.x, to.y)) { Lit(from, to, p, p.sprays ? 6 : 0); Ring(to, 6, 0xc890ff); return; }
+                if (p.twist.skims && grid.KindAt(x, y) == Kind.Liquid && grid.KindAt(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y)) != Kind.Liquid) { stopped = true; break; }
                 if (Stops(grid, to.x, to.y))
                 {
                     var on = bodies.Holding(x, y);
                     if (on != null && on.Still) { if ((s.through ??= new HashSet<object>()).Add(on)) hits.Add(new Hit { s = s, at = s.at, way = way, fast = s.began, x = x, y = y, on = on }); }
                     else if (Core.Material.All[(int)grid.Get(x, y)].mirror && mirrors < 12) { stopped = true; mirrors++; break; }      // as off a mirror, which is left whole
-                    else if (Core.Material.All[(int)grid.Get(x, y)].tough > p.digs) { stopped = true; break; }
+                    else if (Core.Material.All[(int)grid.Get(x, y)].tough > p.digs) { if (s.phased >= p.twist.phases || grid.Get(x, y) == Mat.Sill) { stopped = true; break; } s.phased += .5f; }
                 }
-                s.at = to; if (d % 2 < .4f && actors != null && actors.Struck(s, to, way, p.harm, out bool halt) && halt) { left = 0; break; }
+                s.at = to; if (d % 2 < .4f && actors != null && actors.Struck(s, to, way, Harm(s, s.began), out bool halt) && halt) { left = 0; break; }
             }
             left -= (s.at - from).magnitude;
             grid.Slice(from.x, from.y, s.at.x, s.at.y, p.cuts, p.digs); bodies.Slice(from, s.at, p.cuts, p.digs);
@@ -224,7 +266,7 @@ public partial class Shots
         var p = s.kind; var goal = Goal(s, bodies, p.sees, actors);
         if (goal == null) return;
         var way = (goal.Value - s.at).normalized;
-        if (p.homes > 0) { s.speed = s.speed * p.steady + way * p.homes / 60; return; }
+        if (p.homes != 0) { s.speed = s.speed * p.steady + way * p.homes / 60; return; }
         float now = Mathf.Atan2(s.speed.y, s.speed.x), turn = Mathf.Clamp(Mathf.DeltaAngle(now * Mathf.Rad2Deg, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg) * Mathf.Deg2Rad, -p.turns, p.turns);
         s.speed = new Vector2(Mathf.Cos(now + turn), Mathf.Sin(now + turn)) * s.speed.magnitude;
     }
@@ -242,10 +284,10 @@ public partial class Shots
     }
 
     // the way it goes on after striking what is before it: which way that faces is told by the cells round it that stand
-    static Vector2 Off(Cells grid, Vector2 at, Vector2 speed)
+    static Vector2 Off(Cells grid, Vector2 at, Vector2 speed, bool wet = false)
     {
         int x = Mathf.FloorToInt(at.x), y = Mathf.FloorToInt(at.y); var faces = Vector2.zero;
-        for (int v = -3; v <= 3; v++) for (int u = -3; u <= 3; u++) if (u * u + v * v <= 10 && Stops(grid, x + u, y + v)) faces -= new Vector2(u, v);
+        for (int v = -3; v <= 3; v++) for (int u = -3; u <= 3; u++) if (u * u + v * v <= 10 && (Stops(grid, x + u, y + v) || wet && grid.KindAt(x + u, y + v) == Kind.Liquid)) faces -= new Vector2(u, v);
         faces = faces.normalized; float into = Vector2.Dot(speed, faces);
         return faces == Vector2.zero || into >= 0 ? -speed : speed - 2 * into * faces;
     }
@@ -258,13 +300,13 @@ public partial class Shots
     // with the dark, only what he sees of them, and of where they went off what he knows
     public void Draw(Canvas pixels, Cells grid, Glow glow, Sight sight = null)
     {
-        bool struck = false, shines = true; float Seen(int x, int y) => sight == null ? 1 : struck ? sight.Known(x, y) : sight.Seen(x, y, shines);
+        bool struck = false, shines = true; float bright = 1; float Seen(int x, int y) => sight == null ? 1 : struck ? sight.Known(x, y) : sight.Seen(x, y, shines);
         // laid over what is there; what stands is before it
         void Dot(int x, int y, Color c, float much, bool over = false) { if (!grid.In(x, y) || !over && Stops(grid, x, y)) return; int i = y * grid.W + x; pixels[i] = Color32.Lerp(pixels[i], c, much * Seen(x, y)); }
-        void Lamp(Vector2 at, Color hue, float much) { int x = Mathf.FloorToInt(at.x), y = Mathf.FloorToInt(at.y); if (grid.In(x, y)) glow.Lamp(x, y, new Vector3(hue.r, hue.g, hue.b) * much); }      // (its light is seen even where it is not)
+        void Lamp(Vector2 at, Color hue, float much) { int x = Mathf.FloorToInt(at.x), y = Mathf.FloorToInt(at.y); if (grid.In(x, y)) glow.Lamp(x, y, new Vector3(hue.r, hue.g, hue.b) * (much * bright)); }      // (its light is seen even where it is not)
         foreach (var s in list)
         {
-            var p = s.kind; var hue = Hue(p); int size = p.size, cx = Mathf.FloorToInt(s.at.x), cy = Mathf.FloorToInt(s.at.y); var look = p.look;
+            var p = s.kind; var hue = Hue(p); int size = p.size, cx = Mathf.FloorToInt(s.at.x), cy = Mathf.FloorToInt(s.at.y); var look = p.look; bright = 1; if (p.twist.shine > 0) Lamp(s.at, White, 7); else if (p.twist.shine < 0) bright = 0;
             shines = look is not (Projectile.Look.Solid or Projectile.Look.Saw or Projectile.Look.Drop or Projectile.Look.Cloud or Projectile.Look.Canister or Projectile.Look.Bore) && !(look == Projectile.Look.Blob && !Glows(p));
             if (p.wall.wide > 0 && s.built != null)
             {
@@ -341,7 +383,7 @@ public partial class Shots
             if (Wink(s, p, size, Dot, Lamp)) { }
             else if (!dark || look == Projectile.Look.Hole) Lamp(s.at, hue, look == Projectile.Look.Hole ? 1.4f : size > 1 ? 1.8f : .9f);
         }
-        shines = true;
+        shines = true; bright = 1;
         foreach (var b in bolts) Rayed(b, Dot, Lamp);
         struck = true;
         foreach (var (at, r, age, hue) in rings)
@@ -375,13 +417,13 @@ public partial class Bodies
                 var (x0, y0, x1, y1) = Around(b); int nx = Mathf.Clamp(cx, x0, x1), ny = Mathf.Clamp(cy, y0, y1); float far = new Vector2(nx - cx, ny - cy).magnitude;
                 if (far < Mathf.Max(3, p.hole) && b.cells.Count > 0) { (nx, ny) = Nearest(b, cx, cy); far = new Vector2(nx - cx, ny - cy).magnitude; }
                 if (far >= Mathf.Max(3, p.hole) || !grid.Reaches(cx, cy, nx, ny, p.digs)) continue;
-                if (!b.Still) { b.physics.linearVelocity += (Pose(b).p - at).normalized * Mathf.Min(p.shoves * (1 - far / Mathf.Max(3, p.hole)) / b.physics.mass, 5); b.physics.awake = true; }
+                if (!b.Still) { b.physics.linearVelocity += (Pose(b).p - at).normalized * Mathf.Clamp(p.shoves * (1 - far / Mathf.Max(3, p.hole)) / b.physics.mass, -5, 5); b.physics.awake = true; }
                 Wound(b, p.splash, nx + .5f, ny + .5f, cx - nx, cy - ny);
             }
         bool cracked = false;
         if (on != null && list.Contains(on))
         {
-            if (!on.Still) { on.physics.linearVelocity += way * Mathf.Min(p.shoves / on.physics.mass, 5); on.physics.awake = true; }
+            if (!on.Still) { on.physics.linearVelocity += way * Mathf.Clamp(p.shoves / on.physics.mass, -5, 5); on.physics.awake = true; }
             if (on.Lives) Wound(on, harm + (bites ? p.splash : 0), x + .5f, y + .5f, -way.x, -way.y);
             else cracked = bites && p.blow > 0 && Snap(on, at, p.blow);
         }
@@ -415,6 +457,9 @@ public partial class Bodies
             if (cut) Remake(i);
         }
     }
+
+    // those within it are drawn to a place, once
+    public void Pull(Vector2 at, float r) { foreach (var b in list) { if (b.Still) continue; var d = at - Pose(b).p; float far = d.magnitude; if (far >= r || far < 1) continue; b.physics.linearVelocity += d / far * (14 * (1 - .6f * far / r)); b.physics.awake = true; } }
 
     // a hole that swallows: objects lose what is within it and are pulled to it from further off, and what lives is hurt
     public void Swallow(Vector2 at, int r)

@@ -83,10 +83,10 @@ public partial class App
             if (Gun.bled > 0) { player.Bleed(Gun.bled); Gun.bled = 0; }
             float angle = Mathf.Atan2(Aim.y, Aim.x);
             float back = 0; foreach (var o in out_) { shots.Launch(grid, Shoulder, angle, Muzzle, o); back += o.what.Recoil * Mathf.Cos(o.turn * Mathf.Deg2Rad); } if (back > 0) player.Recoil(-Aim.x * Mathf.Min(4, back), -Aim.y * Mathf.Min(4, back)); if (out_.Count > 0 && Gun.type.kick > 0) player.Thrust(-Aim.x * Gun.type.kick, -Aim.y * Gun.type.kick + (Gun.type.kick > 3 ? 1.5f : 0));
-            if (out_.Count > 0) actors.Noise(Shoulder, 1, null); if (out_.Count > 0) Noise(out_[0].what.look == Projectile.Look.Beam ? "laser" : out_[0].what.look == Projectile.Look.Drop ? "chorro" : "disparo", Shoulder, .8f);
+            bool hush = out_.TrueForAll(o => o.what.twist.hush); if (!hush) actors.Noise(Shoulder, 1, null); if (out_.Count > 0) Noise(out_[0].what.look == Projectile.Look.Beam ? "laser" : out_[0].what.look == Projectile.Look.Drop ? "chorro" : "disparo", Shoulder, hush ? .2f : .8f);
         }
         Vacuums(); Accompany(); shots.actors = actors; shots.veiled = level == null ? null : Veiled;
-        Bend(); shots.Step(grid, bodies, exhaust);
+        shots.aim = target; shots.fit = player.Health / (float)player.Most; Bend(); shots.Step(grid, bodies, exhaust);
         foreach (var (at, wide) in shots.struck) Noise(wide > 3 ? "estallido" : "impacto", at, wide > 3 ? .8f : .4f); shots.struck.Clear();
     }
 

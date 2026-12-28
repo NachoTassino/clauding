@@ -57,7 +57,7 @@ public partial class App
         static readonly Part[] Common = { Module.Two, Module.Faster, Module.Harder, Module.Quick, Module.Bounce, Module.Longer, Module.Focus, Projectile.Trigger, Projectile.Timed, Projectile.Ball, Projectile.Pellets, Projectile.Digger, Projectile.Bomb, Projectile.Fire, Projectile.Saw };
         void Arm(int x, int y, bool good) { var o = new Deco(); Holds(o, good, good ? .5f : .15f); if (Set("arma", Look((Weapon)o.holds), x, y) is Deco d_) d_.holds = o.holds; }
         void Holds(Deco o, bool good, float rare) { var type = WeaponType.Found(d, a.level.number, good); var w = Weapon.Born(type, d); int n = (good ? I(2, 3) : I(1, 2)) + type.level / 2; for (int k = 0; k < n; k++) w.slots[d.Next(w.slots.Length)] = Piece(rare); o.holds = w; }
-        Part Piece(float rare) { Part p = !Yes(rare) ? Any(Common) : Yes(.35f) ? Any(Module.All) : Any(Projectile.All); return p is Projectile { of: not null } one && Yes(.6f) ? one.of : p; }      // (there are as many that carry as of all the rest)
+        Part Piece(float rare) { Part p = !Yes(rare) ? Any(Common) : Yes(.35f) ? Module.Found(d) : Any(Projectile.All); return p is Projectile { of: not null } one && Yes(.6f) ? one.of : p; }      // (there are as many that carry as of all the rest)
         void Parts(int x, int y, int many, float rare) { for (int k = 0; k < many; k++) { var p = Piece(rare); if (Set("modulo", Look(p), x + k * 10, y) is Deco o) o.holds = p; } }
 
         public void All()

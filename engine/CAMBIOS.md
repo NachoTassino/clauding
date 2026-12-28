@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+- 52 módulos modificadores nuevos: 20 efectos distintos, cada uno con su contraparte, y la contraparte que les faltaba a los que ya había.
+  - Trayectoria: más gravedad y antigravedad, propulsión y resistencia, ondulante y línea recta, giro antihorario y horario, guía manual y errático, evasivo.
+  - Impacto: fuego y helado, fundente y petrificante, punta dura y blanda, empuje y atracción, intangible y tangible, fragmentación y fusión, implosión, pegajoso, contundente, rebote elástico y amortiguado.
+  - Daño: a distancia y de cerca, por velocidad y por lentitud, último recurso y plena forma, menos daño, disparo liviano, consumo extra.
+  - Tiempo: lanzamiento retardado y adelantado, menos duración, recarga lenta.
+  - Estelas de lava, agua, escarcha y cemento. Más retroceso y sin retroceso, señuelo y silenciador, luminoso y oscuro, más dispersión.
+- Los íconos de los módulos que hablan de tiempo son relojes de agujas, también los de Más duración y Recarga rápida.
 - Si salís justo después de terminar el obelisco, el premio te espera al volver.
 - El guardado automático ya no corre el mapa explorado, no corta el chorro de la aspiradora y recuerda lo caliente que está cada objeto.
 - La entidad prismática devuelve también las chispas de la esfera de tormenta y del campo eléctrico.

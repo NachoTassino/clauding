@@ -37,7 +37,7 @@ public partial class SelfTest
             foreach (var p in Projectile.All)
             {
                 var w = Load(m, p); var o = new List<Thrown>(); w.Fire(o, new System.Random(1)); bool same = o[0].speed == 1; foreach (var f in fields) same &= Equals(f.GetValue(o[0].what), f.GetValue(p));
-                if (m.trails != Mat.Air && m.trails == p.trails) continue;      // it leaves that already
+                if (m.trails != Mat.Air && m.trails == p.trails || m.frees != Mat.Air && m.frees == p.frees || m.act != Act.None && m.act == p.act || m.harm < 0 && p.harm + (p.fastest == 0 ? p.splash : 0) <= 1 || m.bores > 0 && p.digs >= 15 || m.fuses && p.count > 1) continue;      // it leaves that already
                 if (m.Needs == Trait.None) { if (!same) wrong.Add(m.name + " changes " + p.name); continue; }
                 if (m.Helps(p)) does++; else not++;
                 if (m.Helps(p) == same) wrong.Add(m.name + (same ? " does nothing to " : " changes ") + p.name);

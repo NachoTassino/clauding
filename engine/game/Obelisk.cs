@@ -102,7 +102,7 @@ public partial class App
         // as many modules as waves, none twice, and a weapon of that level
         public void Prize(int x, int y, int won)
         {
-            var left = new List<Part>(Core.Module.All); for (int k = 0; k < won; k++) { var p = left[d.Next(left.Count)]; left.Remove(p); Give("modulo", p, x - 26 + k * 10, y); }
+            var given = new HashSet<Part>(); while (given.Count < won) given.Add(Core.Module.Found(d)); int k_ = 0; foreach (var p in given) { int k = k_++; Give("modulo", p, x - 26 + k * 10, y); }
             var all = Array.FindAll(WeaponType.All, t => t.level == won && t != WeaponType.Starter); var w = Weapon.Born(all[d.Next(all.Length)], d); for (int k = 0; k < 1 + won / 2; k++) w.slots[d.Next(w.slots.Length)] = Piece(.25f * won); Give("arma", w, x + 34, y);
         }
     }

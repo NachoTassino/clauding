@@ -265,7 +265,7 @@ public class Menu
             if (part is Module m)
             {
                 if (m.speed != 1) lines.Add("Velocidad  ×" + m.speed); if (m.harm != 0) lines.Add("Daño  " + (m.harm < 0 ? "−" : "+") + Mathf.Abs(m.harm));
-                if (m.wide != 0) lines.Add("Radio  " + (m.wide < 0 ? "−" : "+") + Mathf.Abs(m.wide) + " celdas" + (m.splash > 0 ? ", y +" + m.splash + " de daño alrededor" : "")); if (m.bounces != 0) lines.Add("Rebotes  +" + m.bounces); if (m.life != 0) lines.Add("Duración  +" + (m.life / 60f).ToString("0.00") + " s");
+                if (m.wide != 0) lines.Add("Radio  " + (m.wide < 0 ? "−" : "+") + Mathf.Abs(m.wide) + " celdas" + (m.splash > 0 ? ", y +" + m.splash + " de daño alrededor" : "")); if (m.bounces != 0) lines.Add("Rebotes  +" + m.bounces); if (m.life != 0) lines.Add("Duración  +" + (m.life / 60f).ToString("0.00") + " s"); if (m.lasts != 1) lines.Add("Duración  ×" + m.lasts); if (m.twist.implodes > 0) lines.Add("Radio  " + m.twist.implodes + " celdas");
             }
             if (part is Projectile one) { var likes = new List<string>(); foreach (var (trait, tells, _) in Part.Traits) if ((one.Traits & trait) != 0) likes.Add(tells); lines.Add("Atributos  " + (likes.Count == 0 ? "ninguno: los modificadores no le hacen nada" : string.Join(" · ", likes))); }
             else if (((Module)part).Needs != Trait.None) { var needs = new List<string>(); foreach (var (trait, _, needed) in Part.Traits) if ((((Module)part).Needs & trait) != 0) needs.Add(needed); lines.Add("Sirve con  " + string.Join(", o ", needs)); }
