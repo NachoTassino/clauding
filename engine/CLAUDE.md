@@ -18,6 +18,8 @@ C# on .NET 10, with SDL3 (window, keys, mouse, picture; later, sound) and Box2D.
 
 Around it: `Front.cs` (title, pause, options, keys), `Save.cs` (the whole game to a file and back; whatever new thing has a state that lasts goes there too, and a change in the order of what is written needs another `Format`; what a level is made from is its seed, the try that was right and whether it is of before 0.2.10: see `Map`), `Hear.cs` (when each sound is heard), `ReleaseTest.cs`. A new material is a row in `Materials.cs`, its texture a recipe in `Paint/` and its PNG in `art/textures`, its name in `texts/en.txt`, a place in `Room.cs`, and in `MineralTest.cs` what only it does: with the rest it is crossed by itself.
 
+**Read first `fichas/`** (what there is today, told short, written from the tables by the game itself): `proyectiles.md`, `modulos.md`, `enemigos.md`, `mapas.md`, `jugador.md`, `liquidos.md`, `terrenos.md` (and powders), `gases.md` (and energies). Each says how it works, where in the code each thing is, what each field means, and every row with its numbers; of the materials, also what comes of each touching each. Look for a name in them with grep rather than reading the tables. After changing any table, field, constant or function they name: `bin/Release/net10.0/Corefall.exe --sheets fichas` (five seconds, from `engine/`), and commit them; the section `Sheets` of the tests fails while they are old. What is written by hand is in `fichas/notas.md`. DISENO.md says why each thing is so.
+
 Working on it:
 
 - Build: `Tools/build.ps1`, some two seconds, into `bin/Release/net10.0/Corefall.exe`. It uses `.dotnet/`: Microsoft's SDK (10.0.405, `dotnet-sdk-10.0.405-win-x64.zip`) unpacked there and not in git.

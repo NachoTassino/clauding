@@ -13,13 +13,8 @@ public partial class SelfTest
         var wrong = new List<string>(); var told = new List<string>(); void Is(string what, bool right) { told.Add(what); if (!right) wrong.Add(what); } var bolt = Projectile.Bolt; var ball = Projectile.Ball;
         void End(string what) { Add(what, wrong.Count == 0, (wrong.Count > 0 ? "WRONG: " + string.Join("; ", wrong) + ". " : "") + string.Join(", ", told)); wrong.Clear(); told.Clear(); }
 
-        // a new modifier has to come with its opposite, and be written here
-        var pairs = new (Module one, Module other)[]
-        {
-            (Module.Faster, Module.Slower), (Module.Homing, Module.Away), (Module.Magnet, Module.Away), (Module.Pierce, Module.Blunt), (Module.Bounce, Module.Sticky), (Module.Harder, Module.Softer), (Module.Heavy, Module.Light), (Module.Quick, Module.SlowCharge), (Module.Focus, Module.Wider), (Module.Longer, Module.Shorter), (Module.Bursting, Module.Implode), (Module.Giver, Module.Drain), (Module.Burning, Module.FrostTrail), (Module.Dripping, Module.CementTrail),
-            (Module.Weighty, Module.Rising), (Module.Thrust, Module.Fading), (Module.Pusher, Module.Puller), (Module.Wavy, Module.Straight), (Module.SpinLeft, Module.SpinRight), (Module.Kick, Module.NoKick), (Module.Distant, Module.Near), (Module.Phasing, Module.Tangible), (Module.FireHit, Module.FrostHit), (Module.MeltHit, Module.StoneHit), (Module.HardTip, Module.SoftTip), (Module.LavaTrail, Module.WaterTrail),
-            (Module.Splinter, Module.Fuse), (Module.Delayed, Module.Ahead), (Module.Desperate, Module.Healthy), (Module.Swift, Module.Slowly), (Module.Lure, Module.Silent), (Module.Shiny, Module.Dark), (Module.Steered, Module.Stray), (Module.Springy, Module.Damped),
-        };
+        // a new modifier has to come with its opposite, and be written in the table
+        var pairs = Module.Pairs;
         var alone = Array.FindAll(Module.All, m => m.sort == Sort.Modifier && !Array.Exists(pairs, p => p.one == m || p.other == m)); Is("with no opposite: " + string.Join(" ", alone.Select(m => m.name)), alone.Length == 0); Is(pairs.Length + " pairs", pairs.Length == 34);
         foreach (var (one, other) in new[] { (Module.Weighty, Module.Rising), (Module.Thrust, Module.Fading), (Module.Pusher, Module.Puller), (Module.SpinLeft, Module.SpinRight), (Module.Distant, Module.Near), (Module.Swift, Module.Slowly), (Module.Desperate, Module.Healthy), (Module.Shiny, Module.Dark) })
         { var p = Leaves(one, other, bolt)[0].what; Is(one.name + " undone", p.twist == default && Mathf.Abs(p.falls - bolt.falls) < 1e-4f && Mathf.Abs(p.drag - bolt.drag) < 1e-4f && p.shoves == bolt.shoves); }

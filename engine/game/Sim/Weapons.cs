@@ -212,6 +212,13 @@ namespace Core
             Weighty, Rising, Thrust, Fading, Pusher, Puller, Wavy, Straight, SpinLeft, SpinRight, Kick, NoKick, Distant, Near, Phasing, Tangible, FireHit, FrostHit, MeltHit, StoneHit, HardTip, SoftTip, LavaTrail, WaterTrail,
             Splinter, Fuse, Delayed, Ahead, Desperate, Healthy, Swift, Slowly, Lure, Silent, Shiny, Dark, Steered, Stray, Springy, Damped, Two, Three, Four, Eight, Both, Trident, Hexagon,
             BloodMagic, Again, AddTrigger, AddTimer, Twice, Halves, Quarters, Torch, SparkTorch, Shield, FrontShield, Ghost };
+        // each modifier and its opposite: there is none without one
+        public static readonly (Module one, Module other)[] Pairs =
+        {
+            (Faster, Slower), (Homing, Away), (Magnet, Away), (Pierce, Blunt), (Bounce, Sticky), (Harder, Softer), (Heavy, Light), (Quick, SlowCharge), (Focus, Wider), (Longer, Shorter), (Bursting, Implode), (Giver, Drain), (Burning, FrostTrail), (Dripping, CementTrail),
+            (Weighty, Rising), (Thrust, Fading), (Pusher, Puller), (Wavy, Straight), (SpinLeft, SpinRight), (Kick, NoKick), (Distant, Near), (Phasing, Tangible), (FireHit, FrostHit), (MeltHit, StoneHit), (HardTip, SoftTip), (LavaTrail, WaterTrail),
+            (Splinter, Fuse), (Delayed, Ahead), (Desperate, Healthy), (Swift, Slowly), (Lure, Silent), (Shiny, Dark), (Steered, Stray), (Springy, Damped),
+        };
     }
 
     public sealed class Projectile : Part
