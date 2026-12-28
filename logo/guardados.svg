@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" aria-hidden="true">
-  <!-- glifo macizo sobre placa negra, como en moodboard/ -->
-  <path d="M0 0h48v48H0z" fill="#0a0a0a"/>
-  <path fill="#c0fc04" transform="translate(8 8) scale(.6667)" fill-rule="evenodd" d="M2 2h14v5H7v9H2zM32 2h14v14h-5V7h-9zM2 32h5v9h9v5H2zM41 32h5v14H32v-5h9zM24 42L14.34 24.27A11 11 0 1 1 33.66 24.27ZM24 14.5a4.5 4.5 0 100 9 4.5 4.5 0 000-9z"/>
-</svg>

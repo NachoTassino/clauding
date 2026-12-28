@@ -1,6 +1,6 @@
 # Corefall: the game, on our own engine (see DISENO.md)
 
-C# on .NET 10, with SDL3 (window, keys, mouse, picture; later, sound) and Box2D.NET (a port of Box2D v3 to C#). Since 2026-12-24 this is the game; `../core`, the version it came from, is frozen. It will be published: nothing experimental. Only what the design lists goes in, and each addition is tried by the user before the next.
+C# on .NET 10, with SDL3 (window, keys, mouse, picture; later, sound) and Box2D.NET (a port of Box2D v3 to C#). Since 2026-12-24 this is the game; the Unity versions it came from are out of the repository, in `C:\claudiogames\old builds`, and are to be deleted: nothing here may use them. It will be published: nothing experimental. Only what the design lists goes in, and each addition is tried by the user before the next.
 
 `src/`, the engine, only what the game uses, all of it in the namespace `Engine`:
 
