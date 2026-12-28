@@ -248,7 +248,7 @@ public partial class Actors
         // a ray that gets to one made of prisms goes no further, and does nothing to it: three come out, stronger, faster and longer, any way
         if (p.Rays) foreach (var a in list) if (a.type.refracts && !a.Dead && a != by && (by == null || ActorType.Foes(by.type.side, a.type.side)) && a.Has(at, 1))
         {
-            stops = true; s.kind = Spent; if (a.mirrored > 0) return true; a.mirrored = 5; a.flash = 5; if (by == null) { a.wronged = true; a.calm = 900; } var back = p.Stronger(); app.shots.Ring(at, 12, p.colour); app.Noise("laser", at, .7f); for (int k = 0; k < 3; k++) { float r = Random.value * 6.2832f; app.shots.Launch(grid, at, new Vector2(Mathf.Cos(r), Mathf.Sin(r)), 0, back, 1, null, a); } return true;
+            stops = true; s.kind = Spent; Refract(a, at, p, by); return true;
         }
         if (harm <= 0 && p.blast == 0 && p.hole == 0 && p.amount == 0 && !p.pierces) return false;
         if (by != null && There && at.x >= he.X - 1 && at.x < he.X + Player.Wide + 1 && at.y >= he.Y && at.y < he.Y + (he.Down ? Player.Wide : he.High)) { if ((s.through ??= new HashSet<object>()).Add(he)) { by.misses = 0; he.Struck(harm + p.splash, way.x * p.shoves * .03f, Mathf.Max(0, way.y) * p.shoves * .02f, false, true); stops = !p.pierces && p.cuts == 0; return true; } return false; }
@@ -262,10 +262,14 @@ public partial class Actors
         }
         return false;
     }
-    // what goes off reaches those about it
-    public void Splash(Vector2 at, Projectile p, Shots.Shot s)
+    void Refract(Actor a, Vector2 at, Projectile p, Actor by)
     {
-        if (p.splash <= 0) return; if (s.by != null) he.By = s.by.type.name; float r = Mathf.Max(3, p.hole); foreach (var a in list.ToArray()) if (!a.Dead && a.Off(at) < r && (s.through == null || !s.through.Contains(a)) && (s.by == null || ActorType.Foes(s.by.type.side, a.type.side))) { Bleed(a, a.Middle, (a.Middle - at).normalized, Drops(p.splash)); Hurt(a, p.splash, s.by, s.by == null); }
+        if (a.mirrored > 0) return; a.mirrored = 5; a.flash = 5; if (by == null) { a.wronged = true; a.calm = 900; } var back = p.Stronger(); app.shots.Ring(at, 12, p.colour); app.Noise("laser", at, .7f); for (int k = 0; k < 3; k++) { float r = Random.value * 6.2832f; app.shots.Launch(grid, at, new Vector2(Mathf.Cos(r), Mathf.Sin(r)), 0, back, 1, null, a); }
+    }
+    // what goes off reaches those about it; `arc`: it is a spark thrown by a sphere or a field, a ray as any other to one made of prisms
+    public void Splash(Vector2 at, Projectile p, Shots.Shot s, bool arc = false)
+    {
+        if (p.splash <= 0) return; if (s.by != null) he.By = s.by.type.name; float r = Mathf.Max(3, p.hole); foreach (var a in list.ToArray()) if (!a.Dead && a.Off(at) < r && (s.through == null || !s.through.Contains(a)) && (s.by == null || ActorType.Foes(s.by.type.side, a.type.side))) { if (a.type.refracts && (arc || p.Rays)) { Refract(a, a.Middle, arc ? p.Arc() : p, s.by); continue; } Bleed(a, a.Middle, (a.Middle - at).normalized, Drops(p.splash)); Hurt(a, p.splash, s.by, s.by == null); }
         foreach (var a in list) a.body?.Splashed(at, r, p.splash); if (s.by == null && !he.Dead && s.left_ && p.life > 2 && !(s.through != null && s.through.Contains(he)) && Off(at) < r) { he.By = Own; he.Struck(p.splash, 0, 0, false, true); }
         if (s.by != null && There && (s.through == null || !s.through.Contains(he)) && (Him - at).magnitude < r + 9) he.Struck(p.splash, 0, 0, false, true);
     }

@@ -19,7 +19,7 @@ public class Sheaf : MemoryStream
 // and sparks, is not kept. Materials, parts and ready-made objects go by name, so that a later version, with others or in another order, still reads it
 public partial class App
 {
-    const string Mark = "COREFALL"; const int Format = 17; public const string Slot = "partida.sav";
+    const string Mark = "COREFALL"; const int Format = 18; public const string Slot = "partida.sav";
     public static bool Saved => File.Exists(Path.Combine(Game.Folder, Slot)) || File.Exists(Path.Combine(Game.Folder, Slot + ".bak"));
     Task writing;
 
@@ -34,7 +34,7 @@ public partial class App
         w.Write(held); w.Write(armed); w.Write(immortal); w.Write(endless); w.Write(limitless); w.Write(vitals); w.Write(brush.ToString()); w.Write(radius); w.Write(steps);
         w.Write(kept.Count); foreach (var (m, x0, y0, x1, y1) in kept) { w.Write(m.ToString()); w.Write(x0); w.Write(y0); w.Write(x1); w.Write(y1); }
         w.Write(signs.Count); foreach (var (x, y, text) in signs) { w.Write(x); w.Write(y); w.Write(text); }
-        w.Write(dark); Sheaf.Put(w, sight.known, sight.known.Length); w.Write(hunted); actors.Write(w); actors.Bury(w); w.Write(vigor); run.Write(w); player.stains.Write(w); Unblown(); w.Write(dust.Count); w.Write(dust.ToArray()); perks.Write(w); if (level != null) pods.Write(w); w.Write(rites.Count); foreach (var o in rites) o.Write(w, actors.list);
+        w.Write(dark); var seen = (byte[])sight.known.Clone(); Sheaf.Put(w, seen, seen.Length); w.Write(hunted); actors.Write(w); actors.Bury(w); w.Write(vigor); run.Write(w); player.stains.Write(w); w.Write(dust.Count + blown.Count); w.Write(dust.ToArray()); foreach (var g in blown) w.Write(g.m); perks.Write(w); if (level != null) pods.Write(w); w.Write(rites.Count); foreach (var o in rites) o.Write(w, actors.list); w.Write(rifts.Count); foreach (var f in rifts) { w.Write(f.x); w.Write(f.y); w.Write(f.won); w.Write(f.age); }
         w.Write(Mark);
     }
 
@@ -46,7 +46,7 @@ public partial class App
         var mats = new byte[256]; int n = r.ReadInt32(); if (n < 0 || n > 256) throw new InvalidDataException("materials"); for (int i = 0; i < n; i++) mats[i] = (byte)Of(r.ReadString());
         bodies?.Clear(); signs.Clear(); kept.Clear(); sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots(); exhaust = new Exhaust(); bolts = new Bolts();
         // (one of before the room was tall opens in a room as it was then)
-        level = null; if (format > 6 && r.ReadBoolean()) { if (format < 17) throw new InvalidDataException("a level of another shape"); level = Level.Read(r, mats, format < 9, format > 12); coming = null; stayed = 0; } if (level != null) { Sized(Level.W, Level.H); grid = new Cells(W, H, 7); level.All(); r.ReadInt32(); for (int y = 0; y < Level.Down; y++) for (int x = 0; x < Level.Across; x++) { bool worked = r.ReadBoolean(); var made = worked ? r.ReadBytes(Cells.Complete) : level.Bring(level.zx + x, level.zy + y); if (made.Length < Cells.Plain || worked && made.Length < Cells.Complete) throw new EndOfStreamException(); grid.Put(x, y, made, worked ? mats : null); } } Fit(); if (level != null) goto made_;
+        level = null; if (format > 6 && r.ReadBoolean()) { if (format < 17) throw new InvalidDataException("a level of another shape"); level = Level.Read(r, mats, format < 9, format > 12, format > 17); coming = null; stayed = 0; } if (level != null) { Sized(Level.W, Level.H); grid = new Cells(W, H, 7); level.All(); r.ReadInt32(); for (int y = 0; y < Level.Down; y++) for (int x = 0; x < Level.Across; x++) { bool worked = r.ReadBoolean(); var made = worked ? r.ReadBytes(Cells.Complete) : level.Bring(level.zx + x, level.zy + y); if (made.Length < Cells.Plain || worked && made.Length < Cells.Complete) throw new EndOfStreamException(); grid.Put(x, y, made, worked ? mats : null); } } Fit(); if (level != null) goto made_;
         long at = r.BaseStream.Position; int wide = r.ReadInt32(), high = r.ReadInt32(); r.BaseStream.Position = at; if (high == 484 && wide <= 5400) Sized(5400, 484); else if (wide == Wide && high == High) Sized(wide, high); else throw new InvalidDataException("a room of another size");
         grid = new Cells(W, H, 7); grid.Read(r, mats, format);
         made_: player = new Player(grid, Home.x, Home.y, r); bodies = new Bodies(grid) { opens = Opens }; bodies.Read(r, mats);
@@ -57,12 +57,12 @@ public partial class App
         for (int k = r.ReadInt32(); k > 0; k--) signs.Add((r.ReadSingle(), r.ReadSingle(), r.ReadString()));
         // (before there was the dark, nothing was said of what he had seen)
         glow.Out(); sight = new Sight(W, H); if (format > 4) { dark = r.ReadBoolean(); (format < 9 ? Sight.Halved(r.ReadBytes(W * H), W, H) : r.ReadBytes(sight.known.Length)).CopyTo(sight.known, 0); }
-        actors = new Actors(this); peopled = grid; if (format > 5) { hunted = r.ReadBoolean(); actors.Read(r); if (format > 9) actors.Unbury(r, format > 15); } perks.Clear(); pods = null; (vigor, run) = format > 13 ? (r.ReadInt32(), new Run(r)) : (0, new Run()); player.Vigor = vigor; dust.Clear(); motes.Clear(); blown.Clear(); if (format > 13) { player.stains.Read(r); foreach (byte m in r.ReadBytes(Math.Clamp(r.ReadInt32(), 0, Fullest))) if (Core.Material.All[mats[m]].kind == Kind.Powder) dust.Add(mats[m]); } if (format > 11) { perks.Read(r); if (level != null) { if (format < 14) throw new InvalidDataException("pods of another kind"); pods = new Pods(r); } } rites.Clear(); rifts.Clear(); flecks.Clear(); if (format > 16) for (int k = Math.Clamp(r.ReadInt32(), 0, 999); k > 0; k--) rites.Add(Rite.Read(r, actors.list)); player.has = perks;
+        actors = new Actors(this); peopled = grid; if (format > 5) { hunted = r.ReadBoolean(); actors.Read(r); if (format > 9) actors.Unbury(r, format > 15); } perks.Clear(); pods = null; (vigor, run) = format > 13 ? (r.ReadInt32(), new Run(r)) : (0, new Run()); player.Vigor = vigor; dust.Clear(); motes.Clear(); blown.Clear(); if (format > 13) { player.stains.Read(r); foreach (byte m in r.ReadBytes(Math.Clamp(r.ReadInt32(), 0, Fullest))) if (Core.Material.All[mats[m]].kind == Kind.Powder) dust.Add(mats[m]); } if (format > 11) { perks.Read(r); if (level != null) { if (format < 14) throw new InvalidDataException("pods of another kind"); pods = new Pods(r); } } rites.Clear(); rifts.Clear(); flecks.Clear(); if (format > 16) for (int k = Math.Clamp(r.ReadInt32(), 0, 999); k > 0; k--) rites.Add(Rite.Read(r, actors.list)); if (format > 17) for (int k = Math.Clamp(r.ReadInt32(), 0, 999); k > 0; k--) rifts.Add(new Rift { x = r.ReadInt32(), y = r.ReadInt32(), won = Math.Clamp(r.ReadInt32(), 1, Rite.Waves), age = r.ReadInt32() }); player.has = perks;
         if (r.ReadString() != Mark) throw new InvalidDataException("cut short");
         Furnish(); if (armed != shoots) Arm(); menu.open = false; menu.swap = null; firing = false; eye = null; drawn = false;
     }
 
-    // the copy is made at once (but for what he has seen, that only grows and is read as it is written), and packed and written while the game goes on; with `wait`, before anything else
+    // the copy is made at once and packed and written while the game goes on; with `wait`, before anything else
     // False when it could not be: what there was before is as it was
     public bool unsaved_;
     public bool Save(bool wait)
@@ -97,7 +97,7 @@ public partial class Bodies
             var s = b.shape; var p = b.physics; w.Write((byte)b.mat); w.Write(b.prop?.name ?? ""); w.Write(s.W); w.Write(s.H); w.Write(s.Mx); w.Write(s.My);
             foreach (bool f in s.full) w.Write(f); w.Write(s.tone); w.Write(s.burn); w.Write(s.charge); w.Write(s.made);
             var at = p.position - from / Unit; w.Write(at.x); w.Write(at.y); w.Write(p.rotation.cos); w.Write(p.rotation.sin); var v = p.linearVelocity; w.Write(v.x); w.Write(v.y); w.Write(p.angularVelocity); w.Write(b.prop != null && b.prop.Lamp ? Kept(b) : b.owed);
-            var k = b.barrel; w.Write(k != null); if (k == null) continue;
+            var k = b.barrel; bool hot = s.warmth.AsSpan().IndexOfAnyExcept(0f) >= 0; w.Write((byte)((k != null ? 1 : 0) | (hot ? 2 : 0))); if (hot) foreach (float t in s.warmth) w.Write(t); if (k == null) continue;
             w.Write(k.life); w.Write(k.left); w.Write(k.owed); w.Write(k.hurt); w.Write(k.since); w.Write(k.tick); w.Write(k.fuse); w.Write(k.holes.Count); foreach (var (hu, hv, du, dv) in k.holes) { w.Write(hu); w.Write(hv); w.Write(du); w.Write(dv); }
         }
     }
@@ -116,7 +116,8 @@ public partial class Bodies
             r.ReadBytes(w * h).CopyTo(s.burn, 0); r.ReadBytes(w * h).CopyTo(s.charge, 0); r.ReadBytes(w * h).CopyTo(s.made, 0); for (int i = 0; i < s.made.Length; i++) s.made[i] = mats[s.made[i]]; s.Mx = mx; s.My = my;
             var at = new Vector2(r.ReadSingle(), r.ReadSingle()) + from / Unit; float cos = r.ReadSingle(), sin = r.ReadSingle(); var turn = PhysicsRotate.FromRadians(MathF.Atan2(sin, cos));
             var speed = new Vector2(r.ReadSingle(), r.ReadSingle()); float spin = r.ReadSingle(); int owed = r.ReadInt32(); Barrel k = null;
-            if (r.ReadBoolean()) { k = new Barrel { life = r.ReadInt32(), left = r.ReadSingle(), owed = r.ReadInt32(), hurt = r.ReadBoolean(), since = r.ReadInt32(), tick = r.ReadInt32(), fuse = r.ReadInt32() }; k.was = k.life * 60 - k.owed; for (int i = r.ReadInt32(); i > 0; i--) k.holes.Add((r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32())); }
+            byte with = r.ReadByte(); if ((with & 2) != 0) for (int i = 0; i < s.warmth.Length; i++) { float t = r.ReadSingle(); s.warmth[i] = float.IsFinite(t) ? t : 0; }      // (before there was their heat, this only said whether it was a barrel)
+            if ((with & 1) != 0) { k = new Barrel { life = r.ReadInt32(), left = r.ReadSingle(), owed = r.ReadInt32(), hurt = r.ReadBoolean(), since = r.ReadInt32(), tick = r.ReadInt32(), fuse = r.ReadInt32() }; k.was = k.life * 60 - k.owed; for (int i = r.ReadInt32(); i > 0; i--) k.holes.Add((r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32())); }
             if (mat == Mat.Air || s.Count == 0) continue;
             var prop = name == "" ? null : Prop.Any(name); if (prop == null) k = null;
             var b = Create(s, mat, at * Unit, turn, speed, spin, prop); b.barrel = k; if (prop != null && prop.Lamp) Recall(b, owed); else b.owed = owed; Write(b); if (b.hung) b.grip = Mathf.Max(1, Grip(b));

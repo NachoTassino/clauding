@@ -31,7 +31,7 @@ public sealed class Rite
 
 public partial class App
 {
-    internal readonly List<Rite> rites = new List<Rite>(); struct Rift { public int x, y, won, age; } readonly List<Rift> rifts = new List<Rift>(); const int Opens_ = 60, Shuts_ = 230;
+    internal readonly List<Rite> rites = new List<Rite>(); internal struct Rift { public int x, y, won, age; } internal readonly List<Rift> rifts = new List<Rift>(); const int Opens_ = 60, Shuts_ = 230;
     internal Rite Rite_(int x, int y) => rites.Find(r => r.x == x && r.y == y);
     static readonly Vector3 Abyss = new Vector3(.72f, .38f, 1);
 

@@ -112,7 +112,6 @@ public sealed partial class Map
         new Encounter { id = "medición", from = .4f, open = true, often = .8f, wide = (28, 40), high = (7, 99), bits = new[] {
             B(Rests, "sensor", -.6f, -.3f), B(Rests, "sensor", .3f, .6f, chance: .7f), B(Rests, "mesa", -.1f, .1f), B(Rests, "estela", .7f, .85f), B(Lamp, "Barra luminosa", -.2f, .3f), B(Rests, "ingeniero", .1f, .5f, looks: new[] { 0, 5 }, chance: .6f), Loot(-.1f, .2f, 1, 1, .5f, .5f), B(Flies, "deriva|vigia", -.5f, .5f, chance: .6f) } },
     };
-    public static Encounter Meets(string id) => Array.Find(Encounters, e => e.id == id);
 
     // ---- those with ground of their own: once each, nearly all of them, and then more by how often they are, while there is room
     public const int NearX = 20, NearY = 12;                         // from any of them to whatever else is built, in points

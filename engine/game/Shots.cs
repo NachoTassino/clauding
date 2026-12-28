@@ -180,7 +180,7 @@ public partial class Shots
     void Arcs(Shot s, Projectile p, int reach, Cells grid, Bodies bodies)
     {
         var way = (Vector2)(Quaternion.Euler(0, 0, Random.Range(0, 360f)) * Vector2.right); var to = s.at; for (int d = 0; d < reach && !Stops(grid, to.x, to.y); d++) to += way;
-        int x = Mathf.FloorToInt(to.x), y = Mathf.FloorToInt(to.y); Lit(s.at, to, p); grid.Electrify(x, y); grid.Ignite(x, y); if (p.hums == 0) bodies.Shot(to, x, y, Vector2.up, p, 0, null, true); s.through = null; actors?.Splash(to, p, s);
+        int x = Mathf.FloorToInt(to.x), y = Mathf.FloorToInt(to.y); Lit(s.at, to, p); grid.Electrify(x, y); grid.Ignite(x, y); if (p.hums == 0) bodies.Shot(to, x, y, Vector2.up, p, 0, null, true); s.through = null; actors?.Splash(to, p, s, true);
     }
 
     // A laser is all there in one step, as far as it would have flown. It cuts whatever is before it, and goes through what lives, which it

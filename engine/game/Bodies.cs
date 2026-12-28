@@ -882,7 +882,7 @@ public partial class Bodies
     public Body Holding(int x, int y)
     {
         if (!grid.Holds(x, y)) return null;
-        foreach (var b in list) if (b.cells.Contains((x, y))) return b;
+        foreach (var b in list) if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && b.cells.Contains((x, y))) return b;
         return null;
     }
 

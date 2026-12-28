@@ -27,9 +27,11 @@ public sealed partial class Map
     // dice of its own: the same map from the same seed, on any computer
     struct Dice { uint s; public Dice(int seed) { s = (uint)seed * 2654435761u ^ 0x9E3779B9u; if (s == 0) s = 1; for (int i = 0; i < 8; i++) Roll(); } uint Roll() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return s; } public float Of(float a, float b) => a + (b - a) * ((Roll() & 0xffffff) / 16777216f); public int Of(int a, int b) => a + (int)(Roll() % (uint)Math.Max(1, b - a)); public bool Chance(float p) => Of(0f, 1f) < p; }
 
-    public Map(int seed)
+    // `first`: the try that was right, when it is known. `apart`: as they were made before the two ends were joined (see Open_), for a game saved then
+    public readonly bool apart;
+    public Map(int seed, int first = 0, bool apart = false)
     {
-        this.seed = seed; for (tries = 0; tries < 12; tries++) { dice = new Dice(seed + tries * 7919); if (Make()) { Altars(); Meet(); Layers(); return; } }      // (what is opened by hand makes it right nearly always at the first)
+        this.seed = seed; this.apart = apart; for (tries = first; tries < 12; tries++) { dice = new Dice(seed + tries * 7919); if (Make()) { Altars(); Meet(); Layers(); return; } }      // (what is opened by hand makes it right nearly always at the first)
         throw new InvalidOperationException("no map out of the seed " + seed);
     }
 
@@ -366,6 +368,17 @@ public sealed partial class Map
     {
         int which = dice.Of(1, 1 << 20); int most = 40 + (int)(1.7f * MathF.Sqrt((tx - x) * (tx - x) + (ty - y) * (ty - y))); for (int k = 0; k < most; k++) { float dx = tx - x, dy = ty - y, d = MathF.Sqrt(dx * dx + dy * dy); if (d < 2) return; float turn = (Skin.Value(k, 0, 15, 9, which) - .5f) * 2.6f * Math.Min(1, d / 22), a = MathF.Atan2(dy, dx) + turn; x = Math.Clamp(x + MathF.Cos(a), Edge + 1, W - Edge - 2); y = Math.Clamp(y + MathF.Sin(a), Edge + 1, H - Edge - 2); float now = r * (.8f + .5f * Skin.Value(k, 0, 9, 9, which + 1)); Dig(x, y, Math.Max(3.5f, now * 1.15f), Math.Max(3.6f, now)); }
     }
+    // from any of some points to the nearest that will do, about what is built: straight, or, where that does not get there, by the very way it was found
+    void Through(List<int> ends, Func<int, bool> will, bool straight)
+    {
+        var from = new int[at.Length]; Array.Fill(from, -1); bool Shut(int x, int y) { for (int v = 0; v < HisH; v++) for (int u = -1; u <= 1; u++) { int i = (y + v) * W + x + u; if (kept[i] && at[i] != 0) return true; } return false; }      // (he would not fit there, however much is dug)
+        var open = new Queue<int>(); foreach (int i in ends) { from[i] = i; open.Enqueue(i); }
+        while (open.TryDequeue(out int i))
+        {
+            if (will(i)) { int e = i; while (from[e] != e) { if (!straight) Dig(e % W, e / W + 2, 4, 4.2f); e = from[e]; } if (straight) Link(e % W, e / W, i % W, i / W, 4.6f); return; }
+            foreach (int j in new[] { i + 1, i - 1, i + W, i - W }) { int x = j % W, y = j / W; if (x <= Edge + 4 || x >= W - Edge - 5 || y <= Edge + 4 || y > top[x] || from[j] >= 0 || !will(j) && Shut(x, y)) continue; from[j] = i; open.Enqueue(j); }
+        }
+    }
     // out of a door, and then to the nearest cave there is that way
     void Doors(Site s)
     {
@@ -418,10 +431,12 @@ public sealed partial class Map
         {
             var fits = Fits(); var down = Reach(start, out _, fits); var up = Reach(portal, out _, fits); int all = 0, both = 0; bool Both(int i) => !float.IsInfinity(down[i]) && !float.IsInfinity(up[i]); for (int i = 0; i < fits.Length; i++) { if (!fits[i] || i / W > top[i % W] || Closed(i)) continue; all++; if (Both(i)) both++; }
             points = all; share = both / (float)Math.Max(1, all); int s = start.y * W + start.x, p = portal.y * W + portal.x; while ((at[s] != 0 || !fits[s]) && s < fits.Length - W * 9) s += W; while (!fits[p] && p < fits.Length - W * 9) p += W; bool goes = !float.IsInfinity(down[p]), comes = !float.IsInfinity(up[s]); var lost = sites.FindAll(o => o.outs.Count > 0 && !o.doors.Exists(d => { for (int v = -4; v <= 4; v++) for (int u = -3; u <= 3; u++) if (Both(Math.Clamp(d.y + v, 1, H - 9) * W + Math.Clamp(d.x + u, 1, W - 2))) return true; return false; })); if (goes && comes && share > .96f && lost.Count == 0) { var way = Route(start, portal); if (way != null) ways.Add(way); return way != null; }
+            // where he begins and the way out do not meet: what he reaches of the one goes on to the nearest of the other. Without this there is nothing to join the rest to
+            if (both == 0 && !apart) { var ends = new List<int>(); for (int i = 0; i < at.Length; i++) if (!float.IsInfinity(down[i])) ends.Add(i); Through(ends, i => !float.IsInfinity(up[i]), turn == 0); Rest(); continue; }
             // the structures he does not get to, by one of their doors
             foreach (var o in lost)
             {
-                int n = dice.Of(0, o.doors.Count), x = o.doors[n].x + o.outs[n].x * 5, y = o.doors[n].y + o.outs[n].y * 5, to = -1; float least_ = float.MaxValue; for (int v = -140; v <= 140; v += 2) for (int u = -200; u <= 200; u += 2) { int X = x + u, Y = y + v; if (X < Edge || X >= W - Edge || Y < Edge || Y >= H - 9 || u * o.outs[n].x + v * o.outs[n].y < 0 || !Both(Y * W + X)) continue; float d = u * u + v * v * 4; if (d < least_) (least_, to) = (d, Y * W + X); }
+                int n = dice.Of(0, o.doors.Count), x = o.doors[n].x + o.outs[n].x * 5, y = o.doors[n].y + o.outs[n].y * 5, to = -1; if (turn > 1 && !apart) { Through(new List<int> { y * W + x }, Both, false); continue; } float least_ = float.MaxValue; for (int v = -140; v <= 140; v += 2) for (int u = -200; u <= 200; u += 2) { int X = x + u, Y = y + v; if (X < Edge || X >= W - Edge || Y < Edge || Y >= H - 9 || u * o.outs[n].x + v * o.outs[n].y < 0 || !Both(Y * W + X)) continue; float d = u * u + v * v * 4; if (d < least_) (least_, to) = (d, Y * W + X); }
                 if (to >= 0) Link(x, y, to % W, to / W, 4.8f);
             }
             // the largest parts of what he does not get to, each by the nearest point he does

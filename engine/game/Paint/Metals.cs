@@ -70,7 +70,7 @@ public static partial class Textures
     static Sheet Nickel()
     {
         // ground flat by a disc, over and over
-        var arcs = Each((x, y) => .5f); var mark = new float[All]; for (int k = 0; k < 90; k++) { float cx = Hash(k, 1, 1161) * S, cy = Hash(k, 2, 1161) * S, r0 = 24 + 40 * Hash(k, 3, 1161); for (int n = 0; n < 26; n++) { float r = r0 + n * .9f, from = Hash(k, 4, 1161) * 6.283f, much = .25f + .75f * Hash(k, 10 + n, 1161); for (float a = 0; a < 1.1f; a += .5f / r) { int i = ((int)(cy + MathF.Sin(from + a) * r) & M) * S + ((int)(cx + MathF.Cos(from + a) * r) & M); mark[i] = Math.Max(mark[i] * .8f, much); } } }
+        var mark = new float[All]; for (int k = 0; k < 90; k++) { float cx = Hash(k, 1, 1161) * S, cy = Hash(k, 2, 1161) * S, r0 = 24 + 40 * Hash(k, 3, 1161); for (int n = 0; n < 26; n++) { float r = r0 + n * .9f, from = Hash(k, 4, 1161) * 6.283f, much = .25f + .75f * Hash(k, 10 + n, 1161); for (float a = 0; a < 1.1f; a += .5f / r) { int i = ((int)(cy + MathF.Sin(from + a) * r) & M) * S + ((int)(cx + MathF.Cos(from + a) * r) & M); mark[i] = Math.Max(mark[i] * .8f, much); } } }
         var h = Sum((Fbm(10, 1162, 5), 8), (mark, -.8f)); var t = Skinned(h, .7f, 1163, .34f, .12f); var s = Sheet.Of(t, 0x070706, 0x1c1b17, 0x36342d, 0x545146, 0x767263, 0x9a9583, 0xb8b3a0); return s.Stain(Grime(1164, .46f, .7f), 0x4e463a, .75f).Add(mark, 0xaaa694, .16f).Stain(Both(Step(Fbm(7, 1165), .58f, .72f), Fbm(60, 1166, 2), (a, n) => a * n * 1.6f), 0x4f6a52, .5f);
     }
     static Sheet Bronze()

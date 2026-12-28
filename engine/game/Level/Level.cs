@@ -76,15 +76,15 @@ public sealed class Level
     // ---- to a file and back: the seed, where the window is, and what is not as the map has it
     public void Write(BinaryWriter w)
     {
-        foreach (var t in packing.Values) t.Wait(); foreach (var t in seeing.Values) t.Wait(); Settle(); w.Write(map.seed); w.Write(number); w.Write(zx); w.Write(zy);
+        foreach (var t in packing.Values) t.Wait(); foreach (var t in seeing.Values) t.Wait(); Settle(); w.Write(map.seed); w.Write(map.tries + (map.apart ? 100 : 0)); w.Write(number); w.Write(zx); w.Write(zy);
         foreach (var all in new[] { kept, known, things }) { w.Write(all.Count); foreach (var (k, b) in all) { w.Write(k); w.Write(b.Length); Sheaf.Put(w, b, b.Length); } }
         w.Write(furnished.Count); foreach (int k in furnished) w.Write(k); Decor.Write(w, decos);
     }
     // `mats`: what each number was a material of, when it was saved
-    // `halve`: what he has seen was kept cell by cell
-    public static Level Read(BinaryReader r, byte[] mats, bool halve, bool fixed_ = true)
+    // `halve`: what he has seen was kept cell by cell; `tried`: which try of its map was right is told, and whether it is one of before
+    public static Level Read(BinaryReader r, byte[] mats, bool halve, bool fixed_ = true, bool tried = true)
     {
-        int seed = r.ReadInt32(); var l = new Level(new Map(seed), r.ReadInt32()); l.zx = r.ReadInt32(); l.zy = r.ReadInt32(); if (l.zx < 0 || l.zy < 0 || l.zx > ZonesWide - Across || l.zy > ZonesHigh - Down) throw new InvalidDataException("a window off the level");
+        int seed = r.ReadInt32(); int first = tried ? r.ReadInt32() : 100; var l = new Level(new Map(seed, Math.Clamp(first % 100, 0, 11), first >= 100), r.ReadInt32()); l.zx = r.ReadInt32(); l.zy = r.ReadInt32(); if (l.zx < 0 || l.zy < 0 || l.zx > ZonesWide - Across || l.zy > ZonesHigh - Down) throw new InvalidDataException("a window off the level");
         foreach (var all in new[] { l.kept, l.known, l.things }) for (int n = r.ReadInt32(); n > 0; n--) { int k = r.ReadInt32(), size = r.ReadInt32(); if (k < 0 || k >= ZonesWide * ZonesHigh || size < 0 || size > 1 << 25) throw new InvalidDataException("a zone of " + size); all[k] = r.ReadBytes(size); }
         for (int n = r.ReadInt32(); n > 0; n--) l.furnished.Add(r.ReadInt32()); l.decos = Decor.Read(r, fixed_);
         if (halve) foreach (int k in new List<int>(l.known.Keys)) l.known[k] = Pack(Sight.Halved(Unpack(l.known[k], Cells.Zone * Cells.Zone), Cells.Zone, Cells.Zone));

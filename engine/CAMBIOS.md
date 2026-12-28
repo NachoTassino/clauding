@@ -1,5 +1,13 @@
 # Cambios
 
+## Sin publicar
+
+- Si salís justo después de terminar el obelisco, el premio te espera al volver.
+- El guardado automático ya no corre el mapa explorado, no corta el chorro de la aspiradora y recuerda lo caliente que está cada objeto.
+- La entidad prismática devuelve también las chispas de la esfera de tormenta y del campo eléctrico.
+- Un láser entre muchos objetos ya no frena el juego.
+- Casi todos los mapas se arman al primer intento: abrir el juego o continuar tarda menos. Las partidas guardadas siguen sirviendo.
+
 ## 0.2.9 (2026-12-27)
 
 - Un bloque de uranio explota entero. Si estalla una parte suficiente, todo lo que está unido estalla con ella, sin importar el tamaño.

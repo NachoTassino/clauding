@@ -11,7 +11,7 @@ public partial class App
     // the mouth of it: as far from his shoulder as there is room for
     Vector2 Mouth { get { float far = 0; while (far < 16 && !Bars(Mathf.FloorToInt(Shoulder.x + Aim.x * (far + 1)), Mathf.FloorToInt(Shoulder.y + Aim.y * (far + 1)))) far++; return Shoulder + Aim * far; } }
     // what it has blown out flies apart from the grid, so that no grain is in the way of another, and is of the grid again where it lands
-    struct Grain { public Vector2 at, speed; public byte m, tone; } readonly List<Grain> blown = new List<Grain>();
+    internal struct Grain { public Vector2 at, speed; public byte m, tone; } internal readonly List<Grain> blown = new List<Grain>();
     void Blown()
     {
         for (int k = blown.Count - 1; k >= 0; k--)
@@ -24,7 +24,7 @@ public partial class App
             if (up == 60) { if (dust.Count < Fullest) dust.Add(g.m); } blown[k] = blown[^1]; blown.RemoveAt(blown.Count - 1);
         }
     }
-    // before it is saved or the level is left: what is in the air is his still
+    // before the level is left: what is in the air is his still
     void Unblown() { foreach (var g in blown) dust.Add(g.m); blown.Clear(); }
     internal void Vacuums()
     {

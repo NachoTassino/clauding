@@ -16,7 +16,7 @@ C# on .NET 10, with SDL3 (window, keys, mouse, picture; later, sound) and Box2D.
 
 - `game/Level/`: the levels. `Map.cs` (the shape, from a seed), `Level.cs` (which zones are in the grid, and what is kept of the others), `World.cs` (how the window goes along with him, the portal, the map on M); with `game/Sim/Window.cs`. Whatever keeps a place in cells from one step to the next must be moved in `App.Move`.
 
-Around it: `Front.cs` (title, pause, options, keys), `Save.cs` (the whole game to a file and back; whatever new thing has a state that lasts goes there too, and a change in the order of what is written needs another `Format`), `Hear.cs` (when each sound is heard), `ReleaseTest.cs`. A new material is a row in `Materials.cs`, its texture a recipe in `Paint/` and its PNG in `art/textures`, its name in `texts/en.txt`, a place in `Room.cs`, and in `MineralTest.cs` what only it does: with the rest it is crossed by itself.
+Around it: `Front.cs` (title, pause, options, keys), `Save.cs` (the whole game to a file and back; whatever new thing has a state that lasts goes there too, and a change in the order of what is written needs another `Format`; what a level is made from is its seed, the try that was right and whether it is of before 0.2.10: see `Map`), `Hear.cs` (when each sound is heard), `ReleaseTest.cs`. A new material is a row in `Materials.cs`, its texture a recipe in `Paint/` and its PNG in `art/textures`, its name in `texts/en.txt`, a place in `Room.cs`, and in `MineralTest.cs` what only it does: with the rest it is crossed by itself.
 
 Working on it:
 
