@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- El jugador tiene un modelo nuevo, calcado de las referencias: cintura más angosta, pecho en relieve, hombreras y placas con su forma. Se mueve igual que antes.
 - 52 módulos modificadores nuevos: 20 efectos distintos, cada uno con su contraparte, y la contraparte que les faltaba a los que ya había.
   - Trayectoria: más gravedad y antigravedad, propulsión y resistencia, ondulante y línea recta, giro antihorario y horario, guía manual y errático, evasivo.
   - Impacto: fuego y helado, fundente y petrificante, punta dura y blanda, empuje y atracción, intangible y tangible, fragmentación y fusión, implosión, pegajoso, contundente, rebote elástico y amortiguado.
