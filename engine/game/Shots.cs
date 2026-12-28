@@ -203,7 +203,7 @@ public partial class Shots
                     else if (Core.Material.All[(int)grid.Get(x, y)].mirror && mirrors < 12) { stopped = true; mirrors++; break; }      // as off a mirror, which is left whole
                     else if (Core.Material.All[(int)grid.Get(x, y)].tough > p.digs) { stopped = true; break; }
                 }
-                s.at = to; if (d % 2 < .4f) actors?.Struck(s, to, way, p.harm, out _);
+                s.at = to; if (d % 2 < .4f && actors != null && actors.Struck(s, to, way, p.harm, out bool halt) && halt) { left = 0; break; }
             }
             left -= (s.at - from).magnitude;
             grid.Slice(from.x, from.y, s.at.x, s.at.y, p.cuts, p.digs); bodies.Slice(from, s.at, p.cuts, p.digs);

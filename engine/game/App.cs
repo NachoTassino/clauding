@@ -642,7 +642,7 @@ public partial class App : Script
         // (by the card, a block that is as it was when it was last painted, and has nothing in it that changes by itself, is not painted again)
         if (!holes) Crew.For(low, top, y => Paint(y, from, to));
         else { var (cx, cy) = Corner; Crew.For(0, (bx1 - bx0) * (by1 - by0), n => { int bx = bx0 + n % (bx1 - bx0), by = by0 + n / (bx1 - bx0); painted.Block(grid, pixels, bx, by, bx + cx / B, by + cy / B, Paint); }); }
-        Decorated(pixels, from, to, low, top); Cabins(from, to, low, top); if (motes.Count > 0) Motes((x, y, c, much) => { if (x >= from && x < to && y >= low && y < top && grid.In(x, y)) pixels[y * W + x] = c; });
+        Decorated(pixels, from, to, low, top); Cabins(from, to, low, top); if (motes.Count + blown.Count > 0) Motes((x, y, c, much) => { if (x >= from && x < to && y >= low && y < top && grid.In(x, y)) pixels[y * W + x] = c; });
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
         bodies.Shine(pixels, glow, from, to);
         veil.behind = back; veil.Lay(pixels, bodies, from, to, low, top);

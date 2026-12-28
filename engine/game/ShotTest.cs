@@ -70,7 +70,8 @@ public partial class SelfTest
             // at a wall of wood, and at one of rock
             int Lost(Mat m)
             {
-                Bare(); app.player.MoveTo(100, 40); Fill(app.grid, m, near + 4, 12, near + 60, 110); Fill(app.grid, m, 6, 12, near + 3, 18); app.player.MoveTo(100, 19); int was = app.grid.Count(m); Load(p); Once(new Vector2(near + 10, 40)); Until(900); for (int i = 0; i < (p == Projectile.Acid ? 400 : 20); i++) app.Step(); return was - app.grid.Count(m);
+                Bare(); app.player.MoveTo(100, 40); Fill(app.grid, m, near + 4, 12, near + 60, 110); Fill(app.grid, m, 6, 12, near + 3, 18); Fill(app.grid, Mat.Metal, 80, 396, 130, 399); app.player.MoveTo(100, 19); int was = app.grid.Count(m); Load(p); Once(new Vector2(near + 10, 40)); app.player.MoveTo(100, 400); Until(900);      // (and out of the way: what comes back at him ends in him)
+                for (int i = 0; i < (p == Projectile.Acid ? 400 : 20); i++) app.Step(); return was - app.grid.Count(m);
             }
             if (grounds) { told.Add(p.name + " " + most.ToString("0")); continue; }
             int wood = Lost(Mat.Wood), rock = Lost(Mat.Rock); bool digsWood = p.hole > 0 && p.digs >= 8 || p.blast > 0 || p.eats > 0 || p == Projectile.Acid || p.cuts > 0, digsRock = p.cuts > 0 || p.hole > 0 && p.digs >= 10 || p.blast >= 28 || p.eats > 0;

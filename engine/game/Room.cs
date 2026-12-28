@@ -53,7 +53,7 @@ public partial class App
 
         // the pools. What eats or sets off its neighbours has a bed of its own, and the hot ones stand together
         int at = 130;
-        foreach (var m in new[] { Mat.Oil, Mat.Water, Mat.Brine, Mat.Mercury, Mat.Freezing, Mat.Acid, Mat.Molecular, Mat.Cement, Mat.Lava, Mat.Molten, Mat.MoltenGlass, Mat.Sand, Mat.Salt, Mat.Filings, Mat.Thermite, Mat.Gunpowder, Mat.Sodium })
+        foreach (var m in new[] { Mat.Oil, Mat.Water, Mat.Brine, Mat.Mercury, Mat.Freezing, Mat.Acid, Mat.Molecular, Mat.Cement, Mat.Lava, Mat.Molten, Mat.MoltenGlass, Mat.Sand, Mat.Salt, Mat.Filings, Mat.Thermite, Mat.Gunpowder, Mat.Sodium, Mat.Blood })
         {
             if (m == Mat.Sand) at += 24;                    // the powders, apart
             if (m == Mat.Acid || m == Mat.Molecular) Fill(at - 4, Ground - 44, at + 67, Ground - 1, Mat.Glass);
@@ -126,6 +126,8 @@ public partial class App
         // fungus, its dust and its gas
         Fill(2800, Ground, 2850, Ground + 17, Mat.Fungus); Fill(2865, Ground, 2915, Ground + 9, Mat.FungusDust); Box(2930, Ground, 2975, Ground + 45, Mat.Glass, 3); Fill(2933, Ground + 3, 2972, Ground + 42, Mat.FungusGas);
         kept.Add((Mat.FungusGas, 2933, Ground + 3, 2972, Ground + 42)); Sign(2857, Ground + 32, NameOf(Mat.Fungus));
+        // pollen comes down over its floor, and is made again up there
+        Box(3110, Ground, 3155, Ground + 45, Mat.Glass, 3); Fill(3113, Ground + 3, 3152, Ground + 42, Mat.Pollen); kept.Add((Mat.Pollen, 3113, Ground + 3, 3152, Ground + 42)); Sign(3132, Ground + 56, NameOf(Mat.Pollen));
         // what the structures are made of
         { int x = 2986; foreach (var m in new[] { Mat.Resin, Mat.Plating, Mat.Concrete, Mat.Rusted, Mat.Tile, Mat.Hewn, Mat.Glazed, Mat.Sill }) { Fill(x, Ground, x + 17, Ground + 17, m); x += 20; } Sign(3064, Ground + 32, "Estructuras"); }
         Sign(3180, Ground + 40, "Zona libre");

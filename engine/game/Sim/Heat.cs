@@ -148,8 +148,8 @@ namespace Core
         {
             var m = (Mat)mat[i];
             if (m == Mat.AcidVapour && Acid(x, y)) return;
-            if (Chance() < (m == Mat.Oxygen || m == Mat.Heavy ? .05f : .5f) && --life[i] == 0) { Set(x, y, m == Mat.Steam ? Mat.Water : m == Mat.AcidVapour ? Mat.Acid : Mat.Air); return; }
-            Wake(x, y);
+            if (Chance() < (m == Mat.Oxygen || m == Mat.Heavy || m == Mat.Pollen ? .05f : .5f) && --life[i] == 0) { Set(x, y, m == Mat.Steam ? Mat.Water : m == Mat.AcidVapour ? Mat.Acid : Mat.Air); return; }
+            Wake(x, y); if (m == Mat.Pollen) { Settle(x, y); return; }
             if (m == Mat.Heavy && KindAt(x, y + 1) != Kind.Liquid) { Sink(x, y, i); return; }
             if (m == Mat.Oxygen && KindAt(x, y + 1) != Kind.Liquid)
             {
@@ -164,6 +164,15 @@ namespace Core
             if (Chance() < .7f && Rises(x, y + 1)) Swap(x, y, x, y + 1);
             else if (Rises(x + way, y + 1)) Swap(x, y, x + way, y + 1);
             else if (Rises(Past(x, y, way), y)) Swap(x, y, Past(x, y, way), y);
+        }
+
+        // pollen: down little by little, swaying to one side and the other with the height it is at; it does not go through a liquid, and what lands on something may take root
+        public readonly List<(int x, int y)> sprouts = new List<(int x, int y)>();      // where, for whoever has the decoration
+        void Settle(int x, int y)
+        {
+            if (Chance() < .3f) { int way = ((y >> 5) + (steps >> 7) & 1) == 0 == Chance() < .75f ? 1 : -1, X = Past(x, y, way); if (Get(X, y) == Mat.Air && In(X, y)) { Swap(x, y, X, y); return; } }
+            if (Chance() > .25f || !In(x, y - 1)) return; var under = KindAt(x, y - 1); if (Get(x, y - 1) == Mat.Actor) return; if (under is Kind.Static or Kind.Powder) { Set(x, y, Mat.Air); if (Chance() < .05f && !held[(y - 1) * W + x]) lock (sprouts) sprouts.Add((x, y)); }
+            else if (under == Kind.Liquid) Set(x, y, Mat.Air); else if (under is Kind.Empty or Kind.Gas) Swap(x, y, x, y - 1);
         }
 
         // a barrier of energy is nothing to a gas: it comes out at the other side

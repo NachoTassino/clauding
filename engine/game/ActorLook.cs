@@ -78,6 +78,13 @@ public partial class Actors
                 }
             }
             if (!shines || a.Dead) continue; var light = a.type.light; if (light.x + light.y + light.z > 0) glow.Lamp(Mathf.Clamp(px, 0, W - 1), Mathf.Clamp(py + mid, 0, grid.H - 1), light * (.55f + .1f * Mathf.Sin(a.age * .13f))); if (a.type.spots && a.him && a.since < 26) glow.Lamp(Mathf.Clamp(Mathf.FloorToInt(Him.x), 0, W - 1), Mathf.Clamp(Mathf.FloorToInt(Him.y), 0, grid.H - 1), new Vector3(1, .86f, .7f) * .9f); if (a.burning > 0) glow.Lamp(px, Mathf.Clamp(py + mid, 0, grid.H - 1), new Vector3(1, .5f, .15f));
+            // where a ray is about to go: thin at first, and it closes in and whitens as its time comes
+            if (Locked(a) && a.type.locks > 0)
+            {
+                float t = 1 - a.next / (float)a.type.locks; uint c = a.type.shot.colour; var hue = Color32.Lerp(new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255), new Color32(255, 255, 255, 255), t * .6f); float way = a.aim * Mathf.Deg2Rad;
+                void Line(Vector2 h, Vector2 w, float much) { for (float d = 4; d < 460; d++) { int x = Mathf.FloorToInt(h.x + w.x * d), y = Mathf.FloorToInt(h.y + w.y * d); if (Stands(x, y)) break; if (x < from || x >= to || y < low || y >= top || (int)(d + a.age) % 6 > 1 + t * 5) continue; pixels[y * W + x] = Color32.Lerp(pixels[y * W + x], hue, much); } }
+                Line(Hand(a), new Vector2(Mathf.Cos(way) * a.facing, Mathf.Sin(way)), .4f + .5f * t); for (int k = 0; k < a.type.rays; k++) { Line(Tip(a, k), new Vector2(Mathf.Cos(a.rays[k]), Mathf.Sin(a.rays[k])), .25f + .4f * t); glow.Lamp(Mathf.Clamp(Mathf.FloorToInt(Tip(a, k).x), 0, W - 1), Mathf.Clamp(Mathf.FloorToInt(Tip(a, k).y), 0, grid.H - 1), a.type.light * t); }
+            }
             // a red line, a moment before a long shot
             if (Aims(a) && a.type.range > 400 && a.type.gait != Gait.Flies) { var h = Hand(a); float r = a.aim * Mathf.Deg2Rad; var w = new Vector2(Mathf.Cos(r) * a.facing, Mathf.Sin(r)); for (float d = 14; d < 520; d += 1) { int x = Mathf.FloorToInt(h.x + w.x * d), y = Mathf.FloorToInt(h.y + w.y * d); if (Stands(x, y)) break; if (x < from || x >= to || y < low || y >= top) continue; pixels[y * W + x] = Color32.Lerp(pixels[y * W + x], new Color32(255, 40, 30, 255), .45f); } }
         }

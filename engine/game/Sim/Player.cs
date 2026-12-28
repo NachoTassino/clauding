@@ -93,7 +93,7 @@ namespace Core
         {
             Pain = Math.Max(0, Pain - .05f);
             int sum = 0, worst = 0, cells = 0; var what = Mat.Air;
-            void Touch(int x, int y) { cells++; if (grid.In(x, y)) { int i = y * grid.W + x; byte m = grid.mat[i]; if (Stain.Of[m] > 0) stains.near[Stain.Of[m] - 1]++; if (grid.OnFire(i) || (Mat)m is Mat.Fire or Mat.Lava or Mat.Plasma || Material.All[m].sets != Mat.Air && Material.All[m].harm > 0) stains.hot++; else if (grid.charge[i] != 0 && (Mat)m != Mat.Crystal) stains.live++; } int harm = grid.Harm(x, y); if (harm > 0 && has.Any && Bears(x, y)) return; if (harm > worst) what = grid.OnFire(y * grid.W + x) ? Mat.Fire : grid.charge[y * grid.W + x] != 0 ? Mat.Spark : grid.Get(x, y); sum += harm; worst = Math.Max(worst, harm); }
+            void Touch(int x, int y) { cells++; if (grid.In(x, y)) { int i = y * grid.W + x; byte m = grid.mat[i]; stains.Near(m); if (grid.OnFire(i) || (Mat)m is Mat.Fire or Mat.Lava or Mat.Plasma || Material.All[m].sets != Mat.Air && Material.All[m].harm > 0) stains.hot++; else if (grid.charge[i] != 0 && (Mat)m != Mat.Crystal) stains.live++; } int harm = grid.Harm(x, y); if (harm > 0 && has.Any && Bears(x, y)) return; if (harm > worst) what = grid.OnFire(y * grid.W + x) ? Mat.Fire : grid.charge[y * grid.W + x] != 0 ? Mat.Spark : grid.Get(x, y); sum += harm; worst = Math.Max(worst, harm); }
             var (bx, by, bw, bh) = Self;
             for (int dy = 0; dy < bh; dy++) { Touch(bx - 1, by + dy); Touch(bx + bw, by + dy); }
             for (int dx = 0; dx < bw; dx++) { Touch(bx + dx, by - 1); Touch(bx + dx, by + bh); if (Down) Touch(bx + dx, by); }      // (lying he is out of the grid, and what lies on the ground is where he is)
@@ -294,7 +294,7 @@ namespace Core
             if (!Down) Hold();
             Wade();
             if (Down) { Lie(walk, jump || swim); return; }
-            Duck(dive && !jump && !swim && Sunk < 6 && Submerged <= .3f && (Ducked || Grounded)); if (Ducked) { quick *= .45f; jump = false; }
+            Duck(dive && !jump && !swim && Sunk < 6 && Submerged * High <= Tall / 2 && (Ducked || Grounded)); if (Ducked) { quick *= .45f; jump = false; }
             int cx = atX, cy = atY;
             // the liquid at both sides says how deep the player is, how heavy the liquid is and where it is going
             int rows = 0, left = 0, right = 0, samples = 0; float weight = 0, flow = 0; int walls = 0;

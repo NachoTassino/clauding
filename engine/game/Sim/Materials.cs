@@ -23,7 +23,9 @@ namespace Core
         // what comes out of who is hurt
         Blood,
         // force that stands: only gases go through it
-        Barrier }
+        Barrier,
+        // what the leviathan sheds: it comes down slowly, and where it lands mushrooms grow
+        Pollen }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
@@ -204,6 +206,7 @@ namespace Core
             new Material("piedra del umbral", Kind.Static, 14, 0, 0, 0,     0x565063, 20, stands: 0, tough: 1000, warms: 0),      // about the way out: nothing here digs it, breaks it, melts it nor eats it
             new Material("sangre", Kind.Liquid, 4.1f, 6, .12f, .3f,         0x7a1014, 3, eaten: .06f, resists: 4, hides: .8f),      // water in all it does, but thicker
             new Material("barrera de energía", Kind.Static, 14, 0, 0, 0,    0xd070ff, 34, stands: 0, tough: 1000, mirror: true, shines: 0xa050f0, warms: 0),      // of a projectile, for as long as it lasts: lasers come back off it
+            new Material("polen fungi", Kind.Gas, 0, 0, 0, 0,               0xd9b45a, 60, life: 200, spread: 56, hides: .8f, shines: 0x2a1e08),
         };
     }
 }

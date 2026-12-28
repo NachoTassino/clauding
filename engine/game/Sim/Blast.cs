@@ -59,13 +59,13 @@ namespace Core
             Detonate(ax, ay, (int)Math.Min(Largest, 5.6f + 4.76f * Math.Sqrt(grains)), Mat.Air, 0, Mat.Fire);
         }
 
-        const int Together = 8000;               // the squares of the radii of those that go off in one step
+        const int Together = 8000;               // the squares of the radii of those that go off in one step; of a piece of uranium, three times as many
         void Detonate()
         {
-            gems.Clear();
+            gems.Clear(); Split(); int most = steps - fission < 60 && split.Count > 0 ? 3 * Together : Together;
             // (one may set off another, which goes in the next step)
             // (nor many large ones in the same: the rest, a sixtieth of a second later each, or the game would stop for a moment)
-            int many = 0, wide = 0; while (many < due.Count && (many == 0 || wide + due[many].r * due[many].r <= Together)) { wide += due[many].r * due[many].r; many++; }
+            int many = 0, wide = 0; while (many < due.Count && (many == 0 || wide + due[many].r * due[many].r <= most)) { wide += due[many].r * due[many].r; many++; }
             if (many == 0) return; var all = due.GetRange(0, many); due.RemoveRange(0, many); foreach (var d in all) Burst(d.x, d.y, d.r, d.holds, d.amount, d.energy);
         }
 

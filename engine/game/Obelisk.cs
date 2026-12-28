@@ -92,11 +92,20 @@ public partial class App
         for (int k = rifts.Count - 1; k >= 0; k--)
         {
             var f = rifts[k]; f.age++; rifts[k] = f; if (f.age >= Shuts_ || !grid.In(f.x, f.y)) { rifts.RemoveAt(k); continue; }
-            if (f.age == Opens_ && level != null) { var give = new Furnisher(this, new Map.Site { kind = "obelisco", seed = steps + f.x }); give.Prize(f.x, f.y + 6, f.won); shots.Ring(new Vector2(f.x, f.y + 26), 30, 0xc890ff); }
+            if (f.age == Opens_ && level != null) { Reward(f.x, f.y + 6, f.won); shots.Ring(new Vector2(f.x, f.y + 26), 30, 0xc890ff); }
             if (f.age > Opens_ && f.age < Opens_ + 60) for (int n = 0; n < f.won; n++) grid.Spout(f.x + Random.Range(-4, 5), f.y + Random.Range(16, 34), Mat.GoldDust, Random.Range(-.9f, .9f), Random.Range(.4f, 1.4f));
         }
     }
-    sealed partial class Furnisher { public void Prize(int x, int y, int won) { Parts(x - 12, y, won, Math.Min(1, .25f * won)); if (won > 2) Arm(x + 26, y, true); if (won > 4) Arm(x - 34, y, true); } }
+    internal void Reward(int x, int y, int won) => new Furnisher(this, new Map.Site { kind = "obelisco", seed = steps + x }).Prize(x, y, won);
+    sealed partial class Furnisher { // (what he has won is there, though there is no room to put it down well)
+        void Give(string kind, object thing, int x, int y) { int f = Floor(x, y); if (Math.Abs(f - y) > 60) { x = (int)a.player.X + Player.Wide / 2; f = Floor(x, y); } (Set(kind, Look(thing), x, y) ?? Put(kind, Look(thing), x, f, null, Deco.How.Rests)).holds = thing; }
+        // as many modules as waves, none twice, and a weapon of that level
+        public void Prize(int x, int y, int won)
+        {
+            var left = new List<Part>(Core.Module.All); for (int k = 0; k < won; k++) { var p = left[d.Next(left.Count)]; left.Remove(p); Give("modulo", p, x - 26 + k * 10, y); }
+            var all = Array.FindAll(WeaponType.All, t => t.level == won && t != WeaponType.Starter); var w = Weapon.Born(all[d.Next(all.Length)], d); for (int k = 0; k < 1 + won / 2; k++) w.slots[d.Next(w.slots.Length)] = Piece(.25f * won); Give("arma", w, x + 34, y);
+        }
+    }
 
     // ---- how they look: the light in it, that of the tablet, and the rifts
     static readonly (int x, int y)[] Spiral = Array.ConvertAll(new[] { 0, 1, 2, 3, 4 }, k => { float t = k / 4f, r = 19 * Mathf.Pow(1 - t, .75f), a = Mathf.PI / 2 + t * 9.4248f; return (Mathf.RoundToInt(Mathf.Cos(a) * r), 31 + Mathf.RoundToInt(Mathf.Sin(a) * r)); });

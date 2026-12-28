@@ -296,17 +296,33 @@ namespace Core
             }
         }
 
-        // more at once than it can bear, and all there is together goes off
-        const int Chain = 5; int chain, fission = -9999;
+        // more at once than it can bear, and what there is about it goes off. Once enough of a piece has gone, all the rest of it goes too, however large it is, at the same time
+        const int Critical = 1200, Eighth = 8, Spreads = 60000, Part_ = 90; int gone, fission = -9999;      // the cells that are always enough, or one in so many of the piece; the cells a step the rest goes by; and how far apart its explosions are
+        readonly Queue<int> splits = new Queue<int>(); readonly HashSet<(int, int)> split = new HashSet<(int, int)>(); public bool Splits => splits.Count > 0;
         void Excite(int x, int y, int much)
         {
             int i = y * W + x; Wake(x, y);
             if (life[i] + much < 250) { life[i] += (byte)much; return; }
-            // (one sets off the next, but not without end: a few, and then the rest only gets warm)
-            if (steps - fission > 300) chain = 0; if (chain >= Chain) { life[i] = 0; return; } chain++; fission = steps;
+            if (Splits) { life[i] = 0; return; } if (steps - fission > 300) gone = 0; fission = steps;
             int n = 0; long sx = 0, sy = 0; const int r = 20;
             for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) if (dx * dx + dy * dy <= r * r && Get(x + dx, y + dy) == Mat.Uranium) { n++; sx += x + dx; sy += y + dy; Set(x + dx, y + dy, Mat.Air); }
             Detonate((int)(sx / n), (int)(sy / n), (int)Math.Min(Largest, 11 + 3.1f * Math.Sqrt(n)), Mat.Radiation, n / 6, Mat.Fire);
+            // what it was one with, counted only as far as it matters
+            gone += n; tour++; var rest = new Queue<int>(); int left = 0; void Of(int X, int Y) { if (!Fissile(X, Y)) return; int k = Y * W + X; if (seen[k] == tour) return; seen[k] = tour; rest.Enqueue(k); }
+            for (int dy = -r - 2; dy <= r + 2; dy++) for (int dx = -r - 2; dx <= r + 2; dx++) if (dx * dx + dy * dy > r * r) Of(x + dx, y + dy); if (rest.Count == 0) return; var from = rest.ToArray();
+            for (; rest.Count > 0 && left < Critical * Eighth && gone < Critical; left++) { int k = rest.Dequeue(); for (int w = 0; w < 8; w++) Of(k % W + Ax[w], k / W + Ay[w]); }
+            if (gone < Critical && gone * Eighth < left) return; split.Clear(); foreach (int k in from) if (mat[k] == (byte)Mat.Uranium) Splits_(k % W, k / W);
+        }
+        bool Fissile(int x, int y) => In(x, y) && mat[y * W + x] == (byte)Mat.Uranium && !held[y * W + x];
+        void Splits_(int x, int y) { float roll = Chance(); Set(x, y, roll < .012f ? Mat.Radiation : roll < .08f ? Mat.Fire : roll < .1f ? Mat.Smoke : Mat.Air); splits.Enqueue(y * W + x); }
+        // the rest of a piece, from where it began outwards: it is gone in a few steps, and explodes all along its edge
+        void Split()
+        {
+            for (int n = 0; n < Spreads && splits.Count > 0; n++)
+            {
+                int i = splits.Dequeue(), x = i % W, y = i / W; bool edge = false; for (int k = 0; k < 8; k++) { int X = x + Ax[k], Y = y + Ay[k]; if (Fissile(X, Y)) Splits_(X, Y); else if (In(X, Y) && Kinds[mat[Y * W + X]] is Kind.Static or Kind.Powder or Kind.Liquid) edge = true; }
+                if (edge && split.Add((x / Part_, y / Part_))) Detonate(x, y, 78, Mat.Air, 0, Mat.Fire);
+            }
         }
 
         int searches;

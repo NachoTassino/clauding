@@ -71,7 +71,7 @@ public partial class App
     // it comes loose when what it was on is gone, or an explosion takes it off, and loses what explosions reach: what becomes of it then is in Falling.cs. Only those near him, as the rest of what goes on
     void Decorate()
     {
-        Flecks(); Rifts(); var all = decos; if (all == null || all.Count == 0) return; var (cx, cy) = Corner;
+        Flecks(); Rifts(); Sprout(); var all = decos; if (all == null || all.Count == 0) return; var (cx, cy) = Corner;
         for (int k = all.Count - 1; k >= 0; k--)
         {
             var d = all[k]; int x = d.x - cx, y = d.y - cy; if (Mathf.Abs(x - player.X) > 1300 || Mathf.Abs(y - player.Y) > 800 || !grid.In(x, y)) continue; var p = d.Pic; if (p == null) { all.RemoveAt(k); continue; }
@@ -88,6 +88,15 @@ public partial class App
             if (!soft && !stays && !d.loose) { bool near = !hit; for (int v = 1; v <= 9 && near; v++) if (Stands(v)) break; else if (v == 9) near = false; if (!near) { all.RemoveAt(k); bodies.Fall(d.kind, d.look, d.flip, d.gone, x + (d.flip ? -(p.ax + p.w) : p.ax), y + p.ay); if (d.kind == "puntal") Unheld(x, y + p.ay + p.h); continue; } }
             d.loose = true; d.vy = Mathf.Min(6, d.vy + Cells.Pull); for (int n = Mathf.CeilToInt(d.vy); n > 0; n--) { d.y--; y--; d.fell++; if (y < 8) { all.RemoveAt(k); break; } if (Stands(1)) { Lands(d); break; } }
         }
+    }
+    // where pollen has landed a mushroom comes up, unless there are others by it, and no more than so many about
+    void Sprout()
+    {
+        if (grid.sprouts.Count == 0) return; if (decos != null) { var (cx, cy) = Corner; foreach (var (x, y) in grid.sprouts)
+        {
+            if (!Ground_(x, y - 1) || !Ground_(x - 3, y - 2) || !Ground_(x + 3, y - 2) || Ground_(x, y + 12)) continue; int X = x + cx, Y = y + cy, many = 0; bool close = false; foreach (var d in decos) { if (d.kind != "hongo") continue; int dx = Math.Abs(d.x - X), dy = Math.Abs(d.y - Y); close |= dx < 13 && dy < 20; if (dx < 400 && dy < 300) many++; }
+            if (!close && many < 45) decos.Add(new Deco { kind = "hongo", look = Random.Range(0, Decor.Many("hongo")), x = X, y = Y, flip = Random.value < .5f });
+        } } grid.sprouts.Clear();
     }
     // the boards over a prop that is gone come down with it, and whatever was on them
     void Unheld(int x, int y)

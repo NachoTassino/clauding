@@ -72,7 +72,7 @@ Todo sale de la tabla (`Sim/Materials.cs`): en qué se funde cada cosa y con cu�
 | Plata | conduce y guarda la carga más tiempo; **refleja los láseres** sin gastarse |
 | Cobre | electrificado, hace **magnetismo** a su alrededor |
 | Diamante | nada lo cava; la radiación lo hace brillar; el plasma lo vuelve carbón. Una explosión grande dentro de carbón deja **un** diamante suelto, del tamaño de todo lo que apretó |
-| Uranio | larga radiación; una explosión, el plasma o demasiada radiación lo hacen estallar, más cuanto más haya junto |
+| Uranio | larga radiación; una explosión, el plasma o demasiada radiación lo hacen estallar. Cuando ya estalló un octavo de un pedazo, o 1200 celdas, el resto unido estalla con él (`Cells.Split`) |
 
 | Polvo | Qué tiene de propio |
 |---|---|
@@ -200,7 +200,7 @@ Control propio, **no** un cuerpo rígido (así es en Noita). Misma gravedad que 
 - **Para un gas casi no está:** el gas lo atraviesa, se nivela a sus dos lados y se cierra detrás; al caminar empuja apenas un poco. Los objetos sí lo frenan.
 - La corriente lo arrastra.
 - Con la tecla abajo se hunde a voluntad mientras la mantenga.
-- **Se agacha** (pedido, 2026-12-27): en el piso, con la tecla abajo apretada mide 20 celdas en vez de 34 y va a menos de la mitad de velocidad. Si no hay lugar para pararse, sigue agachado.
+- **Se agacha** (pedido, 2026-12-27): en el piso, con la tecla abajo apretada mide 20 celdas en vez de 34 y va a menos de la mitad de velocidad. Si no hay lugar para pararse, sigue agachado. En un líquido se agacha hasta la mitad de su altura; más hondo, nada.
 - **Patea** (pedido, 2026-12-27; `game/Kick.cs`): con F, lo que tiene adelante hasta 15 celdas sale volando hacia arriba y adelante. La fuerza es una sola, dividida por el peso: una caja de madera va a unos 16 m/s, una de piedra a 4. También a criaturas (4 de daño) y cadáveres.
 - **Sus propios disparos lo lastiman** (pedido, 2026-12-27; `Actors.Struck`): si ya salieron de él y vuelven, con todo su daño, y si estallan cerca. No los que trabajan pegados al arma (excavadores, martillo) ni los que espera a que estallen solos. Correr detrás de uno lento no lastima.
 - Teclas: A y D para moverse, espacio para saltar y nadar hacia arriba, S para nadar hacia abajo, G lo lleva al mouse (para probar).
@@ -296,7 +296,8 @@ Un material nuevo entra solo: todos los pares de materiales; cada objeto y el ju
   - El **saqueador** tira cartuchos desde unas 200 celdas; con menos del 35 % de la vida (`last`) corre a volarse. Los **gólems** tiran rocas y el **hinchado** escupe ácido.
   - La **larva** es ciega: va a lo que oye o lo que toca. El **vigía** ilumina a quien ve. El **dron incendiario** quema desde arriba. El **ciempiés** va por debajo de la tierra blanda y sale bajo tus pies; no cava piedra.
   - El **gólem de cristal** junta carga y la suelta de golpe; el de **hielo** deja frío; el **infectado ardiente**, fuego; el de **magma** pone al rojo lo que pisa.
-  - El **espectro espejo** devuelve lo que le tiran a la cara; el **leviatán** atrae al jugador y los objetos; la **catedral** no se mueve y golpea a 70 celdas.
+  - El **espectro espejo** devuelve lo que le tiran a la cara, y su láser fija la puntería 32 pasos antes y muestra una línea (`locks`); la **entidad prismática** tira un rayo apuntado y cuatro al azar (`rays`), y devuelve triplicado todo rayo (`refracts`); el **leviatán** atrae al jugador y los objetos, y suelta esporas y polen fungi (`sheds`), del que crecen hongos (`App.Sprout`); la **catedral** no se mueve y golpea a 70 celdas.
+  - **Los saltos son un golpe** (pedido, 2026-12-27): quien salta sobre alguien lo daña si pasa a menos de 9 celdas, en el aire o hasta 10 pasos después de caer (`Actors.Pounds`).
 - **Medusa**: nada a empujones; cada uno la sube y la adelanta, y hasta el siguiente frena y se hunde. No dispara: se arrima por arriba y descarga unos 40 pasos sobre quien persigue, mientras siga a su alcance.
 - **Las que trepan** no chocan con su caja sino con el centro del cuerpo: buscan lo que tienen cerca, se quedan siempre a la misma altura de eso y avanzan por el borde, sea piso, pared o techo. El camino solo dice si van para un lado o para el otro. El minero perfora también granito y obsidiana, pero no acero.
 - **Cómo llegan** (`game/Nav.cs`): buscan camino en un mapa de cuadros de 8 × 8 celdas que se actualiza con el terreno. Las que caminan suben escalones, saltan y se dejan caer; otras van por paredes y techos, vuelan o cavan. El ciempiés abre paso en lo blando; el minero, también en la piedra.
@@ -441,7 +442,7 @@ La **roca** es el primer ítem: un objeto prearmado de piedra (`Prop.item` dice 
 
 ### Aspiradora
 
-Es un ítem con el que se empieza y que no se puede tirar (`game/Vacuum.cs`). Clic: toma polvo de la superficie, grano por grano, en un cono de 78 celdas de largo; no atraviesa paredes. Clic derecho mantenido: suelta todo lo que tiene, de a poco (120 granos por segundo) y mezclado. Entran 1500 granos. El polvo de oro es uno más: entra, sale, y se cobra al tocarlo.
+Es un ítem con el que se empieza y que no se puede tirar (`game/Vacuum.cs`). Clic: toma polvo de la superficie, grano por grano, en un cono de 78 celdas de largo; no atraviesa paredes. Clic derecho mantenido: suelta todo lo que tiene, mezclado, 720 granos por segundo, en un arco que pasa por el puntero (hasta 320 celdas). En el aire los granos no están en la grilla y no se estorban. Entran 6000 granos. El polvo de oro es uno más: entra, sale, y se cobra al tocarlo.
 
 ## Agua
 
@@ -529,7 +530,7 @@ M muestra el mapa entero (para probar). El portal lleva a otro mapa.
 - **Con terreno propio:** lago de aceite, islote en ácido, techo vencido, caja fuerte, las estatuas, cápsula tomada, la veta, fuga de frío, reactor enterrado, obelisco, pozo inundado, jardín, fumarola, bolsa de gas, estante de sodio, la celda.
 - **En las cuevas:** ejecución, tumbas, combate, osario, campamento muerto, chatarreros, puesta, medición.
 
-La bolsa de gas y la celda están selladas con tierra: hay que cavar. Las tablas del techo vencido caen con su carga si cae el puntal. El obelisco (`Obelisk.cs`) ocupa una pantalla: despierta a 30 celdas, junta luz 3 segundos y suelta una oleada del abismo, cinco veces; cada una apaga una luz de la espiral de su tableta y mejora la recompensa, que llega por un portal al terminar o al irse. Despierto es irrompible y convierte en uranio una celda más de radio por segundo, hasta 500; dormido se rompe y vienen tres guardianes de nivel 3 o más. Las mega-estructuras (`Map.Megas`) son una capa aparte: las sortea, las cuenta y agrega hasta que hay dos. Lo que explota, se quema o cae entre la decoración está en `Volatile.cs`, una fila cada uno.
+La bolsa de gas y la celda están selladas con tierra: hay que cavar. Las tablas del techo vencido caen con su carga si cae el puntal. El obelisco (`Obelisk.cs`) ocupa una pantalla: despierta a 30 celdas, junta luz 3 segundos y suelta una oleada del abismo, cinco veces; cada una apaga una luz de la espiral de su tableta y mejora la recompensa (tantos módulos como oleadas y un arma de ese nivel), que llega por un portal al terminar o al irse. Despierto es irrompible y convierte en uranio una celda más de radio por segundo, hasta 500; dormido se rompe y vienen tres guardianes de nivel 3 o más. Las mega-estructuras (`Map.Megas`) son una capa aparte: las sortea, las cuenta y agrega hasta que hay dos. Lo que explota, se quema o cae entre la decoración está en `Volatile.cs`, una fila cada uno.
 
 ### Lo que se desprende
 

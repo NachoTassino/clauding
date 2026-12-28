@@ -9,6 +9,7 @@ using Vector2 = Engine.Vector2;
 public partial class Actors
 {
     static readonly List<(int x, int y)> Nowhere = new List<(int x, int y)>();      // there is none: it is not looked for again until its time comes, as it takes the longest of all to find that out
+    const int Lands_ = 10; const float Passes = 9;      // for how many steps after it lands a leap still hurts, and from how far off
     const int Paths = 2500, Blow = 26, Lands = 13;       // when so many squares have been gone through in a step, the rest wait for the next to look for their way; the steps a blow takes, and how many are left when it lands
 
     void Acts(Actor a)
@@ -42,12 +43,13 @@ public partial class Actors
             if (t.Fires && !a.Mad) Fires(a, goal, off, sees);
             // near enough, it strikes
             if (t.bite > 0 && a.strike == 0 && a.cool <= 0 && a.left == 0 && sees && gap < (t.keeps > 0 ? Mathf.Min(t.reach, 6) : t.reach)) { a.strike = Blow; a.cool = t.every; app.Noise("enemigo_ataque", a.Middle, .7f); }
-            if (t.pounces && !eyed && sees && a.pounced == 0 && (!a.Crawls || a.landed >= Actor.Footed) && Keeps(a, goal) && a.strike == 0 && off > 22 && off < 90 + Mathf.Min(50, t.leap) * 1.3f + t.speed * .2f && a.grounded) { if (Arc(a, goal, out var leap, out int long_)) { (a.vx, a.vy) = (leap.x, leap.y); a.held = long_ + 6; a.landed = 0; a.pounced = 130; a.grounded = false; a.y += 1; } else a.pounced = 14; }
+            if (t.pounces && !eyed && sees && a.pounced == 0 && (!a.Crawls || a.landed >= Actor.Footed) && Keeps(a, goal) && a.strike == 0 && off > 22 && off < 90 + Mathf.Min(50, t.leap) * 1.3f + t.speed * .2f && a.grounded) { if (Arc(a, goal, out var leap, out int long_)) { (a.vx, a.vy) = (leap.x, leap.y); a.held = long_ + 6; a.landed = 0; a.pounced = 130; a.lunge = Lands_; a.grounded = false; a.y += 1; } else a.pounced = 14; }
             if (t.broods > 0 && --a.brood <= 0) { a.brood = t.broods; int kin = 0; foreach (var b in list) if (!b.Dead && b.type.id == t.brings && (b.Middle - a.Middle).magnitude < 320) kin++; if (kin < 7) for (int k = 0; k < 2; k++) { var c = Add(ActorType.Of(t.brings), new Vector2(a.x - a.facing * a.W * .4f, a.y + a.H * .4f)); if (c != null) { c.heed = goal; c.since = 0; c.patience = 600; c.state = Actor.State.Looks; c.vx = -a.facing * 1.2f; c.vy = 1.4f; c.held = 18; } } }
         }
-        if (a.held > 0 && a.pounced > 0 && t.bite > 0 && a.Busy && a.strike == 0 && gap < 3) { a.strike = Lands + 1; a.vx *= .3f; }
+        // a leap is a blow all along it, and for a moment after it lands: whoever it goes by is hurt, whichever way it faces
+        if (a.lunge > 0) { if (a.grounded && a.held <= 2) a.lunge--; if (a.Busy && t.bite > 0 && gap < Passes) { a.lunge = 0; Pounds(a); } }
         if (a.strike > 0 && --a.strike == Lands) { if (t.swims) a.zaps = 42; else Lash(a); } if (a.zaps > 0) Zap(a, gap);
-        var way = to == null || a.held > 0 ? default : Steer(a, to.Value); float speed = t.speed / 60 * pace * (a.strike > 0 ? .3f : 1) * (a.swings > .4f && t.gait != Gait.Flies ? .55f : 1) * (t.Fires && a.left > 0 && t.gait == Gait.Walks ? .35f : 1);
+        var way = to == null || a.held > 0 ? default : Steer(a, to.Value); float speed = t.speed / 60 * pace * (a.strike > 0 ? .3f : 1) * (a.swings > .4f && t.gait != Gait.Flies ? .55f : 1) * (t.Fires && a.left > 0 && (t.gait == Gait.Walks || t.locks > 0) ? .3f : 1);
         if (t.swims) Swim(a, way, speed); else if (t.gait == Gait.Flies) Fly(a, way, speed); else if (t.gait == Gait.Crawls) Crawl(a, way, speed); else Walk(a, way, speed);
         Room(a);
     }
@@ -99,7 +101,7 @@ public partial class Actors
     bool Over(Actor a, int at)
     {
         if (a.jumpless > 0) return false; int from = at; while (from < a.way.Count && from < at + 4 && nav.Clings(a.way[from].x, a.way[from].y)) from++; if (from >= a.way.Count || from == at + 4) return false; int to = from; while (to < a.way.Count - 1 && !nav.Clings(a.way[to].x, a.way[to].y)) to++; if (to - from < 2) return false; if (a.landed < Actor.Footed) return from <= at + 1;      // (it waits at the edge until it can)
-        for (int k = to; k < Math.Min(a.way.Count, to + 3); k++) if (Arc(a, new Vector2(a.way[k].x, a.way[k].y + Nav.N * .5f), out var leap, out int long_)) { (a.vx, a.vy) = (leap.x, leap.y); a.held = long_ + 2; a.landed = 0; a.grounded = false; a.at = to; a.bans = 0; return true; }
+        for (int k = to; k < Math.Min(a.way.Count, to + 3); k++) if (Arc(a, new Vector2(a.way[k].x, a.way[k].y + Nav.N * .5f), out var leap, out int long_)) { (a.vx, a.vy) = (leap.x, leap.y); a.held = long_ + 2; a.landed = 0; if (a.type.pounces && a.state == Actor.State.Hunts) a.lunge = Lands_; a.grounded = false; a.at = to; a.bans = 0; return true; }
         if (from <= at + 1 && ++a.bans > 40) { a.jumpless = 400; a.way = null; } return false;
     }
     // ---- on foot. `way.y`: how high the way goes soon, in cells
@@ -108,7 +110,7 @@ public partial class Actors
         var t = a.type; int dir = Math.Sign(way.x); bool dir_ = way != default && a.way != null && a.way.Count > 1; a.grounded = a.vy <= .01f && !Fits(a, a.x, a.y - 1); bool wet = a.swings > .35f, floats = wet && t.side is not (Faction.Machines or Faction.Stones); if (a.grounded && a.held > 0 && a.age > 3 && a.vy <= 0) a.held = Math.Min(a.held, 2);
         if (dir != 0 && a.strike == 0 && a.left == 0 && !(a.state == Actor.State.Hunts && t.Fires && a.since < 26)) a.facing = dir;
         if (a.held == 0) { float want = dir * speed, grip = a.grounded ? .28f : .12f; a.vx += Mathf.Clamp(want - a.vx, -grip, grip); }
-        if (a.grounded && t.leap > 0 && a.held == 0 && dir != 0 && (way.y > 11 || a.stuck > 26)) { a.vy = Mathf.Sqrt(2 * Cells.Pull * Mathf.Min(t.leap, Mathf.Max(20, way.y + 9))); a.grounded = false; if (a.stuck > 26) { a.stuck = 0; a.way = null; } }
+        if (a.grounded && t.leap > 0 && a.held == 0 && dir != 0 && (way.y > 11 || a.stuck > 26)) { a.vy = Mathf.Sqrt(2 * Cells.Pull * Mathf.Min(t.leap, Mathf.Max(20, way.y + 9))); a.grounded = false; if (t.pounces && a.state == Actor.State.Hunts) a.lunge = Lands_; if (a.stuck > 26) { a.stuck = 0; a.way = null; } }
         // up a wall, or on its jets, as high as its way goes; and over the top of what it has beside it
         if (t.Climbs > 0 && a.held == 0 && dir_ && !floats && (a.rise > 8 || !a.grounded && (a.rise > -2 || a.ahead > -3 && dir != 0 && !Fits(a, a.x + dir * 4, a.y - 4))))
         {
@@ -210,6 +212,11 @@ public partial class Actors
         if (n > 0 && a.age % 3 == 0) app.Noise("enemigo_cava", a.Middle, .5f);
     }
 
+    void Pounds(Actor a)
+    {
+        var t = a.type; int to = Math.Abs(a.vx) > .2f ? Math.Sign(a.vx) : Goal(a).x > a.x ? 1 : -1; a.strike = Lands; a.cool = t.every; a.vx *= .4f; app.Noise("enemigo_ataque", a.Middle, .7f);
+        if (a.him) he.Struck(t.bite, to * (1.3f + t.shoves * .5f), .9f, true); else if (a.foe is Actor b) { b.vx += to * Heft(b); b.vy += .4f * Heft(b); Bleed(b, b.Middle, new Vector2(to, .3f), 5); Hurt(b, t.bite, a, false); }
+    }
     // ---- the blow lands on whoever is before it
     void Lash(Actor a)
     {
@@ -223,11 +230,15 @@ public partial class Actors
     public Vector2 Hand(Actor a) => new Vector2(a.x, a.y + a.H * (a.type.gait == Gait.Walks ? a.type.side == Faction.Plague || a.H == 30 ? .75f : .68f : a.type.gait == Gait.Stands ? .82f : .5f));
     void Fires(Actor a, Vector2 goal, float off, bool sees)
     {
-        var t = a.type; var p = t.shot; var from = Hand(a); if (p.sees == 0 && p.cuts == 0) goal += (a.him ? new Vector2(he.Vx, he.Vy) : a.foe != null ? new Vector2(a.foe.vx, a.foe.vy) : default) * ((goal - from).magnitude / Mathf.Max(1, p.fastest) * (t.level > 1 ? .8f : .5f)); var d = goal - from; if (p.falls > 0) { float n = d.magnitude / Mathf.Max(.5f, p.fastest); d.y += p.falls * n * n * .5f; } float to = Mathf.Clamp(Mathf.Atan2(d.y, Mathf.Abs(d.x)) * Mathf.Rad2Deg, -72, 72); a.aim = Mathf.MoveTowards(a.aim, sees ? to : 0, 3.5f);
-        if (a.left == 0) { if (a.cool <= 0 && sees && off < t.range && (t.gait != Gait.Walks || a.grounded) && a.strike == 0 && Clear(from, a.him ? Him : goal)) { if (p.blast == 0) a.misses++; a.left = t.salvo; a.next = t.level > 2 && t.salvo == 1 ? 34 : 16; a.cool = t.wait + a.next + t.salvo * t.gap + Random.Range(0, 25); } return; }
+        var t = a.type; var p = t.shot; var from = Hand(a); if (p.sees == 0 && p.cuts == 0) goal += (a.him ? new Vector2(he.Vx, he.Vy) : a.foe != null ? new Vector2(a.foe.vx, a.foe.vy) : default) * ((goal - from).magnitude / Mathf.Max(1, p.fastest) * (t.level > 1 ? .8f : .5f)); var d = goal - from; if (p.falls > 0) { float n = d.magnitude / Mathf.Max(.5f, p.fastest); d.y += p.falls * n * n * .5f; } float to = Mathf.Clamp(Mathf.Atan2(d.y, Mathf.Abs(d.x)) * Mathf.Rad2Deg, -72, 72); if (!Locked(a)) a.aim = Mathf.MoveTowards(a.aim, sees ? to : 0, 3.5f);
+        if (a.left == 0) { if (a.cool <= 0 && sees && off < t.range && (t.gait != Gait.Walks || a.grounded || t.jets) && a.strike == 0 && Clear(from, a.him ? Him : goal)) { if (p.blast == 0) a.misses++; a.left = t.salvo; a.next = t.locks > 0 ? t.locks + 16 : t.level > 2 && t.salvo == 1 ? 34 : 16; for (int k = 0; k < t.rays; k++) a.rays[k] = Random.Range(-.9f, 4.04f); a.cool = t.wait + a.next + t.salvo * t.gap + Random.Range(0, 25); } return; }
         if (--a.next > 0) return;
-        do { a.next = Math.Max(1, t.gap); a.left--; float s = (a.aim + Random.Range(-t.fan, t.fan)) * Mathf.Deg2Rad; var way = new Vector2(Mathf.Cos(s) * a.facing, Mathf.Sin(s)); app.shots.Launch(grid, from, way, a.W * .5f + 7, p, 1, null, a); a.vx -= way.x * p.shoves * .004f; } while (t.gap == 0 && a.left > 0);
+        do { a.next = Math.Max(1, t.gap); a.left--; float s = (a.aim + Random.Range(-t.fan, t.fan)) * Mathf.Deg2Rad; var way = new Vector2(Mathf.Cos(s) * a.facing, Mathf.Sin(s)); app.shots.Launch(grid, from, way, a.W * .5f + 7, p, 1, null, a); for (int k = 0; k < t.rays; k++) app.shots.Launch(grid, Tip(a, k), new Vector2(Mathf.Cos(a.rays[k]), Mathf.Sin(a.rays[k])), 3, p, 1, null, a); a.vx -= way.x * p.shoves * .004f; } while (t.gap == 0 && a.left > 0);
         app.Noise(p.look == Projectile.Look.Beam ? "laser" : "disparo", from, .6f); Noise(from, .7f, a);
     }
+    // it has settled where it fires, and that is seen: there is time to get out of the way
+    public static bool Locked(Actor a) => a.left > 0 && a.next <= a.type.locks;
+    // where each of those that go any way comes out: along the top of it
+    public static Vector2 Tip(Actor a, int k) => new Vector2(a.x + a.W * (k / (float)Math.Max(1, a.type.rays - 1) - .5f) * .8f, a.y + a.H * (k is 1 or 2 ? .98f : .86f));
     public bool Aims(Actor a) => a.left > 0 && a.next > 8;      // (a moment before: whoever looks can tell)
 }

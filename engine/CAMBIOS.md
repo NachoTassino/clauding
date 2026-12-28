@@ -1,7 +1,16 @@
 # Cambios
 
-## Sin publicar
+## 0.2.9 (2026-12-27)
 
+- Un bloque de uranio explota entero. Si estalla una parte suficiente, todo lo que está unido estalla con ella, sin importar el tamaño.
+- El jugador se puede agachar en charcos de hasta la mitad de su altura.
+- La aspiradora guarda el cuádruple (6000 granos), aspira el triple de rápido y suelta seis veces más rápido. Lo que suelta sale en un arco que pasa por donde apuntás.
+- Cada oleada del obelisco da tantos módulos como oleadas superadas y un arma de ese nivel: con las cinco, 5 módulos y un arma de nivel 5.
+- El espectro espejo dispara un solo láser. Medio segundo antes fija la puntería y se ve una línea: se puede esquivar.
+- La entidad prismática dispara cinco rayos: uno desde el ojo, apuntado al jugador, y cuatro desde sus cristales en direcciones al azar. Los rayos no la dañan: los devuelve triplicados, más fuertes, veloces y largos.
+- El leviatán suelta esporas que flotan y dañan, y polen fungi. El polen baja despacio, marea como el gas y donde cae crecen hongos, que al arder sueltan gas fungi.
+- Los saltos de los enemigos son un ataque: dañan a quien pasen cerca, durante todo el salto y al caer.
+- Los enemigos disparan desde más lejos y ven más lejos.
 - Romper el terreno ya no deja arena, tierra ni grava: lo que se rompe desaparece. Solo el oro deja su polvo, y el hielo, agua.
 - El agujero de una explosión es tan grande como la explosión, también en piedra y obsidiana.
 - Sangre, un líquido nuevo.
@@ -28,7 +37,6 @@
 - Te manchás según cuánto te metés en el líquido.
 - Los excavadores también sacan arena y otros polvos.
 - La cápsula vieja te sostiene aunque no haya piso debajo.
-- El uranio en cadena tiene un tope: unas pocas explosiones y se detiene.
 - Las partidas guardadas en un nivel de versiones anteriores no abren.
 - Los enemigos te encuentran. Te siguen mucho después de perderte de vista, y llegan: los ácaros y acechadores saltan de una pared a otra, los infectados y desbocados trepan, y los soldados y carroñeros vuelan con su propio jetpack.
 - Una criatura calcula su salto entero antes de darlo: ya no salta contra la roca para caer del otro lado.

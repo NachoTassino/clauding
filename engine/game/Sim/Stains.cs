@@ -14,12 +14,14 @@ namespace Core
             Cold = new Stain(4, "Helado", 0xa8e4ff, "Vas más lento. Si además estás mojado, te congelás") { shakes = 3, dries = .0009f }, Mud = new Stain(5, "Embarrado", 0x8c8a80, "Vas más lento. No te prendés fuego") { wets = true }, Dizzy = new Stain(6, "Mareado", 0xc070d8, "Izquierda y derecha están al revés") { from = .12f, shakes = 2, dries = .0022f };
         public static readonly Stain[] All = { Wet, Blood, Oil, Toxic, Cold, Mud, Dizzy };
         // of which each material is, from 1; 0: of none
-        public static readonly byte[] Of = Make(); static byte[] Make() { var of = new byte[256]; void Are(Stain s, params Mat[] all) { foreach (var m in all) of[(int)m] = (byte)(s.at + 1); } Are(Wet, Mat.Water, Mat.Brine); Are(Blood, Mat.Blood); Are(Oil, Mat.Oil); Are(Toxic, Mat.Acid, Mat.Molecular, Mat.Mercury); Are(Cold, Mat.Freezing); Are(Mud, Mat.Cement); Are(Dizzy, Mat.FungusGas); return of; }
+        public static readonly byte[] Of = Make(); static byte[] Make() { var of = new byte[256]; void Are(Stain s, params Mat[] all) { foreach (var m in all) of[(int)m] = (byte)(s.at + 1); } Are(Wet, Mat.Water, Mat.Brine); Are(Blood, Mat.Blood); Are(Oil, Mat.Oil); Are(Toxic, Mat.Acid, Mat.Molecular, Mat.Mercury); Are(Cold, Mat.Freezing); Are(Mud, Mat.Cement); Are(Dizzy, Mat.FungusGas, Mat.Pollen); return of; }
     }
 
+    // (pollen is thin, and each grain of it is worth many)
     public sealed class Stains
     {
         public readonly float[] much = new float[Stain.All.Length]; public readonly int[] near = new int[Stain.All.Length];      // the share of him under each; and the cells of each that touch him in this step
+        public void Near(byte m) { byte s = Stain.Of[m]; if (s > 0) near[s - 1] += m == (byte)Mat.Pollen ? 10 : 1; }
         public int burning, stuck, frozen, spared, since, hot, live;      // steps he goes on burning; that he cannot move for, and of those, in ice; until he can be stunned again; in this step, the cells of fire and of electricity that touch him
         public const int Burns = 200, Oily = 600, Stun = 40, Ice = 120;
         public bool Has(Stain s) => much[s.at] >= s.from; public bool Any { get { foreach (float m in much) if (m > 0) return true; return burning > 0 || stuck > 0; } }
@@ -33,7 +35,7 @@ namespace Core
         public void Step(int all, float speed, float deep, bool noFire, bool noShock, bool noCold, bool noToxic)
         {
             // (no more of him than what is in it: his feet, little; all of him, all)
-            all = Math.Max(1, all); for (int k = 0; k < near.Length; k++) if (near[k] > 0) { var s = Stain.All[k]; float share = near[k] / (float)all, room = share - much[k]; if (room > 0 && !(s == Stain.Cold && noCold || s == Stain.Toxic && noToxic)) Add(s, Math.Min(room, share * .04f)); near[k] = 0; }
+            all = Math.Max(1, all); for (int k = 0; k < near.Length; k++) if (near[k] > 0) { var s = Stain.All[k]; float share = Math.Min(1, near[k] / (float)all), room = share - much[k]; if (room > 0 && !(s == Stain.Cold && noCold || s == Stain.Toxic && noToxic)) Add(s, Math.Min(room, share * .04f)); near[k] = 0; }
             float moves = Math.Min(1, speed / 3); foreach (var s in Stain.All) if (much[s.at] > 0) { much[s.at] -= .00012f + s.dries + .0014f * s.shakes * moves; if (much[s.at] < .002f) much[s.at] = 0; }
             // fire: what wets him it dries first, and only then it takes
             if (hot > 0) { if (Wets) Less(.012f); else if (!noFire) burning = Math.Max(burning, Has(Stain.Oil) ? Oily : Burns); } if (burning > 0) { burning--; Less(.0033f); if (deep > .33f || Wets || noFire) burning = 0; }
