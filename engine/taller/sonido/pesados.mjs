@@ -1,4 +1,4 @@
-// The basic projectile, five ways to go. Each: what is heard before it (`pre` seconds, never so long that the shot feels late), the blow, and how it ends in rock.
+// Five shots that weigh. They were made for the basic projectile and were too much for it (2026-12-29): they are kept for the heavy ones. Each: what is heard before it (`pre` seconds, never so long that the shot feels late), the blow, and how it ends in rock.
 // Every layer is laid at a level of its own, in dB, so that what is low does not cover the rest: weight is short, and what tells one from another is in the middle
 import { SR, sec, TAU, lerp, clamp, dice, zero, make, white, add, lay, times, filter, blast, punch, modes, plate, grains, cable, press, cave, wide, mixed, put } from './base.mjs';
 const LONG = 1.5, both = (f, seed) => wide(f(dice(seed * 7 + 1)), f(dice(seed * 7 + 2))), vary = (r, k) => 1 + (r() - .5) * k, soft = v => { v = clamp(v); return v * v * (3 - 2 * v); };

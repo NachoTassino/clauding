@@ -1,8 +1,8 @@
-// node muestras.mjs <folder> [ways]: of each way, one file to judge it by: the shot alone, twice; the shot and what it strikes; and how it goes in the game, three and three (the first weapon: one each quarter of a second, and then it recharges). And numbers, as whoever makes them cannot hear them
-import { SR, sec, mixed, put, limit, loud, save, db, filter, zero } from './base.mjs'; import { WAYS } from './perno.mjs';
+// node muestras.mjs <folder> [ways] [livianos|pesados]: of each way, one file to judge it by: the shot alone, twice; the shot and what it strikes; and how it goes in the game, three and three (the first weapon: one each quarter of a second, and then it recharges). And numbers, as whoever makes them cannot hear them
+import { SR, sec, mixed, put, limit, loud, save, db, filter, zero } from './base.mjs'; const { WAYS } = await import('./' + (process.argv[4] || 'livianos') + '.mjs');
 const out = process.argv[2], which = process.argv[3]?.split(',') || Object.keys(WAYS); let n = Object.keys(WAYS).indexOf(which[0]) + 1;
 for (const id of which) {
-  const W = WAYS[id], i = Object.keys(WAYS).indexOf(id) + 1, one = [1, 2, 3, 4].map(s => W.shot(s * 13 + i)), hit = [1, 2, 3].map(s => W.hit(s * 17 + i)), g = db(-15.5 - loud(one[0])), gh = db(-20 - loud(hit[0])), t = mixed(8.6), Q = .25, fly = .20;
+  const W = WAYS[id], i = Object.keys(WAYS).indexOf(id) + 1, one = [1, 2, 3, 4].map(s => W.shot(s * 13 + i)), hit = [1, 2, 3].map(s => W.hit(s * 17 + i)), L = W.loud ?? -15.5, g = db(L - loud(one[0])), gh = db(L + (W.after ?? -4.5) - loud(hit[0])), t = mixed(8.6), Q = .25, fly = .20;
   put(t, one[0], .1, g); put(t, one[1], 1.5, g); put(t, one[2], 2.9, g); put(t, hit[0], 2.9 + W.pre + fly, gh, .35); let at = 4.6; for (let k = 0; k < 9; k++) { put(t, one[(k * 3 + 1) % 4], at, g * db((k * 7 % 3 - 1) * .8)); put(t, hit[k % 3], at + W.pre + fly + (k * 5 % 4) * .012, gh * db((k % 3 - 1) * 1.5), .25 + .1 * (k % 3)); at += k % 3 === 2 ? Q + .40 : Q; }
   const f = limit(t); save(`${out}/${i}-${id}.wav`, f); save(`${out}/solo-${i}-${id}.wav`, limit(put(mixed(1.5), one[0], 0, g)));
   // when the blow is loudest, how much over what comes before, how long until it has lost 20 dB, and how it is shared out by pitch
