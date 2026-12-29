@@ -9,7 +9,7 @@ Las texturas están en `game/Paint/Classes.cs`; los modelos, en `taller/estructu
 ## Abismo
 Negro violáceo, turquesa frío, blanco hueso; sin rojo. La piedra parece saber que estás ahí.
 
-- **A1 Basalto de ojos** `EyeBasalt`: párpados de piedra que se abren al acercarse y siguen al jugador.
+- **A1 Basalto de ojos** `EyeBasalt`: ojos chicos y amontonados, con párpados de piedra que se abren al acercarse y siguen al jugador.
 - **A2 Piedra sin luz** `Lightless`: se traga la luz de las lámparas cercanas; filo violeta.
 - **A3 Piedra plegada** `Folded` (A): capas dobladas en ángulos imposibles. La roca común de la clase.
 - **A4 Piedra cantora** `Singing`: agujeros de flauta; al romperla grita y atrae criaturas.
@@ -70,21 +70,21 @@ Piedra azul grisácea, negro pulido, oro y la luz violeta del obelisco. Todo es 
 - **T18 Puerta ciega** `puerta-ciega`: portal sellado, con las cinco luces de la tableta.
 
 ## Criaturas espaciales
-Ámbar, verde petróleo, seda blanca, nácar. Todo lo construyó alguien que puede volver.
+Verde petróleo, violeta amoratado, seda blanca, nácar y luz verde enferma. Todo lo hizo alguien que puede volver. **Nada de abejas** (usuario, 2026-12-28): ni panales, ni miel, ni colmenas.
 
-- **N1 Panal** `Comb`: algunas celdas guardan miel y otras una larva.
+- **N1 Piedra incubadora** `Hatchery`: cámaras bajo una piel traslúcida con algo que crece adentro; al romperlas, algunas largan baba de cría y otras una larva.
 - **N2 Quitina** `Chitin`: dura como metal, no conduce.
 - **N3 Barro masticado** `Mud` (A): blando. La base de la clase.
 - **N4 Seda compacta** `Silk`: frena los disparos; se prende enseguida.
 - **N5 Nácar** `Nacre`: refleja láseres.
 - **N6 Guano petrificado** `Guano`: se enciende y estalla.
-- **N7 Miel de nido** `Honey`: frena y atrae ácaros y larvas.
-- **N8 Jalea real** `Jelly`: la larva que la toca se vuelve ácaro.
+- **N7 Baba de cría** `Brood`: frena y atrae ácaros y larvas.
+- **N8 Suero de muda** `Moult`: la larva que la toca se vuelve ácaro.
 - **N9 Hemolinfa** `Hemolymph`: conduce muy bien; brilla con carga.
 - **N10 Saliva de seda** `Spit`: al rato se endurece en seda.
 - **N11 Feromona** `Pheromone`: las del nido toman al cubierto por una de ellas.
 - **N12 Veneno** `Venom`: sigue dañando mientras dura la mancha.
-- **N13 Colmena colgante** `colmena`: del tamaño de una habitación, entradas iluminadas.
+- **N13 Saco madre** `saco-madre`: cuelga del techo, del tamaño de una habitación; a contraluz se ve lo que crece adentro. La tercera versión ya eclosionó.
 - **N14 Torre de termitero** `termitero`: por los agujeros asoma algo.
 - **N15 Caparazón gigante** `caparazon` (A): criatura muerta y hueca, se pasa por ella.
 - **N16 Despensa** `despensa`: presas envueltas en seda; una todavía se mueve.

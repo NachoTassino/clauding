@@ -5,17 +5,17 @@ using static Brush;
 // The recipes of the four kinds of place that come after the first level: the abyss, flesh, the ancients and the nests. What each one is: CLASES.md
 public static partial class Textures
 {
-    // by name, until each is a material of its own: `--paint <folder> EyeBasalt,Comb`
+    // by name, until each is a material of its own: `--paint <folder> EyeBasalt,Hatchery`
     public static readonly Dictionary<string, Func<Sheet>> Classes = new Dictionary<string, Func<Sheet>>
     {
         ["EyeBasalt"] = () => EyeBasalt(false), ["EyeBasaltOpen"] = () => EyeBasalt(true), ["Lightless"] = Lightless, ["Folded"] = Folded, ["Singing"] = Singing, ["VoidGlass"] = VoidGlass, ["StarIron"] = StarIron,
         ["LivingRock"] = LivingRock, ["Muscle"] = Muscle, ["Bone"] = Bone, ["Fat"] = Fat, ["Cartilage"] = Cartilage, ["Skin"] = Skin,
         ["Temple"] = Temple, ["Sacred"] = Sacred, ["Rune"] = () => Rune(false), ["RuneLit"] = () => Rune(true), ["Procession"] = Procession, ["Jade"] = Jade, ["Hover"] = Hover,
-        ["Comb"] = Honeycomb, ["Chitin"] = Chitin, ["Mud"] = Mud, ["Silk"] = Silk, ["Nacre"] = Nacre, ["Guano"] = Guano,
+        ["Hatchery"] = Hatchery, ["Chitin"] = Chitin, ["Mud"] = Mud, ["Silk"] = Silk, ["Nacre"] = Nacre, ["Guano"] = Guano,
         ["Ichor"] = Ichor, ["Void"] = VoidLiquid, ["LiquidLight"] = LiquidLight, ["Veil"] = Veil,
         ["Lymph"] = Lymph, ["Bile"] = Bile, ["Tallow"] = Tallow, ["OldBlood"] = OldBlood, ["Marrow"] = Marrow, ["Gastric"] = Gastric,
         ["Holy"] = Holy, ["LiveGold"] = LiveGold, ["Ink"] = Ink, ["Votive"] = Votive, ["SlowAmber"] = SlowAmber,
-        ["Honey"] = Honey, ["Jelly"] = Jelly, ["Hemolymph"] = Hemolymph, ["Spit"] = Spit, ["Pheromone"] = Pheromone, ["Venom"] = Venom,
+        ["Brood"] = Brood, ["Moult"] = Moult, ["Hemolymph"] = Hemolymph, ["Spit"] = Spit, ["Pheromone"] = Pheromone, ["Venom"] = Venom,
     };
 
     static float[] At_(Func<int, float> f) => Each((x, y) => f(y * S + x));
@@ -23,20 +23,26 @@ public static partial class Textures
     static float Frac(float v) => v - MathF.Floor(v);
 
     // ---- the abyss
-    // columns of basalt, and on the faces of some of them an eye under lids of the same stone
+    // columns of basalt, and in crowds here and there, small eyes of all sizes under lids of the same stone
     static Sheet EyeBasalt(bool open)
     {
-        var (bx, by) = Warp(6, 3001); var c = Stones(9, 12, 3002, .8f, bx, by, 22); var chip = Stones(48, 62, 3005, 1, bx, by, 18); var fine = Fbm(60, 3008, 3); var o = Stones(8, 10, 3012, .42f);
-        // where in its eye each point is: across, up, and how far within the lids
-        var inside = At_(i => { if (o.id[i] < .45f) return -9; float r = 15 + o.id[i] * 9, u = o.dx[i] / r, v = o.dy[i] / (r * .56f); return 1 - u * u - Math.Abs(v); });
-        float Lid(int i) { float r = 15 + o.id[i] * 9, u = o.dx[i] / r; return o.dy[i] + r * .16f * (1 - u * u); }
-        var h = At_(i => { float e = inside[i], b = c.id[i] * 5 * Smooth(-.6f, -1.6f, e) + Smooth(0, 4, c.edge[i] + Smooth(-1.7f, -.7f, e) * 9) * 4 + (chip.id[i] - .5f) * 1.5f + fine[i] * 2.4f; if (e < -1.4f) return b; b += Smooth(-.75f, 0, e) * 3.2f + MathF.Sin(e * 15) * .75f * Smooth(-1.1f, -.3f, e) * Smooth(.12f, -.12f, e); if (e > 0) b += MathF.Sqrt(e) * (open ? 1.5f : 5) - (open ? 3.2f : 2.6f * MathF.Exp(-Lid(i) * Lid(i) * .55f)); return b; });
+        var (bx, by) = Warp(6, 3001); var c = Stones(9, 12, 3002, .8f, bx, by, 22); var chip = Stones(48, 62, 3005, 1, bx, by, 18); var fine = Fbm(60, 3008, 3); var crowd = Fbm(6, 3012, 2);
+        // each point by the eye it belongs to: across and up from its heart, in cells, and how large it is; 0: none
+        var dx = new float[All]; var dy = new float[All]; var size = new float[All]; var dice = new Random(3013); var eyes = new List<(float x, float y, float r)>();
+        for (int k = 0; k < 6000; k++)
+        {
+            float x = dice.Next(S), y = dice.Next(S), r = 3.6f + 5.4f * MathF.Pow((float)dice.NextDouble(), 2.2f); if (crowd[(int)y * S + (int)x] < .53f) continue; static float Round(float d) { d = MathF.Abs(d); return Math.Min(d, S - d); }
+            if (eyes.Exists(e => { float a = Round(e.x - x), b = Round(e.y - y) * 1.5f, far = (e.r + r) * 1.12f + 1.5f; return a * a + b * b < far * far; })) continue; eyes.Add((x, y, r)); int R = (int)(r * 1.7f) + 1;
+            for (int v = -R; v <= R; v++) for (int u = -R; u <= R; u++) { int i = ((int)y + v & M) * S + ((int)x + u & M); if (size[i] > 0 && Within(u, v, r) < Within(dx[i], dy[i], size[i])) continue; dx[i] = u; dy[i] = v; size[i] = r; }
+        }
+        static float Within(float u, float v, float r) => 1 - u * u / r / r - MathF.Abs(v) / (r * .62f);
+        var inside = At_(i => size[i] > 0 ? Within(dx[i], dy[i], size[i]) : -9); float Lid(int i) { float r = size[i], u = dx[i] / r; return dy[i] + r * .14f * (1 - u * u); } float Far(int i) => MathF.Sqrt(dx[i] * dx[i] + dy[i] * dy[i]) / size[i];
+        var h = At_(i => { float e = inside[i], b = c.id[i] * 5 + Smooth(0, 4, c.edge[i] + Smooth(-1.6f, -.5f, e) * 9) * 4 + (chip.id[i] - .5f) * 1.5f * Smooth(-.3f, -1.2f, e) + fine[i] * 2.4f; if (e < -1.4f) return b; b += Smooth(-1, .05f, e) * 2.2f; if (e > 0) b += MathF.Sqrt(e) * (open ? .8f : 2) - (open ? 1.4f : 2 * MathF.Exp(-Lid(i) * Lid(i) * 1.6f)); return b; });
         var t = Shade(h, .8f, .085f, .1f); var s = Sheet.Of(Each(t, v => v * .9f), 0x050508, 0x100f18, 0x1d1b2a, 0x2e2b3e, 0x443f56, 0x625d74, 0x88829a);
-        s.Stain(Step(Fbm(5, 3010), .5f, .72f), 0x4a7480, .6f).Lay(At_(i => (1 - Smooth(.3f, 1.5f, c.edge[i])) * Smooth(-.8f, -1.4f, inside[i])), 0x020204, .9f).Lay(At_(i => inside[i] > 0 && !open ? MathF.Exp(-Lid(i) * Lid(i) * .8f) : 0), 0x020103, .95f);
+        s.Stain(Step(Fbm(5, 3010), .5f, .72f), 0x4a7480, .6f).Lay(At_(i => (1 - Smooth(.3f, 1.5f, c.edge[i])) * Smooth(-.4f, -1.2f, inside[i])), 0x020204, .9f).Lay(At_(i => inside[i] > 0 && !open ? MathF.Exp(-Lid(i) * Lid(i) * 2.2f) : 0), 0x020103, .95f);
         if (!open) return s;
-        float R(int i) => MathF.Sqrt(o.dx[i] * o.dx[i] + o.dy[i] * o.dy[i]) / (15 + o.id[i] * 9);
-        var white = Sheet.Of(At_(i => .9f - R(i) * .75f + (fine[i] - .5f) * .25f), 0x2a2434, 0x6c6878, 0xb0aca8, 0xd8d6c6); white.Lay(At_(i => Smooth(.5f, .45f, R(i))), Sheet.Of(At_(i => .3f + .7f * Smooth(.18f, .46f, R(i)) * (.6f + .6f * (.5f + .5f * MathF.Sin(MathF.Atan2(o.dy[i], o.dx[i]) * 17)))), 0x04211f, 0x0c5450, 0x24a094, 0x9cf0dc)); white.Lay(At_(i => MathF.Abs(o.dx[i]) < 2.3f * (1 - MathF.Pow(R(i) / .42f, 2)) ? 1 : 0), 0x020204).Add(At_(i => { float r = 15 + o.id[i] * 9, a = o.dx[i] / r + .2f, b = o.dy[i] / r - .2f; return MathF.Exp(-(a * a + b * b) * 160); }), 0xe8fff8, .8f);
-        return s.Lay(At_(i => Smooth(.02f, .12f, inside[i])), white).Lay(At_(i => inside[i] > -1 ? MathF.Exp(-MathF.Pow((inside[i] - .04f) * 14, 2)) : 0), 0x040308, .85f);
+        var white = Sheet.Of(At_(i => size[i] > 0 ? .95f - Far(i) * .7f : 0), 0x2a2434, 0x6c6878, 0xb0aca8, 0xd8d6c6); white.Lay(At_(i => size[i] > 0 ? Smooth(.56f, .44f, Far(i)) : 0), Sheet.Of(At_(i => size[i] > 0 ? .4f + Smooth(.15f, .5f, Far(i)) * .55f : 0), 0x04211f, 0x0c5450, 0x24a094, 0x9cf0dc)); white.Lay(At_(i => size[i] > 0 && MathF.Abs(dx[i]) < Math.Max(.6f, size[i] * .13f) && MathF.Abs(dy[i]) < size[i] * .42f ? 1 : 0), 0x020204);
+        return s.Lay(At_(i => Smooth(.02f, .22f, inside[i])), white).Lay(At_(i => inside[i] > -1 ? MathF.Exp(-MathF.Pow(inside[i] * 7, 2)) : 0), 0x040308, .85f);
     }
     // so dark that only its edges are seen
     static Sheet Lightless()
@@ -166,15 +172,17 @@ public static partial class Textures
     }
 
     // ---- the nests
-    // six sided cells: empty, sealed, with honey, or with somebody in them
-    static Sheet Honeycomb()
+    // chambers of all sizes under a skin that lets the light through: whoever grows in them is seen against it; those that hatched are open
+    static Sheet Hatchery()
     {
-        const int Nx = 32, Ny = 36; float w = S / (float)Nx, k = S / (float)Ny; var e = new float[All]; var id = new float[All]; var u = new float[All]; var v = new float[All]; var (bx, by) = Warp(6, 3601, 3);
-        for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) { int i = y * S + x; float px = x + (bx[i] - .5f) * 14, py = y + (by[i] - .5f) * 14, best = 1e9f; int row = (int)MathF.Floor(py / k); for (int r = row - 1; r <= row + 2; r++) { float o = (r & 1) * .5f; int col = (int)MathF.Round(px / w - o); for (int a = col - 1; a <= col + 1; a++) { float dx = px - (a + o) * w, dy = py - r * k, d = dx * dx + dy * dy; if (d >= best) continue; best = d; u[i] = dx; v[i] = dy; id[i] = Hash((a % Nx + Nx) % Nx, (r % Ny + Ny) % Ny, 3602); } } float ax = MathF.Abs(u[i]), ay = MathF.Abs(v[i]); e[i] = w * .5f - Math.Max(ax, ax * .5f + ay * .866f); }
-        var patch = Fbm(5, 3603, 3); var kind = At_(i => { float q = id[i] * .7f + patch[i] * .6f; return q > .82f ? 3 : q > .62f ? 2 : id[i] < .08f ? 4 : 1; }); var fine = Fbm(60, 3604, 3); var wall = At_(i => Smooth(1.9f, .8f, e[i]));
-        var h = At_(i => { float z = wall[i] * 5 + fine[i] * 1.4f; int q = (int)kind[i]; float d2 = u[i] * u[i] + v[i] * v[i]; return q == 2 ? z + MathF.Sqrt(Math.Max(0, 50 - d2)) * .28f : q == 3 ? z + 3.2f + MathF.Sqrt(Math.Max(0, 60 - d2)) * .35f : z; }); var t = Shade(h, .8f, .09f, .09f); var s = Sheet.Of(t, 0x0e0602, 0x341a08, 0x643610, 0x94591c, 0xc08634, 0xe4b45c, 0xffdf9a);
-        s.Lay(At_(i => kind[i] is 1 or 4 ? Smooth(1.2f, 3.4f, e[i]) : 0), 0x0a0402, .92f).Lay(At_(i => kind[i] == 2 ? Smooth(1.2f, 2.4f, e[i]) : 0), Sheet.Of(At_(i => .35f + v[i] * -.03f + (Light0(h, i % S, i / S) - .25f) * .8f), 0x5a2404, 0xa85008, 0xe08a14, 0xffc848), .9f).Stain(At_(i => kind[i] == 3 ? 1 : 0), 0xa89880, .5f);
-        s.Lay(At_(i => { if (kind[i] != 4) return 0; float r = MathF.Sqrt(u[i] * u[i] + v[i] * v[i]), a = MathF.Atan2(v[i], u[i]); return MathF.Abs(r - 3.2f) < 1.9f && MathF.Abs(a - 1.4f) > .5f ? 1 : 0; }), Sheet.Of(At_(i => .7f + .3f * MathF.Sin(MathF.Atan2(v[i], u[i]) * 8) + v[i] * .05f), 0x7a5a40, 0xc8a884, 0xf4e4c4), .95f); return s.Add(At_(i => kind[i] == 2 ? MathF.Exp(-((u[i] + 2.4f) * (u[i] + 2.4f) + (v[i] - 2.6f) * (v[i] - 2.6f)) * .55f) : 0), 0xfff0b0, .8f);
+        var (bx, by) = Warp(6, 3601); var c = Stones(11, 13, 3602, .8f, bx, by, 16); var d = Stones(46, 56, 3605, 1, by, bx, 14); var fine = Fbm(60, 3608, 3); var vein = Veins(60, 70, .7f, 3609);
+        var room = At_(i => Smooth(2.4f, 5.4f, c.edge[i])); bool Open(int i) => c.id[i] < .2f; bool Full(int i) => c.id[i] > .48f;
+        // curled up: a head, a back that bends round, and legs folded in; each turned its own way
+        var who = At_(i => { if (!Full(i)) return 0; float a = c.id[i] * 61 % 6.283f, u = c.dx[i] * MathF.Cos(a) + c.dy[i] * MathF.Sin(a), v = c.dy[i] * MathF.Cos(a) - c.dx[i] * MathF.Sin(a), _ = u *= .82f, __ = v *= .82f, r = MathF.Sqrt(u * u + v * v), w = MathF.Atan2(v, u), back = 3.1f - MathF.Abs(w) * 1.3f - MathF.Abs(r - 6.6f), head = 3.2f - MathF.Sqrt((u - 5.4f) * (u - 5.4f) + (v - 5) * (v - 5)), legs = r is > 1.4f and < 6 && MathF.Abs(w) < 1.7f ? .75f - MathF.Abs(Frac(w * 1.6f + r * .07f) - .5f) * r * .8f : -9; return Smooth(-.5f, .7f, Math.Max(back, Math.Max(head, legs))); });
+        var h = At_(i => Open(i) ? -room[i] * 5 + fine[i] * 2 + Smooth(4.6f, 2.6f, c.edge[i]) * 2 : MathF.Sqrt(Math.Min(c.edge[i], 13)) * 2.6f + fine[i] * 1.4f + Smooth(0, 1.4f, d.edge[i]) * (1 - room[i]) * 1.6f + vein[i]); var t = Shade(h, .75f, .08f, .08f);
+        var s = Sheet.Of(t, 0x06090b, 0x121c20, 0x22343a, 0x385055, 0x567074, 0x7f9896, 0xb0c0b6); s.Stain(Step(Fbm(5, 3610), .48f, .7f), 0x6a4a7c, .7f);
+        var skin = Sheet.Of(At_(i => .1f + t[i] * .42f + MathF.Exp(-(c.dx[i] * c.dx[i] + c.dy[i] * c.dy[i]) * .008f) * .5f), 0x1a1426, 0x3a2a4a, 0x5c4a68, 0x7c7c80, 0x98b09a, 0xc4dcb4); s.Lay(At_(i => Open(i) ? 0 : room[i]), skin, .92f); s.Lay(Both(who, room, (a, b) => a * b), 0x140e1e, .82f); s.Lay(At_(i => vein[i] * room[i] * (Open(i) ? 0 : 1)), 0x3c1c40, .7f);
+        s.Lay(At_(i => Open(i) ? Smooth(3.2f, 6, c.edge[i]) : 0), 0x040407, .96f); return s.Add(Both(Gleam(h, .9f, 26), room, (a, b) => a * (.3f + .7f * b)), 0xd8ecd8, .4f);
     }
     static Sheet Chitin()
     {
@@ -224,8 +232,8 @@ public static partial class Textures
     static Sheet Ink() { var some = Fbm(6, 3921); var sign = Each((x, y) => Hash(x / 24, y / 24, 3922) < .7f ? 9 : Sign(x % 24 - 11.5f, y % 24 - 11.5f, x / 24 % 21, y / 24 % 21, 3923)); var on = Both(sign, some, (a, b) => Smooth(1.2f, .5f, a) * Smooth(.4f, .65f, b)); return Thick(3924, 100, .3f, 0x9a80d0, 0x04020a, 0x0c0618, 0x180c2c, 0x281644, 0x3e2464, 0x5a3a88).Add(on, 0x9a5cf0, .5f).Add(Blur(on, 3), 0x5a28b0, .5f); }
     static Sheet Votive() => Glints(Thick(3931, 90, .5f, 0xf0e8ff, 0x3a3244, 0x5c5068, 0x82748c, 0xa898ac, 0xccbcca, 0xeee2e8), .9992f, 3935, 0xb890ff, .6f);
     static Sheet SlowAmber() { var s = Thick(3941, 60, .35f, 0xffd890, 0x1e0a02, 0x401a04, 0x6a3008, 0x964c10, 0xbe7222, 0xe2a048); var (b, _) = Pebbles(36, 1.6f, 5, 3945, .5f); return Bubbles(s.Lay(Each(b, v => v > .3f ? .65f : 0), 0x1c0a04), 130, 3, 3946, 0x4a2006, 0xffc868); }
-    static Sheet Honey() => Bubbles(Thick(3951, 70, .5f, 0xfff0b0, 0x4a2202, 0x7c4206, 0xae680c, 0xd69018, 0xf2b838, 0xffde78), 80, 3.4f, 3955, 0x8a4c08, 0xffeca0);
-    static Sheet Jelly() => Thick(3961, 60, .5f, 0xffffff, 0x8c8478, 0xb0a898, 0xcec8b8, 0xe4e0d2, 0xf4f2e8, 0xffffff).Lay(Each(Pebbles(300, 1.5f, 5, 3965, .9f).high, v => v > .3f ? .5f : 0), 0xffffff).Stain(Step(Fbm(5, 3966), .5f, .7f), 0xa88898, .35f);
+    static Sheet Brood() { var s = Thick(3951, 80, .45f, 0xe8dcf0, 0x1c1626, 0x32283e, 0x4c4058, 0x6a5e74, 0x8c8294, 0xb8b0ba); s.Lay(Blur(Scratches(120, 80, .1f, .7f, 3954), 1), 0xc8c0cc, .7f); var (egg, _) = Pebbles(260, 1.6f, 3.4f, 3955, .95f); return s.Lay(Each(egg, v => v > .3f ? .85f : 0), Sheet.Of(Each((x, y) => .35f + Light0(egg, x, y) * .7f), 0x2c3a34, 0x6c8a74, 0xb0ccaa, 0xe8f4d8)); }
+    static Sheet Moult() { var s = Still(3961, .5f, new uint[] { 0x1c3a3c, 0x2e5a58, 0x4a7f78, 0x74a69a, 0xa4ccbc, 0xd8f0e0 }, 0xf0fff0, 0xe8fff0, 200); var (flake, id) = Pebbles(210, 2, 7.5f, 3965, .5f); return s.Lay(Each(flake, v => v > .3f ? .5f : 0), Sheet.Of(Both(id, Light(flake, 1), (a, b) => a * .5f + b * .5f), 0x3c4a44, 0x7c8c7a, 0xc4ccb0)).Lay(Each(flake, v => v is > .3f and < .75f ? .6f : 0), 0x243634); }
     static Sheet Hemolymph() => Still(3971, .5f, new uint[] { 0x04103a, 0x081e5c, 0x103284, 0x1e4eb0, 0x3c78d4, 0x78ace8 }, 0xa0d0ff, 0x9ad8ff, 260);
     static Sheet Spit() { var s = Still(3981, .3f, new uint[] { 0x5c6264, 0x7e8484, 0xa0a4a0, 0xbec0ba, 0xd8d8d0, 0xf0f0e8 }, 0xffffff, 0xffffff, 200); return Bubbles(s.Lay(Scratches(420, 70, .3f, 1, 3985), 0xfcfcf4, .8f), 500, 2.8f, 3986, 0x8c9290, 0xffffff); }
     static Sheet Pheromone() => Bubbles(Still(3991, .45f, new uint[] { 0x3a0426, 0x620a42, 0x8e1862, 0xb83286, 0xda60aa, 0xf4a0d0 }, 0xffc8ec, 0xffd0f0, 300), 160, 2.6f, 3995, 0x5a0a3c, 0xffb8e4);
