@@ -54,7 +54,7 @@ namespace Core
         // what comes loose), waits and goes after them, one by one as ever
         [ThreadStatic] static uint own;          // the dice of the strip this thread is at, so that it falls the same whoever takes it
         const int Strip = 2, Worth = 3000;       // blocks; and cells from which it is worth calling others
-        static readonly bool[] Fused = Those(m => Material.All[m].burns != 0 || m == (int)Mat.Gunpowder || m == (int)Mat.Sodium), Odd = Those(m => m == (int)Mat.Uranium || m == (int)Mat.Diamond); static bool[] Those(Func<int, bool> which) { var l = new bool[Material.All.Length]; for (int m = 0; m < l.Length; m++) l[m] = which(m); return l; }
+        static readonly bool[] Fused = Those(m => Material.All[m].burns != 0 || m == (int)Mat.Gunpowder || m == (int)Mat.Sodium || m == (int)Mat.Guano), Odd = Those(m => m == (int)Mat.Uranium || m == (int)Mat.Diamond || m == (int)Mat.GoldSet); static bool[] Those(Func<int, bool> which) { var l = new bool[Material.All.Length]; for (int m = 0; m < l.Length; m++) l[m] = which(m); return l; }
         List<int>[] later; int[] took_, from_; readonly List<int> wild = new List<int>(); readonly List<int> strips = new List<int>();
         int passed; const byte Gas = (byte)Mat.Heavy;      // (that one parts for what falls in it, far to both sides)
 
@@ -118,7 +118,7 @@ namespace Core
             if (calm[i] && Quiet(x, y, i)) return;
             if (charge[i] != 0) Charged(x, y, i);
             if (life[i] != 0 && Material.All[mat[i]].burns != 0) Burn(x, y, i);
-            else if (life[i] != 0 && (mat[i] == (byte)Mat.Gunpowder || mat[i] == (byte)Mat.Sodium))
+            else if (life[i] != 0 && mat[i] is (byte)Mat.Gunpowder or (byte)Mat.Sodium or (byte)Mat.Guano)
             {
                 // its fuse is burning down
                 if (--life[i] == 0) { SetOff(x, y); return; }

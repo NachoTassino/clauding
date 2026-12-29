@@ -99,7 +99,7 @@ public partial class App : Script
     Cells peopled; System.Action peoples;            // the room they are in, and what puts them there once it is made
     public void Reset()
     {
-        level = null; painted.Forget(); Fit(); if (plan == Station) Sized(Wide, High); else if (plan == LevelOne) Sized(Level.W, Level.H); else if (plan == null) Sized(5400, 484);
+        level = null; hall = null; healing.Clear(); marks.Clear(); flares.Clear(); painted.Forget(); Fit(); if (plan == Station) Sized(Wide, High); else if (plan == LevelOne) Sized(Level.W, Level.H); else if (plan == null) Sized(5400, 484);
         bodies?.Clear(); signs.Clear(); kept.Clear();
         sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots(); waves.Clear();
         grid = new Cells(W, H, 7);
@@ -256,7 +256,7 @@ public partial class App : Script
         if (player.Took > 0) { Repay(player.Took); var he = player; bodies.harms.Add(he, he.Took, () => he.Dead ? (Vector2?)null : new Vector2(he.X + Player.Wide * .5f, he.Y + he.High * (1 - .6f * figure.Lying))); he.Took = 0; }
         bodies.harms.Step();
         grid.Step(); Waves();
-        Decorate(); Booms(); bolts.Step(grid, player, glow.loaded);
+        Decorate(); Settles(); Booms(); bolts.Step(grid, player, glow.loaded);
         if (player.Dead && !gone) actors.Fell(player.Vx, player.Vy, (int)Mathf.Sign(figure.Facing)); gone = player.Dead;
         Keep(); Along();
         if (!SelfTest.Wanted) Hear();
@@ -632,7 +632,7 @@ public partial class App : Script
             else if (y > 0 && y < H - 1 && liquid) pixels[i] = Surface(i, i - y * W, pixels[i]);
             // red hot, and then orange
             if (grid.warmth[i] > 45 && Cells.Glowing(m)) { float t = grid.warmth[i]; pixels[i] = Color32.Lerp(pixels[i], Color32.Lerp(new Color32(150, 20, 8, 255), new Color32(255, 150, 40, 255), (t - 70) / 120), Mathf.Clamp01((t - 45) / 190)); }
-            if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
+            if (grid.life[i] != 0 && grid.OnFire(i)) pixels[i] = Color32.Lerp(pixels[i], m == (byte)Mat.Votive ? new Color32(206, 150, 255, 255) : new Color32(255, 140, 30, 255), .4f + .6f * flicker);      // glowing embers
             if (grid.mat[i] == (byte)Mat.Cement) pixels[i] = Color32.Lerp(tones[(int)Mat.Rock << 8 | Skin.At((int)Mat.Rock, i - y * W, y)], pixels[i], grid.life[i] / 255f);      // greyer as it sets
             if (grid.charge[i] != 0 && m != (byte)Mat.Crystal) pixels[i] = Color32.Lerp(pixels[i], new Color32(190, 235, 255, 255), (.1f + .06f * flicker) * Mathf.Min(1, grid.charge[i] / 10f) * (.3f + .7f * grid.Strength(i)));      // electrified: the bolts are in Bolts
             else if (m == (byte)Mat.Crystal) pixels[i] = Lit(pixels[i], grid.life[i] / (float)Cells.Full);
@@ -642,7 +642,7 @@ public partial class App : Script
         // (by the card, a block that is as it was when it was last painted, and has nothing in it that changes by itself, is not painted again)
         if (!holes) Crew.For(low, top, y => Paint(y, from, to));
         else { var (cx, cy) = Corner; Crew.For(0, (bx1 - bx0) * (by1 - by0), n => { int bx = bx0 + n % (bx1 - bx0), by = by0 + n / (bx1 - bx0); painted.Block(grid, pixels, bx, by, bx + cx / B, by + cy / B, Paint); }); }
-        Decorated(pixels, from, to, low, top); Cabins(from, to, low, top); if (motes.Count + blown.Count > 0) Motes((x, y, c, much) => { if (x >= from && x < to && y >= low && y < top && grid.In(x, y)) pixels[y * W + x] = c; });
+        Placed(from, to, low, top); Decorated(pixels, from, to, low, top); Cabins(from, to, low, top); if (motes.Count + blown.Count > 0) Motes((x, y, c, much) => { if (x >= from && x < to && y >= low && y < top && grid.In(x, y)) pixels[y * W + x] = c; });
         if (veil == null || veiled != grid) veil = new Veil(veiled = grid, tones);
         bodies.Shine(pixels, glow, from, to);
         veil.behind = back; veil.Lay(pixels, bodies, from, to, low, top);
@@ -695,6 +695,8 @@ public partial class App : Script
         else GUI.DrawTexture(new Rect(x, y + (H - pixels.from / W - picture.height) * scale, W * scale, picture.height * scale), picture);
     }
     // for the trial: the room alone, by the card and without it, as it is now; how far apart they are, out of 255, and how many in a thousand are far
+    // the room alone, as it is seen now
+    public Texture2D Seen_() { apart = true; for (int i = 0; i < 40; i++) Draw(); var (x, y, scale) = View(); Picture(x, y, scale); apart = false; return ScreenCapture.CaptureScreenshotAsTexture(); }
     public (float mean, float far) Apart()
     {
         Color32[] Of(bool card) { bool was = Card.on; Card.on = card; Draw(); var (x, y, scale) = View(); Picture(x, y, scale); var p = ScreenCapture.CaptureScreenshotAsTexture().GetPixels32(); Card.on = was; return p; }

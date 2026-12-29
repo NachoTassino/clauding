@@ -134,7 +134,7 @@ public static partial class Textures
         var s = Sheet.Of(At_(i => t[i] * .72f + cloud[i] * .3f), 0x3a322a, 0x6c6052, 0x9c8e7a, 0xc4b8a2, 0xe0d6c2, 0xf4eedf); s.Stain(Step(Fbm(6, 3428), .56f, .76f), 0x8a7a94, .35f); s.Lay(gold, Sheet.Of(Both(Light(h, 1.6f), fine, (a, b) => a * .8f + b * .2f), 0x4a2c08, 0xa06c18, 0xe0a83c, 0xffe498), 1); return s.Add(Both(Blur(gold, 5), gold, (a, b) => a * (1 - b)), 0x6a4c18, .3f).Add(Gleam(h, .5f, 30), 0xfff6e0, .15f);
     }
     // a sign: strokes between the points of a small lattice, a different few for each. How far from the nearest, in cells
-    static float Sign(float u, float v, int a, int b, int seed)
+    public static float Sign(float u, float v, int a, int b, int seed)
     {
         float best = 9; (float x, float y) P(int k) => (k % 3 * 4 - 4, k / 3 * 4 - 6); int strokes = 3 + (int)(Hash(a, b, seed) * 3); for (int k = 0; k < strokes; k++) { int p = (int)(Hash(a + k * 31, b, seed + 1) * 12), q = (int)(Hash(a, b + k * 17, seed + 2) * 12); if (k == 0) { p = 1; q = 10; } var (x0, y0) = P(p); var (x1, y1) = P(q); if (k > 0 && x0 != x1 && y0 != y1 && Math.Abs(x1 - x0) != Math.Abs(y1 - y0)) x1 = x0; float dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy, t = l < .1f ? 0 : Math.Clamp(((u - x0) * dx + (v - y0) * dy) / l, 0, 1), mx = u - x0 - dx * t, my = v - y0 - dy * t; best = Math.Min(best, MathF.Sqrt(mx * mx + my * my)); }
         if (Hash(a, b, seed + 5) > .6f) { float r = MathF.Abs(MathF.Sqrt(u * u + (v - 2) * (v - 2)) - 3); best = Math.Min(best, r); } return best;

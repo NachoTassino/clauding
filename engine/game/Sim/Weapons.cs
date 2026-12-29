@@ -732,7 +732,7 @@ namespace Core
             {
                 int X = cx + x, Y = cy + y, i = Y * W + X; var kind = KindOf(mat[i]);
                 if (held[i] || mat[i] == (byte)Mat.Actor) continue; if (kind == Kind.Powder && p.fastest == 0 && p.digs >= 10 && mat[i] != (byte)Mat.GoldDust) { Set(X, Y, Mat.Air); continue; }      // (what digs takes what is loose too; gold is for him)
-                if (kind == Kind.Static && Material.All[mat[i]].tough <= p.digs) Set(X, Y, Chance() < .3f ? Material.Rubble((Mat)mat[i]) : Mat.Air);
+                if (kind == Kind.Static && Material.All[mat[i]].tough <= p.digs) { var left = Broken(X, Y, i); Set(X, Y, left != Mat.Air ? left : Chance() < .3f ? Material.Rubble((Mat)mat[i]) : Mat.Air); }
                 else if (kind == Kind.Powder || kind == Kind.Liquid) Throw(X, Y, x - 2 * dx, y - 2 * dy, (.5f + .9f * Chance()) * (r > 3 ? 1.6f - (float)Math.Sqrt(x * x + y * y) / r : 1));
             }
         }
@@ -823,7 +823,7 @@ namespace Core
                         if (!In(x, y)) continue;
                         int i = y * W + x;
                         if (mat[i] == (byte)Mat.Air || held[i] || mat[i] == (byte)Mat.Actor || Proof(mat[i], digs) || Away(x + .5f, y + .5f, ax, ay, bx, by) > wide) continue;
-                        Set(x, y, Mat.Air);
+                        if (KindOf(mat[i]) == Kind.Static) Broken(x, y, i); Set(x, y, Mat.Air);      // (it sears what it cuts: nothing runs out of it)
                     }
             }
         }

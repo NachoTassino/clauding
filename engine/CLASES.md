@@ -4,7 +4,14 @@ Pedido y aprobado por el usuario el 2026-12-28. Seis piedras, seis líquidos y s
 
 **Para una segunda tanda**, no hechos: A9 Marea inversa (líquido que cae hacia arriba), A12 Espejo quieto (te refleja un segundo tarde), T12 Licor del portal (lo que cae sale por otra fuente).
 
-Las texturas están en `game/Paint/Classes.cs`; los modelos, en `taller/estructuras/clases.js`.
+**Ya están en el juego**, pero en ningún mapa todavía: solo en la sala de pruebas, en cuatro salas sobre los estantes (`game/Halls.cs`). Falta decidir con el usuario en qué mapas van y cómo son.
+
+**Dónde está cada cosa**
+- La tabla de materiales: `game/Sim/Materials.cs`. Lo que hacen en la grilla: `game/Sim/Places.cs` (sangrar, secarse, convertir, digerir, cuajar). Lo que excede la grilla y cómo se ven: `game/Kinds.cs` (gritos, larvas, piel que cierra, piezas que flotan, linfa, ojos, runas, venas).
+- Las manchas nuevas (marcado, velado, uno de ellos, envenenado): `game/Sim/Stains.cs`. Qué ven las criaturas: `game/Actors.cs`. La luz que se traga la piedra sin luz: `game/Glow.cs`. Seda y cartílago contra los disparos: `game/Shots.cs`.
+- Los decorados que hacen algo: `game/Fixtures.cs`. De qué son cuando se caen: `game/Falling.cs`.
+- Las texturas: `game/Paint/Classes.cs`; los modelos: `taller/estructuras/clases.js`.
+- Las pruebas: sección `Kinds`, en `game/KindsTest.cs`; con `--halls <carpeta>` y ventana, además saca fotos de las salas.
 
 ## Abismo
 Negro violáceo, turquesa frío, blanco hueso; sin rojo. La piedra parece saber que estás ahí.
@@ -58,7 +65,7 @@ Piedra azul grisácea, negro pulido, oro y la luz violeta del obelisco. Todo es 
 - **T5 Jade de ofrenda** `Jade`: deja pasar la luz; se parte como vidrio.
 - **T6 Piedra suspendida** `Hover`: el pedazo que se corta queda flotando.
 - **T7 Agua consagrada** `Holy`: limpia todas las manchas; daña a la plaga.
-- **T8 Oro vivo** `LiveGold`: con electricidad se endurece y forma piso. No vale dinero.
+- **T8 Oro vivo** `LiveGold`: con electricidad se endurece y forma piso (`GoldSet`) por algo más de diez segundos, y vuelve a ser líquido. No vale dinero.
 - **T9 Tinta de runas** `Ink`: donde se seca quedan signos que brillan.
 - **T10 Aceite votivo** `Votive`: llama violeta que alumbra y no quema.
 - **T11 Ámbar lento** `SlowAmber`: adentro todo va a media velocidad, también los disparos.

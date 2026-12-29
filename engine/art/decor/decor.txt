@@ -416,3 +416,92 @@ respiradero-2|27|39|-14|-6|Respiraderos|luz
 respiradero-3|39|33|-19|-6|Respiraderos|luz
 respiradero-4|52|24|-25|-6|Respiraderos|luz
 tableta-0|62|61|-31|-2|Tableta|encuentro
+tentaculos-0|51|53|-24|-10|Tentáculos de grieta|abismo
+tentaculos-1|53|60|-27|-9|Tentáculos de grieta|abismo
+tentaculos-2|35|60|-18|-10|Tentáculos de grieta|abismo
+tentaculos-3|57|51|-29|-10|Tentáculos de grieta|abismo
+grieta-cielo-0|41|82|-22|-6|Grieta al otro lado|abismo
+grieta-cielo-1|48|65|-25|-5|Grieta al otro lado|abismo
+grieta-cielo-2|47|103|-24|-6|Grieta al otro lado|abismo
+valvula-0|44|89|-22|-10|Válvula de carne|carne
+valvula-1|44|89|-22|-10|Válvula de carne|carne
+valvula-2|44|89|-22|-10|Válvula de carne|carne
+coloso-0|153|141|-79|-12|Coloso enterrado|antiguos
+coloso-1|157|138|-79|-9|Coloso enterrado|antiguos
+arco-roto-0|94|86|-47|-2|Arco roto|antiguos
+arco-roto-1|82|77|-41|-2|Arco roto|antiguos
+arco-roto-2|106|84|-53|-2|Arco roto|antiguos
+caparazon-0|191|82|-107|-4|Caparazón gigante|nidos
+caparazon-1|154|61|-89|-4|Caparazón gigante|nidos
+ojo-enterrado-0|99|74|-49|-34|Ojo enterrado|abismo
+ojo-enterrado-1|99|74|-49|-34|Ojo enterrado|abismo
+ojo-enterrado-2|97|73|-49|-34|Ojo enterrado|abismo
+absorbidos-0|63|51|-31|-5|Absorbidos|abismo
+absorbidos-1|42|54|-21|-5|Absorbidos|abismo
+absorbidos-2|84|53|-42|-5|Absorbidos|abismo
+costillar-0|144|88|-67|-7|Costillar|carne
+costillar-1|109|75|-50|-6|Costillar|carne
+costillar-2|127|82|-59|-7|Costillar|carne
+anillos-0|84|88|-42|-1|Anillos astronómicos|antiguos
+anillos-1|94|96|-47|-1|Anillos astronómicos|antiguos
+anillos-2|102|102|-51|-3|Anillos astronómicos|antiguos
+anillos-3|94|96|-47|-1|Anillos astronómicos|antiguos
+anillos-4|84|88|-42|-1|Anillos astronómicos|antiguos
+anillos-5|94|96|-47|-1|Anillos astronómicos|antiguos
+anillos-6|102|102|-51|-3|Anillos astronómicos|antiguos
+anillos-7|94|96|-47|-1|Anillos astronómicos|antiguos
+anillos-8|84|88|-42|-1|Anillos astronómicos|antiguos
+anillos-9|94|96|-47|-1|Anillos astronómicos|antiguos
+anillos-10|102|102|-51|-3|Anillos astronómicos|antiguos
+anillos-11|94|96|-47|-1|Anillos astronómicos|antiguos
+anillos-12|84|88|-42|-1|Anillos astronómicos|antiguos
+anillos-13|94|96|-47|-1|Anillos astronómicos|antiguos
+anillos-14|102|102|-51|-3|Anillos astronómicos|antiguos
+anillos-15|94|96|-47|-1|Anillos astronómicos|antiguos
+puerta-ciega-0|98|119|-49|-1|Puerta ciega|antiguos
+puerta-ciega-1|98|119|-49|-1|Puerta ciega|antiguos
+puerta-ciega-2|98|119|-49|-1|Puerta ciega|antiguos
+despensa-0|38|91|-19|-4|Despensa|nidos
+despensa-1|44|82|-22|-5|Despensa|nidos
+despensa-2|41|97|-19|-4|Despensa|nidos
+vertebras-0|196|67|-99|-7|Columna de leviatán|abismo
+vertebras-1|159|57|-80|2|Columna de leviatán|abismo
+vertebras-2|124|58|-62|2|Columna de leviatán|abismo
+corazon-0|93|87|-48|-13|Corazón de pared|carne
+corazon-1|93|87|-48|-13|Corazón de pared|carne
+corazon-2|93|87|-48|-13|Corazón de pared|carne
+pulmones-0|59|75|-30|3|Pulmones|carne
+pulmones-1|61|76|-31|2|Pulmones|carne
+pulmones-2|63|78|-32|0|Pulmones|carne
+brasero-0|40|38|-20|-2|Brasero votivo|antiguos
+brasero-1|40|65|-20|-2|Brasero votivo|antiguos
+brasero-2|40|65|-20|-2|Brasero votivo|antiguos
+brasero-3|40|62|-20|-2|Brasero votivo|antiguos
+saco-madre-0|112|144|-56|-14|Saco madre|nidos
+saco-madre-1|93|122|-45|-15|Saco madre|nidos
+saco-madre-2|112|146|-56|-16|Saco madre|nidos
+saco-madre-3|93|120|-45|-13|Saco madre|nidos
+criadero-0|79|73|-40|-11|Criadero luminoso|nidos
+criadero-1|59|85|-28|-6|Criadero luminoso|nidos
+criadero-2|79|71|-40|-9|Criadero luminoso|nidos
+criadero-3|59|87|-28|-8|Criadero luminoso|nidos
+flor-manos-0|70|69|-35|-8|Flor de manos|abismo
+flor-manos-1|65|69|-32|-8|Flor de manos|abismo
+flor-manos-2|54|69|-27|-8|Flor de manos|abismo
+dentadura-0|77|30|-38|-7|Dentadura|carne
+dentadura-1|59|33|-29|-7|Dentadura|carne
+dentadura-2|83|35|-42|7|Dentadura|carne
+dentadura-3|64|30|-31|12|Dentadura|carne
+venas-0|35|63|-18|-2|Venas colgantes|carne
+venas-1|49|83|-21|-4|Venas colgantes|carne
+venas-2|52|51|-26|-2|Venas colgantes|carne
+venas-3|35|72|-14|-3|Venas colgantes|carne
+mural-0|136|66|-68|-2|Mural|antiguos
+mural-1|136|66|-68|-2|Mural|antiguos
+mural-2|136|66|-68|-2|Mural|antiguos
+termitero-0|80|99|-39|-4|Torre de termitero|nidos
+termitero-1|73|72|-35|-4|Torre de termitero|nidos
+termitero-2|78|118|-37|-3|Torre de termitero|nidos
+embudo-0|85|79|-43|-8|Embudo de seda|nidos
+embudo-1|62|59|-29|-6|Embudo de seda|nidos
+embudo-2|101|97|-54|-9|Embudo de seda|nidos

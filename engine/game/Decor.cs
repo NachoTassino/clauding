@@ -11,7 +11,7 @@ public sealed class Deco
 {
     public enum How : byte { Rests, Hangs, Fixed, Floats }
     public string kind; public int look, x, y; public bool flip; public How how; public object holds; public bool spent;      // where in the world its foot is; what one gets by taking it; and, of eggs, that nothing is left in them
-    public bool[] gone; public int less; internal float vy; internal int own = Random.Range(0, 1000), fell, grows, hurt, fuse; internal float lit; internal int litU, litV; internal bool loose; public bool heap;      // which of its cells it has lost, and how many; and that it came down, soft as it was, and lies there
+    public bool[] gone; public int less; internal float vy; internal int own = Random.Range(0, 1000), fell, grows, hurt, fuse; internal float lit; internal int litU, litV; internal bool loose; public bool heap; internal float sunk; internal bool dim;      // which of its cells it has lost, and how many; and that it came down, soft as it was, and lies there
     public bool Altar => kind is "altar" or "cofre";       // what it holds floats over it, and it stays when that is taken
     public Decor.Pic Pic => heap ? Decor.Heap(kind, look) : Decor.Of(kind, look);
 }
@@ -31,8 +31,11 @@ public static class Decor
             var p = new Pic { w = t.width, h = t.height, ax = int.Parse(s[3]), ay = int.Parse(s[4]), p = t.GetPixels32() }; var lit = new HashSet<(int, int)>(); for (int i = 0; i < p.p.Length; i++) { var c = p.p[i]; if (c.a < 128) continue; p.full++; if (c.a == 254 && lit.Add((i % p.w / 4, i / p.w / 4))) p.lights.Add((i % p.w, i / p.w, new Vector3(c.r, c.g, c.b) * (1.1f / 255))); }
             Ends(p); string kind = s[0].Substring(0, s[0].LastIndexOf('-')); if (!pics.TryGetValue(kind, out var of)) pics[kind] = of = new List<Pic>(); of.Add(p);
         }
+        // (those that move go from one of their pictures to another: all of them the same size, or what explosions took of one would be missing somewhere else of the next)
+        foreach (var kind in Moving) if (pics.TryGetValue(kind, out var l)) for (int two = kind is "saco-madre" or "criadero" ? 2 : 1, g = 0; g < two; g++) { int x0 = int.MaxValue, y0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue; for (int k = g; k < l.Count; k += two) { var p = l[k]; x0 = Math.Min(x0, p.ax); y0 = Math.Min(y0, p.ay); x1 = Math.Max(x1, p.ax + p.w); y1 = Math.Max(y1, p.ay + p.h); } for (int k = g; k < l.Count; k += two) { var p = l[k]; var q = new Pic { w = x1 - x0, h = y1 - y0, ax = x0, ay = y0, full = p.full, p = new Color32[(x1 - x0) * (y1 - y0)] }; int du = p.ax - x0, dv = p.ay - y0; for (int i = 0; i < p.p.Length; i++) q.p[(i / p.w + dv) * q.w + i % p.w + du] = p.p[i]; foreach (var (u, v, c) in p.lights) q.lights.Add((u + du, v + dv, c)); Ends(q); l[k] = q; } }
         return pics;
     }
+    static readonly string[] Moving = { "ojo-enterrado", "flor-manos", "corazon", "valvula", "pulmones", "anillos", "brasero", "puerta-ciega", "saco-madre", "criadero" };
     static void Ends(Pic p)
     {
         int near = Math.Clamp(p.h / 8, 1, 4), low = p.h, top = -1; var ends = new (int l, int t)[p.w]; for (int u = 0; u < p.w; u++) { int l = 0, t = p.h - 1; while (l < p.h && p.p[l * p.w + u].a < 128) l++; while (t >= 0 && p.p[t * p.w + u].a < 128) t--; ends[u] = (l, t); if (t < 0) continue; low = Math.Min(low, l); top = Math.Max(top, t); }
@@ -64,20 +67,21 @@ public static class Decor
 
 public partial class App
 {
-    internal List<Deco> decos => level?.decos; static readonly List<Deco> none = new List<Deco>();
+    internal List<Deco> decos => level?.decos ?? hall; internal List<Deco> hall;      // hall: of the room he tries things in, that has no level
+    static readonly List<Deco> none = new List<Deco>();
     static readonly bool[] Holds_ = Array.ConvertAll(Core.Material.All, m => m.kind is Kind.Static or Kind.Powder);
     internal bool Ground_(int x, int y) { if (!grid.In(x, y)) return true; int i = y * W + x; byte m = grid.mat[i]; return Holds_[m] && !grid.held[i] && m != (byte)Mat.Actor; }
 
     // it comes loose when what it was on is gone, or an explosion takes it off, and loses what explosions reach: what becomes of it then is in Falling.cs. Only those near him, as the rest of what goes on
     void Decorate()
     {
-        Flecks(); Rifts(); Sprout(); var all = decos; if (all == null || all.Count == 0) return; var (cx, cy) = Corner;
+        hearts.Clear(); shut.Clear(); Flecks(); Rifts(); Sprout(); var all = decos; if (all == null || all.Count == 0) return; var (cx, cy) = Corner;
         for (int k = all.Count - 1; k >= 0; k--)
         {
             var d = all[k]; int x = d.x - cx, y = d.y - cy; if (Mathf.Abs(x - player.X) > 1300 || Mathf.Abs(y - player.Y) > 800 || !grid.In(x, y)) continue; var p = d.Pic; if (p == null) { all.RemoveAt(k); continue; }
             int had = d.less; if (d.kind != "tableta" && !(d.kind == "obelisco" && Rite_(d.x, d.y) is { Awake: true })) foreach (var b in grid.blasts) Torn(d, p, b.x - x, b.y - y, b.r * .8f); bool hit = d.less > had; if (d.less > p.full * .7f && d.holds == null && d.kind != "obelisco") { all.RemoveAt(k); continue; }
             if (d.kind == "obelisco") { if (Stirs(d, p, x, y)) all.RemoveAt(k); continue; } if (d.kind == "tableta") continue;
-            if (Volatile(d, p, x, y)) { all.RemoveAt(k); continue; }
+            if (Volatile(d, p, x, y) || Lives(d, p, x, y)) { all.RemoveAt(k); continue; }
             if (d.kind == "huevos" && !d.spent) Wake(d, p, x, y, (steps + d.own) % 6 == 0);
             if (d.how >= Deco.How.Fixed) continue; if (!hit && !d.loose && (steps + d.own) % 14 != 0) continue;
             if (!grid.Live(x, y)) continue; if (d.how == Deco.How.Hangs) { int up = y + p.ay + p.h, on = 0; for (int u = -2; u <= 2; u++) for (int v = -8; v < 5; v++) if (Ground_(x + u * Math.Max(1, p.w / 8), up + v)) { on++; break; } if (on > 0 && !(hit && Rootless(d, p))) continue; d.how = Deco.How.Rests; hit = true; if (Prop.Airy(d.kind)) { Crumble(d, p, x, y); all.RemoveAt(k); continue; } }
@@ -129,12 +133,12 @@ public partial class App
         Flecked(pixels, from, to, low, top); var all = decos; if (all == null || all.Count == 0) return; var (cx, cy) = Corner; var (ax0, ay0, ax1, ay1) = About(); var mats = Core.Material.All;
         foreach (var d in all)
         {
-            var p = d.Pic; if (p == null) continue; int x = d.x - cx, y = d.y - cy, x0 = x + (d.flip ? -(p.ax + p.w) : p.ax); if (d.how == Deco.How.Floats) y += Mathf.RoundToInt(2.4f * Mathf.Sin(frames * .021f + d.own)); int y0 = y + p.ay; if (x0 >= ax1 || x0 + p.w <= ax0 || y0 >= ay1 || y0 + p.h <= ay0) continue;
-            bool empty = d.Altar && d.holds == null; if (p.lights.Count > 0 && !empty) { float beat = d.kind is "seta" or "hilos" or "saco-luz" or "musgo-luz" ? .8f + .2f * Mathf.Sin(frames * .021f + d.own) : d.kind is "fogata" or "ofrenda" or "respiradero" or "tumba" ? .86f + .14f * Mathf.Sin(frames * .23f + d.own) * Mathf.Sin(frames * .11f + d.own * 2) : d.Altar ? .3f : 1; foreach (var (u, v, c) in p.lights) { int X = d.flip ? x0 + p.w - 1 - u : x0 + u, Y = y0 + v; if (grid.In(X, Y) && (d.gone == null || !d.gone[v * p.w + u]) && !Ground_(X, Y)) glow.Lamp(X, Y, c * beat); } }
+            var p = d.Pic; if (p == null) continue; int x = d.x - cx, y = d.y - cy, x0 = x + (d.flip ? -(p.ax + p.w) : p.ax); if (d.how == Deco.How.Floats) y += Mathf.RoundToInt(2.4f * Mathf.Sin(frames * .021f + d.own)); if (d.sunk > 0) y -= Mathf.RoundToInt(d.sunk * (p.h + p.ay)); int y0 = y + p.ay; if (x0 >= ax1 || x0 + p.w <= ax0 || y0 >= ay1 || y0 + p.h <= ay0) continue;
+            bool empty = d.Altar && d.holds == null || d.dim, sways = Sways(d.kind), eye_ = d.kind == "ojo-enterrado" && d.look < 2; var gaze = eye_ ? Gaze(d, p, x, y) : default; if (p.lights.Count > 0 && !empty) { float beat = d.kind is "seta" or "hilos" or "saco-luz" or "musgo-luz" ? .8f + .2f * Mathf.Sin(frames * .021f + d.own) : d.kind is "fogata" or "ofrenda" or "respiradero" or "tumba" ? .86f + .14f * Mathf.Sin(frames * .23f + d.own) * Mathf.Sin(frames * .11f + d.own * 2) : d.Altar ? .3f : 1; foreach (var (u, v, c) in p.lights) { int X = d.flip ? x0 + p.w - 1 - u : x0 + u, Y = y0 + v; if (grid.In(X, Y) && (d.gone == null || !d.gone[v * p.w + u]) && !Ground_(X, Y)) glow.Lamp(X, Y, c * beat); } }
             if (x0 >= to || x0 + p.w <= from || y0 >= top || y0 + p.h <= low) continue;
-            for (int v = Math.Max(0, low - y0), end = Math.Min(p.h, top - y0); v < end; v++) for (int u = 0; u < p.w; u++)
+            for (int v = Math.Max(0, low - y0), end = Math.Min(p.h, top - y0); v < end; v++) for (int u = 0, lean = sways ? Lean(d, p, v) : 0; u < p.w; u++)
             {
-                int k = v * p.w + u; var c = p.p[k]; if (c.a < 128 || d.gone != null && d.gone[k]) continue; int X = d.flip ? x0 + p.w - 1 - u : x0 + u, Y = y0 + v; if (X < from || X >= to) continue; int i = Y * W + X; byte m = grid.mat[i]; if (grid.held[i] && m != (byte)Mat.Actor || Holds_[m] && m != (byte)Mat.Actor) continue;
+                int k = v * p.w + u; var c = p.p[k]; if (c.a < 128 || d.gone != null && d.gone[k]) continue; if (eye_) c = Gazed(p, u, v, c, gaze); int X = (d.flip ? x0 + p.w - 1 - u : x0 + u) + lean, Y = y0 + v; if (X < from || X >= to) continue; int i = Y * W + X; byte m = grid.mat[i]; if (grid.held[i] && m != (byte)Mat.Actor || Holds_[m] && m != (byte)Mat.Actor) continue;
                 if (empty && c.a == 254) c = new Color32(34, 30, 44, 255); c.a = 255; pixels[i] = m == 0 || m == (byte)Mat.Actor || mats[m].kind == Kind.Energy ? c : Color32.Lerp(c, pixels[i], mats[m].hides * .72f);
             }
             if (d.Altar && !empty) Offered(d, x, y + Upon, pixels, from, to, low, top); else if (d.holds is Weapon) Shines(d, p, x0, y0, pixels, from, to, low, top); else if (d.holds is Part) Projected(d, x, y0 + p.h, pixels, from, to, low, top);

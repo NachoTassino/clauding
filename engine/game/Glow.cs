@@ -11,7 +11,7 @@ public class Glow
     const float Strongest = .5f;               // how much of the picture it may cover
     readonly int w, h;
     readonly Vector3[] light, last, soft, gives;      // `gives`: what each point gives of its own
-    readonly float[] clear;                    // what each point lets through
+    readonly bool[] drinks; readonly System.Collections.Generic.List<(int at, float was)> dimmed = new System.Collections.Generic.List<(int at, float was)>(); readonly float[] clear;                    // what each point lets through
     readonly Color32[] pixels;
     // what a block gives and lets through is worked out again only when something in it has changed since, or may have
     const int Points_ = Cells.Block / Side, Anew = -9; readonly int[] asked; Cells of; readonly bool[] shines, bright;      // of each block, the step in which that was done; Anew, not yet, or it changes by itself. Whether it gives any light, and whether there is any in it
@@ -23,7 +23,7 @@ public class Glow
     public Glow(int cellsWide, int cellsHigh)
     {
         w = (cellsWide + Side - 1) / Side; h = (cellsHigh + Side - 1) / Side;
-        light = new Vector3[w * h]; last = new Vector3[w * h]; soft = new Vector3[w * h]; gives = new Vector3[w * h]; asked = new int[(w + Points_ - 1) / Points_ * ((h + Points_ - 1) / Points_)]; shines = new bool[asked.Length]; bright = new bool[asked.Length]; System.Array.Fill(asked, Anew); clear = new float[w * h]; crystal = new float[w * h]; stored = new float[w * h]; pixels = new Color32[w * h];
+        light = new Vector3[w * h]; last = new Vector3[w * h]; soft = new Vector3[w * h]; gives = new Vector3[w * h]; asked = new int[(w + Points_ - 1) / Points_ * ((h + Points_ - 1) / Points_)]; shines = new bool[asked.Length]; bright = new bool[asked.Length]; System.Array.Fill(asked, Anew); clear = new float[w * h]; drinks = new bool[w * h]; crystal = new float[w * h]; stored = new float[w * h]; pixels = new Color32[w * h];
         // drawn over the picture it must match it: it may reach past the last cell
         picture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
     }
@@ -32,8 +32,8 @@ public class Glow
     // what a full cell of each material gives, and which of them stop the light
     static readonly Vector3[] shine = System.Array.ConvertAll(Core.Material.All, m => new Vector3(m.shines >> 16, m.shines >> 8 & 255, m.shines & 255) / 255);
     static readonly bool[] stops = System.Array.ConvertAll(Core.Material.All, m => m.kind == Kind.Static || m.kind == Kind.Powder);
-    static Glow() { stops[(int)Mat.Actor] = stops[(int)Mat.Glass] = false; }
-    static readonly Vector3 Electric = new Vector3(.45f, .75f, 1), Embers = new Vector3(1, .55f, .18f), Stored = new Vector3(.55f, .4f, .95f), Radiant = new Vector3(.35f, .85f, 1);
+    static Glow() { stops[(int)Mat.Actor] = stops[(int)Mat.Glass] = stops[(int)Mat.Jade] = false; }
+    static readonly Vector3 Electric = new Vector3(.45f, .75f, 1), Embers = new Vector3(1, .55f, .18f), Stored = new Vector3(.55f, .4f, .95f), Radiant = new Vector3(.35f, .85f, 1), Star = new Vector3(.62f, .35f, 1);
 
     // a light that is not in the grid, for the next picture
     readonly System.Collections.Generic.List<(int at, Vector3 c)> lamps = new System.Collections.Generic.List<(int at, Vector3 c)>();
@@ -90,20 +90,20 @@ public class Glow
             int bx = bx0 + block % across, by = by0 + block / across, b_ = by * bw + bx; bool stays = !grid.Hot(bx, by), any = false; if (stays && asked[b_] != Anew && grid.Changed(bx, by) < asked[b_]) return;
             for (int y = by * Points_; y < System.Math.Min(h, (by + 1) * Points_); y++) for (int x = bx * Points_; x < System.Math.Min(w, (bx + 1) * Points_); x++)
             {
-                float r = 0, g = 0, b = 0; int solid = 0, gems = 0, held = 0;
+                float r = 0, g = 0, b = 0; int solid = 0, gems = 0, held = 0, dark_ = 0;
                 for (int v = y * Side; v < (y + 1) * Side && v < grid.H; v++)
                     for (int u = x * Side, i = v * grid.W + u; u < (x + 1) * Side && u < grid.W; u++, i++)
                     {
                         byte m = mat[i];
                         if (m == 0) continue;
-                        if (stops[m]) solid++; if (life[i] != 0 || charge[i] != 0) stays = false;
+                        if (m is (byte)Mat.Lightless or (byte)Mat.Void) dark_++; if (stops[m]) solid++; if (life[i] != 0 || charge[i] != 0) stays = false;
                         if (m == (byte)Mat.Crystal) { gems++; held += life[i]; }
                         var c = shine[m]; float part = 1;
-                        if (charge[i] != 0) { c = Electric; if (m != (byte)Mat.Crystal) part = .1f; }      // (its light is that of the bolts)
+                        if (charge[i] != 0) { c = Electric; if (m == (byte)Mat.StarIron) (c, part) = (Star, .8f); else if (m == (byte)Mat.Hemolymph) part = .7f; else if (m != (byte)Mat.Crystal) part = .1f; }      // (its light is that of the bolts)
                         else if (life[i] != 0)
                         {
                             if (m == (byte)Mat.Crystal) { c = Stored; part = life[i] / 255f; }
-                            else if (grid.OnFire(i)) c = Embers;
+                            else if (grid.OnFire(i)) c = m == (byte)Mat.Votive ? Star : Embers;
                             else if (m == (byte)Mat.Diamond) { c = Radiant; part = life[i] / 255f; }
                         }
                         if (grid.warmth[i] > 90 && Cells.Glowing(m)) { float hot = Mathf.Min(1, (grid.warmth[i] - 90) / 110) * .5f; r += hot; g += hot * .3f; b += hot * .05f; }
@@ -114,7 +114,7 @@ public class Glow
                 // a few lit cells are enough. All three alike, or its colour would wash out
                 float most = r > g ? r > b ? r : b : g > b ? g : b, part_ = most > 5 ? 1 / most : .2f;
                 gives[at] = new Vector3(r * part_, g * part_, b * part_); any |= most > 0;
-                clear[at] = Air + (Wall - Air) * solid / (Side * Side);
+                clear[at] = Air + (Wall - Air) * solid / (Side * Side); drinks[at] = dark_ > 5;
             }
             asked[b_] = stays ? grid.Steps : Anew; shines[b_] = any;
         });
@@ -127,12 +127,14 @@ public class Glow
         if (!aside) Load(a, z, low, top);
         int kept = 0; for (int n = 0; n < lamps.Count; n++) { var (at, c) = lamps[n]; int ax = at % w, ay = at / w; if ((ax < a1 || ax >= z1 || ay < low1 || ay >= top1) && kept < 6000) lamps[kept++] = (at, c); if (ax < a || ax >= z || ay < low || ay >= top) continue; var sum = light[at] + c * .4f; float most = Mathf.Max(sum.x, Mathf.Max(sum.y, sum.z)); light[at] = most > 1 ? sum / most : sum; }
         lamps.RemoveRange(kept, lamps.Count - kept);      // (those out of it wait for when that part is worked out)
+        Drink(a, z, low, top);
         // it runs along the rows and the columns, both ways, twice: enough to turn round a corner
         for (int round = 0; round < 2; round++)
         {
             Crew.For(low, top, y => { Run(y * w + a, 1, wide); Run(y * w + z - 1, -1, wide); });
             Crew.For(0, (wide + Band - 1) / Band, n => { int x = a + n * Band, end = Mathf.Min(z, x + Band); for (int y = low + 1; y < top; y++) Pass(y * w + x, -w, end - x); for (int y = top - 2; y >= low; y--) Pass(y * w + x, w, end - x); });
         }
+        for (int k = dimmed.Count - 1; k >= 0; k--) clear[dimmed[k].at] = dimmed[k].was; dimmed.Clear();
         // rounded off, and eased from the step before so that flames do not make it jump
         Crew.For(low, top, y => Soften(light, soft, y * w + a, wide));
         Crew.For(low, top, y => { int i = y * w + a, p = y > low ? i - w : i, q = y > low + 1 ? p - w : p, n = y < top - 1 ? i + w : i, o = y < top - 2 ? n + w : n; Mean(soft, light, i, p, q, n, o, wide); });
@@ -146,6 +148,17 @@ public class Glow
             }
         });
         if (!aside) picture.Show(pixels, w, h, a, z, low, top);
+    }
+
+    // beside the stone without light, and over the liquid void, no light goes far, and what shines there shines less
+    const int Thirst = 7;
+    void Drink(int a, int z, int low, int top)
+    {
+        for (int y = low; y < top; y++) for (int row = y * w, x = a; x < z; x++)
+        {
+            int free = System.MemoryExtensions.IndexOf(System.MemoryExtensions.AsSpan(drinks, row + x, z - x), true); if (free < 0) break; x += free; int here = row + x; light[here] = default; if (x > a && x < z - 1 && y > low && y < top - 1 && drinks[here - 1] && drinks[here + 1] && drinks[here - w] && drinks[here + w]) continue;
+            for (int v = -Thirst; v <= Thirst; v++) for (int u = -Thirst; u <= Thirst; u++) { int X = x + u, Y = y + v, far = u * u + v * v; if (far > Thirst * Thirst || X < a || X >= z || Y < low || Y >= top) continue; int at = Y * w + X; float to = .5f + .38f * Mathf.Sqrt(far) / Thirst; if (clear[at] <= to) continue; dimmed.Add((at, clear[at])); light[at] = light[at] * (to / clear[at]); clear[at] = to; }
+        }
     }
 
     // which crystals are more than half full: each taken whole, as its charge is not even through it

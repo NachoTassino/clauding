@@ -29,7 +29,7 @@ public partial class App
             float x = mid + side * 330; for (int y = g + 1; y > 40; y--) { x += (Skin.Value(y, side * 40, 90, 90, 5) - .5f) * 1.6f; int half = Hole + (int)((Skin.Value(y, 9, 17, 17, 3 + side) - .5f) * 14); for (int u = -half; u <= half; u++) grid.Found((int)x + u, y, Mat.Air); if (y < g - 60 && y % 150 < 7) { int way = y / 150 % 2 == 0 ? -1 : 1; for (int u = 2; u < half + 6; u++) grid.Found((int)x + way * u, y, Mat.Rock); } }
             Sign(mid + side * 330, g + 34, "Bajar a las cuevas");
         }
-        Islands(g);
+        Islands(g); Halled();
         Samples(Fill, Sign);
 
         // the works, on three floors to his right
@@ -52,10 +52,10 @@ public partial class App
         int mid = W / 2; var made = new List<(float x, float y, float w, float h)>();
         for (int n = 0; n < 400 && made.Count < 34; n++)
         {
-            float w = Random.Range(46f, 150f), h = Random.Range(13f, 34f), x = Random.Range(w + 20, W - w - 20), y = Random.Range(g + 470f, H - 90f); if (Mathf.Abs(x - mid) < w + 120 || made.Exists(m => Mathf.Abs(m.x - x) < m.w + w + 46 && Mathf.Abs(m.y - y) < m.h + h + 58)) continue; made.Add((x, y, w, h));
+            float w = Random.Range(46f, 150f), h = Random.Range(13f, 34f), x = Random.Range(w + 20, W - w - 20), y = Random.Range(g + 1010f, H - 90f); if (Mathf.Abs(x - mid) < w + 120 || made.Exists(m => Mathf.Abs(m.x - x) < m.w + w + 46 && Mathf.Abs(m.y - y) < m.h + h + 58)) continue; made.Add((x, y, w, h));
             var stone = Random.value < .55f ? Mat.Rock : Random.value < .5f ? Mat.Granite : Mat.Obsidian; for (int v = -(int)h * 2; v <= 8; v++) for (int u = -(int)w; u <= w; u++) { float a = u / w, top = 3 * Skin.Value(x + u, y, 24, 24, 8), foot = h * 1.9f * (1 - a * a) * (.45f + .75f * Skin.Value(x + u, y + v * .3f, 26, 60, 9)); if (Mathf.Abs(a) < 1 && v <= top * (1 - a * a * a * a) && v >= -foot) grid.Found((int)x + u, (int)y + v, stone); }
         }
-        bodies.Strew(20, g + 440, W - 20, H - 40, Prop.Lamps, 16);
+        bodies.Strew(20, g + 960, W - 20, H - 40, Prop.Lamps, 16);
     }
 
     // one of everything, on shelves: what stands in blocks, what is loose or runs in cups, and gas shut in glass

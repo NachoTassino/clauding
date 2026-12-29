@@ -97,6 +97,7 @@ Lo que las tablas no dicen, a mano. Un tema por título; cada `archivo.cs#palabr
 - Un líquido es una fila de `game/Sim/Materials.cs#public static readonly Material[] All`; se mueve en `game/Sim/Cells.cs#void Move(`: cae, corre de costado (`flow`) y se hunde en lo más liviano (`density`).
 - Vasos comunicantes: el nivel se iguala aunque el paso sea por abajo (`game/Sim/Levels.cs#void Survey()`, `game/Sim/Levels.cs#void Even()`). No se crea ni se pierde líquido.
 - Reacciones por contacto: `game/Sim/Reactions.cs#bool Reacts(`. Lava: `game/Sim/Heat.cs#bool Lava(`. Metales derretidos que se juntan: `game/Sim/Alloys.cs`.
+- Los de las cuatro clases (de `Ichor` a `Venom`) hacen además lo que dice `CLASES.md`: en la grilla, `game/Sim/Places.cs#bool Spills_(`; al que mancha, `game/Sim/Stains.cs`.
 - Los disparos van al 70 % bajo un líquido y lo salpican: `game/Sim/Weapons.cs#public void Plough(`.
 - **Contacto** abajo de cada uno no sale del código: es lo que apareció al dejar los dos juntos 10 segundos en una caja chica. Lo que necesita más tiempo o más cantidad no figura.
 - Uno nuevo: la fila, su textura en `game/Paint/`, el nombre en `texts/en.txt`, un lugar en `game/Room.cs` y su prueba en `game/MineralTest.cs`.
@@ -110,6 +111,7 @@ Lo que las tablas no dicen, a mano. Un tema por título; cada `archivo.cs#palabr
 - **Calor:** cada celda tiene temperatura y la pasa a las de al lado (`game/Sim/Warmth.cs#void Warm()`); `melts` y `melting` dicen en qué se derrite y con cuánto: 0 cualquier llama, 1 lava o metal derretido, 2 termita, 3 plasma.
 - **Fuego:** `game/Sim/Heat.cs#void Burn(`. **Electricidad:** corre por lo que tiene `resists` (menos es mejor): `game/Sim/Energies.cs#public bool Electrify(`. **Imán:** atrae lo `magnetic`.
 - **Uranio:** pasada cierta cantidad de radiación estalla todo lo que está unido: `game/Sim/Energies.cs#void Split()`.
+- Los de las cuatro clases de los próximos mapas (de `EyeBasalt` a `Guano`) hacen además lo que dice `CLASES.md`: al romperse, en `game/Sim/Places.cs#Mat Broken(`; lo demás, en `game/Kinds.cs#void Settles()`.
 - Texturas: `game/Paint/`, a `art/textures`.
 - **Contacto** abajo de cada uno: lo que apareció al dejar los dos juntos 10 segundos en una caja chica, no lo que dice el código. Lo que necesita más tiempo o más cantidad no figura.
 

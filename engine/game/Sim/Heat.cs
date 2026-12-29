@@ -19,6 +19,7 @@ namespace Core
             if (!In(x, y)) return;
             int i = y * W + x, burns = Material.All[mat[i]].burns;
             if (mat[i] == (byte)Mat.Fumes) { Set(x, y, Mat.Fire); stamp[i] = frame; lock (flash) flash.Add((x, y)); return; }      // (stamped, or a thick cloud would all go in one step)
+            if (mat[i] == (byte)Mat.Guano) { if (life[i] == 0) { life[i] = (byte)(20 + Roll() % 40); Wake(x, y); } return; }
             if (mat[i] == (byte)Mat.Gunpowder) { if (life[i] == 0) { life[i] = (byte)(2 + Roll() % 6); Wake(x, y); } return; }
             if (burns == 0 || life[i] != 0) return;
             life[i] = (byte)burns;
@@ -95,6 +96,7 @@ namespace Core
 
             Wake(x, y);
             var info = Material.All[mat[i]];
+            if (me == Mat.Votive) { int c = (int)(Roll() & 7); if (Get(x + Ax[c], y + Ay[c]) == Mat.Votive) Ignite(x + Ax[c], y + Ay[c]); if (Chance() < .12f && --life[i] == 0) Set(x, y, Mat.Air); return; }      // (a flame of its own, that takes in nothing else)
             if (Get(x, y + 1) == Mat.Air && Chance() < .1f) Set(x, y + 1, Mat.Fire);
             // with oxygen beside it, it burns faster and spreads more
             for (int k = fed > 0 ? 4 : 1; k > 0; k--)

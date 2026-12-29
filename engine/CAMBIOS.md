@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- Cuatro clases de lugar para los próximos mapas: abismo, carne, antiguos y nidos. Por ahora se prueban en la sala de pruebas, subiendo.
+  - 24 piedras: ojos que se abren al acercarte, piedra que se traga la luz, que grita al romperse, que sangra, piel que cicatriza, seda que frena disparos, cartílago donde rebotan, piedra cuyos pedazos quedan flotando, guano que estalla.
+  - 21 líquidos: luz que con electricidad es plasma, vacío donde nada flota, linfa que cura, médula que vuelve carne la piedra, agua que lava todas las manchas, oro que se endurece con electricidad, ámbar donde todo va más lento.
+  - 24 decorados, con 89 dibujos: un ojo que te sigue, un corazón que late y se puede romper, una válvula que solo se abre para vos, un brasero que se enciende cuando llegás, un saco del que salen larvas.
+- Cuatro manchas nuevas: Marcado, Velado, Uno de ellos y Envenenado.
 - 32 criaturas nuevas.
   - Compañía: cabo, escudero, médico de campaña, zapador, asalto aéreo, adiestrador, portador, fusilero de grieta, técnico de gravedad y coronel.
   - Abismo: el que falta, geometría, el nudo, eco y luna interior.

@@ -25,7 +25,11 @@ namespace Core
         // force that stands: only gases go through it
         Barrier,
         // what the leviathan sheds: it comes down slowly, and where it lands mushrooms grow
-        Pollen }
+        Pollen,
+        // the four kinds of place that come after the first level (see CLASES.md, and Kinds.cs): stones of the abyss, of flesh, of the ancients and of the nests, and what pours in each
+        EyeBasalt, Lightless, Folded, Singing, VoidGlass, StarIron, LivingRock, Muscle, Bone, Fat, Cartilage, Skin, Temple, Sacred, Rune, Procession, Jade, Hover, Hatchery, Chitin, Mud, Silk, Nacre, Guano,
+        Ichor, Void, LiquidLight, Veil, Lymph, Bile, Tallow, OldBlood, Marrow, Gastric, Holy, LiveGold, Ink, Votive, SlowAmber, Brood, Moult, Hemolymph, Spit, Pheromone, Venom,
+        GoldSet }
 
     public enum Kind : byte { Empty, Static, Powder, Liquid, Gas, Energy }
 
@@ -207,6 +211,57 @@ namespace Core
             new Material("sangre", Kind.Liquid, 4.1f, 6, .12f, .3f,         0x7a1014, 3, eaten: .06f, resists: 4, hides: .8f),      // water in all it does, but thicker
             new Material("barrera de energía", Kind.Static, 14, 0, 0, 0,    0xd070ff, 34, stands: 0, tough: 1000, mirror: true, shines: 0xa050f0, warms: 0),      // of a projectile, for as long as it lasts: lasers come back off it
             new Material("polen fungi", Kind.Gas, 0, 0, 0, 0,               0xd9b45a, 60, life: 200, spread: 56, hides: .8f, shines: 0x2a1e08),
+            // the abyss. What each does besides is in Places.cs, Kinds.cs and Actors
+            new Material("basalto de ojos", Kind.Static, 10.5f, 0, 0, 0,    0x3c3850, 14, eaten: .004f, tough: 11, melts: Mat.Lava, melting: 3, ease: .3f),
+            new Material("piedra sin luz", Kind.Static, 11, 0, 0, 0,        0x08070d, 4, eaten: .002f, tough: 12, melts: Mat.Lava, melting: 3, ease: .2f),      // no light goes far beside it: see Glow
+            new Material("piedra plegada", Kind.Static, 10, 0, 0, 0,        0x3c4c5a, 20, eaten: .006f, tough: 10, melts: Mat.Lava, melting: 3, ease: .3f),
+            new Material("piedra cantora", Kind.Static, 7, 0, 0, 0,         0x98969a, 16, eaten: .008f, tough: 9, melts: Mat.Lava, melting: 3, ease: .3f),      // broken it cries out, and who hears it comes
+            new Material("vidrio de vacío", Kind.Static, 6, 0, 0, 0,        0x141d4a, 10, snaps: 7, tough: 10, melts: Mat.MoltenGlass, warms: 0.08f),
+            new Material("hierro de estrella", Kind.Static, 8.4f, 0, 0, 0,  0x686c78, 16, eaten: .004f, stands: .2f, resists: 1, lasts: 220, tough: 13, melts: Mat.MoltenSteel, melting: 2, magnetic: true, warms: 0.4f),
+            // flesh
+            new Material("piedra viva", Kind.Static, 8, 0, 0, 0,            0x7a5450, 18, eaten: .02f, tough: 8),      // it bleeds where it is broken
+            new Material("músculo", Kind.Static, 4.6f, 0, 0, 0,             0x8a2826, 16, 140, .06f, eaten: .04f, tough: 3),
+            new Material("hueso macizo", Kind.Static, 9, 0, 0, 0,           0xc4b8a0, 14, eaten: .012f, stands: .85f, snaps: 24, tough: 13),
+            new Material("grasa", Kind.Static, 2.6f, 0, 0, 0,               0xd4b67c, 14, eaten: .03f, tough: 1, melts: Mat.Tallow, melting: 0, warms: 0.05f),      // any flame melts it
+            new Material("cartílago", Kind.Static, 5, 0, 0, 0,              0x9aa6b0, 12, eaten: .02f, tough: 9),      // shots go off it
+            new Material("piel", Kind.Static, 4.8f, 0, 0, 0,                0xa8745c, 14, 90, .05f, eaten: .03f, tough: 2),      // it closes again, but for what fire took
+            // the ancients
+            new Material("piedra de templo", Kind.Static, 10, 0, 0, 0,      0x56626f, 14, eaten: .003f, stands: .8f, tough: 12, melts: Mat.Lava, melting: 3, ease: .2f),
+            new Material("piedra sagrada", Kind.Static, 7.5f, 0, 0, 0,      0xc8bca6, 12, eaten: .01f, tough: 11, melts: Mat.Lava, melting: 3, ease: .2f),      // it burns those of the abyss
+            new Material("piedra de obelisco", Kind.Static, 11, 0, 0, 0,    0x1c1928, 10, eaten: .001f, stands: .7f, tough: 13, melts: Mat.Lava, melting: 3, ease: .15f),
+            new Material("piedra de procesión", Kind.Static, 10, 0, 0, 0,   0x4e565c, 16, eaten: .003f, stands: .8f, tough: 12, melts: Mat.Lava, melting: 3, ease: .2f),
+            new Material("jade de ofrenda", Kind.Static, 5.5f, 0, 0, 0,     0x267a4e, 12, snaps: 8, tough: 9),      // light goes through it
+            new Material("piedra suspendida", Kind.Static, 9, 0, 0, 0,      0x6a7078, 14, eaten: .004f, tough: 11, melts: Mat.Lava, melting: 3, ease: .2f),      // what is cut loose of it stays in the air
+            // the nests
+            new Material("piedra incubadora", Kind.Static, 4, 0, 0, 0,      0x5a4864, 18, 120, .08f, eaten: .04f, tough: 4),
+            new Material("quitina", Kind.Static, 5.5f, 0, 0, 0,             0x1f5458, 16, eaten: .004f, stands: .3f, tough: 12, warms: 0.05f),
+            new Material("barro masticado", Kind.Static, 4.6f, 0, 0, 0,     0x6a4c32, 22, eaten: .03f, tough: 2, warms: 0.04f),
+            new Material("seda compacta", Kind.Static, 1.4f, 0, 0, 0,       0xa8a498, 14, 40, 1, eaten: .05f, tough: 2, warms: 0.02f),      // shots lose their strength in it
+            new Material("nácar", Kind.Static, 5, 0, 0, 0,                  0x9a929c, 12, eaten: .06f, snaps: 12, tough: 11, mirror: true, fizzes: Mat.Heavy),
+            new Material("guano petrificado", Kind.Static, 6, 0, 0, 0,      0x8a8c72, 18, eaten: .02f, tough: 5),      // it goes off, a piece at a time
+
+            new Material("icor negro", Kind.Liquid, 3.6f, 6, .15f, .3f,     0x08080d, 3, hides: .9f),
+            new Material("vacío líquido", Kind.Liquid, .5f, 6, .05f, .1f,   0x010103, 1, hides: 1),      // nothing floats in it
+            new Material("luz líquida", Kind.Liquid, 3.2f, 8, .04f, .1f,    0xccc0f4, 4, resists: 2, lasts: 60, hides: .5f, shines: 0xb8a8f0),      // charged, it is plasma
+            new Material("baba de velo", Kind.Liquid, 2.8f, 3, .7f, .4f,    0x3c7872, 3, hides: .3f),
+            new Material("linfa", Kind.Liquid, 4.2f, 6, .1f, .2f,           0xc49838, 3, resists: 5, hides: .5f),
+            new Material("bilis", Kind.Liquid, 4.3f, 5, .3f, .3f,           0x7e8018, 4, resists: 4, hides: .8f),
+            new Material("sebo", Kind.Liquid, 1.1f, 3, .5f, .4f,            0xdcc692, 3, 240, .3f, hides: .85f),
+            new Material("sangre vieja", Kind.Liquid, 4.4f, 3, .55f, .45f,  0x30090c, 3, eaten: .04f, resists: 5, hides: .92f),
+            new Material("médula", Kind.Liquid, 4.6f, 3, .5f, .4f,          0xc07068, 4, hides: .85f),
+            new Material("jugo gástrico", Kind.Liquid, 3.4f, 6, .08f, .1f,  0xbc5c10, 4, harm: 10, resists: 3, lasts: 18, hides: .5f),
+            new Material("agua consagrada", Kind.Liquid, 4, 8, .06f, .15f,  0x3a8ea6, 3, eaten: .06f, resists: 5, hides: .45f, shines: 0x0c2a34),      // water in all it does; it washes off everything, and burns the plague
+            new Material("oro vivo", Kind.Liquid, 13, 6, .1f, .35f,         0xc48c26, 6, resists: 1, lasts: 60, hides: .92f),      // charged, it stands for a while. It is not gold
+            new Material("tinta de runas", Kind.Liquid, 3.8f, 6, .12f, .25f, 0x281644, 3, hides: .85f, shines: 0x100620),
+            new Material("aceite votivo", Kind.Liquid, 1.2f, 4, .2f, .3f,   0xa898ac, 3, 250, .8f, alight: 0, hides: .6f),      // its flame gives light, and burns nobody
+            new Material("ámbar lento", Kind.Liquid, 5.4f, 2, .85f, .5f,    0x964c10, 3, hides: .6f),      // in it everything goes at half its pace
+            new Material("baba de cría", Kind.Liquid, 4.5f, 2, .8f, .5f,    0x6a5e74, 3, hides: .8f),
+            new Material("suero de muda", Kind.Liquid, 4.1f, 6, .1f, .2f,   0x74a69a, 3, hides: .5f, shines: 0x142c28),
+            new Material("hemolinfa", Kind.Liquid, 4.1f, 7, .08f, .2f,      0x1e4eb0, 3, resists: 1, lasts: 200, hides: .6f),
+            new Material("saliva de seda", Kind.Liquid, 3.6f, 4, .4f, .4f,  0xbec0ba, 3, life: 200, spread: 50, hides: .7f),      // it sets into silk
+            new Material("feromona", Kind.Liquid, 3.2f, 7, .06f, .15f,      0xb83286, 3, hides: .55f),
+            new Material("veneno", Kind.Liquid, 3.7f, 7, .06f, .15f,        0x50a01a, 3, harm: 6, hides: .5f),
+            new Material("oro vivo firme", Kind.Static, 13, 0, 0, 0,        0xe0ac40, 12, tough: 10, warms: 0.9f),      // living gold while its charge lasts
         };
     }
 }

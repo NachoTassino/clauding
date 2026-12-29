@@ -435,11 +435,12 @@ namespace Core
             return Same(i - 1) && Same(i + 1) && Same(i - W) && Same(i + W);
         }
 
+        static readonly bool[] Quiets = Of_(Mat.Water, Mat.Oil, Mat.Mercury, Mat.Brine, Mat.Blood, Mat.Ichor, Mat.Void, Mat.LiquidLight, Mat.Veil, Mat.Lymph, Mat.Bile, Mat.Tallow, Mat.OldBlood, Mat.Marrow, Mat.Gastric, Mat.Holy, Mat.LiveGold, Mat.Ink, Mat.Votive, Mat.SlowAmber, Mat.Brood, Mat.Moult, Mat.Hemolymph, Mat.Pheromone, Mat.Venom);
         // deep in a liquid at rest, one that does nothing to its own, a cell can neither move nor be dragged: most of a pool is this
         bool Still(int i)
         {
             byte m = mat[i];
-            return (m == (byte)Mat.Water || m == (byte)Mat.Oil || m == (byte)Mat.Mercury || m == (byte)Mat.Brine || m == (byte)Mat.Blood)
+            return Quiets[m]
                 && mat[i - W] == m && mat[i - 1] == m && mat[i + 1] == m && mat[i - W - 1] == m && mat[i - W + 1] == m
                 && vx[i - W] == 0 && vx[i - 1] == 0 && vx[i + 1] == 0 && (i + W >= mat.Length || mat[i + W] != m || vx[i + W] == 0);
         }

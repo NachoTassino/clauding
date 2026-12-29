@@ -23,13 +23,14 @@ public partial class App
     static Burster Charge_(Deco d) { if (d.spent) return null; foreach (var c in Charges) if (c.kind == d.kind && !d.heap && (c.looks == null || Array.IndexOf(c.looks, d.look) >= 0) && (uint)(d.x * 31 + d.y * 17) % c.often == 0) return c; return null; }
 
     // the harm that what was fired in this step does to it as it goes through its picture; and that goes no further
+    Vector2 pierced;
     int Pierced(Deco d, Decor.Pic p, int x, int y)
     {
         int harm = 0; int x0 = x + (d.flip ? -(p.ax + p.w) : p.ax), y0 = y + p.ay; foreach (var (a, b, s) in shots.paths)
         {
             if (Mathf.Max(a.x, b.x) < x0 || Mathf.Min(a.x, b.x) > x0 + p.w || Mathf.Max(a.y, b.y) < y0 || Mathf.Min(a.y, b.y) > y0 + p.h) continue; float far = (b - a).magnitude; for (float k = 0; k <= far; k += 2)
             {
-                var at = Vector2.Lerp(a, b, far == 0 ? 0 : k / far); int u = Mathf.FloorToInt(at.x) - x0, v = Mathf.FloorToInt(at.y) - y0; if (u < 0 || v < 0 || u >= p.w || v >= p.h) continue; if (d.flip) u = p.w - 1 - u; int i = v * p.w + u; if (p.p[i].a < 128 || d.gone != null && d.gone[i]) continue;
+                var at = Vector2.Lerp(a, b, far == 0 ? 0 : k / far); int u = Mathf.FloorToInt(at.x) - x0, v = Mathf.FloorToInt(at.y) - y0; if (u < 0 || v < 0 || u >= p.w || v >= p.h) continue; if (d.flip) u = p.w - 1 - u; int i = v * p.w + u; if (p.p[i].a < 128 || d.gone != null && d.gone[i]) continue; pierced = at;
                 harm += Mathf.Max(1, s.kind.harm + s.kind.splash); if (s.kind.cuts == 0 && s.kind.eats == 0) { s.at = at; s.life = Mathf.Min(s.life, s.age); } break;
             }
         }

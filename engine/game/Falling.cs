@@ -13,9 +13,10 @@ public partial class Prop
     static readonly (string kinds, Mat mat, float snaps)[] Hard =
     {
         ("estalactita|estalagmita|piedras|estela|pilar|obelisco|guardian|losa|derrumbe|pila-mineral|respiradero|tumba|piedra-flotante", Mat.Rock, 13), ("geoda|cristal|cristal-vivo|cristal-techo|ofrenda|tubo", Mat.Glass, 7), ("huesos|osamenta", Mat.Marble, 10), ("hongo|seta|ingeniero|capullo|columna", Mat.Fungus, 15),
+        ("vertebras|dentadura|costillar", Mat.Bone, 18), ("coloso|puerta-ciega|arco-roto|mural", Mat.Temple, 26), ("anillos|brasero", Mat.Bronze, 40), ("caparazon", Mat.Chitin, 26), ("termitero", Mat.Mud, 9), ("absorbidos|ojo-enterrado|grieta-cielo", Mat.EyeBasalt, 14), ("valvula|corazon|pulmones", Mat.Muscle, 14), ("criadero|saco-madre", Mat.Hatchery, 12),
         ("puntal|tablas|totem|cartel-mina|carpa|mesa|fogata|atado|escalera", Mat.Wood, 24), ("chatarra|resto|tobera|conducto|canio|riel|lampara-rota", Mat.Rusted, 34),
     };
-    static readonly HashSet<string> Soft = new HashSet<string>("liana|raiz|tela|trapos|cable|musgo|musgo-luz|hilos|saco|saco-luz|bandera|muda|mochila".Split('|')), Stays = new HashSet<string>("altar|cofre|obelisco|huevos|reactor".Split('|'));
+    static readonly HashSet<string> Soft = new HashSet<string>("liana|raiz|tela|trapos|cable|musgo|musgo-luz|hilos|saco|saco-luz|bandera|muda|mochila|tentaculos|flor-manos|venas|despensa|embudo".Split('|')), Stays = new HashSet<string>("altar|cofre|obelisco|huevos|reactor".Split('|'));
     static readonly HashSet<string> Light = new HashSet<string>("tela|trapos|musgo|musgo-luz|hilos|bandera".Split('|')); public static bool Airy(string kind) => Light.Contains(kind);
     public static bool Softly(string kind) => Soft.Contains(kind); public static bool Remains(string kind) => Stays.Contains(kind);
 

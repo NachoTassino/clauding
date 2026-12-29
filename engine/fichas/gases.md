@@ -55,7 +55,7 @@ public readonly Mat fizzes;         // the gas that comes off when acid eats it
 - **humo** `Smoke` life 50, spread 70, hides 0.7
 - **vapor** `Steam` life 110, spread 100, hides 0.7
   - solo, con el tiempo: agua
-  - contacto: lo derretido → su polvo; líquido congelante, frío → hielo; lava → piedra; sal → salmuera; sodio → fuego + humo; ácido molecular → gas inflamable; tierra suelta → tierra
+  - contacto: lo derretido → su polvo; líquido congelante, frío → hielo; lava → piedra; sal → salmuera; sodio → fuego + humo; ácido molecular → gas inflamable; tierra suelta → tierra; sebo → grasa
 - **gas inflamable** `Fumes` catching 1, life 200, spread 56, hides 0.7
   - contacto: lo derretido, electricidad → fuego + humo
 - **oxígeno** `Oxygen` life 200, spread 56, hides 0.7
@@ -63,7 +63,7 @@ public readonly Mat fizzes;         // the gas that comes off when acid eats it
 - **gas pesado** `Heavy` life 200, spread 56, hides 0.7
 - **vapor ácido** `AcidVapour` harm 15, life 110, spread 100, hides 0.7
   - solo, con el tiempo: ácido + gas inflamable
-  - contacto: lo derretido, sodio → fuego + humo; mármol → gas pesado; tierra suelta → tierra; ceniza → agua + vapor + salmuera + sal
+  - contacto: lo derretido, sodio → fuego + humo; mármol, nácar → gas pesado; tierra suelta → tierra; ceniza → agua + vapor + salmuera + sal
 - **gas fungi** `FungusGas` life 200, spread 56, hides 0.7. Mancha: Mareado
 - **polen fungi** `Pollen` life 200, spread 56, hides 0.8, shines #2a1e08. Mancha: Mareado
 
@@ -71,14 +71,14 @@ public readonly Mat fizzes;         // the gas that comes off when acid eats it
 
 - **fuego** `Fire` harm 25, life 12, spread 24, shines #ffb450
   - solo, con el tiempo: humo
-  - contacto: estaño, zinc, plomo, soldadura, polvo de estaño, polvo de zinc, polvo de plomo, polvo de soldadura → lo suyo derretido; hielo, nieve, sangre → agua + vapor; ácido molecular, azufre → ácido + vapor ácido; agua → vapor; madera → ceniza; salmuera → agua + vapor + sal; termita → metal derretido; arcilla → piedra; hongo → ceniza + gas fungi; polvo de hongo → gas fungi
+  - contacto: estaño, zinc, plomo, soldadura, polvo de estaño, polvo de zinc, polvo de plomo, polvo de soldadura, grasa → lo suyo derretido; hielo, nieve, sangre, agua consagrada → agua + vapor; ácido molecular, azufre → ácido + vapor ácido; agua → vapor; madera → ceniza; salmuera → agua + vapor + sal; termita → metal derretido; arcilla → piedra; hongo → ceniza + gas fungi; polvo de hongo → gas fungi
 - **electricidad** `Spark` harm 40, life 12, spread 14, shines #5a9cc0
-  - contacto: aceite, gas inflamable, pólvora, carbón, costra → fuego + humo; arena → vidrio; madera → fuego + humo + ceniza; ácido → fuego; termita → fuego + humo + metal derretido; oxígeno → fuego + plasma; cobre → magnetismo; azufre → fuego + humo + ácido + vapor ácido; hongo → fuego + humo + ceniza + gas fungi; polvo de hongo → fuego + humo + gas fungi
+  - contacto: aceite, gas inflamable, pólvora, carbón, costra, músculo, piel, piedra incubadora, seda compacta, guano petrificado, sebo → fuego + humo; arena → vidrio; madera → fuego + humo + ceniza; ácido → fuego; termita → fuego + humo + metal derretido; oxígeno → fuego + plasma; cobre → magnetismo; azufre → fuego + humo + ácido + vapor ácido; hongo → fuego + humo + ceniza + gas fungi; polvo de hongo → fuego + humo + gas fungi; luz líquida → fuego + humo + plasma; oro vivo → oro vivo firme
 - **magnetismo** `Magnet` life 20, spread 30, shines #54206a
 - **frío** `Frost` life 120, spread 80
-  - contacto: agua, vapor, sangre → hielo; lava → piedra
+  - contacto: agua, vapor, sangre, agua consagrada → hielo; lava → piedra; sebo → grasa
 - **plasma** `Plasma` harm 120, life 24, spread 24, shines #8f42b8
   - solo, con el tiempo: fuego + humo
-  - contacto: piedra, arena, metal, arena de metal, vidrio, granito, mármol, obsidiana, oro, plata, cobre, diamante, grava, polvo de oro, polvo de plata, polvo de cobre, polvo de diamante, estaño, zinc, plomo, níquel, bronce, latón, oro rosa, plata esterlina, electro, cuproníquel, soldadura, acero, polvo de estaño, polvo de zinc, polvo de plomo, polvo de níquel, polvo de bronce, polvo de latón, polvo de oro rosa, polvo de plata esterlina, polvo de electro, polvo de cuproníquel, polvo de soldadura, polvo de acero, escoria, polvo de escoria, chapa, hormigón, chapa oxidada, azulejo, roca picada, suelo vidriado → lo suyo derretido; hielo, nieve, sangre → agua + vapor; ácido molecular, azufre → ácido + vapor ácido; agua → vapor; madera → ceniza; cristal de energía → electricidad; salmuera → agua + vapor + sal; termita → metal derretido; arcilla → piedra + lava; hongo → ceniza + gas fungi; polvo de hongo → gas fungi
+  - contacto: piedra, arena, metal, arena de metal, vidrio, granito, mármol, obsidiana, oro, plata, cobre, diamante, grava, polvo de oro, polvo de plata, polvo de cobre, polvo de diamante, estaño, zinc, plomo, níquel, bronce, latón, oro rosa, plata esterlina, electro, cuproníquel, soldadura, acero, polvo de estaño, polvo de zinc, polvo de plomo, polvo de níquel, polvo de bronce, polvo de latón, polvo de oro rosa, polvo de plata esterlina, polvo de electro, polvo de cuproníquel, polvo de soldadura, polvo de acero, escoria, polvo de escoria, chapa, hormigón, chapa oxidada, azulejo, roca picada, suelo vidriado, basalto de ojos, piedra sin luz, piedra plegada, piedra cantora, vidrio de vacío, hierro de estrella, grasa, piedra de templo, piedra sagrada, piedra de obelisco, piedra de procesión, piedra suspendida → lo suyo derretido; hielo, nieve, sangre, agua consagrada → agua + vapor; ácido molecular, azufre → ácido + vapor ácido; agua → vapor; madera → ceniza; cristal de energía → electricidad; salmuera → agua + vapor + sal; termita → metal derretido; arcilla → piedra + lava; hongo → ceniza + gas fungi; polvo de hongo → gas fungi
 - **radiación** `Radiation` harm 30, life 16, spread 14, shines #31661a
   - contacto: hielo, nieve → agua; uranio → fuego + humo

@@ -50,13 +50,17 @@
 
 ## Manchas (`Stain.All`)
 
-- **Mojado** No te prendés fuego. La electricidad te hace más daño. De: agua, salmuera. Desde 1 %, shakes 1, no se prende fuego
-- **Ensangrentado** No te prendés fuego. A veces un disparo tuyo pega cinco veces más. De: sangre. Desde 1 %, shakes 1, no se prende fuego
-- **Aceitado** Resbalás, y ardés el triple de tiempo. De: aceite. Desde 20 %, shakes 1
+- **Mojado** No te prendés fuego. La electricidad te hace más daño. De: agua, salmuera, agua consagrada. Desde 1 %, shakes 1, no se prende fuego
+- **Ensangrentado** No te prendés fuego. A veces un disparo tuyo pega cinco veces más. De: sangre, sangre vieja. Desde 1 %, shakes 1, no se prende fuego
+- **Aceitado** Resbalás, y ardés el triple de tiempo. De: aceite, sebo, aceite votivo. Desde 20 %, shakes 1
 - **Intoxicado** Perdés vida de a poco, nunca la última. De: ácido, mercurio, ácido molecular. Desde 15 %, shakes 1, no se prende fuego
 - **Helado** Vas más lento. Si además estás mojado, te congelás. De: líquido congelante. Desde 1 %, shakes 3, dries 0.0009
 - **Embarrado** Vas más lento. No te prendés fuego. De: cemento. Desde 1 %, shakes 1, no se prende fuego
-- **Mareado** Izquierda y derecha están al revés. De: gas fungi, polen fungi. Desde 12 %, shakes 2, dries 0.0022
+- **Mareado** Izquierda y derecha están al revés. De: gas fungi, polen fungi, bilis. Desde 12 %, shakes 2, dries 0.0022
+- **Marcado** Los del abismo te ven desde más lejos. De: icor negro. Desde 10 %, shakes 0.4
+- **Velado** Te ven desde la mitad de distancia. De: baba de velo. Desde 25 %, shakes 0.8
+- **Uno de ellos** Los del nido no te atacan, si no los atacás. De: feromona. Desde 15 %, shakes 1, dries 0.0004
+- **Envenenado** Perdés vida hasta que se te vaya. De: veneno. Desde 5 %, shakes 0.3
 
 ## Mejoras (`Perk.All`, 35)
 

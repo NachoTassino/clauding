@@ -98,7 +98,7 @@ public partial class App
     // The veils at its doors: he goes through them, and what he carries, throws or pushes. For whoever else acts they are a wall, and nobody sees through them; and what is shot ends there, from either side
     const int Thick = 6; readonly List<(int x0, int y0, int x1, int y1)> veils = new List<(int, int, int, int)>();
     void Hang() { veils.Clear(); var (cx, cy) = Corner; if (Site_("portal") is Map.Site s) foreach (var (vx, vy) in s.veils) { int x = vx * Map.Point + Map.Point / 2 - cx, y = vy * Map.Point - cy; veils.Add((x - Thick / 2, y - 4, x + Thick / 2, y + 6 * Map.Point + 4)); } }
-    public bool Veiled(float x, float y) { foreach (var v in veils) if (x >= v.x0 && x < v.x1 && y >= v.y0 && y < v.y1) return true; return false; }
+    public bool Veiled(float x, float y) { foreach (var v in shut) if (x >= v.x0 && x < v.x1 && y >= v.y0 && y < v.y1) return true; foreach (var v in veils) if (x >= v.x0 && x < v.x1 && y >= v.y0 && y < v.y1) return true; return false; }
     // how little those who live here like to be there: nothing far from it, 1 beside the ring. They do not know why; it only makes a way by it seem longer, and none goes there for a walk
     const float Uneasy = 420; public float Dread(float x, float y) { if (level == null) return 0; var (px, py) = Portal; float far = Mathf.Sqrt((x - px) * (x - px) + (y - py - 30) * (y - py - 30)); return far >= Uneasy ? 0 : 1 - far / Uneasy; }
     void Veils()

@@ -51,7 +51,7 @@ namespace Core
             {
                 case Mat.Fire: into = Mat.Air; break;
                 case Mat.Steam: into = Mat.Water; break;
-                case Mat.Water: case Mat.Blood: into = Mat.Ice; break;
+                case Mat.Water: case Mat.Holy: case Mat.Blood: into = Mat.Ice; break;
                 case Mat.Lava: into = Mat.Rock; break;
                 case Mat.Plasma: into = Mat.Air; break;
                 default:
@@ -235,7 +235,7 @@ namespace Core
             if (Wet(m)) { if (Chance() < .5f) Boil(x, y); return true; }
             if (m == Mat.Ice || m == Mat.Snow) { if (Chance() < .5f) Set(x, y, Mat.Steam); return true; }
             if (Material.All[mat[i]].melts != Mat.Air && Melt(x, y, 3, .5f)) return true;
-            if (Material.All[mat[i]].burns != 0 || m == Mat.Fumes || m == Mat.Gunpowder) { Ignite(x, y); return true; }
+            if (Material.All[mat[i]].burns != 0 || m == Mat.Fumes || m is Mat.Gunpowder or Mat.Guano) { Ignite(x, y); return true; }
             Heat(x, y); return false;
         }
 
@@ -284,6 +284,7 @@ namespace Core
         // uranium in the air gives it off all the time, a little; a diamond that has taken some shines for a while
         void Glows(int x, int y, int i)
         {
+            if (mat[i] == (byte)Mat.GoldSet) { Firm(x, y, i); return; }
             if (mat[i] == (byte)Mat.Diamond) { if (life[i] != 0) { Wake(x, y); if (Chance() < .6f) life[i]--; } return; }
             if (life[i] != 0) { Wake(x, y); if (Chance() < .5f) life[i]--; }
             for (int k = 0; k < 8; k++)

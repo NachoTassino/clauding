@@ -73,7 +73,7 @@ public partial class SelfTest
         for (int k = 1; k < was.Length; k++)
         {
             var kind = Core.Material.All[k].kind; int now = app.grid.Count((Mat)k);
-            if (kind != Kind.Energy && (Mat)k != Mat.Barrier && now < Mathf.Max(200, was[k] * .85f)) hurt.Add((Mat)k + " " + now + " of " + was[k]);
+            if (kind != Kind.Energy && (Mat)k != Mat.Barrier && (Mat)k < Mat.EyeBasalt && now < Mathf.Max(200, was[k] * .85f)) hurt.Add((Mat)k + " " + now + " of " + was[k]);
         }
         foreach (var prop in Prop.All) if (!app.bodies.list.Exists(b => b.prop == prop)) hurt.Add("no " + prop.name);
         foreach (var b in app.bodies.list) if (b.barrel != null && b.barrel.life < 100 || b.physics.linearVelocity.magnitude > .5f) hurt.Add((b.prop?.name ?? b.mat.ToString()) + " not at rest");

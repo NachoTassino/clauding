@@ -7,7 +7,7 @@ using Engine;
 // table, already changed by the modules of its shot: see Sim/Weapons
 public partial class Shots
 {
-    public class Shot { public Vector2 at, speed, from; public int age, life, bounced; public float gone, began, left; public Projectile kind; public List<Thrown> then; public HashSet<object> through; public List<byte> bag; public List<int> built; public Actor by; internal bool left_, stuck; internal int held; internal float phased; }      // by: whose it is; nobody, his; held, stuck, phased: see Twist; left_: his, it has gone out of him, and can hurt him
+    public class Shot { public Vector2 at, speed, from; public int age, life, bounced; public float gone, began, left; public Projectile kind; public List<Thrown> then; public HashSet<object> through; public List<byte> bag; public List<int> built; public Actor by; internal bool left_, stuck; internal int held; internal float phased; internal int sprung; }      // by: whose it is; nobody, his; held, stuck, phased: see Twist; left_: his, it has gone out of him, and can hurt him
     struct Hit { public Shot s; public Vector2 at, way; public float fast; public int x, y; public Bodies.Body on; public bool ends; }
     public readonly List<Shot> list = new List<Shot>(); public System.Func<float, float, bool> veiled;      // where any of them ends, though nothing stands there: see App.Veiled
     readonly List<(Vector2 at, int r, int age, Color hue)> rings = new List<(Vector2, int, int, Color)>();      // of those that go off
@@ -23,7 +23,8 @@ public partial class Shots
     }
     public float Reached { get { float x = 0; foreach (var s in list) x = Mathf.Max(x, s.at.x); return x; } }      // the furthest to the right: for the self-test
     public float Height => list.Count == 0 ? 0 : list[0].at.y;
-    const float Wet = .7f;                     // how much of its way it makes under a liquid; out of it, it goes on as before
+    public readonly List<(Vector2 at, Mat of)> met = new List<(Vector2, Mat)>();      // what of the ground they struck in this step (see Kinds.cs)
+    const float Wet = .7f, Slow = .35f;                     // how much of its way it makes under a liquid; out of it, it goes on as before
     const int Fields = 12;
     const int Most = 400;                      // shortcut: past so many in the air no trigger lets go what it carries, raise it if chains that long are wanted
 
@@ -96,7 +97,7 @@ public partial class Shots
         // all of them move before any of them breaks something, so that those that come together strike the same thing
         var hits = new List<Hit>(); var carried = new List<(Vector2 at, Vector2 way, List<Thrown> what, Actor by)>();
         void Last(Shot s) { if (s.kind.last && s.then != null) { carried.Add((s.at, s.speed.normalized, s.then, s.by)); s.then = null; } }      // it ends by itself
-        paths.Clear(); for (int i = list.Count - 1; i >= 0; i--)
+        paths.Clear(); met.Clear(); for (int i = list.Count - 1; i >= 0; i--)
         {
             var s = list[i]; var p = s.kind; var was = s.at;
             if (s.held > 0) { if (--s.held % 5 == 0) Burst(exhaust, s.at, 1, Hue(p)); continue; }
@@ -120,12 +121,18 @@ public partial class Shots
             int hops = Mathf.Max(1, Mathf.CeilToInt(s.speed.magnitude)); bool ends = false; float hop = s.speed.magnitude / hops;
             for (int k = 0; k < hops && !ends; k++)
             {
-                bool under = Under(grid, s); float part = under ? Wet : 1; var to = s.at + s.speed / hops * part; int x = Mathf.FloorToInt(to.x), y = Mathf.FloorToInt(to.y);
+                bool under = Under(grid, s); float part = under ? grid.Get(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y)) == Mat.SlowAmber ? Slow : Wet : 1; var to = s.at + s.speed / hops * part; int x = Mathf.FloorToInt(to.x), y = Mathf.FloorToInt(to.y);
                 // a drop is one with the first pool it gets to; past loose ones, as those before it, it goes on
                 if (p.look == Projectile.Look.Drop && s.gone > 2 && Pool(grid, x, y)) { ends = true; hits.Add(Now(x, y, null, true)); break; }
                 // (what he stands before is behind the muzzle too)
                 if (veiled != null && veiled(to.x, to.y)) { ends = true; Ring(to, 6, 0xc890ff); break; }
                 bool wall = Stops(grid, to.x, to.y) && !(grid.Behind(x, y) && (to - s.from).sqrMagnitude < 144), wet = p.twist.skims && !wall && grid.KindAt(x, y) == Kind.Liquid && grid.KindAt(Mathf.FloorToInt(s.at.x), Mathf.FloorToInt(s.at.y)) != Kind.Liquid;
+                // silk takes its strength from it, a little in each cell, until it stays there; off cartilage it springs
+                if (wall && p.look != Projectile.Look.Drop && !grid.Holds(x, y))
+                {
+                    var of = grid.Get(x, y); if (of == Mat.Silk) { wall = false; s.speed *= .82f; if (s.speed.magnitude < s.began * .22f || s.speed.magnitude < .3f) { ends = true; if (p.blast > 0 || p.amount > 0 || p.act != Act.None) hits.Add(Now(x, y, null, true)); break; } }
+                    else if (of == Mat.Cartilage && !p.waits && !p.twist.sticks && s.sprung < 4) { s.sprung++; s.speed = Off(grid, s.at, s.speed) * .92f; s.gone = 0; met.Add((s.at, of)); Burst(exhaust, s.at, 1, Hue(p)); continue; }
+                }
                 if (wall && s.phased < p.twist.phases && grid.Get(x, y) != Mat.Sill && bodies.Holding(x, y) is not { Lives: true }) { s.phased += hop * part; wall = false; }
                 if (wall || wet)
                 {
@@ -161,7 +168,7 @@ public partial class Shots
         foreach (var h in hits)
         {
             var p = h.s.kind; bool bites = h.ends || p.gnaws;
-            bool drop = p.look == Projectile.Look.Drop;
+            bool drop = p.look == Projectile.Look.Drop; if (!drop && grid.In(h.x, h.y) && h.on == null) met.Add((h.at, grid.Get(h.x, h.y)));
             if (!drop && !p.sprays) struck.Add((h.at, bites ? p.hole : 0));
             if (p.blast == 0) Burst(exhaust, h.at, drop ? 0 : p.sprays ? 1 : bites ? 4 : 2, Hue(p));
             if (!drop && (!p.sprays || Random.value < .3f) && grid.In(h.x, h.y) && Stops(grid, h.x, h.y)) Burst(exhaust, h.at, 2, App.Colour((byte)grid.Get(h.x, h.y), 128));         // and of what it strikes

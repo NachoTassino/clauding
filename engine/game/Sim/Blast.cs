@@ -42,6 +42,8 @@ namespace Core
         void SetOff(int x, int y)
         {
             if (mat[y * W + x] == (byte)Mat.Sodium) { Set(x, y, Mat.Air); Detonate(x, y, 7 + (int)(Roll() % 6), Mat.Air, 0, Mat.Fire); return; }
+            // petrified guano goes off a lump at a time, and that sets off the next
+            if (mat[y * W + x] == (byte)Mat.Guano) { for (int v = -4; v <= 4; v++) for (int u = -4; u <= 4; u++) if (u * u + v * v <= 17 && Get(x + u, y + v) == Mat.Guano && !held[(y + v) * W + x + u]) Set(x + u, y + v, Mat.Air); Set(x, y, Mat.Air); Detonate(x, y, 13 + (int)(Roll() % 6), Mat.Air, 0, Mat.Fire); return; }
             int cx = x, cy = y, ax = x, ay = y, wide = 0;
             for (int size = 4; size <= 17; size++)
             {
@@ -104,7 +106,7 @@ namespace Core
                     for (int dx = -r - 3; dx <= r + 3; dx++)
                         if (dx * dx + dy * dy > r * r && dx * dx + dy * dy <= (r + 3) * (r + 3))
                         {
-                            if (Get(cx + dx, cy + dy) == Mat.Gunpowder) { Fuse((cy + dy) * W + cx + dx, dx, dy); Wake(cx + dx, cy + dy); }
+                            if (Get(cx + dx, cy + dy) is Mat.Gunpowder or Mat.Guano) { Fuse((cy + dy) * W + cx + dx, dx, dy); Wake(cx + dx, cy + dy); }
                             else if (Chance() < .1f) Ignite(cx + dx, cy + dy);
                         }
 
@@ -142,7 +144,7 @@ namespace Core
                 // it is gone, with no rubble (asked for); a little of the energy is left in its place. But of gold a third flies as dust, that is his
                 float roll = Chance();
                 if (m == Mat.Gold && roll < .35f) { Set(x, y, Mat.GoldDust); Throw(x, y, dx, dy, .8f + 1.4f * Chance()); }
-                else Set(x, y, m == Mat.Crystal && roll < .35f ? Mat.Spark : roll < .10f ? energy : roll < .14f && energy == Mat.Fire ? Mat.Smoke : Mat.Air);
+                else { var left = held[i] ? Mat.Air : Broken(x, y, i); Set(x, y, left != Mat.Air ? left : m == Mat.Crystal && roll < .35f ? Mat.Spark : roll < .10f ? energy : roll < .14f && energy == Mat.Fire ? Mat.Smoke : Mat.Air); if (left != Mat.Air) Throw(x, y, dx, dy, .4f + Chance()); }
             }
             else if (kind == Kind.Powder || kind == Kind.Liquid)
             {
@@ -260,7 +262,7 @@ namespace Core
         // what goes off is lit, and goes the later the further it is: so one is seen to follow another along a trail
         void Fuse(int i, float dx, float dy)
         {
-            if ((mat[i] == (byte)Mat.Gunpowder || mat[i] == (byte)Mat.Sodium) && life[i] == 0) life[i] = (byte)(2 + Roll() % 3 + (int)(.7f * Math.Sqrt(dx * dx + dy * dy)));
+            if (mat[i] is (byte)Mat.Gunpowder or (byte)Mat.Sodium or (byte)Mat.Guano && life[i] == 0) life[i] = (byte)(2 + Roll() % 3 + (int)(.7f * Math.Sqrt(dx * dx + dy * dy)));
         }
 
         // the wave of an explosion goes over the ground, further than what it breaks: between the distances `from` and `to` it lifts what lies loose, the less the further

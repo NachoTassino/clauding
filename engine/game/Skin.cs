@@ -18,6 +18,8 @@ public static class Skin
     public static Color32 Colour(int mat, byte tone) => colours[mat][tone];
 
     static string Folder => System.IO.Path.Combine(AppContext.BaseDirectory, "art", "textures");
+    // a picture that is no material's: another state of one
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Color32[]> others = new System.Collections.Concurrent.ConcurrentDictionary<string, Color32[]>(); public static Color32[] Also(string name) => others.GetOrAdd(name, n => Texture2D.Load(System.IO.Path.Combine(Folder, n + ".png"))?.GetPixels32() ?? new Color32[W * H]);
     // called once at the start
     public static void Make()
     {

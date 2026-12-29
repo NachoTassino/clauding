@@ -12,11 +12,11 @@ namespace Core
         {
             Mat.Lava => Lava(x, y), Mat.Acid => Acid(x, y), Mat.Molecular => Acid(x, y), Mat.Alloy => Blend(x, y, i), _ when Material.All[(int)m].sets != Mat.Air => Molten(x, y, i),
             Mat.Freezing => Freezing(x, y), Mat.Cement => Cement(x, y, i), Mat.Salt => Salt(x, y), Mat.Sodium => Sodium(x, y, i),
-            Mat.Soil => Soil(x, y), Mat.Snow => Snow(x, y), Mat.Phosphorus => Phosphorus(x, y, i),
+            _ when m >= Mat.Ichor => Spills_(x, y, i, m), Mat.Soil => Soil(x, y), Mat.Snow => Snow(x, y), Mat.Phosphorus => Phosphorus(x, y, i),
             _ => false
         };
 
-        static bool Wet(Mat m) => m == Mat.Water || m == Mat.Brine || m == Mat.Blood;
+        static bool Wet(Mat m) => m == Mat.Water || m == Mat.Brine || m == Mat.Blood || m == Mat.Holy;
 
         // loose earth lying in water packs, in a second or two
         bool Soil(int x, int y)
@@ -191,7 +191,7 @@ namespace Core
         {
             if (!In(x, y)) return;
             var there = (Mat)mat[y * W + x];
-            if (there == Mat.Fumes || there == Mat.Gunpowder) Ignite(x, y);
+            if (there is Mat.Fumes or Mat.Gunpowder or Mat.Guano) Ignite(x, y);
             else if ((there == Mat.Ice || there == Mat.Snow) && Chance() < .4f) Set(x, y, Mat.Water);
             else if (there == Mat.Clay) { if (Chance() < .08f) Set(x, y, Mat.Rock); }
             else if (there == Mat.Molecular && Chance() < .05f) Set(x, y, Mat.AcidVapour);

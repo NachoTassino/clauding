@@ -608,6 +608,8 @@ public partial class Bodies
             b.shut = b.joined != 0 && Tight(b);
             b.physics.ApplyForceToCenter(new Vector2(0, b.physics.mass * Gravity), true);
         }
+        // of the stone that hangs in the air: nothing pulls it down, and it comes to rest where it is
+        if (b.mat == Mat.Hover && !b.Still && !b.hung) { b.physics.ApplyForceToCenter(new Vector2(0, b.physics.mass * Gravity), false); b.physics.linearVelocity *= .97f; b.physics.angularVelocity *= .96f; }
         // what is much lighter than the liquid is braked by the liquid it puts aside, not by the little it weighs, or it would bob for ever: as much as wood in water
         float brake = Mathf.Max(b.wet, push / b.physics.mass / 1.6f);
         b.physics.linearDamping = 2.5f * brake;
