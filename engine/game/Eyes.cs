@@ -7,11 +7,13 @@ using Engine;
 using Vector3 = Engine.Vector3;
 
 // The eyes of the eye basalt. Each lives by itself: shut nearly always, once in a while it opens, looks one way and another, and shuts again, whoever goes by. Only when he comes as near as `Range` does it see him:
-// it opens, its pupil closes to a thread and trembles, and it goes after him; and those about it, slowly, one after another, take it from it, as far as `Spreads` from him. Let be, they calm down little by little. All of it only drawn: nothing in the game goes by it.
+// it opens, its pupil closes to a thread and trembles, and it goes after him; and those about it, one after another, take it from it. As long as
+// any of them has him in sight, all that are upset see further and further, up to `Grows` over what they do at peace, and so more and more join in. It is over only when he is out of the sight of every one of them. All of it only drawn: nothing in the game goes by it.
 // The stone, with them shut, what is behind their lids and where each is are made in taller/ojos
 public partial class App
 {
-    internal const float Range = 80, Spreads = 2 * Range, Next = 95;      // cells: from him to the middle of an eye that sees him; to that of the last that is told; and between one and those it tells
+    internal const float Range = 80, Grows = 3, Widest = Range * (1 + Grows), Next = 95;      // cells: how far one at peace sees him; how much further they get to, upset (3: 300 % more), and so how far; and how far one is, at first, from those it tells
+    internal float sight_ = Range;                        // how far those that are upset see him now
     internal readonly struct Eye_ { public readonly int x, y, a, h; public readonly float lean; public Eye_(string[] s) { x = int.Parse(s[0]); y = int.Parse(s[1]); a = int.Parse(s[2]); h = int.Parse(s[3]); lean = float.Parse(s[4], CultureInfo.InvariantCulture); } }      // in the texture: its middle, half its width, its height, how it leans
     static readonly Lazy<Eye_[]> eyes_ = new Lazy<Eye_[]>(() => { string file = Path.Combine(AppContext.BaseDirectory, "art", "textures", "EyeBasalt.txt"); return File.Exists(file) ? Array.ConvertAll(File.ReadAllLines(file), l => new Eye_(l.Split(' '))) : Array.Empty<Eye_>(); });
     // how upset each is, 0 to 1, for how many steps he has been near, or another has been telling it, and which of the two; by which piece of the world, as the texture comes round, and which of its eyes. Those at peace are not in it
@@ -22,22 +24,26 @@ public partial class App
     bool Whole_(int x, int y) => grid.In(x, y) && grid.mat[y * W + x] == (byte)Mat.EyeBasalt && !grid.held[y * W + x];
     void Watch()
     {
-        var (cx, cy) = Corner; var he = Heart; var all = eyes_.Value; int hx = (int)he.x + cx, hy = (int)he.y + cy; const int R = (int)Spreads; about_.Clear(); tell_.Clear();
+        var (cx, cy) = Corner; var he = Heart; var all = eyes_.Value; int hx = (int)he.x + cx, hy = (int)he.y + cy; const int R = (int)Widest; about_.Clear(); bool any = false; tell_.Clear();
         if (!player.Dead) for (int ty = Tile(hy - R); ty <= Tile(hy + R); ty++) for (int tx = Tile(hx - R); tx <= Tile(hx + R); tx++) for (int k = 0; k < all.Length; k++)
         {
-            int dx = tx * 512 + all[k].x - hx, dy = ty * 512 + all[k].y - hy, far = dx * dx + dy * dy; if (far > R * R || !Whole_(hx + dx - cx, hy + dy - cy)) continue; bool sees = far <= Range * Range; about_.Add(((tx, ty, k), dx, dy, sees)); if (sees) tell_.Add(about_.Count - 1);
+            int dx = tx * 512 + all[k].x - hx, dy = ty * 512 + all[k].y - hy, far = dx * dx + dy * dy; if (far > R * R || !Whole_(hx + dx - cx, hy + dy - cy)) continue; if (far > sight_ * sight_) continue; bool sees = far <= Range * Range || upset.TryGetValue((tx, ty, k), out var was) && was.x > .8f; about_.Add(((tx, ty, k), dx, dy, sees)); if (sees) { tell_.Add(about_.Count - 1); any |= was_(tx, ty, k); }
         }
-        // from those that see him to those about them, as each gets upset: who is told by nobody who sees him calms down, so that they do not keep one another awake
+        bool was_(int tx, int ty, int k) => upset.TryGetValue((tx, ty, k), out var u) && u.x > .8f;
+        // slowly at first, and then faster; and back to what it was once he is out of the sight of all
+        sight_ = any ? Mathf.Min(Widest, sight_ + .35f + .5f * (sight_ - Range) / (Widest - Range)) : Range;
+        // from those that see him to those about them, as each gets upset; and the further they see, the further they tell, or a gap between them would stop it
+        float next = Next * (1 + .8f * (sight_ - Range) / (Widest - Range));
         if (tell_.Count > 0) for (int n = 0; n < tell_.Count; n++)
         {
-            var (key, dx, dy, _) = about_[tell_[n]]; if (!upset.TryGetValue(key, out var u) || u.x < .8f) continue; for (int k = 0; k < about_.Count; k++) { var o = about_[k]; if (o.told || (o.dx - dx) * (o.dx - dx) + (o.dy - dy) * (o.dy - dy) > Next * Next) continue; about_[k] = (o.key, o.dx, o.dy, true); tell_.Add(k); }
+            var (key, dx, dy, _) = about_[tell_[n]]; if (!upset.TryGetValue(key, out var u) || u.x < .8f) continue; for (int k = 0; k < about_.Count; k++) { var o = about_[k]; if (o.told || (o.dx - dx) * (o.dx - dx) + (o.dy - dy) * (o.dy - dy) > next * next) continue; about_[k] = (o.key, o.dx, o.dy, true); tell_.Add(k); }
         }
         if (tell_.Count == 0 && upset.Count == 0) return;
         foreach (var (key, dx, dy, told) in about_) if (told)
         {
             bool sees = dx * dx + dy * dy <= Range * Range; upset.TryGetValue(key, out var u); int near = u.sees == sees || u.x > 0 ? u.near + 1 : 1; float lot = Skin.Hash(key.tx * 53 + key.k, key.ty, 977);
             // (not all of them at once: seeing him, in a moment; told, after a while, and slowly)
-            upset[key] = (sees ? near > lot * 18 ? Mathf.Min(1, u.x + .09f) : u.x : near > 80 + lot * 110 ? Mathf.Min(1, u.x + .013f) : u.x, near, sees);
+            upset[key] = (sees ? near > lot * 13 ? Mathf.Min(1, u.x + .12f) : u.x : near > 60 + lot * 82 ? Mathf.Min(1, u.x + .0173f) : u.x, near, sees);
         }
         tell_.Clear(); foreach (var a in about_) if (a.told) told_.Add(a.key); calm_.Clear(); foreach (var key in upset.Keys) if (!told_.Contains(key)) calm_.Add(key); told_.Clear();
         foreach (var key in calm_) { float x = upset[key].x - .014f; if (x <= 0) upset.Remove(key); else upset[key] = (x, 0, false); }

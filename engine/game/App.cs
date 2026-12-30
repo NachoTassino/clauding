@@ -99,7 +99,7 @@ public partial class App : Script
     Cells peopled; System.Action peoples;            // the room they are in, and what puts them there once it is made
     public void Reset()
     {
-        level = null; hall = null; healing.Clear(); upset.Clear(); marks.Clear(); flares.Clear(); painted.Forget(); Fit(); if (plan == Station) Sized(Wide, High); else if (plan == LevelOne) Sized(Level.W, Level.H); else if (plan == null) Sized(5400, 484);
+        level = null; hall = null; healing.Clear(); upset.Clear(); sight_ = Range; marks.Clear(); flares.Clear(); painted.Forget(); Fit(); if (plan == Station) Sized(Wide, High); else if (plan == LevelOne) Sized(Level.W, Level.H); else if (plan == null) Sized(5400, 484);
         bodies?.Clear(); signs.Clear(); kept.Clear();
         sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots(); waves.Clear();
         grid = new Cells(W, H, 7);
