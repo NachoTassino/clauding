@@ -7,32 +7,42 @@ using Engine;
 using Vector3 = Engine.Vector3;
 
 // The eyes of the eye basalt. Each lives by itself: shut nearly always, once in a while it opens, looks one way and another, and shuts again, whoever goes by. Only when he comes as near as `Range` does it see him:
-// it opens, its pupil closes to a thread and trembles, and it goes after him; let be, it calms down little by little. All of it only drawn: nothing in the game goes by it.
+// it opens, its pupil closes to a thread and trembles, and it goes after him; and those about it, slowly, one after another, take it from it, as far as `Spreads` from him. Let be, they calm down little by little. All of it only drawn: nothing in the game goes by it.
 // The stone, with them shut, what is behind their lids and where each is are made in taller/ojos
 public partial class App
 {
-    internal const float Range = 80;                      // cells from him to the middle of an eye
+    internal const float Range = 80, Spreads = 2 * Range, Next = 95;      // cells: from him to the middle of an eye that sees him; to that of the last that is told; and between one and those it tells
     internal readonly struct Eye_ { public readonly int x, y, a, h; public readonly float lean; public Eye_(string[] s) { x = int.Parse(s[0]); y = int.Parse(s[1]); a = int.Parse(s[2]); h = int.Parse(s[3]); lean = float.Parse(s[4], CultureInfo.InvariantCulture); } }      // in the texture: its middle, half its width, its height, how it leans
     static readonly Lazy<Eye_[]> eyes_ = new Lazy<Eye_[]>(() => { string file = Path.Combine(AppContext.BaseDirectory, "art", "textures", "EyeBasalt.txt"); return File.Exists(file) ? Array.ConvertAll(File.ReadAllLines(file), l => new Eye_(l.Split(' '))) : Array.Empty<Eye_>(); });
-    // how upset each is, 0 to 1, and for how many steps he has been near; by which piece of the world, as the texture comes round, and which of its eyes. Those at peace are not in it
-    internal readonly Dictionary<(int tx, int ty, int k), (float x, int near)> upset = new Dictionary<(int, int, int), (float, int)>(); readonly List<(int, int, int)> done_ = new List<(int, int, int)>();
-    static int Tile(int a) => a >> 9;
+    // how upset each is, 0 to 1, for how many steps he has been near, or another has been telling it, and which of the two; by which piece of the world, as the texture comes round, and which of its eyes. Those at peace are not in it
+    internal readonly Dictionary<(int tx, int ty, int k), (float x, int near, bool sees)> upset = new Dictionary<(int, int, int), (float, int, bool)>(); readonly List<((int tx, int ty, int k) key, int dx, int dy, bool told)> about_ = new List<((int, int, int), int, int, bool)>(); readonly List<int> tell_ = new List<int>();
+    static int Tile(int a) => a >> 9; internal Engine.Vector2 Where((int tx, int ty, int k) key) { var (cx, cy) = Corner; return new Engine.Vector2(key.tx * 512 + eyes_.Value[key.k].x - cx, key.ty * 512 + eyes_.Value[key.k].y - cy); }
 
     // (one whose middle is gone, dug or covered, is an eye no more)
     bool Whole_(int x, int y) => grid.In(x, y) && grid.mat[y * W + x] == (byte)Mat.EyeBasalt && !grid.held[y * W + x];
     void Watch()
     {
-        var (cx, cy) = Corner; var he = Heart; var all = eyes_.Value; int hx = (int)he.x + cx, hy = (int)he.y + cy; const int R = (int)Range;
+        var (cx, cy) = Corner; var he = Heart; var all = eyes_.Value; int hx = (int)he.x + cx, hy = (int)he.y + cy; const int R = (int)Spreads; about_.Clear(); tell_.Clear();
         if (!player.Dead) for (int ty = Tile(hy - R); ty <= Tile(hy + R); ty++) for (int tx = Tile(hx - R); tx <= Tile(hx + R); tx++) for (int k = 0; k < all.Length; k++)
         {
-            int dx = tx * 512 + all[k].x - hx, dy = ty * 512 + all[k].y - hy; if (dx * dx + dy * dy > R * R || upset.ContainsKey((tx, ty, k)) || !Whole_(hx + dx - cx, hy + dy - cy)) continue; upset[(tx, ty, k)] = (0, 0);
+            int dx = tx * 512 + all[k].x - hx, dy = ty * 512 + all[k].y - hy, far = dx * dx + dy * dy; if (far > R * R || !Whole_(hx + dx - cx, hy + dy - cy)) continue; bool sees = far <= Range * Range; about_.Add(((tx, ty, k), dx, dy, sees)); if (sees) tell_.Add(about_.Count - 1);
         }
-        if (upset.Count == 0) return; done_.Clear(); done_.AddRange(upset.Keys); foreach (var key in done_)
+        // from those that see him to those about them, as each gets upset: who is told by nobody who sees him calms down, so that they do not keep one another awake
+        if (tell_.Count > 0) for (int n = 0; n < tell_.Count; n++)
         {
-            var (tx, ty, k) = key; var (x, near) = upset[key]; float dx = tx * 512 + all[k].x - hx, dy = ty * 512 + all[k].y - hy; bool sees = !player.Dead && dx * dx + dy * dy <= Range * Range; near = sees ? near + 1 : 0;
-            if (near > k * 7 % 18) x = Mathf.Min(1, x + .09f); else if (!sees) x -= .014f; if (x <= 0 && !sees) upset.Remove(key); else upset[key] = (Mathf.Max(0, x), near);      // (not all of them at once)
+            var (key, dx, dy, _) = about_[tell_[n]]; if (!upset.TryGetValue(key, out var u) || u.x < .8f) continue; for (int k = 0; k < about_.Count; k++) { var o = about_[k]; if (o.told || (o.dx - dx) * (o.dx - dx) + (o.dy - dy) * (o.dy - dy) > Next * Next) continue; about_[k] = (o.key, o.dx, o.dy, true); tell_.Add(k); }
         }
+        if (tell_.Count == 0 && upset.Count == 0) return;
+        foreach (var (key, dx, dy, told) in about_) if (told)
+        {
+            bool sees = dx * dx + dy * dy <= Range * Range; upset.TryGetValue(key, out var u); int near = u.sees == sees || u.x > 0 ? u.near + 1 : 1; float lot = Skin.Hash(key.tx * 53 + key.k, key.ty, 977);
+            // (not all of them at once: seeing him, in a moment; told, after a while, and slowly)
+            upset[key] = (sees ? near > lot * 18 ? Mathf.Min(1, u.x + .09f) : u.x : near > 80 + lot * 110 ? Mathf.Min(1, u.x + .013f) : u.x, near, sees);
+        }
+        tell_.Clear(); foreach (var a in about_) if (a.told) told_.Add(a.key); calm_.Clear(); foreach (var key in upset.Keys) if (!told_.Contains(key)) calm_.Add(key); told_.Clear();
+        foreach (var key in calm_) { float x = upset[key].x - .014f; if (x <= 0) upset.Remove(key); else upset[key] = (x, 0, false); }
     }
+    readonly HashSet<(int, int, int)> told_ = new HashSet<(int, int, int)>(); readonly List<(int, int, int)> calm_ = new List<(int, int, int)>();
 
     // by itself, at that step: how open it is, and where it looks, -1 to 1 each way
     static float Eased(float k) { k = Mathf.Clamp01(k); return k * k * (3 - 2 * k); }
