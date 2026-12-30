@@ -6,3 +6,4 @@ Los sonidos se hacen por capas físicas, sin muestras de nadie: ruido que se apa
 - `node muestras.mjs <carpeta> [cuáles] [livianos|fftup|metal|bola|zumbido|soplo|pesados]`: los `.wav` para escuchar y sus números.
 - `node ver.mjs <salida.png> <segundos> <archivos.wav>`: cómo se ven, para revisarlos sin oírlos.
 - `node pagina.mjs <módulo> <carpeta> <título> <texto> <anterior.wav> <anterior solo.wav> <su nombre>`: la página para compararlos.
+- `node escuchar.mjs <sonidos> [-- "pregunta"]`: Gemini los escucha y dice qué oye. La clave va en `GEMINI_API_KEY` o en `.gemini-key` de tu carpeta de usuario, nunca acá.
