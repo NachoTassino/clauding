@@ -7,7 +7,7 @@ using Random = Engine.Random;
 using Vector2 = Engine.Vector2;
 using Vector3 = Engine.Vector3;
 
-// What the stones and liquids of the four kinds of place do beyond the grid (what they do in it is in Sim/Places.cs), and how those that are not still look: eyes that open, signs that light up, veins that beat, stars that go at another pace.
+// What the stones and liquids of the four kinds of place do beyond the grid (what they do in it is in Sim/Places.cs), and how those that are not still look: signs that light up, veins that beat, stars that go at another pace.
 // All of it by the cells there are of each: where there are none, nothing is done
 public partial class App
 {
@@ -16,7 +16,7 @@ public partial class App
 
     void Settles()
     {
-        var (cx, cy) = Corner;
+        Watch(); var (cx, cy) = Corner;
         if (grid.cries.Count > 0) { var (x, y) = grid.cries[0]; if (steps - cried > 25) { cried = steps; actors.Noise(new Vector2(x, y), 2.6f, null); Noise("enemigo_alerta", new Vector2(x, y), 1.3f); shots.Ring(new Vector2(x, y), 60, 0xd8d4d0); } grid.cries.Clear(); }
         foreach (var (x, y) in grid.hatched) { int many = 0; foreach (var a in actors.list) if (!a.Dead && a.type.id == "larva" && Mathf.Abs(a.x - x) < 500) many++; if (many < 10 && actors.Add(ActorType.Of("larva"), new Vector2(x, y)) is Actor born) { born.held = 14; Noise("impacto", new Vector2(x, y), .6f); } } grid.hatched.Clear();
         foreach (int i in grid.wounds) if (healing.Count < 20000) healing.Add((i % W + cx, i / W + cy, steps)); grid.wounds.Clear(); Heals(cx, cy);
@@ -61,11 +61,11 @@ public partial class App
     }
 
     // ---- how they look
-    static readonly SearchValues<byte> Lively = SearchValues.Create(new[] { (byte)Mat.EyeBasalt, (byte)Mat.Rune, (byte)Mat.VoidGlass, (byte)Mat.LivingRock, (byte)Mat.Muscle, (byte)Mat.StarIron, (byte)Mat.Hemolymph });
+    static readonly SearchValues<byte> Lively = SearchValues.Create(new[] { (byte)Mat.Rune, (byte)Mat.VoidGlass, (byte)Mat.LivingRock, (byte)Mat.Muscle, (byte)Mat.StarIron, (byte)Mat.Hemolymph });
     readonly List<(int x, int y, bool dead)> hearts = new List<(int, int, bool)>();
     void Placed(int from, int to, int low, int top)
     {
-        var mat = grid.mat; var he = Heart; var (cx, cy) = Corner; var view = eye ?? he; int sx = Mathf.RoundToInt((view.x + cx) * .45f), sy = Mathf.RoundToInt((view.y + cy) * .45f); float beat = steps * .098f;
+        var mat = grid.mat; var he = Heart; var (cx, cy) = Corner; var view = eye ?? he; int sx = Mathf.RoundToInt((view.x + cx) * .45f), sy = Mathf.RoundToInt((view.y + cy) * .45f); float beat = steps * .098f; Looks_(from, to, low, top);
         Crew.For(low, top, y =>
         {
             var row = new ReadOnlySpan<byte>(mat, y * W + from, to - from); for (int at = 0; at < row.Length; at++)
@@ -73,12 +73,6 @@ public partial class App
                 int next = row[at..].IndexOfAny(Lively); if (next < 0) return; at += next; int x = from + at, i = y * W + x; if (grid.held[i]) continue; int t = (y & 511) << 9 | x & 511;
                 switch ((Mat)row[at])
                 {
-                    case Mat.EyeBasalt:
-                    {
-                        // they open as he comes near, and look at him
-                        float dx = he.x - x, dy = he.y - y, far = Mathf.Sqrt(dx * dx + dy * dy), open = Mathf.Clamp01((150 - far) / 26); if (open <= 0 || player.Dead) break; int gx = far < 1 ? 0 : Mathf.RoundToInt(dx / far), gy = far < 1 ? 0 : Mathf.RoundToInt(dy / far); var eyes = Skin.Also("EyeBasaltOpen"); var c = eyes[t]; if (c.g < 60) break; var g = eyes[(y - gy & 511) << 9 | x - gx & 511]; if (g.g >= 60 || g.r + g.g + g.b < 20) c = g;
-                        pixels[i] = Color32.Lerp(pixels[i], c, open); break;
-                    }
                     case Mat.Rune: { float lit = Mathf.Clamp01((95 - Mathf.Sqrt((he.x - x) * (he.x - x) + (he.y - y) * (he.y - y))) / 60); foreach (var f in flares) if (!f.twitch) { float a = f.x - cx - x, b = f.y - cy - y; lit = Mathf.Max(lit, Mathf.Clamp01((70 - Mathf.Sqrt(a * a + b * b)) / 30) * (1 - (steps - f.at) / 200f)); } if (lit > 0) pixels[i] = Color32.Lerp(pixels[i], Skin.Also("RuneLit")[t], lit); break; }
                     case Mat.VoidGlass: { var c = Skin.Colour((int)Mat.VoidGlass, Skin.At((int)Mat.VoidGlass, x + sx + 77, y + sy + 191)); if (c.r + c.g + c.b > 330) pixels[i] = Color32.Lerp(pixels[i], c, .9f); break; }
                     case Mat.LivingRock:

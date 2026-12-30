@@ -8,7 +8,7 @@ using Vector2 = Engine.Vector2;
 // The stones, liquids and fixed things of the four kinds of place: that each does what it is there for (CLASES.md says what). What all materials go through they go through by themselves, in the sections that cross them
 public partial class SelfTest
 {
-    void Kinds_() { Poured_(); Stones_(); Stained_(); Fixed_(); Halls_(); }
+    void Kinds_() { Poured_(); Stones_(); Stained_(); Fixed_(); Eyed_(); Halls_(); }
 
     static Cells Tub(int w = 120, int h = 90, uint seed = 3) { var g = new Cells(w, h, seed); for (int x = 0; x < w; x++) { g.Set(x, 0, Mat.Rock); g.Set(x, h - 1, Mat.Rock); } for (int y = 0; y < h; y++) { g.Set(0, y, Mat.Rock); g.Set(w - 1, y, Mat.Rock); } return g; }
 
@@ -81,6 +81,34 @@ public partial class SelfTest
         var n = Put("venas"); Fires(n, 6, 24); Is("the veins do not bleed", g.Count(Mat.Blood) > 20); var l = Put("pulmones"); int steam = 0; for (int i = 0; i < 480; i++) { app.Step(); steam = Math.Max(steam, g.Count(Mat.Steam)); } Is("the lungs give " + steam + " of steam", steam > 5); app.hall = null;
         foreach (var row in new[] { "tentaculos", "ojo-enterrado", "vertebras", "flor-manos", "grieta-cielo", "absorbidos", "corazon", "dentadura", "valvula", "costillar", "pulmones", "venas", "coloso", "anillos", "brasero", "mural", "arco-roto", "puerta-ciega", "saco-madre", "termitero", "caparazon", "despensa", "criadero", "embudo" }) Is("no " + row, Decor.Many(row) > 0);
         End_("what is fixed in them does what it is there for", wrong, "twenty-four kinds");
+    }
+
+    // the eyes of the eye basalt: shut nearly always, whoever goes by; and only near him do they see him
+    void Eyed_()
+    {
+        var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var g = app.grid; void Go(int n, int walk = 0) { for (int i = 0; i < n; i++) app.Step(walk); }
+        long open = 0, all = 0; int turns = 0; for (int k = 0; k < 40; k++) { bool was = false; for (int s = 0; s < 20000; s += 5) { var p = App.Peace((k % 3, k % 5, k), s); all++; if (p.open > .06f) open++; if (p.open > .06f && !was) turns++; was = p.open > .06f; Is("it looks past its edge", Mathf.Abs(p.gx) <= 1 && Mathf.Abs(p.gy) <= 1); } } float share = open / (float)all; Is("at peace open " + share.ToString("0.00") + " of the time", share is > .08f and < .25f); float each = 40 * 20000f / 60 / turns;
+        void Wall(int x) { Bare(); g = app.grid; app.actors = new Actors(app); app.hunted = false; app.immortal = true; Fill(g, Mat.EyeBasalt, 200, 64, 820, 400); app.player.MoveTo(x, 12); app.upset.Clear(); app.Follow(10); }
+        Wall(60); Go(120); Is("they see him from afar: " + app.upset.Count, app.upset.Count == 0); app.Draw(); int calm = 0; for (int i = 0; i < 40; i++) { Go(30); app.Draw(); calm = Math.Max(calm, app.Open_); } Is("none opens by itself", calm > 0);
+        app.player.MoveTo(500, 12); Go(60); int minds = 0; foreach (var u in app.upset.Values) if (u.x > .9f) minds++; Is("near him " + minds + " see him, of " + app.upset.Count, minds > 0 && minds == app.upset.Count); app.Draw(); int about = app.Open_; Is("those that see him are not open", about >= minds);
+        app.player.MoveTo(60, 12); Go(40); Is("they calm down at once", app.upset.Count > 0); Go(60); Is("they do not calm down", app.upset.Count == 0); app.player.MoveTo(500, 12); Go(30); Fill(g, Mat.Air, 200, 64, 820, 400); Go(5); app.Draw(); Is("where there is no stone there are eyes", app.Open_ == 0);
+        // how long all those of the screen take, upset
+        Wall(500); Go(60); for (int i = 0; i < 20; i++) app.Draw(); var clock = System.Diagnostics.Stopwatch.StartNew(); for (int i = 0; i < 60; i++) app.Draw(); double with = clock.Elapsed.TotalMilliseconds / 60; Fill(g, Mat.Folded, 200, 64, 820, 400); for (int i = 0; i < 20; i++) app.Draw(); clock.Restart(); for (int i = 0; i < 60; i++) app.Draw(); double none = clock.Elapsed.TotalMilliseconds / 60; Is("they take " + (with - none).ToString("0.0") + " ms a picture", with - none < 3);
+        if (Program.Said(Environment.GetCommandLineArgs(), "--halls") is string into)
+        {
+            // for whoever wants to see it: him going by, a picture every four steps, as bare colours
+            Directory.CreateDirectory(into); foreach (bool dark in new[] { false, true })
+            {
+                Wall(230); app.dark = dark; app.sight = new Sight(App.W, App.H); app.zoned = false; Go(1); const int Cw = 384, Ch = 232; using var file = File.Create(Path.Combine(into, dark ? "ojos-oscuro.raw" : "ojos.raw")); for (int n = 0; n < 190; n++)
+                {
+                    int walk = n is < 30 ? 0 : n < 50 ? 1 : n < 96 ? 0 : n < 122 ? 1 : 0; for (int s = 0; s < 4; s++) { app.target = new Vector2(app.player.X + 200, 60); app.Step(walk); app.Follow(1 / 60f); } app.Pose(4 / 60f); var shot = app.Seen_(n == 0 ? 40 : 1); var (vx, vy, scale) = app.View(); var p = shot.GetPixels32(); var fig = app.figure.picture.pixels; int hx = (int)app.player.X + Player.Wide / 2 - Figure.W / 2, hy = (int)app.player.Y - Figure.Below; var row = new byte[Cw * Ch * 3];
+                    for (int y = 0; y < Ch; y++) for (int x = 0; x < Cw; x++) { int X = 330 + x, Y = 2 + Ch - 1 - y; int px = (int)vx + X * scale + scale / 2, py = Screen.height - 1 - ((int)vy + (App.H - 1 - Y) * scale + scale / 2); var c = (uint)px < (uint)Screen.width && (uint)py < (uint)Screen.height ? p[py * Screen.width + px] : default; int u = X - hx, v = Y - hy; if ((uint)u < Figure.W && (uint)v < Figure.H && fig[v * Figure.W + u].a > 127) c = fig[v * Figure.W + u]; int i = (y * Cw + x) * 3; row[i] = c.r; row[i + 1] = c.g; row[i + 2] = c.b; }
+                    file.Write(row);
+                }
+                app.dark = false;
+            }
+        }
+        End_("the eyes are shut nearly always, and only near do they see him", wrong, "open " + share.ToString("0.00") + " of the time, every " + each.ToString("0") + " s; " + minds + " see him; " + (with - none).ToString("0.0") + " ms a picture");
     }
 
     // the four halls of the room: whole after a while, and with nobody in them the game goes at its pace. `--halls <folder>`: with pictures

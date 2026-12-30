@@ -27,6 +27,7 @@ public partial class App
         {
             var h = Halls[k]; int x0 = 8 + k * HallWide, x1 = x0 + HallWide - 1; Fill(x0, foot - HallFloor, x1, roof + 24, h.wall); Fill(x0 + 12, foot, x1 - 12, roof - 1, Mat.Air); for (int s = 0; s < 6; s++) { Fill(x0 + 536 + s * 86, foot - 28, x0 + 621 + s * 86, foot - 1, h.stones[s]); Fill(x0 + 12 + s * 174, roof, x0 + 185 + s * 174, roof + 15, h.stones[s]); signs.Add((x0 + 579 + s * 86, foot - 10, NameOf(h.stones[s]))); }
             for (int n = 0; n < h.pours.Length; n++) { int at = x0 + 22 + n * 78; var m = h.pours[n]; Fill(at - 4, foot - 36, at + 65, foot - 1, m == Mat.Gastric ? Mat.Bone : h.wall); Fill(at, foot - 32, at + 61, foot - 1, Mat.Air); Fill(at, foot - 32, at + 61, foot - 4, m); for (int y = foot - 32; y < foot - 3; y++) for (int x = at; x < at + 62; x++) grid.Wake(x, y); if (m is Mat.Spit or Mat.OldBlood or Mat.Ink) kept.Add((m, at, foot - 32, at + 61, foot - 4)); signs.Add((at + 31, foot + 14 + n % 2 * 12, NameOf(m))); }
+            if (k == 0) Fill(x0 + 12, roof - 58, x0 + 480, roof - 1, Mat.EyeBasalt);      // (enough of it to see its eyes)
             // in from below, and from one to the next
             Fill(x0 + 494, foot - HallFloor, x0 + 529, foot - 1, Mat.Air); if (k > 0) Fill(x0 - 12, foot, x0 + 11, foot + 60, Mat.Air); signs.Add((x0 + 512, foot - HallFloor - 14, h.name));
         }

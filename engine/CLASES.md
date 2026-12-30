@@ -10,13 +10,14 @@ Pedido y aprobado por el usuario el 2026-12-28. Seis piedras, seis líquidos y s
 - La tabla de materiales: `game/Sim/Materials.cs`. Lo que hacen en la grilla: `game/Sim/Places.cs` (sangrar, secarse, convertir, digerir, cuajar). Lo que excede la grilla y cómo se ven: `game/Kinds.cs` (gritos, larvas, piel que cierra, piezas que flotan, linfa, ojos, runas, venas).
 - Las manchas nuevas (marcado, velado, uno de ellos, envenenado): `game/Sim/Stains.cs`. Qué ven las criaturas: `game/Actors.cs`. La luz que se traga la piedra sin luz: `game/Glow.cs`. Seda y cartílago contra los disparos: `game/Shots.cs`.
 - Los decorados que hacen algo: `game/Fixtures.cs`. De qué son cuando se caen: `game/Falling.cs`.
+- Los ojos del basalto: `game/Eyes.cs`; su piedra se hace en `taller/ojos` (`python ojos.py ../../art/textures`).
 - Las texturas: `game/Paint/Classes.cs`; los modelos: `taller/estructuras/clases.js`.
 - Las pruebas: sección `Kinds`, en `game/KindsTest.cs`; con `--halls <carpeta>` y ventana, además saca fotos de las salas.
 
 ## Abismo
 Negro violáceo, turquesa frío, blanco hueso; sin rojo. La piedra parece saber que estás ahí.
 
-- **A1 Basalto de ojos** `EyeBasalt`: ojos chicos y amontonados, con párpados de piedra que se abren al acercarse y siguen al jugador.
+- **A1 Basalto de ojos** `EyeBasalt`: ojos separados, de cuatro tamaños, casi siempre cerrados: cerrado, el ojo es piedra con una sola línea. Cada tanto uno se abre, mira para un lado y para otro y se cierra, esté o no el jugador. Solo a 80 celdas de él lo ve (`Range`, en `game/Eyes.cs`): se abre, la pupila se achica a un hilo y tiembla, y lo sigue. Dan luz: se los ve de lejos en la oscuridad. Diseño del usuario (2026-12-30): fondo y reborde negros, arterias violetas, hendidura negra con un hilo blanco y luz violeta que se deshilacha en el vacío, sin iris ni pestañas.
 - **A2 Piedra sin luz** `Lightless`: se traga la luz de las lámparas cercanas; filo violeta.
 - **A3 Piedra plegada** `Folded` (A): capas dobladas en ángulos imposibles. La roca común de la clase.
 - **A4 Piedra cantora** `Singing`: agujeros de flauta; al romperla grita y atrae criaturas.

@@ -99,7 +99,7 @@ public partial class App : Script
     Cells peopled; System.Action peoples;            // the room they are in, and what puts them there once it is made
     public void Reset()
     {
-        level = null; hall = null; healing.Clear(); marks.Clear(); flares.Clear(); painted.Forget(); Fit(); if (plan == Station) Sized(Wide, High); else if (plan == LevelOne) Sized(Level.W, Level.H); else if (plan == null) Sized(5400, 484);
+        level = null; hall = null; healing.Clear(); upset.Clear(); marks.Clear(); flares.Clear(); painted.Forget(); Fit(); if (plan == Station) Sized(Wide, High); else if (plan == LevelOne) Sized(Level.W, Level.H); else if (plan == null) Sized(5400, 484);
         bodies?.Clear(); signs.Clear(); kept.Clear();
         sketch.Clear(); grabbed = null; last = null; measured = null; shots = new Shots(); waves.Clear();
         grid = new Cells(W, H, 7);
@@ -696,7 +696,7 @@ public partial class App : Script
     }
     // for the trial: the room alone, by the card and without it, as it is now; how far apart they are, out of 255, and how many in a thousand are far
     // the room alone, as it is seen now
-    public Texture2D Seen_() { apart = true; for (int i = 0; i < 40; i++) Draw(); var (x, y, scale) = View(); Picture(x, y, scale); apart = false; return ScreenCapture.CaptureScreenshotAsTexture(); }
+    public Texture2D Seen_(int draws = 40) { apart = true; for (int i = 0; i < draws; i++) Draw(); var (x, y, scale) = View(); Picture(x, y, scale); apart = false; return ScreenCapture.CaptureScreenshotAsTexture(); }
     public (float mean, float far) Apart()
     {
         Color32[] Of(bool card) { bool was = Card.on; Card.on = card; Draw(); var (x, y, scale) = View(); Picture(x, y, scale); var p = ScreenCapture.CaptureScreenshotAsTexture().GetPixels32(); Card.on = was; return p; }

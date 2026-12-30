@@ -5,10 +5,10 @@ using static Brush;
 // The recipes of the four kinds of place that come after the first level: the abyss, flesh, the ancients and the nests. What each one is: CLASES.md
 public static partial class Textures
 {
-    // by name, until each is a material of its own: `--paint <folder> EyeBasalt,Hatchery`
+    // by name, until each is a material of its own: `--paint <folder> Folded,Hatchery`
     public static readonly Dictionary<string, Func<Sheet>> Classes = new Dictionary<string, Func<Sheet>>
     {
-        ["EyeBasalt"] = () => EyeBasalt(false), ["EyeBasaltOpen"] = () => EyeBasalt(true), ["Lightless"] = Lightless, ["Folded"] = Folded, ["Singing"] = Singing, ["VoidGlass"] = VoidGlass, ["StarIron"] = StarIron,
+        ["Lightless"] = Lightless, ["Folded"] = Folded, ["Singing"] = Singing, ["VoidGlass"] = VoidGlass, ["StarIron"] = StarIron,
         ["LivingRock"] = LivingRock, ["Muscle"] = Muscle, ["Bone"] = Bone, ["Fat"] = Fat, ["Cartilage"] = Cartilage, ["Skin"] = Skin,
         ["Temple"] = Temple, ["Sacred"] = Sacred, ["Rune"] = () => Rune(false), ["RuneLit"] = () => Rune(true), ["Procession"] = Procession, ["Jade"] = Jade, ["Hover"] = Hover,
         ["Hatchery"] = Hatchery, ["Chitin"] = Chitin, ["Mud"] = Mud, ["Silk"] = Silk, ["Nacre"] = Nacre, ["Guano"] = Guano,
@@ -23,27 +23,7 @@ public static partial class Textures
     static float Frac(float v) => v - MathF.Floor(v);
 
     // ---- the abyss
-    // columns of basalt, and in crowds here and there, small eyes of all sizes under lids of the same stone
-    static Sheet EyeBasalt(bool open)
-    {
-        var (bx, by) = Warp(6, 3001); var c = Stones(9, 12, 3002, .8f, bx, by, 22); var chip = Stones(48, 62, 3005, 1, bx, by, 18); var fine = Fbm(60, 3008, 3); var crowd = Fbm(6, 3012, 2);
-        // each point by the eye it belongs to: across and up from its heart, in cells, and how large it is; 0: none
-        var dx = new float[All]; var dy = new float[All]; var size = new float[All]; var dice = new Random(3013); var eyes = new List<(float x, float y, float r)>();
-        for (int k = 0; k < 6000; k++)
-        {
-            float x = dice.Next(S), y = dice.Next(S), r = 3.6f + 5.4f * MathF.Pow((float)dice.NextDouble(), 2.2f); if (crowd[(int)y * S + (int)x] < .53f) continue; static float Round(float d) { d = MathF.Abs(d); return Math.Min(d, S - d); }
-            if (eyes.Exists(e => { float a = Round(e.x - x), b = Round(e.y - y) * 1.5f, far = (e.r + r) * 1.12f + 1.5f; return a * a + b * b < far * far; })) continue; eyes.Add((x, y, r)); int R = (int)(r * 1.7f) + 1;
-            for (int v = -R; v <= R; v++) for (int u = -R; u <= R; u++) { int i = ((int)y + v & M) * S + ((int)x + u & M); if (size[i] > 0 && Within(u, v, r) < Within(dx[i], dy[i], size[i])) continue; dx[i] = u; dy[i] = v; size[i] = r; }
-        }
-        static float Within(float u, float v, float r) => 1 - u * u / r / r - MathF.Abs(v) / (r * .62f);
-        var inside = At_(i => size[i] > 0 ? Within(dx[i], dy[i], size[i]) : -9); float Lid(int i) { float r = size[i], u = dx[i] / r; return dy[i] + r * .14f * (1 - u * u); } float Far(int i) => MathF.Sqrt(dx[i] * dx[i] + dy[i] * dy[i]) / size[i];
-        var h = At_(i => { float e = inside[i], b = c.id[i] * 5 + Smooth(0, 4, c.edge[i] + Smooth(-1.6f, -.5f, e) * 9) * 4 + (chip.id[i] - .5f) * 1.5f * Smooth(-.3f, -1.2f, e) + fine[i] * 2.4f; if (e < -1.4f) return b; b += Smooth(-1, .05f, e) * 2.2f; if (e > 0) b += MathF.Sqrt(e) * (open ? .8f : 2) - (open ? 1.4f : 2 * MathF.Exp(-Lid(i) * Lid(i) * 1.6f)); return b; });
-        var t = Shade(h, .8f, .085f, .1f); var s = Sheet.Of(Each(t, v => v * .9f), 0x050508, 0x100f18, 0x1d1b2a, 0x2e2b3e, 0x443f56, 0x625d74, 0x88829a);
-        s.Stain(Step(Fbm(5, 3010), .5f, .72f), 0x4a7480, .6f).Lay(At_(i => (1 - Smooth(.3f, 1.5f, c.edge[i])) * Smooth(-.4f, -1.2f, inside[i])), 0x020204, .9f).Lay(At_(i => inside[i] > 0 && !open ? MathF.Exp(-Lid(i) * Lid(i) * 2.2f) : 0), 0x020103, .95f);
-        if (!open) return s;
-        var white = Sheet.Of(At_(i => size[i] > 0 ? .95f - Far(i) * .7f : 0), 0x2a2434, 0x6c6878, 0xb0aca8, 0xd8d6c6); white.Lay(At_(i => size[i] > 0 ? Smooth(.56f, .44f, Far(i)) : 0), Sheet.Of(At_(i => size[i] > 0 ? .4f + Smooth(.15f, .5f, Far(i)) * .55f : 0), 0x04211f, 0x0c5450, 0x24a094, 0x9cf0dc)); white.Lay(At_(i => size[i] > 0 && MathF.Abs(dx[i]) < Math.Max(.6f, size[i] * .13f) && MathF.Abs(dy[i]) < size[i] * .42f ? 1 : 0), 0x020204);
-        return s.Lay(At_(i => Smooth(.02f, .22f, inside[i])), white).Lay(At_(i => inside[i] > -1 ? MathF.Exp(-MathF.Pow(inside[i] * 7, 2)) : 0), 0x040308, .85f);
-    }
+    // (the eye basalt is made in taller/ojos)
     // so dark that only its edges are seen
     static Sheet Lightless()
     {
