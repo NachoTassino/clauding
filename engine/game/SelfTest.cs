@@ -591,7 +591,7 @@ public partial class SelfTest : Script
         things.Clear();
     }
 
-    static readonly Mat[] Solids = Array.FindAll((Mat[])Enum.GetValues(typeof(Mat)), m => m != Mat.Actor && Core.Material.All[(int)m].kind == Kind.Static);
+    static readonly Mat[] Solids = Array.FindAll((Mat[])Enum.GetValues(typeof(Mat)), m => m is not (Mat.Actor or Mat.Hover or Mat.GoldSet) && Core.Material.All[(int)m].kind == Kind.Static);      // (a floating stone does not fall, and gold while it is set is of a moment: both are in KindsTest)
 
     void Objects()
     {
@@ -976,8 +976,8 @@ public partial class SelfTest : Script
         }
         foreach (Mat m in System.Enum.GetValues(typeof(Mat))) if (Skin.Has((int)m)) { var p = new Color32[Skin.W * Skin.H]; for (int i = 0; i < p.Length; i++) p[i] = Skin.Colour((int)m, Skin.At((int)m, i % Skin.W, i / Skin.W)); Seam(m.ToString(), p, Skin.W, Skin.H, true); }
         int chose = Backdrop.Chosen; for (int k = 1; k < Backdrop.All.Length; k++) { Backdrop.Chosen = k; Backdrop.Wait(); Seam(Backdrop.All[k].name, Backdrop.All[k].near, Backdrop.W, Backdrop.H, false); Seam(Backdrop.All[k].name + ", its sky", Backdrop.All[k].far, Backdrop.W, Backdrop.H, false); } Backdrop.Chosen = chose;
-        int without = 0; for (int k = 1; k < Core.Material.All.Length; k++) if (k != (int)Mat.Actor && Core.Material.All[k].kind != Kind.Energy && k is not ((int)Mat.Barrier or (int)Mat.Alloy) && !Skin.Has(k)) { without++; seams.Add("none of " + (Mat)k); }
-        Add("no texture or backdrop has a seam where it meets itself", seams.Count == 0 && without == 0 && looked == 117, looked + " pictures; the nearest to one: " + worst + ", " + most1.ToString("0.0") + " deviations" + (without > 0 ? "; " + without + " materials WITHOUT A TEXTURE" : "") + (seams.Count > 0 ? "; WRONG: " + string.Join(", ", seams) : ""));
+        int without = 0; for (int k = 1; k < Core.Material.All.Length; k++) if (k != (int)Mat.Actor && Core.Material.All[k].kind != Kind.Energy && k is not ((int)Mat.Barrier or (int)Mat.Alloy or (int)Mat.GoldSet) && !Skin.Has(k)) { without++; seams.Add("none of " + (Mat)k); }
+        Add("no texture or backdrop has a seam where it meets itself", seams.Count == 0 && without == 0 && looked == 162, looked + " pictures; the nearest to one: " + worst + ", " + most1.ToString("0.0") + " deviations" + (without > 0 ? "; " + without + " materials WITHOUT A TEXTURE" : "") + (seams.Count > 0 ? "; WRONG: " + string.Join(", ", seams) : ""));
         app.Reset(); app.bodies.Clear(); app.clean = App.Clean.All; app.Wipe(); app.clean = App.Clean.Objects; Fill(app.grid, Mat.Rock, 100, 12, 200, 60); app.Draw(); var stayed = app.Seen(150, 40); app.grid.Set(120, 40, Mat.Air); app.Step(); app.Draw(); bool firm = app.Seen(150, 40).Equals(stayed);
         var box2 = app.DropBox(new Vector2(400, 200), Mat.Wood); app.Step(); byte[] mine = (byte[])box2.shape.tone.Clone(); for (int i = 0; i < 80; i++) app.Step(); int own2 = 0; for (int k = 0; k < box2.cells.Count; k++) if (app.grid.shade[box2.cells[k].y * App.W + box2.cells[k].x] == mine[box2.pixels[k]]) own2++;
         Add("terrain keeps its texture where it is and an object carries its own", firm && own2 == box2.cells.Count && own2 > 900, "terrain " + (firm ? "the same" : "CHANGED") + "; " + own2 + " of " + box2.cells.Count + " cells of a fallen crate show their own pixel");

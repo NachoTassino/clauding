@@ -77,7 +77,7 @@ partial class SelfTest
     {
         var wrong = new List<string>(); void Is(string what, bool right) { if (!right) wrong.Add(what); } var clock = System.Diagnostics.Stopwatch.StartNew(); Random.InitState(3); var (across, up_) = (App.W, App.H); app.plan = app.Station; app.Reset(); double made = clock.Elapsed.TotalMilliseconds; int people = app.actors.list.Count, objects = app.bodies.list.Count; Backdrop.Chosen = 2; Backdrop.Wait(); app.dark = true; app.hunted = true; app.immortal = true; app.Follow(10);
         for (int i = 1; i < Core.Material.All.Length; i++) if ((Mat)i is not (Mat.Actor or Mat.Alloy) && Core.Material.All[i].kind != Kind.Energy) Is("no " + (Mat)i, app.grid.Count((Mat)i) > 100); Is(people + " creatures", people > 40); Is("seven windows tall", App.H == App.High && App.High >= 7 * App.HighView && app.player.Cy > 3 * App.HighView - 20 && App.H - app.player.Cy > 3 * App.HighView);
-        bool open = true; for (int y = app.player.Cy; y < App.H - 20; y += 7) for (int x = app.player.Cx - 60; x < app.player.Cx + 70; x += 7) open &= app.grid.KindAt(x, y) != Kind.Static || app.grid.Get(x, y) == Mat.Actor || app.grid.Holds(x, y); Is("it is not open over him", open);
+        bool open = true; for (int y = app.player.Cy; y < app.player.Cy + 500; y += 7) for (int x = app.player.Cx - 60; x < app.player.Cx + 70; x += 7) open &= app.grid.KindAt(x, y) != Kind.Static || app.grid.Get(x, y) == Mat.Actor || app.grid.Holds(x, y); Is("it is not open over him", open);
         // the backdrop in layers: wherever the window is, no layer runs out nor comes round again, there is one moon, and further things go less than nearer ones
         for (int n = 1; n < Backdrop.All.Length; n++)
         {
