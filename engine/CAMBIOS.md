@@ -1,7 +1,8 @@
 # Cambios
 
-## Sin publicar
+## 0.2.6 (2026-12-30)
 
+- El disparo básico ya tiene sonido.
 - Cuatro clases de lugar para los próximos mapas: abismo, carne, antiguos y nidos. Por ahora se prueban en la sala de pruebas, subiendo.
   - 24 piedras: ojos que duermen, cada tanto se abren a mirar y solo te ven si te acercás y se avisan entre ellos, piedra que se traga la luz, que grita al romperse, que sangra, piel que cicatriza, seda que frena disparos, cartílago donde rebotan, piedra cuyos pedazos quedan flotando, guano que estalla.
   - 21 líquidos: luz que con electricidad es plasma, vacío donde nada flota, linfa que cura, médula que vuelve carne la piedra, agua que lava todas las manchas, oro que se endurece con electricidad, ámbar donde todo va más lento.
@@ -27,9 +28,6 @@
 - La entidad prismática devuelve también las chispas de la esfera de tormenta y del campo eléctrico.
 - Un láser entre muchos objetos ya no frena el juego.
 - Casi todos los mapas se arman al primer intento: abrir el juego o continuar tarda menos. Las partidas guardadas siguen sirviendo.
-
-## 0.2.9 (2026-12-27)
-
 - Un bloque de uranio explota entero. Si estalla una parte suficiente, todo lo que está unido estalla con ella, sin importar el tamaño.
 - El jugador se puede agachar en charcos de hasta la mitad de su altura.
 - La aspiradora guarda el cuádruple (6000 granos), aspira el triple de rápido y suelta seis veces más rápido. Lo que suelta sale en un arco que pasa por donde apuntás.

@@ -49,7 +49,7 @@ REPORTING
 
 WE KNOW ALREADY
   - A game saved in a level of an earlier version cannot be opened.
-  - There is no sound or music.
+  - Only the basic shot has a sound. There is no music.
   - With a lot moving, or few cores, it slows down.
   - Once in a while an object or the player ends up one cell off.
   - A tank that spins very fast loses some liquid.

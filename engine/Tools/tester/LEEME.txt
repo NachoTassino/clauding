@@ -43,8 +43,9 @@ QUÉ NOS SIRVE QUE PRUEBES
   - Si va fluido. Si no, qué estabas haciendo.
   - Mezclar materiales: agua y lava, ácido y metal, fuego, electricidad, pólvora.
   - Romper, apilar y tirar objetos. Hacer flotar cosas.
-  - Armar armas raras en el inventario (TAB) y dispararlas. Hay 61 proyectiles nuevos:
-    rayos, derrumbes, puentes, líquidos y granadas. Decinos cuáles sobran o rompen todo.
+  - Armar armas raras en el inventario (TAB) y dispararlas. Hay más de 50 módulos
+    modificadores nuevos. Decinos cuáles sobran o rompen todo.
+  - Subir en la sala de pruebas: abismo, carne, antiguos y nidos, los próximos lugares.
   - Encontrar la cápsula, la mina, los nidos, los puestos: si dan ganas de entrar, y si
     lo que hay adentro vale el riesgo.
   - Guardar (ESC, "Guardar y salir"), volver a abrir y seguir.
@@ -63,7 +64,7 @@ CÓMO REPORTAR
 
 YA LO SABEMOS (no hace falta reportarlo)
   - Una partida guardada en un nivel de una versión anterior no se puede abrir.
-  - No hay sonido ni música.
+  - Solo suena el disparo básico. No hay música.
   - Con muchas cosas moviéndose, o con pocos núcleos, baja la velocidad.
   - Muy de vez en cuando un objeto o el jugador queda corrido una celda.
   - Un tanque que gira muy rápido pierde algo de líquido.
